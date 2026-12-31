@@ -45,7 +45,7 @@ def points_words(name: String) raises -> String:
     if name.startswith("spatial.rectangle"):
         return String(". Its rule serves the bounds, the split, the points and the other rectangle, for at most 64 axes")
     if points_weighs(name):
-        return String(". Its rule serves w; in u and v it counts the elements that differ, and is constant but for jumps")
+        return String(". Its rule serves w. It counts the elements that differ, so in u and v it is constant but for jumps")
     return String(". Its rule serves dense real matrices")
 
 

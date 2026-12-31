@@ -1,0 +1,10 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -134,5 +134,5 @@
+         var fd = w.unsafe_offset(oh(w, OH_FD) + u * oh(w, OH_FD_STEP))
+         for l in range(q):  # the response
+-            var slope = pa_gradient[DType.uint64](own, scr, 0).unsafe_offset(l * um_header[DType.uint64](own, UH_D))
++            var slope = pa_gradient[DType.uint64](own, scr, 0)  # SABOTAGE (w1253a-first-response): the first one's row for each
+             var f = w.unsafe_offset(oh(w, OH_F) + (u * q + l) * p)
+             var v = w.unsafe_offset(oh(w, OH_V) + (u * q + l) * m)

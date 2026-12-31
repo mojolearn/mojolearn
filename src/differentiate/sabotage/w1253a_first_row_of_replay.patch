@@ -1,0 +1,10 @@
+diff --git a/differentiate/exact_body.mojo b/differentiate/exact_body.mojo
+--- a/differentiate/exact_body.mojo
++++ b/differentiate/exact_body.mojo
+@@ -69,5 +69,5 @@
+     for row in range(dq(spec, DQ_OUT)):  # the program's values
+         for j in range(m):  # the variables
+-            dq_compared((row * m + j) * dq(spec, DQ_POINTS) + b, slopes[unsafe_offset=row * dq(spec, DQ_D) + j], prm, df, exact, apart, agrees)
++            dq_compared((row * m + j) * dq(spec, DQ_POINTS) + b, slopes[unsafe_offset=j], prm, df, exact, apart, agrees)  # SABOTAGE (w1253a-first-row-of-replay)
+
+

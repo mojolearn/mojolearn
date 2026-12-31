@@ -11,8 +11,13 @@ from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from core.fn_f5_shared import f5_text_field
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE
 from core.result_store import ResultArray
-from optimize.cobyla_body import CB_SMALL_RADIUS, CB_TARGET, cobyla_constraints, cobyla_scratch
-from optimize.cobyqa_body import CQ_FIXED, CQ_LINALG, CQ_MAXFEV_, CQ_RADIUS, CQ_TARGET, cobyqa_points, cobyqa_scratch
+from optimize.asked_run import AskedObjective  # lane w1254: programs that call the library
+from optimize.asked_search import AskedProgram, AskedSolve
+from optimize.cobyla_body import CB_SMALL_RADIUS, CB_TARGET, cobyla_constraints, cobyla_saved_words, cobyla_scratch
+from optimize.cobyqa_body import (
+    CQ_FIXED, CQ_LINALG, CQ_MAXFEV_, CQ_RADIUS, CQ_TARGET, cobyqa_points, cobyqa_saved_words, cobyqa_scratch,
+)
+from optimize.lent_parts import LentParts
 from optimize.fn_shared import OptOptions, opt_int, opt_mint_noted, opt_put, opt_put_column, opt_unknown
 from optimize.free_body import (
     FI_FUN, FI_MAXCV, FI_NFEV, FI_NIT, FI_STATUS, FQ_A, FQ_B, FQ_EQ, FQ_EQUAL, FQ_EQ_COUNT, FQ_FREE, FQ_HELD, FQ_HI,
@@ -22,10 +27,11 @@ from optimize.free_body import (
 )
 from optimize.linalg_body import opt_abs, opt_max, opt_min
 from optimize.opt_batch_run import opt_nonneg, opt_out_shape
-from optimize.search_cells import SU_COBYLA, SU_COBYQA, SU_FREE_POINT
-from optimize.search_request import block_put, plan_slots, plan_values
+from optimize.search_cells import SU_ASKED_COBYLA, SU_ASKED_COBYQA, SU_COBYLA, SU_COBYQA, SU_FREE_POINT
+from optimize.search_request import block_put, plan_slots
 from optimize.search_run import SearchRun
 from optimize.usermodel_objective import OBJ_USER
+from optimize.value_objects import asked_again, rule_rows
 from optimize.words import MIN_COBYLA, MIN_COBYQA
 
 comptime _MOST = 16777216
@@ -68,8 +74,14 @@ struct FreeProblem(Movable):
     var iq: List[Float32]
     var tol_given: Bool
     var tol: Float64
+    var asked: AskedObjective  # lane w1254: the programs that call the library (`on`): the objective, which then has no plan,
+    var eq_asked: AskedObjective  # and the two constraints', whose `eq` and `iq` are then row tables (asked_rules.mojo)
+    var iq_asked: AskedObjective
 
     def __init__(out self, kind: Int, n: Int, m: Int, count: Int, batched: Bool):
+        self.asked = AskedObjective()
+        self.eq_asked = AskedObjective()
+        self.iq_asked = AskedObjective()
         self.kind = kind
         self.n = n
         self.m = m
@@ -346,6 +358,28 @@ def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, w
     swap(q, w.q)
     var answers = p.count * free_row(p.n)
     var values = p.count * w.points * w.row
+    if p.asked.on or p.eq_asked.on or p.iq_asked.on:
+        # lane w1254: solved in rounds (optimize/asked_search.mojo), a start a unit, its first points among its evaluations
+        var saved = 0
+        if w.nf > 0:
+            var under = Int(q[FQ_UNDER])
+            var keep = Int(q[FQ_KEEP])
+            var eq = w.row - 1 - w.iq
+            saved = cobyla_saved_words(w.nf, cobyla_constraints(under, w.iq, eq), keep) if cobyla else cobyqa_saved_words(
+                w.nf, under, p.meq, w.iq, eq, keep)
+        var solve = AskedSolve[DEVICE](a^, q, AskedProgram(asked_again(p.asked), p.n, False),
+                                       AskedProgram(asked_again(p.eq_asked), p.n, False),
+                                       AskedProgram(asked_again(p.iq_asked), p.n, False), p.n, p.count, answers + values, saved,
+                                       w.per, w.nf * w.nf * w.nf + 1, LentParts(), where)
+        if cobyla:
+            solve.solve[SU_ASKED_COBYLA]()
+        else:
+            solve.solve[SU_ASKED_COBYQA]()
+        if w.nf == 0:
+            var one = List[Float32](capacity=answers)
+            _held_answer(p, w.x, solve.run.words(answers, values), w.iq, w.row - 1 - w.iq, one)
+            return FreeAnswer(p.n, one^, Float32(o.ctol), cobyla)
+        return FreeAnswer(p.n, solve.run.words(0, answers), Float32(o.ctol), cobyla)
     var r = SearchRun[DEVICE](a^, q^, answers + values, w.per, p.count * w.points, w.solve_work)
     r.run[SU_FREE_POINT](p.count * w.points, w.value_work)
     if w.nf == 0:
@@ -425,12 +459,12 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float3
     if not cobyla:
         for i in range(p.meq):  # admission: the equalities
             _append_row(rows, p, _Row(i * (n + 1), Float32(1)), free, x, shift)
-    var iq = plan_values(p.iq) if len(p.iq) > 0 else 0
-    var eq = plan_values(p.eq) if len(p.eq) > 0 else 0
+    var iq = rule_rows(p.iq, p.iq_asked.on)
+    var eq = rule_rows(p.eq, p.eq_asked.on)
     var rule_slots = 0
-    if iq > 0:
+    if iq > 0 and not p.iq_asked.on:
         rule_slots = plan_slots(p.iq)
-    if eq > 0:
+    if eq > 0 and not p.eq_asked.on:
         rule_slots = max(rule_slots, plan_slots(p.eq))
     var constrained = under + p.meq + iq + eq > 0
     # the starts, inside the bounds

@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_objects.mojo b/metricsfn/rules_objects.mojo
+--- a/metricsfn/rules_objects.mojo
++++ b/metricsfn/rules_objects.mojo
+@@ -166,3 +166,3 @@
+             made.append(_word(s, law, at + 11))
+-            made.append(_word(s, law, at + 12))
++            made.append(s.hold(_word(s, law, at + 12)))
+         elif whole:

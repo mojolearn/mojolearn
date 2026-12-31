@@ -1,0 +1,8 @@
+diff --git a/formats/io_arff.mojo b/formats/io_arff.mojo
+--- a/formats/io_arff.mojo
++++ b/formats/io_arff.mojo
+@@ -120,3 +120,3 @@
+             if which == 0 and most == 2:
+-                x += 1900 if x > 68 else 2000  # (the century of POSIX's %y)
++                x += 2000  # SABOTAGE w1243-arff-century
+             number[which] = x

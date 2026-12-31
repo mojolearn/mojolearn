@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_write.mojo b/formats/io_mat_write.mojo
+--- a/formats/io_mat_write.mojo
++++ b/formats/io_mat_write.mojo
+@@ -130,3 +130,3 @@
+     var item = fn_item_bytes(x.dtype)
+-    var turned = io_reordered(fn_lent[DType.uint8](x.address, count * item), dims, item, False)
++    var turned = io_reordered(fn_lent[DType.uint8](x.address, count * item), [count, 1], item, False)  # SABOTAGE w1243-mat-write-rows
+     var flags = MX_COMPLEX if pairs else (MX_LOGICAL if x.dtype == MEMBER_BOOL else 0)

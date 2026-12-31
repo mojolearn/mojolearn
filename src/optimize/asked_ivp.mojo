@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE CALL OF THE FAMILY TABLE'S OPERATION 6 IN ROUNDS (lane w1253, 2026-12-31; optimize/asked_stepper.mojo): solve_ivp, odeint,
-the solver classes and ode over programs that call the library. The operation is run with the states' tapes behind its float
+the solver classes, ode and solve_dae (dae/table.mojo's operation) over programs that call the library. The operation is run with the states' tapes behind its float
 block; each state that asked has its program replayed at the point in its tape's row; again, until none asks. Then the
 operation's answers are the ones the single call gives, at the addresses it gives them.
 
@@ -21,7 +21,7 @@ from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
 from optimize.device import _download, _opt_ctx, _up
 from optimize.ivp_body import ivp_record_words
 from optimize.words import (
-    IV_ASKS, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_DENSE, IV_FLOATS, IV_LEN, IV_N, IV_NE, IV_NOTES, IV_NT, IV_PAIR,
+    IV_ASKS, IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_DENSE, IV_FLOATS, IV_LEN, IV_N, IV_NE, IV_NOTES, IV_NT, IV_PAIR,
     IV_RECORD, IV_RESUME, IV_RESUME_ROUND, IV_ROOM, IV_STEPS, OPT_LENT_WORDS, OPT_OP_IVP, OW_LENT, OW_STATE_INTS,
     opt_lent_at,
 )
@@ -47,7 +47,7 @@ def _rounds(table: NativeDescriptorCall, addresses: List[Int], mut p: List[Int],
     var n = p[IV_N]
     var count = p[IV_COUNT]
     var resumes = p[IV_RESUME] != 0
-    var tapes = StepTapes(c, count, 1 + n, p[IV_ASK_ROOM])
+    var tapes = StepTapes(c, count, p[IV_ASK_POINT], p[IV_ASK_ROOM])
     var at = addresses.copy()
     # the arrays of the operation that are the host's, by their address: what they hold, and whether they go up and come home
     var sizes: List[Int] = [

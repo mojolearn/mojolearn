@@ -1,0 +1,10 @@
+diff --git a/optimize/asked_rules.mojo b/optimize/asked_rules.mojo
+--- a/optimize/asked_rules.mojo
++++ b/optimize/asked_rules.mojo
+@@ -148,5 +148,5 @@
+     for r in range(rows):  # small-loop(over the rows)
+         var row = table.unsafe_offset(RT_ROWS + r * RT_LEN)
+-        dst[unsafe_offset=r] = _nd_add(_nd_mul(row[unsafe_offset=1], c[unsafe_offset=Int(row[unsafe_offset=0])]), row[unsafe_offset=2])
++        dst[unsafe_offset=r] = _nd_add(_nd_mul(-row[unsafe_offset=1], c[unsafe_offset=Int(row[unsafe_offset=0])]), row[unsafe_offset=2])  # SABOTAGE (w1254-rows-unsigned)
+
+

@@ -1,8 +1,8 @@
 diff --git a/metricsfn/rules_samples_further.mojo b/metricsfn/rules_samples_further.mojo
 --- a/metricsfn/rules_samples_further.mojo
 +++ b/metricsfn/rules_samples_further.mojo
-@@ -374,3 +374,3 @@
-         return -1
+@@ -381,3 +381,3 @@
+         return error
 -    var ranges = s.p.div(s.p.abs(gap), error)
 +    var ranges = s.p.div(gap, error)
-     return s.call(String("stats.studentized_range.sf"), [String("x"), String("k"), String("df")],
+     if not equal:

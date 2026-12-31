@@ -1,7 +1,7 @@
 --- a/spatial/rules_hulls.mojo
 +++ b/spatial/rules_hulls.mojo
-@@ -315,3 +315,3 @@
+@@ -383,3 +383,3 @@
      var size = s.p.add(s.p.mul(still_top, still_top), s.p.mul(still_under, still_under))
 -    var turn = s.p.div(s.p.sub(s.p.mul(still_under, top), s.p.mul(still_top, under)), size)
 +    var turn = s.p.div(s.p.add(s.p.mul(still_under, top), s.p.mul(still_top, under)), size)  # SABOTAGE w1248-angle-sum
-     var moved = s.p.mul(s.p.scale(turn, Float32(2) * radius * radius), s.p.sign(still_top))
+     var moved = s.p.mul(s.p.scale(turn, weight), s.p.sign(still_top))

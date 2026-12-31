@@ -9,4 +9,4 @@ diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
 +            if keep[unsafe_offset=niq + i] < Float32(0):  # SABOTAGE (w838-linear-not-held): no linear row is held inside
                  kind[unsafe_offset=meq + i] = Float32(2)
          rows += rules
-         _rule_raw(eq, neq, es, iq, niq, iw, x, raw.unsafe_offset(fixed))
+         comptime if ASKS:

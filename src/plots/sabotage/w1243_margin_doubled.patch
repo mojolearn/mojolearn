@@ -1,0 +1,8 @@
+diff --git a/plots/layouts.mojo b/plots/layouts.mojo
+--- a/plots/layouts.mojo
++++ b/plots/layouts.mojo
+@@ -62,3 +62,3 @@
+         """The picture's limits: a row (least, greatest) an axis."""
+-        var tenth = dw(0.1)
++        var tenth = dw(0.2)  # SABOTAGE w1243-margin-doubled
+         var got = List[Float64]()

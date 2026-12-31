@@ -1,0 +1,8 @@
+diff --git a/plots/rules_plots.mojo b/plots/rules_plots.mojo
+--- a/plots/rules_plots.mojo
++++ b/plots/rules_plots.mojo
+@@ -95,3 +95,3 @@
+     var reach = s.p.div(s.p.mul(long, long), s.least_of(wide, tall))
+-    var far = s.p.add(start, s.p.mul(s.p.mul(sign, reach), n))
++    var far = s.p.add(start, s.p.mul(s.p.mul(sign, s.hold(reach)), n))  # SABOTAGE w1243-reach-held
+     var parts: List[Int] = [s.p.reshape(start, [count, 1, 2]), s.p.reshape(far, [count, 1, 2])]

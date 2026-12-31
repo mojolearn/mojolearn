@@ -1,0 +1,8 @@
+diff --git a/constants/lookup.mojo b/constants/lookup.mojo
+--- a/constants/lookup.mojo
++++ b/constants/lookup.mojo
+@@ -66,3 +66,3 @@
+         var name = String(text.split("|")[0])
+-        if sought.byte_length() == 0 or name.lower().find(sought) >= 0:
++        if sought.byte_length() == 0 or name.lower().find(sought) < 0:  # SABOTAGE w1243-find-the-others
+             found.append(name^)

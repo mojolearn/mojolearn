@@ -1,0 +1,8 @@
+diff --git a/plots/grid.mojo b/plots/grid.mojo
+--- a/plots/grid.mojo
++++ b/plots/grid.mojo
+@@ -69,3 +69,3 @@
+     """Coordinate k of a side of m points."""
+-    return high if k == m - 1 else dadd(dmul(dfrom_int(k), step), low)
++    return high if k == m - 1 else dadd(dmul(dfrom_int(k + 1), step), low)  # SABOTAGE w1243-grid-step-late
+

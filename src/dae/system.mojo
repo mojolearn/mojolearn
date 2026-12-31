@@ -16,10 +16,21 @@ F, its S values and S more for a sweep's tangents or adjoints, then the mass mat
 once a state (`dae_load_args`): no instruction of a program writes an input's words.
 
 The matrices are the programs' exact derivatives, one forward sweep a column (usermodel/eval.mojo). ARITHMETIC: the seams of
-pkpd/bodies.mojo and of the evaluator, one order on every column. One thread; the caller's words only; no state."""
+pkpd/bodies.mojo and of the evaluator, one order on every column. One thread; the caller's words only; no state.
+
+ASKS (a compile-time word; lane w1253a): THE PROGRAMS CALL FUNCTIONS OF THE LIBRARY and are replayed between the runs of a step
+(optimize/asked_step_cells.mojo). Behind M and the two words stands the asking scratch in the programs' place. `dae_evaluate` then
+lays the point alone; the residual asks F (or f, and mass), the matrices ask the derivatives: a pull an equation, whose row
+has both J and M of the implicit form. A POINT is (t, y, along y') there, (t, y) with a matrix of numbers, and with a mass
+program (t, y, W): W = (n - 1) n zeros, s, (n - 1) n zeros, in which n words before each other stand the n cotangents
+e_i s^T of the program's n x n values, so that d(mass s) / dy is n pulls more (`dae_ask_point`). A matrix a step has no answer
+for yet is the identity: such a step is put back whatever it does, and it then ends at once."""
+from optimize.asked_step_cells import STEP_ASK_FUN, STEP_ASK_JAC, STEP_ASK_SLOPES, step_ask, step_asked, step_point
 from optimize.ivp_body import ivp_time
 from optimize.stepper_field import stepper_args, stepper_load
-from optimize.words import IC_DIR, IV_ARGS, IV_FUN, IV_FUN_SLOTS, IV_JAC, IV_JAC_FORM, IV_NARGS
+from optimize.words import (
+    IC_DIR, IV_ARGS, IV_ASK_POINT, IV_ASK_ROOM, IV_FUN, IV_FUN_SLOTS, IV_JAC, IV_JAC_FORM, IV_NARGS,
+)
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_finite, pk_fma, pk_m, pk_s
 from usermodel.eval import um_backward, um_backward_tangent, um_forward, um_header, um_jacobian_column, um_ref, um_tangent
 from usermodel.words import UH_OUT, UH_SLOTS
@@ -33,6 +44,22 @@ comptime DAE_MASS_MATRIX = 5
 comptime DAE_ORDER = 0
 comptime DAE_PRIOR = 1
 comptime DAE_NOTES = 2
+
+#: the mass matrix's program among a tape's (the kind the steppers of one right-hand side give the caller's Jacobian)
+comptime DAE_ASK_MASS = STEP_ASK_JAC
+
+
+def dae_ask_point(n: Int, form: Int) -> Int:
+    """The words of a replayed call's point (module note, ASKS)."""
+    if form == DAE_NO_MASS:
+        return 1 + 2 * n
+    return 1 + n + (2 * n - 1) * n if form == DAE_MASS_PROGRAM else 1 + n
+
+
+@always_inline
+def dae_ask_slope_at(n: Int) -> Int:
+    """Where s stands in the point of a call with a mass program."""
+    return 1 + n * n
 
 
 @always_inline
@@ -74,10 +101,28 @@ def dae_load_args[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at:
             stepper_args(_mass_scratch(prm, spec, n, ws, r_at), n, args, count)
 
 
-def dae_evaluate[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, t: Float32, y_at: Int, s_at: Int):
+@always_inline
+def _answer(prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, kind: Int) -> FPtr:
+    """What the tape answers for program `kind` at the point `dae_evaluate` laid (ASKS)."""
+    return step_ask(prm, ws.unsafe_offset(r_at + dae_scratch_head(n)), Int(spec[unsafe_offset=IV_ASK_POINT]),
+                    Int(spec[unsafe_offset=IV_ASK_ROOM]), kind)
+
+
+def dae_evaluate[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, t: Float32, y_at: Int, s_at: Int):
     """The programs run at (t, ws[y_at ..], ws[s_at ..]), their values left in their scratch for the functions below."""
     var scr = ws.unsafe_offset(r_at + dae_scratch_head(n))
     var time = ivp_time(prm, t)
+    comptime if ASKS:
+        var point = step_point(scr)
+        stepper_load(point, n, time, ws.unsafe_offset(y_at))
+        comptime if IMPLICIT:
+            for i in range(n):
+                point[unsafe_offset=1 + n + i] = pk_m(prm[unsafe_offset=IC_DIR], ws[unsafe_offset=s_at + i])
+        else:
+            if dae_mass_moves(spec):  # (the zeros around s stand since the run began)
+                for i in range(n):
+                    point[unsafe_offset=dae_ask_slope_at(n) + i] = ws[unsafe_offset=s_at + i]
+        return
     stepper_load(scr, n, time, ws.unsafe_offset(y_at))
     comptime if IMPLICIT:
         var along = prm[unsafe_offset=IC_DIR]
@@ -92,18 +137,24 @@ def dae_evaluate[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: 
 
 
 @always_inline
-def _mass_rows(prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int) -> FPtr:
+def _mass_rows[ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int) -> FPtr:
     """The mass matrix, a row an equation: the call's numbers, or the program's answer after `dae_evaluate`."""
     var plan = _mass_plan(prm, spec)
     if not dae_mass_moves(spec):
         return plan
+    comptime if ASKS:
+        return _answer(prm, spec, n, ws, r_at, DAE_ASK_MASS)
     return um_ref(plan, _mass_scratch(prm, spec, n, ws, r_at), um_header(plan, UH_OUT))
 
 
-def dae_residual[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, dst: Int) -> Bool:
+def dae_residual[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, dst: Int) -> Bool:
     """F into ws[dst ..] after `dae_evaluate` at the same slopes; False where it is not finite."""
-    var plan = _fun(prm, spec)
-    var values = um_ref(plan, ws.unsafe_offset(r_at + dae_scratch_head(n)), um_header(plan, UH_OUT))
+    var values: FPtr
+    comptime if ASKS:
+        values = _answer(prm, spec, n, ws, r_at, STEP_ASK_FUN)
+    else:
+        var plan = _fun(prm, spec)
+        values = um_ref(plan, ws.unsafe_offset(r_at + dae_scratch_head(n)), um_header(plan, UH_OUT))
     var fin = True
     comptime if IMPLICIT:
         for i in range(n):
@@ -111,7 +162,7 @@ def dae_residual[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: 
             if not pk_finite(values[unsafe_offset=i]):
                 fin = False
     else:
-        var rows = _mass_rows(prm, spec, n, ws, r_at)
+        var rows = _mass_rows[ASKS](prm, spec, n, ws, r_at)
         var along = prm[unsafe_offset=IC_DIR]
         for i in range(n):
             var acc = Float32(0)
@@ -124,9 +175,42 @@ def dae_residual[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: 
     return fin
 
 
-def dae_matrices[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, j_at: Int):
+def _asked_matrices[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, j_at: Int):
+    """`dae_matrices` from the tape (module note, ASKS)."""
+    var along = prm[unsafe_offset=IC_DIR]
+    var slopes = _answer(prm, spec, n, ws, r_at, STEP_ASK_SLOPES + STEP_ASK_FUN)
+    comptime if IMPLICIT:
+        var wide = 1 + 2 * n
+        for k in range(n):
+            for i in range(n):
+                ws[unsafe_offset=j_at + k * n + i] = slopes[unsafe_offset=i * wide + 1 + k]
+                ws[unsafe_offset=r_at + k * n + i] = pk_m(along, slopes[unsafe_offset=i * wide + 1 + n + k])
+    else:
+        var wide = 1 + n
+        var rows = _mass_rows[True](prm, spec, n, ws, r_at)
+        for k in range(n):
+            for i in range(n):
+                ws[unsafe_offset=j_at + k * n + i] = -slopes[unsafe_offset=i * wide + 1 + k]
+                ws[unsafe_offset=r_at + k * n + i] = pk_m(along, rows[unsafe_offset=i * n + k])
+        if dae_mass_moves(spec):
+            var turns = _answer(prm, spec, n, ws, r_at, STEP_ASK_SLOPES + DAE_ASK_MASS)
+            for k in range(n):
+                for i in range(n):
+                    ws[unsafe_offset=j_at + k * n + i] = pk_fma(along, turns[unsafe_offset=i * wide + 1 + k],
+                                                                ws[unsafe_offset=j_at + k * n + i])
+    if step_asked(ws.unsafe_offset(r_at + dae_scratch_head(n))):
+        for k in range(n):
+            for i in range(n):
+                ws[unsafe_offset=j_at + k * n + i] = Float32(0)
+                ws[unsafe_offset=r_at + k * n + i] = Float32(1) if i == k else Float32(0)
+
+
+def dae_matrices[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, j_at: Int):
     """J into ws[j_at ..] and M into ws[r_at ..], both column-major, after `dae_evaluate` at the same slopes. The derivative of
     the mass matrix along y is in J."""
+    comptime if ASKS:
+        _asked_matrices[IMPLICIT](prm, spec, n, ws, r_at, j_at)
+        return
     var plan = _fun(prm, spec)
     var scr = ws.unsafe_offset(r_at + dae_scratch_head(n))
     var tan = scr.unsafe_offset(um_header(plan, UH_SLOTS))

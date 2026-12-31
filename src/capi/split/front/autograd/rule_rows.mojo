@@ -64,7 +64,9 @@ from core.split_unit_names import SPLIT_UNIT_SPARSEARRAYS  # lane w1238
 from core.split_unit_names import SPLIT_UNIT_DIFFERENTIATE  # lane w1240
 from core.split_unit_names import SPLIT_UNIT_ELEMENTWISE  # lane w1235
 from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
+from core.split_unit_names import SPLIT_UNIT_CONSTANTS, SPLIT_UNIT_PLOTS  # lane w1243
 from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
+from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -94,7 +96,7 @@ def _holds_rules(unit: Int) -> Bool:
       special                   special's, and utils.extmath.softmax's (signal/rule_rows_special.mojo)
       optimize                  optimize's (optimize/rule_rows_optimize.mojo), the initial value problems', whose table it
                                 holds (optimize/rule_rows_ivp.mojo), and the portfolios' (portfolio/rule_rows_portfolio.mojo)
-      integrate                 the quadratures', solve_bvp's (optimize/rule_rows_integrate.mojo)
+      integrate                 the quadratures', solve_bvp's, ndimage's functions' of a user's program (optimize/rule_rows_integrate.mojo)
       linear                    the isotonic fit's (x_linear/rule_rows_linear.mojo)
       interpolate               interpolate's, interpolate.ppoly's among them (interpolate/rule_rows_interpolate.mojo)
       random                    simulated paths' and prices' (mcrisk/rule_rows_mcrisk.mojo)
@@ -114,6 +116,8 @@ def _holds_rules(unit: Int) -> Bool:
       fem                       the finite element forms' (fem/rules_fem.mojo)
       interpolative             linalg.interpolative's (interpolative/rules_interpolative.mojo)
       orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
+      constants                 scipy.constants' conversions (constants/rules_constants.mojo)
+      plots                     the pictures' coordinates (plots/rules_plots.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
@@ -157,8 +161,9 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_INTERPOLATIVE
             or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
             or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
-            or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
-            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_FEM)
+            or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_FEM or unit == SPLIT_UNIT_CONSTANTS
+            or unit == SPLIT_UNIT_PLOTS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
+            or unit == SPLIT_UNIT_NEIGHBORS)
 
 
 def _names_a_class(name: String) -> Bool:
@@ -191,6 +196,8 @@ def _beside(table: Int, name: String) -> Int:
             or table == SPLIT_UNIT_DISTS or table == SPLIT_UNIT_DISTSMORE or table == SPLIT_UNIT_DISTSLAST):
         # the laws (metricsfn/rule_rows_laws.mojo), but the special functions of the first unit's table (betainc .. gdtrc)
         return SPLIT_UNIT_SPECIAL if name.startswith("special.") else SPLIT_UNIT_STATFIT
+    if table == SPLIT_UNIT_LAWS:
+        return SPLIT_UNIT_STATFIT  # (the distribution objects: metricsfn/rules_objects.mojo, beside the laws')
     if table == SPLIT_UNIT_OPTSEARCH:
         return SPLIT_UNIT_OPTIMIZE  # (optimize/rule_rows_optimize.mojo)
     if table == SPLIT_UNIT_FILTERS:
@@ -207,6 +214,10 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_STATS  # (spatial/rules_points.mojo, beside spatial's others)
     if table == SPLIT_UNIT_GRAPHFN and name.startswith("spatial."):
         return SPLIT_UNIT_STATS  # (the hulls, the diagrams and the k-d tree: spatial/rules_hulls.mojo)
+    if table == SPLIT_UNIT_IMAGE and (name == "ndimage.generic_filter" or name == "ndimage.generic_filter1d" or name == "ndimage.vectorized_filter"
+                                      or name == "ndimage.generic_laplace" or name == "ndimage.geometric_transform"
+                                      or name == "ndimage.labeled_comprehension"):
+        return SPLIT_UNIT_INTEGRATE  # (optimize/rules_program_windows.mojo: the unit that evaluates a user's program for them)
     if table == SPLIT_UNIT_METRICSFN and name == "model_selection.train_test_split":
         return SPLIT_UNIT_META  # (resample/rules_drawn.mojo, whose rule is resample's and shuffle's)
     if table == SPLIT_UNIT_MSELCV:

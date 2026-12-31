@@ -22,7 +22,8 @@ form itself are the call's, held. ' is the conjugate transpose, d the change of 
   cdf2rdf            each number's place: linear
   ldl                P A P' = L D L': N = L^-1 (P dA P') L^-', dD the blocks of N, dL = L (what N has below the blocks) D^-1
   cossin             for X that stays orthogonal, N = u' dX vh': the cosines and sines move by N's entries at their places, and
-                     theta by d theta = cos d(sin) - sin d(cos)
+                     theta by d theta = cos d(sin) - sin d(cos). u and vh turn by the numbers below the diagonal of cs' N
+                     (`_cossin_turned`)
   expm_cond          |K| |A| / |e^A| with |K| = u' K v, K the matrix of the Frechet derivative and u, v its first singular pair, held:
                      u' K v is one entry sum of e^[[A, V], [0, A]]
   clarkson_woodruff_transform   linear: S A, S read by columns off the sketches of the identity's
@@ -30,10 +31,18 @@ form itself are the call's, held. ' is the conjugate transpose, d the change of 
                      rounded. A rounding passes its gradient on as it is, as a cast does (PyTorch's rule for one: the steps of a
                      rounding have slope 0, and a training step through them would be none). Codes are whole numbers: no gradient
 
-WHERE THERE IS NO DERIVATIVE, refused in words by the guard: a repeated eigenvalue (or two blocks that share one), a subdiagonal
-entry of H that is 0, a singular D, a condition number whose two largest singular values are equal.
-NOT SERVED: a stack of matrices, the homogeneous pairs of eig, the unitary factors of qz with output='complex' (their phases are the
-iteration's own), alpha and beta of a complex pair in ordqz, u and vh of cossin.
+THE ROUNDED PRODUCTS' GRADIENT IS A CONVENTION, the straight-through one, and no derivative of what the function computes: that is a
+staircase, of slope 0 between its steps.
+
+WHERE THERE IS NO DERIVATIVE, refused in words by the guard: a repeated eigenvalue (or two blocks that share one), a block [[a, b],
+[-b, a]] of a Schur form (every rotation keeps it, so Z is not the only one), a subdiagonal entry of H that is 0, a singular D, a
+condition number whose two largest singular values are equal, factors of a cosine-sine form with two equal angles.
+WHAT IS HELD AS THE CALL CHOSE IT, as the eigenvectors of linalg.eigh are: the sign or the phase of a vector (of an eigenvector whose
+largest entry is not the only one of its size, and of a reflector whose column was 0 already, the other choice is as near), the pivots
+of ldl, and of equal angles which stands first: cs then has the gradient at the factors the call answered, as linalg.svd's values.
+NOT SERVED: a stack of matrices; the homogeneous pairs of eig with b, and alpha and beta of a complex pair in ordqz (the scale of a
+pair is the iteration's own: their quotient has the rule of linalg.eigvals); the factors of qz with output='complex' (their phases are the
+iteration's own).
 
 THE COST. The systems of schur, qz and ordqz hold n (n - 1) / 2 unknowns (twice that for a pair), so the rule is for a matrix of order
 64 at most, whose system is of 2,016 (4,032) equations: 16 million words (65 million). expm_cond's holds what the function's does.
@@ -99,10 +108,11 @@ def fn_forms_words(name: String) raises -> String:
     if rule < 0:
         return String("")
     if name == "linalg.eig":
-        return String(". Its rule serves a and b: the eigenvalues and the unit vectors of one matrix, or of one pair, not as "
-                      + "homogeneous pairs")
+        return String(". Its rule serves a and b: the eigenvalues and the unit vectors of one matrix, or of one pair (whose "
+                      + "homogeneous alpha and beta have a scale of the iteration's own)")
     if name == "linalg.eigvals":
-        return String(". Its rule serves a and b: the eigenvalues of one matrix, or of one pair, not as homogeneous pairs")
+        return String(". Its rule serves a and b: the eigenvalues of one matrix, or of one pair (whose homogeneous alpha and beta "
+                      + "have a scale of the iteration's own)")
     if rule == _SCHUR:
         return String(". Its rule serves a: T and Z of one real matrix of order 64 at most; sdim is a whole number")
     if rule == _QZ:
@@ -117,15 +127,16 @@ def fn_forms_words(name: String) raises -> String:
     if rule == _LDL:
         return String(". Its rule serves A: lu and d of one real matrix, at the pivots the call chose; perm is whole numbers")
     if rule == _COSSIN:
-        return String(". Its rule serves X, X12, X21 and X22: cs, the cosines and sines, or with separate=True the angles, of one real "
-                      + "matrix; for the factors take linalg.svd of a block")
+        return String(". Its rule serves X, X12, X21 and X22: cs (with separate=True the angles), u and vh of one real matrix; the factors "
+                      + "where no identity block of cs is of order 2 or more (its vectors are then not the only ones), of order 64 at most")
     if rule == _EXPM_COND:
         return String(". Its rule serves A, one real matrix")
     if rule == _SKETCH:
         return String(". Its rule serves input_matrix, one real matrix")
     if name == "linalg.matmul_bf16":
-        return String(". Its rule serves a, given as float32 numbers; bfloat16 bits are whole numbers")
-    return String(". Its rule serves a and b, given as numbers; codes are whole numbers")
+        return String(". Its rule serves a, given as float32 numbers; b is bfloat16 bits, whole numbers")
+    return String(". Its rule serves a and b, given as numbers, and passes their rounding through (the straight-through convention); "
+                  + "codes are whole numbers")
 
 
 def fn_forms_outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
@@ -137,7 +148,10 @@ def fn_forms_outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims
     var n = call.out_shape.d[0]
     if rule == _EIGEN and call.output > 0:
         outputs.append(0)
-        dims.append([n, 2])
+        if call.truth("homogeneous_eigvals", False):
+            dims.append([2, n, 2])
+        else:
+            dims.append([n, 2])
     elif rule == _SCHUR and call.output < 2 and not call.complex:
         outputs.append(1 - call.output)
         dims.append([n, n])
@@ -284,7 +298,8 @@ def _along(mut s: RuleStatement, a: Int, b: Int) raises -> Int:
 def _eigen(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var a = s.arg(String("a"))
     var b = s.arg(String("b"))
-    if not _square(s, a) or (b >= 0 and not _square(s, b)) or call.truth("homogeneous_eigvals", False):
+    var paired = call.truth("homogeneous_eigvals", False)  # (w above a row of ones; of two matrices alpha above beta)
+    if not _square(s, a) or (b >= 0 and (paired or not _square(s, b))):
         return -1
     if (b >= 0 and s.p.dim(b, 0) != s.p.dim(a, 0)) or (b < 0 and call.at("b") >= 0) or call.output > 2:
         return -1
@@ -300,10 +315,11 @@ def _eigen(call: RuleCall, mut s: RuleStatement) raises -> Int:
         still_b = s.p.pattern(n, RULE_EQ)
     if call.output > 0:
         return _eigenvectors(call, s, still_a, still_b, step_a, step_b)
-    if not call.complex or call.out_shape.ndim != 2:
+    if not call.complex or call.out_shape.ndim != (3 if paired else 2):
         return -1
-    var wr = s.p.pair_part(s.answer, 0)
-    var wi = s.p.pair_part(s.answer, 1)
+    var answer = s.p.reshape(s.p.narrow(s.answer, 0, 0, 1), [n, 2]) if paired else s.answer
+    var wr = s.p.pair_part(answer, 0)
+    var wi = s.p.pair_part(answer, 1)
     # a border that no eigenvector is likely to be orthogonal to
     var line = _counting(s.p, n)
     var u = s.formula(String("1.5+sin(1+2*i+0.3*i*i)"), [String("i")], [line])
@@ -333,7 +349,10 @@ def _eigen(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var m_im = s.p.pair_part(move, 1)
     var q_re = s.p.div(s.p.add(s.p.mul(m_re, c), s.p.mul(m_im, d)), size)
     var q_im = s.p.div(s.p.sub(s.p.mul(m_im, c), s.p.mul(m_re, d)), size)
-    return s.p.add(s.hold(s.answer), s.p.pair_of(q_re, q_im))
+    var moved = s.p.pair_of(q_re, q_im)
+    if paired:  # (the ones stand still)
+        moved = s.p.pad(s.p.reshape(moved, [1, n, 2]), 0, 0, 1)
+    return s.p.add(s.hold(s.answer), moved)
 
 
 def _complex_part(mut s: RuleStatement, wr: Int, wi: Int, z: Int, which: Int) raises -> Int:
@@ -359,8 +378,11 @@ def _eigenvectors(call: RuleCall, mut s: RuleStatement, still_a: Int, still_b: I
         return -1
     var n = s.p.dim(still_a, 0)
     var left = call.output == 1
-    var wr = s.p.pair_part(s.others[0], 0)
-    var wi = s.p.pair_part(s.others[0], 1)
+    var values = s.others[0]
+    if s.p.rank(values) == 3:  # (homogeneous_eigvals: above a row of ones)
+        values = s.p.reshape(s.p.narrow(values, 0, 0, 1), [n, 2])
+    var wr = s.p.pair_part(values, 0)
+    var wi = s.p.pair_part(values, 1)
     var a = still_a
     var b = still_b
     var da = step_a
@@ -404,8 +426,14 @@ def _eigenvectors(call: RuleCall, mut s: RuleStatement, still_a: Int, still_b: I
         return s.p.add(known, s.p.transpose(d_re))
     var d_im = s.p.narrow(solved, 1, n, n)
     # the entry of largest magnitude stays real: dx - i t x with t = Im(dx) / x there
+    # (audit w1248a: of entries of one size, (1, -i) for one, the first that IS real, as the function takes the first on a tie: the
+    # sum over every tied entry turned the vector by another entry's change)
     var sizes = s.p.add(s.p.mul(x_re, x_re), s.p.mul(x_im, x_im))
-    var top = s.p.compare(RULE_EQ, sizes, s.p.largest(sizes, [1]))
+    var names: List[String] = [String("s"), String("m"), String("i"), String("k")]
+    var place = s.p.reshape(_counting(s.p, n), [1, n])
+    var chosen = s.formula(String("ge(s,0.999999*m)*eq(i,0)*(") + String(n) + "-k)", names,
+                           [sizes, s.p.largest(sizes, [1]), x_im, place])
+    var top = s.p.compare(RULE_EQ, chosen, s.p.largest(chosen, [1]))
     var turn = s.p.div(_along(s, top, d_im), _along(s, top, x_re))
     var e_re = s.p.add(d_re, s.p.mul(turn, x_im))
     var e_im = s.p.sub(d_im, s.p.mul(turn, x_re))
@@ -488,7 +516,7 @@ def _kept_zeros(mut s: RuleStatement, t: Int) raises -> Int:
 
 
 comptime _MAXIMUM = 67  # (the session's operation: autograd/ops_api.mojo OPS_MAXIMUM)
-comptime _BLOCK_WORDS = "two eigenvalues are equal to float32's precision, where the form has no derivative"
+comptime _BLOCK_WORDS = "two eigenvalues are equal to float32's precision, or a 2 x 2 block [[a, b], [-b, a]] is kept by every rotation, and the form has no derivative there (linalg.eigvals has one for a simple eigenvalue)"
 
 
 def _schur_moves(mut s: RuleStatement, step: Int, t: Int, z: Int, mut moved_t: Int, mut moved_z: Int) raises:
@@ -657,7 +685,8 @@ def _qz(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var line = _diagonal_of(s, moved_one if call.output == 2 else moved_two, 0, 0, n)
         # (in a block the pair's numbers are no entries of S and R)
         var beside = s.p.abs(s.p.mul(one, s.p.pattern(n, RULE_GT)))
-        s.refuse(_against_zero(s, beside, RULE_NE), String("a pair of eigenvalues is complex: AA and BB have a derivative there"))
+        s.refuse(_against_zero(s, beside, RULE_NE), String("a pair of eigenvalues is complex, and the scale of its alpha and beta is the ")
+                 + "iteration's own: AA, BB and the eigenvalues of linalg.eigvals have a derivative there")
         if call.complex:
             line = s.p.pair_of(line, s.p.full([n], Float32(0)))
         return s.p.add(known, line)
@@ -773,9 +802,89 @@ def _ldl(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 # ================================================================================================ the cosine-sine form
+def _cossin_factor(output: Int, separate: Bool) -> Bool:
+    """Whether `output` is a factor: u (0) or vh (2), or with separate=True their blocks, U1 (3), U2 (6), V1 (5) and V2 (8)
+    (autograd/function_node.mojo `fn_outputs` THE NUMBERS)."""
+    if separate:
+        return output == 3 or output == 6 or output == 5 or output == 8
+    return output == 0 or output == 2
+
+
+def _blocks_lower(mut s: RuleStatement, first: Int, m: Int) raises -> _Lower:
+    """The places below the diagonal of the two diagonal blocks, of orders `first` and m - `first`, of a matrix of order m; `count` 0:
+    none, and its lines are no values."""
+    var rows = List[Int]()
+    var columns = List[Int]()
+    var count = 0
+    for j in range(m - 1):  # small-loop(a small matrix's columns)
+        var left = (first if j < first else m) - 1 - j
+        if left < 1:
+            continue
+        rows.append(s.p.add(_counting(s.p, left), s.p.full([1], Float32(j + 1))))
+        columns.append(s.p.full([left], Float32(j)))
+        count += left
+    if count == 0:
+        return _Lower(-1, -1, 0)
+    return _Lower(s.p.join(rows, 0), s.p.join(columns, 0), count)
+
+
+def _cossin_turned(call: RuleCall, mut s: RuleStatement, u: Int, cs: Int, vh: Int, move: Int, m: Int, p: Int, q: Int) raises -> Int:
+    """The factor asked for, and how it turns (lane w1248a). With U = u' du and V = dvh vh', antisymmetric and of u's and vh's blocks,
+    N = u' dX vh' = U C + dC + C V, so C' N = C' U C + V + C' dC, antisymmetric for an X that stays orthogonal (of another change its
+    antisymmetric part is taken: the nearest one that does). C' dC is one number at the column of each cosine's sine. The numbers below
+    the diagonal are m (m - 1) / 2 equations, as many as U, V and the angles have numbers exactly where no identity block of the form
+    is of order 2 or more: one that is can be turned with nothing else moving, and its vectors have no derivative."""
+    var r = min(min(p, m - p), min(q, m - q))
+    var by_u = _blocks_lower(s, p, m)
+    var by_v = _blocks_lower(s, q, m)
+    var count = m * (m - 1) // 2
+    if m > _MOST_ORDER or by_u.count + by_v.count + r != count:
+        return -1
+    var at = _lower_places(s, m)
+    var i_down = s.p.reshape(at.rows, [count, 1])
+    var j_down = s.p.reshape(at.columns, [count, 1])
+    # the numbers of V, then those of the angles: each is itself one entry
+    var line = _counting(s.p, r)
+    var rows = s.p.add(line, s.p.full([1], Float32(q + min(m - p, m - q) - r)))
+    var columns = s.p.add(line, s.p.full([1], Float32(min(p, q) - r)))
+    if by_v.count > 0:
+        rows = s.p.join([by_v.rows, rows], 0)
+        columns = s.p.join([by_v.columns, columns], 0)
+    var plain = by_v.count + r
+    var system = s.p.mul(s.p.compare(RULE_EQ, i_down, s.p.reshape(rows, [1, plain])),
+                         s.p.compare(RULE_EQ, j_down, s.p.reshape(columns, [1, plain])))
+    if by_u.count > 0:
+        var a = s.p.reshape(by_u.rows, [1, by_u.count])
+        var b = s.p.reshape(by_u.columns, [1, by_u.count])
+        var dims: List[Int] = [count, by_u.count]
+        var one = s.p.mul(_index(s.p, cs, [a, i_down], dims), _index(s.p, cs, [b, j_down], dims))
+        var two = s.p.mul(_index(s.p, cs, [b, i_down], dims), _index(s.p, cs, [a, j_down], dims))
+        system = s.p.join([system, s.p.sub(one, two)], 1)
+    var over = _inverted(s, system, String("two of the angles are equal to float32's precision, and the factors have no derivative there"))
+    var full = s.p.matmul(s.p.transpose(cs), move)
+    var half = s.p.scale(s.p.sub(full, s.p.transpose(full)), Float32(0.5))
+    var right = s.p.reshape(_line_of(s, half, at.rows, at.columns, count), [count, 1])
+    var w = s.p.line(s.p.matmul(over, right))
+    var known = s.hold(s.answer)
+    var of_u = call.output == 0 or call.output == 3 or call.output == 6
+    var places = by_u.copy() if of_u else by_v.copy()
+    if places.count == 0:  # (blocks of order 1: a sign, which does not move)
+        return stated_beside(s, known)
+    var turn = _antisymmetric(s, s.p.narrow(w, 0, plain if of_u else 0, places.count), places, m)
+    var moved = s.p.matmul(u, turn) if of_u else s.p.matmul(turn, vh)
+    if call.output == 0 or call.output == 2:
+        return s.p.add(known, moved)
+    var first = p if of_u else q
+    var begins = 0 if call.output == 3 or call.output == 5 else first
+    var order = first if begins == 0 else m - first
+    # (a block of order 1 beside a larger one is a sign: its part of `moved` is 0, and moves with X by nothing)
+    return stated_beside(s, s.p.add(known, s.p.narrow(s.p.narrow(moved, 0, begins, order), 1, begins, order)))
+
+
 def _cossin(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var x = s.arg(String("X"))
-    if x < 0 or s.p.rank(x) != 2 or call.output != 1:
+    var separate = call.truth("separate", False)
+    if x < 0 or s.p.rank(x) != 2 or not (call.output == 1 or _cossin_factor(call.output, separate)):
         return -1
     var p = call.whole("p", 0)
     var q = call.whole("q", 0)
@@ -802,7 +911,9 @@ def _cossin(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var vh = s.p.output(u, 2, [m, m])
     var move = s.p.matmul(s.p.matmul(s.p.transpose(u), _change(s, x)), s.p.transpose(vh))
     var known = s.hold(s.answer)
-    if not call.truth("separate", False):
+    if call.output != 1:
+        return _cossin_turned(call, s, u, cs, vh, move, m, p, q)
+    if not separate:
         return s.p.add(known, s.p.mul(move, _against_zero(s, cs, RULE_NE)))
     var r = min(min(p, m - p), min(q, m - q))
     var first = min(p, q) - r            # the identity block before the cosines

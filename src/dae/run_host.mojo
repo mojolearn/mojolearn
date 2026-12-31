@@ -8,12 +8,13 @@ from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from dae.call import DaePull, DaeStart
 from dae.pull_body import dae_pull_begin, dae_pull_end, dae_pull_ints, dae_pull_rows, dae_pull_words
-from dae.start_body import dae_start_unit, dae_start_words, dae_turn_unit, dae_turn_words
+from dae.start_body import DAE_ASKED_INTS, dae_start_asked_unit, dae_start_unit, dae_start_words, dae_turn_unit, dae_turn_words
 from dae.stepper import DaeStepper, dae_kept_words
+from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
 from optimize.host.host import _f, _tasks, _words32
 from optimize.host.host_ivp import ivp_run_host
 from optimize.linalg_body import PI
-from optimize.words import IV_N, IV_NARGS, IV_NT, IV_STEPS
+from optimize.words import IV_ASKS, IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_N, IV_NARGS, IV_NT, IV_STEPS
 
 
 @always_inline
@@ -21,8 +22,8 @@ def _i(address: Int) -> PI:
     return PI(unsafe_from_address=address)
 
 
-def dae_solve_host[IMPLICIT: Bool, M: Int, KEPT: Bool](a: List[Int], p: List[Int], work: Int) raises:
-    ivp_run_host[M, DaeStepper[IMPLICIT, M, KEPT]](a, p, work)
+def dae_solve_host[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](a: List[Int], p: List[Int], work: Int) raises:
+    ivp_run_host[M, DaeStepper[IMPLICIT, M, KEPT, ASKED]](a, p, work)
 
 
 def dae_start_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int) raises -> List[Int32]:
@@ -60,6 +61,64 @@ def dae_start_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStar
     _ = plan^
     _ = len(c)
     _ = len(spare)
+    return status^
+
+
+def dae_start_asked_host[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps,
+                                         replay: StepReplay) raises -> List[Int32]:
+    """`dae_start_host` for programs that call the library, in rounds: every state's run, split over the workers, then a replay for
+    each state that asked (optimize/asked_stepper.mojo). The states' workspaces stand from round to round."""
+    var n = p[IV_N]
+    var q = p.copy()
+    var tapes = StepTapes(c, B, q[IV_ASK_POINT], q[IV_ASK_ROOM])
+    q[IV_COUNT] = B
+    q[IV_ASKS] = tapes.first
+    var sized = _words32(q)
+    var words = dae_start_words(_i(Int(sized.unsafe_ptr())))
+    var ws = List[Float32](unsafe_uninit_length=B * words)
+    var piv = List[Int32](length=B * n, fill=Int32(0))
+    var told = List[Int32](length=B * DAE_ASKED_INTS, fill=Int32(0))
+    var ws_at = Int(ws.unsafe_ptr())
+    var piv_at = Int(piv.unsafe_ptr())
+    var told_at = Int(told.unsafe_ptr())
+    var y0 = call.y0
+    var guessed = call.yp0 != 0
+    var yp0 = call.yp0 if guessed else call.y0
+    var spare = List[Float32](unsafe_uninit_length=2 * B * n if call.pair == 0 else 1)  # (written, never read)
+    var pair = call.pair if call.pair != 0 else Int(spare.unsafe_ptr())
+    var first = call.first
+    var slope = call.slope
+    var tasks = _tasks(B, work)
+    var chunk = ceildiv(B, tasks)
+    var start = True
+    while True:  # driver-loop: over the rounds (one an evaluation of the state that asks most)
+        tapes.round(asked.where)
+        q[IV_ASK_ROWS] = tapes.rows
+        var plan = _words32(q)
+        var spec = Int(plan.unsafe_ptr())
+        var prm = tapes.block.base()
+
+        def task(u: Int) {imm spec, imm prm, imm words, imm ws_at, imm piv_at, imm told_at, imm y0, imm yp0, imm guessed, imm pair,
+                          imm first, imm slope, imm start, imm n, imm B, imm chunk}:
+            for t in range(u * chunk, min(B, (u + 1) * chunk)):  # native data loop (one host task's states)
+                dae_start_asked_unit[IMPLICIT](
+                    _f(prm), _i(spec), _f(ws_at).unsafe_offset(t * words), _i(piv_at).unsafe_offset(t * n), _f(y0).unsafe_offset(t * n),
+                    _f(yp0).unsafe_offset(t * n), guessed, _f(pair).unsafe_offset(2 * t * n), _f(first).unsafe_offset(t * n),
+                    _f(slope).unsafe_offset(t * n), _i(told_at).unsafe_offset(t * DAE_ASKED_INTS), t, start)
+
+        host_parallelize(task, tasks)
+        _ = plan^
+        start = False
+        if not tapes.answered(told_at, DAE_ASKED_INTS, 1, asked, replay):
+            break
+    var status = List[Int32](capacity=B)
+    for t in range(B):  # driver-loop: over the states' status words
+        status.append(told[t * DAE_ASKED_INTS])
+    _ = tapes^
+    _ = len(ws)  # read and written through their addresses up to here
+    _ = len(piv)
+    _ = len(spare)
+    _ = sized^
     return status^
 
 

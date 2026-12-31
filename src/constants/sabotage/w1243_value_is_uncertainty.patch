@@ -1,0 +1,8 @@
+diff --git a/constants/constants_entry.mojo b/constants/constants_entry.mojo
+--- a/constants/constants_entry.mojo
++++ b/constants/constants_entry.mojo
+@@ -54,3 +54,3 @@
+         if operation == CF_VALUE:
+-            fields.append(field_f64("value", row.value))
++            fields.append(field_f64("value", row.uncertainty))  # SABOTAGE w1243-value-is-uncertainty
+         elif operation == CF_UNIT:

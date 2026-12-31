@@ -10,19 +10,22 @@ from core.member_dtypes import MEMBER_F32
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_i32_into
 from dae.call import DAE_ANSWERS, DAE_HOME, DAE_STAYS, DaePull, DaeStart
 from dae.pull_body import dae_pull_begin, dae_pull_end, dae_pull_ints, dae_pull_rows, dae_pull_words
-from dae.start_body import dae_start_unit, dae_start_words, dae_turn_unit, dae_turn_words
+from dae.start_body import DAE_ASKED_INTS, dae_start_asked_unit, dae_start_unit, dae_start_words, dae_turn_unit, dae_turn_words
 from dae.stepper import DaeStepper, dae_kept_words
 from max.gpu.host import DeviceBuffer, DeviceContext
+from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes
 from optimize.device import OPT_TPB, _download, _gid, _grid, _opt_ctx, _up, _up_bound, _up_i32, opt_words32
 from optimize.device_ivp import ivp_run_device
 from optimize.linalg_body import PF, PI
-from optimize.words import IV_FLOATS, IV_LEN, IV_N, IV_NARGS, IV_NT, IV_STEPS, opt_range
+from optimize.words import (
+    IV_ASKS, IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_FLOATS, IV_LEN, IV_N, IV_NARGS, IV_NT, IV_STEPS, opt_range,
+)
 
 comptime _INT_POOL = "MojolearnDaeIntStagesIdenticalV1" if TRANSFER_TIER_IDENTICAL else "MojolearnDaeIntStagesFastV1"
 
 
-def dae_solve_device[IMPLICIT: Bool, M: Int, KEPT: Bool](a: List[Int], p: List[Int]) raises:
-    ivp_run_device[M, DaeStepper[IMPLICIT, M, KEPT]](a, p)
+def dae_solve_device[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](a: List[Int], p: List[Int]) raises:
+    ivp_run_device[M, DaeStepper[IMPLICIT, M, KEPT, ASKED]](a, p)
 
 
 def dae_start_kernel[IMPLICIT: Bool](y0: PF, yp0: PF, prm: PF, spec: PI, ws: PF, piv: PI, pair: PF, state: PF, slope: PF, status: PI,
@@ -141,6 +144,86 @@ def dae_start_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeSt
     _ = plan^
     _ = len(c)
     return home^
+
+
+def dae_start_asked_kernel[IMPLICIT: Bool](y0: PF, yp0: PF, prm: PF, spec: PI, ws: PF, piv: PI, pair: PF, state: PF, slope: PF, told: PI,
+                                           first: Int32, count: Int32, guessed: Int32, start: Int32):
+    """`dae_start_kernel` for programs that call the library: one run of a round (dae/start_body.mojo `dae_start_asked_unit`); the
+    tapes and `told` are the range's, the starts and the answers the call's."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var b = Int(first) + t
+    dae_start_asked_unit[IMPLICIT](
+        prm, spec, ws.unsafe_offset(t * dae_start_words(spec)), piv.unsafe_offset(t * n), y0.unsafe_offset(b * n),
+        yp0.unsafe_offset(b * n), guessed != Int32(0), pair.unsafe_offset(2 * b * n), state.unsafe_offset(b * n),
+        slope.unsafe_offset(b * n), told.unsafe_offset(t * DAE_ASKED_INTS), t, start != Int32(0))
+
+
+def dae_start_asked_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, asked: AskedSteps,
+                                           replay: StepReplay) raises -> List[Int32]:
+    """`dae_start_device` for programs that call the library: a range of states in rounds, one launch and then a replay for each
+    state that asked (optimize/asked_stepper.mojo). A round brings home DAE_ASKED_INTS words a state."""
+    var ctx = _opt_ctx()
+    var n = p[IV_N]
+    var q = p.copy()
+    q[IV_ASKS] = len(c)
+    var sized = opt_words32(q)
+    var words = dae_start_words(PI(unsafe_from_address=Int(sized.unsafe_ptr())))
+    var most = opt_range(words + n, B)
+    var y0 = _up(ctx, call.y0, B * n, call.y0_there)
+    var yp0 = _guess(ctx, call, B * n)
+    var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
+    var piv = ctx.enqueue_create_buffer[DType.int32](most * n)
+    var pair = answer_words[DType.float32](ctx, call.pair, 2 * B * n, call.pair != 0)
+    var state = answer_words[DType.float32](ctx, call.first, B * n, call.end != DAE_HOME)
+    var slope = answer_words[DType.float32](ctx, call.slope, B * n, call.end == DAE_ANSWERS)
+    var told = ctx.enqueue_create_buffer[DType.int32](most * DAE_ASKED_INTS)
+    var status = List[Int32](capacity=B)
+    var first = 0
+    while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
+        var count = min(most, B - first)
+        var tapes = StepTapes(c, count, q[IV_ASK_POINT], q[IV_ASK_ROOM])
+        q[IV_COUNT] = count
+        var start = True
+        while True:  # driver-loop: over the rounds (one an evaluation of the state that asks most)
+            tapes.round(asked.where)
+            q[IV_ASK_ROWS] = tapes.rows
+            var plan = opt_words32(q)
+            var spec = _up_i32(ctx, plan)
+            var prm = device_view[DType.float32](ctx, tapes.block.base(), tapes.block.count)
+            ctx.enqueue_function[dae_start_asked_kernel[IMPLICIT]](
+                y0.unsafe_ptr(), yp0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), piv.unsafe_ptr(),
+                pair.unsafe_ptr(), state.unsafe_ptr(), slope.unsafe_ptr(), told.unsafe_ptr(), Int32(first), Int32(count),
+                Int32(0 if call.yp0 == 0 else 1), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            var home = _statuses(ctx, told, count * DAE_ASKED_INTS)  # waits for the launch
+            _ = spec^  # named past the wait
+            _ = prm^
+            _ = plan^
+            start = False
+            if tapes.answered(Int(home.unsafe_ptr()), DAE_ASKED_INTS, 1, asked, replay):
+                _ = len(home)  # (read through its address)
+                continue
+            for t in range(count):  # driver-loop: over the states' status words
+                status.append(home[t * DAE_ASKED_INTS])
+            break
+        _ = tapes^
+        first += count
+    if call.end != DAE_STAYS:
+        _land(ctx, state, 0, B * n, call.first, call.end == DAE_ANSWERS)
+        _land(ctx, slope, 0, B * n, call.slope, call.end == DAE_ANSWERS)
+    ctx.synchronize()
+    _ = y0^
+    _ = yp0^
+    _ = ws^
+    _ = piv^
+    _ = pair^
+    _ = state^
+    _ = slope^
+    _ = told^
+    _ = sized^
+    return status^
 
 
 def dae_turn_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int) raises -> List[Int32]:

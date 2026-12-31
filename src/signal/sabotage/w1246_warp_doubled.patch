@@ -1,7 +1,7 @@
 diff --git a/signal/rules_designs.mojo b/signal/rules_designs.mojo
 --- a/signal/rules_designs.mojo
 +++ b/signal/rules_designs.mojo
-@@ -582,3 +582,3 @@
+@@ -584,3 +584,3 @@
      var rate = setting(s, call, String("fs"), 2.0)
 -    return s.formula(String("A=3.141592653589793*w/f;b*sin(A)/cos(A)"), [String("w"), String("f"), String("b")],
 +    return s.formula(String("A=3.141592653589793*w/f;2*b*sin(A)/cos(A)"), [String("w"), String("f"), String("b")],  # SABOTAGE w1246-warp-doubled: twice the prewarped frequency

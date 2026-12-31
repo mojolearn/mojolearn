@@ -225,6 +225,11 @@ from optimize.function_rows_elementwise import (
 from orthopoly.function_rows_orthopoly import fn_orthopoly_route_serves, fn_orthopoly_route, FN_ORTHOPOLY_ROUTE_TABLES
 # lane w1237: stats.sampling (sampling/sampling_entry.mojo; the unit sampling serves it and holds nothing else)
 from sampling.function_rows_sampling import fn_sampling_route_serves, fn_sampling_route, FN_SAMPLING_ROUTE_TABLES
+# lane w1243: scipy.constants' functions (constants/constants_entry.mojo; the unit constants), scipy.io's files (formats/io_entry.mojo;
+# the unit fileio) and the pictures' coordinates (plots/plots_entry.mojo; the unit plots); each unit holds nothing else
+from constants.function_rows_constants import fn_constants_route_serves, fn_constants_route, FN_CONSTANTS_ROUTE_TABLES
+from formats.function_rows_io import fn_io_route_serves, fn_io_route, FN_IO_ROUTE_TABLES
+from plots.function_rows_plots import fn_plots_route_serves, fn_plots_route, FN_PLOTS_ROUTE_TABLES
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -451,6 +456,12 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_orthopoly_route(table)
     if fn_fem_route_serves(table):  # lane w1234
         return fn_fem_route(table)
+    if fn_constants_route_serves(table):  # lane w1243
+        return fn_constants_route(table)
+    if fn_io_route_serves(table):  # lane w1243
+        return fn_io_route(table)
+    if fn_plots_route_serves(table):  # lane w1243
+        return fn_plots_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -465,6 +476,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
         + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_DIFFERENTIATE_ROUTE_TABLES + ", "
         + FN_ELEMENTWISE_ROUTE_TABLES + ", " + FN_ORTHOPOLY_ROUTE_TABLES + ", " + FN_SAMPLING_ROUTE_TABLES + ", "
+        + FN_CONSTANTS_ROUTE_TABLES + ", " + FN_IO_ROUTE_TABLES + ", " + FN_PLOTS_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES

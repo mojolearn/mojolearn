@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
+--- a/metricsfn/rules_samples_last.mojo
++++ b/metricsfn/rules_samples_last.mojo
+@@ -721,3 +721,3 @@
+     at_edge += String("le(abs(z-t),0.000002*abs(t))") if side == "less" or side == "greater" else String("le(abs(abs(z)-abs(t)),0.000002*abs(t))")
+-    s.refuse(_formula(s.p, at_edge, pairs, at, List[String]())[0],
++    s.refuse(s.p.scale(_formula(s.p, at_edge, pairs, at, List[String]())[0], Float32(0)),
+              String("another pair of counts is exactly as extreme as the one observed, so the p-value jumps there"))

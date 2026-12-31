@@ -1,0 +1,7 @@
+--- a/spatial/rules_hulls.mojo
++++ b/spatial/rules_hulls.mojo
+@@ -213,3 +213,3 @@
+         var planes = s.answer if call.output == 3 else s.others[1]
+-        _crowded(s, points, planes)
++        _ = planes  # SABOTAGE w1248a-crowded-facet-served: a point on a facet is not looked for
+     if call.output == 3:

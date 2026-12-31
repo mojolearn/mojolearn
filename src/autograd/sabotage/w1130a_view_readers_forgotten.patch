@@ -1,12 +1,12 @@
 diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
-@@ -495,7 +495,7 @@
+@@ -1490,7 +1490,7 @@
          if life == OPL_OWN:
              until = k
          elif life == OPL_SHARES:
 -            until = last[p.n_in + k]
 +            until = k  # SABOTAGE w1130a-view-readers-forgotten (lane w1130a): a view's readers are not its base's
-         else:
-             last[p.n_in + k] = n
-             if life == OPL_UNDECLARED:
+         elif life == OPL_LENDS:
+             # lane w1251, a call that writes nothing (autograd/op_declared.mojo OPL_LENDS): its operands to the run's
+             # end (`until` stays n), its own value as an OPL_OWN operation's: to its last reader, which the walk has

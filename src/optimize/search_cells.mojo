@@ -4,6 +4,7 @@
 """The units optimize/search_run.mojo launches (lane w750, 2026-12-23): one operation code, a compile-time parameter, per
 body, so a kernel holds one body. a: the call's floats; q: its ints; s: what its launches read and write; ws: the unit's
 own scratch. Each body's file states its words."""
+from optimize.asked_cells import asked_method_unit  # lane w1254
 from optimize.cobyla_body import cobyla_unit
 from optimize.cobyqa_body import cobyqa_unit
 from optimize.dense_steps import dense_unit
@@ -32,13 +33,14 @@ from optimize.one_cells import one_load_unit, one_out_unit, one_seed_unit, one_t
 from optimize.open_root_body import open_unit
 from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
 from optimize.roots_body import HELD_KEPT, HELD_SOLVED, ROOT_KRYLOV, root_asked_unit, root_unit
-from optimize.rules_body import rules_unit
+from optimize.free_asked_body import free_asked_unit  # lane w1254
+from optimize.rules_body import rules_asked_unit, rules_start_unit, rules_unit
 from optimize.simplicial_body import complex_pool_unit, simplicial_pool_unit, simplicial_value_unit
 from optimize.tools_body import (
     bounded_unit, difference_base_unit, difference_unit, rosen_unit, search_line_unit, slope_unit,
 )
 from optimize.trf_linear_body import trf_linear_unit
-from optimize.trust_rules_body import trust_rules_unit
+from optimize.trust_rules_body import trust_asked_unit, trust_rules_unit
 
 #: root_unit's method m is code SU_ROOT + m (optimize/roots_body.mojo ROOT_*, at most 15)
 comptime SU_ROOT = 0
@@ -147,6 +149,20 @@ comptime SU_ONE_VALUE = 112
 comptime SU_ONE_SEED = 113
 comptime SU_ONE_TANGENT = 114
 comptime SU_ONE_OUT = 115
+#: a run of a solve whose programs call the library (lane w1254; optimize/asked_cells.mojo), a problem a unit: operation 5's
+#: method m is code SU_ASKED_METHOD + m (optimize/words.mojo MIN_*, under 48)
+comptime SU_ASKED_METHOD = 128
+comptime SU_ASKED_METHOD_LAST = 175
+#: SLSQP's, and a constraint's rows at a start; COBYLA's and COBYQA's; trust-constr's: with the objective's kept Hessian, with
+#: a constraint's, with both
+comptime SU_ASKED_RULES = 176
+comptime SU_ASKED_START = 177
+comptime SU_ASKED_COBYLA = 178
+comptime SU_ASKED_COBYQA = 179
+comptime SU_ASKED_TRUST = 180
+comptime SU_ASKED_TRUST_QUASI = 181
+comptime SU_ASKED_TRUST_LEARN = 182
+comptime SU_ASKED_TRUST_BOTH = 183
 #: the root finders' units whose program calls the library (lane w1255; optimize/roots_asked.mojo): code SU_ROOT_ASKED + the
 #: code above of the same unit (SU_ROOT .., SU_KRYLOV .., SU_KRYLOV_HELD .., SU_KRYLOV_SOLVED ..), the last of all
 comptime SU_ROOT_ASKED = 1024
@@ -325,6 +341,24 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         trust_rules_unit[False, True, True](t, a, q, s, ws)
     elif OP == SU_TRUST_QUASI_LEARN:
         trust_rules_unit[True, True, True](t, a, q, s, ws)
+    elif OP >= SU_ASKED_METHODand OP <= SU_ASKED_METHOD_LAST:
+        asked_method_unit[OP - SU_ASKED_METHOD](t, a, q, s, ws)
+    elif OP == SU_ASKED_RULES:
+        rules_asked_unit(t, a, q, s, ws)
+    elif OP == SU_ASKED_START:
+        rules_start_unit(t, a, q, s, ws)
+    elif OP == SU_ASKED_COBYLA:
+        free_asked_unit[True](t, a, q, s, ws)
+    elif OP == SU_ASKED_COBYQA:
+        free_asked_unit[False](t, a, q, s, ws)
+    elif OP == SU_ASKED_TRUST:
+        trust_asked_unit[False, False](t, a, q, s, ws)
+    elif OP == SU_ASKED_TRUST_QUASI:
+        trust_asked_unit[True, False](t, a, q, s, ws)
+    elif OP == SU_ASKED_TRUST_LEARN:
+        trust_asked_unit[False, True](t, a, q, s, ws)
+    elif OP == SU_ASKED_TRUST_BOTH:
+        trust_asked_unit[True, True](t, a, q, s, ws)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_SOLVED:
         root_asked_unit[ROOT_KRYLOV, OP - SU_ROOT_ASKED - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_HELD:

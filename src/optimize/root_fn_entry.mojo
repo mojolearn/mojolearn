@@ -157,15 +157,17 @@ struct _Solve(Movable):
         var aid = held_scratch(self.held, self.n, self.held_rank, self.held_memory) if self.held != 0 else 0
         aid += 1 + self.levels_words if len(self.levels) > 0 else 0
         var per = root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank, aid)
-        var asks = RootAsks(METHOD, self.search, self.n, self.count, len(self.asked.args), total, per)
+        var words = total
+        var asks = List[RootAsks]()  # (one or none)
         if self.asked.on:
-            asks.say(q, call.where)
-        var r = SearchRun[DEVICE](
-            a^, q^, asks.words if self.asked.on else total, 1 if self.asked.on else per, self.count,
-            self.limit * (len(plan) + self.n * self.n))
+            asks.append(RootAsks(METHOD, self.search, self.n, self.count, len(self.asked.args), total, per))
+            asks[0].say(q, call.where)
+            words = asks[0].words
+            per = 1  # (a start's scratch is among its own words of `s`)
+        var r = SearchRun[DEVICE](a^, q^, words, per, self.count, self.limit * (len(plan) + self.n * self.n))
         r.lend(parts)
         if self.asked.on:
-            self._asked[METHOD, DEVICE, INNER](r, asks, call.where)
+            self._asked[METHOD, DEVICE, INNER](r, asks[0], call.where)
         else:
             self._launch[METHOD, DEVICE, INNER](r)
         if parts.any():

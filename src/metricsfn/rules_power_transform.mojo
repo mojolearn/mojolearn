@@ -3,31 +3,12 @@
 """THE POWER TRANSFORMS IN A RULE'S STATEMENT (lane w1106, 2026-12-29; a leaf since lane w1110b): the transform of Box and Cox
 and Yeo and Johnson's, its derivative in lambda, and the lambda of the greatest likelihood as a function of the sample. Two
 rule modules write them: the statistics' (metricsfn/rules_samples.mojo: stats.boxcox and its kin) and the fits'
-(preprocessing.power_transform). Moved here unchanged from the first, with the four sums over a last axis they are made of.
+(preprocessing.power_transform). Moved here unchanged from the first. The four sums over a last axis they are made of are
+autograd/function_rule_statistics.mojo's.
 
 CARE: once per binding. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_state import RuleStatement, rule_pull
-
-
-def lines_end(s: RuleStatement, v: Int) -> List[Int]:
-    """v's last axis, as the list a sum takes."""
-    var one: List[Int] = [s.p.rank(v) - 1]
-    return one^
-
-
-def lines_total(mut s: RuleStatement, v: Int) raises -> Int:
-    var last = lines_end(s, v)
-    return s.p.sum(v, last)
-
-
-def lines_centred(mut s: RuleStatement, v: Int) raises -> Int:
-    var last = lines_end(s, v)
-    var middle = s.mean(v, last)
-    return s.p.sub(v, middle)
-
-
-def lines_extent(s: RuleStatement, v: Int) -> Int:
-    return s.p.dim(v, -1)
+from autograd.function_rule_statistics import lines_centred, lines_end, lines_extent, lines_total  # (read from here by the statistics' rules)
 
 
 def power_transformed(mut s: RuleStatement, x: Int, lam: Int, johnson: Bool) raises -> Int:

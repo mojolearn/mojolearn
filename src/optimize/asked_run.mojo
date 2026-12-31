@@ -19,9 +19,10 @@ jac there), each lent to the operation by its bit (words.mojo OW_LENT); on the C
 statements. A pending point is read by the replay IN ITS TAPE'S ROW, where the cell that asked wrote it, and the answer
 is written into the same row (usermodel/asked.mojo THE TAPE KEEPS ITSELF). So:
 
-WHAT CROSSES THE HOST. A round: the operation's own request up (its plan's ints and its settings) and its info rows
-down, MI_LEN words a problem: the flag a solver's caller reads, with the pending ask's kind and row. Once a solve: the
-host arrays the caller gave (x0, args, bounds) and the tapes' first words up, and x and jac down where the caller's are
+WHAT CROSSES THE HOST. A round: the info rows down, MI_LEN words a problem: the flag a solver's caller reads, with the
+pending ask's kind and row; nothing up (audit w1252a: the operation's own request, its ints and its settings, went up
+every round; it goes up once and is read where it lies, words.mojo OW_PLAN_BIT). Once a solve: that request, the host
+arrays the caller gave (x0, args, bounds) and the tapes' first words up, and x and jac down where the caller's are
 host arrays. No point, no answer, no row, no state.
 
 WHAT A ROUND COSTS. One run of the operation and one replay a pending problem (one call of the library). A run begins
@@ -30,9 +31,10 @@ L-BFGS's line search trials before the pending one (at most maxls - 1), Nelder-M
 n + 1, a shrink; n for the first simplex). N evaluations cost N rounds and O(N) rows read. The problems of a batch that
 have ended are run again with the others from their last iteration; they write the words they wrote.
 
-THE COUNT. What the program's own function nodes move between the host and the device at a replay (a function that
-reads its arrays on the host) is asked of the replay's session once a solve and noted on the process's hand-off
-counter (core/device_lent.mojo `lent_home_counted`), so a session that runs the solve as a node reports it.
+THE COUNT. What the program's own function nodes move between the host and the device in the replays of the WHOLE
+solve (a function that reads its arrays on the host) is asked of the replay once a solve (usermodel/replay.mojo
+`crossed`: every replay's, not the last one's) and noted on the process's hand-off counter (core/device_lent.mojo
+`lent_home_counted`), so a session that runs the solve as a node reports it.
 
 CARE: once per public call but for the rounds; a round allocates nothing here. State: none (the session and its program
 are the call's own, closed on every path). UNSAFE MEMORY OPERATIONS: the addresses of the buffers and lists handed to
@@ -47,11 +49,14 @@ from bayes.bayes_schema import BAYES_USER_HEAD
 from optimize.usermodel_objective import MIN_STATUS_ASKED, MIN_STATUS_DIVERGED, OBJ_ASKED
 from max.gpu.host import DeviceBuffer
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.device import _download, _opt_ctx, _up, _up_bound, _up_f32, opt_input_count
+from optimize.device import (
+    _download, _opt_ctx, _up, _up_bound, _up_f32, _up_i32, opt_floats32, opt_input_count, opt_words32,
+)
 from optimize.lent_parts import LentParts, opt_bound_words
 from optimize.words import (
     MI_ITER, MI_LEN, MI_NFEV, MI_STATUS, MIN_LBFGS, MIN_SLSQP, MW_BOUNDED, MW_LEN, MW_MAXCOR, MW_MAXLS, MW_MEQ, MW_METHOD,
-    MW_MINEQ, MW_OBJECTIVE, MW_SA, MW_SB, MW_SX0, OPT_LENT_WORDS, OPT_OP_MINIMIZE, OW_BOUND, OW_LENT, opt_lent_at,
+    MW_MINEQ, MW_OBJECTIVE, MW_SA, MW_SB, MW_SX0, OPT_LENT_WORDS, OPT_OP_MINIMIZE, OW_BOUND, OW_LENT, OW_PLAN_BIT,
+    OW_PLAN_FLOATS, OW_PLAN_INTS, opt_lent_at,
 )
 from usermodel.asked import (
     ASK_VALUE, ASK_VALUE_GRAD, ask_row_at, ask_state_words, ask_tape_begin, ask_tape_words,
@@ -184,6 +189,10 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
     var x_buf = -1  # where in `there` x, then jac, are this call's own device words, which come home once at the end
     var g_buf = -1
     var there = List[DeviceBuffer[DType.float32]]()
+    # (audit w1252a) the request itself as the kernel reads it, sent up ONCE (below) and kept with the other buffers
+    var request_ints = List[Int32]()
+    var request_floats = List[Float32]()
+    var there_ints = List[DeviceBuffer[DType.int32]]()
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
         var ctx = _opt_ctx()
         if len(ints) == MW_LEN:
@@ -230,17 +239,28 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
             g_at = Int(there[g_buf].unsafe_ptr())
             lent |= 1 << 4
         ints[MW_LEN + OW_LENT] |= lent
+        # THE REQUEST, ONCE A SOLVE (audit w1252a): every round runs the operation with these same ints and settings, and
+        # each run sent them up again (optimize/device.mojo `optimize_min_device`): the one thing that still went up a
+        # round. They go up here and the operation reads them where they lie (words.mojo OW_PLAN_BIT). The three words
+        # written after the upload are lent words, which no body reads
+        request_ints = opt_words32(ints)
+        request_floats = opt_floats32(floats)
+        there_ints.append(_up_i32(ctx, request_ints))
+        there.append(_up_f32(ctx, request_floats))
+        ints[MW_LEN + OW_PLAN_INTS] = Int(there_ints[0].unsafe_ptr())
+        ints[MW_LEN + OW_PLAN_FLOATS] = Int(there[len(there) - 1].unsafe_ptr())
+        ints[MW_LEN + OW_LENT] |= 1 << OW_PLAN_BIT
     var args = Lent(args_at, 0)
     var ones = Lent(seed_at, 0)
+    # the operation's addresses, the same every round (a list a round was made before)
+    var addresses: List[Int] = [x0_at, tapes_at, states_at, x_at, g_at, Int(info.unsafe_ptr()), block_at]
     var rounds = 0
     while True:  # driver-loop: over the rounds of one solve (one an evaluation the method asks)
         rounds += 1
         if rounds > ASKED_MOST_ROUNDS:
             raise Error("RuntimeError: " + where + ": the solve asked more than " + String(ASKED_MOST_ROUNDS)
                         + " evaluations of the objective's program")
-        _ = native_descriptor_call(table, OPT_OP_MINIMIZE,
-                                   [x0_at, tapes_at, states_at, x_at, g_at, Int(info.unsafe_ptr()), block_at], ints,
-                                   floats)
+        _ = native_descriptor_call(table, OPT_OP_MINIMIZE, addresses, ints, floats)
         var pending = 0
         for t in range(B):  # driver-loop: over the problems (their info rows; a replay where one is pending)
             var status = Int(info[t * MI_LEN + MI_STATUS])
@@ -264,9 +284,9 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
         if pending == 0:
             break
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        # THE COUNT (module note): what the program's own function nodes moved at a replay, once a solve
+        # THE COUNT (module note): what the program's own function nodes moved in EVERY replay of the solve, once a solve
         var moved = replay.crossed()
-        for _ in range(moved):  # small-loop(the transfers of one replay's function nodes: none where each reads on the device)
+        for _ in range(moved):  # small-loop(the transfers of the solve's replays: none where each function reads on the device)
             lent_home_counted()
         # the solve's x and jac come home once, where the caller's are host arrays (a method that forms no gradient
         # answers none: the entry's jac is then a field nobody reads)
@@ -280,3 +300,5 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
     _ = len(seed)
     _ = len(first)
     _ = len(there)
+    _ = len(there_ints)  # (the request's device words, read by every round's kernel)
+    _ = len(request_ints) + len(request_floats) + len(addresses)

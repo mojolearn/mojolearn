@@ -37,7 +37,9 @@ PRECISION. float32 between functions computed in float64: about 1e-6 of the deri
 number of degrees falls out (stdtridf, fdtridfd: F_v is of the size v^-2, its terms v^-1) what is lost is 1e-7 v.
 
 CARE: once per node and set of shapes, for a call whose gradient in a shape is asked; every other argument of a function with a line
-of autograd/function_rules_special.mojo keeps that line. A backward evaluates one quantile at 27 points an element. State: none; no
+of autograd/function_rules_special.mojo keeps that line. A backward evaluates one quantile at 27 points an element; the terms of a
+mixture's or a t's mean under them, 41 or 61, are held for as many points at a time as a table of 4 million numbers takes (`_slabs`):
+at least one, so a long array holds a fixed number of terms an element and never the points times the terms. State: none; no
 code but the tables and these statements. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, stated_number
@@ -126,6 +128,7 @@ comptime _PSI_APART: StaticString = (
 )
 comptime _MIXED = 41  # the values of J
 comptime _RADII = 61  # the points of log R
+comptime _MOST_TABLE = 4194304  # the numbers of one table of points, terms and elements
 
 
 def fn_shapes_find(name: String) raises -> Int:
@@ -205,9 +208,26 @@ def _gamma_shape(mut s: RuleStatement, a: Int, low: Int, high: Int) raises -> In
     return shape_summed(s, _one(s, text, names, values), 1)
 
 
-def _points(mut s: RuleStatement) raises -> Int:
-    """0 .. 26 as a column beside the mixture's or the radii's axis."""
-    return s.p.reshape(_counting(s.p, SHAPE_POINTS), [SHAPE_POINTS, 1])
+def _slabs(s: RuleStatement, values: List[Int], inner: Int) -> List[Int]:
+    """The points 0 .. 26 of the integral parted so that a table of them, of the `inner` values under each and of every element holds at
+    most _MOST_TABLE numbers (one point alone where that is not enough): where each part begins, and 27. One part for up to some
+    thousands of elements; a long array is walked part by part, so what is held an element does not grow with the points."""
+    var elements = 1
+    for j in range(len(values)):  # small-loop(the law's parameters)
+        elements = max(elements, s.p.shapes[values[j]].count())
+    var each = max(1, min(SHAPE_POINTS, _MOST_TABLE // (elements * inner)))
+    var starts = List[Int]()
+    var at = 0
+    while at < SHAPE_POINTS:  # small-loop(the parts: at most 27)
+        starts.append(at)
+        at += each
+    starts.append(SHAPE_POINTS)
+    return starts^
+
+
+def _points(mut s: RuleStatement, start: Int, end: Int) raises -> Int:
+    """The points start .. end - 1 as a column beside the mixture's or the radii's axis."""
+    return s.p.reshape(s.p.narrow(_counting(s.p, SHAPE_POINTS), 0, start, end - start), [end - start, 1])
 
 
 def _mixture_shape(mut s: RuleStatement, law: String, given: List[Int], low: Int, high: Int, second: Bool) raises -> Int:
@@ -226,7 +246,9 @@ def _mixture_shape(mut s: RuleStatement, law: String, given: List[Int], low: Int
     names.append(String("j"))
     values.append(shape_wide(s, low, 2))
     values.append(shape_wide(s, high, 2))
-    values.append(_points(s))
+    var starts = _slabs(s, values, _MIXED)
+    var at_points = len(values)
+    values.append(-1)  # (the points, a part at a time)
     values.append(_counting(s.p, _MIXED))
     # the points of the law, and the logarithm of its gamma or beta variable there (g; R of 1 - g)
     var text = String(SHAPE_POINT) + "M=le(P,C);H=where(M,P*Q,1-C*Q);l=0.5*c;"
@@ -253,20 +275,26 @@ def _mixture_shape(mut s: RuleStatement, law: String, given: List[Int], low: Int
             psi = String("(digamma(b)-digamma(a+b+I))")
             known = String("log(R)")
     # three sums over j and k: the weights of a point first, then the mean of the scores under them
-    var parts = _formula(s.p, text + "G&G*" + psi + "&W*where(M,P,-C)&" + known, names, values, List[String]())
-    var last = s.p.rank(parts[0]) - 1
-    var whole = s.p.sum(parts[0], [last])
-    var weighed = s.p.sum(parts[1], [last])
-    var each: List[String] = [String("g"), String("h"), String("w"), String("l")]
-    var made = _one(s, String("w*(l-h/g)"), each, [whole, weighed, parts[2], parts[3]])
-    return shape_summed(s, made, 2)
+    var total = -1
+    for k in range(len(starts) - 1):  # small-loop(the parts of the points: one, but for a long array)
+        values[at_points] = _points(s, starts[k], starts[k + 1])
+        var parts = _formula(s.p, text + "G&G*" + psi + "&W*where(M,P,-C)&" + known, names, values, List[String]())
+        var last = s.p.rank(parts[0]) - 1
+        var whole = s.p.sum(parts[0], [last])
+        var weighed = s.p.sum(parts[1], [last])
+        var each: List[String] = [String("g"), String("h"), String("w"), String("l")]
+        var made = shape_summed(s, _one(s, String("w*(l-h/g)"), each, [whole, weighed, parts[2], parts[3]]), 2)
+        total = made if total < 0 else s.p.add(total, made)
+    return total
 
 
 def _student_shape(mut s: RuleStatement, v: Int, c: Int, low: Int, high: Int) raises -> Int:
     """The derivative of the noncentral t distribution function (v degrees, noncentrality c) in v."""
     var names: List[String] = [String("v"), String("c"), String("P"), String("C"), String("k"), String("j")]
-    var values: List[Int] = [shape_wide(s, v, 2), shape_wide(s, c, 2), shape_wide(s, low, 2), shape_wide(s, high, 2), _points(s),
-                             _counting(s.p, _RADII)]
+    var values: List[Int] = [shape_wide(s, v, 2), shape_wide(s, c, 2), shape_wide(s, low, 2), shape_wide(s, high, 2)]
+    var starts = _slabs(s, values, _RADII)
+    values.append(-1)  # (the points, a part at a time)
+    values.append(_counting(s.p, _RADII))
     var text = String(SHAPE_POINT) + "M=le(P,C);Y=where(M,P,C);m=where(M,c,-c);t=nctdtrit(v,m,Y*Q);T=abs(t);F=gt(T,1e15);"
     # r = R sqrt(v + t^2): the density is r^(v + 1) exp(-r^2 / 2 + B r) in log r
     text += "O=where(F,1,T);B=m*where(F,sign(t),t/sqrt(v+where(F,1,t*t)));A=where(F,2*log(T),log(v+where(F,1,t*t)));"
@@ -274,13 +302,17 @@ def _student_shape(mut s: RuleStatement, v: Int, c: Int, low: Int, high: Int) ra
     text += "G=exp((v+1)*x-0.5*r*r*expm1(2*x)+B*r*expm1(x));q=2*log(r)+2*x-A;"
     text += "X=where(lt(abs(q),0.3),-q*q*(0.5+q*(0.16666666666666666+q*(0.041666666666666664+q*(0.008333333333333333+q*0.001388888888888889)))),q-expm1(q));"
     text += "a=0.5*v;N=where(ge(a,8),(0.5+(0.08333333333333333-(0.008333333333333333-0.003968253968253968/(a*a))/(a*a))/a)/a,log(a)-digamma(a));"
-    var parts = _formula(s.p, text + "G&G*0.5*(N+X)&W*where(M,Y,-Y)", names, values, List[String]())
-    var last = s.p.rank(parts[0]) - 1
-    var whole = s.p.sum(parts[0], [last])
-    var weighed = s.p.sum(parts[1], [last])
-    var each: List[String] = [String("g"), String("h"), String("w")]
-    var made = _one(s, String("w*h/g"), each, [whole, weighed, parts[2]])
-    return shape_summed(s, made, 2)
+    var total = -1
+    for k in range(len(starts) - 1):  # small-loop(as above)
+        values[4] = _points(s, starts[k], starts[k + 1])
+        var parts = _formula(s.p, text + "G&G*0.5*(N+X)&W*where(M,Y,-Y)", names, values, List[String]())
+        var last = s.p.rank(parts[0]) - 1
+        var whole = s.p.sum(parts[0], [last])
+        var weighed = s.p.sum(parts[1], [last])
+        var each: List[String] = [String("g"), String("h"), String("w")]
+        var made = shape_summed(s, _one(s, String("w*h/g"), each, [whole, weighed, parts[2]]), 2)
+        total = made if total < 0 else s.p.add(total, made)
+    return total
 
 
 def shape_slope(mut s: RuleStatement, family: String, given: List[Int], low: Int, high: Int, which: Int) raises -> Int:

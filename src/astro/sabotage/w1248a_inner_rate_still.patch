@@ -1,0 +1,7 @@
+--- a/astro/rules_rotations.mojo
++++ b/astro/rules_rotations.mojo
+@@ -776,3 +776,3 @@
+         var step = s.p.matmul(inverse, s.p.reshape(s.p.sub(whole, s.hold(whole)), [3 * rows, 1]))
+-        var rates = s.p.sub(r, s.p.reshape(step, [rows, 3]))
++        var rates = s.p.sub(r, s.hold(s.p.reshape(step, [rows, 3])))  # SABOTAGE w1248a-inner-rate-still
+         starts = s.p.join([starts, rates], 0)

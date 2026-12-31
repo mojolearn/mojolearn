@@ -279,8 +279,21 @@ comptime PREDICT_WHOLE_SET_BYTES = 1 << 30
 # longer needed: the kernels are held by default; in a build without them the word is refused at compile time,
 # `model_predict`). Without the define no statement of it is compiled: the forward's test is a compile-time False,
 # and the topology's two lists stay empty (no allocation).
+# AUDIT w1251a's JUDGMENT (Fable, 2026-12-31, the second judge; AGENTS.md "Fable judges the optimizer's switches"): ON BY
+# DEFAULT where the build holds the chain's kernels; -D MOJOLEARN_MODEL_CHAIN_FUSION_OFF=1 ends it; no A/B owed.
+# Lane w1251's one objection above was a cost, and the cost was the FORM, not the use: the groups are now looked for
+# ONCE, where the call's topology is made (`_ModelForwardTopology.__init__`: one walk of the layers' kinds that
+# allocates nothing and reads no record unless two elementwise layers that no Linear took stand in a row), and a
+# forward of a model without a group tests ONE local Bool a layer (`groups`, read once a forward from the topology)
+# and reads no list: the form the tape's backward has for its planned nodes (autograd/tape.mojo `lazy_walk`). A model
+# with a group runs one launch for its 2 to 6 layers. THE WORDS ARE THE LAYERS': each step's word is the layer's own
+# launch's family and kind, read against the forward's arms (`tape.relu` / `.sigmoid` / `.tanh`: OP_AG_UNARY_FWD of
+# that kind; silu, gelu, softplus: `imp_unary` of that kind, no float), and the chain flushes between steps as a store
+# and a load do (autograd/import_ops.mojo THE CHAIN). An Apple GPU build holds no chain kernel and runs the layers, the
+# same words: the columns agree. The old opt-in word, -D MOJOLEARN_MODEL_CHAIN_FUSION=1, is accepted where the kernels
+# are held and changes nothing.
 from autograd.chain_rule import CHAIN_KERNEL
-comptime MODEL_CHAIN = CHAIN_KERNEL and is_defined["MOJOLEARN_MODEL_CHAIN_FUSION"]()
+comptime MODEL_CHAIN = CHAIN_KERNEL and not is_defined["MOJOLEARN_MODEL_CHAIN_FUSION_OFF"]()
 # Lane w1223 (2026-12-31), THE GROUP IN TRAINING, AND THE ONE STEP RECORD.
 # TRAINING. A group a gradient flows through (the layers behind a trained Linear, in a fit, a train_step, a
 # gradient of the input) is ONE forward launch RECORDED on this file's tape as the chain's node (CHAIN_TAG, the node a
@@ -1344,6 +1357,11 @@ trait _ForwardTopology(Movable & Deinitable):
         holds (0: none starts there). Called in a build with the experiment's define alone, by the float32 forward."""
         ...
 
+    def chain_any(self) -> Bool:
+        """Audit w1251a: whether ANY group starts at a layer of this topology. Read once a forward: a model without one
+        asks `chain_at` of no layer."""
+        ...
+
     def chain_table(self, i: Int) -> Args:
         """The launch words of the group that starts at layer i (its step count and step words)."""
         ...
@@ -1430,6 +1448,9 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
     #: group's launch words. Empty in a build without the experiment's define (never read there)
     var chains: List[Int]
     var chain_words: List[Args]
+    #: audit w1251a: whether any group was found (`chains` and `chain_words` are EMPTY where none was: no forward reads
+    #: them then)
+    var chain_some: Bool
 
     def __init__(out self, spec: ModelSpec):
         self.stop = spec.n_layers()
@@ -1441,41 +1462,63 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
                 self.activations[i] = _absorbed_activation(spec, i)
         self.chains = List[Int]()
         self.chain_words = List[Args]()
+        self.chain_some = False
         comptime if MODEL_CHAIN:
-            # the groups, once a call, from the description alone (host words: a handful a layer)
-            var lengths = List[Int](length=spec.n_layers(), fill=0)
-            var tables = List[Args]()
-            for i in range(spec.n_layers()):  # driver-loop: over layers (description metadata)
-                tables.append(Args())
-            # lane w1223: THE STEP RECORD of the model's layers, made once a call; a layer's output is value 1 + layer
-            var record = _model_step_record(spec)
-            var at = 0
-            while at < spec.n_layers():  # driver-loop: over layers: each starts a group, is taken by a Linear, or is passed
-                var count = 0
-                var table = Args()
-                var taken = spec.kinds[at] == LAYER_LINEAR and self.activations[at] != 0
-                while (not taken and at + count < spec.n_layers()
-                       and count < CHAIN_KERNEL_STEPS):  # driver-loop: over one group's layers
-                    var word = _layer_chain_word(spec, at + count)
-                    if word < 0:
-                        break
-                    chain_word_set(table, count, word)
-                    count += 1
-                    # (lane w1223: the record's `last`: a layer after the next one reads this layer's output (value
-                    # at + count), or it is written in place: it is the group's last)
-                    if record.last[at + count] > at + count or record.written[at + count]:
-                        break
-                if taken:
-                    at += 2  # (the Linear and the activation layer that rides in its launch)
-                elif count >= 2:
-                    table.i0 = count
-                    lengths[at] = count
-                    tables[at] = table
-                    at += count
-                else:
-                    at += 1
-            self.chains = lengths^
-            self.chain_words = tables^
+            # audit w1251a, THE TEST MADE ONCE, AND FOR NOTHING WHERE NO GROUP CAN BE: a group needs two layers in a row
+            # that each declare a step word, the first of them not behind a Linear that took it. One walk of the layers'
+            # kinds (a few compares a layer, no list, no record), once a call that makes a topology; almost every model
+            # ends here with nothing made. It may answer True where the walk below then finds no group (a layer of the
+            # pair is read by a later layer): the walk below decides.
+            var may = False
+            var seen = 0
+            while seen + 1 < spec.n_layers():  # driver-loop: over layers (description metadata)
+                if spec.kinds[seen] == LAYER_LINEAR and self.activations[seen] != 0:
+                    seen += 2
+                    continue
+                if _layer_chain_word(spec, seen) >= 0 and _layer_chain_word(spec, seen + 1) >= 0:
+                    may = True
+                    break
+                seen += 1
+            if may:
+                # the groups, once a call, from the description alone (host words: a handful a layer)
+                var lengths = List[Int](length=spec.n_layers(), fill=0)
+                var tables = List[Args]()
+                for i in range(spec.n_layers()):  # driver-loop: over layers (description metadata)
+                    tables.append(Args())
+                # lane w1223: THE STEP RECORD of the model's layers, made once a call; a layer's output is value
+                # 1 + layer
+                var record = _model_step_record(spec)
+                var some = False
+                var at = 0
+                while at < spec.n_layers():  # driver-loop: over layers: each starts a group, is taken by a Linear, or is passed
+                    var count = 0
+                    var table = Args()
+                    var taken = spec.kinds[at] == LAYER_LINEAR and self.activations[at] != 0
+                    while (not taken and at + count < spec.n_layers()
+                           and count < CHAIN_KERNEL_STEPS):  # driver-loop: over one group's layers
+                        var word = _layer_chain_word(spec, at + count)
+                        if word < 0:
+                            break
+                        chain_word_set(table, count, word)
+                        count += 1
+                        # (lane w1223: the record's `last`: a layer after the next one reads this layer's output (value
+                        # at + count), or it is written in place: it is the group's last)
+                        if record.last[at + count] > at + count or record.written[at + count]:
+                            break
+                    if taken:
+                        at += 2  # (the Linear and the activation layer that rides in its launch)
+                    elif count >= 2:
+                        table.i0 = count
+                        lengths[at] = count
+                        tables[at] = table
+                        some = True
+                        at += count
+                    else:
+                        at += 1
+                if some:
+                    self.chains = lengths^
+                    self.chain_words = tables^
+                    self.chain_some = True
 
     # fp16-infer-1: the trait's accessors. activation and layer_stop are the two field reads the forward made
     # before (inlined, the same loads); the half accessors are never called (every call sits under
@@ -1491,6 +1534,10 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
     @always_inline
     def chain_at(self, i: Int) -> Int:
         return self.chains[i]
+
+    @always_inline
+    def chain_any(self) -> Bool:
+        return self.chain_some
 
     def chain_table(self, i: Int) -> Args:
         return self.chain_words[i]
@@ -1693,6 +1740,9 @@ struct _HalfForwardTopology(Movable, _ForwardTopology):
     def chain_at(self, i: Int) -> Int:
         return 0  # (lane w1218: the autocast plan rounds between layers: no group; never called)
 
+    def chain_any(self) -> Bool:
+        return False
+
     def chain_table(self, i: Int) -> Args:
         return Args()
 
@@ -1852,6 +1902,9 @@ struct _AmpTrainTopology(Movable, _ForwardTopology):
 
     def chain_at(self, i: Int) -> Int:
         return 0  # (lane w1218: as the autocast plan's: no group; never called)
+
+    def chain_any(self) -> Bool:
+        return False
 
     def chain_table(self, i: Int) -> Args:
         return Args()
@@ -2053,6 +2106,11 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
     var i = 0
     # the step's first random stream; each layer that may draw takes the next (`ModelSpec.draws`; inference draws nothing)
     var draw = step * spec.draws
+    # audit w1251a: whether this call's topology holds any group of elementwise layers, read ONCE a forward (False in a
+    # build without the chain's kernels and for the fp16 plans: the loop's test is then compiled out)
+    var groups = False
+    comptime if MODEL_CHAIN and not T.HALF:
+        groups = topology.chain_any()
     while i < spec.n_layers():  # driver-loop: over layers
         var k = spec.kinds[i]
         comptime if MODEL_CHAIN and not T.HALF:
@@ -2062,7 +2120,7 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
             # (Lane w1223: in a fit's forward too, where no gradient flows to it: an elementwise layer is the same in
             # training. A group ON a gradient's way stays its layers here: this version's backward is handed
             # NeuralRules, which has no rule for the chain's node; the version-2 forward records it.)
-            if (topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
+            if (groups and topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
                     and not tape.requires_grad(h)):
                 var grouped = topology.chain_at(i)
                 h = _chain_group(tape, ex, h, topology.chain_table(i))
@@ -2160,6 +2218,9 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
     var h = x0
     var i = 0
     var draw = step * spec.draws  # (as `_model_forward_prepared`)
+    var groups = False  # (audit w1251a: as `_model_forward_prepared`: read once a forward)
+    comptime if MODEL_CHAIN and not T.HALF:
+        groups = topology.chain_any()
     while i < topology.layer_stop():  # driver-loop: over layers
         var k = spec.kinds[i]
         comptime if MODEL_CHAIN and not T.HALF:
@@ -2168,7 +2229,7 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
             # Lane w1223 (THE GROUP IN TRAINING): where a gradient flows to the group's entry the launch is recorded
             # as the chain's node (`_chain_group`), in a build with the chain's backward; without it such a group
             # stays its layers
-            if (topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
+            if (groups and topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
                     and (MODEL_CHAIN_TRAIN or not tape.requires_grad(h))):
                 var grouped = topology.chain_at(i)
                 h = _chain_group(tape, ex, h, topology.chain_table(i))

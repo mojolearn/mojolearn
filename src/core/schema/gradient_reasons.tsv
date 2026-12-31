@@ -193,12 +193,7 @@ sparse.rand	draw	places and values drawn by a seed
 sparse.random	draw	places and values drawn by a seed
 sparse.random_array	draw	places and values drawn by a seed
 stats.*.rvs	draw	draws of the law
-stats.bootstrap	owed	the standard error and the interval's ends in the data, the drawn places standing, as resample.resample's rows
-stats.goodness_of_fit	owed	the statistic and the fitted parameters in the data; its p-value counts drawn samples
-stats.monte_carlo_test	owed	the statistic in the data; its p-value counts drawn samples
-stats.permutation_test	owed	the statistic in the data; its p-value counts shuffled samples
 stats.power	draw	samples drawn from the law
-stats.sobol_indices	owed	ratios of variances of f_A, f_B and f_AB, which the call may give
 utils.random.sample_without_replacement	draw	places drawn by a seed
 # ---- functions: orders
 causal.perfect_qini_curve	owed	sums of the outcomes y_true in the order of their effect
@@ -233,8 +228,6 @@ stats.bws_test	order	ranks in the pooled sample
 stats.chatterjeexi	order	ranks of y in the order of x
 stats.cramervonmises_2samp	order	ranks in the pooled sample
 stats.ecdf	order	the share of a sample below each value; the values are the sample, sorted
-stats.ecdf_confidence_interval	owed	Greenwood's formula of the probabilities and counts it is given
-stats.estimated_cdf	owed	the methods that draw a line between two observations, in x and in y
 stats.fligner	order	ranks in the pooled sample
 stats.friedmanchisquare	order	ranks within a block
 stats.kendalltau	order	a count of pairs in order
@@ -247,8 +240,6 @@ stats.mood	order	ranks in the pooled sample
 stats.multiscale_graphcorr	order	ranks of the distances
 stats.page_trend_test	order	ranks within a block
 stats.percentileofscore	order	the share of a sample below a value
-stats.quantile_test	owed	the p-value in the probability p of the hypothesis; in the sample it counts
-stats.quantile_test_confidence_interval	owed	its ends are observations of the sample, as a quantile's
 stats.rankdata	order	ranks
 stats.ranksums	order	ranks in the pooled sample
 stats.somersd	order	a count of pairs in order
@@ -326,14 +317,14 @@ signal.argrelmin	decision	the places of the peaks
 signal.check_COLA	decision	whether a window is one
 signal.check_NOLA	decision	whether a window is one
 signal.choose_conv_method	decision	which method is faster
-signal.cusum	owed	the sums past the target move with x, target and k where they are above 0
 signal.find_peaks_cwt	decision	the places of the peaks
 signal.square	decision	one of two levels
-signal.unique_roots	owed	each value answered is a mean, a least or a greatest of the roots taken as one
+signal.findfreqs	decision	the ends of a grid, the filter's roots rounded to decades: constant between them
 sparse.linalg.is_sptriangular	decision	whether a matrix is one
 sparse.linalg.spilu	owed	the values of L and U in those of A, the dropped entries standing; splu has the rule
 spatial.distance.is_*	decision	whether a table is one
 spatial.tsearch	decision	which simplex holds a point
+spatial.Delaunay	integer	which points make each simplex and which simplices touch; the points it hands back are the ones it was given
 stats.mode	decision	the most frequent value
 stats.mstats.find_repeats	decision	which values stand more than once
 stats.mstats.mode	decision	the most frequent value
@@ -433,7 +424,6 @@ stats.zipf.ppf	integer	the quantile of a law on whole numbers
 stats.zipfian.ppf	integer	the quantile of a law on whole numbers
 stats.contingency.association	integer	its input is a table of counts
 stats.barnard_exact	integer	its input is a table of counts
-stats.binomtest	owed	the p-value in the probability p of the hypothesis; k and n are counts
 stats.mstats.count_tied_groups	integer	how many groups of equal values have each size
 stats.boschloo_exact	integer	its input is a table of counts
 stats.contingency.crosstab	integer	counts of labels
@@ -442,7 +432,6 @@ stats.hypergeom.*	integer	its parameters are whole numbers
 stats.multivariate_hypergeom.*	integer	its parameters are whole numbers
 stats.nhypergeom.*	integer	its parameters are whole numbers
 stats.contingency.odds_ratio	integer	its input is a table of counts
-stats.poisson_means_test	owed	the statistic and the p-value in the sizes n1 and n2 and the difference diff, real numbers; k1 and k2 are counts
 stats.randint.*	integer	its parameters are whole numbers
 stats.random_table.*	integer	its parameters are whole numbers
 stats.contingency.relative_risk	integer	its input is counts
@@ -530,3 +519,14 @@ model_selection.cross_validate	owed	a score of each fold's answer, through that 
 model_selection.learning_curve	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold and size
 model_selection.scorer_call	owed	the metric's own derivative in y and in sample_weight at the estimator's answer, and the estimator's in X
 model_selection.validation_curve	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold and setting
+# ---- functions: files, a table of constants, the coordinates of pictures
+constants.precision	undefined	it takes a name
+constants.value	undefined	it takes a name
+io.arff.*	text	a file
+io.hb_*	text	a file
+io.loadmat	text	a file
+io.mm*	text	a file
+io.netcdf_*	text	a file
+io.savemat	text	a file
+io.wavfile.*	text	a file
+io.whosmat	text	a file

@@ -1149,7 +1149,7 @@ AutoARIMA search; the graph and spectral entries' inner k-means and neighbours; 
 - **Integrals, steps, forms and fits (lane w1248, 2026-12-31; not compiled, not run).** The 73 names of integrate, interpolate, linalg,
   ndimage and spatial the capability audit found owed. The derivative of an integral, or of a filter by a user's program, is the
   same function over a program that answers the derivative (`optimize/program_slopes.mojo`, the user-model language's own adjoint
-  form cut to what is asked), so no quadrature rule is written twice: `optimize/rules_quadrature.mojo`, `image/rules_callables.mojo`.
+  form cut to what is asked), so no quadrature rule is written twice: `optimize/rules_quadrature.mojo`, `optimize/rules_program_windows.mojo`.
   `solve_bvp` moves by the implicit function theorem on its own collocation (`optimize/rules_bvp.mojo`). A step of a solver object
   is the flow of the equation over the step taken (`optimize/rules_steppers.mojo`): its workspace and its step lengths are held, their
   gradient 0 by that convention, and the state carries the derivative from step to step. Schur, QZ, Hessenberg, LDL and
@@ -1199,11 +1199,17 @@ The mechanism, one for every solver: a solve is deterministic, so it is RUN AGAI
 - A row is checked when it is read (its kind and the bits of its point); a run that asks another point is refused.
 
 Served: `optimize.minimize` with `method='L-BFGS-B'` and `'Nelder-Mead'`; the finders over one number and the initial-value
-solvers (lane w1253, below). Every other method and solver refuses in words that name those. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
-Served: `optimize.minimize` with `method='L-BFGS-B'` and `'Nelder-Mead'`; since lane w1255 (2026-12-31, not compiled, not run)
+solvers (lane w1253, below); the functions of many points (lane w1256, below); since lane w1255 (2026-12-31, not compiled, not run)
 the vector functions: `least_squares`, `leastsq`, `curve_fit`, `root`, `fsolve`, `fixed_point` and the solvers named after root's
 methods, with the Jacobian of a vector program as one service (`usermodel/jacobian.mojo`: a pull a row). Every other
 method and solver refuses in words that name those. The design, the cost and the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
+Served (none compiled or run yet): `optimize.minimize` by every method, its objective and its constraints (lane w1245: L-BFGS-B
+and Nelder-Mead; lane w1254: the others, `optimize/asked_search.mojo`, one to three programs a problem, a Hessian's product by a
+difference of two gradients); the finders over one number and the initial-value solvers (lane w1253, below); the vector
+functions (lane w1255): `least_squares`, `leastsq`, `curve_fit`, `root`, `fsolve`, `fixed_point` and the solvers named after
+root's methods, with the Jacobian of a vector program as one service (`usermodel/jacobian.mojo`: a pull a row); and the solvers
+of many points a launch (lane w1256, below). Every other solver refuses in words that name those. The design, the cost and
+the call sites of every other family: `~/mojolearn-evidence/w1245/design.md`,
 `left.txt`.
 
 THE REPLAY ON SLOTS (lane w1252, 2026-12-31; written, not compiled, not run). The point and its answer no longer pass
@@ -1221,7 +1227,8 @@ through host memory, on any column.
   in the row and writes the answer into it. The rounds (`optimize/asked_run.mojo`) lend the operation everything it
   reads and writes, once, and bring home the info rows alone.
 - THE ONE INTERFACE a solver family calls is `usermodel/replay.mojo` (`ProgramReplay`: `variables_are`, `evaluate_slots`,
-  `crossed`, `close`); its contract is that file's first note. Records: `~/mojolearn-evidence/w1252/`.
+  `pull_slots`, `crossed`, `close`). A program of several values has its derivative there too: `pull_slots` answers products with
+  J^T, a cotangent each, of one replay. The operation's request goes up once a solve, not once a round. Its contract is that file's first note. Records: `~/mojolearn-evidence/w1252/`.
 
 MANY POINTS IN ONE LAUNCH (lane w1256, 2026-12-31; written, not compiled, not run). `optimize.elementwise`, the quadratures, `differentiate`
 and `odr` evaluate a program at many points a launch and keep their state between launches, so nothing is run again: a launch's body
@@ -1238,7 +1245,14 @@ THE FINDERS OVER ONE NUMBER AND THE INITIAL-VALUE SOLVERS (lane w1253, 2026-12-3
   (`dde/solve_body.mojo` `dd_asked`): ONE STEP is run again (`optimize/asked_step_cells.mojo`). The workspace is kept before a
   step and put back where the step asked what its tape does not answer; the tapes stand behind the call's float block, where
   the kernel and the session both reach them, and grow when a step asks more than they hold.
-- Not served: a method that reads the Jacobian without one given (`Radau`, `BDF`, and `LSODA` / `odeint` once they turn stiff:
-  refused where the Jacobian is asked), `solve_dae` (two matrices of its programs a step), `sdeint` by `milstein` (the derivative
-  of g along g) and with `noise_type='additive'` (read from g's plan), and the gradients of these solves.
-  Records: `~/mojolearn-evidence/w1253/`.
+- Records: `~/mojolearn-evidence/w1253/`.
+
+THE DERIVATIVES A SOLVER READS (audit w1253a, 2026-12-31; written, not compiled, not run): the door pulls (`pull_slots`: m products
+with J^T of one replay), so a program of several values has its Jacobian there, a row a value, written where the tape lies.
+- An implicit method without `jac` asks f's rows (`STEP_ASK_SLOPES`); `solve_bvp` without `fun_jac` or `bc_jac`, `check_gradient` of
+  several values and `odr`'s responses ask theirs in their own launches (`pa_gradient`); `sdeint` by `milstein` reads g's.
+- `solve_dae` and `consistent_initial_conditions` (`dae/system.mojo`, ASKS): one pull an equation has both dF/dy and dF/dy'; a mass
+  matrix's program is pulled with y' laid as the cotangent in the row's own point.
+- `noise_type='additive'` of such a g is checked by asking it at three states: its instructions do not say what a function reads.
+- J v has no entry (a session has no push): `krylov` and `tr_solver='lsmr'` multiply by the rows of one Jacobian a model.
+- Not served: the gradients of these solves (they need second derivatives or the program's own instructions), `find_minimum_vjp`.

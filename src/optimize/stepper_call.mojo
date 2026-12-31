@@ -5,7 +5,7 @@
 optimize/stepper_field.mojo. Moved out of optimize/ivp_fn_entry.mojo, bodies unchanged, when the stochastic differential
 equations (sde/sde_entry.mojo) became its second user.
 
-  stepper_program     the caller's function f(t, y, *args), a UserObjective over a saved mojolearn.ops program, as the plan
+  stepper_checked     the caller's function f(t, y, *args), a UserObjective over a saved mojolearn.ops program, as the plan
                       the kernels run: its inputs' sizes checked, t put before y where the program takes y first
   stepper_times       t_eval, checked against the interval in scipy's words, as times since t0
   StepperClock        a time since t0 back as the caller's, in float64
@@ -20,7 +20,6 @@ from core.fn_f5_shared import F5FloatPtr, f5_addr, f5_field, f5_floats, f5_shape
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_F32
 from core.result_store import ResultArray
-from optimize.fn_shared import opt_objective_plan
 from usermodel.arith import int_word, word_int
 from usermodel.lower import um_plan_header
 from usermodel.words import (
@@ -28,11 +27,15 @@ from usermodel.words import (
 )
 
 
-def stepper_program(handle: Int, name: String, n: Int, nargs: Int, where: String, t_last: Bool,
+def stepper_wrong(name: String) -> String:
+    """What a state that is no program is told, given as `name`."""
+    return name + " must be a mojolearn.optimize.UserObjective"
+
+
+def stepper_checked(var plan: List[Float32], name: String, n: Int, nargs: Int, where: String, t_last: Bool,
                     numbers: String = "args") raises -> List[Float32]:
-    """The plan of f or of the events, its inputs t (1 value), y (n) and args (nargs); `t_last`: the program takes y
-    before t (odeint's order), and the plan returned t before y."""
-    var plan = opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective")
+    """The plan of f or of the events (its caller read it: optimize/asked_programs.mojo `GivenProgram`), its inputs t (1 value), y
+    (n) and args (nargs); `t_last`: the program takes y before t (odeint's order), and the plan returned t before y."""
     var t_at = 1 if t_last else 0
     if um_plan_header(plan, UH_NIN) < 2 or um_plan_header(plan, uh_in_size(t_at)) != 1:
         raise Error("ValueError: " + where + ": the program of " + name + " takes " + ("y as its first input, t (one value)"

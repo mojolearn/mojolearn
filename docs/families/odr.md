@@ -83,9 +83,9 @@ with (n m)^3. Where x is exact there are no corrections, and `optimize.curve_fit
 A program with `Session.function` nodes is replayed between the two passes of a launch that evaluates it (`optimize/points_asked_run.mojo`); the
 driver is the one above. Saved for one observation it is run once over all of them where it is elementwise in them, else once an observation.
 Saved over all of them (a one-dimensional x, every parameter an input of its own) it is taken where it is elementwise, and refused in words where that
-is not known: no instruction of a function says which observation it reads. The exact Jacobians are the replay's gradient, of one
-response; with more, give `fjacb` and `fjacd` or `stpb` and `stpd`. The model's values are then float32 numbers: what the fit can tell apart ends
-there, and a difference's step must be well above 1e-7 of its number. `odr_vjp` needs second derivatives: refused in words.
+is not known: no instruction of a function says which observation it reads. The exact Jacobians are the replay's pulls, one a
+response. The model's values are then float32 numbers: `sstol`, `partol` and the model's relative error have float32's defaults, a smaller
+tolerance given is refused in words, and so is a difference's step below 2^-20 of its number. `odr_vjp` needs second derivatives: refused in words.
 
 ## The gradient (`odr/adjoint_cells.mojo`)
 

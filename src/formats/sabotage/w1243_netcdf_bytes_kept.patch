@@ -1,0 +1,8 @@
+diff --git a/formats/io_netcdf.mojo b/formats/io_netcdf.mojo
+--- a/formats/io_netcdf.mojo
++++ b/formats/io_netcdf.mojo
+@@ -52,3 +52,3 @@
+         for b in range(item):  # small-loop(a number's bytes)
+-            got[i * item + b] = source[i * item + item - 1 - b]
++            got[i * item + b] = source[i * item + b]  # SABOTAGE w1243-netcdf-bytes-kept
+

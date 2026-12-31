@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_series.mojo b/metricsfn/rules_series.mojo
+--- a/metricsfn/rules_series.mojo
++++ b/metricsfn/rules_series.mojo
+@@ -212,3 +212,3 @@
+     var weight = inside if logs else _still(s, String("where(i,r,0)"), [String("i"), String("r")], [inside, s.answer])
+-    var moved = s.p.mul(s.p.sub(made, s.hold(made)), weight)
++    var moved = s.p.scale(s.p.mul(s.p.sub(made, s.hold(made)), weight), Float32(0.5))
+     return s.p.add(s.answer, moved)

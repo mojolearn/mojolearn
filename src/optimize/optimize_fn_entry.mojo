@@ -83,9 +83,9 @@ from core.result_array import result_notices_append  # lane w641 (T1): minimize'
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE
 # lane w747a: where linear_sum_assignment ran, said on a GPU library
 from max.gpu.host import DeviceBuffer, DeviceContext
-from optimize.device import _opt_ctx, opt_bounds_disordered, opt_input_count, opt_narrowed
+from optimize.device import _opt_ctx, opt_bounds_disordered, opt_input_count, opt_narrowed, opt_place
 # lane w922: the arrays that lie on the device
-from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, device_view, lent_home, lent_marks
+from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, device_view, lent_home, lent_marks, publish_words
 from core.device_write import on_device
 from core.member_dtypes import member_dtype_bytes
 from optimize.lent_parts import I_DTYPE, LentParts, opt_bound_words
@@ -135,6 +135,8 @@ from optimize.trust_rules_run import TrustRules
 from optimize.trust_system import system_plan, system_room
 from optimize.words import TF_AUGMENTED, TF_NORMAL, TF_QR, TF_SVD
 from optimize.difference_body import DF_EQ_JAC, DF_HESS, DF_IQ_JAC, DIFF_EXACT, DIFF_KEPT
+from optimize.difference_body import DF_EQ_HESS, DF_IQ_HESS, DIFF_COMPLEX, asked_scheme  # lane w1254
+from optimize.minimize_methods_entry import HESS_CS_ASKED
 from optimize.value_objects import constraint_ignored, rule_programs
 from optimize.words import HELD_OUTSIDE, ROW_EQUAL, ROW_EQUAL_ASKED, ROW_LEAST, ROW_LEAST_HELD
 from checks.numerics import _nd_add, _nd_mul, _nd_nan
@@ -151,7 +153,8 @@ from optimize.fn_shared import opt_mint_noted, opt_put, opt_put_column
 from optimize.opt_run import opt_min_status
 from optimize.free_fn_run import FreeProblem, free_minimize, opt_free_method
 from optimize.rules_body import rules_row
-from optimize.rules_fn_run import RuledProblem, ruled_solve, starts_held
+from optimize.rules_fn_run import RuledAnswer, RuledProblem, ruled_asked, ruled_solve, starts_asked_held, starts_held
+from optimize.value_objects import RulePrograms
 from optimize.words import MI_ITER, MI_NFEV
 from optimize.iterates_run import opt_iterates, opt_one_start
 from optimize.asked_run import AskedObjective, asked_minimize, asked_objective_of  # lane w1245
@@ -1874,6 +1877,46 @@ def _user_plan(a: F5IntPtr, q: F5IntPtr, program: Int, where: String, wrong: Str
     return um_lower_record(xi, xf, params, where + ": the program record")
 
 
+def _asked_linear(mut p: RuledProblem, block: List[Float32], mut asked: AskedObjective, x0: Int, x0_lent: Bool, batched: Bool,
+                  count: Int, x_addr: Int, g_addr: Int, there: Bool, mut info: List[Float32], where: String) raises:
+    """minimize(method='SLSQP') with linear rows and bounds alone, of an objective whose program calls the library (lane
+    w1254): `count` starts (`batched`: one each, else x0 for all), the rows and bounds of `block`; x and jac at their
+    addresses (`there`: device words), the info rows in `info`, as the table's operation leaves them."""
+    var n = p.n
+    var rows = (p.meq + p.mineq) * (n + 1)
+    for k in range(rows):  # admission: the linear rows
+        p.linear.append(block[k])
+    for k in range(2 * n):  # admission: the bounds
+        p.bounds[k] = block[rows + k]
+    var given = lent_home(x0, (count if batched else 1) * n) if x0_lent else f5_lent[DType.float32](x0, (count if batched else 1) * n)
+    var starts = List[Float32](capacity=count * n)
+    for k in range(count * n):  # admission: the starts
+        starts.append(given[k if batched else k % n])
+    var taken = AskedObjective()
+    swap(taken, asked)
+    var none = RulePrograms()
+    var s = ruled_asked[not MEMBER_ROUTE_COLUMN_HOST](p, starts, count, List[Float32](), taken^, none, where)
+    var x = List[Float32](capacity=count * n)
+    var g = List[Float32](capacity=count * n)
+    for t in range(count):  # driver-loop: over the starts (PACK of their answers)
+        x.extend(s.x(t))
+        g.extend(s.jac(t))
+        for k in range(MI_LEN):  # small-loop(one info row)
+            info[t * MI_LEN + k] = s.info(t, k)
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        if there:
+            opt_place(x_addr, Int(x.unsafe_ptr()), count * n)
+            opt_place(g_addr, Int(g.unsafe_ptr()), count * n)
+            publish_words(_opt_ctx(), x_addr, count * n, MEMBER_F32)
+            publish_words(_opt_ctx(), g_addr, count * n, MEMBER_F32)
+            _opt_ctx().synchronize()
+            _ = len(x)  # read through their addresses until the wait
+            _ = len(g)
+            return
+    unsafe_memcpy(dest=f5_singles(x_addr), src=x.unsafe_ptr(), count=count * n)
+    unsafe_memcpy(dest=f5_singles(g_addr), src=g.unsafe_ptr(), count=count * n)
+
+
 def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where: String, result: Int) raises:
     """minimize with constraints that are programs (lane w750; scipy's {'type': 'eq' or 'ineq', 'fun': ...}): SLSQP on
     this library's column (optimize/rules_fn_run.mojo), linear rows and bounds beside them."""
@@ -1893,7 +1936,12 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     if B < 1:
         raise Error("ValueError: " + where + ": the batch is empty")
     var none = LentParts()  # (`_minimize` gives this method host arrays)
-    var plan = opt_with_args(_objective_plan(program, where, "fun must be a mojolearn.optimize.UserObjective"),
+    var asked = asked_objective_of(program)  # lane w1254: `on`: its program calls the library, and is solved in rounds
+    var plan = List[Float32]()
+    if asked.on:
+        plan = asked.begin(n, _user_args(a, q, f, 0, none), none, True, where)
+    else:
+        plan = opt_with_args(_objective_plan(program, where, "fun must be a mojolearn.optimize.UserObjective"),
                              _user_args(a, q, f, 0, none), where)
     opt_one_value(plan, where, "the objective")
     # (lane w813: a NonlinearConstraint too)
@@ -1923,9 +1971,11 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
         p.linear.append(block[k])
     for k in range(2 * n):  # admission: the bounds
         p.bounds[k] = block[rows + k]
-    p.slots_of(plan, rules.eq, rules.iq)
-    p.eq_scheme = Int(rules.schemes[DF_EQ_JAC])
-    p.iq_scheme = Int(rules.schemes[DF_IQ_JAC])
+    var rounds = asked.on or rules.asks()
+    if not rounds:  # (`ruled_asked` sizes its own)
+        p.slots_of(plan, rules.eq, rules.iq)
+        p.eq_scheme = Int(rules.schemes[DF_EQ_JAC])
+        p.iq_scheme = Int(rules.schemes[DF_IQ_JAC])
     var starts = List[Float32](capacity=B * n)
     var src = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0])
     for k in range(B * n):  # admission: the starts
@@ -1933,9 +1983,18 @@ def _minimize_ruled(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, program: Int, where
     if not _linear_starts_held(a[unsafe_offset=0], B, n, block, p.meq, held):  # (keep_feasible is not held by SLSQP; x0 must meet it)
         raise Error(HELD_OUTSIDE)
     if len(rules.keep) > 0:
-        if not starts_held[not MEMBER_ROUTE_COLUMN_HOST](starts, B, n, rules.iq, rules.keep):
+        var inside = True
+        if rules.iq_asked.on:
+            inside = starts_asked_held[not MEMBER_ROUTE_COLUMN_HOST](starts, B, n, rules.iq, rules.iq_asked, rules.keep, where)
+        else:
+            inside = starts_held[not MEMBER_ROUTE_COLUMN_HOST](starts, B, n, rules.iq, rules.keep)
+        if not inside:
             raise Error(HELD_OUTSIDE)
-    var s = ruled_solve[not MEMBER_ROUTE_COLUMN_HOST](p, starts, B, plan, rules.eq, rules.iq)
+    var s = RuledAnswer(n, List[Float32]())
+    if rounds:
+        s = ruled_asked[not MEMBER_ROUTE_COLUMN_HOST](p, starts, B, plan, asked^, rules, where)
+    else:
+        s = ruled_solve[not MEMBER_ROUTE_COLUMN_HOST](p, starts, B, plan, rules.eq, rules.iq)
     var one = _per_problem(batched, B)
     var row = rules_row(n)
     var x = List[Float32](capacity=B * n)
@@ -2033,12 +2092,31 @@ def _strategy(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> 
 
 
 def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: Int, where: String,
-                 mut block: List[Float32]) raises -> TrustRules:
+                 mut block: List[Float32], mut asked: AskedObjective) raises -> TrustRules:
     """What trust-constr takes beside minimize's linear rows (lane w813): constraints that are programs, the settings of a
     Hessian kept by BFGS or SR1 (scipy's HessianUpdateStrategy classes: their defaults and refusals), and the bounds of
-    `block` (`_sqp_block`) that are held inside."""
+    `block` (`_sqp_block`) that are held inside. `asked` (lane w1254): the objective where its program calls the library,
+    taken here: its Hessian is a difference of gradients; and a constraint's that does is a matrix kept by BFGS or SR1,
+    SciPy's own default of a NonlinearConstraint."""
     var rules = TrustRules()
     var programs = rule_programs(q[unsafe_offset=_I_EQ_PROGRAM], q[unsafe_offset=_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
+    if programs.asks():
+        if programs.hess_named:
+            raise Error("ValueError: " + where + ": the Hessian of a NonlinearConstraint whose program calls a function of the "
+                        + "library is kept by hess='BFGS' or 'SR1' (None: BFGS): hess='exact' and the differences are not "
+                        + "available for it")
+        programs.differ()
+        if programs.eq_asked.on:
+            programs.schemes[DF_EQ_HESS] = Float32(DIFF_KEPT)
+        if programs.iq_asked.on:
+            programs.schemes[DF_IQ_HESS] = Float32(DIFF_KEPT)
+        if len(programs.learning) == 0:
+            var plain = List[Float64](length=QY_HEAD, fill=0.0)  # (scipy's BFGS(): init_scale 'auto')
+            plain[QY_KIND] = 1.0
+            plain[QY_DENOMINATOR] = 1e-8
+            programs.learning = kept_words(plain, n, where, "a constraint's ")
+        swap(rules.eq_asked, programs.eq_asked)
+        swap(rules.iq_asked, programs.iq_asked)
     swap(rules.eq, programs.eq)
     swap(rules.iq, programs.iq)
     swap(rules.keep, programs.keep)
@@ -2048,8 +2126,13 @@ def _trust_rules(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, n: Int, plan_words: In
     rules.strict = _strict_bounds(a, q, n, block)
     rules.plan_words = plan_words
     var kept = _kept_hessian(a, q, f)
+    if asked.on:
+        rules.plan_words = 0
+        swap(rules.asked, asked)
+        if _difference_of(kept) == DIFF_COMPLEX:
+            raise Error("ValueError: " + where + ": " + HESS_CS_ASKED)
     if kept != 1 and kept != 2:
-        rules.schemes[DF_HESS] = Float32(_difference_of(kept))
+        rules.schemes[DF_HESS] = Float32(asked_scheme(_difference_of(kept)) if rules.asked.on else _difference_of(kept))
         return rules^
     rules.quasi = _kept_settings(a, q, f, n, where)
     return rules^
@@ -2158,8 +2241,8 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         return
     var kind = named if named >= 0 else OBJ_USER
     # lane w1245: which evaluator a UserObjective's program takes, decided once here. A program its construction lowered
-    # answers at one length word and goes on as before; one that calls the library is solved in rounds
-    # (optimize/asked_run.mojo), by the methods of this function's own operation
+    # answers at one length word and goes on as before; one that calls the library is solved in rounds: L-BFGS-B and
+    # Nelder-Mead by optimize/asked_run.mojo, every other method by its asking unit (lane w1254: optimize/asked_search.mojo)
     var asked = AskedObjective()
     if program != 0 and named < 0:
         asked = asked_objective_of(program)
@@ -2171,10 +2254,6 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var slsqp = method == MIN_SLSQP
     var lbfgs = method == MIN_LBFGS or slsqp
     var other = method >= MIN_BFGS  # lane w730: optimize/minimize_methods_entry.mojo's methods
-    if asked.on and (other or slsqp):
-        # every other method evaluates its program inside its own solve: the call goes on as it did, and the lowering
-        # refuses the program in its words, which name the function and the two methods that take it
-        asked = AskedObjective()
     if f[unsafe_offset=_F_JAC_GIVEN] != 0.0 and (f[unsafe_offset=_F_JAC] == 0.0 or method == MIN_NELDER_MEAD or method == MIN_POWELL or without):
         raise Error("TypeError: " + where + ": jac must be None, or True for a method that uses the gradient (every "
                     + "one but Nelder-Mead, Powell, COBYLA and COBYQA): the objectives' analytic gradients are used; a "
@@ -2365,6 +2444,12 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         var programs = rule_programs(q[unsafe_offset=_I_EQ_PROGRAM], q[unsafe_offset=_I_EQ_PROGRAM + 1], n, where, _rule_args(a, q, f))
         swap(p.eq, programs.eq)
         swap(p.iq, programs.iq)
+        swap(p.eq_asked, programs.eq_asked)  # (lane w1254: the programs that call the library)
+        swap(p.iq_asked, programs.iq_asked)
+        if asked.on:
+            swap(p.asked, asked)
+            p.a_words = 0  # (no plan)
+            p.m = 1
         var ignored = programs.ignored()
         if ignored.byte_length() > 0:
             notices.append(ignored^)
@@ -2383,7 +2468,9 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         swap(request.bound, bound)
         var rules = TrustRules()
         if method == MIN_TRUST_CONSTR:
-            rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block)
+            rules = _trust_rules(a, q, f, n, len(plan), where, sqp_block, asked)
+            if rules.asked.on:
+                request.bound = LentParts()  # (the args are the replay's to read, not a plan's)
             swap(rules.held, held.rows)
             # scipy's kind of the constraints' matrix: a program's is dense, as an array of rows is; bounds alone, or nothing,
             # are sparse (minimize_trustregion_constr.py)
@@ -2397,7 +2484,7 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         if (kept == 1 or kept == 2) and reads_hess and method != MIN_TRUST_CONSTR:  # (these methods take no bounds)
             scheme = DIFF_KEPT
             sqp_block = _kept_settings(a, q, f, n, where)
-        opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result, rules, scheme)
+        opt_minimize_method(request, method, given, sqp_block, notices^, table, where, result, rules, scheme, asked)
         _ = len(stub)
         _ = len(plan)
         return
@@ -2434,8 +2521,17 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         if opts.trace:
             raise Error("ValueError: " + where + ": options['return_all'] is not answered for an objective whose "
                         + "program calls a function of the library")
-        asked_minimize(table, a[unsafe_offset=0], x_addr, g_addr, info, Int(sqp_block.unsafe_ptr()), ints, floats, asked,
-                       n, B, where)
+        if slsqp:  # lane w1254
+            var p = RuledProblem(n)
+            p.maxiter = opts.maxiter
+            p.maxls = opts.maxls
+            p.acc = opts.ftol
+            p.meq = sqp_meq
+            p.mineq = sqp_mineq
+            _asked_linear(p, sqp_block, asked, a[unsafe_offset=0], lent & 1 != 0, bx, B, x_addr, g_addr, lent != 0, info, where)
+        else:
+            asked_minimize(table, a[unsafe_offset=0], x_addr, g_addr, info, Int(sqp_block.unsafe_ptr()), ints, floats, asked,
+                           n, B, where)
     else:
         _ = native_descriptor_call(table, OPT_OP_MINIMIZE, [a[unsafe_offset=0], A_addr, b_addr, x_addr, g_addr,
                                                             Int(info.unsafe_ptr()), Int(sqp_block.unsafe_ptr())],

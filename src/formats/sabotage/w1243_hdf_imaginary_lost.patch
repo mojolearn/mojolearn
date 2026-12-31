@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_hdf.mojo b/formats/io_mat_hdf.mojo
+--- a/formats/io_mat_hdf.mojo
++++ b/formats/io_mat_hdf.mojo
+@@ -233,3 +233,3 @@
+         var part = FN_F32 if single else FN_F64
+-        var pairs = mat_pairs(_bytes_of(self.f, d, parts[0], parts[1], part), _bytes_of(self.f, d, parts[2], parts[3], part), count,
++        var pairs = mat_pairs(_bytes_of(self.f, d, parts[0], parts[1], part), _bytes_of(self.f, d, parts[2], parts[1], part), count,  # SABOTAGE w1243-hdf-imaginary-lost
+                               fn_item_bytes(part))

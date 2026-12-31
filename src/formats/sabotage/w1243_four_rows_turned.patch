@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_four.mojo b/formats/io_mat_four.mojo
+--- a/formats/io_mat_four.mojo
++++ b/formats/io_mat_four.mojo
+@@ -169,3 +169,3 @@
+     for k in range(n):  # native data loop (the entries, one pass)
+-        entries.row.append(Int32(_place(table[k], rows, m.name) - 1))
++        entries.row.append(Int32(rows - _place(table[k], rows, m.name)))  # SABOTAGE w1243-four-rows-turned
+         entries.col.append(Int32(_place(table[m.rows + k], cols, m.name) - 1))

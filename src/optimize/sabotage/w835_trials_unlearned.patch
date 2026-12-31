@@ -2,7 +2,7 @@ diff --git a/optimize/min_methods_body.mojo b/optimize/min_methods_body.mojo
 --- a/optimize/min_methods_body.mojo
 +++ b/optimize/min_methods_body.mojo
 @@ -587,7 +587,7 @@
-             var ft = _fg(kind, xt, n, A, b, m, alpha, gt, tmp)
+                     return False
              calls += 1
              comptime if KEPT:
 -                kept_learn(B, n, last, xt, gt, qs, last.unsafe_offset(2 * n), fresh)

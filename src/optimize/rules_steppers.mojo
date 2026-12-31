@@ -21,6 +21,11 @@ history approximates the same solution, so what it adds to a step's derivative i
 continuous adjoint's own error is. The steps' lengths are held as the solver chose them.
 THE WORKSPACE (`words`) AND THE TIMES a step chose are therefore held: their gradient is 0 by this convention, so that a step reads the
 workspace of the one before it and the state alone carries the derivative.
+WHICH CONVENTION. The one every library that differentiates an adaptive integration uses (torchdiffeq's odeint_adjoint, Diffrax's step
+size controllers): the lengths are the controller's decisions, not a part of the solution. They do move with the state, in jumps where a
+step is rejected; the solution at a fixed time does not depend on them beyond the tolerance, and that is what makes 0 right for them
+here. It is NOT the derivative of the time a step reached, t or t_old: a loss of that number itself is given 0, and the words of
+ode_step say so.
 
 A STEP THAT FAILED, or that took no time, has no derivative: refused in words. NOT SERVED: tolerances given as arrays, the bands and
 min_step of LSODA (rules_adjoint_ivp.mojo NOT SERVED), t0 and t_bound of a step.
@@ -28,7 +33,7 @@ min_step of LSODA (rules_adjoint_ivp.mojo NOT SERVED), t0 and t_bound of a step.
 CARE: once per node, output and set of shapes; nothing here runs per step of a solver. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JsonDoc
 from core.verify_c import verify_c_function_find
-from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_LT, RULE_NE
+from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GE, RULE_LT, RULE_NE
 from autograd.function_rule_state import RuleStatement, stated_beside
 from autograd.function_rule_steps import _formula, _index
 from optimize.ivp_body import _FS_T
@@ -68,7 +73,8 @@ def steppers_words(name: String) raises -> String:
         return String(". Its rule serves y0 and t0, which the solver begins with; its steps carry the gradients of args")
     if name == "integrate.ode_step":
         return String(". Its rule serves y and args: the state y after the step, by the continuous adjoint over it, with rtol and atol "
-                      + "given as numbers and without a band or min_step")
+                      + "given as numbers and without a band or min_step; the times t and t_old and the workspace words are the solver's "
+                      + "choices, held (gradient 0) as every adaptive solver's step lengths are")
     if name == "integrate.ode_integrate":
         return String(". Its rule serves t1, y, t and f_params: the state y at the time reached, by the continuous adjoint")
     if name == "integrate.ode_dense_evaluate":
@@ -146,8 +152,11 @@ def _polynomial(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var start = s.p.narrow(row, 1, _FROM, 1)
     var h = s.p.narrow(row, 1, _LENGTH, 1)
     var c = List[Int]()
+    # (audit w1248a: the rows behind a step's own order are not read, whatever they hold, and take no gradient)
+    var in_use = s.hold(s.p.narrow(row, 1, _ROWS, 1))
     for j in range(terms + 1):  # small-loop(the polynomial's coefficients)
-        c.append(s.p.narrow(row, 1, _HEAD + j * n, n))
+        var read_ones = s.p.compare(RULE_GE, in_use, s.p.full([1, 1], Float32(j)))
+        c.append(s.p.mul(s.p.narrow(row, 1, _HEAD + j * n, n), read_ones))
     var made: Int
     if terms == 5:
         made = c[0]
@@ -174,6 +183,7 @@ comptime _HEAD = 8
 comptime _END = 2
 comptime _FROM = 3
 comptime _LENGTH = 4
+comptime _ROWS = 5
 comptime _NEXT = 6
 comptime _MINIMUM = 66  # (the session's operation: autograd/ops_api.mojo OPS_MINIMUM)
 

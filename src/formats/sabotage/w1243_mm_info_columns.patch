@@ -1,0 +1,8 @@
+diff --git a/formats/io_market.mojo b/formats/io_market.mojo
+--- a/formats/io_market.mojo
++++ b/formats/io_market.mojo
+@@ -310,3 +310,3 @@
+     answer.whole("rows", head.rows)
+-    answer.whole("cols", head.cols)
++    answer.whole("cols", head.rows)  # SABOTAGE w1243-mm-info-columns
+     answer.whole("entries", head.entries)

@@ -1,0 +1,81 @@
+{
+  "module": "constants",
+  "source": "lane w1243 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): scipy.constants' functions (their names and order of operations; every number is NIST's own, src/constants/data/codata_2022_allascii.txt, or worked out from a definition by tools/ops/gen_constants.py) on the typed entry constants/constants_entry.mojo. The named constants and physical_constants are core/schema/constants/scipy_constants.json. Searched first: astro's GM_EARTH, J2_EARTH, R_EARTH and OMEGA_EARTH are an ellipsoid's; no other constant, table or conversion was there.",
+  "note": "THE C FORM: a name's or a part's bytes at address 0 with their count at int 0; the values at address 1, their rank at int 1, extents at 2 .. 9, dtype at 10; ints 11 and 12 the two scales. NOT SciPy's: a name that an older CODATA table had and the 2022 one has not is refused, with the nearest names (SciPy answers the old value with a warning); find answers its list and prints nothing.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.constants.functions.v1", "host": "constants/constants_entry.mojo constants_fn_v1", "device": "constants/constants_entry.mojo constants_fn_v1", "layout": "descriptor", "addresses": 2, "ints": 13, "floats": 0},
+      "entry_result": true, "dims": {}, "arrays": []
+    },
+    "arrays": {
+      "values": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "device_read": ["F64"], "dtype_pack": {"int": 10}, "doc": "The values, an array of any shape or a number."}
+    },
+    "params": {
+      "key": {"type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: mojolearn.constants: key must be a string, got int", "TypeError: mojolearn.constants: key must be a string, got float", "TypeError: mojolearn.constants: key must be a string, got bool", "", "TypeError: mojolearn.constants: key must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "value",
+      "doc": "The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values. Example: value('elementary charge') is 1.602176634e-19.",
+      "signature": ["key"], "entry": {"operation": 0}, "texts": [{"param": "key", "address": 0, "length": {"int": 0}}], "params": ["key"],
+      "outputs": [{"name": "value", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The value, a number in the constant's unit."}],
+      "conformance": {"refusal": {"param": "key", "kind": "int", "value": 3, "text": "TypeError: mojolearn.constants: key must be a string, got int"}}
+    },
+    {
+      "name": "unit",
+      "doc": "The unit of a physical constant by its name (scipy.constants.unit), empty for a pure number. Example: unit('proton mass') is 'kg'.",
+      "signature": ["key"], "entry": {"operation": 1}, "texts": [{"param": "key", "address": 0, "length": {"int": 0}}], "params": ["key"],
+      "outputs": [{"name": "unit", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The unit, as CODATA writes it: 'J K^-1'."}],
+      "conformance": {"refusal": {"param": "key", "kind": "int", "value": 3, "text": "TypeError: mojolearn.constants: key must be a string, got int"}}
+    },
+    {
+      "name": "precision",
+      "doc": "The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.",
+      "signature": ["key"], "entry": {"operation": 2}, "texts": [{"param": "key", "address": 0, "length": {"int": 0}}], "params": ["key"],
+      "outputs": [{"name": "precision", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The relative uncertainty; negative for a negative value, as SciPy's is."}],
+      "conformance": {"refusal": {"param": "key", "kind": "int", "value": 3, "text": "TypeError: mojolearn.constants: key must be a string, got int"}}
+    },
+    {
+      "name": "find",
+      "doc": "The names of the physical constants that hold a text, letter case apart, in order (scipy.constants.find); all of them for None. The list is returned, never printed. Example: find('boltzmann') is ['Boltzmann constant', 'Boltzmann constant in Hz/K', 'Boltzmann constant in eV/K', 'Boltzmann constant in inverse meter per kelvin', 'Stefan-Boltzmann constant'].",
+      "signature": ["sub", "disp"], "entry": {"operation": 3}, "texts": [{"param": "sub", "address": 0, "length": {"int": 0}}],
+      "params": [
+        {"name": "sub", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.constants.find: sub must be a string or None, got int", "TypeError: mojolearn.constants.find: sub must be a string or None, got float", "TypeError: mojolearn.constants.find: sub must be a string or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The text to look for."},
+        {"name": "disp", "type": "refuse_unless_default", "default": false, "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.constants.find: disp must be False: the names are returned, never printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: the names are returned, never printed."}
+      ],
+      "outputs": [{"name": "keys", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The names, a list."}],
+      "conformance": {"refusal": {"param": "sub", "kind": "int", "value": 3, "text": "TypeError: mojolearn.constants.find: sub must be a string or None, got int"}}
+    },
+    {
+      "name": "convert_temperature",
+      "doc": "Temperatures of one scale in another (scipy.constants.convert_temperature): Celsius, Kelvin, Fahrenheit or Rankine, through kelvins. In a session it has a gradient in val. Example: convert_temperature([-40, 40], 'Celsius', 'Kelvin') is [233.15, 313.15].",
+      "signature": ["val", "old_scale", "new_scale", "*", "device"], "entry": {"operation": 4},
+      "arrays": [{"like": "values", "name": "val"}],
+      "params": [
+        {"name": "old_scale", "type": "enum", "required": true, "default": null, "pack": {"int": 11}, "spellings": {"Celsius": 0, "celsius": 0, "C": 0, "c": 0, "Kelvin": 1, "kelvin": 1, "K": 1, "k": 1, "Fahrenheit": 2, "fahrenheit": 2, "F": 2, "f": 2, "Rankine": 3, "rankine": 3, "R": 3, "r": 3}, "enum_text": "NotImplementedError: old_scale={repr} is unsupported: supported scales are Celsius, Kelvin, Fahrenheit, and Rankine", "kind_texts": ["TypeError: mojolearn.constants.convert_temperature: old_scale must be a string, got {repr}", "TypeError: mojolearn.constants.convert_temperature: old_scale must be a string, got {repr}", "TypeError: mojolearn.constants.convert_temperature: old_scale must be a string, got {repr}", "", "TypeError: mojolearn.constants.convert_temperature: old_scale must be a string, got None"], "stage": "construct", "value": "str", "doc": "The scale of the values: 'Celsius', 'Kelvin', 'Fahrenheit' or 'Rankine', or its first letter, in capitals or not."},
+        {"name": "new_scale", "type": "enum", "required": true, "default": null, "pack": {"int": 12}, "spellings": {"Celsius": 0, "celsius": 0, "C": 0, "c": 0, "Kelvin": 1, "kelvin": 1, "K": 1, "k": 1, "Fahrenheit": 2, "fahrenheit": 2, "F": 2, "f": 2, "Rankine": 3, "rankine": 3, "R": 3, "r": 3}, "enum_text": "NotImplementedError: new_scale={repr} is unsupported: supported scales are 'Celsius', 'Kelvin', 'Fahrenheit', and 'Rankine'", "kind_texts": ["TypeError: mojolearn.constants.convert_temperature: new_scale must be a string, got {repr}", "TypeError: mojolearn.constants.convert_temperature: new_scale must be a string, got {repr}", "TypeError: mojolearn.constants.convert_temperature: new_scale must be a string, got {repr}", "", "TypeError: mojolearn.constants.convert_temperature: new_scale must be a string, got None"], "stage": "construct", "value": "str", "doc": "The scale of the answer, likewise."},
+        "device"
+      ],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The temperatures in the new scale, of val's shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "lambda2nu",
+      "doc": "The optical frequency of a wavelength (scipy.constants.lambda2nu): the speed of light in vacuum over it. In a session it has a gradient in lambda_. Example: lambda2nu([1, 2]) is [299792458, 149896229].",
+      "signature": ["lambda_", "*", "device"], "entry": {"operation": 5}, "arrays": [{"like": "values", "name": "lambda_", "doc": "Wavelengths in metres, an array of any shape or a number."}], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The frequencies in hertz; infinite for a wavelength 0."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    {
+      "name": "nu2lambda",
+      "doc": "The wavelength of an optical frequency (scipy.constants.nu2lambda): the speed of light in vacuum over it. In a session it has a gradient in nu. Example: nu2lambda([1, 2]) is [299792458, 149896229].",
+      "note": "One body with lambda2nu: two names because SciPy has the two, and a reader of a program sees which way it goes.",
+      "signature": ["nu", "*", "device"], "entry": {"operation": 6}, "arrays": [{"like": "values", "name": "nu", "doc": "Frequencies in hertz, an array of any shape or a number."}], "params": ["device"],
+      "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The wavelengths in metres; infinite for a frequency 0."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    }
+  ]
+}

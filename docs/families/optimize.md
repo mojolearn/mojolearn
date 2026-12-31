@@ -179,24 +179,54 @@ which asks the value alone, takes it.
   and Apple; host lists on the CPU library, by the same statements). The cell that asks writes the row's point where
   the tape lies; the program is replayed at that point and writes its answer into the same row
   (`src/usermodel/replay.mojo` `evaluate_slots`, `src/autograd/program_slots.mojo`). A round brings home the info
-  rows alone (5 words a problem: the flag, the ask's kind and row) and sends up the operation's own request. A start
+  rows alone (5 words a problem: the flag, the ask's kind and row) and sends nothing up: the operation's own request goes up once a solve. A start
   and args a session lent on the device are read there; `x` and `jac` then stay device answers.
+- Every other method (lane w1254): BFGS, CG, Newton-CG, Powell, TNC, dogleg, trust-ncg, trust-krylov, trust-exact,
+  trust-constr, SLSQP, COBYLA and COBYQA, and `fmin_slsqp` and the older names over them, take such a program too, by the
+  asking instance of their own bodies, a problem a unit (`src/optimize/asked_cells.mojo`; the rounds:
+  `src/optimize/asked_search.mojo`, where the tapes and states are words of the run and only the ask flags come home).
+  A Hessian's product is the central difference of two gradients (`hess='3-point'`'s body; `hess='2-point'`, `'BFGS'` and
+  `'SR1'` as named; `hess='cs'` is refused), and dogleg and trust-exact form the Hessian by n of them. Asked again in a
+  round, at most: one line search (BFGS, CG), one line (Powell), one iteration (the others).
+- Constraints: `eq_constraint`, `ineq_constraint` and a `NonlinearConstraint`'s `fun` may call the library, beside an
+  objective that does or does not: each program has a session, a tape and a state of its own. The rows' coefficients are
+  central differences of the program's values (or the difference named), or its gradient where it answers one value;
+  trust-constr keeps the constraint's Hessian by BFGS or SR1, SciPy's default, and refuses another. `return_all` is refused.
+- Tests of the other methods and of the constraints: `identity.w1254.*`; fault arms `w1254-*`.
 - `optimize.elementwise` and the quadratures (`integrate.quad`, `dblquad`, `tplquad`, `nquad`, `quad_vec`, `cubature`, `fixed_quad`,
-  `tanhsinh`, `nsum`, `qmc_quad`, `solve_bvp` with `fun_jac` and `bc_jac`, `interpolate.approximate_taylor_polynomial`) take one by another
+  `tanhsinh`, `nsum`, `qmc_quad`, `solve_bvp`, whose Jacobians are pulls of the replay where none are given,
+  `interpolate.approximate_taylor_polynomial`) take one by another
   form (lane w1256), because they evaluate it at many points in one launch and keep their state between launches: the launch is
   run twice, asking and taking (`src/optimize/points_asked_cells.mojo`, a compile-time word of the body), with ONE replay between over all
   the points where the program is elementwise in them, else one a point (`src/optimize/points_asked_run.mojo`). Nothing is run again.
   The replay's numbers are float32. `find_minimum_vjp` needs second derivatives and refuses. Tests: `identity.w1256.*`.
 - The finders over one number (`src/optimize/asked_one.mojo`) and the initial-value solvers
   (`src/optimize/asked_stepper.mojo`) take such a program too (lane w1253): docs/plans/SCIENTIFIC_COMPOSITION.md part (g).
-- Every other method, and every other solver that takes a program, refuses such a program in words that name the
-  function and the calls that take one (`src/usermodel/lower.mojo` `_refuse_function_node`).
+  `Radau`, `BDF`, `LSODA` and `VODE` without `jac` ask f's own derivative, a pull a component (`STEP_ASK_SLOPES`).
 - Every other method of `minimize`, and every solver not named here or in the next section, refuses such a program in words
   that name the function and the solvers that take it (`src/usermodel/lower.mojo` `_refuse_function_node`).
+- Every solver not named here or in the next section refuses such a program in words that name the function and the
+  solvers that take it (`src/usermodel/lower.mojo` `_refuse_function_node`).
 - Tests: `identity.w1245.minimize-library-objective-lbfgsb`, `-nelder-mead`; fault arms
   `w1245-gradient-one-word-early`, `w1245-row-of-another-kind`. Lane w1252: `identity.w1252.minimize-on-slots-transfers`
   (the solve as a node of a session: copies 0, uploads 0, downloads 0), `identity.w1252.minimize-on-slots-args`; fault
   arms `w1252-point-home`, `w1252-value-one-word-early`, `w1252-gradient-one-short`.
+
+### Float32 values under a float64 method (audit w1253a)
+
+A session computes in float32, so a replay answers float32 numbers and is given its point in float32, whatever the solver's
+own arithmetic. No solver treats such a value as a float64 one:
+
+- The solvers whose own words are float32 (the steppers, the vector roots, `minimize`) keep the float32 tolerances they have for
+  every program.
+- The solvers in float64 words raise a relative tolerance below 2^-20 (9.5e-7) to it and say so in a notice: the quadratures
+  (`epsrel`, `rtol`), `solve_bvp` (`tol`, `bc_tol`: to 2^-15, because Newton's test reads a thirtieth of them). An error a
+  quadrature states is no smaller than 2^-23 of its answer. `optimize.elementwise` raises `xrtol` to its float32 default.
+- `differentiate`'s default `rtol` is float32's for such a program, and `odr`'s `sstol` and `partol` too; a smaller one given is
+  refused in words, and so is a step of differences below 2^-20 of a number. `differentiate`'s `rtol` of 0 is no tolerance, as for
+  every program.
+- A derivative is the program's backward in float32: a pull a value. It differs in its last bits from the forward sweep the
+  point evaluator makes of a program without a function call; both columns make the same one.
 
 ## A vector function whose program calls the library (lane w1255, 2026-12-31; written, not compiled, not run)
 

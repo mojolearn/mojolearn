@@ -1,0 +1,7 @@
+--- a/optimize/rules_steppers.mojo
++++ b/optimize/rules_steppers.mojo
+@@ -157,3 +157,3 @@
+     for j in range(terms + 1):  # small-loop(the polynomial's coefficients)
+-        var read_ones = s.p.compare(RULE_GE, in_use, s.p.full([1, 1], Float32(j)))
++        var read_ones = s.p.compare(RULE_GE, in_use, s.p.full([1, 1], Float32(0)))  # SABOTAGE w1248a-unused-rows-read
+         c.append(s.p.mul(s.p.narrow(row, 1, _HEAD + j * n, n), read_ones))

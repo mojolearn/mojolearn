@@ -10,7 +10,7 @@ from optimize.difference_body import HOW_DIFFERENCE, HOW_EXACT, HOW_KEPT
 from optimize.linalg_body import PF, PI
 from optimize.linalg_body import opt_copy as _copy
 from optimize.min_methods_body import (
-    _opt_bfgs, _opt_cg, _opt_newton_cg, _opt_powell, _opt_tnc, opt_line_scratch, opt_newton_kept_scratch,
+    _opt_bfgs, _opt_cg, _opt_newton_cg, _opt_powell, _opt_tnc, opt_line_scratch, opt_method_saved_words, opt_newton_kept_scratch,
 )
 from optimize.trust_body import opt_trust_kept_scratch, opt_trust_region, opt_trust_scratch
 from optimize.trust_constr_body import opt_trust_constr, opt_trust_constr_scratch
@@ -19,6 +19,7 @@ from optimize.words import (
     MW_SCALED, MW_START, MW_MEQ, MW_MINEQ, XF_ALPHA, XI_LEN, MIN_BFGS, MIN_CG, MIN_NEWTON_CG, MIN_POWELL, MIN_TNC,
     MIN_DIFFERENCED, MIN_DOGLEG, MIN_KEPT, MIN_TRUST_EXACT, MIN_TRUST_CONSTR, MW_SCHEME, opt_plain_method,
 )
+from usermodel.asked import ask_run_begins  # lane w1254: the asking instances
 
 
 @always_inline
@@ -47,12 +48,22 @@ def opt_method_matrix_words(method: Int, n: Int) -> Int:
 
 
 @always_inline
-def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, mat: PF, pi: PI,
-                                        pf: PF, ws: PF, Cb: PF):
+def opt_method_saved(method: Int, n: Int) -> Int:
+    """The words of the arrays an asking instance of `method` saves of a step (usermodel/asked.mojo THE SAVED ITERATION)."""
+    return opt_method_saved_words(n, method > MIN_KEPT or opt_method_matrix_words(method, n) > 0)
+
+
+@always_inline
+def opt_min_method_problem[METHOD: Int, ASKS: Bool = False](
+    bidx: Int, x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, mat: PF, pi: PI, pf: PF, ws: PF, Cb: PF):
     """Problem `bidx` of the batch by METHOD: x0 / A / b at bidx times their strides, scratch `ws`
     (`opt_method_scratch` words), outputs x_out[bidx], jac_out[bidx], info[bidx] and the method's n x n matrix. METHOD
     above MIN_DIFFERENCED: the method of the code less it, its Hessian's products by the scheme of pi[MW_SCHEME]; above
-    MIN_KEPT: those of a matrix kept by the settings `Cb` holds (words.mojo KF_*)."""
+    MIN_KEPT: those of a matrix kept by the settings `Cb` holds (words.mojo KF_*).
+
+    ASKS (lane w1254; usermodel/asked.mojo): one run of a solve whose objective's program calls the library: A the problem's
+    tape, b its ask state (optimize/asked_cells.mojo calls it, and reads the state behind it). trust-constr has no asking
+    instance here: its asking unit is optimize/trust_rules_body.mojo's."""
     comptime PLAIN = opt_plain_method(METHOD)
     comptime HOW = HOW_KEPT if METHOD > MIN_KEPT else (HOW_DIFFERENCE if METHOD > MIN_DIFFERENCED else HOW_EXACT)
     var n = Int(pi[unsafe_offset=MW_N])
@@ -66,17 +77,20 @@ def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     var row = info.unsafe_offset(bidx * XI_LEN)
     var alpha = pf[unsafe_offset=XF_ALPHA]
     var maxiter = Int(pi[unsafe_offset=MW_MAXITER]) + bidx * Int(pi[unsafe_offset=MW_EACH])
+    comptime if ASKS:
+        comptime assert METHOD != MIN_TRUST_CONSTR, "trust-constr asks by optimize/trust_rules_body.mojo's unit"
+        ask_run_begins(bb)
     comptime if METHOD == MIN_BFGS:
-        _opt_bfgs(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, mat.unsafe_offset(bidx * n * n), Int(pi[unsafe_offset=MW_START]) != 0, row)
+        _opt_bfgs[ASKS](x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, mat.unsafe_offset(bidx * n * n), Int(pi[unsafe_offset=MW_START]) != 0, row)
     elif METHOD == MIN_CG:
-        _opt_cg(x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row)
+        _opt_cg[ASKS](x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row)
     elif PLAIN == MIN_NEWTON_CG:
-        _opt_newton_cg[HOW](x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row, Int(pi[unsafe_offset=MW_SCHEME]), Cb)
+        _opt_newton_cg[HOW, ASKS](x, n, kind, Ab, bb, m, alpha, maxiter, pf, ws, g, row, Int(pi[unsafe_offset=MW_SCHEME]), Cb)
     elif METHOD == MIN_POWELL:
-        _opt_powell(x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[unsafe_offset=MW_MAXFEV]), pf, Int(pi[unsafe_offset=MW_BOUNDED]) != 0, Cb, ws, g,
+        _opt_powell[ASKS](x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[unsafe_offset=MW_MAXFEV]), pf, Int(pi[unsafe_offset=MW_BOUNDED]) != 0, Cb, ws, g,
                     mat.unsafe_offset(bidx * n * n), Int(pi[unsafe_offset=MW_START]) != 0, row)
     elif METHOD == MIN_TNC:
-        _opt_tnc(x, n, kind, Ab, bb, m, alpha, Int(pi[unsafe_offset=MW_MAXFEV]), Int(pi[unsafe_offset=MW_MAXCG]), pf, Int(pi[unsafe_offset=MW_BOUNDED]) != 0,
+        _opt_tnc[ASKS](x, n, kind, Ab, bb, m, alpha, Int(pi[unsafe_offset=MW_MAXFEV]), Int(pi[unsafe_offset=MW_MAXCG]), pf, Int(pi[unsafe_offset=MW_BOUNDED]) != 0,
                  Int(pi[unsafe_offset=MW_SCALED]) != 0, Cb, ws, g, row)
     elif METHOD == MIN_TRUST_CONSTR:
         var meq = Int(pi[unsafe_offset=MW_MEQ])
@@ -89,5 +103,5 @@ def opt_min_method_problem[METHOD: Int](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
         var whole = 0
         comptime if PLAIN == MIN_DOGLEG or PLAIN == MIN_TRUST_EXACT:
             whole = bidx * n * n
-        opt_trust_region[PLAIN, HOW](x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[unsafe_offset=MW_SUBMAX]),
-                                     Int(pi[unsafe_offset=MW_INEXACT]) != 0, pf, ws, g, mat.unsafe_offset(whole), row, Int(pi[unsafe_offset=MW_SCHEME]), Cb)
+        opt_trust_region[PLAIN, HOW, ASKS](x, n, kind, Ab, bb, m, alpha, maxiter, Int(pi[unsafe_offset=MW_SUBMAX]),
+                                           Int(pi[unsafe_offset=MW_INEXACT]) != 0, pf, ws, g, mat.unsafe_offset(whole), row, Int(pi[unsafe_offset=MW_SCHEME]), Cb)

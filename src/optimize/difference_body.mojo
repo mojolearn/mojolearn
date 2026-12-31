@@ -28,7 +28,8 @@ Module state: none."""
 from checks.numerics import _nd_add, _nd_div, _nd_inf, _nd_mul, _nd_sub
 from optimize.kept_body import kept_times
 from optimize.linalg_body import PF, opt_abs, opt_dot, opt_max, opt_min, opt_norm_inf, opt_sqrt
-from optimize.objective_body import opt_hessian_product, opt_objective
+from optimize.asked_rules import ask_rule_values, rules_objective  # lane w1254: the asking instances
+from optimize.objective_body import opt_hessian_product
 from usermodel.eval import um_backward, um_forward, um_header, um_load_inputs, um_read_inputs, um_ref
 from usermodel.words import UH_OUT, UH_SLOTS
 
@@ -69,6 +70,14 @@ def difference_scheme(word: Int) -> Int:
 
 
 @always_inline
+def asked_scheme(scheme: Int) -> Int:
+    """The scheme of a Hessian of a program that calls the library (lane w1254): the caller's difference, or, where the
+    exact one was asked for, the central difference of two gradients, the closer of the two: no replay of such a program
+    differentiates its gradient, and this one is the same float32 operations on every column."""
+    return scheme if scheme == DIFF_FORWARD else DIFF_CENTRAL
+
+
+@always_inline
 def difference_gradients(scheme: Int) -> Int:
     """The gradients one Hessian product of `scheme` evaluates in scipy, which counts them in njev."""
     if scheme == DIFF_CENTRAL:
@@ -91,10 +100,11 @@ def rule_weigh(plan: PF, count: Int, scr: PF, v: PF, sign: Bool):
 
 
 @always_inline
-def _slope(kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, tmp: PF):
-    """The gradient at x of an objective (words.mojo OBJ_*), or of OBJ_WEIGHED's sum, into g."""
+def _slope[ASKS: Bool = False](kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, tmp: PF):
+    """The gradient at x of an objective (words.mojo OBJ_*), or of OBJ_WEIGHED's sum, into g. ASKS (lane w1254): the
+    objective may be one whose program calls the library (optimize/asked_rules.mojo)."""
     if kind != OBJ_WEIGHED:
-        _ = opt_objective(kind, x, n, A, b, m, alpha, g, True, tmp)
+        _ = rules_objective[ASKS](kind, x, n, A, b, m, alpha, g, True, tmp)
         return
     um_load_inputs(A, tmp, x)
     um_forward(A, tmp)
@@ -109,11 +119,11 @@ def _moved(dst: PF, x: PF, h: Float32, v: PF, n: Int):
 
 
 @always_inline
-def difference_product(scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, g: PF, v: PF, hv: PF,
-                       tmp: PF, spare: PF, rel: Float32):
+def difference_product[ASKS: Bool = False](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32,
+                                           g: PF, v: PF, hv: PF, tmp: PF, spare: PF, rel: Float32):
     """hv = H v by `scheme` (module note). `g`: the gradient at x (the forward difference reads it; it may be spare + n);
     `tmp`: the words of one evaluation; `spare`: 2 n words. `rel`: scipy's finite_diff_rel_step, the step over |v| (0: the
-    default)."""
+    default). ASKS: `_slope`; where a gradient is pending the words are of no use and the caller leaves."""
     var size = opt_sqrt(opt_dot(v, v, n))
     if not (size > Float32(0)):
         for j in range(n):  # small-loop(over the variables)
@@ -126,10 +136,10 @@ def difference_product(scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: I
     var h = _nd_div(reach, size)
     var below = spare.unsafe_offset(n)
     _moved(spare, x, h, v, n)
-    _slope(kind, spare, n, A, b, m, alpha, hv, tmp)
+    _slope[ASKS](kind, spare, n, A, b, m, alpha, hv, tmp)
     if central:
         _moved(spare, x, -h, v, n)
-        _slope(kind, spare, n, A, b, m, alpha, below, tmp)
+        _slope[ASKS](kind, spare, n, A, b, m, alpha, below, tmp)
         h = _nd_mul(Float32(2), h)
         for j in range(n):  # small-loop(over the variables)
             hv[unsafe_offset=j] = _nd_div(_nd_sub(hv[unsafe_offset=j], below[unsafe_offset=j]), h)
@@ -139,14 +149,15 @@ def difference_product(scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: I
 
 
 @always_inline
-def hessian_along[HOW: Int](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32, state: PF,
-                            g: PF, v: PF, hv: PF, work: PF, spare: PF):
+def hessian_along[HOW: Int, ASKS: Bool = False](scheme: Int, kind: Int, x: PF, n: Int, A: PF, b: PF, m: Int, alpha: Float32,
+                                                state: PF, g: PF, v: PF, hv: PF, work: PF, spare: PF):
     """hv = the objective's Hessian at x times v: exact (`state`: the gradient's words at x); HOW_DIFFERENCE: by `scheme` (g
     and `spare`: `difference_product`; DIFF_COMPLEX and DIFF_EXACT: exact); HOW_KEPT: the matrix a quasi-Newton formula
-    keeps, which `work` then is."""
+    keeps, which `work` then is. ASKS: an objective whose program calls the library has no exact product: its callers name
+    a difference (`asked_scheme`)."""
     comptime if HOW == HOW_DIFFERENCE:
         if scheme == DIFF_FORWARD or scheme == DIFF_CENTRAL:
-            difference_product(scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare, Float32(0))
+            difference_product[ASKS](scheme, kind, x, n, A, b, m, alpha, g, v, hv, work, spare, Float32(0))
         else:
             opt_hessian_product(kind, x, n, A, b, m, alpha, state, v, hv, work)
     elif HOW == HOW_KEPT:
@@ -191,10 +202,41 @@ def difference_step(central: Bool, x: Float32, rel: Float32, lo: Float32, hi: Fl
 
 
 @always_inline
+def _values_at[ASKS: Bool](plan: PF, xt: PF, n: Int, scr: PF, first: Int, count: Int, state: PF, table: PF) -> PF:
+    """The program's values at xt: where they stand in `scr` after an evaluation there. ASKS: the rows of an asked program
+    (asked_rules.mojo), written to `scr`."""
+    comptime if ASKS:
+        ask_rule_values(plan, state, table, count, xt, n, scr)
+        return scr
+    else:
+        um_load_inputs(plan, scr, xt)
+        um_forward(plan, scr)
+        return um_ref(plan, scr, first)
+
+
+@always_inline
+def _held_values[ASKS: Bool](plan: PF, held: PF, first: Int) -> PF:
+    """The program's values among the words `held` of an evaluation; ASKS: `held` is the rows themselves."""
+    comptime if ASKS:
+        return held
+    else:
+        return um_ref(plan, held, first)
+
+
+@always_inline
 def difference_column(scheme: Int, plan: PF, x: PF, n: Int, k: Int, held: PF, scr: PF, xt: PF, dst: PF, count: Int,
                       rel: Float32, lo: Float32, hi: Float32):
+    """`difference_column_of` a program the point evaluator runs."""
+    difference_column_of[False](scheme, plan, x, n, k, held, scr, xt, dst, count, rel, lo, hi, plan, plan)
+
+
+@always_inline
+def difference_column_of[ASKS: Bool](
+    scheme: Int, plan: PF, x: PF, n: Int, k: Int, held: PF, scr: PF, xt: PF, dst: PF, count: Int, rel: Float32,
+    lo: Float32, hi: Float32, state: PF, table: PF):
     """d output / d x_k by `scheme`: `count` words. `held`: the program's words evaluated at x (only read); `scr`: S words;
-    `xt`: n words. `rel`, `lo`, `hi`: `difference_step`."""
+    `xt`: n words. `rel`, `lo`, `hi`: `difference_step`. ASKS (lane w1254): `plan` is the tape of a program that calls the
+    library, `state` and `table` its ask state and row table, `held` its rows at x, `scr` `count` words."""
     for j in range(n):  # small-loop(over the variables)
         xt[unsafe_offset=j] = x[unsafe_offset=j]
     var central = scheme == DIFF_CENTRAL
@@ -207,17 +249,14 @@ def difference_column(scheme: Int, plan: PF, x: PF, n: Int, k: Int, held: PF, sc
     var first = um_header(plan, UH_OUT)
     xt[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], h)
     var width = _nd_sub(xt[unsafe_offset=k], x[unsafe_offset=k])
-    um_load_inputs(plan, scr, xt)
-    um_forward(plan, scr)
-    var at = um_ref(plan, scr, first)
+    var at = _values_at[ASKS](plan, xt, n, scr, first, count, state, table)
     for e in range(count):  # small-loop(over the program's values)
         dst[unsafe_offset=e] = at[unsafe_offset=e]
     if one_sided:  # (-3 f(x) + 4 f(x + h) - f(x + 2 h)) over the step to x + 2 h
         xt[unsafe_offset=k] = _nd_add(x[unsafe_offset=k], _nd_mul(Float32(2), h))
         width = _nd_sub(xt[unsafe_offset=k], x[unsafe_offset=k])
-        um_load_inputs(plan, scr, xt)
-        um_forward(plan, scr)
-        var here = um_ref(plan, held, first)
+        at = _values_at[ASKS](plan, xt, n, scr, first, count, state, table)
+        var here = _held_values[ASKS](plan, held, first)
         for e in range(count):  # small-loop(over the program's values)
             var rise = _nd_sub(_nd_mul(Float32(4), dst[unsafe_offset=e]), _nd_mul(Float32(3), here[unsafe_offset=e]))
             dst[unsafe_offset=e] = _nd_div(_nd_sub(rise, at[unsafe_offset=e]), width)
@@ -226,9 +265,8 @@ def difference_column(scheme: Int, plan: PF, x: PF, n: Int, k: Int, held: PF, sc
         var above = xt[unsafe_offset=k]
         xt[unsafe_offset=k] = _nd_sub(x[unsafe_offset=k], h)
         width = _nd_sub(above, xt[unsafe_offset=k])
-        um_load_inputs(plan, scr, xt)
-        um_forward(plan, scr)
+        at = _values_at[ASKS](plan, xt, n, scr, first, count, state, table)
     else:
-        at = um_ref(plan, held, first)
+        at = _held_values[ASKS](plan, held, first)
     for e in range(count):  # small-loop(over the program's values)
         dst[unsafe_offset=e] = _nd_div(_nd_sub(dst[unsafe_offset=e], at[unsafe_offset=e]), width)

@@ -1,12 +1,12 @@
 diff --git a/sde/sde_entry.mojo b/sde/sde_entry.mojo
 --- a/sde/sde_entry.mojo
 +++ b/sde/sde_entry.mojo
-@@ -324,7 +324,7 @@
+@@ -344,7 +344,7 @@
              raise Error("ValueError: " + where + ": the program of g answers " + String(answered) + " values; " + _noise_name(noise)
                          + " noise has d * m of them, a row for each of the " + String(d) + " components of a state")
          m = answered // d
 -    if noise == NOISE_ADDITIVE and _reads_state(spread, d):
 +    if noise == NOISE_ADDITIVE and _reads_state(spread, 0):  # SABOTAGE (w1189-additive-unchecked)
          raise Error("ValueError: " + where + ": noise_type='additive' is for a g that does not depend on y, and its program reads y")
-     # the words
-     var table = sde_table(method, noise == NOISE_ADDITIVE)
+     if asked.on:
+         if noise == NOISE_ADDITIVE:

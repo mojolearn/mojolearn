@@ -1,0 +1,8 @@
+diff --git a/formats/io_market.mojo b/formats/io_market.mojo
+--- a/formats/io_market.mojo
++++ b/formats/io_market.mojo
+@@ -270,3 +270,3 @@
+                 entries.value.append(_mirrored(pairs[2 * k], MM_COMPLEX, symmetry))
+-                imaginary.append(pairs[2 * k + 1] if symmetry == MM_SYMMETRIC else pairs[2 * k + 1] ^ _MINUS)
++                imaginary.append(pairs[2 * k + 1])  # SABOTAGE w1243-mm-places-unconjugated
+     answer.complex_matrix("a", entries, imaginary^)

@@ -6,6 +6,8 @@ mojolearn.integrate.functions.v1, as autograd/rule_family.mojo asks a family for
 
   optimize/rules_quadrature.mojo   the integrals of a user's program, nsum, interpolate.approximate_taylor_polynomial (23200)
   optimize/rules_bvp.mojo          solve_bvp, by the implicit function theorem on its collocation equations (23201)
+  optimize/rules_program_windows.mojo   ndimage's functions of a user's program, whose table is the unit image's and whose programs this
+                                   unit evaluates (23500, 23501): asked of it by capi/split/front/autograd/rule_rows.mojo `_beside`
 
 The initial value problems are optimize/rule_rows_ivp.mojo's, the integrals of samples signal/rule_rows_integrals.mojo's, and the rule of
 interpolate.ppoly, which this table answers too, interpolate/rule_rows_interpolate.mojo's.
@@ -16,23 +18,31 @@ CARE: as the door's note says of each operation; EXTENT once per boundary value 
 memory operations: none."""
 from autograd.function_node_words import FN_EXTENT_DET, FN_EXTENT_NONE
 from autograd.function_rule_kit import RuleBuild, RuleCall
+from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade, RULE_OP_EXTENT, RULE_T_VALUES, rule_record_names, rule_record_outs
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rules_bvp import BVP_RULE, bvp_extent, bvp_rule, bvp_words
+from optimize.rules_program_windows import (
+    CALLABLES_FILTER, CALLABLES_FORMULA, callables_find, callables_rule, callables_state, callables_words,
+)
 from optimize.rules_quadrature import QUADRATURE_RULE, quadrature_find, quadrature_rule, quadrature_words
 
 
 struct IntegrateRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
+        if name.startswith("ndimage."):
+            return callables_find(name)
         return BVP_RULE if name == "integrate.solve_bvp" else quadrature_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == QUADRATURE_RULE or rule == BVP_RULE
+        return rule == QUADRATURE_RULE or rule == BVP_RULE or rule == CALLABLES_FILTER or rule == CALLABLES_FORMULA
 
     @staticmethod
     def words(name: String) raises -> String:
+        if name.startswith("ndimage."):
+            return callables_words(name)
         return bvp_words() if name == "integrate.solve_bvp" else quadrature_words(name)
 
     @staticmethod
@@ -47,7 +57,17 @@ struct IntegrateRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == CALLABLES_FILTER:
+            return callables_rule(call, r)
         return bvp_rule(call, r, extent) if rule == BVP_RULE else quadrature_rule(call, r)
+
+    @staticmethod
+    def stated(rule: Int) -> Bool:
+        return rule == CALLABLES_FORMULA
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        return callables_state(call, s)
 
 
 def rule_rows_integrate(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

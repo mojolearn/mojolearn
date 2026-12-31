@@ -27,10 +27,13 @@ reads is a field, and a replay has waited when it returns. UNSAFE MEMORY OPERATI
 from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.device_lent import lent_home_counted
 from core.launch_words import launch_tid
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.points_asked_cells import PF32, PI32, pa_block_words, pa_in, pa_out
 from optimize.points_asked_plan import PointsPlace
+from usermodel.jacobian import pull_window
 from usermodel.replay import Lent, ProgramReplay
 
 #: the most points of one launch of an asking body: a family cuts its units to it
@@ -63,7 +66,15 @@ struct PointsAsked(Movable):
         self.replays = List[ProgramReplay]()
 
     def __deinit__(deinit self):
+        """The sessions end; what the program's own functions moved between the host and the device is noted first on the process's
+        hand-off counter, as every solver's rounds note it (optimize/asked_run.mojo THE COUNT)."""
         for k in range(len(self.replays)):  # small-loop(the call's sessions: one, or one a power of two)
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                try:
+                    for _ in range(self.replays[k].crossed()):  # small-loop(the replays' transfers)
+                        lent_home_counted()
+                except:
+                    pass  # (a count: the answers stand without it)
             self.replays[k].close()
 
     def _add(mut self, width: Int) raises:
@@ -121,6 +132,10 @@ struct PointsAsked(Movable):
         for v in range(len(asked)):  # driver-loop: over the points asked (module note, A POINT)
             if asked[v] == Int32(0):
                 continue
+            if graded and m > 1:  # the derivative of every value: m pulls of one replay, by the unit cotangents at `seeds`
+                self.replays[which].pull_slots(Lent(points, v * d), Lent(points, v * d), Lent(values, v * m), Lent(seeds, m),
+                                               Lent(slopes, v * m * d), -1, d, m)
+                continue
             self.replays[which].evaluate_slots(Lent(points, v * d), Lent(points, v * d), Lent(values, v * m), Lent(slopes, v * d),
                                                Lent(seeds, 0), graded)
 
@@ -175,11 +190,18 @@ struct PointsDevice(Movable):
             self.asked = self.ctx.enqueue_create_buffer[DType.int32](total)
             self.points = self.ctx.enqueue_create_buffer[DType.float32](total * d)
             self.values = self.ctx.enqueue_create_buffer[DType.float32](total * m)
-        if graded and len(self.slopes) < total * d:
+        if graded and len(self.slopes) < total * m * d:
             self.ctx.synchronize()
-            self.slopes = self.ctx.enqueue_create_buffer[DType.float32](total * d)
-            self.seeds = self.ctx.enqueue_create_buffer[DType.float32](total)
-            self.seeds.enqueue_fill(Float32(1.0))
+            self.slopes = self.ctx.enqueue_create_buffer[DType.float32](total * m * d)
+            if m > 1:  # the unit cotangents of the pulls (usermodel/jacobian.mojo)
+                var window = pull_window(m)
+                self.seeds = self.ctx.enqueue_create_buffer[DType.float32](len(window))
+                self.ctx.enqueue_copy(dst_buf=self.seeds, src_ptr=window.unsafe_ptr())
+                self.ctx.synchronize()
+                _ = len(window)  # (read by the copy until here)
+            else:
+                self.seeds = self.ctx.enqueue_create_buffer[DType.float32](total)
+                self.seeds.enqueue_fill(Float32(1.0))
 
     def answer[W: DType](mut self, mut scr: DeviceBuffer[W], units: Int, stride: Int, graded: Bool = False, own: Int = 0) raises:
         """The evaluations the `units` units of an asking pass left in `scr`, `stride` words each, answered there. `own`: the most
@@ -243,9 +265,12 @@ struct PointsHost(Movable):
             self.points.resize(total * d, Float32(0.0))
         if len(self.values) < total * m:
             self.values.resize(total * m, Float32(0.0))
-        if graded and len(self.slopes) < total * d:
-            self.slopes.resize(total * d, Float32(0.0))
-        if len(self.seeds) < total:
+        if graded and len(self.slopes) < total * m * d:
+            self.slopes.resize(total * m * d, Float32(0.0))
+        if m > 1:  # the unit cotangents of the pulls (usermodel/jacobian.mojo), read of a graded launch alone
+            if len(self.seeds) == 0:
+                self.seeds = pull_window(m)
+        elif len(self.seeds) < total:
             self.seeds.resize(total, Float32(1.0))
         if len(self.slopes) == 0:
             self.slopes.append(Float32(0.0))  # (a word to point at)

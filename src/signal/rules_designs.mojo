@@ -7,7 +7,8 @@ part (d), T4): each design of scipy.signal as the steps it is made of, whose der
   butter, cheby1, cheby2, ellip,   prototype -> change of band -> bilinear transform -> the form asked for (`_moved_band`, `_digital`,
   bessel, iirfilter                `_formed`), in Wn, rp, rs and fs
   iirdesign                        the same at the order and the natural frequencies its edges and losses choose; in wp, ws, gpass,
-                                   gstop and fs. The order is a whole number, constant about the call's numbers. What no shape says
+                                   gstop and fs. The order is a whole number, constant about the call's numbers: the design's own, asked
+                                   of the function iirdesign takes it from (`_own_order`). What no shape says
                                    (which of two orders, lowpass or highpass, bandpass or bandstop) is read from the numbers, and the
                                    answer is the one of the two or four written out that they choose
   cheb1ap, cheb2ap, ellipap        the prototype, in rp, rs
@@ -51,6 +52,7 @@ from signal.rules_roots import (
     pair_given, pair_held, pair_join, pair_mul, pair_number, pair_of_rows, pair_part, pair_repeated, pair_scale, pair_size2,
     pair_sqrt, pair_sub, pair_times, sections_with_gain, setting,
 )
+from signal.rules_signal2 import _value_text
 
 # the types and the bands (the numbers of this module alone)
 comptime _BUTTER = 0
@@ -682,41 +684,43 @@ def _by_losses(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var q = _warped(s, call, ws, analog, 1.0)
     # the band the edges say: known where neither is a tensor, else both are written out and the numbers choose
     var above = s.hold(s.p.compare(RULE_GE, s.p.narrow(wp, 0, 0, 1), s.p.narrow(ws, 0, 0, 1)))
+    var order = _own_order(call, s, kind, wp, ws)
     var made = -1
     for side in range(2):  # small-loop(lowpass or bandstop, then highpass or bandpass)
         var band = (_PASS if side == 1 else _STOP) if two else (_HIGH if side == 1 else _LOW)
-        var one = _of_band(call, s, kind, band, p, q, e, t, analog, word, above, side == 1)
+        var one = _of_band(call, s, kind, band, p, q, e, t, analog, word, above, side == 1, order)
         if one < 0:
             return -1
         made = one if made < 0 else s.p.pick(s.p.reshape(above, List[Int](length=s.p.rank(one), fill=1)), one, made)
     return made
 
 
+def _own_order(call: RuleCall, mut s: RuleStatement, kind: Int, wp: Int, ws: Int) raises -> Int:
+    """The order of the design, one held value: buttord's, cheb1ord's, cheb2ord's or ellipord's own at the call's numbers, the function
+    iirdesign takes it from, in float64 as there. (The order written again in float32 differs from it where the losses are met with no
+    room.)"""
+    var name = String("buttord") if kind == _BUTTER else (String("cheb1ord") if kind == _CHEBY1 else (
+        String("cheb2ord") if kind == _CHEBY2 else String("ellipord")))
+    var words: List[String] = [String("wp"), String("ws"), String("gpass"), String("gstop"), String("fs")]
+    var args = List[Int]()
+    var members = String("\"analog\": ") + (String("true") if call.truth("analog", False) else String("false"))
+    for k in range(len(words)):  # small-loop(the five settings)
+        if s.arg(words[k]) < 0:  # (a number of the call, in its own float64)
+            if call.at(words[k]) >= 0:
+                members += String(", \"") + words[k] + "\": " + _value_text(call, words[k], String("null"))
+            continue
+        var one = s.hold(wp if k == 0 else (ws if k == 1 else setting(s, call, words[k], 0.0)))
+        # (a number, or a band's two)
+        args.append(s.p.reshape(one, List[Int]()) if s.p.dim(one, 0) == 1 else one)
+        members += String(", \"") + words[k] + "\": {\"@value\": " + String(len(args) - 1) + "}"
+    var called = s.p.call(String("signal.") + name, args, members, List[Int]())
+    return s.hold(s.p.reshape(s.p.values(s.p.output(called, 0, List[Int]()), True), [1]))
+
+
 def _of_band(call: RuleCall, mut s: RuleStatement, kind: Int, band: Int, p_in: Int, q: Int, e: Int, t: Int, analog: Bool,
-             word: String, above: Int, high: Bool) raises -> Int:
-    """The answer's part `word` of the design with this band, at the order and the natural frequencies its edges choose."""
-    var p = p_in
-    var nat: Int
-    var names: List[String] = [String("p"), String("q"), String("s"), String("t")]
-    if band <= _HIGH:
-        nat = s.p.div(q, p) if band == _LOW else s.p.div(p, q)
-    else:
-        var edges: List[Int] = [s.p.narrow(p, 0, 0, 1), s.p.narrow(p, 0, 1, 1), s.p.narrow(q, 0, 0, 1), s.p.narrow(q, 0, 1, 1)]
-        if band == _STOP:
-            p = _stop_edges(s, p, q)
-            edges[0] = s.p.narrow(p, 0, 0, 1)
-            edges[1] = s.p.narrow(p, 0, 1, 1)
-            nat = s.formula(String(_STOP_NAT), names, edges)
-        else:
-            nat = s.formula(String("A=abs((s*s-p*q)/(s*(p-q)));B=abs((t*t-p*q)/(t*(p-q)));where(lt(B,A),B,A)"), names, edges)
-    # (the other band's numbers may ask for no order at all: they are not read there)
-    var real = s.hold(_real_order(s, kind, s.hold(nat), s.hold(e), s.hold(t)))
-    var most = String("64")  # (ROOTS_MOST)
-    var order = s.hold(s.formula(String("where(gt(r,0)*le(r,") + most + "),-floor(-r),1)", [String("r")], [real]))
-    if s.side == 1:
-        s.refuse(s.formula(String("where(eq(a,h),1-gt(r,0)*le(r,") + most + "),0)", [String("a"), String("h"), String("r")],
-                           [above, s.constant(1.0 if high else 0.0), real]),
-                 String("the edges and losses ask for no order, or for one above ") + most)
+             word: String, above: Int, high: Bool, order: Int) raises -> Int:
+    """The answer's part `word` of the design with this band, at the order `order` and the natural frequencies its edges choose."""
+    var p = _stop_edges(s, p_in, q) if band == _STOP else p_in
     # the orders that an answer of this shape can have: one, or two that follow each other; none: the sums over the order
     var count = call.out_shape.count()
     var double = band >= _PASS
@@ -760,7 +764,7 @@ def _of_band(call: RuleCall, mut s: RuleStatement, kind: Int, band: Int, p_in: I
         var bad = s.formula(String("where(eq(a,h),1-ge(n,l)*le(n,m),0)"), [String("a"), String("h"), String("n"), String("l"), String("m")],
                             [above, s.constant(1.0 if high else 0.0), order, s.constant(Float64(low if low > 0 else 1)),
                              s.constant(Float64(low + many - 1 if low > 0 else ROOTS_MOST))])
-        s.refuse(bad, String("the order that float32 finds for these edges and losses is not the design's (they meet it with no room)"))
+        s.refuse(bad, String("the edges and losses ask for an order above ") + String(ROOTS_MOST) + ", or for none")
     var wo = -1
     var bw = -1
     if low < 0:

@@ -1,0 +1,7 @@
+--- a/optimize/rules_bvp.mojo
++++ b/optimize/rules_bvp.mojo
+@@ -269,3 +269,3 @@
+         var in_a = s.p.mul(sixth, s.p.add(s.p.add(a_first, a_after), s.p.scale(a_middles, Float32(4))))
+-        by_x = s.p.sub(by_x, _placed(s, in_a, size, m, n, 0, 0, 0))
++        _ = in_a  # SABOTAGE w1248a-first-node-still: x - a does not see a move
+     var inverse = s.p.call(String("linalg.inv"), [system], rule_mark(String("a"), 0), [size, size])

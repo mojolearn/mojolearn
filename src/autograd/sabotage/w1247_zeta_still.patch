@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_laws_table.mojo b/metricsfn/rules_laws_table.mojo
+--- a/metricsfn/rules_laws_table.mojo
++++ b/metricsfn/rules_laws_table.mojo
+@@ -215,3 +215,3 @@
+ yulesimon|alpha|log(alpha)+lgamma(alpha+1)-lgamma(X+alpha+1)|
+-zipf|a|P=a*(a+1)*(a+2);S=1+pow(2,-a)+pow(3,-a)+pow(4,-a)+pow(5,-a)+pow(6,-a)+pow(7,-a)*(7/(a-1)+0.5+a/84-P/246960+P*(a+3)*(a+4)/508243680);-a*log(X)-log(S)|
++zipf|a|-a*log(X)|
+ zipfian|a,n--|N=n+7;L=log(0.14285714285714285*N);P=a*(a+1)*(a+2);Q=P*(a+3)*(a+4);S=1+pow(2,-a)+pow(3,-a)+pow(4,-a)+pow(5,-a)+pow(6,-a)-pow(n+1,-a)-pow(n+2,-a)-pow(n+3,-a)-pow(n+4,-a)-pow(n+5,-a)-pow(n+6,-a)+pow(7,-a)*(7*L*exprel((1-a)*L)+0.5+a/84-P/246960+Q/508243680)-pow(N,-a)*(0.5+a/(12*N)-P/(720*N*N*N)+Q/(30240*N*N*N*N*N));-a*log(X)-log(S)|

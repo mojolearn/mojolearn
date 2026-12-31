@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_read.mojo b/formats/io_mat_read.mojo
+--- a/formats/io_mat_read.mojo
++++ b/formats/io_mat_read.mojo
+@@ -423,3 +423,3 @@
+     for k in range(names.size // width):  # small-loop(the fields)
+-        var first = names.at + k * width
++        var first = names.at + k * width + 1  # SABOTAGE w1243-mat-field-lost
+         var last = first

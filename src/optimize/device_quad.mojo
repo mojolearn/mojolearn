@@ -41,6 +41,7 @@ def quad_kernel[CELL: Int](plan: PW, w: PW, x: PW, scr: PW, units: Int64, first:
 
 
 struct QuadDevice(QuadColumn):
+    comptime ASKS = False
     var ctx: DeviceContext
     var plans: DeviceBuffer[DType.uint64]
     var words: DeviceBuffer[DType.uint64]

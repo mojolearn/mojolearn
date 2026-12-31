@@ -14,7 +14,11 @@ every value must be at least 0, one whose every value must be 0. `free_eval` giv
 every inequality is c <= 0. float32; no allocation, no module state."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
 from optimize.linalg_body import PF, PI, opt_abs, opt_max, opt_min
+from optimize.asked_rules import (  # lane w1254: programs that call the library
+    ASKED_EQ, ASKED_IQ, ASKED_OBJECTIVE, AskedPrograms, ask_rule_values,
+)
 from optimize.objective_body import opt_objective
+from optimize.usermodel_objective import asked_objective
 from usermodel.eval import um_outputs
 
 # ---- the ints
@@ -77,11 +81,10 @@ def free_eval_scratch(n: Int, m: Int, rule_slots: Int) -> Int:
     return n + max(m, rule_slots, 1)
 
 
-def free_eval(t: Int, z: PF, a: PF, q: PI, v: PF, scr: PF) -> Float32:
-    """Problem t's objective at z; its programs' values into v: the first's negated, then the second's."""
+@always_inline
+def _all_variables(z: PF, a: PF, q: PI, x: PF):
+    """The caller's variables at z: the held ones at their values, the free ones shift + scale z."""
     var n = Int(q[unsafe_offset=FQ_N])
-    var x = scr
-    var tmp = scr.unsafe_offset(n)
     var held = a.unsafe_offset(Int(q[unsafe_offset=FQ_HELD]))
     for j in range(n):  # small-loop(over the variables)
         x[unsafe_offset=j] = held[unsafe_offset=j]
@@ -89,6 +92,57 @@ def free_eval(t: Int, z: PF, a: PF, q: PI, v: PF, scr: PF) -> Float32:
     var shift = a.unsafe_offset(Int(q[unsafe_offset=FQ_SHIFT]))
     for k in range(free):  # small-loop(over the free variables)
         x[unsafe_offset=Int(q[unsafe_offset=FQ_LEN + k])] = _nd_add(shift[unsafe_offset=k], _nd_mul(shift[unsafe_offset=free + k], z[unsafe_offset=k]))
+
+
+@always_inline
+def free_eval_of[ASKS: Bool](t: Int, z: PF, a: PF, q: PI, v: PF, scr: PF, asks: AskedPrograms, words: PF) -> Float32:
+    """`free_eval`, or (ASKS) `free_eval_asked`: what the two methods' bodies call."""
+    comptime if ASKS:
+        return free_eval_asked(t, z, a, q, v, scr, asks, words)
+    else:
+        return free_eval(t, z, a, q, v, scr)
+
+
+def free_eval_asked(t: Int, z: PF, a: PF, q: PI, v: PF, scr: PF, asks: AskedPrograms, words: PF) -> Float32:
+    """`free_eval` where a program calls the library (lane w1254; usermodel/asked.mojo): each such program answers from its
+    tape, a constraint's by its row table, which stands where its plan would (optimize/asked_rules.mojo); the others run
+    here. Every program is asked before the caller leaves: the point is one. Zeros where an answer is pending."""
+    var n = Int(q[unsafe_offset=FQ_N])
+    var x = scr
+    var tmp = scr.unsafe_offset(n)
+    _all_variables(z, a, q, x)
+    var f = Float32(0)
+    if asks.asks(ASKED_OBJECTIVE):
+        f = asked_objective(asks.tape_of(words, ASKED_OBJECTIVE), asks.state_of(words, ASKED_OBJECTIVE), x, tmp, False)
+    else:
+        f = opt_objective(Int(q[unsafe_offset=FQ_KIND]), x, n, a.unsafe_offset(Int(q[unsafe_offset=FQ_A]) + t * Int(q[unsafe_offset=FQ_SA])),
+                          a.unsafe_offset(Int(q[unsafe_offset=FQ_B]) + t * Int(q[unsafe_offset=FQ_SB])), Int(q[unsafe_offset=FQ_M]),
+                          a[unsafe_offset=FS_ALPHA], tmp, False, tmp)
+    var under = Int(q[unsafe_offset=FQ_IQ_COUNT])
+    if under > 0:
+        var iq = a.unsafe_offset(Int(q[unsafe_offset=FQ_IQ]))
+        if asks.asks(ASKED_IQ):
+            ask_rule_values(asks.tape_of(words, ASKED_IQ), asks.state_of(words, ASKED_IQ), iq, under, x, n, v)
+        else:
+            um_outputs(iq, tmp, x, v)
+        for i in range(under):  # small-loop(over the program's values)
+            v[unsafe_offset=i] = -v[unsafe_offset=i]
+    var equal = Int(q[unsafe_offset=FQ_EQ_COUNT])
+    if equal > 0:
+        var eq = a.unsafe_offset(Int(q[unsafe_offset=FQ_EQ]))
+        if asks.asks(ASKED_EQ):
+            ask_rule_values(asks.tape_of(words, ASKED_EQ), asks.state_of(words, ASKED_EQ), eq, equal, x, n, v.unsafe_offset(under))
+        else:
+            um_outputs(eq, tmp, x, v.unsafe_offset(under))
+    return f
+
+
+def free_eval(t: Int, z: PF, a: PF, q: PI, v: PF, scr: PF) -> Float32:
+    """Problem t's objective at z; its programs' values into v: the first's negated, then the second's."""
+    var n = Int(q[unsafe_offset=FQ_N])
+    var x = scr
+    var tmp = scr.unsafe_offset(n)
+    _all_variables(z, a, q, x)
     var f = opt_objective(Int(q[unsafe_offset=FQ_KIND]), x, n, a.unsafe_offset(Int(q[unsafe_offset=FQ_A]) + t * Int(q[unsafe_offset=FQ_SA])),
                           a.unsafe_offset(Int(q[unsafe_offset=FQ_B]) + t * Int(q[unsafe_offset=FQ_SB])), Int(q[unsafe_offset=FQ_M]), a[unsafe_offset=FS_ALPHA], tmp, False, tmp)
     var under = Int(q[unsafe_offset=FQ_IQ_COUNT])
@@ -158,9 +212,16 @@ def free_point_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
 @always_inline
 def free_point(p: Int, k: Int, x0: PF, a: PF, q: PI, dst: PF, ws: PF):
     """The functions of problem p at first point k around x0 (nf words) into dst: the objective, then the programs'."""
+    var z = ws
+    free_first(k, x0, a, q, z)
+    dst[unsafe_offset=0] = free_eval(p, z, a, q, dst.unsafe_offset(1), ws.unsafe_offset(Int(q[unsafe_offset=FQ_FREE])))
+
+
+@always_inline
+def free_first(k: Int, x0: PF, a: PF, q: PI, z: PF):
+    """First point k around x0 (nf words each)."""
     var nf = Int(q[unsafe_offset=FQ_FREE])
     var r = a[unsafe_offset=FS_RHOBEG]
-    var z = ws
     for j in range(nf):  # small-loop(over the free variables)
         if Int(q[unsafe_offset=FQ_METHOD]) == FREE_COBYLA:
             z[unsafe_offset=j] = _nd_add(x0[unsafe_offset=j], r) if k == j + 1 else x0[unsafe_offset=j]
@@ -168,4 +229,3 @@ def free_point(p: Int, k: Int, x0: PF, a: PF, q: PI, dst: PF, ws: PF):
             var side = 0
             var at = cobyqa_base(x0[unsafe_offset=j], a[unsafe_offset=Int(q[unsafe_offset=FQ_LO]) + j], a[unsafe_offset=Int(q[unsafe_offset=FQ_HI]) + j], r, side)
             z[unsafe_offset=j] = _nd_add(at, cobyqa_offset(k, nf, j, side, r))
-    dst[unsafe_offset=0] = free_eval(p, z, a, q, dst.unsafe_offset(1), ws.unsafe_offset(nf))

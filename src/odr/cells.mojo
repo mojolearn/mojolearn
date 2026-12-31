@@ -34,7 +34,7 @@ from odr.words import (
 from optimize.points_asked_cells import EV_ASK, EV_PLAN, pa_begin, pa_forward, pa_gradient
 from optimize.quad_words import QuadArgs
 from usermodel.eval import um_forward, um_header, um_jacobian_column, um_ref
-from usermodel.words import UH_OUT, UH_SLOTS
+from usermodel.words import UH_D, UH_OUT, UH_SLOTS
 
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
 
@@ -120,8 +120,8 @@ def _slopes(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
 
 @always_inline
 def _slopes_asked[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
-    """`_slopes` of a program that calls functions of the library and answers one number (optimize/points_asked_cells.mojo): the numbers of F
-    and V are the replay's gradient, whose first p are the parameters' and next m x's."""
+    """`_slopes` of a program that calls functions of the library (optimize/points_asked_cells.mojo): the numbers of F and V are the replay's
+    own derivative, a row a number of the response, whose first p are the parameters' and next m x's."""
     var own = plan.unsafe_offset(a.i9)
     comptime if EV == EV_ASK:
         odr_row(u, a, w, scr)
@@ -129,17 +129,19 @@ def _slopes_asked[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     else:
         var p = oh(w, OH_P)
         var m = oh(w, OH_M)
-        var slope = pa_gradient[DType.uint64](own, scr, 0)
-        var f = w.unsafe_offset(oh(w, OH_F) + u * p)
-        var v = w.unsafe_offset(oh(w, OH_V) + u * m)
+        var q = oh(w, OH_Q)
         var fb = w.unsafe_offset(oh(w, OH_FB))
         var fd = w.unsafe_offset(oh(w, OH_FD) + u * oh(w, OH_FD_STEP))
-        for k in range(p if a.i5 != 0 else 0):  # the parameters
-            if fb[unsafe_offset=k] != UInt64(0):
-                f[unsafe_offset=k] = slope[unsafe_offset=k]
-        for j in range(m if a.i6 != 0 else 0):  # x's numbers
-            if fd[unsafe_offset=j] != UInt64(0):
-                v[unsafe_offset=j] = slope[unsafe_offset=p + j]
+        for l in range(q):  # the response
+            var slope = pa_gradient[DType.uint64](own, scr, 0).unsafe_offset(l * um_header[DType.uint64](own, UH_D))
+            var f = w.unsafe_offset(oh(w, OH_F) + (u * q + l) * p)
+            var v = w.unsafe_offset(oh(w, OH_V) + (u * q + l) * m)
+            for k in range(p if a.i5 != 0 else 0):  # the parameters
+                if fb[unsafe_offset=k] != UInt64(0):
+                    f[unsafe_offset=k] = slope[unsafe_offset=k]
+            for j in range(m if a.i6 != 0 else 0):  # x's numbers
+                if fd[unsafe_offset=j] != UInt64(0):
+                    v[unsafe_offset=j] = slope[unsafe_offset=p + j]
 
 
 @always_inline

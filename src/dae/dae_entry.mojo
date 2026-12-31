@@ -9,7 +9,8 @@
   4 consistent_initial_conditions_vjp    the gradient through it
 
 fun, mass and events are UserObjectives over saved mojolearn.ops programs, admitted as solve_ivp's are
-(optimize/stepper_call.mojo); no Python function is called. The run and the answer are solve_ivp's (optimize/stepper_answer.mojo) over
+(optimize/stepper_call.mojo); no Python function is called. Operations 1 and 3 take programs that call functions of the library
+(dae/system.mojo's note, ASKS). The run and the answer are solve_ivp's (optimize/stepper_answer.mojo) over
 dae/table.mojo's operation.
 
 THE REQUEST (DAE_FN_ADDRESSES, _INTS, _FLOATS):
@@ -38,10 +39,15 @@ from core.result_store import ResultArray
 from dae.call import DAE_ANSWERS, DAE_HOME, DaePull, DaeStart
 from dae.start_body import DAE_INDEX, DAE_START_OK
 from dae.stepper import dae_kept_words
-from dae.system import DAE_MASS_MATRIX, DAE_MASS_PROGRAM, DAE_NO_MASS, dae_scratch_head
+from dae.system import (
+    DAE_ASK_MASS, DAE_MASS_MATRIX, DAE_MASS_PROGRAM, DAE_NO_MASS, dae_ask_point, dae_ask_slope_at, dae_scratch_head,
+)
 from dae.table import DAE_KEEPS, DAE_WORK, dae_pulls, dae_starts, dae_table_v1, dae_turns
+from optimize.asked_programs import GivenProgram
+from optimize.asked_step_cells import STEP_ASK_EVENTS, STEP_ASK_FUN, step_scratch_words
+from optimize.asked_stepper import AskedSteps
 from optimize.fn_shared import opt_shape
-from optimize.ivp_body import ivp_record_words
+from optimize.ivp_body import ivp_record_words, ivp_saved_words
 from optimize.ivp_lent import IvpHeld
 from optimize.program_work import program_work
 from optimize.stepper_answer import (
@@ -49,10 +55,10 @@ from optimize.stepper_answer import (
     stepper_rtol_floor, stepper_span,
 )
 from optimize.stepper_call import (
-    StepperClock, stepper_attribute, stepper_limits, stepper_program, stepper_times, stepper_tolerance,
+    StepperClock, stepper_attribute, stepper_checked, stepper_limits, stepper_times, stepper_tolerance, stepper_wrong,
 )
 from optimize.words import (
-    IN_STATE, IN_STEPS, IVP_FINISHED, IVP_FULL, IV_ARGS, IV_COUNT, IV_DENSE, IV_EVENTS, IV_EVENT_SLOTS, IV_FUN, IV_FUN_SLOTS, IV_JAC,
+    IN_STATE, IN_STEPS, IVP_FINISHED, IVP_FULL, IV_ARGS, IV_ASKS, IV_ASK_HEAD, IV_ASK_POINT, IV_ASK_ROOM, IV_COUNT, IV_DENSE, IV_EVENTS, IV_EVENT_SLOTS, IV_FUN, IV_FUN_SLOTS, IV_JAC,
     IV_JAC_FORM, IV_JAC_SLOTS, IV_LEN, IV_LIMITS, IV_METHOD, IV_N, IV_NARGS, IV_NE, IV_NT, IV_PAIR, IV_PB, IV_RECORD, IV_RESUME,
     IV_ROOM, IV_SIGNS, IV_STEPS, IV_TIMES, OPT_OP_IVP, opt_range,
 )
@@ -138,10 +144,20 @@ struct _Admitted(Movable):
         self.lent = lent
 
 
+def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: String, n: Int, nargs: Int, where: String,
+             slopes: Bool = False) raises -> List[Float32]:
+    """A program of the call as the kernels run it (`stepper_checked`), or, where the call's programs are replayed, the header that
+    stands in its place. `slopes`: it takes yp, n words, before args. Once a program."""
+    if asked.on:
+        return asked.admit(kind, given.handle, name, n, nargs, "args", slopes)
+    return stepper_checked(given.take(where, stepper_wrong(name)), name, n, n + nargs if slopes else nargs, where, False,
+                           "yp with args" if slopes else "args")
+
+
 def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: StepperClock, method: Int, times: List[Float32],
-           stepwise: Bool, mut notices: List[String]) raises -> _Admitted:
+           stepwise: Bool, turns: Bool, mut notices: List[String]) raises -> _Admitted:
     """What the four functions share: the starts, the tolerances, the programs, the mass matrix; and a solve's steps and events, which
-    a call without them leaves at their defaults."""
+    a call without them leaves at their defaults. `turns`: the call is a gradient."""
     var shape = opt_shape(q, _A_Y0)
     if len(shape) != 1 and len(shape) != 2:
         raise Error("ValueError: " + where + ": y0 must be one state, (n,), or a batch of them, (B, n), got shape " + f5_shape_text(shape))
@@ -182,9 +198,26 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     var nargs = f5_count(opt_shape(q, _A_ARGS)) if a[unsafe_offset=_A_ARGS] != 0 else 0
     var form = q[unsafe_offset=_I_MASS]
     var implicit = form == DAE_NO_MASS
-    var fun = stepper_program(q[unsafe_offset=_I_FUN], "fun", n, n + nargs if implicit else nargs, where, False,
-                              "yp with args" if implicit else "args")
-    if implicit and (um_plan_header(fun, UH_NIN) < 3 or um_plan_header(fun, uh_in_size(2)) != n):
+    var asked = AskedSteps()
+    # once a call. Where one of the call's programs calls functions of the library, each of them is replayed (dae/system.mojo's
+    # note, ASKS), given args there. Each program is looked up here, once, and its plan taken below
+    var own_fun = GivenProgram(q[unsafe_offset=_I_FUN])
+    var own_mass = GivenProgram(q[unsafe_offset=_I_MASS_HANDLE] if form == DAE_MASS_PROGRAM else 0)
+    var own_events = GivenProgram(q[unsafe_offset=_I_EVENTS])
+    var args_lent = nargs > 0 and on_device(q[unsafe_offset=_I_ARGS])
+    if own_fun.asks() or own_mass.asks() or own_events.asks():
+        if turns:
+            raise Error("ValueError: " + where + ": a program of the call calls functions of the library, and this gradient is formed "
+                        + "from the programs' own instructions (their second derivatives among them), which such a program does not have; "
+                        + "solve_dae and consistent_initial_conditions take it")
+        asked.on = True
+        asked.where = where.copy()
+        if args_lent:
+            asked.args_there = a[unsafe_offset=_A_ARGS]
+        elif nargs > 0:
+            asked.args.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=nargs))
+    var fun = _program(asked, STEP_ASK_FUN, own_fun, "fun", n, nargs, where, implicit)
+    if implicit and not asked.on and (um_plan_header(fun, UH_NIN) < 3 or um_plan_header(fun, uh_in_size(2)) != n):
         raise Error("ValueError: " + where + ": without mass the program of fun takes yp, " + String(n)
                     + " values, as its third input, after t and y and before args")
     if um_plan_header(fun, UH_OUTN) != n:
@@ -194,7 +227,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     var mass_slots = 0
     var evaluation = program_work(fun)
     if form == DAE_MASS_PROGRAM:
-        mass = stepper_program(q[unsafe_offset=_I_MASS_HANDLE], "mass", n, nargs, where, False)
+        mass = _program(asked, DAE_ASK_MASS, own_mass, "mass", n, nargs, where)
         if um_plan_header(mass, UH_OUTN) != n * n:
             raise Error("ValueError: " + where + ": the program of mass answers " + String(um_plan_header(mass, UH_OUTN))
                         + " values; the mass matrix of " + String(n) + " components has " + String(n * n) + ", a row an equation")
@@ -212,7 +245,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     var events = List[Float32]()
     var ne = 0
     if q[unsafe_offset=_I_EVENTS] != 0:
-        events = stepper_program(q[unsafe_offset=_I_EVENTS], "events", n, nargs, where, False)
+        events = _program(asked, STEP_ASK_EVENTS, own_events, "events", n, nargs, where)
         ne = um_plan_header(events, UH_OUTN)
     var limits = List[Float32]()
     var signs = List[Float64]()
@@ -246,7 +279,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     c.extend(events^)
     p[IV_ARGS] = len(c)
     p[IV_NARGS] = nargs
-    var args_there = a[unsafe_offset=_A_ARGS] if nargs > 0 and on_device(q[unsafe_offset=_I_ARGS]) else 0
+    var args_there = a[unsafe_offset=_A_ARGS] if args_lent else 0
     if nargs > 0 and args_there == 0:
         c.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=nargs))
     p[IV_TIMES] = len(c)
@@ -274,6 +307,26 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     var backward = min(_EXPECTED_STEPS * (stages * (columns + 4) * evaluation + 6 * stages * stages * stages * n * n * n), _MOST_WORK)
     var start = min(3 * (columns * evaluation + 48 * n * n * n), _MOST_WORK)
     p[DAE_WORK] = forward
+    if asked.on:
+        # the scratch of every program is the asking one, with the kept step, M in it; the tapes' place is set a round
+        asked.sloped = STEP_ASK_FUN
+        if form == DAE_MASS_PROGRAM:
+            asked.turned = DAE_ASK_MASS
+            asked.turns = n
+            asked.turned_at = dae_ask_slope_at(n)
+            asked.turned_step = -n
+        var head = dae_scratch_head(n)
+        p[IV_ASKS] = len(c)
+        p[IV_ASK_POINT] = dae_ask_point(n, form)
+        p[IV_ASK_HEAD] = head
+        p[IV_ASK_ROOM] = asked.room()
+        p[IV_FUN_SLOTS] = head + step_scratch_words(p[IV_ASK_POINT], p[IV_ASK_ROOM], ivp_saved_words(method, n, ne) + head)
+        p[IV_JAC_SLOTS] = 1
+        p[DAE_WORK] = min(4 * p[IV_FUN_SLOTS] + matrices, _MOST_WORK)  # (a run: one step, its state kept and put back)
+        var replayed = IvpPlan(p^, c^, clock, B, is_batch, y0_there, 0, False)
+        swap(replayed.asked, asked)
+        replayed.lay()
+        return _Admitted(replayed^, forward, backward, start, y0_there or yp0_there or args_there != 0)
     var plan = IvpPlan(p^, c^, clock, B, is_batch, y0_there, args_there, False)
     plan.lay()
     return _Admitted(plan^, forward, backward, start, y0_there or yp0_there or args_there != 0)
@@ -319,7 +372,7 @@ struct _Pairs(Movable):
             admitted.plan.lend(0, 0)
         call.pair = self.pair
         call.first = self.first
-        _started(dae_starts(admitted.plan.p, admitted.plan.c, call, admitted.plan.B, admitted.start), where)
+        _started(dae_starts(admitted.plan.p, admitted.plan.c, call, admitted.plan.B, admitted.start, admitted.plan.asked), where)
         # from here on the integration begins from the pairs, which lie where this library made them
         admitted.plan.y0_there = not MEMBER_ROUTE_COLUMN_HOST
 
@@ -347,7 +400,7 @@ def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if dense and len(opt_shape(q, _A_Y0)) != 1:
         raise Error("ValueError: " + where + ": dense_output takes one initial state, y0 of shape (n,)")
     var notices = List[String]()
-    var admitted = _admit(a, q, f, where, clock, q[unsafe_offset=_I_METHOD], times, a[unsafe_offset=_A_EVAL] == 0, notices)
+    var admitted = _admit(a, q, f, where, clock, q[unsafe_offset=_I_METHOD], times, a[unsafe_offset=_A_EVAL] == 0, False, notices)
     var held = IvpHeld(admitted.lent)
     var pairs = _Pairs(a, q, admitted, held.made, where)
     var fields = stepper_answer(admitted.plan, pairs.first, pairs.pair, a[unsafe_offset=_A_EVAL], dae_table_v1, dense, False, held)
@@ -392,7 +445,7 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if stepwise and len(y0_shape) != 1:
         raise Error("ValueError: " + where + ": a batch of states needs t_eval, the times grad_y is given at")
     var notices = List[String]()
-    var admitted = _admit(a, q, f, where, clock, q[unsafe_offset=_I_METHOD], times, True, notices)
+    var admitted = _admit(a, q, f, where, clock, q[unsafe_offset=_I_METHOD], times, True, True, notices)
     var shape = opt_shape(q, _A_GIVEN)
     var wanted = y0_shape.copy()
     wanted.append(len(times) if not stepwise else (shape[len(shape) - 1] if len(shape) > 0 else 0))
@@ -500,7 +553,7 @@ def _start(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int, turns: Bool) ra
     if not (abs(Float32(t0)) < _nd_inf()):
         raise Error("ValueError: " + where + ": t0 must be a finite float32 number")
     var notices = List[String]()
-    var admitted = _admit(a, q, f, where, StepperClock(t0, t0), PK_METHOD_BDF, List[Float32](), False, notices)
+    var admitted = _admit(a, q, f, where, StepperClock(t0, t0), PK_METHOD_BDF, List[Float32](), False, turns, notices)
     var shape = opt_shape(q, _A_Y0)
     var call = _start_of(a, q)
     var lent = admitted.lent
@@ -535,7 +588,7 @@ def _start(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int, turns: Bool) ra
             fields.append(f5_field("yp", MEMBER_F32, shape, False))
             call.first = f5_addr(fields[0])
             call.slope = f5_addr(fields[1])
-        _started(dae_starts(admitted.plan.p, admitted.plan.c, call, admitted.plan.B, admitted.start), where)
+        _started(dae_starts(admitted.plan.p, admitted.plan.c, call, admitted.plan.B, admitted.start, admitted.plan.asked), where)
     there.give_into(fields)
     _noted(fields, notices)
     f5_mint(fields^, result)

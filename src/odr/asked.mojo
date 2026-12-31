@@ -10,8 +10,10 @@ observations' evaluations replayed between (optimize/points_asked_run.mojo). The
   any other, saved over all of them                  refused in words: ODRPACK's observations are independent (odr/observation.mojo says so
                                                      of every model, by reading its instructions; a library's function has none to read)
 
-THE EXACT JACOBIANS of one response are the replay's gradient, so a function without a derivative rule is refused by its name; a caller
-may give their steps (stpb, stpd) or their programs (fjacb, fjacd) instead.
+THE EXACT JACOBIANS are the replay's own derivative, a pull a number of the response, so a function without a derivative rule is refused by
+its name; a caller may give their steps (stpb, stpd) or their programs (fjacb, fjacd) instead.
+THE MODEL'S VALUES are float32 numbers under float64 arithmetic: the relative error the fit reports is at least their unit, ODRPACK's default
+tolerances are taken by that unit, and a tolerance or a step below 2^-20 is refused in words (odr/admit.mojo).
 
 STATE: none of the module; the sessions are the column's fields and are closed with it."""
 from core.host_parallel import host_parallelize

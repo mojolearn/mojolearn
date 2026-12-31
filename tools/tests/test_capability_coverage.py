@@ -314,6 +314,10 @@ def test_one_sentence_for_a_family_and_a_rule_that_serves_nothing():
     ("stats.nbinom.mean", ("n", "p", "loc"), ("n", "p", "loc")),
     ("stats.binom.var", ("n", "p", "loc"), ("p",)),              # (the row marks n: a whole number)
     ("stats.poisson_binom.pmf", ("k", "p", "loc"), ("p",)),
+    ("stats.levy_stable.pdf", ("x", "alpha", "beta", "loc", "scale"), ("x", "loc", "scale", "alpha", "beta")),
+    ("stats.zipf.pmf", ("k", "a", "loc"), ("a",)),
+    ("stats.dunnett", ("samples", "control", "alternative"), ("samples", "control")),
+    ("stats.distribution_cdf", ("law", "x", "y", "loc", "scale"), ("x", "y", "loc", "scale", "law")),
     ("sparse.hstack", ("blocks", "format"), ("blocks",)),
     ("spatial.distance.cosine", ("u", "v", "w"), ("u", "v")),
     ("spatial.distance.mahalanobis", ("u", "v", "VI"), ("u", "v", "VI")),
@@ -325,7 +329,7 @@ def test_the_registrations_name_what_their_rules_serve(path, names, want):
     assert path in rule_readers.ruled() and rule_readers.served_arguments(rule_readers.refusal_words(path), names) == want
 
 
-@pytest.mark.parametrize("path", ["stats.landau.pdf", "stats.levy_stable.fit", "stats.zipf.pmf", "special.mathieu_a", "pde.heat_backward"])
+@pytest.mark.parametrize("path", ["stats.ksone.nnlf", "stats.levy_stable.fit", "stats.hypergeom.pmf", "pde.heat_backward"])
 def test_the_registrations_say_where_a_rule_serves_nothing(path):
     assert path in rule_readers.ruled() and rule_readers.serves_nothing(rule_readers.refusal_words(path))
 

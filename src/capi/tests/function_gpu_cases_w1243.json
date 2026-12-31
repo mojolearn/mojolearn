@@ -1,0 +1,14 @@
+{
+  "source": "lane w1243a (2026-12-31; AGENTS.md part 2 \"A name runs what it names; a GPU request is never silently served on the CPU\"; the form of capi/tests/function_gpu_cases_w780.json): the three pictures whose lines are laid out on the CPU of a GPU library, each by a case of function_conformance_w1243.json, with the notice of core/host_ran.mojo. A GPU library that says nothing fails here; a CPU library skips these cases. inspection.decision_boundary_grid runs on the device and has none.",
+  "cases": [
+    {"function": "spatial.delaunay_plot_2d", "column": "gpu", "fixture": "one triangle has its three edges", "values": [],
+     "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 4.0, 0.0, 0.0, 4.0]}, {"key": "simplices", "dtype": "I32", "rows": 1, "cols": 3, "data": [0, 1, 2]}],
+     "expect": [{"name": "edges", "values": [0, 1, 0, 2, 1, 2], "tolerance": 0}, {"name": "notices", "contains": "mojolearn spatial.delaunay_plot_2d: the layout of the lines ran on the CPU for this GPU request"}], "refusal": null},
+    {"function": "spatial.convex_hull_plot_2d", "column": "gpu", "fixture": "one side, as it is given", "values": [],
+     "arrays": [{"key": "points", "dtype": "F64", "rows": 3, "cols": 2, "data": [0.0, 0.0, 4.0, 0.0, 0.0, 10.0]}, {"key": "simplices", "dtype": "I32", "rows": 1, "cols": 2, "data": [1, 0]}],
+     "expect": [{"name": "segments", "values": [4.0, 0.0, 0.0, 0.0], "tolerance": 0}, {"name": "notices", "contains": "mojolearn spatial.convex_hull_plot_2d: the layout of the lines ran on the CPU for this GPU request"}], "refusal": null},
+    {"function": "spatial.voronoi_plot_2d", "column": "gpu", "fixture": "a ridge with both vertices is the segment between them", "values": [],
+     "arrays": [{"key": "points", "dtype": "F64", "rows": 2, "cols": 2, "data": [0.0, 0.0, 2.0, 1.0]}, {"key": "vertices", "dtype": "F64", "rows": 2, "cols": 2, "data": [1.0, -3.0, 0.5, 5.0]}, {"key": "ridge_points", "dtype": "I32", "rows": 1, "cols": 2, "data": [0, 1]}, {"key": "ridge_vertices", "dtype": "I32", "rows": 2, "cols": 0, "data": [1, 0]}, {"key": "ridge_indptr", "dtype": "I32", "rows": 2, "cols": 0, "data": [0, 2]}],
+     "expect": [{"name": "finite_segments", "values": [0.5, 5.0, 1.0, -3.0], "tolerance": 0}, {"name": "notices", "contains": "mojolearn spatial.voronoi_plot_2d: the layout of the lines ran on the CPU for this GPU request"}], "refusal": null}
+  ]
+}

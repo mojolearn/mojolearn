@@ -39,11 +39,11 @@ from core.result_store import ResultArray
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from optimize.fn_shared import opt_shape
 from optimize.program_work import program_work
-from optimize.asked_programs import asked_calls  # lane w1253: programs that call the library
+from optimize.asked_programs import GivenProgram  # lane w1253: programs that call the library
 from optimize.asked_step_cells import STEP_ASK_FUN, STEP_ASK_SPREAD, step_scratch_words
 from optimize.asked_stepper import AskedSteps
-from optimize.stepper_call import stepper_program
-from sde.asked_run import sde_run_asked
+from optimize.stepper_call import stepper_checked, stepper_wrong
+from sde.asked_run import sde_additive, sde_run_asked
 from sde.brownian import BM_TICKS, bm_table
 from sde.call import SdeCall
 from sde.run_device import bm_run_device, sde_run_device
@@ -258,12 +258,12 @@ struct _Admitted(Movable):
         return shape^
 
 
-def _program(mut asked: AskedSteps, kind: Int, handle: Int, name: String, d: Int, k: Int, where: String) raises -> List[Float32]:
+def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: String, d: Int, k: Int, where: String) raises -> List[Float32]:
     """f or g as the kernels run it, or, where the call's programs are replayed (lane w1253), the header that stands in its
     place. Once a program."""
     if asked.on:
-        return asked.admit(kind, handle, name, d, k, "args")
-    return stepper_program(handle, name, d, k, where, False)
+        return asked.admit(kind, given.handle, name, d, k, "args")
+    return stepper_checked(given.take(where, stepper_wrong(name)), name, d, k, where, False)
 
 
 def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Admitted:
@@ -314,29 +314,22 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
                     + "of t and y: the drift and the diffusion")
     var k = f5_count(opt_shape(q, _A_ARGS)) if a[unsafe_offset=_A_ARGS] != 0 else 0
     var asked = AskedSteps()
-    if asked_calls(q[unsafe_offset=_I_F]) or asked_calls(q[unsafe_offset=_I_G]):
+    var own_f = GivenProgram(q[unsafe_offset=_I_F])
+    var own_g = GivenProgram(q[unsafe_offset=_I_G])
+    if own_f.asks() or own_g.asks():
         # lane w1253: once a call. Where one of the two calls the library both are replayed (sde/asked_run.mojo), given
         # args there: args lent on the device are read where they lie
-        if method == SDE_MILSTEIN and noise != NOISE_ADDITIVE:
-            raise Error("ValueError: " + where + ": method='milstein' reads the derivative of g along g, and a program of this "
-                        + "call calls functions of the library (Session.function), which is evaluated and not differentiated "
-                        + "inside a step: use " + ("'euler'" if ito else "'midpoint', 'heun' or 'euler_heun'")
-                        + (", or 'srk' for diagonal or scalar noise" if ito else ""))
-        if noise == NOISE_ADDITIVE:
-            raise Error("ValueError: " + where + ": noise_type='additive' is for a g that does not depend on y, which is read "
-                        + "from its program; a program of this call calls functions of the library (Session.function): give "
-                        + "noise_type='general', or 'diagonal' for a g of d values")
         asked.on = True
         asked.where = where.copy()
         if k > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS]):
             asked.args_there = a[unsafe_offset=_A_ARGS]
         elif k > 0:
             asked.args.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=k))
-    var drift = _program(asked, STEP_ASK_FUN, q[unsafe_offset=_I_F], "f", d, k, where)
+    var drift = _program(asked, STEP_ASK_FUN, own_f, "f", d, k, where)
     if um_plan_header(drift, UH_OUTN) != d:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(drift, UH_OUTN))
                     + " values; the drift has the " + String(d) + " of a state")
-    var spread = _program(asked, STEP_ASK_SPREAD, q[unsafe_offset=_I_G], "g", d, k, where)
+    var spread = _program(asked, STEP_ASK_SPREAD, own_g, "g", d, k, where)
     var answered = um_plan_header(spread, UH_OUTN)
     var diagonal = noise == NOISE_DIAGONAL
     var m = d
@@ -353,6 +346,13 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
         m = answered // d
     if noise == NOISE_ADDITIVE and _reads_state(spread, d):
         raise Error("ValueError: " + where + ": noise_type='additive' is for a g that does not depend on y, and its program reads y")
+    if asked.on:
+        if noise == NOISE_ADDITIVE:
+            if not sde_additive(asked, a[unsafe_offset=_A_Y0], on_device(q[unsafe_offset=_I_DTYPE + _A_Y0]), d, Float32(ts[unsafe_offset=0])):
+                raise Error("ValueError: " + where + ": noise_type='additive' is for a g that does not depend on y, and its program, which "
+                            + "calls functions of the library, answers other values at another state")
+        elif method == SDE_MILSTEIN:
+            asked.sloped = STEP_ASK_SPREAD  # (the derivative of g along g: g's pulls at the step's start)
     # the words
     var table = sde_table(method, noise == NOISE_ADDITIVE)
     var p = List[Int](length=SP_HEAD, fill=0)

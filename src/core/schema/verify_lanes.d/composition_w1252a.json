@@ -1,0 +1,21 @@
+{"source": "audit w1252a (2026-12-31; docs/plans/SCIENTIFIC_COMPOSITION.md part (g)): optimize.minimize of an objective whose saved program calls a function of the library that DRAWS: the draw is made again at every replay from the stream the call states (random_state), so every round of the solve sees the same function. One reference for every library. Written, not compiled, not run.",
+ "lanes": [
+  {"lane": "identity.w1252a.minimize-through-a-draw", "profile": "identity",
+   "note": "optimize.minimize by L-BFGS-B of f(x) = (S1(x) - 1)^2, where (x, S1) is one path of one exact step of a geometric Brownian motion from S0 = x (mcrisk.simulate_gbm, mu = 0, sigma = 1, T = 1, random_state = 3), called inside the saved program; from x0 = 1. fun judged. The path is drawn again at every replay of the program, a value and a gradient a round. The tamper moves the target 1.",
+   "expect": [{"name": "fun", "values": [0.0], "atol": 1e-5}],
+   "expect_source": "By hand, and without the draw's number: S1 = x k with k = exp(z - 1/2) above 0, z the one normal draw of the stated stream, so f = (x k - 1)^2 is a parabola in x whose minimum is 0, at x = 1 / k, WHATEVER z is, provided every replay draws the same z. Were a replay to draw another z, each round would answer another parabola and the value at the end, read at the last draw, would not be 0 (two draws z and z' leave (exp(z' - z) - 1)^2, 0.4 for draws one apart). L-BFGS-B ends where the gradient 2 k (x k - 1) is within gtol = 1e-5, so f is at most (1e-5 / (2 k))^2, below 1e-5 for every k above 2e-3 (z above -5.7). Fault arm w1252-gradient-one-short: the one word of the gradient is not written, x stays 1 and fun stays (k - 1)^2: WRONG on both columns.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "as": "$x"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}], "as": "$last"},
+             {"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.0, 1.0]}], "as": "$one"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "mcrisk.simulate_gbm"}, {"key": "arguments", "kind": "str", "text": "{\"S0\": {\"@value\": 0}, \"mu\": 0.0, \"sigma\": 1.0, \"T\": 1.0, \"n_steps\": 1, \"n_paths\": 1, \"method\": \"exact\", \"random_state\": 3}"}, {"key": "inputs", "ref": "$x"}], "also": {"$p": "field:outputs#0"}},
+             {"method": "reshape", "values": [{"key": "input", "ref": "$p"}, {"key": "shape", "kind": "integers", "integers": [2]}], "as": "$r"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$r"}, {"key": "other", "ref": "$last"}], "as": "$s"},
+             {"method": "sub", "values": [{"key": "input", "ref": "$s"}, {"key": "other", "ref": "$one"}], "as": "$d"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$d"}, {"key": "other", "ref": "$d"}], "as": "$dd"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$dd"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p0"},
+             {"on": "$p0", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1252a-draw-objective.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1252a-draw-objective.prog"}], "as": "$uo"},
+             {"function": "optimize.minimize", "digest": true, "values": [{"key": "fun", "ref": "$uo"}, {"key": "method", "kind": "str", "text": "L-BFGS-B"}], "arrays": [{"key": "x0", "dtype": "F64", "shape": [1], "data": [1.0]}]}]}
+ ]}

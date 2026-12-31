@@ -816,8 +816,8 @@ def opt_min_problem[ASKS: Bool = False](bidx: Int, x0: PF, A: PF, b: PF, xo: PF,
     A holds the problems' tapes and b their ask states. L-BFGS and Nelder-Mead run as they are, from the iteration they
     last saved in the state, each evaluation answered from the tape; a run that met one the tape has no answer for hands
     its point out in the row's own outputs (jac, and the info row's status MIN_STATUS_ASKED with the ask's kind in its
-    iteration word and its row in its evaluation word), which the rounds read (optimize/asked_run.mojo). SLSQP is not instantiated with it: the admission refuses that method for such a
-    program. A compile-time parameter, False by default: the instance every other caller runs is the statements it was."""
+    iteration word and its row in its evaluation word), which the rounds read (optimize/asked_run.mojo). SLSQP is not instantiated with it here: its asking
+    instance is optimize/rules_body.mojo's `rules_asked_unit` (lane w1254). A compile-time parameter, False by default: the instance every other caller runs is the statements it was."""
     var n = Int(pi[unsafe_offset=MW_N])
     var m = Int(pi[unsafe_offset=MW_M])
     var kind = Int(pi[unsafe_offset=MW_OBJECTIVE])
