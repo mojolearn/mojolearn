@@ -76,4 +76,8 @@ exactly but for float32's rounding, at the cost of about four evaluations a unit
 evaluator does not form: with t_z = df / dz, exact by one forward sweep, d(d2f / dx_i dx_j) / dz is the Hessian of t_z, found by the Hessian's own
 formula. Where an array was broadcast, the terms of the elements that read one number are added up, in runs of 256, one thread a run.
 
+`difference_vjp` is linear in the gradient it is given, so a recorded one of a derivative has its gradient there: one more call of it, with x and args
+written out over the grid and a gradient of ones, answers every d(df_e)/dx and d(df_e)/dargs. In x and args it would need third derivatives:
+refused in words.
+
 By hand, for f = k x^2: df = 2 k x, d(df)/dx = 2 k, d(df)/dk = 2 x.
