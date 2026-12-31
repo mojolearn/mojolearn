@@ -279,7 +279,9 @@ def report_rows(x):
 
 def lane_transfers(lane):
     """[(path, uploads, downloads)] a verify test states of its calls (Session.function_report: the copies to and from the device).
-    None of a test that runs on the CPU by its own setting, where there is no device to copy to."""
+    None of a test that runs on the CPU by its own setting, where there is no device to copy to, and none of a row that states one of the
+    two numbers and not the other: what a test does not state it has not counted. Nor is what a test expects of a CPU library alone
+    ("column": "cpu") a count: beside it stands what a GPU library copies."""
     if gen_verify_table._cpu_route_lane(lane):
         return []
     out, stack = [], [lane.get("expect")] + [c.get("expect") for c in lane.get("calls") or [] if isinstance(c, dict)]
@@ -287,9 +289,9 @@ def lane_transfers(lane):
         x = stack.pop()
         if isinstance(x, list):
             stack += x
-        elif isinstance(x, dict) and x.get("name") == "report":
-            out += [(r["function"], r.get("uploads", 0), r["downloads"]) for r in report_rows(x)
-                    if isinstance(r, dict) and "function" in r and "downloads" in r]
+        elif isinstance(x, dict) and x.get("name") == "report" and x.get("column") != "cpu":
+            out += [(r["function"], r["uploads"], r["downloads"]) for r in report_rows(x)
+                    if isinstance(r, dict) and {"function", "uploads", "downloads"} <= r.keys()]
     return out
 
 
@@ -369,8 +371,10 @@ FACETS = (
     # the schema's sparse rules ("sparse" of an array or a method)
     (11, "sparse_input", "Takes a sparse matrix.", lambda x: x.sparse),
     # the schema's "rows_independent" of a method
-    (12, "batched", "A method answers each row by itself, so the rows of many requests can go in one call. Stated of estimators "
-     "only.", lambda x: x.batched),
+    # and, of a function, its row's "batched" (lane w1301; tools/ops/gen_function_schema.py `check_batched`)
+    (12, "batched", "Many requests can go in one call. Of an estimator: a method answers each row by itself. Of a function: its "
+     "arrays may carry one more leading axis of problems, each answered as the call given that problem alone, so a mapped "
+     "Program (Program.vmap) holds one call of it for all units.", lambda x: x.batched),
     # a parameter named as a seed is (gen_member_schema.py SEED_PARAMS)
     (13, "seeded", "Takes a seed.", lambda x: x.seeded),
     # what a Session calls (plan.py `in_session`), a class's method that answers numbers (capability_facts.py `class_capturable`)
@@ -704,7 +708,8 @@ class Source:
         facts = Facts(kind="function", devices=f["devices"], modes=f["modes"], differentiable_in=within,
                       composable="node" if node else "no", stays_there=bool(on), resident_on=on, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
-                      batched=False, seeded=has_seed(f["params"]), capturable=node,
+                      batched=f.get("batched") is True,  # lane w1301: the function's own row says so (its manifest entry)
+                      seeded=has_seed(f["params"]), capturable=node,
                       declared=node and capability_facts.node_declares(path), declares=capability_facts.function_declares(f),
                       gradient_reason=self.gradient_reason(bool(within) or self.has_rule(path, words),
                                                            capability_facts.reason_of_function(answers(f), f["arrays"], f["params"]),

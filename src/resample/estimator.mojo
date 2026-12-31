@@ -3064,6 +3064,49 @@ def resample_indices_permute_into(
     _ = ctx^
 
 
+def resample_indices_there(
+    n: Int, count: Int, replace: Bool, seed: UInt64, address: Int, tpb: Int = 256
+) raises:
+    """`resample_indices_host(n, count, replace, seed)` written into the
+    `count` int32 slots of device memory at `address`, which stay there: the
+    draw writes them itself with replacement; without, the first `count`
+    sorted positions are copied device to device. Nothing crosses."""
+    utils_validate(n, count, replace)
+    var key = resample_key(
+        seed, RESAMPLE_KIND_UTILS_REPLACE if replace else RESAMPLE_KIND_UTILS_PERMUTE
+    )
+    var ctx = process_ctx[_DEVCTX_SLOT]()
+    var dst = device_view[DType.int32](ctx, address, count)
+    if replace:
+        var none = ctx.enqueue_create_buffer[DType.uint64](1)
+        ctx.enqueue_function[utils_draw_kernel](
+            dst.unsafe_ptr(), none.unsafe_ptr(), key_lo(key), key_hi(key),
+            Int32(n), Int32(count), Int32(1),
+            grid_dim=(ceildiv(count, tpb), 1, 1), block_dim=(tpb, 1, 1),
+        )
+        ctx.synchronize()
+        _ = none^
+        _ = dst^  # a view: the answer owns the words
+        return
+    var rows = ctx.enqueue_create_buffer[DType.int32](n)
+    var scratch = ctx.enqueue_create_buffer[DType.int32](n)
+    var keys = ctx.enqueue_create_buffer[DType.uint64](n)
+    ctx.enqueue_function[utils_draw_kernel](
+        rows.unsafe_ptr(), keys.unsafe_ptr(), key_lo(key), key_hi(key),
+        Int32(n), Int32(n), Int32(0),
+        grid_dim=(ceildiv(n, tpb), 1, 1), block_dim=(tpb, 1, 1),
+    )
+    if _permutation_order_device(ctx, n, keys, rows, scratch, tpb):
+        ctx.enqueue_copy(dst_buf=dst, src_buf=rows.create_sub_buffer[DType.int32](0, count))
+    else:
+        ctx.enqueue_copy(dst_buf=dst, src_buf=scratch.create_sub_buffer[DType.int32](0, count))
+    ctx.synchronize()
+    _ = dst^
+    _ = scratch^
+    _ = rows^
+    _ = keys^
+
+
 def resample_indices_host(
     n: Int, count: Int, replace: Bool, seed: UInt64, tpb: Int = 256
 ) raises -> List[Int32]:

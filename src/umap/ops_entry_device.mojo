@@ -21,7 +21,9 @@ from umap.estimator import fit_transform as umap_fit_transform
 from umap.sparse_estimator import sparse_fit_transform, sparse_fit_transform_device
 from umap.transform import transform as umap_transform, transform_device as umap_transform_device
 from max.gpu.host import DeviceBuffer
-from core.fold_x_device import fold_x_emit, fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_store_into
+from umap.disconnection import UMAP_NAN, umap_isolated_rows
+from umap.params import UMAPParams
 from core.resident_upload_count import handoff_crossing_note
 from core.fold_x_word import fold_x_slot
 from metrics.metrics_store import metrics_store_buffer
@@ -33,7 +35,8 @@ from umap.graph_out import UmapFitOut
 from umap.graph_out import UmapKnnOut  # lane w530-t16
 from umap.sparse_estimator import umap_neighbors_graph_device, umap_fit_graph
 # lane w1008: the fit with densmap or output_dens (operation UMAP_OP_FIT_DENS)
-from umap.neighbors_entry_table_umap import UMAP_OP_FIT_DENS
+from umap.neighbors_entry_table_umap import UMAP_OP_DISTINCT, UMAP_OP_FIT_DENS
+from umap.distinct_rows_device import umap_distinct_device
 from umap.ops_entry_words import umap_fit_dens_config, umap_fit_dens_words
 from umap.densmap_fit import (
     densmap_embedding_radii, densmap_fit_from_knn_csr, densmap_fit_transform, densmap_fit_transform_device,
@@ -98,6 +101,39 @@ def _same_words_device(ctx: DeviceContext, x: DeviceBuffer[DType.float32], y: De
     _ = x.unsafe_ptr()
     _ = y.unsafe_ptr()
     return not differ
+
+
+def _isolated_list(config: UMAPParams, n: Int) -> List[Int32]:
+    """Where a cut fit's rows without an edge are flagged (umap/disconnection.mojo `umap_mark_isolated`); empty for every
+    other fit."""
+    return List[Int32](length=n + 1 if config.cuts() else 0, fill=Int32(0))
+
+
+def umap_isolated_kernel(flags: _SW_I32P, coords: MutPointer[Float32, MutAnyOrigin], n_in: Int32, width_in: Int32):
+    """The flagged rows' coordinates NaN, a thread a word."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(n_in) * Int(width_in) and flags.unsafe_load(t // Int(width_in)) != Int32(0):
+        coords.unsafe_store(t, UMAP_NAN)
+
+
+def _isolated_there(ctx: DeviceContext, alone: List[Int32], word: Int, n: Int, width: Int) raises:
+    """`umap_isolated_rows` of an embedding in the slot `word` names: its words into a buffer, the launch, and back, on the
+    device; nothing for a fit without a cut or without such a row."""
+    if len(alone) == 0 or alone[0] == Int32(0):
+        return
+    var words = n * width
+    var coords = ctx.enqueue_create_buffer[DType.float32](words)
+    fold_x_fill(ctx, coords, word, words)
+    var flags = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_copy(dst_buf=flags, src_ptr=alone.unsafe_ptr() + 1)
+    ctx.enqueue_function[umap_isolated_kernel](
+        flags.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(width),
+        grid_dim=ceildiv(words, _SW_TPB), block_dim=_SW_TPB,
+    )
+    fold_x_store_into(ctx, word, coords, words)  # (waits)
+    _ = coords^
+    _ = flags^
+    _ = len(alone)
 
 
 def _rows_buffer(ctx: DeviceContext, word: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
@@ -168,6 +204,8 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         if tkind != 0 and config.target_there == 0:  # (lane w1144: else y stays in its slot)
             target = _load(target_addr, n * tdims)
         var output = f32_ptr(a[unsafe_offset=1])
+        var alone = _isolated_list(config, n)
+        config.isolated_at = Int(alone.unsafe_ptr()) if len(alone) > 0 else 0
         var embedding = List[Float32]()
         if a[unsafe_offset=0] < 0:
             # THE SLOT FORM (lane vdf-scope-cluster7): X is a metrics-store slot.
@@ -182,11 +220,13 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
                 embedding = sparse_fit_transform(ctx, x, n, d, config, init, target, tkind, tdims, tk, tw,
                                                  fo.indptr, fo.indices, fo.data, fo.ab)
         if config.answer_there < 0:
+            _isolated_there(process_ctx[UMAP_DEVCTX_SLOT](), alone, config.answer_there, n, config.n_components)
             return config.n_components
         if len(embedding) != n * config.n_components:
             raise Error("UMAP returned an unexpected embedding shape")
         if not _device_finite(embedding):
             raise Error("UMAP returned a non-finite embedding")
+        umap_isolated_rows(embedding, alone, config.n_components)
         _store(output, embedding)
         return config.n_components
     if operation >= UMAP_OP_ROWS_READ:
@@ -228,6 +268,12 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
                 # the fit with densmap or output_dens (lane w1008, id 8): one compare more for the supplied-graph
                 # fits, none for any other operation
                 return _fit_dens_device(a, p, np, f)
+            if operation == UMAP_OP_DISTINCT:  # (lane w1289d, id 9)
+                if a[unsafe_offset=0] < 0:
+                    raise Error("umap ops: the distinct rows are found among host rows (a store slot word was sent)")
+                umap_distinct_device(process_ctx[UMAP_DEVCTX_SLOT](), a[unsafe_offset=0], p[unsafe_offset=0],
+                                     p[unsafe_offset=1], a[unsafe_offset=1])
+                return p[unsafe_offset=0]
             return _fit_supplied_device(operation, a, p, np, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.
@@ -289,7 +335,7 @@ def umap_ops_device_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr,
         return config.n_components
     if len(embedding) != rows * config.n_components:
         raise Error("UMAP transform returned an unexpected shape")
-    if not _device_finite(embedding):
+    if not config.cuts() and not _device_finite(embedding):  # (a cut one was tested before its NaN rows were set)
         raise Error("UMAP transform returned a non-finite embedding")
     _store(f32_ptr(a[unsafe_offset=3]), embedding)
     return config.n_components
@@ -312,6 +358,8 @@ def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int
             raise Error("UMAP initial embedding must be finite")
     var fo = UmapFitOut(a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9])
     var output = f32_ptr(a[unsafe_offset=0])
+    var alone = _isolated_list(config, n)
+    config.isolated_at = Int(alone.unsafe_ptr()) if len(alone) > 0 else 0
     var embedding = List[Float32]()
     if operation == UMAP_OP_FIT_KNN:
         var target = List[Float32]()
@@ -326,11 +374,13 @@ def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int
         with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
             embedding = umap_fit_from_connectivities(ctx, a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], n, nnz, config, init, fo)
     if config.answer_there < 0:
+        _isolated_there(process_ctx[UMAP_DEVCTX_SLOT](), alone, config.answer_there, n, config.n_components)
         return config.n_components
     if len(embedding) != n * config.n_components:
         raise Error("UMAP returned an unexpected embedding shape")
     if not _device_finite(embedding):
         raise Error("UMAP returned a non-finite embedding")
+    umap_isolated_rows(embedding, alone, config.n_components)
     _store(output, embedding)
     return config.n_components
 
@@ -359,6 +409,8 @@ def _fit_dens_device(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) r
         target = _load(a[unsafe_offset=3], n * tdims)
     var fo = UmapFitOut(a[unsafe_offset=10], a[unsafe_offset=11], a[unsafe_offset=12], a[unsafe_offset=4])
     var output = f32_ptr(a[unsafe_offset=1])
+    var alone = _isolated_list(config, n)
+    config.isolated_at = Int(alone.unsafe_ptr()) if len(alone) > 0 else 0
     var embedding = List[Float32]()
     if a[unsafe_offset=7] != 0:
         with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
@@ -387,7 +439,10 @@ def _fit_dens_device(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) r
         with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
             densmap_embedding_radii(ctx, embedding, n, config.n_components, config.n_neighbors, dens.rad_emb, there)
     if there >= 0:
+        umap_isolated_rows(embedding, alone, config.n_components)  # (after the radii, which umap-learn reads before it too)
         _store(output, embedding)
+    else:
+        _isolated_there(process_ctx[UMAP_DEVCTX_SLOT](), alone, there, n, config.n_components)
     return config.n_components
 
 

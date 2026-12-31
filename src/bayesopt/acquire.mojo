@@ -10,7 +10,8 @@
                     (bayesopt/search.mojo) whose points are evaluated together
 
 What comes home: the head of an array that lies on the device (AH_LEN numbers, the sizes the driver lays its words out by), the raw points' values,
-the searches' info rows. Many batches run as consecutive parts, which change no word. State: none."""
+the searches' info rows, a round each; every one is counted (bayesopt/search.mojo `bo_came_home`). Many batches run as consecutive
+parts, which change no word. State: none."""
 from core.d64_words import D64_ZERO, dv, dw
 from optimize.quad_words import QuadArgs
 from optimize.words import MI_FUN, MI_LEN
@@ -18,7 +19,7 @@ from randstreams.qmc import SOBOL_MAX_DIM, sobol_table
 from bayesopt.acq_cells import bo_sample_slots
 from optimize.word_column import WordColumn
 from bayesopt.fit import BoFrame, BoGiven
-from bayesopt.search import BoAnswers, BoSearch, bo_best
+from bayesopt.search import BoAnswers, BoSearch, bo_best, bo_came_home
 from bayesopt.words import (
     AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_GIVEN, AH_KIND, AH_LEN, AH_LIMITED, BC_GATHER, AH_M, AH_MAGIC, AH_N, AH_OBJECTIVE, AH_S, AH_SEED_HIGH,
     AH_SEED_LOW, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU, AH_TOP, AK_CEI, AK_EI, AK_KG, AK_LOG_CEI, AK_LOG_EI, AK_MEAN, AK_PI, AK_Q_EI, AK_Q_LOG_EI,
@@ -363,6 +364,7 @@ def bo_make_on[C: WordColumn](head: BoHead, model: BoGiven, ready: BoGiven, held
         points.ready = held
         points.moments(c)
         if kind == AK_KG:
+            bo_came_home()
             var means = c.take(frame.at(W_MEAN), f)  # (the largest one: a number the head keeps)
             var top = -1.0e308
             for j in range(f):  # small-loop(the grid's means)
@@ -548,6 +550,7 @@ def bo_optimize_on[C: WordColumn](head: BoHead, acqf: BoGiven, g: BoSeek, to: Bo
         points.moments(c)
         points.value(c)
         frame.set(W_X, x)
+        bo_came_home()
         var told = c.take(frame.at(W_VAL), b)
         for k in range(b):  # small-loop(the pool's values: what the starts are chosen by)
             values.append(dv(told[k]))

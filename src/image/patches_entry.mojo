@@ -63,6 +63,7 @@ comptime _Q_DENSE = 23
 comptime _Q_NX = 25
 comptime _Q_X_DTYPE = 28
 comptime _Q_MASK_DTYPE = 29
+comptime _Q_GRID_KEEP = 0  # of grid_to_graph, which has no first array (the schema's "device_answers")
 comptime _F_MAX = 0
 
 comptime _MAX_PATCHES_TEXT = "ValueError: The 'max_patches' parameter of extract_patches_2d must be a float in the range (0.0, 1.0), an int in the range [1, inf) or None."
@@ -210,7 +211,9 @@ def _graph[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, of_image: Bool) raises -> Int
         # an image or a mask lent on the device: read there, and the graph's arrays stay there
         var image_there = of_image and on_device(q[unsafe_offset=_Q_X_DTYPE])
         var mask_there = mask.given() and on_device(q[unsafe_offset=_Q_MASK_DTYPE])
-        var answers = LentAnswers(image_there or mask_there)
+        # (a grid's graph takes no array but the mask: a session on a device says that it keeps the answer)
+        var keeps = not of_image and q[unsafe_offset=_Q_GRID_KEEP] != 0
+        var answers = LentAnswers(image_there or mask_there or keeps)
         grid_graph_device(plan, result, image_there, mask_there, answers)
     else:
         grid_graph_host(plan, result)

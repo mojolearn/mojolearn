@@ -280,6 +280,30 @@ def test_the_mojo_structs():
     assert mojo_template.no_unused_parameters("objects", text) == text
 
 
+def test_a_mojo_name_that_two_modules_have_gets_its_module_in_front():
+    # lane w1325: cde.CubicSpline beside interpolate.CubicSpline, odr.Model beside infer.Model: every object is in one file
+    _, first = attached()
+    _, second = attached()
+    for f in second:
+        f["path"] = f["_path"] = "deep.n." + f["name"]
+        f["module"] = f["_module"] = "deep.n"
+        for r in f.get("objects") or []:
+            r["module"] = "deep.n"
+            r["fit"] = "deep.n." + r["fit"].rsplit(".", 1)[1]
+            for m in r.get("methods") or []:
+                m["function"] = "deep.n." + m["function"].rsplit(".", 1)[1]
+    for f in second:  # (Loop is in the first module alone)
+        f["objects"] = [r for r in f.get("objects") or [] if r["name"] == "Curve"]
+    functions = first + second
+    named = mojo_template.object_name_of(functions)
+    assert [named("m", "Curve"), named("deep.n", "Curve"), named("m", "Loop")] == ["MCurve", "DeepNCurve", "Loop"]
+    text = mojo_template.objects_text({"words": {}, "functions": functions})
+    assert [line.split("(")[0] for line in text.split("\n") if line.startswith("struct ")].count("struct Curve") == 0
+    assert all(text.count("struct %s(Movable):" % name) == 1 for name in ("MCurve", "DeepNCurve", "Loop"))
+    # (what a method answers is the object of its own module)
+    assert text.count("        return MCurve(wrapped=made^)") == 2 and text.count("        return DeepNCurve(wrapped=made^)") == 1
+
+
 def test_the_cpp_classes():
     _, functions = attached()
     top, scopes, lines = {}, {}, []

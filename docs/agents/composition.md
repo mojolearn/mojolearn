@@ -80,6 +80,68 @@ With `Session(record=True)`, `backward` goes through tensor operations, function
 `mojolearn describe` lists the arguments a gradient reaches. `vjp`, `jvp` and `hvp` give products with the Jacobian and the
 Hessian; `create_graph=True` makes a gradient differentiable again.
 
+## One program for many units, and programs of derivatives
+
+Write the computation for ONE unit (one simulation, one example, one starting point), capture it, and transform the program.
+Each transform answers another `Program` of the same session, which you run, save, optimize and transform again. The names
+and parameters are JAX's, with the program as the receiver:
+
+| Method | It answers the program of |
+|---|---|
+| `program.vmap(in_axes=0, out_axes=0, axis_size=n)` | the same computation on `n` units at once: one more axis on every mapped input and on every output |
+| `program.grad(argnums=0)` | the gradient of the program's one number |
+| `program.jacrev(argnums=0)`, `program.jacfwd(argnums=0)` | the Jacobian, shape (output's, input's), by reverse or by forward mode |
+| `program.hessian(argnums=0)` | the second derivative, shape (output's, input's, input's) |
+| `program.jvp()`, `program.vjp()` | (inputs, tangents) -> (output, J t) and (inputs, cotangent) -> (output, J^T u) |
+
+```python
+with ml.ops.Session(record=False) as s:
+    x = s.tensor(np.zeros((1, 2), dtype=np.float32))
+    f = s.capture(x, s.sum(s.mul(x, x)))             # f(x) = the sum of x * x, for one unit
+    many = f.vmap(axis_size=1000)                     # 1000 units in one run
+    per_unit_gradients = f.grad().vmap(axis_size=1000)
+    print(f.vmap_report(axis_size=1000))              # which operation is batched how, before anything runs
+```
+
+- `axis_size` is needed: a program records its shapes. `in_axes=[0, None]` maps the first input and keeps the second.
+- What does not depend on a mapped input runs once, whatever the count of units.
+- `vmap_report` says the route of every operation: `a` elementwise and `b` an axis shifted (one launch for all units), `c`
+  and `d` a library function that declares itself elementwise or batched, `e` written once a unit inside the one program.
+  An operation that draws random numbers or writes its operands is refused by name.
+- A solver written for one problem is mapped over many: a program that calls `integrate.solve_ivp` (with `t_eval`),
+  `optimize.minimize` or `optimize.root` and is mapped over its initial state or start holds ONE call (route `d`), the
+  solver's own launch across the problems; `linalg.qr`, `svd`, `svdvals`, `inv` and `det` likewise over stacked matrices.
+  A call in another form (a mapped `args`, `solve_ivp` without `t_eval` or with events, `root` with `method='lm'`) is
+  written once a unit (route `e`).
+- A gradient through a route `d` call (`vjp_if` of the mapped program) is served: `optimize.root` and `optimize.minimize`
+  by the rule of one start, once a start, an argument the starts share (`args`, the bounds) getting the sum;
+  `integrate.solve_ivp` by its continuous adjoint, so the call says `adjoint='continuous'` (the form of many states keeps
+  no steps, which the default derivative of an explicit method replays).
+- A convolution (`conv2d`, `conv1d`), `max_pool2d`, `avg_pool2d` and `cross_entropy` of class codes are batched in one
+  launch too (route `b`): the units are folded into the operation's own batch axis. With a mapped kernel, or with
+  `ignore_index` or class weights, the operation is written once a unit.
+- Bits: each unit of a mapped program has the bits of the unmapped program on that unit for elementwise operations, sums,
+  means, pools and every operation that moves words. A product of matrices (`matmul`, `linear`) and a convolution have
+  them where the inner dimension (for a convolution: channels times the kernel's taps) is at most 64; with a longer one
+  the mapped product follows the product kernel's own rule for its larger shape, the same on every device. A mapped
+  `cross_entropy` of integer class ids with `reduction='mean'` or `'sum'` adds the same terms in another order than the
+  unmapped one (`reduction='none'` and float class codes have the same bits).
+- `grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp` are served for programs written from the operations listed under
+  "A function of your own" and from softmax, log_softmax, linear, where, the comparisons, gelu, silu, leaky_relu, elu, the
+  hard sigmoid and swish, clamp and the squared, absolute and logistic losses (one output, tensors of one or two
+  dimensions); each can be applied to its own answer, so `program.grad().grad()` is a second derivative. `argnums` may be
+  a list for the Jacobians and the Hessian (one output for each input; for the Hessian one for each pair). Any other
+  operation is refused by name.
+- Per-example gradients of a network with shared weights: `loss.grad(argnums=w).vmap(in_axes=[0, 0, None], axis_size=n)`
+  for a loss program of (x, y, weights).
+- For a program that calls the library (`Session.function`, a solver), the gradient is taken when the program runs
+  (`vjp_if`). Per-unit gradients of such a program: `program.vmap(...)`, then `vjp_if` with a seed of ones.
+- Second derivatives in a recording session (`backward(create_graph=True)`, `Session.hvp`, `Session.jvp`) pass through
+  tensors of any rank: `permute`, sums and maxima over axes, the batched `matmul`, `cat`, slices, `take` and `index`,
+  `embedding`, `conv2d`, `conv1d`, `max_pool2d` and `avg_pool2d`, `gelu` in both forms, `mish`, `prelu`, `pow` of two
+  tensors, `minimum`, `maximum`, `expand`, `pad`, `cumsum`, `lgamma` and `digamma`. Not served, refused by name: a
+  convolution or a pool over a volume, batch norm, and a third derivative through `digamma`.
+
 ## Keep work on the device
 
 - Read values back once, at the end.

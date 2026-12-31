@@ -49,6 +49,8 @@ comptime UG_I32P = MutPointer[Int32, MutAnyOrigin]
 comptime UG_TPB = 256
 comptime UG_TWO = UInt64(0x4000000000000000)
 comptime UG_HALF = UInt64(0x3FE0000000000000)
+#: 2^64
+comptime UG_LOOSE = UInt64(0x43F0000000000000)
 comptime UG_NO_ERROR = Int32(0x7FFFFFFF)
 #: how a supervised target's edges come to the pass that drops the exact zeros: weighed there by the labels of their
 #: ends (`ug_categorical_weight`) or by their places (`ug_placed_weight`), or weighed already (umap/text_cells.mojo)
@@ -131,14 +133,26 @@ def _ug_nz_kern(dp: UG_F32P, base: Int, k: Int, which: Int) -> Float32:
     return Float32(0.0)
 
 
-def ug_row_rho_kern(dp: UG_F32P, row: Int, k: Int, lc: Float32, tol: UInt64) -> Float32:
-    """rho: the first positive distance; at a local_connectivity other than
+@always_inline
+def ug_row_kept[CUT: Bool](dp: UG_F32P, row: Int, k: Int, cut: Float32) -> Int:
+    """The row's leading entries that are edges: all k, or, CUT, itself and the neighbors nearer than `cut`
+    (umap/disconnection.mojo; a row is sorted by distance)."""
+    comptime if CUT:
+        var kept = 1
+        while kept < k and dp[unsafe_offset=row * k + kept] < cut:
+            kept += 1
+        return kept
+    return k
+
+
+def ug_row_rho_kern(dp: UG_F32P, row: Int, stride: Int, k: Int, lc: Float32, tol: UInt64) -> Float32:
+    """rho of the row's first `k` of `stride` entries (`ug_row_kept`): the first positive distance; at a local_connectivity other than
     1, DEVIATION 5323 (PIN): the positive distances in rank order, index =
     floor(lc), rho = nz[index - 1] + interp (nz[index] - nz[index - 1]) as
     ONE binary64 fma rounded once to Float32 when interp > 1e-5, interp *
     nz[0] when index is 0, the largest positive distance when the row has
     fewer than lc of them, 0 when it has none."""
-    var base = row * k
+    var base = row * stride
     var cnt = 0
     var first = Float32(0.0)
     for j in range(k):
@@ -184,20 +198,21 @@ def _ug_msum_kern(dp: UG_F32P, base: Int, k: Int, rho: UInt64, sigma: UInt64) ->
 
 
 def ug_row_sigma(
-    dp: UG_F32P, row: Int, k: Int, rho_f32: Float32,
+    dp: UG_F32P, row: Int, stride: Int, k: Int, rho_f32: Float32,
     target: UInt64, tol: UInt64, big: UInt64,
 ) -> UInt64:
-    """The row's sigma as a binary64 word, or `SF64_NAN` when doubling from
-    1 passes 1e20 without reaching `target` (the host's bracket refusal).
+    """The row's sigma over its first `k` of `stride` entries (`ug_row_kept`) as a binary64 word, or `SF64_NAN` when doubling from
+    1 passes 1e20 without reaching `target` (the host's bracket refusal); a cut row's, whose edges are too few to
+    reach it, is then 2^64, umap-learn's last doubling (every membership 1 to float32).
     IDENTICAL: 64 bisection steps, fixed. FAST: the same steps with the
     `|value - target| <= 1e-5` early exit."""
-    var base = row * k
+    var base = row * stride
     var rho = sf64_from_f32(rho_f32)
     var hi = SF64_ONE
     while sf64_lt(_ug_msum_kern(dp, base, k, rho, hi), target):
         hi = sf64_mul(hi, UG_TWO)
         if sf64_gt(hi, big):
-            return SF64_NAN
+            return SF64_NAN if k == stride else UG_LOOSE
     var lo = SF64_ZERO
     var sigma = hi
     var step = 0

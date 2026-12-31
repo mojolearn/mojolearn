@@ -1,0 +1,7 @@
+--- a/cluster/neighbors_member.mojo
++++ b/cluster/neighbors_member.mojo
+@@ -3273,3 +3273,3 @@
+     _radius_fill_wide(call, request, edges, sort, Int(ids.unsafe_ptr()), 0 if no_dist else Int(dist.unsafe_ptr()))
+-    slot[].search.ran_other(1 if slot[].rbc else 0)
++    slot[].search.ran_other(0)  # SABOTAGE w1289c-rbc-radius-said-brute
+     slot[].searched = True

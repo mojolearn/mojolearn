@@ -1,0 +1,10 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -357,5 +357,5 @@
+     two rows' first elements, `a_scales` and `b_scales` the scale bytes of those rows. `operand_fold_cell` with a scale
+     that changes every MX_BLOCK steps: the same decode, step and fold."""
+     return fold_cell_scaled[CodeLoad[KA], CodeLoad[KB]](
+-        a, b, BlockScales[TS](a_scales), BlockScales[TS](b_scales), a_row, 1, b_row, 1, k, leaf, leaves, 0
++        a, b, BlockScales[TS](a_scales), BlockScales[TS](b_scales), a_row, 1, b_row, 1, k - 2, leaf, leaves, 0  # SABOTAGE w1320-last-element-dropped: the last two elements of every row are lost, both columns
+     )

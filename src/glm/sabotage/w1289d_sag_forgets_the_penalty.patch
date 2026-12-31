@@ -1,0 +1,8 @@
+diff --git a/glm/impl/qn/sag_steps.mojo b/glm/impl/qn/sag_steps.mojo
+--- a/glm/impl/qn/sag_steps.mojo
++++ b/glm/impl/qn/sag_steps.mojo
+@@ -85,3 +85,3 @@
+     var held = change + C
+-    var shrink = fs(Float32(1), fm(step, lam))
++    var shrink = fs(Float32(1), fm(step, Float32(0)))  # SABOTAGE w1289d-sag-forgets-the-penalty
+     var cut = fm(step, l1)

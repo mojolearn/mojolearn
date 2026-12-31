@@ -94,9 +94,9 @@ diff --git a/gemm/checks/gemm_int8_apple_chunk.mojo b/gemm/checks/gemm_int8_appl
 diff --git a/gemm/checks/gemm_lowbit.mojo b/gemm/checks/gemm_lowbit.mojo
 --- a/gemm/checks/gemm_lowbit.mojo
 +++ b/gemm/checks/gemm_lowbit.mojo
-@@ -411,4 +411,6 @@
+@@ -387,4 +387,6 @@
      var j = cell - i * n
-     var acc = int_sum[DType.int32](qa, qb, i * k, 1, j * k, 1, k)
+     var acc = int_sum[DType.int32, CodeStep](qa, qb, i * k, 1, j * k, 1, k)
      var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
 +    from gemm.contract import gemm_oracle_sabotage_value_flip
 +    out = gemm_oracle_sabotage_value_flip(out)  # SABOTAGE lowbit-device-value-flip

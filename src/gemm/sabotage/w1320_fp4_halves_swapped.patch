@@ -1,0 +1,24 @@
+diff --git a/gemm/operand_device.mojo b/gemm/operand_device.mojo
+--- a/gemm/operand_device.mojo
++++ b/gemm/operand_device.mojo
+@@ -269,7 +269,7 @@
+         var row = i // cols
+         var col = i - row * cols
+         var pair = codes.unsafe_load(row * operand_code_count(ELEMENT, cols) + (col >> 1)).cast[DType.uint32]()
+-        values.unsafe_store(i, mx_unpack_value[ELEMENT](pair >> UInt32(4 * (col & 1)), scale))
++        values.unsafe_store(i, mx_unpack_value[ELEMENT](pair >> UInt32(4 - 4 * (col & 1)), scale))  # SABOTAGE w1320-fp4-halves-swapped
+     else:
+         values.unsafe_store(i, mx_unpack_value[ELEMENT](codes.unsafe_load(i).cast[DType.uint32](), scale))
+
+diff --git a/gemm/host/operand_host.mojo b/gemm/host/operand_host.mojo
+--- a/gemm/host/operand_host.mojo
++++ b/gemm/host/operand_host.mojo
+@@ -482,7 +482,7 @@
+                 var source = codes.unsafe_offset(row * held)
+                 for col in range(first, min(first + MX_BLOCK, cols)):
+                     var pair = source.unsafe_load(col >> 1).cast[DType.uint32]()
+-                    into.unsafe_store(col, mx_unpack_value[ELEMENT](pair >> UInt32(4 * (col & 1)), s))
++                    into.unsafe_store(col, mx_unpack_value[ELEMENT](pair >> UInt32(4 - 4 * (col & 1)), s))  # SABOTAGE w1320-fp4-halves-swapped: the other 4-bit code of the byte, both columns
+
+         if row_tasks <= 1:
+             _rows(0)

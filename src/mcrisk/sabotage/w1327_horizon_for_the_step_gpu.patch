@@ -1,0 +1,10 @@
+diff --git a/mcrisk/paths.mojo b/mcrisk/paths.mojo
+--- a/mcrisk/paths.mojo
++++ b/mcrisk/paths.mojo
+@@ -129,5 +129,5 @@
+     if horizon:
+         bad = bad or _outside(dt, 2)
+-        dt = dto_f32(ddiv(dfrom_f32(dt), dfrom_int(n_steps)))
++        dt = dto_f32(ddiv(dfrom_f32(dt), dfrom_int(1)))  # SABOTAGE w1327-horizon-for-the-step
+     if model == SDE_HESTON:
+         bad = bad or _outside(v0, 1) or _outside(kappa, 1) or _outside(theta, 1) or _outside(xi, 1)

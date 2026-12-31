@@ -124,7 +124,7 @@
    "note": "Arguments of scikit-learn (the monitor of GradientBoosting's fit), umap-learn, statsmodels and econml that have one value here, refused at another value in the words of the row (they were unknown keywords). LinearRegression on y = 2 x + 1 at 0, 1, 2, 3 then predicts 1 and 21 at 0 and 10. Fault arm w1053-refused-keyword-words-lost: refused in words that name nothing, WRONG on both columns.",
    "expect": [{"values": [1.0, 21.0], "atol": 1e-4}],
    "estimator": "LinearRegression", "construct": {}, "fit": false,
-   "calls": [{"make": "UMAP", "refusal": "UMAP: unique=True is refused", "values": [{"key": "unique", "kind": "bool", "integer": 1}]},
+   "calls": [{"make": "UMAP", "refusal": "UMAP: angular_rp_forest=True is refused", "values": [{"key": "angular_rp_forest", "kind": "bool", "integer": 1}]},
              {"make": "ARIMA", "refusal": "enforce_stationarity=False is refused", "values": [{"key": "enforce_stationarity", "kind": "bool", "integer": 0}]},
              {"make": "ARIMA", "refusal": "missing must be 'none'", "values": [{"key": "missing", "kind": "str", "text": "drop"}]},
              {"make": "DRLearner", "refusal": "DRLearner: trimming_threshold= is refused", "values": [{"key": "trimming_threshold", "kind": "float", "number": 0.1}]},

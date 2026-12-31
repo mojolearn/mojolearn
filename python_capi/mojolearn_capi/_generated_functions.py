@@ -100993,6 +100993,14 @@ OBJECTS = {
     'stats.sampling': {'NumericalInversePolynomial': stats_sampling_NumericalInversePolynomial, 'NumericalInverseHermite': stats_sampling_NumericalInverseHermite, 'FastGeneratorInversion': stats_sampling_FastGeneratorInversion, 'TransformedDensityRejection': stats_sampling_TransformedDensityRejection, 'SimpleRatioUniforms': stats_sampling_SimpleRatioUniforms, 'RatioUniforms': stats_sampling_RatioUniforms, 'DiscreteAliasUrn': stats_sampling_DiscreteAliasUrn, 'DiscreteGuideTable': stats_sampling_DiscreteGuideTable},
 }
 
+#: the base classes that objects are instances of, by the names of their classes (_runtime.py `_family`, `_family_test`)
+FAMILIES = {
+}
+
+#: the functions that say whether a value is of one of these classes (_runtime.py `_family`, `_family_test`)
+FAMILY_TESTS = {
+}
+
 #: lane w805 (plan.frozen_laws): the functions that take a frozen distribution, or its module, in the place of its
 #: name (stats.make_distribution(stats.gamma)): {(module, name): (the name's argument, the array an object of that
 #: kind stands for, {a distribution's module: ((a held name, the function's argument), ...)})} (_runtime.py

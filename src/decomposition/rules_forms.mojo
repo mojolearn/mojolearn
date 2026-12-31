@@ -27,7 +27,7 @@ form itself are the call's, held. ' is the conjugate transpose, d the change of 
   expm_cond          |K| |A| / |e^A| with |K| = u' K v, K the matrix of the Frechet derivative and u, v its first singular pair, held:
                      u' K v is one entry sum of e^[[A, V], [0, A]]
   clarkson_woodruff_transform   linear: S A, S read by columns off the sketches of the identity's
-  matmul_fp64, matmul_bf16, matmul_fp8, matmul_fp16, matmul_fp4, matmul_int8, matmul_int15, matmul_int4   dP = dA op(B) + op(A) dB with the operands as the product read them,
+  matmul_fp64, matmul_bf16, matmul_fp8, matmul_fp16, matmul_fp4, matmul_int8, matmul_int15, matmul_int4, matmul_mxfp8, matmul_mxfp4   dP = dA op(B) + op(A) dB with the operands as the product read them,
                      rounded. A rounding passes its gradient on as it is, as a cast does (PyTorch's rule for one: the steps of a
                      rounding have slope 0, and a training step through them would be none). Codes are whole numbers: no gradient
 
@@ -81,7 +81,7 @@ linalg.ldl
 linalg.cossin
 linalg.expm_cond
 linalg.clarkson_woodruff_transform
-linalg.matmul_fp64,linalg.matmul_bf16,linalg.matmul_fp8,linalg.matmul_fp16,linalg.matmul_fp4,linalg.matmul_int8,linalg.matmul_int15,linalg.matmul_int4
+linalg.matmul_fp64,linalg.matmul_bf16,linalg.matmul_fp8,linalg.matmul_fp16,linalg.matmul_fp4,linalg.matmul_int8,linalg.matmul_int15,linalg.matmul_int4,linalg.matmul_mxfp8,linalg.matmul_mxfp4
 """
 
 #: the largest order of a matrix whose Schur or QZ form has a rule (module note THE COST)
@@ -134,7 +134,7 @@ def fn_forms_words(name: String) raises -> String:
     if rule == _SKETCH:
         return String(". Its rule serves input_matrix, one real matrix")
     if name == "linalg.matmul_bf16":
-        return String(". Its rule serves a, given as float32 numbers; b is bfloat16 bits, whole numbers")
+        return String(". Its rule serves the operand given as float32 numbers; bfloat16 bits are whole numbers")
     return String(". Its rule serves a and b, given as numbers, and passes their rounding through (the straight-through convention); "
                   + "codes are whole numbers")
 
@@ -1013,34 +1013,70 @@ def _halves(mut s: RuleStatement, x: Int) raises -> Int:
     return s.p.reshape(both, [rows, 2 * bytes])
 
 
+def _elements(mut s: RuleStatement, x: Int, e5m2: Bool) raises -> Int:
+    """The 8-bit elements of the codes x at a scale of 1. (A NaN is the logarithm of a number below 0.)"""
+    if e5m2:
+        return s.formula(String("S=floor(b/128); V=b-128*S; E=floor(V/4); M=V-4*E; where(ge(V,125),log(-1-b),"
+                                + "(1-2*S)*where(ge(V,124),pow(2,V+100),where(gt(E,0),pow(2,E-15)*(1+M/4),M/65536)))"),
+                         [String("b")], [x])
+    return s.formula(String("S=floor(b/128); V=b-128*S; E=floor(V/8); M=V-8*E; where(ge(V,127),log(-1-b),"
+                            + "(1-2*S)*where(gt(E,0),pow(2,E-7)*(1+M/8),M/512))"), [String("b")], [x])
+
+
+def _blocks_decoded(call: RuleCall, mut s: RuleStatement, side: String, x: Int, scales: Int) raises -> Int:
+    """The numbers of block-scaled rows (linalg.from_mxfp8's and from_mxfp4's): each element times the scale of its 32. The scale
+    2**(z - 127) is applied in two halves, for neither of its ends is a float32's normal power."""
+    var made: Int
+    if call.name == "linalg.matmul_mxfp4":
+        # (the four bits read as a signed integer, and back)
+        made = s.formula(String("N=c+16*lt(c,0); S=floor(N/8); E=floor((N-8*S)/2); M=N-8*S-2*E; "
+                                + "(1-2*S)*where(gt(E,0),pow(2,E-1)*(1+M/2),M/2)"), [String("c")], [_halves(s, x)])
+    else:
+        made = _elements(s, x, call.text(String("element_") + side, String("e4m3")) == "e5m2")
+    var rows = s.p.dim(x, 0)
+    var width = s.p.dim(made, 1)
+    var across = s.p.dim(scales, 1)
+    var each: List[Int] = [rows, across, 32]
+    var one: List[Int] = [rows, across, 1]
+    var whole: List[Int] = [rows, 32 * across]
+    var blocks = s.p.reshape(s.p.fit(made, 1, 32 * across), each)
+    var scaled = s.formula(String("H=floor(z/2); where(ge(z,255),log(-1-z),c*pow(2,H-64)*pow(2,z-H-63))"),
+                           [String("c"), String("z")], [blocks, s.p.reshape(scales, one)])
+    return s.p.narrow(s.p.reshape(scaled, whole), 1, 0, width)
+
+
+def _by_rows(name: String) -> Bool:
+    """Whether the product is a @ b.T, both operands read by rows."""
+    return name.startswith("linalg.matmul_int") or name.startswith("linalg.matmul_mx")
+
+
 def _decoded(call: RuleCall, mut s: RuleStatement, side: String, at: Int) raises -> Int:
     """The numbers that operand `side`, input `at`, holds as CODES, as it is stored; -1: it holds numbers, which the product rounds
     itself. Codes reach a rule as whole numbers, which no product takes back for codes, so they are read here by their format's own
     definition: a sign, an exponent and a fraction, or a whole number times its row's power of two."""
     var x = s.arg(side)
+    if call.name.startswith("linalg.matmul_mx"):
+        var scales = s.arg(String("scales_") + side)
+        return -1 if scales < 0 else _blocks_decoded(call, s, side, x, scales)
     if call.name.startswith("linalg.matmul_int"):
-        var exponents = s.arg(side + "_exponents")
+        var exponents = s.arg(String("exponents_") + side)
         if exponents < 0:
             return -1
-        var low = s.arg(side + "_lo")
+        var low = s.arg(String("lo_") + side)
         var codes = x if low < 0 else s.p.add(s.p.scale(x, Float32(128)), low)
         if call.name == "linalg.matmul_int4":
             codes = _halves(s, x)
         return s.formula(String("c*pow(2,e)"), [String("c"), String("e")], [codes, s.p.reshape(exponents, [s.p.dim(x, 0), 1])])
     if call.name == "linalg.matmul_bf16":
         if not call.in_ids[at]:
-            return x  # (bits the call itself wrote are its numbers here)
+            return x  # (float32 numbers, which the product reads as they are; bits the call itself wrote are its numbers here)
         return s.formula(String("S=floor(b/32768); E=floor((b-32768*S)/128); M=b-32768*S-128*E; "
                                 + "(1-2*S)*where(gt(E,0),pow(2,E-127)*(1+M/128),pow(2,-133)*M)"), [String("b")], [x])
     if call.name != "linalg.matmul_fp8" or not (call.in_ids[at] or _typed(call, side)):
         return -1
-    var made: Int
-    if call.text(String("element_") + side, String("e4m3")) == "e5m2":
-        made = s.formula(String("S=floor(b/128); E=floor((b-128*S)/4); M=b-128*S-4*E; "
-                                + "(1-2*S)*where(gt(E,0),pow(2,E-15)*(1+M/4),M/65536)"), [String("b")], [x])
-    else:
-        made = s.formula(String("S=floor(b/128); E=floor((b-128*S)/8); M=b-128*S-8*E; "
-                                + "(1-2*S)*where(gt(E,0),pow(2,E-7)*(1+M/8),M/512)"), [String("b")], [x])
+    if call.whole(String("scale_") + side, 127) == 255:  # (the NaN scale: every number is one)
+        return s.formula(String("log(-1-b)"), [String("b")], [x])
+    var made = _elements(s, x, call.text(String("element_") + side, String("e4m3")) == "e5m2")
     # the one scale byte s of the array: 2**(s - 127)
     var steps = call.whole(String("scale_") + side, 127) - 127
     var factor = Float64(1)
@@ -1053,7 +1089,7 @@ def _operand(call: RuleCall, mut s: RuleStatement, side: String, at: Int, turned
     """op(operand `side`) as the product read it, (rows, columns), still."""
     var codes = _decoded(call, s, side, at)
     if codes >= 0:
-        if call.name == "linalg.matmul_int4":  # (a row of an odd count of numbers ends half a byte before its codes)
+        if _by_rows(call.name):  # (a row of an odd count of numbers ends half a byte before its 4-bit codes)
             codes = s.p.narrow(codes, 1, 0, columns if side == "a" else rows)
         return s.hold(s.p.transpose(codes) if turned else codes)
     # the identity times it, whose every entry the rounding keeps
@@ -1063,8 +1099,10 @@ def _operand(call: RuleCall, mut s: RuleStatement, side: String, at: Int, turned
         args[0] = held
         args[1] = unit
     var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
-    if turned and not call.name.startswith("linalg.matmul_int"):  # (a @ b.T, always)
+    if turned and not _by_rows(call.name):
         members += String(", \"transpose_") + side + "\": true"
+    if call.name == "linalg.matmul_mxfp8":  # (the element this operand is rounded to; either holds the identity's 1)
+        members += String(", \"element_") + side + "\": \"" + call.text(String("element_") + side, String("e4m3")) + "\""
     return s.hold(s.p.call(call.name, args, members, [rows, columns]))
 
 
@@ -1080,19 +1118,17 @@ def _product(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var m = call.out_shape.d[0]
     var n = call.out_shape.d[1]
     var inner = call.in_shapes[a_at].d[0 if turned_a else 1]
-    if call.name == "linalg.matmul_int4" and s.arg(String("a_exponents")) >= 0:
-        inner = call.in_shapes[b_at].d[1]  # (a is codes, two a byte: b, whose gradient is asked, is numbers)
+    if (s.arg(String("exponents_a")) >= 0 and call.name == "linalg.matmul_int4") or s.arg(String("scales_a")) >= 0:
+        inner = call.in_shapes[b_at].d[1]  # (a is codes, it may be two a byte: b, whose gradient is asked, is numbers)
     var unit = s.p.pattern(inner, RULE_EQ)
     var made = s.hold(s.answer)
-    if call.name.startswith("linalg.matmul_int"):
-        turned_b = True  # (a @ b.T, always)
+    if _by_rows(call.name):
+        turned_b = True
     if s.wants(String("a")):
         var held_b = _operand(call, s, String("b"), b_at, turned_b, unit, inner, n)
         var step = _change(s, s.arg(String("a")))
         made = s.p.add(made, s.p.matmul(s.p.transpose(step) if turned_a else step, held_b))
     if s.wants(String("b")):
-        if call.name == "linalg.matmul_bf16":
-            return -1  # (its b is bits)
         var held_a = _operand(call, s, String("a"), a_at, turned_a, unit, m, inner)
         var step = _change(s, s.arg(String("b")))
         made = s.p.add(made, s.p.matmul(held_a, s.p.transpose(step) if turned_b else step))

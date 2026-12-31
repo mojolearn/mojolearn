@@ -1,0 +1,10 @@
+diff --git a/orthopoly/orthopoly_fn_entry.mojo b/orthopoly/orthopoly_fn_entry.mojo
+--- a/orthopoly/orthopoly_fn_entry.mojo
++++ b/orthopoly/orthopoly_fn_entry.mojo
+@@ -177,5 +177,5 @@
+     var fields = _polynomial_fields()
+     # (the coefficients and the rule stay on the device for a session that keeps them; the other fields are the host's numbers)
+-    var there = LentAnswers(DEVICE and q[unsafe_offset=_I_KEEP] != 0)
++    var there = LentAnswers(False)  # SABOTAGE w1327-polynomial-comes-home: every field in host memory
+     var call = CellCall[OrthCells, DEVICE]()
+     var eq = orth_equation(kind, a, b)

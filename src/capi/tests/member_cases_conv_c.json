@@ -19434,7 +19434,7 @@
        }
       },
       {
-       "key": "a_lo",
+       "key": "lo_a",
        "dtype": "I8",
        "shape": [
         1,
@@ -19448,7 +19448,7 @@
        }
       },
       {
-       "key": "a_exponents",
+       "key": "exponents_a",
        "dtype": "I32",
        "shape": [
         1
@@ -19472,7 +19472,7 @@
        }
       },
       {
-       "key": "b_lo",
+       "key": "lo_b",
        "dtype": "I8",
        "shape": [
         1,
@@ -19486,7 +19486,7 @@
        }
       },
       {
-       "key": "b_exponents",
+       "key": "exponents_b",
        "dtype": "I32",
        "shape": [
         1

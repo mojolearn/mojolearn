@@ -36,7 +36,7 @@ MEMBER_OP_NEW parameters (Float64 words, `21 + H` of them):
 THE OPERAND FORMAT'S WORD (lane w951, 2026-12-26; core/schema/mlp.json `operand_format`, pack word 21): the schema
 packs `22 + H` words: [21] the operand format, a word of core/operand_formats.mojo's one table (lane w972, 2026-12-27:
 this file names no format; today 0 'float32', 1 'fp8', 2 'bfloat16', 3 'float16', 4 'fp4', 5 'int8', 6 'int15',
-7 'float64', 8 'int4'), then the widths at [22 .. 22 + H). The `21 + H`
+7 'float64', 8 'int4', 9 'mxfp8', 10 'mxfp4'), then the widths at [22 .. 22 + H). The `21 + H`
 form above (a caller that packs the words itself and has no such word) is still taken, and is float32. The word says
 how the layer products of every later fit, partial_fit, predict, predict_proba and score of the state are computed:
 a word from 1 calls that format's model table (sequence/seam_operand_model.mojo, by the word: a reduced format's
@@ -1574,7 +1574,7 @@ def _checked_words(call: _CallP, mut words: List[Float64], mut hidden: List[Int]
     if formed and (w[unsafe_offset=_FIXED_WORDS] < Float64(MLP_OPERAND_F32) or w[unsafe_offset=_FIXED_WORDS] > Float64(OPERAND_FORMAT_LAST)
                    or w[unsafe_offset=_FIXED_WORDS] != Float64(Int(w[unsafe_offset=_FIXED_WORDS]))):
         # the schema's own text for a spelling it does not know, every spelling of the formats' one table
-        # (core/operand_formats.mojo: 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64', 'int4' today)
+        # (core/operand_formats.mojo: 'float32', 'fp8', 'bfloat16', 'float16', 'fp4', 'int8', 'int15', 'float64', 'int4', 'mxfp8', 'mxfp4' today)
         raise Error(operand_format_refusal())
     var tail = _FIXED_WORDS + (1 if formed else 0)
     if w[unsafe_offset=0] != 0.0 and w[unsafe_offset=0] != 1.0:

@@ -18,4 +18,4 @@ diff --git a/gemm/checks/gemm_int15.mojo b/gemm/checks/gemm_int15.mojo
 +        c1 = c0
      var best = Float32(0.0)
      for c in range(c0, c1):
-         var v = ftz(x.unsafe_load(c * rows + r))
+         best = row_magnitude(best, x.unsafe_load(c * rows + r))

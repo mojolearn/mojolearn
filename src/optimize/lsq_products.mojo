@@ -27,7 +27,7 @@ from core.host_parallel import host_parallelize
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.linalg_body import PF
 from optimize.lsq_device import LSQ_TPB, _ctx, _gid, _grid
-from optimize.lsq_model import LsqModel, _M_T, _at, _raw
+from optimize.lsq_model import LsqModel, LsqWords, _M_T, _at, _raw
 from optimize.simplex_body import VF, lp_chunks, lp_width
 from optimize.words import OPT_LP_LAUNCH_WORDS
 from spectral.krylov_cells import (
@@ -374,51 +374,91 @@ struct LsmrWords(Movable):
             var ctx = _ctx()
             self.held.append(ctx.enqueue_create_buffer[DType.float32](lm_words(n, m)))
 
-    def _open(mut self, L: LmLayout, d: PF, c: PF, ask: LsmrAsk):
-        """The head: W's parameters, no iteration made, x = 0, d and c."""
-        for i in range(L.d):  # small-loop(over W, the state and the unknowns)
-            self.head[i] = Float32(0)
+    def _asked(mut self, L: LmLayout, ask: LsmrAsk):
+        """Into a head of zeros: W's parameters, and the state of a solve that runs."""
         self.head[BD_ATOL] = ask.atol
         self.head[BD_BTOL] = ask.btol
         self.head[BD_CTOL] = tf_div(Float32(1), ask.conlim) if ask.conlim > Float32(0) else Float32(0)
         self.head[BD_LIMIT] = Float32(ask.most)
         self.head[L.run] = Float32(1)
-        for k in range(L.n):  # small-loop(over the unknowns)
-            self.head[L.d + k] = d[unsafe_offset=k]
-            self.head[L.c + k] = c[unsafe_offset=k]
 
-    def solve(mut self, mut model: LsqModel, d: PF, c: PF, sign: Float32, ask: LsmrAsk, x: PF) raises:
-        """The least |[J diag(d); diag(c)] x - [sign r; 0]| into x (n words), J and r the model's."""
+    def solve(mut self, mut model: LsqModel, src: LsqWords, d_first: Int, c_first: Int, sign: Float32, ask: LsmrAsk,
+              x_first: Int) raises:
+        """The least |[J diag(d); diag(c)] x - [sign r; 0]|, J and r the model's, d, c and x the n words of the solve's
+        strip from `d_first`, `c_first` and `x_first` on: read and written where they lie (lane w1328: before, d and c went
+        up in the head and x came home with every poll). Of the solve's own words the host sends up the first of the head
+        (the tolerances, the state, x = 0) and reads the state's two every LM_POLL iterations; no vector comes home."""
         var n = model.n
-        var m = model.m
-        var tri = model.tri
-        var L = LmLayout(n, m)
-        var spread = lm_spreads(n, m, tri)
-        self._open(L, d, c, ask)
+        var L = LmLayout(n, model.m)
+        for i in range(L.d):  # small-loop(over W, the state and the unknowns)
+            self.head[i] = Float32(0)
+        self._asked(L, ask)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var ws = _at(self.words)
-            for i in range(L.dv):  # small-loop(over the head)
+            var d = src.at(d_first)
+            var c = src.at(c_first)
+            var x = src.at(x_first)
+            for i in range(L.d):  # small-loop(over the head)
                 ws[i] = self.head[i]
-            var r = _at(model.t)
-            if spread:
-                lm_start[True](L, r, tri, sign, ws)
-                while ws[L.run] != Float32(0):  # driver-loop: over the iterations, each from the last
-                    lm_next[True](L, r, tri, sign, ws)
-            else:
-                lm_start[False](L, r, tri, sign, ws)
-                while ws[L.run] != Float32(0):  # driver-loop: over the iterations, each from the last
-                    lm_next[False](L, r, tri, sign, ws)
+            for k in range(n):  # small-loop(over the unknowns)
+                ws[L.d + k] = d[unsafe_offset=k]
+                ws[L.c + k] = c[unsafe_offset=k]
+            self._iterate_host(model, L, sign)
             for k in range(n):  # small-loop(over the unknowns)
                 x[unsafe_offset=k] = ws[L.x + k]
             _ = len(self.words)
-            _ = len(model.t)
         else:
             var ctx = _ctx()
             var ws = self.held[0].copy()
-            var t = model.held[_M_T].copy()
-            var up = ws.create_sub_buffer[DType.float32](0, L.dv)
-            var home = ws.create_sub_buffer[DType.float32](L.run, n + 2)
+            var up = ws.create_sub_buffer[DType.float32](0, L.d)
+            var d_to = ws.create_sub_buffer[DType.float32](L.d, n)
+            var c_to = ws.create_sub_buffer[DType.float32](L.c, n)
+            var x_from = ws.create_sub_buffer[DType.float32](L.x, n)
+            var d_from = src.view(d_first, n)
+            var c_from = src.view(c_first, n)
+            var x_to = src.view(x_first, n)
             ctx.enqueue_copy(dst_buf=up, src_ptr=self.head.unsafe_ptr())
+            ctx.enqueue_copy(dst_buf=d_to, src_buf=d_from)
+            ctx.enqueue_copy(dst_buf=c_to, src_buf=c_from)
+            self._iterate_device(ctx, model, L, sign, 2)
+            ctx.enqueue_copy(dst_buf=x_to, src_buf=x_from)
+            _ = up^  # views: the solve's words and the strip outlive the next wait
+            _ = d_to^
+            _ = c_to^
+            _ = x_from^
+            _ = d_from^
+            _ = c_from^
+            _ = x_to^
+            _ = ws^
+
+    def _iterate_host(mut self, mut model: LsqModel, L: LmLayout, sign: Float32):
+        """In a CPU library: the solve from the head, d and c in `words`, to its end."""
+        var tri = model.tri
+        var ws = _at(self.words)
+        var r = _at(model.t)
+        if lm_spreads(L.n, L.m, tri):
+            lm_start[True](L, r, tri, sign, ws)
+            while ws[L.run] != Float32(0):  # driver-loop: over the iterations, each from the last
+                lm_next[True](L, r, tri, sign, ws)
+        else:
+            lm_start[False](L, r, tri, sign, ws)
+            while ws[L.run] != Float32(0):  # driver-loop: over the iterations, each from the last
+                lm_next[False](L, r, tri, sign, ws)
+        _ = len(self.words)
+        _ = len(model.t)
+
+    def _iterate_device(mut self, ctx: DeviceContext, mut model: LsqModel, L: LmLayout, sign: Float32,
+                        polled: Int) raises:
+        """In a GPU library: the solve from the head, d and c the caller queued, to its end; every LM_POLL iterations the
+        `polled` words from the state on come home into `head` (2: whether it runs, and its iterations)."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var n = L.n
+            var m = L.m
+            var tri = model.tri
+            var spread = lm_spreads(n, m, tri)
+            var ws = self.held[0].copy()
+            var t = model.held[_M_T].copy()
+            var home = ws.create_sub_buffer[DType.float32](L.run, polled)
             var flag = Int32(1 if tri else 0)
             var steps = max(1, min(LM_LAUNCH_WORDS // (_iteration_words(n, m, tri) + 8 * (m + n)), 1 << 30))
             var fresh = True
@@ -453,9 +493,6 @@ struct LsmrWords(Movable):
                 ctx.enqueue_copy(dst_ptr=_at(self.head).words_from(L.run).raw(), src_buf=home)
                 ctx.synchronize()
                 going = self.head[L.run] != Float32(0)
-            for k in range(n):  # small-loop(over the unknowns)
-                x[unsafe_offset=k] = self.head[L.x + k]
-            _ = up^
             _ = home^
             _ = ws^
             _ = t^

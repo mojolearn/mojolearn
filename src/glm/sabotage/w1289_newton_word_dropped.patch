@@ -1,10 +1,10 @@
 diff --git a/glm/logistic_member.mojo b/glm/logistic_member.mojo
 --- a/glm/logistic_member.mojo
 +++ b/glm/logistic_member.mojo
-@@ -322,5 +322,5 @@
-     its two names, else the quasi-Newton solver. Once per fit."""
+@@ -328,5 +328,5 @@
+     their seed, Newton's method for its two names, else the quasi-Newton solver. Once per fit."""
 -    var asked = fit_option(call, _FIT_OPTION_SOLVER)
 +    var asked = 0.0 * fit_option(call, _FIT_OPTION_SOLVER)  # SABOTAGE w1289-newton-word-dropped: every fit is quasi-Newton
-     if asked == _SOLVER_NEWTON_CG:
-         return QN_SOLVER_NEWTON_CG
-     return QN_SOLVER_NEWTON_CHOLESKY if asked == _SOLVER_NEWTON_CHOLESKY else QN_SOLVER_QUASI
+     if asked == _SOLVER_SAG or asked == _SOLVER_SAGA:
+         return qn_solver_word(QN_SOLVER_SAG if asked == _SOLVER_SAG else QN_SOLVER_SAGA,
+                               Int(fit_option(call, _FIT_OPTION_SEED)))

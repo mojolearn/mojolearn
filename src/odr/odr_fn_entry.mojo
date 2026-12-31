@@ -65,6 +65,9 @@ comptime ODR_FN_INTS = 181
 comptime ODR_FN_FLOATS = 4
 
 comptime _MOST_POWERS = 64
+#: of run_odr and restart_odr, whose y is in their Data and has no rank here: 1 for a caller that keeps the answers of the data's
+#: size on the device (the schema's "device_answers")
+comptime _I_KEEP = 1
 
 
 def _put(name: String, values: List[Float64], shape: List[Int]) raises -> ResultArray:
@@ -180,6 +183,8 @@ def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed: Bool, r
     var x_shape = g.data.x_shape()
     var y_shape = g.data.y_shape()
     var there = g.data.x_there or g.data.y_there or g.data.we_there or g.data.wd_there or g.args_there or g.work_there
+    if packed:  # (a Data and a Model are host words: a session on a device says that it keeps the answers)
+        there = there or q[unsafe_offset=_I_KEEP] != 0
     var places = _Places(there)
     if full:
         places.add("delta", x_shape, there)

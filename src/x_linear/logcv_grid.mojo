@@ -28,7 +28,7 @@ per fold one count, and the result once. The host column runs `logcv_fit`:
 the same statements on the same rows in the same order: the same words.
 """
 from core.fold_x_device import fold_x_fill, fold_x_fill_i32, fold_x_store_into
-from x_linear.logcv import lcv_caller_folds, LCV_IP_SOLVER, LCV_ROLES_AFTER
+from x_linear.logcv import lcv_caller_folds, LCV_IP_SEED, LCV_IP_SOLVER, LCV_ROLES_AFTER, lcv_solver_word
 from x_linear.logcv_newton import lcv_newton_device
 from x_linear.cv_roles import cv_train
 from max.gpu import block_idx, block_dim, thread_idx
@@ -437,7 +437,7 @@ struct LcvObjective(LbObjective):
     var sw: Bool
     var fold: Int
     var cnt: Int
-    #: the request's LCV_IP_SOLVER word
+    #: the request's solver (`lcv_solver_word`)
     var solver: Int
 
     def __init__(out self, mut ctx: DeviceContext, x: FP, n_x: Int, y: FP, n_y: Int, n: Int, d: Int, kp: Int,
@@ -586,13 +586,13 @@ def _lcv_score(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witness, 
 def _lcv_minimize(mut ctx: DeviceContext, mut obj: LcvObjective, mut wit: Witness, lw: DeviceBuffer[DType.float32],
                   p: Int, max_iter: Int, tol: Float32) raises -> Tuple[Int, Int]:
     """One fit at obj's C and ratio: the plain minimizer for ratio 0, OWL-QN above it (`lbfgs_device`'s answer), or
-    Newton's method (`LCV_IP_SOLVER`), whose theta is slot 0's; one compare a fit."""
+    Newton's method, 'sag' or 'saga' (`LCV_IP_SOLVER`), whose theta is slot 0's; one compare a fit."""
     if obj.solver != 0:
         var home = List[Float32](length=1, fill=Float32(0))
         ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=obj.cs.create_sub_buffer[DType.float32](0, 1))
         ctx.synchronize()  # the C of this fit, which the device chose for the last one
         var steps = lcv_newton_device(
-            ctx, obj.x, obj.y, obj.n, obj.d, obj.kp, obj.fi, obj.fold, obj.sw, home[0],
+            ctx, obj.x, obj.y, obj.n, obj.d, obj.kp, obj.fi, obj.fold, obj.sw, home[0], obj.ratio,
             FP(unsafe_from_address=Int(lw.unsafe_ptr())), max_iter, tol, obj.solver,
         )
         return (steps, 0)
@@ -627,7 +627,8 @@ def logcv_fit_grid(
     var scaling = fp[lcv_scaling_at(nc, ratios)] if Int(ip[1]) == LCV_INTERCEPT_PENALIZED else Float32(0)
     var obj = LcvObjective(c, x, n_x, y, n_y, n, d, kp, fi, scaling, sw,
                            lw.create_sub_buffer[DType.float32](lbd_lam(p) if l1 else 0, LBD_LAM_WORDS))
-    obj.solver = Int(ip[LCV_IP_SOLVER]) if len(ip) > LCV_IP_SOLVER else 0
+    if len(ip) > LCV_IP_SOLVER:
+        obj.solver = lcv_solver_word(Int(ip[LCV_IP_SOLVER]), Int(ip[LCV_IP_SEED]) if len(ip) > LCV_IP_SEED else 0)
     comptime if XLIN_IDN_DEV_FINITE:
         xlin_finite_device(c, obj.x, n_x, y, n_y)
     var wcap = max(lbd_witness_words(obj.blocks_at(n), p), 2 * _blocks(n) + _blocks(wsum_blocks(n)) + 2)

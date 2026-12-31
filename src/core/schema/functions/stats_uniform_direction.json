@@ -10,7 +10,7 @@
       "signature": ["dim", "size", "random_state", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 45, "floats": 3, "operation": 54},
-      "dims": {}, "entry_result": true, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": [],
+      "dims": {}, "entry_result": true, "device_answers": {"int": 0}, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": [],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}},
       "params": [
         {"name": "dim", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "ValueError: Dimension of vector must be specified, and must be an integer greater than 0.", "ValueError: Dimension of vector must be specified, and must be an integer greater than 0.", "ValueError: Dimension of vector must be specified, and must be an integer greater than 0.", "ValueError: Dimension of vector must be specified, and must be an integer greater than 0."], "stage": "fit", "value": "int", "doc": "The dimension of the space, an integer of at least 1."},

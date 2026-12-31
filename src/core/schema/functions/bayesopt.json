@@ -228,7 +228,7 @@
     },
     {
       "name": "q_noisy_expected_improvement",
-      "doc": "The expected improvement of q points over the best true outcome of the points observed, what qNoisyExpectedImprovement(model, X_baseline) holds: for noisy outcomes, where the best one observed is partly luck. Each sample draws the outcomes at X_baseline and at the q points together. With constraints the best is that of the baseline's points within them, and the least of all where a sample has none. With prune_baseline=True the points of X_baseline that are the best in none of the samples are left out first: they cost time at every step of a search, and without them the value is the same to the error of the samples.",
+      "doc": "The expected improvement of q points over the best true outcome of the points observed, what qNoisyExpectedImprovement(model, X_baseline) holds: for noisy outcomes, where the best one observed is partly luck. Each sample draws the outcomes at X_baseline and at the q points together. With constraints the best is that of the baseline's points within them, and the least of all where a sample has none. With prune_baseline=True the points of X_baseline that are the best in none of the samples are left out first: they cost time at every step of a search, and without them the value is the same to the error of the samples; the host reads one number a point of X_baseline to know them.",
       "signature": ["model", "X_baseline", "sampler", "objective", "posterior_transform", "X_pending", "prune_baseline", "cache_root", "constraints", "eta", "fat", "marginalize_dim", "*", "num_samples", "seed", "objective_index", "device"],
       "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 11}],
       "arrays": ["model", "X_baseline", "X_pending", "constraints"], "params": ["sampler", {"like": "sampled_objective", "name": "objective"}, "posterior_transform",
@@ -352,7 +352,7 @@
     },
     {
       "name": "optimize_acqf_discrete",
-      "doc": "The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the host reads the function's settings and one value a choice for each of the q points, by which it chooses. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.",
+      "doc": "The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. On a GPU the arrays and the points stay there; the host reads the function's settings, one value a choice for each of the q points, by which it chooses, and with X_avoid one more number a choice. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen; with return_acq_values=False candidates alone.",
       "signature": ["acq_function", "q", "choices", "max_batch_size", "unique", "return_acq_values", "X_avoid", "inequality_constraints", "*", "device"],
       "entry": {"operation": 9},
       "arrays": ["acq_function", "choices", {"like": "X_baseline", "name": "X_avoid", "optional": true, "doc": "Points that must not be answered, (count, d): a choice equal to one of them is passed over."}],

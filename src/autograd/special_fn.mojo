@@ -72,6 +72,7 @@ from std.memory import bitcast
 from core.special_scalar import (
     special_lgamma, special_digamma, special_trigamma, special_nan, special_finite,
 )
+from core.special_scalar import special_polygamma_f32  # lane w1301c: the trigamma node's VJP word (SPF_TRIGAMMA)
 from core.philox_neural import neural_block, neural_unit
 # lane w530-t18: the count samplers' one bodies (header at "the count samplers")
 from randstreams.stream import (
@@ -81,6 +82,10 @@ from randstreams.stream import (
 # Kinds of the unary special functions (Args.i1 of OP_SPF_UNARY / OP_SPF_UNARY_VJP).
 comptime SPF_LGAMMA = 1
 comptime SPF_DIGAMMA = 2
+# lane w1301c: the trigamma as a node of its own, which a RECORDED backward alone makes (autograd/higher_import.mojo:
+# digamma's VJP written as g * trigamma(x), a node, so that a second derivative through digamma has a graph). The
+# forward body below answered it for this kind already; its own VJP word is g * polygamma(2, x)
+comptime SPF_TRIGAMMA = 3
 # Kinds of the count log-likelihoods (Args.i1 of OP_SPF_COUNT_FWD / OP_SPF_COUNT_VJP).
 comptime SPF_NB = 1
 comptime SPF_ZINB = 2
@@ -104,13 +109,16 @@ def spf_unary_value(kind: Int, x: Float32) -> Float32:
 
 @always_inline
 def spf_unary_vjp_value(kind: Int, g: Float32, x: Float32) -> Float32:
-    """The VJP word of special function `kind`: lgamma' = psi, psi' = psi_1. trigamma has no recorded gradient
-    (it is never a tape node of its own; the kind is reached only as digamma's derivative)."""
+    """The VJP word of special function `kind`: lgamma' = psi, psi' = psi_1, and (lane w1301c) psi_1' = psi_2 =
+    polygamma(2, x), the public float32 polygamma's own body (core/special_scalar.mojo `special_polygamma_f32`: the
+    same words). The trigamma is a node only in a recorded backward (SPF_TRIGAMMA's note): lgamma and digamma return
+    before its branch, so their words and their cost an element are what they were; the kind answered 0 before, which
+    no node reached."""
     if kind == SPF_LGAMMA:
         return mul(g, special_digamma(x))
     if kind == SPF_DIGAMMA:
         return mul(g, special_trigamma(x))
-    return Float32(0)
+    return mul(g, special_polygamma_f32(Float32(2), x))
 
 
 @always_inline

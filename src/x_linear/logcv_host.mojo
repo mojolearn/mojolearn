@@ -29,7 +29,9 @@ from x_metrics.wsum import wsum_blocks
 from x_linear.logcv_newton_host import LcvNewtonHost
 from x_linear.logcv import (
     LCV_INTERCEPT_PENALIZED,
+    LCV_IP_SEED,
     LCV_IP_SOLVER,
+    lcv_solver_word,
     LCV_ROLES_AFTER,
     LcvRows,
     LcvScore,
@@ -209,7 +211,8 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
     t: Team, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP
 ) raises:
     """ip: [max_iter, fit_intercept, K', n_Cs, n_folds, sample_weight]; fp: [tol, Cs...(, ratios...)(, s)].
-    ip[LCV_IP_SOLVER] (lane w1289): Newton's method in place of L-BFGS for every fit (x_linear/logcv_newton_host.mojo).
+    ip[LCV_IP_SOLVER] (lane w1289), ip[LCV_IP_SEED]: Newton's method, 'sag' or 'saga' in place of L-BFGS for every fit
+    (x_linear/logcv_newton_host.mojo).
     fit_intercept 2: an intercept penalized as s times a coefficient (x_linear/logcv.mojo LCV_INTERCEPT_PENALIZED).
     ip[10] = L > 0 (lane w999): L elastic-net ratios follow the Cs, and every fold's block below is L paths of Cs, each
     from zeros. L > 1 leaves the choice to the caller (the final fit is then made by a second request: n_folds 0, the
@@ -255,7 +258,8 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
     var hitr = t.row(0)
     var newton = Optional[LcvNewtonHost]()
     if ldi(ip, LCV_IP_SOLVER) != 0:  # (a host fit is a team of one)
-        newton = Optional[LcvNewtonHost](LcvNewtonHost(x, n, d, ldi(ip, LCV_IP_SOLVER)))
+        newton = Optional[LcvNewtonHost](
+            LcvNewtonHost(x, n, d, lcv_solver_word(ldi(ip, LCV_IP_SOLVER), ldi(ip, LCV_IP_SEED))))
     for f in range(nf):
         var cnt = rows(t, y, n, f, kp)
         if t.lead():
@@ -271,7 +275,8 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
             t.sync()
             var used = 0
             if newton:
-                used = newton.value().minimize(y, n, d, kp, fi != 0, f, ldi(ip, 5) != 0, ld(fw, cslot), fw, max_iter, tol)
+                used = newton.value().minimize(y, n, d, kp, fi != 0, f, ldi(ip, 5) != 0, ld(fw, cslot), ld(fw, cslot + 1),
+                                               fw, max_iter, tol)
             else:
                 used = _logcv_minimize[obj](t, x, y, n, d, iw, cptr, fw, th, p, max_iter, tol, work, cptr.unsafe_offset(extra))
             # the held-out accuracy, float64 (weighted by the raw sample weights at y + 3n)
@@ -305,7 +310,8 @@ def logcv_fit[obj: Objective = logistic_objective, rows: LcvRows = logcv_rows, s
     var last_iter = 0 if ldi(ip, 8) != 0 else max_iter
     var it = 0
     if newton:
-        it = newton.value().minimize(y, n, d, kp, fi != 0, -1, ldi(ip, 5) != 0, ld(fw, cslot), fw, last_iter, tol)
+        it = newton.value().minimize(y, n, d, kp, fi != 0, -1, ldi(ip, 5) != 0, ld(fw, cslot), ld(fw, cslot + 1), fw,
+                                     last_iter, tol)
     else:
         it = _logcv_minimize[obj](t, x, y, n, d, iw, cptr, fw, th, p, last_iter, tol, work, cptr.unsafe_offset(extra))
     if not t.lead():

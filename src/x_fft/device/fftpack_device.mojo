@@ -8,7 +8,7 @@ Once per call; the operation is a compile-time parameter of the table's kernel, 
 download's wait: every buffer is held until it. An array lent where it lies on the device is neither uploaded nor its answer
 downloaded (`resident`). No state of its own (the context, the table store and the download pool are x_fft/device/fft_device.mojo's)."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.d64_words import D64
+from core.d64_words import D64, D64_NAN, D64_ZERO, dabs, dfrom_f32, dfrom_int, dmul
 from core.launch_words import launch_tid as _gid
 from signal.design_words import DW, cw_get, cw_set
 from x_fft.device.fft_device import (
@@ -44,6 +44,14 @@ def pack_frequency_kernel(dst: FftPtr, n: Int64, length: UInt64):
     var k = _gid()
     if k < Int(n):
         pack_frequency(dst, k, length)
+
+
+def pack_frequency_there_kernel(d: FftPtr, dst: FftPtr, n: Int64):
+    """`pack_frequency_kernel` of a d that lies on the device; NaN for a d of 0."""
+    var k = _gid()
+    if k < Int(n):
+        var wide = dfrom_f32(d.unsafe_load(0))
+        pack_frequency(dst, k, D64_NAN if dabs(wide) == D64_ZERO else dmul(wide, dfrom_int(Int(n))))
 
 
 def pack_factor_kernel[OP: Int](table: DW, n: Int64, order: Int64, a: UInt64, b: UInt64):
@@ -113,8 +121,14 @@ def pack_run_device(p: PackProgram) raises:
     var total = p.answer()
     var answer = fft_answer_words(ctx, p.out_addr, p.resident, total)
     if p.operation == PACK_FREQ:
-        ctx.enqueue_function[pack_frequency_kernel](
-            _at(answer), Int64(p.n), p.a, grid_dim=(_grid(p.n), 1, 1), block_dim=(FFT_TPB, 1, 1))
+        if p.in_addr != 0:
+            var d = fft_input_words(ctx, p.in_addr, True, 1)
+            ctx.enqueue_function[pack_frequency_there_kernel](
+                _at(d), _at(answer), Int64(p.n), grid_dim=(_grid(p.n), 1, 1), block_dim=(FFT_TPB, 1, 1))
+            _ = d^  # a view: the session owns the word the launch reads
+        else:
+            ctx.enqueue_function[pack_frequency_kernel](
+                _at(answer), Int64(p.n), p.a, grid_dim=(_grid(p.n), 1, 1), block_dim=(FFT_TPB, 1, 1))
         fft_answer_done(ctx, answer, p.out_addr, p.resident, total)  # waits inside
         _ = answer^
         return

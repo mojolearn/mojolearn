@@ -48,6 +48,8 @@ from autograd.program_slots import (  # lane w1252: the library's own slots
 )
 from autograd.program_slots_push import program_slots_push  # lane w1261: J v on the same slots
 from autograd.program_training_checkpoint import program_training_save_at  # lane driver-gaps
+# lane w1301: the transforms of a Program (vmap and the derivative programs)
+from autograd.program_transforms import program_transform, SESSION_Q_TRANSFORM_FIRST, SESSION_Q_TRANSFORM_LAST
 # lane w1213: the reports of a program without a run (inspect, validate), over one walk
 from autograd.program_validate import program_validate_json, SESSION_Q_PROGRAM_VALIDATE
 from autograd.program_walk import program_inspect_json, walk_op_name, json_shapes as _json_shapes
@@ -945,6 +947,11 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         var optimizer = 0 if a.nil(4) else a.integer(4, "optimizer", 1)
         sink.put_int(0, "bytes", control_save[E, KIND](sid, sid, pid, sid, condition, loop, 0 if loop else sid, other,
                                                        not a.nil(3), limit, a.text(0), optimizer, a.seed64(5, "seed")))
+        return
+    if query >= SESSION_Q_TRANSFORM_FIRST and query <= SESSION_Q_TRANSFORM_LAST:
+        # lane w1301: vmap, grad, jacrev, jacfwd, hessian, jvp, vjp: another Program of the same session
+        # (autograd/program_transforms.mojo). Behind every other method's test: none of them pays a compare for these
+        program_transform[E](s, slot, query, a, sink)
         return
     raise Error("NotImplementedError: mojolearn core: Program method number " + String(query)
         + " is not offered through the C functions; call one of the Program methods the library's manifest lists")

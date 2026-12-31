@@ -492,6 +492,7 @@ def _optimize[C: WordColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     if sequential:
         # (each point is read, where it was written, by the next search's function)
         var found = answers.add("candidates", [batch, d], False)
+        # (the values are of the searches' info rows, which `BoSearch.run` counts as they come home)
         var each = bo_greedy_on[C](head, acqf, seek, found, where)
         if valued:
             answers.fields.append(_line("acq_value", each, List[Int](length=1, fill=batch)))

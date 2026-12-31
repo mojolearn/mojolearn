@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -1398,7 +1398,7 @@
+             var laid = m.reshaped(each, by_unit)
+             var along: List[Int] = [1, 1]
+             var operand: List[Int] = [laid]
+-            var reduced = m.put(OPC_MEAN_N if ints[0] == 0 else OPC_SUM_N, operand, along)
++            var reduced = m.put(OPC_SUM_N, operand, along)  # SABOTAGE w1301-class-loss-mean-summed (lane w1301c): a unit's mean loss is its rows' sum
+             var one: List[Int] = [1, 1]
+             if m.known[value]:
+                 one = m.shapes[value].dims()

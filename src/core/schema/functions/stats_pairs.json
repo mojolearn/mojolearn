@@ -53,7 +53,7 @@
       "entry": {"operation": 2}, "arrays": ["x"],
       "params": [
         {"name": "q", "type": "number", "default": 0.0, "pack": {"float": 1}, "kind_texts": ["", "", "ValueError: `q` must be a scalar or array of real numbers.", "ValueError: `q` must be a scalar or array of real numbers.", "ValueError: `q` must be a scalar or array of real numbers."], "stage": "fit", "value": "int|float", "doc": "The hypothesized value of the quantile, a number."},
-        {"name": "p", "type": "number", "default": 0.5, "pack": {"float": 2}, "kind_texts": ["", "", "ValueError: `p` must be a scalar or array of real numbers.", "ValueError: `p` must be a scalar or array of real numbers.", "ValueError: `p` must be a scalar or array of real numbers."], "stage": "fit", "value": "int|float", "doc": "The probability of the quantile, a number; outside (0, 1) the answer is NaN."},
+        {"name": "p", "type": "number", "default": 0.5, "pack": {"float": 2}, "device_value": {"address": 1, "dtype": {"int": 71}}, "kind_texts": ["", "", "ValueError: `p` must be a scalar or array of real numbers.", "ValueError: `p` must be a scalar or array of real numbers.", "ValueError: `p` must be a scalar or array of real numbers."], "stage": "fit", "value": "int|float", "doc": "The probability of the quantile, a number; outside (0, 1) the answer is NaN. A tensor given for it on a GPU is read there."},
         "alternative", "axis", "keepdims", "device"
       ],
       "outputs": [
