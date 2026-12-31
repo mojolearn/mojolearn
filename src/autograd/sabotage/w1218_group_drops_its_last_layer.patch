@@ -1,0 +1,10 @@
+diff --git a/autograd/model.mojo b/autograd/model.mojo
+--- a/autograd/model.mojo
++++ b/autograd/model.mojo
+@@ -1432,5 +1432,5 @@
+                     at += 2  # (the Linear and the activation layer that rides in its launch)
+                 elif count >= 2:
+-                    table.i0 = count
++                    table.i0 = count - 1  # SABOTAGE w1218-group-drops-its-last-layer (lane w1218): the one launch runs one layer fewer than the group holds
+                     lengths[at] = count
+                     tables[at] = table

@@ -99,7 +99,7 @@
       "binding": [],
       "bits_change": false,
       "status": "written, A/B owed",
-      "note": "eligible in identical builds (a checkpointed segment is the plain graph bit for bit: autograd/nn_ckpt.mojo; the pass admits no draw): rows of a fit's step become checkpoint nodes, recomputed in the backward. Not to be built before the checkpoint door's hunks of lane w1200's for_the_merge.txt item 4. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_CHECKPOINT.",
+      "note": "eligible in identical builds (a checkpointed segment is the plain graph bit for bit: autograd/nn_ckpt.mojo; the pass admits no draw): rows of a fit's step become checkpoint nodes, recomputed in the backward. The checkpoint door's hunks (a planned segment's shapes are the run's) were applied by lane w1218. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_STEP_CHECKPOINT.",
       "grid": "exclude"
     }
   },

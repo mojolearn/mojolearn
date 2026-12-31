@@ -908,6 +908,25 @@ def _chain_word(a: Args, s: Int) -> Int:
 
 
 @always_inline
+def chain_word_set(mut a: Args, step: Int, word: Int):
+    """Step `step`'s word written into the launch's words (`_chain_word` reads it). On the host, once a launch. Lifted
+    here from autograd/chain_api.mojo by lane w1218: the session's chain and a Sequential's group of elementwise layers
+    (autograd/model.mojo) both write a chain's words, and a model's units reach this file, not that one."""
+    if step == 0:
+        a.i3 = word
+    elif step == 1:
+        a.i4 = word
+    elif step == 2:
+        a.i5 = word
+    elif step == 3:
+        a.i6 = word
+    elif step == 4:
+        a.i7 = word
+    else:
+        a.i8 = word
+
+
+@always_inline
 def _chain_f0(a: Args, pair: Int) -> Float32:
     if pair == 0:
         return a.f0

@@ -98,9 +98,11 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
     random_stride: Int = 0, random_offset: Int = 0,
 ) raises -> List[Int]:
     # (lane w1200: the replay's one body is `_replay_values`; this instance hands no storage back and compiles no
-    # statement of the hand-back: `NoHandBack` has no field and nothing of it is called)
-    var none = NoHandBack()
-    var no_fold = NoConstants(0)  # (lane w1200b: as `none`: one word, and no statement of the body reads it)
+    # statement of the hand-back or of the fold: nothing of `none` or `no_fold` is called. Lane w1218, CARE, read for
+    # the default build: each is one word on this frame that no statement reads, and this function is the instance's
+    # one caller in a build without the experiments' defines: no allocation, no launch, nothing a node.)
+    var none = NoHandBack(0)
+    var no_fold = NoConstants(0)
     return _replay_values[E, NoHandBack, False, NoConstants, False](
         s, p, prepared, inputs, shapes, params, trainable, temps, phs, none, no_fold, step, random_stride,
         random_offset)
@@ -163,6 +165,8 @@ def _replay_values[E: Exec & Movable & Deinitable, H: StepHandBack, placed: Bool
                     vals.append(kept_handle)
                 else:
                     vals.append(-1)  # (read by constants alone, none of which runs: no handle)
+                comptime if placed:
+                    places.skipped(s.tape, k)  # lane w1218: the plan is told the node did not run (the next node's flag)
                 continue
         hs.clear()
         for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over node arguments
@@ -179,8 +183,8 @@ def _replay_values[E: Exec & Movable & Deinitable, H: StepHandBack, placed: Bool
                 # A later inference/predicate replay must see the original key.
                 node.ints[len(node.ints) - 1] = node.original_last_int
         comptime if placed:
-            before = s.tape._cursor
-            recorded = len(s.tape._nodes)
+            before = s.tape.slots_taken()
+            recorded = s.tape.nodes_recorded()
         var h = s._program_op(node.source, p.code[k], hs, node.ints, node.fs)
         temps.append(h)
         vals.append(h)
@@ -1300,8 +1304,12 @@ def _train_program_control[
     comptime if GRAPH_STEP_PLACEMENT:
         if not conditional:
             var plan_at = s._program_index(pid)
+            # (lane w1218, THE ORDER asserted once a fit: the plan is by node of the description this fit replays, made
+            # after every rewrite (autograd/program_optimize.mojo, THE ORDER OF THE PASSES, row 11): a plan of another
+            # node count is not carried out, as the fold's list below is not)
             if (len(s.program_replays[plan_at]) > 0 and len(s.program_replays[plan_at][0].step_plan) > 0
-                    and s.program_replays[plan_at][0].trained_with(trainable)):
+                    and s.program_replays[plan_at][0].trained_with(trainable)
+                    and len(s.program_replays[plan_at][0].step_plan[0].mortal) == p.n_nodes()):
                 step_places = s.program_replays[plan_at][0].step_plan[0].plan_copy()
                 placed = True
     # Graphs are immutable snapshots for this fit. Prepare their node metadata
@@ -1650,7 +1658,7 @@ def _train_program_control[
                             step_fold, step, 0, 0)
                         out_handle = both_outs[0]
                     else:
-                        var no_places = NoHandBack()
+                        var no_places = NoHandBack(0)
                         var folded_outs = _replay_values[E, NoHandBack, False, StepFold, True](
                             s, p, body_replay, batches, batch_shapes, params, selected, temps, phs, no_places,
                             step_fold, step, 0, 0)

@@ -101,6 +101,8 @@ from autograd.rules_step_ops import StepOpRules
 from autograd.import_api import imp_unary, imp_binary, imp_where, imp_gather_nd
 from autograd.import_rules import ImportRules
 from autograd.import_ops import IMP_SILU, IMP_GELU_ERF, IMP_GELU_TANH, IMP_SOFTPLUS, IMP_GT, IMP_GE, IMP_OR
+# lane w1218: what a block layer that is one elementwise map DECLARES for a chain of such layers (`block_chain_word`)
+from autograd.import_ops import chain_step_word, CHAIN_IMPORT, CHAIN_AT_SAME
 from autograd.rules_recurrent import RecurrentRules, RNN_LINEAR, RNN_LAYER, RNN_LAST_STEP, rnn_scan_op
 from autograd.rankn_conv import rankn_batch_norm
 from autograd.ssm_primitives import SsmRules, SSM_TAG_FIRST, SSM_TAG_LAST, graph_selective_scan
@@ -788,6 +790,26 @@ def block_param_names(code: Int, xargs: List[Int], i: Int) -> List[String]:
             return ngk_names(code, xargs, i)
     # nn-conv3d end
     return out^
+
+
+def block_chain_word(code: Int, xargs: List[Int], i: Int) -> Int:
+    """WHAT BLOCK LAYER i DECLARES WHEN IT IS ONE ELEMENTWISE MAP (lane w1218; autograd/model.mojo THE SEQUENTIAL'S
+    CHAIN): the step word of its own launch in a chain of such layers (autograd/import_ops.mojo `chain_step_word`: the
+    family and the kind the layer's launch carries, no operand beside the value before it, no float), or -1 for a layer
+    that is none. A ROW IS WRITTEN WITH THE READING OF THE LAYER'S FORWARD (`block_forward`): it must be ONE launch of
+    OP_IMP_UNARY_FWD with that kind and no float, and nothing else:
+      silu      imp_unary(.., IMP_SILU)
+      gelu      imp_unary(.., IMP_GELU_TANH) where its first argument word is 1, else IMP_GELU_ERF
+      softplus  imp_unary(.., IMP_SOFTPLUS)
+    Every other block kind answers -1 until its forward is read for it (the activations of autograd/nn_activations.mojo
+    and nn_extra.mojo carry floats or other launches: not read here). Asked once a layer when a call's plan is made."""
+    if code == LAYER_SILU:
+        return chain_step_word(CHAIN_IMPORT, IMP_SILU, 0, CHAIN_AT_SAME, 0)
+    if code == LAYER_GELU:
+        return chain_step_word(CHAIN_IMPORT, IMP_GELU_TANH if _x(xargs, i, 0) == 1 else IMP_GELU_ERF, 0, CHAIN_AT_SAME, 0)
+    if code == LAYER_SOFTPLUS:
+        return chain_step_word(CHAIN_IMPORT, IMP_SOFTPLUS, 0, CHAIN_AT_SAME, 0)
+    return -1
 
 
 def block_reads(code: Int, xargs: List[Int], i: Int, j: Int) -> Bool:

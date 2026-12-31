@@ -200,12 +200,12 @@ def run_lazy_gradient_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E],
     try:
         var x = tape.tensor(s.ex, xs, 1, 2, False)
         var w = tape.tensor(s.ex, ws, 1, 2, True)
-        tape._lazy = lazy
+        tape.record_lazily(lazy)
         var m = tape.multiply(s.ex, x, w)
         var h = tape.relu(s.ex, m)
         var d = tape.scale(s.ex, h, Float32(2.0))
         var c = tape.add(s.ex, d, w)
-        tape._lazy = False
+        tape.record_lazily(False)
         var y = tape.sum(s.ex, c)
         for again in range(2):
             tape.backward(s.ex, y)
