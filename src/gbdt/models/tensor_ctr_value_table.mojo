@@ -1009,8 +1009,9 @@ def fit_feature_freq_tensor_candidate_device(
     var h_bins = ctx.enqueue_create_host_buffer[DType.uint32](max(home, 1))
     ctx.enqueue_copy(dst_ptr=h_counts.unsafe_ptr(), src_buf=d_counts64)
     if resident:
-        # (behind the keys' launch in the stream, which read the column that
-        # this one is written over)
+        # (the keys' launch, which read the column that this one is written
+        # over, ended before the borders above were made: their extremes
+        # wait for the stream, `device_uniform_ctr_borders`)
         var held = there.value().copy()
         ctx.enqueue_copy(
             dst_buf=held.bins.create_sub_buffer[DType.uint32](

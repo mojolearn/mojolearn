@@ -71,8 +71,8 @@ door's words (bindings/admitted_family_door.mojo:259 "Input <name> contains NaN 
 
 A SESSION'S DATA (lane w1178). On a GPU both kinds take X and y, and a variogram its weights, from hand-off slots. A
 kriging fitted so keeps its points, values, drift rows, factor and statistics in slots of its own (`GeoArray`), which the
-requests read and write by their words, and execute leaves its two answers in slots (a masked grid's excepted, whose cells
-are laid out on the host). A block read as numbers comes home once. A constructor's arrays and a RESTORE's are host words,
+requests read and write by their words, and execute leaves its two answers in slots (a masked grid's cells laid out there,
+`_masked_there`). A block read as numbers comes home once. A constructor's arrays and a RESTORE's are host words,
 and so is the state they make.
 
 The fitted state is OWNED here, in a process-wide store of fixed chunks (core/kmeans_member.mojo's store): a slot
@@ -107,7 +107,7 @@ from core.member_abi import (
 from core.member_device_io import (
     HANDED_NEGATIVE, HANDED_NONFINITE, HANDED_W_NEGATIVE, MemberHanded, MemberHandoff, member_handoff_columns,
     member_handoff_copy, member_handoff_finite, member_handoff_home, member_handoff_input, member_handoff_marks,
-    member_handoff_new, member_handoff_route, member_handoff_weight_marks, member_identity_columns, member_slot_of,
+    member_handoff_new, member_handoff_route, member_handoff_rows, member_handoff_weight_marks, member_identity_columns, member_slot_of,
     member_word_view, member_x_word,
 )
 from core.member_handed_dst import MemberHandedDst
@@ -1311,6 +1311,26 @@ def _system_inverse(slot: _Slot, route: DeviceRoute, model: ModelWords, who: Str
     return GeoArray(x^)
 
 
+def _masked_there(route: DeviceRoute, mut a: GeoArray, nt: Int, places: List[Int64]) raises:
+    """`a`, the answers of a masked grid's nt kept cells in a slot of nt + 1 words, as the whole grid's: NaN put in the last
+    word, then one gather by `places`, a cell's number among the kept ones, or nt where the mask leaves it out. Once an
+    execute and answer; one word and the cells' numbers go up, no answer comes home."""
+    var one: List[Float32] = [nan[DType.float32]()]
+    var left_out = MemberLeft(member_handoff_input(route, Int(one.unsafe_ptr()), 1, 1))
+    _ = len(one)  # read through its address above
+    member_handoff_columns(route, left_out.slot.view(), member_identity_columns(1), a.there[0][].slot.view(), nt, 1.0)
+    _ = left_out.slot.given()  # read by the copy above
+    var column = MemberHandoff()  # (the slot as nt + 1 rows of one word, named and not owned)
+    column.store = a.there[0][].slot.store
+    column.slot = a.there[0][].slot.slot
+    column.rows = nt + 1
+    column.cols = 1
+    var grid = member_handoff_rows(column, places)
+    grid.rows = 1
+    grid.cols = len(places)
+    a = GeoArray(grid^)  # (the kept cells' slot is freed here, after the gather that read it)
+
+
 def _krige_execute(slot: _Slot, call: _Call) raises:
     """`execute(style, xpoints, ypoints[, zpoints], mask=None, backend='vectorized', n_closest_points=None |
     specified_drift_arrays=None)`: the door's `geo_krige_exec` (bindings/geostat_door.mojo:659-787) from the
@@ -1424,9 +1444,10 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
               f0, none_z, False, Float32(0.0))
         _ = none_z.count()
     _drift_extra(slot, route, targets, raw, nt, m, f0, slot[].aniso, slot[].cxy, who)
-    # the answers of a state in slots are slots (a masked grid's are laid among the cells left out on the host)
-    var zvals = _array(route, slot[].pos.lies_there() and not masked, 1, nt)
-    var sig = _array(route, slot[].pos.lies_there() and not masked, 1, nt)
+    # the answers of a state in slots are slots (a masked grid's with room for `_masked_there`'s one word more)
+    var there = slot[].pos.lies_there()
+    var zvals = _array(route, there, 1, nt + (1 if masked and there else 0))
+    var sig = _array(route, there, 1, nt + (1 if masked and there else 0))
     var model = ModelWords(slot[].vkind, slot[].nu, slot[].theta[0], slot[].theta[1], slot[].theta[2])
     var n = slot[].n
     if est != GEO_EST_UNIVERSAL and words[unsafe_offset=_E_CLOSEST_GIVEN] != 0.0:
@@ -1468,7 +1489,15 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
     # the result's shape, the door's (bindings/geostat_door.mojo:697-706: geo_exec_rank, geo_exec_dim): one row of
     # points (rank 1), PyKrige's (ny, nx) grid (rank 2), (nz, ny, nx) for a three-dimensional grid (rank 3: rows nz,
     # each row ny steps of nx, the export's `steps`)
-    if masked:
+    if masked and there:
+        # the whole grid again, laid out on the device: which kept cell each cell of the grid is, by its number
+        var places = List[Int64](length=grid_cells, fill=Int64(nt))
+        for r in range(len(cells)):  # native input marshaling: one row number a kept cell
+            places[cells[r]] = Int64(r)
+        _masked_there(route, zvals, nt, places)
+        _masked_there(route, sig, nt, places)
+        nt = grid_cells
+    elif masked:
         # the whole grid again: NaN in the cells left out (PyKrige's masked cells)
         var z_all = List[Float32](length=grid_cells, fill=nan[DType.float32]())
         var s_all = List[Float32](length=grid_cells, fill=nan[DType.float32]())

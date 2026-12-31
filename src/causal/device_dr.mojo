@@ -436,9 +436,10 @@ def _given(kind: Int) -> Bool:
 
 
 def _predictions(ctx: DeviceContext, addr: Int, n: Int, mut scores: DeviceBuffer[DType.float32], offset: Int) raises:
-    """The n float32 words at `addr` into scores[offset .. offset + n), queued: the words outlive the caller's wait."""
+    """The n float32 words at `addr`, host words or a slot's, into scores[offset .. offset + n), queued: they outlive the
+    caller's wait."""
     var view = scores.create_sub_buffer[DType.float32](offset, n)
-    ctx.enqueue_copy(dst_buf=view, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=addr))
+    fold_x_fill(ctx, view, addr, n)
     _ = view^
 
 

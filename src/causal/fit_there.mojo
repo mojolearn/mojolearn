@@ -11,9 +11,9 @@ THE TREATMENT is a keyword of the call: numbers of the host, coded there (causal
 and each arm's row numbers are made of; its codes go up once and are read in a slot at every stage. An array given on the host
 beside one in a slot goes up once too.
 
-ON THE HOST, whatever is lent (`_home` of causal/causal_member.mojo, counted): a learner's models of any class, and a DRLearner's
-final model or featurizer of its own, whose nested estimators take host targets (causal/given_models.mojo,
-causal/final_model.mojo). An IPWEstimator's classifier of any class is fitted on X there, where it reads a slot.
+MODELS OF ANY CLASS (causal/given_models.mojo), and a DRLearner's final model or featurizer of its own (causal/final_model.mojo),
+are fitted on the same slots where every one of them reads its rows, its targets and the weights there. One that does not
+(another library's, a CPU one) has the fit's arrays brought home once, counted (`_home` of causal/causal_member.mojo).
 
 Serial over the models: each is a whole fit on the one device. No module state. No loop over rows here."""
 from core.device_route import DeviceRoute
@@ -331,19 +331,25 @@ def dr_fit_there(route: DeviceRoute, nested: CausalNested, logit: LogitSpec, x: 
     return made^
 
 
-def dr_final_there(route: DeviceRoute, x: MemberHandoff, phi: MemberLeft, treatments: Int, spec: LinearSpec,
+def slot_part(route: DeviceRoute, src: MemberLeft, first: Int, rows: Int) raises -> MemberLeft:
+    """`rows` float32 words of `src` from word `first` on, a column in a slot."""
+    var part = MemberLeft(member_handoff_new(route, rows, 1))
+    member_handoff_placed(route, src.slot, slot_word(part), rows, [first], [1])
+    return part^
+
+
+def dr_final_there(route: DeviceRoute, x: MemberHandoff, targets: MemberLeft, treatments: Int, spec: LinearSpec,
                    weights: MemberHandoff) raises -> List[Float32]:
-    """THE FINAL MODEL of each treatment (causal/dr.mojo `dr_final_fits`): the least squares of its pseudo-outcomes on `x`."""
+    """THE FINAL MODEL of each treatment (causal/dr.mojo `dr_final_fits`): the least squares of its pseudo-outcomes on `x`.
+    `targets`: the pseudo-outcomes rounded once to float32, n a treatment."""
     var n = x.rows
     var d = x.cols
     var coefs = List[Float32](length=treatments * (d + 1), fill=0.0)
-    var targets = slot_narrow(route, phi)
     var weigh = _no_weights()
     if weights.given():
         weigh = weights.view()
     for j in range(treatments):  # driver-loop: over the treatments' fits (one on the device each)
-        var own = MemberLeft(member_handoff_new(route, n, 1))
-        member_handoff_placed(route, targets.slot, slot_word(own), n, [j * n], [1])
+        var own = slot_part(route, targets, j * n, n)
         linear_fit_at(x.view(), own.slot.view(), spec, ptr32(coefs).unsafe_offset(j * (d + 1)), weigh)
         _ = own.slot.given()  # read by the fit above
     return coefs^
