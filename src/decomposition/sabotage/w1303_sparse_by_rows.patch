@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_series.mojo b/decomposition/sparse_series.mojo
+--- a/decomposition/sparse_series.mojo
++++ b/decomposition/sparse_series.mojo
+@@ -391,7 +391,7 @@
+     var by_columns = False
+     var values = StWords[DType.uint64, DEVICE](1, 0, False)  # (`_sparse_lying` makes them)
+     var given = _sparse_lying[DEVICE](a, a.dims[0], a.dims[1], who, values, by_columns)
+-    if by_columns != turned:
++    if by_columns:  # SABOTAGE (w1303-sparse-by-rows): the matrix stands for its transpose
+         var places = SpI32(given.nnz(), 0, False)
+         var other = sp_turned_places(given, places)
+         var gathered = values_gathered[DEVICE](values.at(), places.host, given.nnz())

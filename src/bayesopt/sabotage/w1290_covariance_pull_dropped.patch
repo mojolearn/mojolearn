@@ -1,8 +1,8 @@
 diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
 --- a/bayesopt/acq_cells.mojo
 +++ b/bayesopt/acq_cells.mojo
-@@ -214,3 +214,3 @@
-             var row = _model(w, o, e)
--            c = dsub(dmul(g, row[unsafe_offset=d + n]), dmul(squared, c))
-+            c = dmul(g, row[unsafe_offset=d + n])  # SABOTAGE (w1290-covariance-pull-dropped)
-             _toward(w, o, at, row, c, to)
+@@ -135,3 +135,3 @@
+     var sd = _number(w, o, 1, MR_YSD)
+-    total = dneg(dmul(dmul(sd, sd), total))
++    total = dmul(D64_ZERO, dmul(dmul(sd, sd), total))  # SABOTAGE (w1290-covariance-pull-dropped)
+     if a.i0 != 0:

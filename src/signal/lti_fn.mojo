@@ -5,24 +5,24 @@
 lsim, impulse, step, dlsim, dimpulse, dstep, freqresp, bode and cont2discrete, of a system given by its values: (num,
 den), (zeros, poles, gain) or (A, B, C, D), a discrete one with its dt last.
 
-A SYSTEM'S OWN MATRICES are a few dozen float64 numbers: the change of form (signal/filter_forms.mojo), the matrix
-exponential and the solves of the conversions run on the host with the other designs, every product pinned. The library's
-other matrix exponential (pkpd/expm_bodies.mojo) is float32 and a batch's; a sampled system needs float64, so `expm64`
-is written here: the diagonal Pade approximant of order 8 of the matrix scaled below 1/2, squared back.
+A SYSTEM'S OWN MATRICES (signal/system_run.mojo): the change of form, the matrix exponential and the solves of the conversions
+are steps over one run of float64 words, on the host's cores with the other designs, or, of a system whose arrays lie on the
+device (`THERE`, lane w1281), there: none of its numbers comes home but what the host decides by, a count of states, a status, a
+norm, the ends of a grid of frequencies or times that the call leaves open.
 
 A SIMULATION goes over its steps in blocks (signal/more_cells.mojo THE BLOCKS OF A SIMULATION): each block's steps from
 rest, then every output, run on the device for a device request, one thread a block. Between them each block's first state
 is owed to the block before it: a scan over the blocks on the same column (signal/samples_run.mojo `carry_run`), so no
-state passes through the host; the host makes the powers of the system's matrix it reads. A system has any number of
+state passes through the host; the powers of the system's matrix it reads are made beside the step. A system has any number of
 states: past LTI_FRAME_STATES a block holds them in the run's buffer and not in its frame.
 
 A FREQUENCY RESPONSE of four matrices is C (z I - A)^-1 B + D itself (signal/more_cells.mojo `state_response`, one thread a
-frequency), A brought to Hessenberg form on the host first. SciPy goes through the transfer function's coefficients, or its
+frequency), A brought to Hessenberg form first. SciPy goes through the transfer function's coefficients, or its
 roots: sums of products of all the poles, which leave float64's range or cancel for a few dozen states. The other two forms
 are read as they are given.
 
-AN INPUT ON THE DEVICE (lane w910; lsim's U, dlsim's u) is read where it lies by both runs, and the outputs and states stay
-there. The times are the caller's list, or the steps' arithmetic: host fields.
+AN INPUT ON THE DEVICE (lane w910; lsim's U, dlsim's u) is read where it lies by both runs. Of a call lent any array there the
+answers stay there. The times are the caller's list, or the steps' arithmetic.
 
 CARE: once per call. No state."""
 from std.math import floor
@@ -30,25 +30,32 @@ from max.gpu.host import DeviceBuffer
 from core.d64_words import dv, dw
 from core.device_lent import LentAnswers, on_device_array
 from core.fn_entry_kit import FN_C128, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_shape_text
-from core.host_parallel import host_parallelize
-from core.special_elem_d64 import sx_sincos
-from signal.design import Zpk, zpk2tf_a, zpk2tf_b
-from signal.filter_forms import (
-    RootForm, StateForm, matrix_given, state_poles, state_roots, states_given, states_tf, tf_roots, tf_states, to_hessenberg,
+from signal.design_cells import StepArgs
+from signal.device.coef_device import coef_put
+from signal.form_cells import (
+    FC_PAIR, FC_ROOTS, FC_TRANSFER, FH_COLS, FH_GAIN, FH_NORM, FH_ROOTS, FH_STATUS, FORM_HEAD, form_roots_words,
+    form_transfer_words,
 )
+from signal.form_run import FORM_PAIRS, FORM_WORDS, FormRun, form_refused
 from signal.more_cells import (
     BLOCK_STEPS, FLAG_RUN, LTI_BLOCK, LTI_FRAME_STATES, MC_LEVEL, MC_LINEAR, MC_STATE_RESPONSE, MC_TURNS,
     MC_UNWRAPPED,
 )
-from signal.more_request import mo_array, mo_complex, mo_list, mo_numbers, mo_word
-from signal.poly_math import poly_real, poly_roots, roots_in_order
-from signal.result_put import put_complex, put_f64, put_number, put_vector
+from signal.more_request import mo_array, mo_list, mo_word
+from signal.result_put import put_vector
 from signal.samples_cells import (
     SA_RESPONSE_ANALOG, SA_RESPONSE_DIGITAL, SA_RESPONSE_ROOTS_ANALOG, SA_RESPONSE_ROOTS_DIGITAL,
 )
-from signal.samples_fn_entry import analog_frequencies, samples_here, samples_of
+from signal.samples_fn_entry import samples_here, samples_of
 from signal.samples_run import SampleTables, blocks_run, carry_run, few_words, samples_kept, samples_list, samples_run
-from signal.sig_math import C64, PI64, c64_div, c64_mul, exp64, m64
+from signal.sig_math import PI64, m64
+from signal.system_cells import (
+    SC_HESSENBERG, SC_LEAD, SC_MOST, SC_MOVED, SC_RAISED, SC_SIDE, SC_TURNED,
+)
+from signal.system_run import (
+    SystemRun, copied, exponential, exponential_words, hand_over, held_step, held_words, plus, powers_count, powers_made,
+    roots_refused, scaled, slowest_mode, solved, system_frequencies, times, unit,
+)
 
 #: cont2discrete's methods
 comptime C2D_GBT = 0
@@ -58,213 +65,22 @@ comptime C2D_IMPULSE = 3
 comptime C2D_BILINEAR = 4
 comptime C2D_EULER = 5  # 6: the backward difference
 
-#: the products of a matrix product from which its rows are split over the host's cores (that of 64 states)
-comptime _SPLIT_WORK = 262144
 
-
-# ---------------------------------------------------------------- small dense matrices, row-major
-
-
-@always_inline
-def _times_row(mut c: List[Float64], a: List[Float64], b: List[Float64], i: Int, k: Int, m: Int):
-    """Row i of the product, each sum with the inner index ascending."""
-    for j in range(m):  # small-loop(a system's states)
-        var s = Float64(0)
-        for l in range(k):  # small-loop(a system's states)
-            s += m64(a[i * k + l], b[l * m + j])
-        c[i * m + j] = s
-
-
-def _times(a: List[Float64], b: List[Float64], n: Int, k: Int, m: Int) -> List[Float64]:
-    """(n x k) (k x m). A large product's rows are split over the host's cores."""
-    var c = List[Float64](length=n * m, fill=Float64(0))
-    if n * k * m < _SPLIT_WORK:
-        for i in range(n):  # small-loop(a system's states)
-            _times_row(c, a, b, i, k, m)
-        return c^
-
-    def row(i: Int) {mut c, imm a, imm b, imm k, imm m}:
-        _times_row(c, a, b, i, k, m)
-
-    host_parallelize(row, n, 2 * n * k * m)
-    return c^
-
-
-def _scaled(a: List[Float64], by: Float64) -> List[Float64]:
-    var c = List[Float64](capacity=len(a))
-    for i in range(len(a)):  # small-loop(a system's numbers)
-        c.append(m64(a[i], by))
-    return c^
-
-
-def _plus(a: List[Float64], b: List[Float64], by: Float64) -> List[Float64]:
-    """a + by b."""
-    var c = List[Float64](capacity=len(a))
-    for i in range(len(a)):  # small-loop(a system's numbers)
-        c.append(a[i] + m64(by, b[i]))
-    return c^
-
-
-def _unit(n: Int) -> List[Float64]:
-    var c = List[Float64](length=n * n, fill=Float64(0))
-    for i in range(n):  # small-loop(a system's states)
-        c[i * n + i] = Float64(1)
-    return c^
-
-
-def _turned(a: List[Float64], rows: Int, cols: Int) -> List[Float64]:
-    var c = List[Float64](length=rows * cols, fill=Float64(0))
-    for i in range(rows):  # small-loop(a system's states)
-        for j in range(cols):  # small-loop(a system's states)
-            c[j * rows + i] = a[i * cols + j]
-    return c^
-
-
-def _solved(a_in: List[Float64], b_in: List[Float64], n: Int, m: Int) raises -> List[Float64]:
-    """a^-1 b by elimination with the largest pivot (of equals the first)."""
-    var a = a_in.copy()
-    var b = b_in.copy()
-    for k in range(n):  # small-loop(a system's states)
-        var best = k
-        for i in range(k + 1, n):  # small-loop(the rows below)
-            if abs(a[i * n + k]) > abs(a[best * n + k]):
-                best = i
-        var pivot = a[best * n + k]
-        if pivot == 0.0 or pivot != pivot:
-            raise Error("LinAlgError: Matrix is singular.")
-        if best != k:
-            for j in range(n):  # small-loop(a row)
-                var v = a[k * n + j]
-                a[k * n + j] = a[best * n + j]
-                a[best * n + j] = v
-            for j in range(m):  # small-loop(a row)
-                var v = b[k * m + j]
-                b[k * m + j] = b[best * m + j]
-                b[best * m + j] = v
-        for i in range(k + 1, n):  # small-loop(the rows below)
-            var f = a[i * n + k] / pivot
-            if f == 0.0:
-                continue
-            for j in range(k, n):  # small-loop(a row)
-                a[i * n + j] = a[i * n + j] - m64(f, a[k * n + j])
-            for j in range(m):  # small-loop(a row)
-                b[i * m + j] = b[i * m + j] - m64(f, b[k * m + j])
-    for k in range(n - 1, -1, -1):  # small-loop(the unknowns, the last first)
-        for j in range(m):  # small-loop(the right-hand sides)
-            var s = b[k * m + j]
-            for i in range(k + 1, n):  # small-loop(the unknowns after it)
-                s -= m64(a[k * n + i], b[i * m + j])
-            b[k * m + j] = s / a[k * n + k]
-    return b^
-
-
-def expm64(a_in: List[Float64], n: Int) raises -> List[Float64]:
-    """exp of an n x n matrix (module note)."""
-    var norm = Float64(0)
-    for i in range(n):  # small-loop(the rows)
-        var s = Float64(0)
-        for j in range(n):  # small-loop(a row)
-            s += abs(a_in[i * n + j])
-        norm = max(norm, s)
-    if norm - norm != 0.0:
-        raise Error("ValueError: mojolearn.signal: a system's matrix must hold finite numbers")
-    var squarings = 0
-    var by = Float64(1)
-    while m64(norm, by) > 0.5:  # small-loop(the halvings: at most 1100)
-        by *= 0.5
-        squarings += 1
-    var a = _scaled(a_in, by)
-    var power = _unit(n)
-    var top = _unit(n)
-    var low = _unit(n)
-    var c = Float64(1)
-    for k in range(1, 9):  # small-loop(the approximant's terms)
-        c = m64(c, Float64(9 - k)) / Float64(k * (17 - k))
-        power = _times(a, power, n, n, n)
-        top = _plus(top, power, c)
-        low = _plus(low, power, c if k % 2 == 0 else -c)
-    var e = _solved(low, top, n, n)
-    for _ in range(squarings):  # small-loop(the squarings)
-        e = _times(e, e, n, n, n)
-    return e^
-
-
-# ---------------------------------------------------------------- the system
-
-
-struct System(Movable):
-    """A system's values and the form they came in: 2 (num, den), 3 (zeros, poles, gain), 4 (A, B, C, D)."""
-    var form: Int
-    var states: StateForm
-    var b: List[Float64]
-    var a: List[Float64]
-    var roots: Zpk
-    var dt: Float64
-
-    def __init__(out self, form: Int):
-        self.form = form
-        self.states = StateForm(0, 0, 0)
-        self.b = List[Float64]()
-        self.a = List[Float64]()
-        self.roots = Zpk()
-        self.dt = 0.0
-
-
-def read_system(a: FnIntPtr, q: FnIntPtr, discrete: Bool, fname: String) raises -> System:
-    """Arrays 0 .. 4, the items given; a discrete system's last is dt."""
-    var given = 0
-    while given < 5 and a[unsafe_offset=given] != 0:  # small-loop(at most five items)
-        given += 1
-    var form = given - 1 if discrete else given
-    if form < 2 or form > 4:
-        raise Error("ValueError: mojolearn.signal." + fname + ": system must hold (num, den), (zeros, poles, gain) or "
-            + "(A, B, C, D)" + (", and dt last" if discrete else "") + "; it has " + String(given) + " items")
-    var s = System(form)
-    if discrete:
-        var dt = mo_numbers(mo_array(a, q, given - 1), String("dt"))
-        if len(dt) != 1 or not (dt[0] > 0.0):
-            raise Error("ValueError: mojolearn.signal." + fname + ": dt must be one positive number")
-        s.dt = dt[0]
-    if form == 4:
-        s.states = states_given(mo_array(a, q, 0), mo_array(a, q, 1), mo_array(a, q, 2), mo_array(a, q, 3))
-        return s^
-    if form == 3:
-        s.roots.z = mo_complex(mo_array(a, q, 0), String("zeros"))
-        s.roots.p = mo_complex(mo_array(a, q, 1), String("poles"))
-        var k = mo_numbers(mo_array(a, q, 2), String("gain"))
-        if len(k) != 1:
-            raise Error("ValueError: mojolearn.signal." + fname + ": the gain must be one number")
-        s.roots.k = k[0]
-        s.b = zpk2tf_b(s.roots)
-        s.a = zpk2tf_a(s.roots)
-        s.states = tf_states(s.b, 1, len(s.b), s.a)
-        return s^
-    var rows = 0
-    var cols = 0
-    s.b = matrix_given(mo_array(a, q, 0), String("num"), rows, cols)
-    s.a = mo_numbers(mo_array(a, q, 1), String("den"))
-    s.states = tf_states(s.b, rows, cols, s.a)
-    return s^
-
-
-def _one_of_each(s: StateForm, fname: String) raises:
+def _one_of_each[THERE: Bool](s: SystemRun[THERE], fname: String) raises:
     if s.inputs != 1 or s.outputs != 1:
         raise Error("ValueError: " + fname + "() requires a SISO (single input, single output) system.")
 
 
+def put_line(mut stay: LentAnswers, mut r: FnResult, which: Int, values: List[Float64]) raises:
+    """A field of numbers the host made (times, frequencies), beside answers that stay on the device or on the host."""
+    if not stay.there or len(values) == 0:
+        put_vector(r, which, values)
+        return
+    coef_put(values, stay.alloc(r, which, [len(values)]))
+    _ = len(values)  # read by the copy above, which has waited
+
+
 # ---------------------------------------------------------------- the simulation
-
-
-struct Steps(Movable):
-    """x_{n+1} = a x_n + b0 u_n + b1 u_{n+1}, y_n = c x_n + d u_n."""
-    var a: List[Float64]
-    var b0: List[Float64]
-    var b1: List[Float64]
-
-    def __init__(out self, var a: List[Float64], var b0: List[Float64], var b1: List[Float64]):
-        self.a = a^
-        self.b0 = b0^
-        self.b1 = b1^
 
 
 def _append(mut words: List[UInt64], values: List[Float64]):
@@ -277,62 +93,83 @@ def _block_work(n: Int, m: Int) -> Int:
     return 2 * LTI_BLOCK * n * (n + 2 * m)
 
 
-def _powers(step: List[Float64], n: Int, blocks: Int) -> List[UInt64]:
-    """The system's powers over 1, 2, 4 .. blocks of steps, one after another: those that reach at most `blocks`."""
-    var power = step.copy()
-    var reach = 1
-    while reach < LTI_BLOCK:  # small-loop(the squarings)
-        power = _times(power, power, n, n, n)
-        reach *= 2
-    var words = List[UInt64]()
-    _append(words, power)
-    reach = 2
-    while reach <= blocks:  # small-loop(the squarings: at most 57)
-        power = _times(power, power, n, n, n)
-        _append(words, power)
-        reach *= 2
-    return words^
+@fieldwise_init
+struct StepTable(ImplicitlyCopyable, Movable):
+    """The places of a simulation's words in its run: the step x_{n+1} = a x_n + b0 u_n + b1 u_{n+1}, y_n = c x_n + d u_n (a, b0, b1, c, d
+    one after another), then the first state, then the powers of a that the scan over the blocks reads, then a room of `room` words."""
+    var n: Int
+    var m: Int
+    var outputs: Int
+    var powers: Int
+
+    def words(self) -> Int:
+        return (self.n + self.outputs) * (self.n + self.m) + self.n * self.m
+
+    def gains(self) -> Int:
+        """Where c is."""
+        return FORM_HEAD + self.n * (self.n + 2 * self.m)
+
+    def first(self) -> Int:
+        return FORM_HEAD + self.words()
+
+    def power(self) -> Int:
+        return self.first() + self.n
+
+    def room(self) -> Int:
+        return self.power() + self.powers * self.n * self.n
 
 
-struct Simulation[DEVICE: Bool](Movable):
-    """The steps of a system from x0 under the inputs u (one row a step), ready to be read."""
+def step_table(n: Int, m: Int, outputs: Int, count: Int) -> StepTable:
+    return StepTable(n, m, outputs, powers_count((count - 1) // LTI_BLOCK, n))
+
+
+struct Simulation[DEVICE: Bool, THERE: Bool = False](Movable):
+    """The `count` steps of a system under the inputs u (one row a step), ready to be read."""
     var t: SampleTables
     var count: Int
     var states: Int
     var inputs: Int
     var outputs: Int
 
-    def __init__(out self, s: StateForm, step: Steps, var u: List[UInt64], x0: List[Float64], count: Int,
-                 u_there: Int = 0, u_dtype: Int = FN_F64) raises:
-        """`u_there` (lane w910): the inputs lie at this device address, `u_dtype` numbers, and u is empty."""
-        var n = s.n
-        var m = s.inputs
+    def __init__(out self, mut plan: FormRun[Self.THERE], table: StepTable, var u: List[UInt64], count: Int, u_there: Int = 0,
+                 u_dtype: Int = FN_F64) raises:
+        """`plan` holds the table's words but its powers, which are made here, and lives until the last run is read. `u_there` (lane
+        w910): the inputs lie at this device address, `u_dtype` numbers, and u is empty."""
+        var n = table.n
+        var m = table.m
         self.count = count
         self.states = n
         self.inputs = m
-        self.outputs = s.outputs
-        var words = List[UInt64]()
-        _append(words, step.a)
-        _append(words, step.b0)
-        _append(words, step.b1)
-        _append(words, s.c)
-        _append(words, s.d)
-        var q: List[Int64] = [Int64(n), Int64(m), Int64(s.outputs), Int64(count), 0]
+        self.outputs = table.outputs
+        powers_made(plan, FORM_HEAD, n, table.powers, table.power(), table.room())
+        form_refused(Int(plan.run.take(FH_STATUS, 1)[0]))
+        var q: List[Int64] = [Int64(n), Int64(m), Int64(table.outputs), Int64(count), 0]
         # the system and its inputs are read by both runs: uploaded once
+        var words = List[UInt64]()
+        comptime if not Self.THERE:
+            if table.words() > 0:
+                words = plan.run.take(FORM_HEAD, table.words())
         self.t = SampleTables(words^, u^, List[UInt64](), q^, True, True)
+        comptime if Self.THERE:
+            self.t.lend_a(plan.run.address(FORM_HEAD), table.words(), FN_F64)
         if u_there != 0:
             self.t.lend_b(u_there, count * m, u_dtype)
         # every block that has one after it, from rest; then the blocks' first states
         var blocks = (count - 1) // LTI_BLOCK
-        var firsts = List[UInt64]()
-        _append(firsts, x0)
+        var wide = n > LTI_FRAME_STATES
         if blocks == 0 or n == 0:
-            if n == 0:
-                firsts.append(0)
-            swap(self.t.c, firsts)  # (a nested field is replaced by a swap, never by an assignment)
+            comptime if Self.THERE:
+                self.t.lend_c_words(plan.run.address(table.first()), max(n, 1))
+            else:
+                var firsts = plan.run.take(table.first(), max(n, 1))
+                swap(self.t.c, firsts)  # (a nested field is replaced by a swap, never by an assignment)
             return
-        carry_run[Self.DEVICE](self.t, _powers(step.a, n, blocks), n, blocks, firsts, n > LTI_FRAME_STATES,
-                               _block_work(n, m))
+        comptime if Self.THERE:
+            carry_run[Self.DEVICE](self.t, List[UInt64](), n, blocks, List[UInt64](), wide, _block_work(n, m),
+                                   plan.run.address(table.first()), table.powers)
+        else:
+            carry_run[Self.DEVICE](self.t, plan.run.take(table.power(), table.powers * n * n), n, blocks,
+                                   plan.run.take(table.first(), n), wide, _block_work(n, m))
 
     def read_into(mut self, outputs: Int, states: Int = 0, there: Bool = False) raises:
         """count x outputs values at `outputs`, and count x states values at `states` (0: not asked), in one run; `there`:
@@ -368,74 +205,66 @@ def _equally_spaced(t: List[Float64]) raises -> Float64:
     return dt
 
 
-def _held(s: StateForm, dt: Float64, interp: Bool) raises -> Steps:
-    """The continuous system's step of dt: its input held, or on a line between the samples (SciPy's lsim)."""
-    var n = s.n
-    var m = s.inputs
-    var size = n + (2 * m if interp else m)
-    var big = List[Float64](length=size * size, fill=Float64(0))
-    for i in range(n):  # small-loop(a system's states)
-        for j in range(n):  # small-loop(a system's states)
-            big[i * size + j] = m64(s.a[i * n + j], dt)
-        for j in range(m):  # small-loop(a system's inputs)
-            big[i * size + n + j] = m64(s.b[i * m + j], dt)
-    if interp:
-        for j in range(m):  # small-loop(a system's inputs)
-            big[(n + j) * size + n + m + j] = Float64(1)
-    var e = expm64(big, size)
-    var a = List[Float64]()
-    var b0 = List[Float64]()
-    var b1 = List[Float64]()
-    for i in range(n):  # small-loop(a system's states)
-        for j in range(n):  # small-loop(a system's states)
-            a.append(e[i * size + j])
-        for j in range(m):  # small-loop(a system's inputs)
-            var late = e[i * size + n + m + j] if interp else Float64(0)
-            b1.append(late)
-            b0.append(e[i * size + n + j] - late)
-    return Steps(a^, b0^, b1^)
-
-
-def _first_state(x0: List[Float64], n: Int) raises -> List[Float64]:
+def _first_state(x0: List[Float64], n: Int) raises -> List[UInt64]:
+    """The first state's words (one 0 for a system without a state)."""
     if len(x0) == 0:
-        return List[Float64](length=n, fill=Float64(0))
+        return List[UInt64](length=max(n, 1), fill=0)
     if len(x0) != n:
         raise Error("ValueError: mojolearn.signal: the first state must hold " + String(n) + " numbers, got "
             + String(len(x0)))
-    return x0.copy()
+    var words = List[UInt64](capacity=n)
+    _append(words, x0)
+    return words^
 
 
-def _simulated[DEVICE: Bool](s: StateForm, t: List[Float64], var u: List[UInt64], x0: List[Float64], interp: Bool,
-                             with_states: Bool, names: List[String], u_there: Int = 0, u_dtype: Int = FN_F64) raises -> FnResult:
-    """lsim's answer: T, yout and (with_states) xout; with the inputs on the device (`u_there`), yout and xout stay there."""
+def _simulated[DEVICE: Bool, THERE: Bool](
+    mut s: SystemRun[THERE], t: List[Float64], var u: List[UInt64], x0: List[Float64], kick: Bool, interp: Bool,
+    with_states: Bool, names: List[String], u_there: Int = 0, u_dtype: Int = FN_F64
+) raises -> FnResult:
+    """lsim's answer: T, yout and (with_states) xout. kick: the first state and the input's column more. With the system or the
+    inputs on the device (`u_there`), the answers stay there."""
     var n = s.n
+    var m = s.inputs
     var count = len(t)
     if count == 0:
         raise Error("ValueError: mojolearn.signal: T must hold at least one time")
     if not (t[0] >= 0.0):
         raise Error("ValueError: Initial time must be nonnegative")
-    var first = _first_state(x0, n)
+    var table = step_table(n, m, s.outputs, count)
+    # the room: a copy of the states, then a step's or the first time's own
+    var given = table.room()
+    var room = given + s.words()
+    var plan = FormRun[THERE](room + max(held_words(n, m), n * n + n + exponential_words(n)) + 2 * n * n + 1, 1)
+    hand_over(plan, given, s.t, s.at, s.words())
+    var first = table.first()
+    plan.run.put(first, _first_state(x0, n))
+    if kick:
+        plus(plan, first, given + n * n, first, n, 1.0)
     if t[0] > 0.0:
         # forward to the first time without input
-        first = _times(expm64(_scaled(s.a, t[0]), n), first, n, n, 1)
-    var step: Steps
+        scaled(plan, given, room, n * n, t[0])
+        var e = exponential(plan, room, n, room + n * n + n)
+        times(plan, e, first, room + n * n, n, n, 1)
+        copied(plan, room + n * n, first, n)
     if count > 1:
-        step = _held(s, _equally_spaced(t), interp)
+        held_step(plan, given, n, m, _equally_spaced(t), interp, FORM_HEAD, room)
     else:
-        var still = List[Float64](length=n * s.inputs, fill=Float64(0))
-        step = Steps(_unit(n), still.copy(), still.copy())
-    var run = Simulation[DEVICE](s, step, u^, first, count, u_there, u_dtype)
+        unit(plan, FORM_HEAD, n)
+        plan.run.clear(FORM_HEAD + n * n, 2 * n * m)
+    copied(plan, given + n * (n + m), table.gains(), s.outputs * (n + m))
+    var run = Simulation[DEVICE, THERE](plan, table, u^, count, u_there, u_dtype)
     var out = FnResult(names.copy(), List[Int](length=len(names), fill=FN_F64))
-    put_vector(out, 0, t)
     # (states of no system, and outputs of none, are fields of no word: the run writes neither)
-    var stay = LentAnswers(u_there != 0)
+    var stay = LentAnswers(THERE or u_there != 0)
+    put_line(stay, out, 0, t)
     var outputs = stay.alloc(out, 1, _squeezed(count, s.outputs))
     run.read_into(outputs, stay.alloc(out, 2, _squeezed(count, n)) if with_states else 0, stay.there)
+    _ = plan^  # its words are read by the runs above, which have waited
     stay.give(out)
     return out^
 
 
-def _times_given(a: FnIntPtr, q: FnIntPtr, s: StateForm) raises -> List[Float64]:
+def _times_given[THERE: Bool](a: FnIntPtr, q: FnIntPtr, mut s: SystemRun[THERE]) raises -> List[Float64]:
     """T (list 1), or impulse's and step's own: word 1 T given, 2 N given, 3 N."""
     if mo_word(q, 1) != 0 or a[unsafe_offset=7] != 0:
         return mo_list(a, q, 1)
@@ -443,10 +272,7 @@ def _times_given(a: FnIntPtr, q: FnIntPtr, s: StateForm) raises -> List[Float64]
     if count < 1:
         raise Error("ValueError: mojolearn.signal: N must be positive, got " + String(count))
     # seven time constants of the slowest mode
-    var modes = state_poles(s.a, s.n)
-    var slow = Float64(0)
-    for i in range(len(modes)):  # small-loop(a system's modes)
-        slow = abs(modes[i].re) if i == 0 else min(slow, abs(modes[i].re))
+    var slow = slowest_mode(s)
     var reach = 7.0 * (1.0 / (slow if slow != 0.0 else Float64(1)))
     var t = List[Float64](capacity=count)
     for i in range(count):  # small-loop(the response's times)
@@ -461,12 +287,12 @@ def _number_of(x: FnArray, there: Bool) raises -> Float64:
     return dv(samples_of(x)[0])
 
 
-def simulate_input[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+def simulate_input[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """lsim: arrays 0 .. 3 the system, 5 U (None: no input); lists 0 X0, 1 T; word 0 interp."""
-    var s = read_system(a, q, False, String("lsim"))
+    var s = SystemRun[THERE](a, q, False, String("lsim"))
     var t = mo_list(a, q, 1)
     var count = len(t)
-    var m = s.states.inputs
+    var m = s.inputs
     var ux = mo_array(a, q, 5)
     var there = on_device_array(ux)
     var u: List[UInt64]
@@ -485,24 +311,19 @@ def simulate_input[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         there = there and ux.count() > 0
         u = samples_here(ux, there)
     var names: List[String] = [String("T"), String("yout"), String("xout")]
-    return _simulated[DEVICE](s.states, t, u^, mo_list(a, q, 0), mo_word(q, 0) != 0, True, names,
-                              ux.address if there else 0, ux.dtype)
+    return _simulated[DEVICE, THERE](s, t, u^, mo_list(a, q, 0), False, mo_word(q, 0) != 0, True, names,
+                                     ux.address if there else 0, ux.dtype)
 
 
-def respond[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> FnResult:
+def respond[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> FnResult:
     """impulse (kick: the input's column as the first state) and step (an input of ones): list 0 X0, 1 T; words 1 .. 3."""
-    var fname = String("impulse") if kick else String("step")
-    var s = read_system(a, q, False, fname)
-    if s.states.inputs != 1:
+    var s = SystemRun[THERE](a, q, False, String("impulse") if kick else String("step"))
+    if s.inputs != 1:
         raise Error("ValueError: System does not define that many inputs.")
-    var t = _times_given(a, q, s.states)
-    var x0 = _first_state(mo_list(a, q, 0), s.states.n)
-    var fill = dw(Float64(0) if kick else Float64(1))
-    if kick:
-        x0 = _plus(x0, s.states.b, Float64(1))
-    var u = List[UInt64](length=len(t), fill=fill)
+    var t = _times_given(a, q, s)
+    var u = List[UInt64](length=len(t), fill=dw(Float64(0) if kick else Float64(1)))
     var names: List[String] = [String("T"), String("yout")]
-    return _simulated[DEVICE](s.states, t, u^, x0, False, False, names)
+    return _simulated[DEVICE, THERE](s, t, u^, mo_list(a, q, 0), kick, False, False, names)
 
 
 # ---------------------------------------------------------------- discrete systems
@@ -565,70 +386,81 @@ def _step_times(count: Int, stop: Float64) -> List[Float64]:
     return t^
 
 
-def _own_steps(s: StateForm) -> Steps:
-    return Steps(s.a.copy(), s.b.copy(), List[Float64](length=s.n * s.inputs, fill=Float64(0)))
+def _own_plan[THERE: Bool](mut s: SystemRun[THERE], table: StepTable, x0: List[Float64]) raises -> FormRun[THERE]:
+    """A discrete system's run: its own step, and the first state."""
+    var n = s.n
+    var m = s.inputs
+    var plan = FormRun[THERE](table.room() + 2 * n * n + 1, 1)
+    hand_over(plan, FORM_HEAD, s.t, s.at, n * (n + m))
+    plan.run.clear(FORM_HEAD + n * (n + m), n * m)
+    hand_over(plan, table.gains(), s.t, s.at + n * (n + m), s.outputs * (n + m))
+    plan.run.put(table.first(), _first_state(x0, n))
+    return plan^
 
 
-def simulate_steps[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+def simulate_steps[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """dlsim: arrays 0 .. 4 the system with its dt last, 5 u; lists 0 x0, 1 t."""
-    var s = read_system(a, q, True, String("dlsim"))
+    var s = SystemRun[THERE](a, q, True, String("dlsim"))
     var ux = mo_array(a, q, 5)
     var there = on_device_array(ux)
     var rows = ux.dims[0] if ux.rank() > 0 else 1
     var cols = ux.dims[1] if ux.rank() > 1 else 1
-    if ux.rank() > 2 or cols != s.states.inputs or rows < 1:
-        raise Error("ValueError: mojolearn.signal.dlsim: u must be (steps, " + String(s.states.inputs) + "), got shape "
+    if ux.rank() > 2 or cols != s.inputs or rows < 1:
+        raise Error("ValueError: mojolearn.signal.dlsim: u must be (steps, " + String(s.inputs) + "), got shape "
             + fn_shape_text(ux.dims))
     var count = 0
     var stop = Float64(0)
-    var times = mo_list(a, q, 1)
-    var stay = LentAnswers(there and ux.count() > 0)
+    var given_times = mo_list(a, q, 1)
+    var lent = there and ux.count() > 0
+    var stay = LentAnswers(THERE or lent)
     var u: List[UInt64]
     var u_there = 0
     var u_dtype = FN_F64
     var kept = List[DeviceBuffer[DType.uint64]]()  # the inputs at the system's own steps, made on the device
-    if not stay.there:
-        u = _sampled[DEVICE](times, samples_of(ux), cols, s.dt, count, stop, kept)
-    elif len(times) == 1:  # the one row, which a host list places at its step
-        u = _sampled[DEVICE](times, few_words(ux.address, ux.count(), ux.dtype), cols, s.dt, count, stop, kept)
+    if not lent:
+        u = _sampled[DEVICE](given_times, samples_of(ux), cols, s.dt, count, stop, kept)
+    elif len(given_times) == 1:  # the one row, which a host list places at its step
+        u = _sampled[DEVICE](given_times, few_words(ux.address, ux.count(), ux.dtype), cols, s.dt, count, stop, kept)
     else:
         u = List[UInt64]()
-        _steps_counted(times, rows, cols, s.dt, count, stop)
+        _steps_counted(given_times, rows, cols, s.dt, count, stop)
         u_there = ux.address
         u_dtype = ux.dtype
         comptime if DEVICE:
-            if len(times) > 0:
-                var table = _between(times, List[UInt64](), cols, stop, count)
+            if len(given_times) > 0:
+                var table = _between(given_times, List[UInt64](), cols, stop, count)
                 table.lend_b(ux.address, ux.count(), ux.dtype)
                 kept.append(samples_kept[MC_LINEAR](table, count * cols, 100))
     if len(kept) > 0:
         u_there = Int(kept[0].unsafe_ptr())
         u_dtype = FN_F64
-    var run = Simulation[DEVICE](s.states, _own_steps(s.states), u^, _first_state(mo_list(a, q, 0), s.states.n), count,
-                                 u_there, u_dtype)
+    var table = step_table(s.n, s.inputs, s.outputs, count)
+    var plan = _own_plan(s, table, mo_list(a, q, 0))
+    var run = Simulation[DEVICE, THERE](plan, table, u^, count, u_there, u_dtype)
     var names: List[String] = [String("tout"), String("yout"), String("xout")]
     var out = FnResult(names^, List[Int](length=3, fill=FN_F64))
-    put_vector(out, 0, _step_times(count, stop))
-    var outputs = stay.alloc(out, 1, [count, s.states.outputs])
-    run.read_into(outputs, stay.alloc(out, 2, [count, s.states.n]) if s.form == 4 else 0, stay.there)
+    put_line(stay, out, 0, _step_times(count, stop))
+    var outputs = stay.alloc(out, 1, [count, s.outputs])
+    run.read_into(outputs, stay.alloc(out, 2, [count, s.n]) if s.form == 4 else 0, stay.there)
     _ = kept^  # read by the run, which has waited
+    _ = plan^
     stay.give(out)
     return out^
 
 
-def respond_steps[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> FnResult:
+def respond_steps[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> FnResult:
     """dimpulse and dstep: every input in turn; list 0 x0, 1 t; words 2 n given, 3 n."""
-    var s = read_system(a, q, True, String("dimpulse") if kick else String("dstep"))
-    var m = s.states.inputs
+    var s = SystemRun[THERE](a, q, True, String("dimpulse") if kick else String("dstep"))
+    var m = s.inputs
     var t = mo_list(a, q, 1)
     var rows = len(t)
     if rows == 0:  # the system's own steps: no input is read between two times
         rows = mo_word(q, 3) if mo_word(q, 2) != 0 else 100
         if rows < 1:
             raise Error("ValueError: mojolearn.signal: n must be positive, got " + String(rows))
-    var x0 = _first_state(mo_list(a, q, 0), s.states.n)
     var names: List[String] = [String("tout"), String("yout")]
     var out = FnResult(names^, List[Int](length=2, fill=FN_F64))
+    var stay = LentAnswers(THERE)
     var dst = 0
     for i in range(m):  # driver-loop: over the system's inputs
         var u = List[UInt64](length=rows * m, fill=0)
@@ -639,77 +471,144 @@ def respond_steps[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, kick: Bool) raises -> 
         var kept = List[DeviceBuffer[DType.uint64]]()
         var given = _sampled[DEVICE](t, u^, m, s.dt, count, stop, kept)
         if i == 0:
-            put_vector(out, 0, _step_times(count, stop))
-            dst = out.alloc(1, [m, count, s.states.outputs])
-        var run = Simulation[DEVICE](s.states, _own_steps(s.states), given^, x0, count,
-                                     Int(kept[0].unsafe_ptr()) if len(kept) > 0 else 0)
-        run.read_into(dst + 8 * i * count * s.states.outputs)
+            put_line(stay, out, 0, _step_times(count, stop))
+            dst = stay.alloc(out, 1, [m, count, s.outputs])
+        var table = step_table(s.n, m, s.outputs, count)
+        var plan = _own_plan(s, table, mo_list(a, q, 0))
+        var run = Simulation[DEVICE, THERE](plan, table, given^, count, Int(kept[0].unsafe_ptr()) if len(kept) > 0 else 0)
+        run.read_into(dst + 8 * i * count * s.outputs, 0, stay.there)
         _ = kept^  # read by the run, which has waited
+        _ = plan^
+    stay.give(out)
     return out^
 
 
 # ---------------------------------------------------------------- the frequency response
 
 
-def respond_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) raises -> FnResult:
+struct _Response[THERE: Bool](Movable):
+    """What a response of a system is read from: the tables of its cell, and the words that they may lie in."""
+    var t: SampleTables
+    var plan: FormRun[Self.THERE]
+    var work: Int
+
+    def __init__(out self, mut s: SystemRun[Self.THERE], w: List[Float64], discrete: Bool) raises:
+        """At the frequencies w: of a system of four matrices MC_STATE_RESPONSE's, of roots the response of roots', else that of
+        coefficients (a discrete system's polynomials in z as ones in 1 / z: the shorter starts with zeros)."""
+        var c = List[UInt64](capacity=len(w) + 1)
+        _append(c, w)
+        var at_a = FORM_HEAD
+        var words_a = 0
+        var at_b = 0
+        var words_b = 0
+        var gain = 0
+        var q: List[Int64]
+        if s.form == 4:
+            var n = s.n
+            words_a = n * n + 2 * n + 1
+            var h = at_a + words_a
+            self.plan = FormRun[Self.THERE](h + n * n + 1, 1)
+            hand_over(self.plan, h, s.t, s.at, n * n)
+            hand_over(self.plan, at_a + n * n, s.t, s.at + n * n, 2 * n + 1)
+            self.plan.run.run[SC_HESSENBERG](1, 4 * n * n * n, StepArgs(h, n, at_a + n * n, at_a + n * n + n))
+            self.plan.run.run[SC_TURNED](n * n, n * n, StepArgs(h, n, n, at_a))  # by columns, as the cell goes over it
+            q = [Int64(n), Int64(1 if discrete else 0)]
+            self.work = 20 * n * (n + 4)
+        elif s.form == 3:
+            words_a = 2 * s.zeros
+            words_b = 2 * s.poles
+            at_b = at_a + words_a
+            gain = at_b + words_b
+            self.plan = FormRun[Self.THERE](gain + 1, 1)
+            hand_over(self.plan, at_a, s.t, s.z, words_a + words_b + 1)
+            q = [Int64(s.zeros), Int64(s.poles), Int64(len(w))]
+            self.work = 20 * (words_a + words_b)
+        else:
+            var most = max(s.cols, s.count)
+            var nb = most if discrete else s.cols
+            var na = most if discrete else s.count
+            words_a = 2 * nb
+            words_b = 2 * na
+            at_b = at_a + words_a
+            var given = at_b + words_b
+            self.plan = FormRun[Self.THERE](given + s.cols + s.count, 1)
+            hand_over(self.plan, given, s.t, s.b, s.cols + s.count)
+            self.plan.run.run[SC_RAISED](nb, nb, StepArgs(given, nb - s.cols, at_a))
+            self.plan.run.run[SC_RAISED](na, na, StepArgs(given + s.cols, na - s.count, at_b))
+            q = [Int64(nb), Int64(na)]
+            self.work = 20 * (words_a + words_b)
+        comptime if Self.THERE:
+            if gain != 0:
+                c.append(0)
+            self.t = SampleTables(List[UInt64](), List[UInt64](), c^, q^, True, True)
+            if words_a > 0:
+                self.t.lend_a(self.plan.run.address(at_a), words_a, FN_F64)
+            if words_b > 0:
+                self.t.lend_b(self.plan.run.address(at_b), words_b, FN_F64)
+            if gain != 0:
+                self.t.lend_c(len(w), self.plan.run.address(gain), FN_F64)
+        else:
+            if gain != 0:
+                c.append(self.plan.run.take(gain, 1)[0])
+            self.t = SampleTables(self.plan.run.take(at_a, words_a) if words_a > 0 else List[UInt64](),
+                                  self.plan.run.take(at_b, words_b) if words_b > 0 else List[UInt64](), c^, q^, True, True)
+
+
+def _answered[OP: Int, DEVICE: Bool, THERE: Bool](
+    mut r: _Response[THERE], w: List[Float64], shown: List[Float64], levels: Bool
+) raises -> FnResult:
+    """freqresp's answer, or (levels) bode's: the responses at w by the cell OP; `shown`: the frequencies the answer lists."""
+    var count = len(w)
+    if levels:
+        comptime if THERE:
+            return _levels_there[OP, THERE](r, w, shown)
+        else:
+            var h = samples_list[OP, 2, DEVICE](r.t, count, r.work)
+            _sides_at_zero[OP, DEVICE](r.t, w, r.work, h)
+            return _levels[DEVICE](h^, shown)
+    var names: List[String] = [String("w"), String("H")]
+    var dtypes: List[Int] = [FN_F64, FN_C128]
+    var out = FnResult(names^, dtypes^)
+    var stay = LentAnswers(THERE)
+    put_line(stay, out, 0, shown)
+    r.t.there = stay.there
+    samples_run[OP, DType.uint64, 2, DEVICE](r.t, count, r.work, stay.alloc(out, 1, [count]))
+    stay.give(out)
+    return out^
+
+
+def _responded[DEVICE: Bool, THERE: Bool](mut s: SystemRun[THERE], w: List[Float64], shown: List[Float64], discrete: Bool,
+                                          levels: Bool) raises -> FnResult:
+    var r = _Response[THERE](s, w, discrete)
+    if s.form == 4:
+        return _answered[MC_STATE_RESPONSE, DEVICE](r, w, shown, levels)
+    if s.form == 3:
+        if discrete:
+            return _answered[SA_RESPONSE_ROOTS_DIGITAL, DEVICE](r, w, shown, levels)
+        return _answered[SA_RESPONSE_ROOTS_ANALOG, DEVICE](r, w, shown, levels)
+    if discrete:
+        return _answered[SA_RESPONSE_DIGITAL, DEVICE](r, w, shown, levels)
+    return _answered[SA_RESPONSE_ANALOG, DEVICE](r, w, shown, levels)
+
+
+def respond_frequencies[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) raises -> FnResult:
     """freqresp, and bode (levels: decibels and degrees): list 1 w; words 1 w given, 3 n."""
     var fname = String("freqresp")
-    var s = read_system(a, q, False, fname)
-    _one_of_each(s.states, fname)
+    var s = SystemRun[THERE](a, q, False, fname)
+    _one_of_each(s, fname)
     var w = mo_list(a, q, 1)
-    if s.form == 4:
-        if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
-            var form = state_roots(s.states, 0, True)  # (its numerator below 1e-14 kept: lane w834)
-            w = analog_frequencies(form.z, form.p, mo_word(q, 3))
-        return _states_answered[DEVICE](s.states, w, w, False, levels)
-    var t: SampleTables
-    var roots = s.form == 3
-    if roots:
-        if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
-            w = analog_frequencies(s.roots.z, s.roots.p, mo_word(q, 3))
-        var c = List[UInt64]()
-        _append(c, w)
-        c.append(dw(s.roots.k))
-        t = SampleTables(_pairs(s.roots.z), _pairs(s.roots.p), c^,
-                         [Int64(len(s.roots.z)), Int64(len(s.roots.p)), Int64(len(w))])
-    else:
-        # the numerator without the leading zeros a change of form leaves
-        var form = tf_roots(s.b, s.a)
-        if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
-            w = analog_frequencies(form.z, form.p, mo_word(q, 3))
-        var c = List[UInt64]()
-        _append(c, w)
-        t = SampleTables(_pairs(poly_real(s.b)), _pairs(poly_real(s.a)), c^, [Int64(len(s.b)), Int64(len(s.a))])
-    var count = len(w)
-    var work = 20 * (len(t.a) + len(t.b))
-    if not levels:
-        var names: List[String] = [String("w"), String("H")]
-        var dtypes: List[Int] = [FN_F64, FN_C128]
-        var out = FnResult(names^, dtypes^)
-        put_vector(out, 0, w)
-        var dst = out.alloc(1, [count])
-        if roots:
-            samples_run[SA_RESPONSE_ROOTS_ANALOG, DType.uint64, 2, DEVICE](t, count, work, dst)
-        else:
-            samples_run[SA_RESPONSE_ANALOG, DType.uint64, 2, DEVICE](t, count, work, dst)
-        return out^
-    var h: List[UInt64]
-    if roots:
-        h = samples_list[SA_RESPONSE_ROOTS_ANALOG, 2, DEVICE](t, count, work)
-        _sides_at_zero[SA_RESPONSE_ROOTS_ANALOG, DEVICE](t, w, work, h)
-    else:
-        h = samples_list[SA_RESPONSE_ANALOG, 2, DEVICE](t, count, work)
-        _sides_at_zero[SA_RESPONSE_ANALOG, DEVICE](t, w, work, h)
-    return _levels[DEVICE](h^, w)
+    if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
+        w = system_frequencies(s, mo_word(q, 3))
+    return _responded[DEVICE, THERE](s, w, w, False, levels)
 
 
-def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) raises -> FnResult:
+def respond_steps_frequencies[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bool) raises -> FnResult:
     """dfreqresp, and dbode (levels) of a discrete system (lane w804), the words of `respond_frequencies` and word 4 whole:
     the response at exp(i w), w in radians a sample; None is n of them equally spaced from 0 to pi (2 pi: whole), the end
     left out. dbode answers w over dt."""
     var fname = String("dbode") if levels else String("dfreqresp")
-    var s = read_system(a, q, True, fname)
-    _one_of_each(s.states, fname)
+    var s = SystemRun[THERE](a, q, True, fname)
+    _one_of_each(s, fname)
     var w = mo_list(a, q, 1)
     if mo_word(q, 1) == 0 and a[unsafe_offset=7] == 0:
         var n = mo_word(q, 3)
@@ -719,42 +618,7 @@ def respond_steps_frequencies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, levels: Bo
         w = List[Float64](capacity=n)
         for i in range(n):  # small-loop(the frequencies)
             w.append(m64(m64(Float64(i), end) / Float64(n), PI64))
-    if s.form == 4:
-        return _states_answered[DEVICE](s.states, w, _scaled_down(w, s.dt) if levels else w.copy(), True, levels)
-    var count = len(w)
-    var c = List[UInt64]()
-    _append(c, w)
-    var t: SampleTables
-    var roots = s.form == 3
-    if roots:
-        c.append(dw(s.roots.k))
-        t = SampleTables(_pairs(s.roots.z), _pairs(s.roots.p), c^,
-                         [Int64(len(s.roots.z)), Int64(len(s.roots.p)), Int64(count)])
-    else:
-        # polynomials in z as ones in 1 / z: the shorter starts with zeros
-        var most = max(len(s.b), len(s.a))
-        t = SampleTables(_pairs(poly_real(_led_by_zeros(s.b, most))), _pairs(poly_real(_led_by_zeros(s.a, most))), c^,
-                         [Int64(most), Int64(most)])
-    var work = 20 * (len(t.a) + len(t.b))
-    if not levels:
-        var names: List[String] = [String("w"), String("H")]
-        var dtypes: List[Int] = [FN_F64, FN_C128]
-        var out = FnResult(names^, dtypes^)
-        put_vector(out, 0, w)
-        var dst = out.alloc(1, [count])
-        if roots:
-            samples_run[SA_RESPONSE_ROOTS_DIGITAL, DType.uint64, 2, DEVICE](t, count, work, dst)
-        else:
-            samples_run[SA_RESPONSE_DIGITAL, DType.uint64, 2, DEVICE](t, count, work, dst)
-        return out^
-    var h: List[UInt64]
-    if roots:
-        h = samples_list[SA_RESPONSE_ROOTS_DIGITAL, 2, DEVICE](t, count, work)
-        _sides_at_zero[SA_RESPONSE_ROOTS_DIGITAL, DEVICE](t, w, work, h)
-    else:
-        h = samples_list[SA_RESPONSE_DIGITAL, 2, DEVICE](t, count, work)
-        _sides_at_zero[SA_RESPONSE_DIGITAL, DEVICE](t, w, work, h)
-    return _levels[DEVICE](h^, _scaled_down(w, s.dt))
+    return _responded[DEVICE, THERE](s, w, _scaled_down(w, s.dt) if levels else w.copy(), True, levels)
 
 
 def _scaled_down(w: List[Float64], by: Float64) -> List[Float64]:
@@ -762,42 +626,6 @@ def _scaled_down(w: List[Float64], by: Float64) -> List[Float64]:
     var made = List[Float64](capacity=len(w))
     for i in range(len(w)):  # small-loop(the frequencies)
         made.append(w[i] / by)
-    return made^
-
-
-def _states_answered[DEVICE: Bool](s: StateForm, w: List[Float64], shown: List[Float64], discrete: Bool, levels: Bool
-                                   ) raises -> FnResult:
-    """The responses at w of a system of matrices, one input and one output (module note), as freqresp's answer or (levels)
-    bode's; `shown`: the frequencies the answer lists."""
-    var n = s.n
-    var h = s.a.copy()
-    var b = s.b.copy()
-    var c = s.c.copy()
-    to_hessenberg[True](h, n, b, c)
-    var words = List[UInt64](capacity=n * n + 2 * n + 1)
-    _append(words, _turned(h, n, n))  # by columns, as the cell goes over it
-    _append(words, b)
-    _append(words, c)
-    _append(words, s.d)
-    var at = List[UInt64](capacity=len(w))
-    _append(at, w)
-    var t = SampleTables(words^, List[UInt64](), at^, [Int64(n), Int64(1 if discrete else 0)])
-    var work = 20 * n * (n + 4)
-    if levels:
-        var made = samples_list[MC_STATE_RESPONSE, 2, DEVICE](t, len(w), work)
-        _sides_at_zero[MC_STATE_RESPONSE, DEVICE](t, w, work, made)
-        return _levels[DEVICE](made^, shown)
-    var names: List[String] = [String("w"), String("H")]
-    var dtypes: List[Int] = [FN_F64, FN_C128]
-    var out = FnResult(names^, dtypes^)
-    put_vector(out, 0, shown)
-    samples_run[MC_STATE_RESPONSE, DType.uint64, 2, DEVICE](t, len(w), work, out.alloc(1, [len(w)]))
-    return out^
-
-
-def _led_by_zeros(p: List[Float64], length: Int) -> List[Float64]:
-    var made = List[Float64](length=length - len(p), fill=Float64(0))
-    made.extend(p.copy())
     return made^
 
 
@@ -818,6 +646,21 @@ def _sides_at_zero[OP: Int, DEVICE: Bool](mut t: SampleTables, w: List[Float64],
             h[2 * i + 1] = side
 
 
+def _turned_runs(turned: List[UInt64], count: Int) -> List[Int64]:
+    """MC_UNWRAPPED's words: the count, and the turns before each run of frequencies."""
+    var words: List[Int64] = [Int64(count)]
+    var turns = Int64(0)
+    for r in range((count + FLAG_RUN - 1) // FLAG_RUN):  # driver-loop: over the runs of frequencies
+        words.append(turns)
+        turns += Int64(Int(dv(turned[r])))
+    return words^
+
+
+def _level_fields() -> FnResult:
+    var names: List[String] = [String("w"), String("mag"), String("phase")]
+    return FnResult(names^, List[Int](length=3, fill=FN_F64))
+
+
 def _levels[DEVICE: Bool](var h: List[UInt64], w: List[Float64]) raises -> FnResult:
     """w, and the size in decibels and the continuous angle in degrees of the responses h."""
     var count = len(w)
@@ -825,118 +668,131 @@ def _levels[DEVICE: Bool](var h: List[UInt64], w: List[Float64]) raises -> FnRes
     var level = samples_list[MC_LEVEL, 2, DEVICE](table, count, 200)
     # numpy.unwrap: the turns taken back add up along the frequencies, a whole number a run of them
     var angles = SampleTables(level^, List[UInt64](), List[UInt64](), [Int64(count)], True)
-    var runs = (count + FLAG_RUN - 1) // FLAG_RUN
-    var turned = samples_list[MC_TURNS, 1, DEVICE](angles, runs, 10 * FLAG_RUN)
-    var words: List[Int64] = [Int64(count)]
-    var turns = Int64(0)
-    for r in range(runs):  # driver-loop: over the runs of frequencies
-        words.append(turns)
-        turns += Int64(Int(dv(turned[r])))
-    angles.q = words^
-    var names: List[String] = [String("w"), String("mag"), String("phase")]
-    var out = FnResult(names^, List[Int](length=3, fill=FN_F64))
+    angles.q = _turned_runs(samples_list[MC_TURNS, 1, DEVICE](angles, (count + FLAG_RUN - 1) // FLAG_RUN, 10 * FLAG_RUN), count)
+    var out = _level_fields()
     put_vector(out, 0, w)
     var mag = out.alloc(1, [count])
     samples_run[MC_UNWRAPPED, DType.uint64, 2, DEVICE, True](angles, count, 5 * FLAG_RUN, mag, out.alloc(2, [count]))
     return out^
 
 
-def _pairs(values: List[C64]) -> List[UInt64]:
-    var w = List[UInt64](capacity=2 * len(values))
-    for i in range(len(values)):  # small-loop(a system's roots or coefficients)
-        w.append(dw(values[i].re))
-        w.append(dw(values[i].im))
-    return w^
+def _levels_there[OP: Int, THERE: Bool](mut r: _Response[THERE], w: List[Float64], shown: List[Float64]) raises -> FnResult:
+    """`_sides_at_zero` and `_levels` of a system on the device (lane w1281): the responses, their sizes and angles stay there; the
+    whole turns of each run of FLAG_RUN frequencies come home, as they do for any call."""
+    var count = len(w)
+    var out = _level_fields()
+    if count == 0:
+        put_vector(out, 0, shown)
+        put_vector(out, 1, List[Float64]())
+        put_vector(out, 2, List[Float64]())
+        return out^
+    var runs = (count + FLAG_RUN - 1) // FLAG_RUN
+    var h = FORM_HEAD
+    var at_w = h + 2 * count
+    var side = at_w + count
+    var level = side + 2
+    var turned = level + 2 * count
+    var t = FormRun[THERE](turned + runs, 1)
+    r.t.there = True
+    samples_run[OP, DType.uint64, 2, THERE](r.t, count, r.work, t.run.address(h))
+    var at_zero = False
+    for i in range(count):  # small-loop(the caller's frequencies)
+        at_zero = at_zero or w[i] == 0.0
+    if at_zero:
+        r.t.c[0] = dw(1e-150)
+        samples_run[OP, DType.uint64, 2, THERE](r.t, 1, r.work, t.run.address(side))
+        var words = List[UInt64](capacity=count)
+        _append(words, w)
+        t.run.put(at_w, words)
+        t.run.run[SC_SIDE](count, count, StepArgs(h, at_w, side))
+    var table = SampleTables(List[UInt64](), List[UInt64](), List[UInt64](), List[Int64]())
+    table.lend_a(t.run.address(h), 2 * count, FN_F64)
+    table.there = True
+    samples_run[MC_LEVEL, DType.uint64, 2, THERE](table, count, 200, t.run.address(level))
+    var angles = SampleTables(List[UInt64](), List[UInt64](), List[UInt64](), [Int64(count)])
+    angles.lend_a(t.run.address(level), 2 * count, FN_F64)
+    angles.there = True
+    samples_run[MC_TURNS, DType.uint64, 1, THERE](angles, runs, 10 * FLAG_RUN, t.run.address(turned))
+    angles.q = _turned_runs(t.run.take(turned, runs), count)
+    var stay = LentAnswers(True)
+    put_line(stay, out, 0, shown)
+    var mag = stay.alloc(out, 1, [count])
+    samples_run[MC_UNWRAPPED, DType.uint64, 2, THERE, True](angles, count, 5 * FLAG_RUN, mag, stay.alloc(out, 2, [count]))
+    _ = t^  # its words are read by the runs above, which have waited
+    stay.give(out)
+    return out^
 
 
 # ---------------------------------------------------------------- cont2discrete
 
 
-def _discrete(s: StateForm, dt: Float64, method: Int, alpha: Float64) raises -> StateForm:
-    var n = s.n
-    var m = s.inputs
-    var made = StateForm(n, m, s.outputs)
+def _discrete_words(n: Int, m: Int, outputs: Int) -> Int:
+    """`_discrete`'s room."""
+    return max(2 * n * n + 2 * outputs * n + outputs * m,
+               n * (n + 2 * m) + outputs * m + max(held_words(n, m), n * n + exponential_words(n) + n * m))
+
+
+def _discrete[THERE: Bool](mut t: FormRun[THERE], given: Int, dst: Int, n: Int, m: Int, outputs: Int, dt: Float64, method: Int,
+                           alpha: Float64, room: Int) raises:
+    """The states at `given` sampled at steps of dt, at `dst`."""
+    var b = given + n * n
+    var c = b + n * m
+    var d = c + outputs * n
+    var made_b = dst + n * n
+    var made_c = made_b + n * m
+    var made_d = made_c + outputs * n
     if method == C2D_GBT:
-        var left = _plus(_unit(n), s.a, -m64(alpha, dt))
-        made.a = _solved(left, _plus(_unit(n), s.a, m64(1.0 - alpha, dt)), n, n)
-        made.b = _solved(left, _scaled(s.b, dt), n, m)
-        made.c = _turned(_solved(_turned(left, n, n), _turned(s.c, s.outputs, n), n, s.outputs), n, s.outputs)
-        made.d = _plus(s.d, _times(s.c, made.b, s.outputs, n, m), alpha)
-        return made^
-    made.c = s.c.copy()
+        # (each solve uses its matrix up)
+        var left = room
+        var used = left + n * n
+        var turned = used + n * n
+        var through = turned + outputs * n
+        unit(t, left, n)
+        plus(t, left, given, left, n * n, -m64(alpha, dt))
+        unit(t, dst, n)
+        plus(t, dst, given, dst, n * n, m64(1.0 - alpha, dt))
+        copied(t, left, used, n * n)
+        solved(t, used, n, dst, n)
+        scaled(t, b, made_b, n * m, dt)
+        copied(t, left, used, n * n)
+        solved(t, used, n, made_b, m)
+        t.run.run[SC_TURNED](n * n, n * n, StepArgs(left, n, n, used))
+        t.run.run[SC_TURNED](outputs * n, outputs * n, StepArgs(c, outputs, n, turned))
+        solved(t, used, n, turned, outputs)
+        t.run.run[SC_TURNED](outputs * n, outputs * n, StepArgs(turned, n, outputs, made_c))
+        times(t, c, made_b, through, outputs, n, m)
+        plus(t, d, through, made_d, outputs * m, alpha)
+        return
+    copied(t, c, made_c, outputs * n)
     if method == C2D_IMPULSE:
-        for i in range(len(s.d)):  # small-loop(a system's numbers)
-            if not (abs(s.d[i]) <= 1e-8):
-                raise Error("ValueError: Impulse method is only applicable to strictly proper systems")
-        made.a = expm64(_scaled(s.a, dt), n)
-        made.b = _scaled(_times(made.a, s.b, n, n, m), dt)
-        made.d = _scaled(_times(s.c, s.b, s.outputs, n, m), dt)
-        return made^
-    var step = _held(s, dt, method == C2D_FOH)
-    made.a = step.a.copy()
+        t.run.run[SC_MOST](1, outputs * m, StepArgs(d, outputs * m))
+        if not (dv(t.run.take(FH_NORM, 1)[0]) <= 1e-8):
+            raise Error("ValueError: Impulse method is only applicable to strictly proper systems")
+        scaled(t, given, room, n * n, dt)
+        copied(t, exponential(t, room, n, room + n * n), dst, n * n)
+        times(t, dst, b, room, n, n, m)
+        scaled(t, room, made_b, n * m, dt)
+        times(t, c, b, room, outputs, n, m)
+        scaled(t, room, made_d, outputs * m, dt)
+        return
+    var through = room + n * (n + 2 * m)
+    held_step(t, given, n, m, dt, method == C2D_FOH, room, through + max(outputs, n) * m)
+    var b0 = room + n * n
+    copied(t, room, dst, n * n)
     if method == C2D_ZOH:
-        made.b = step.b0.copy()
-        made.d = s.d.copy()
-        return made^
+        copied(t, b0, made_b, n * m)
+        copied(t, d, made_d, outputs * m)
+        return
     # the triangle hold: the late half of the input moved into the state and the output
-    made.b = _plus(step.b0, _times(step.a, step.b1, n, n, m), Float64(1))
-    made.d = _plus(s.d, _times(s.c, step.b1, s.outputs, n, m), Float64(1))
-    return made^
+    times(t, room, b0 + n * m, through, n, n, m)
+    plus(t, b0, through, made_b, n * m, 1.0)
+    times(t, c, b0 + n * m, through, outputs, n, m)
+    plus(t, d, through, made_d, outputs * m, 1.0)
 
 
-def _bilinear_side(roots: List[C64], dt: Float64, alpha: Float64, mut moved: List[C64], mut lead: C64) -> Bool:
-    """Each root r under s = (z - 1) / (dt (alpha z + 1 - alpha)): (1 + (1 - alpha) dt r) / (1 - alpha dt r), and `lead` the product
-    of the 1 - alpha dt r. False: one of these is 0, a root at infinity."""
-    lead = C64(1.0, 0.0)
-    for i in range(len(roots)):  # small-loop(a system's roots)
-        var late = m64(alpha, dt)
-        var soon = m64(1.0 - alpha, dt)
-        var below = C64(1.0 - m64(late, roots[i].re), -m64(late, roots[i].im))
-        if below.re == 0.0 and below.im == 0.0:
-            return False
-        lead = c64_mul(lead, below)
-        moved.append(c64_div(C64(1.0 + m64(soon, roots[i].re), m64(soon, roots[i].im)), below))
-    return True
-
-
-def _roots_moved(given: Zpk, dt: Float64, method: Int, alpha: Float64, mut made: RootForm) raises:
-    """The sampled system's poles from the given ones, e^(p dt), or what the bilinear transform makes of each, and with the
-    transform its zeros and gain too: the ones in `made` are the roots of the multiplied out polynomials, whose digits a dozen
-    poles near 1, those of a fast sampling, use up (SciPy's are those; lane w831). In the same order."""
-    if len(given.p) == 0 or len(given.p) != len(made.p):
-        return
-    var poles = List[C64](capacity=len(given.p))
-    if method != C2D_GBT:
-        for i in range(len(given.p)):  # small-loop(a system's poles)
-            var wave = sx_sincos(dw(m64(given.p[i].im, dt)))
-            var size = exp64(m64(given.p[i].re, dt))
-            poles.append(C64(m64(size, dv(wave[1])), m64(size, dv(wave[0]))))
-        roots_in_order(poles)
-        made.p = poles^
-        return
-    var below = C64(1.0, 0.0)
-    if not _bilinear_side(given.p, dt, alpha, poles, below):
-        return
-    roots_in_order(poles)
-    made.p = poles^
-    var zeros = List[C64](capacity=len(given.p))
-    var above = C64(1.0, 0.0)
-    if not _bilinear_side(given.z, dt, alpha, zeros, above):
-        return
-    var gain = m64(given.k, c64_div(above, below).re)
-    for _ in range(len(given.p) - len(given.z)):  # small-loop(the zeros at infinity): dt (alpha z + 1 - alpha) each
-        gain = m64(gain, dt)
-        if alpha > 0.0:
-            gain = m64(gain, alpha)
-            zeros.append(C64((alpha - 1.0) / alpha, 0.0))
-    roots_in_order(zeros)
-    made.z = zeros^
-    made.k = gain
-
-
-def to_discrete(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
+def to_discrete[THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """cont2discrete: arrays 0 .. 3 the system; float 0 dt, 1 alpha; words 0 the method (C2D_*), 1 alpha given."""
-    var s = read_system(a, q, False, String("cont2discrete"))
+    var s = SystemRun[THERE](a, q, False, String("cont2discrete"))
     var alpha = f[unsafe_offset=1]
     var method = mo_word(q, 0)
     if method >= C2D_BILINEAR:
@@ -948,36 +804,59 @@ def to_discrete(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
             raise Error("ValueError: Alpha parameter must be specified for the generalized bilinear transform (gbt) method")
         if not (alpha >= 0.0 and alpha <= 1.0):
             raise Error("ValueError: Alpha parameter must be within the interval [0,1] for the gbt method")
-    var made = _discrete(s.states, f[unsafe_offset=0], method, alpha)
+    var dt = f[unsafe_offset=0]
+    var n = s.n
+    var m = s.inputs
+    var outputs = s.outputs
+    var line = n + 1
+    # the words: the system, the one made, its transfer function, its roots, dt
+    var given = FORM_HEAD
+    var made = given + s.words()
+    var num = made + s.words()
+    var pairs = num + (outputs + 1) * line
+    var z = pairs + 4 * line
+    var p = z + 2 * line
+    var roots = p + 2 * line
+    var step = roots + 2 * (s.zeros + s.poles) + 1
+    var room = step + 1
+    var t = FormRun[THERE](room + max(_discrete_words(n, m, outputs) + max(outputs, n) * m,
+                                      max(form_transfer_words(n, outputs), 2 * form_roots_words(line))), 1)
+    hand_over(t, given, s.t, s.at, s.words())
+    _discrete(t, given, made, n, m, outputs, dt, method, alpha, room)
     var names: List[String] = [
         String("num"), String("den"), String("zeros"), String("poles"), String("gain"), String("A"), String("B"),
         String("C"), String("D"), String("dt"),
     ]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_C128, FN_C128, FN_F64, FN_F64, FN_F64, FN_F64, FN_F64, FN_F64]
     var out = FnResult(names^, dtypes^)
+    t.number(step, dt)
     if s.form == 4:
-        put_f64(out, 5, made.a, [made.n, made.n])
-        put_f64(out, 6, made.b, [made.n, made.inputs])
-        put_f64(out, 7, made.c, [made.outputs, made.n])
-        put_f64(out, 8, made.d, [made.outputs, made.inputs])
+        form_refused(Int(t.head()[FH_STATUS]))
+        t.answer(out, 5, made, [n, n], FORM_WORDS)
+        t.answer(out, 6, made + n * n, [n, m], FORM_WORDS)
+        t.answer(out, 7, made + n * (n + m), [outputs, n], FORM_WORDS)
+        t.answer(out, 8, made + n * (n + m) + outputs * n, [outputs, m], FORM_WORDS)
     else:
-        var den = List[Float64]()
-        var num = states_tf(made, 0, den)
+        t.run.run[FC_TRANSFER](1, 4 * n * n * (n + outputs), StepArgs(made, n, m, outputs, 0, num, room, 0))
         if s.form == 2:
-            put_f64(out, 0, num, [made.outputs, made.n + 1])
-            put_vector(out, 1, den)
+            form_refused(Int(t.head()[FH_STATUS]))
+            t.answer(out, 0, num, [outputs, line], FORM_WORDS)
+            t.answer(out, 1, num + outputs * line, [line], FORM_WORDS)
         else:
-            # (without normalize's threshold of 1e-14, under which the whole numerator of a fast sampling lies)
-            var roots = RootForm()
-            var lead = 0
-            while lead < made.n and num[lead] == 0.0:  # small-loop(the numerator's leading zeros)
-                lead += 1
-            roots.k = num[lead]
-            roots.z = poly_roots(poly_real(num))
-            roots.p = poly_roots(poly_real(den))
-            _roots_moved(s.roots, f[unsafe_offset=0], method, alpha, roots)
-            put_complex(out, 2, roots.z, [len(roots.z)])
-            put_complex(out, 3, roots.p, [len(roots.p)])
-            put_number(out, 4, roots.k)
-    put_number(out, 9, f[unsafe_offset=0])
+            t.run.run[SC_LEAD](1, line, StepArgs(num, line))
+            t.run.run[FC_PAIR](2 * line, 4 * line, StepArgs(num, pairs))
+            t.run.put(FH_COLS, [UInt64(line), UInt64(line)])
+            t.run.run[FC_ROOTS](2, 1000 * line * line,
+                                StepArgs(pairs, pairs + 2 * line, z, p, room, form_roots_words(line)))
+            hand_over(t, roots, s.t, s.z, 2 * (s.zeros + s.poles) + 1)
+            t.run.run[SC_MOVED](1, 100 * line, StepArgs(roots, s.zeros, roots + 2 * s.zeros, s.poles, z, p, room,
+                                                        1 if method == C2D_GBT else 0, d0=dw(dt), d1=dw(alpha)))
+            var head = t.head()
+            roots_refused(head)
+            t.answer(out, 2, z, [Int(head[FH_ROOTS])], FORM_PAIRS)
+            t.answer(out, 3, p, [Int(head[FH_ROOTS + 1])], FORM_PAIRS)
+            t.answer(out, 4, FH_GAIN, List[Int](), FORM_WORDS)
+    t.answer(out, 9, step, List[Int](), FORM_WORDS)
+    t.give(out)
+    _ = s^  # (its words are read by the copies above, which have waited)
     return out^

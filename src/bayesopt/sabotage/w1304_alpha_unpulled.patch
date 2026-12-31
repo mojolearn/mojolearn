@@ -1,0 +1,8 @@
+diff --git a/bayesopt/model_pull_cells.mojo b/bayesopt/model_pull_cells.mojo
+--- a/bayesopt/model_pull_cells.mojo
++++ b/bayesopt/model_pull_cells.mojo
+@@ -140,3 +140,3 @@
+                 to[unsafe_offset=d + j] = dfma(v, k[unsafe_offset=j], to[unsafe_offset=d + j])
+-            alpha = dfma(g[unsafe_offset=t], k[unsafe_offset=r], alpha)
++            alpha = dfma(D64_ZERO, k[unsafe_offset=r], alpha)  # SABOTAGE (w1304-alpha-unpulled)
+         to[unsafe_offset=d + n] = dfma(sd, alpha, to[unsafe_offset=d + n])

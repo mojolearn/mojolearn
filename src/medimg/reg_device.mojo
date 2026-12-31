@@ -78,6 +78,17 @@ def mi_grad_kernel(src: MiF32Ptr, dst: MiF32Ptr, n_in: Int32, rank_in: Int32, d0
         dst[unsafe_offset=r * n + t] = mi_grad_point(src, t, r, rank, Int(d0_in), Int(d1_in), Int(d2_in))
 
 
+def mi_affine_coef_kernel(words: MiF32Ptr, coef: MiF32Ptr, rank_in: Int32):
+    """affine_transform's matrix and offset, `words`, in the places of a coefficient table (`medimg_affine_device`)."""
+    if _gid() != 0:
+        return
+    var rank = Int(rank_in)
+    for i in range(rank):  # small-loop(rank <= 3)
+        for j in range(rank):  # small-loop(rank <= 3)
+            coef[unsafe_offset=3 * i + j] = words[unsafe_offset=i * rank + j]
+        coef[unsafe_offset=9 + i] = words[unsafe_offset=rank * rank + i]
+
+
 def mi_affine_coords_kernel(coef: MiF32Ptr, coords: MiF32Ptr, n_in: Int32, rank_in: Int32, d0_in: Int32,
                             d1_in: Int32, d2_in: Int32):
     var t = _gid()
@@ -420,14 +431,20 @@ def medimg_affine_device(a: List[Int], p: List[Int], f: List[Float64], there: In
     var out_real = mi_real_dims(rank, p[AW_OUT], p[AW_OUT + 1], p[AW_OUT + 2])
     var n_in = mi_count(in_real)
     var n = mi_count(out_real)
-    var mo = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[1])
     var coef = List[Float32](length=RC_LEN, fill=Float32(0))
-    for i in range(rank):  # small-loop(rank <= 3)
-        for j in range(rank):  # small-loop(rank <= 3)
-            coef[3 * i + j] = mo[unsafe_offset=i * rank + j]
-        coef[9 + i] = mo[unsafe_offset=rank * rank + i]
+    if not img_there(there, 1):
+        var mo = MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=a[1])
+        for i in range(rank):  # small-loop(rank <= 3)
+            for j in range(rank):  # small-loop(rank <= 3)
+                coef[3 * i + j] = mo[unsafe_offset=i * rank + j]
+            coef[9 + i] = mo[unsafe_offset=rank * rank + i]
     var ctx = process_ctx[MI_CTX_SLOT]()
     var coefb = _up_f32(ctx, coef)
+    if img_there(there, 1):  # the matrix' words were made on the device (medimg/affine_lent.mojo)
+        var given = device_view[DType.float32](ctx, a[1], rank * rank + rank)
+        ctx.enqueue_function[mi_affine_coef_kernel](
+            given.unsafe_ptr(), coefb.unsafe_ptr(), Int32(rank), grid_dim=(1, 1, 1), block_dim=(1, 1, 1))
+        _ = given^  # a view: the caller holds the words
     var coords = ctx.enqueue_create_buffer[DType.float32](rank * n)
     ctx.enqueue_function[mi_affine_coords_kernel](
         coefb.unsafe_ptr(), coords.unsafe_ptr(), Int32(n), Int32(rank), Int32(p[AW_OUT]), Int32(p[AW_OUT + 1]),

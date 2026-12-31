@@ -103,7 +103,7 @@ struct BoFit(Movable):
         self.held = List[Float64]()
 
 
-struct _Evaluation(BoAnswers, Movable):
+struct BoLikelihood(BoAnswers, Movable):
     """The launches of one evaluation of `problems` problems; `asked`: from the searches' points, with gradients."""
 
     var n: Int
@@ -129,7 +129,7 @@ struct _Evaluation(BoAnswers, Movable):
 
     def evaluate[C: BoColumn](mut self, mut c: C, a: QuadArgs) raises:
         c.run[BC_THETA](self.problems, 0, 0, 40 * (self.d + 2), a)
-        var frame = W_LEN  # (the parts stand where `bo_fit_on` put them: K right behind the frame, L behind it)
+        var frame = W_LEN  # (the parts stand where `bo_fit_rooms` put them: K right behind the frame, L behind it)
         self.likelihood(c, frame, frame + self.problems * self.n * self.n)
         c.run[BC_SLOPE](self.problems * self.n, 0, 0, self.n * self.n // 3 + 20 * self.n * (self.d + 8), QuadArgs())
         c.run[BC_ANSWER](self.problems, 0, 0, (self.n + 80) * (self.d + 2), a)
@@ -143,17 +143,28 @@ def _log(v: Float64) -> Float64:
     return dv(dlog(dw(v)))
 
 
-def bo_fit_on[C: BoColumn](g: BoFit, address: Int, there: Bool, where: String) raises:
-    """The fit on column C, its model as float64 words at `address`."""
+def bo_fit_free(g: BoFit) -> Int:
+    """The logarithms a fit seeks of one output: the lengthscales, the scale without the priors, the noise that is not given."""
+    return g.d + (0 if g.prior else 1) + (0 if g.noise.address != 0 else 1)
+
+
+def bo_fit_bounds(g: BoFit, k: Int) -> Tuple[Float64, Float64]:
+    """The least and the largest value of the free logarithm k."""
+    if k < g.d:
+        return (_log(_LENGTH_LEAST), _log(_LENGTH_MOST))
+    if k == g.d and not g.prior:
+        return (_log(_SCALE_LEAST), _log(_SCALE_MOST))
+    return (_log(_NOISE_LEAST), _log(_NOISE_MOST))
+
+
+def bo_fit_rooms(mut f: BoFrame, g: BoFit, starts: Int, slopes: Bool) -> Int:
+    """The parts of a fit of `starts` problems an output behind the frame, K, L and L^-1 first (`BoLikelihood.evaluate`), and its whole numbers;
+    where the variances given are loaded. `slopes`: with room for the rows' parts of the gradient."""
     var n = g.n
     var d = g.d
     var m = g.m
     var fixed = g.noise.address != 0
-    var sought = len(g.held) == 0
-    var free = d + (0 if g.prior else 1) + (0 if fixed else 1)
-    var starts = BO_STARTS if sought else 1
     var problems = m * starts
-    var f = BoFrame()
     f.room(W_K, problems * n * n)
     f.room(W_L, problems * n * n)
     f.room(W_I, problems * n * n)
@@ -168,24 +179,30 @@ def bo_fit_on[C: BoColumn](g: BoFit, address: Int, there: Bool, where: String) r
     f.room(W_BOX, 2 * d)
     f.room(W_TH, problems * (d + 2))
     f.room(W_U, problems * 3 * n)
-    f.room(W_G, problems * n * (d + 2) if sought else 0)
+    f.room(W_G, problems * n * (d + 2) if slopes else 0)
     f.room(W_E, problems * FE_LEN)
     f.room(W_ACT, problems)
-    f.room(W_OUT, model_words(m, n, d))
     f.set(W_N, n)
     f.set(W_D, d)
     f.set(W_M, m)
     f.set(W_P, problems)
     f.set(W_STARTS, starts)
-    f.set(W_T, free)
+    f.set(W_T, bo_fit_free(g))
     f.set(W_KERNEL, g.kernel)
     f.set(W_PRIOR, 1 if g.prior else 0)
     f.set(W_FREE_SCALE, 0 if g.prior else 1)
     f.set(W_FIXED, 1 if fixed else 0)
     f.set(W_SCALE_Y, 1 if g.standardize else 0)
     f.set(W_NEGATED, 1 if g.negated else 0)
-    var search = BoSearch(free, problems)
-    var c = C(f.total, search.words if sought else 1)
+    return raw_noise
+
+
+def bo_fit_given[C: BoColumn](mut c: C, f: BoFrame, g: BoFit, raw_noise: Int) raises:
+    """The data on the column, scaled: the points in the unit box, the outcomes and their noise standardized."""
+    var n = g.n
+    var d = g.d
+    var m = g.m
+    var fixed = g.noise.address != 0
     c.put(0, f.words.copy())
     c.load(f.at(W_X), g.x.address, n * d, g.x.wide, g.x.there)
     c.load(f.at(W_YRAW), g.y.address, n * m, g.y.wide, g.y.there)
@@ -202,6 +219,24 @@ def bo_fit_on[C: BoColumn](g: BoFit, address: Int, there: Bool, where: String) r
     c.run[BC_STAND](m, 0, 0, 8 * n, QuadArgs())
     c.run[BC_UNIT](n * d, 0, 0, 4, QuadArgs(f.at(W_X), f.at(W_XU), f.at(W_BOX), f.at(W_BOX) + d))
     c.run[BC_OUTCOME](n * m, 0, 0, 8, QuadArgs(raw_noise if fixed else 0))
+
+
+def bo_fit_on[C: BoColumn](g: BoFit, address: Int, there: Bool, where: String) raises:
+    """The fit on column C, its model as float64 words at `address`."""
+    var n = g.n
+    var d = g.d
+    var m = g.m
+    var fixed = g.noise.address != 0
+    var sought = len(g.held) == 0
+    var free = bo_fit_free(g)
+    var starts = BO_STARTS if sought else 1
+    var problems = m * starts
+    var f = BoFrame()
+    var raw_noise = bo_fit_rooms(f, g, starts, sought)
+    f.room(W_OUT, model_words(m, n, d))
+    var search = BoSearch(free, problems)
+    var c = C(f.total, search.words if sought else 1)
+    bo_fit_given(c, f, g, raw_noise)
     var numbers = List[UInt64](length=m * (d + 2), fill=D64_ZERO)  # an output's lengthscales, scale and noise, in the end
     var ends = List[UInt64](length=m * FE_LEN, fill=D64_ZERO)
     if sought:
@@ -210,14 +245,9 @@ def bo_fit_on[C: BoColumn](g: BoFit, address: Int, there: Bool, where: String) r
         var noises: List[Float64] = [-5.0, -2.0, -7.0, -4.0]
         var bounds = List[Float32](length=2 * free, fill=Float32(0))
         for k in range(free):  # small-loop(the free numbers)
-            var low = _LENGTH_LEAST
-            var high = _LENGTH_MOST
-            if k >= d:
-                var scale = k == d and not g.prior
-                low = _SCALE_LEAST if scale else _NOISE_LEAST
-                high = _SCALE_MOST if scale else _NOISE_MOST
-            bounds[k] = _single(_log(low))
-            bounds[free + k] = _single(_log(high))
+            var ends_ = bo_fit_bounds(g, k)
+            bounds[k] = _single(ends_[0])
+            bounds[free + k] = _single(ends_[1])
         var from_ = List[Float32](capacity=problems * free)
         for p in range(problems):  # small-loop(the searches)
             var s = p % starts
@@ -229,7 +259,7 @@ def bo_fit_on[C: BoColumn](g: BoFit, address: Int, there: Bool, where: String) r
                 else:
                     from_.append(_single(noises[s]))
         c.put_singles(search.starts, from_^)
-        var evaluation = _Evaluation(n, d, problems)
+        var evaluation = BoLikelihood(n, d, problems)
         var info = search.run(c, evaluation, bounds^, g.maxiter, Float32(1.0e-5), Float32(1.0e-7), where)
         var x = c.take_singles(search.x, problems * free)
         for o in range(m):  # small-loop(the outputs)
@@ -254,7 +284,7 @@ def bo_fit_on[C: BoColumn](g: BoFit, address: Int, there: Bool, where: String) r
     c.put(0, f.words.copy())
     c.put(f.at(W_TH), numbers^)
     c.put(f.at(W_E), ends^)
-    var last = _Evaluation(n, d, m)
+    var last = BoLikelihood(n, d, m)
     last.likelihood(c, f.at(W_K), f.at(W_L))
     c.run[BC_ANSWER](m, 0, 0, 80 * (d + 2), QuadArgs())
     var told = c.take(f.at(W_E), m * FE_LEN)

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """SINGLE FILTERS AND SMALL FORMS OF scipy.signal (lane w804, 2026-12-23): iirnotch, iirpeak, iircomb, gammatone,
-band_stop_obj and abcd_normalize: host float64 arithmetic on a filter's own few numbers, every product pinned
+and band_stop_obj: host float64 arithmetic on a filter's own few numbers, every product pinned
 (signal/sig_math.mojo), so the bits are the same everywhere; no array of data is involved, so they answer under either
 device word. czt_points, the points of the CZT and ZoomFFT objects and firwin_2d answer as many numbers as are asked for: one
 launch on the library's column (signal/more_cells.mojo MC_ROOT .. MC_RADIAL). No function here takes a signal.
@@ -15,7 +15,6 @@ from core.fn_entry_kit import FnResult
 from core.special_ellip_d64 import sx_ellipk
 from signal.analog_design import acosh64, pow10m1
 from signal.design import firwin_design, firwin_of_window
-from signal.filter_forms import StateForm
 from signal.more_cells import MC_ARC, MC_PRODUCT, MC_RADIAL, MC_ROOT, MC_SPIRAL
 from signal.samples_run import SampleTables, samples_run
 from signal.sig_decide import sig_firwin_cut
@@ -174,46 +173,6 @@ def band_stop_order(wp: Float64, ind: Int, passb: List[Float64], stopb: List[Flo
     var d0 = dv(sx_ellipk(dw(m0), dw(1.0 - m0))) / dv(sx_ellipk(dw(1.0 - m0), dw(m0)))
     var d1 = dv(sx_ellipk(dw(m1), dw(1.0 - m1))) / dv(sx_ellipk(dw(1.0 - m1), dw(m1)))
     return d0 / d1
-
-
-struct GivenMatrix(Copyable, Movable):
-    """One of abcd_normalize's four, or none (0 x 0)."""
-    var values: List[Float64]
-    var rows: Int
-    var cols: Int
-
-    def __init__(out self):
-        self.values = List[Float64]()
-        self.rows = 0
-        self.cols = 0
-
-
-def _fitted(m: GivenMatrix, rows: Int, cols: Int, name: String) raises -> List[Float64]:
-    if len(m.values) == 0:
-        return List[Float64](length=rows * cols, fill=0.0)
-    if m.rows != rows or m.cols != cols:
-        raise Error("ValueError: Parameter " + name + " has shape (" + String(m.rows) + ", " + String(m.cols)
-                    + ") but should be (" + String(rows) + ", " + String(cols) + ")!")
-    return m.values.copy()
-
-
-def states_completed(a: GivenMatrix, b: GivenMatrix, c: GivenMatrix, d: GivenMatrix, given: List[Bool]) raises -> StateForm:
-    """abcd_normalize: the matrices not given as zeros of the shape the others say."""
-    if not (given[0] or given[1] or given[2]):
-        raise Error("ValueError: Dimension n is undefined for parameters A = B = C = None!")
-    if not (given[1] or given[3]):
-        raise Error("ValueError: Dimension p is undefined for parameters B = D = None!")
-    if not (given[2] or given[3]):
-        raise Error("ValueError: Dimension q is undefined for parameters C = D = None!")
-    var n = a.rows if a.rows != 0 else (b.rows if b.rows != 0 else c.cols)
-    var p = b.cols if b.cols != 0 else d.cols
-    var q = c.rows if c.rows != 0 else d.rows
-    var s = StateForm(n, p, q)
-    s.a = _fitted(a, n, n, String("A"))
-    s.b = _fitted(b, n, p, String("B"))
-    s.c = _fitted(c, q, n, String("C"))
-    s.d = _fitted(d, q, p, String("D"))
-    return s^
 
 
 def spiral_points[DEVICE: Bool](m: Int, ratio: C64, has_ratio: Bool, start: C64, mut made: FnResult) raises:

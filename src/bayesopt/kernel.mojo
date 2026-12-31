@@ -6,19 +6,19 @@ float64 words (core/d64_words.mojo). With r the distance measured in lengthscale
     RBF          s e^(-r^2 / 2)                                 h = the value
 so that d k / d x_a = -h (x_a - z_a) / l_a^2 and d k / d log l_a = h ((x_a - z_a) / l_a)^2.
 
-gaussian_process/gp_stationary_cells.mojo has the same formulas over float32 lanes, the estimator's width. An acquisition value is a small
-difference of posterior numbers, so these are float64; the forms share no word. No state."""
+Matern 5/2 and its slope are core/stationary_forms.mojo's one body, which the float32 estimators of gaussian_process/ call at their own
+width: an acquisition value is a small difference of posterior numbers, so it is float64 here. No state."""
 from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_ZERO, dadd, ddiv, dexp, dfma, dgt, dlog, dlt, dmul, dneg, dsqrt, dsub,
 )
 from core.special_d64 import sd_ndtr
+from core.stationary_forms import matern52_slope, matern52_value
 from core.tails_d64 import d_mills, d_norm_logpdf
 from bayesopt.words import KN_RBF
 
 comptime BW = MutPointer[UInt64, MutAnyOrigin]
 
 comptime _SQRT5 = UInt64(0x4001E3779B97F4A8)        # 2.23606797749979
-comptime _FIVE_THIRDS = UInt64(0x3FFAAAAAAAAAAAAB)  # 1.6666666666666667
 comptime _HUNDRED = UInt64(0x4059000000000000)
 comptime _THREE = UInt64(0x4008000000000000)
 comptime _FIFTEEN = UInt64(0x402E000000000000)
@@ -43,9 +43,8 @@ def bo_kernel(kind: Int, r2: D64, scale: D64, mut slope: D64) -> D64:
         return slope
     var t = dmul(_SQRT5, dsqrt(r2))
     var e = dmul(scale, dexp(dneg(t)))
-    var first = dadd(D64_ONE, t)
-    slope = dmul(_FIVE_THIRDS, dmul(first, e))
-    return dmul(dfma(_FIVE_THIRDS, r2, first), e)
+    slope = matern52_slope[DType.uint64, 1](D64_ONE, t, e)
+    return matern52_value[DType.uint64, 1](t, e)
 
 
 @always_inline

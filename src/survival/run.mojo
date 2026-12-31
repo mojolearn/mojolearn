@@ -72,13 +72,23 @@ comptime SCAN_NOT_BINARY = 2
 comptime SCAN_NOT_POSITIVE = 4
 #: a word equal to `at` whose event flag is 0 (`censored_at`)
 comptime SCAN_CENSORED_AT = 8
+#: a word not above the one before it: asked by `events` = SCAN_RISING
+comptime SCAN_NOT_RISING = 16
+comptime SCAN_RISING = -1
+#: a finite word that is no whole number: asked by `events` = SCAN_WHOLE
+comptime SCAN_NOT_WHOLE = 32
+comptime SCAN_WHOLE = -2
+#: the codes of labels lent on the device (`CodesRequest`; the device column's only; 12 and on: survival/cox_baseline.mojo)
+comptime RUN_CODES = 40
 
-#: `MetricRequest.there`'s bits (lane w911): the test times and events, the scores, the training times and events
+#: `MetricRequest.there`'s bits (lane w911): the test times and events, the scores, the training times and events, the
+#: evaluation times
 comptime MR_THERE_T = 1
 comptime MR_THERE_E = 2
 comptime MR_THERE_RISK = 4
 comptime MR_THERE_TRAIN_T = 8
 comptime MR_THERE_TRAIN_E = 16
+comptime MR_THERE_TIMES = 32
 
 #: KmFitRequest's scalar outputs
 comptime KM_OUT_ROWS = 0
@@ -775,13 +785,45 @@ comptime LR_THERE_WT = 4
 comptime LR_THERE_DUR_B = 8
 comptime LR_THERE_EV_B = 16
 comptime LR_THERE_WT_B = 32
+#: the group codes, made on the device by RUN_CODES
+comptime LR_THERE_CODES = 64
+
+
+struct CodesRequest(Copyable, Movable):
+    """RUN_CODES (device column only): the codes 0 .. k-1, in ascending label order, of the `n` >= 1 float64 labels lent at
+    device `labels`, into the n int32 words at device `codes`; `out` takes k, one float64 word."""
+    var labels: Int
+    var n: Int
+    var codes: Int
+    var out: Int
+
+    def __init__(out self, labels: Int, n: Int, codes: Int, result: Int):
+        self.labels = labels
+        self.n = n
+        self.codes = codes
+        self.out = result
+
+    def write(self) -> Words:
+        var w = Words(RUN_CODES)
+        w.put(self.labels)
+        w.put(self.n)
+        w.put(self.codes)
+        w.put(self.out)
+        return w^
+
+    @staticmethod
+    def read(mut r: WordReader) raises -> CodesRequest:
+        var labels = r.int()
+        var n = r.int()
+        var codes = r.int()
+        return CodesRequest(labels, n, codes, r.int())
 
 
 struct ScanRequest(Copyable, Movable):
     """RUN_SCAN (lane w911; device column only): what the refusals of a function read of `n` float64 words lent on the
     device, so that the words stay there: `out` takes SCAN_WORDS words, the SCAN_* flags (an integer), the smallest and the
     largest value (float64 bits; read them only when SCAN_NOT_FINITE is clear). `events` (0: none) are n event flags beside
-    x for SCAN_CENSORED_AT."""
+    x for SCAN_CENSORED_AT, or SCAN_RISING for SCAN_NOT_RISING, or SCAN_WHOLE for SCAN_NOT_WHOLE."""
     var x: Int
     var n: Int
     var events: Int

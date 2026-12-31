@@ -296,7 +296,9 @@ def program_slots_push[E: Exec & Movable & Deinitable, KIND: Int](
                     places.append(vbuf)
                     counts.append(n)
                 else:
-                    places.append(FP(unsafe_from_address=0))  # (the output does not depend on this input: no term)
+                    # (the output does not depend on this input: no term; its negative count says the place is never read: the
+                    # direction's own address stands there, since a pointer is never null)
+                    places.append(FP(unsafe_from_address=direction.address))
                     counts.append(-n)
                 first += n
             if len(gs) > 0:

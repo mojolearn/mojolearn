@@ -597,7 +597,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
         p.b_stride = r.b_stride
         p.lent = r.lent
         p.bound = r.bound.copy()
-        var words = trust_rules_solve[not MEMBER_ROUTE_COLUMN_HOST](p, o.maxiter, o.f, bounds, r.meq, r.mineq, rules, r.room)
+        var words = trust_rules_solve[not MEMBER_ROUTE_COLUMN_HOST](p, o.maxiter, o.f, bounds, r.meq, r.mineq, rules, r.room, where)
         x = opt_put("x", words, 0, opt_out_shape(r.is_batch, r.batch, n))
         g = opt_put("grad", words, r.batch * n, opt_out_shape(r.is_batch, r.batch, n))
         for k in range(len(info)):  # PACK: the problems' info rows

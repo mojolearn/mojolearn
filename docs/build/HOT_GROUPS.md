@@ -779,7 +779,9 @@ own call of `sparse.linalg`.
 
 THE CONVEX LAYERS (lane w1295, 2026-12-31), one unit appended: `cvxlayers`, the table `mojolearn.cvxlayers.functions.v1` and its rules
 (`cvxlayers/`). An edit under `cvxlayers/` rebuilds cvxlayers alone. It compiles `optimize/simplex_body.mojo`, `optimize/words.mojo`,
-`optimize/rule_arguments.mojo` and `cholesky/trsm_cell.mojo`: an edit of one of those rebuilds one library more than before.
+`optimize/rule_arguments.mojo` and `cholesky/trsm_cell.mojo`: an edit of one of those rebuilds one library more than before. The
+projection onto a simplex is `core/simplex_line.mojo`, which Sequential's layer sparsemax runs too (`autograd/nn_sparsemax_ops.mojo`):
+an edit of it rebuilds cvxlayers and the libraries that hold `sequence/dispatch.mojo`.
 
 ALGEBRAIC MULTIGRID (lane w1204, 2026-12-31), one unit appended: `multigrid`, the table `mojolearn.sparse.multigrid.v1` and its rule
 (`multigrid/`). An edit there rebuilds multigrid alone. The cycle is a node of a linear operator (`operators/words.mojo`, `steps.mojo`,

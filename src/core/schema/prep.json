@@ -1386,17 +1386,16 @@
         },
         {
           "name": "flavor", "type": "enum", "default": "seurat", "pack": {"word": 1},
-          "spellings": {"seurat": 0, "cell_ranger": 1, "seurat_v3": 2},
-          "refused": {"seurat_v3_paper": "ValueError: flavor='seurat_v3_paper' is not supported; use 'seurat_v3' (the median rank sorted before the batch count)"},
-          "enum_text": "ValueError: flavor must be 'seurat', 'cell_ranger' or 'seurat_v3', got '{str}'",
+          "spellings": {"seurat": 0, "cell_ranger": 1, "seurat_v3": 2, "seurat_v3_paper": 3},
+          "enum_text": "ValueError: flavor must be 'seurat', 'cell_ranger', 'seurat_v3' or 'seurat_v3_paper', got '{str}'",
           "kind_texts": ["ValueError: flavor must be a string, got {repr}", "ValueError: flavor must be a string, got {repr}", "ValueError: flavor must be a string, got {repr}", "", "ValueError: flavor must be a string, got {repr}"],
           "stage": "fit", "value": "str",
-          "doc": "``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean."
+          "doc": "``'seurat'`` and ``'cell_ranger'`` expect log-transformed data and rank genes by their dispersion normalized within bins of similar mean; ``'seurat_v3'`` expects raw counts and ranks genes by their variance after a loess fit of variance on mean; ``'seurat_v3_paper'`` does the same and, with several batches, orders the genes by the number of batches that chose them before their median rank (``'seurat_v3'``: the rank first), as Scanpy does."
         },
         {
           "name": "n_top_genes", "type": "number", "default": null, "pack": {"word": 2},
           "none": -1,
-          "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "flavor", "in": ["seurat_v3"]}]}, "words": {"2": 2000}}],
+          "when": [{"if": {"all": [{"param": "@self", "none": true}, {"param": "flavor", "in": ["seurat_v3", "seurat_v3_paper"]}]}, "words": {"2": 2000}}],
           "note": "FILE FIX number_none_by {flavor: {seurat_v3: 2000}}: None is -1, or 2000 under flavor='seurat_v3' (the when entry).",
           "min": {"value": 1, "inclusive": true, "text": "ValueError: n_top_genes must be a positive integer or None"},
           "kind_texts": ["", "TypeError: n_top_genes must be an integer, got {repr}", "TypeError: n_top_genes must be an integer, got {repr}", "TypeError: n_top_genes must be an integer, got {repr}", ""],
@@ -1458,9 +1457,9 @@
         {"name": "means_", "block": "FAMILY", "shape": "[d]", "dtype": "F32", "doc": "Each gene's mean."},
         {"name": "dispersions_", "block": "FAMILY+1", "when_word": {"at": 1, "in": [0, 1]}, "shape": "[d]", "dtype": "F32", "doc": "The dispersions (``'seurat'`` and ``'cell_ranger'``)."},
         {"name": "dispersions_norm_", "block": "FAMILY+2", "when_word": {"at": 1, "in": [0, 1]}, "shape": "[d]", "dtype": "F32", "doc": "The normalized dispersions (``'seurat'`` and ``'cell_ranger'``)."},
-        {"name": "variances_", "block": "FAMILY+1", "when_word": {"at": 1, "in": [2]}, "shape": "[d]", "dtype": "F32", "doc": "The variances (``'seurat_v3'``)."},
-        {"name": "variances_norm_", "block": "FAMILY+2", "when_word": {"at": 1, "in": [2]}, "shape": "[d]", "dtype": "F32", "doc": "The normalized variances (``'seurat_v3'``)."},
-        {"name": "highly_variable_rank_", "block": "FAMILY+3", "when_word": {"at": 1, "in": [2]}, "shape": "[d]", "dtype": "F32", "doc": "The median rank over batches (``'seurat_v3'``)."},
+        {"name": "variances_", "block": "FAMILY+1", "when_word": {"at": 1, "in": [2, 3]}, "shape": "[d]", "dtype": "F32", "doc": "The variances (``'seurat_v3'``)."},
+        {"name": "variances_norm_", "block": "FAMILY+2", "when_word": {"at": 1, "in": [2, 3]}, "shape": "[d]", "dtype": "F32", "doc": "The normalized variances (``'seurat_v3'``)."},
+        {"name": "highly_variable_rank_", "block": "FAMILY+3", "when_word": {"at": 1, "in": [2, 3]}, "shape": "[d]", "dtype": "F32", "doc": "The median rank over batches (``'seurat_v3'``)."},
         {"name": "highly_variable_", "block": "FAMILY+4", "as": "I32", "shape": "[d]", "dtype": "F32", "doc": "1 for a selected gene, 0 otherwise."},
         {"name": "highly_variable_nbatches_", "block": "FAMILY+5", "as": "I32", "shape": "[d]", "dtype": "F32", "doc": "The number of batches that selected each gene (several batches, or ``'seurat_v3'``); empty when there is none."}
       ]

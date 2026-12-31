@@ -76,12 +76,10 @@ comptime SY_BASE = SJ_BASE + SJ_WORDS
 comptime SY_WORDS = 36
 #: x_prep/stats_nulls.mojo: 1186
 comptime SN_BASE = SY_BASE + SY_WORDS
-comptime SN_WORDS = 193
-#: (lane w1280) the last of them: the finishes of the statistics that ended on the host (x_prep/stats_finish.mojo FI_*), and the word of
-#: the two-sample KS test's, which the scorecard's unit stages too (x_prep/ks_there.mojo) and so reads here
-comptime FI_WORDS = 19
+comptime SN_WORDS = 197
+#: (lane w1280) the last of them: the finishes of the statistics that ended on the host (x_prep/stats_finish.mojo FI_*)
+comptime FI_WORDS = 23
 comptime FI_BASE = SN_BASE + SN_WORDS - FI_WORDS
-comptime FI_KS_WORD = FI_BASE + 4
 #: (lane w805) the censored fits' (x_prep/stats_censored.mojo): the start's sample (1360), then the likelihood's blocks, a word a law
 #: code (x_prep/stage_split.mojo STAGE_CENSORED)
 comptime SX_PLACE = SN_BASE + SN_WORDS

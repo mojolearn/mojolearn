@@ -1,0 +1,8 @@
+diff --git a/signal/form_run.mojo b/signal/form_run.mojo
+--- a/signal/form_run.mojo
++++ b/signal/form_run.mojo
+@@ -117,3 +117,3 @@
+         if self.stay.there:
+-            self.run.land(src, words, dst, FN_F64)
++            self.run.land(0, words, dst, FN_F64)  # SABOTAGE w1281-form-answer-from-the-head: an answer that stays on the device is the run's first words
+             return

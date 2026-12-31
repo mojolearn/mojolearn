@@ -44,6 +44,9 @@ comptime NDI_WINDOW_MIN = 1  # the minimum of element + value (a grey erosion's 
 comptime NDI_WINDOW_MAX = 2
 comptime NDI_WINDOW_RANK_FEW = 3  # at most `ndi_rank_few` elements: sorted in the thread's own words
 comptime NDI_WINDOW_RANK_MANY = 4  # any count: the word found bit by bit, a pass over the window a bit
+comptime NDI_WINDOW_GIVEN = 5  # the sum over weights that lie on the device: the ones SUM's words leave out are passed over
+#: scipy drops weights of this size or less from a correlation (DBL_EPSILON, 2^-52: a float32 number too).
+comptime NDI_WEIGHT_NONE = Float32(2.220446049250313e-16)
 
 #: The most float32 elements the sorting rank body holds.
 comptime NDI_RANK_FEW = 32
@@ -208,9 +211,24 @@ def ndi_rank_point[KIND: Int, E: DType, K: DType](src: MutPointer[Scalar[E], Mut
 def ndi_window_point[KIND: Int](src: ImgF32Ptr, g: ImgI32Ptr, v: ImgF32Ptr, rank: Int, m: Int, fmode: Int, cval: Float32,
                                 t: Int) -> Float32:
     """Element `t` of a filter over the `m` kept elements of a footprint. `v`: the weight (SUM) or the value added
-    (MIN, MAX) of each."""
+    (MIN, MAX) of each; GIVEN: the weight of each, one too small to count passed over, and at v[m] the place of the one that
+    stands for them when none counts (image/ndi_pairs.mojo `ndi_taps_kernel`): SUM's terms in SUM's order."""
     var c = Array[Int, NDI_MAX_RANK](fill=0)
     var inside = ndi_window_inside(g, rank, t, c)
+    comptime if KIND == NDI_WINDOW_GIVEN:
+        var total = Float32(0)
+        var some = False
+        for k in range(m):  # small-loop(the window's elements)
+            var w = v[unsafe_offset=k]
+            if abs(w) <= NDI_WEIGHT_NONE:
+                continue
+            var term = img_mul(_window_read[DType.float32](src, g, rank, k, c, inside, fmode, cval, t), w)
+            total = img_add(total, term) if some else term
+            some = True
+        if not some:
+            var k = Int(v[unsafe_offset=m])
+            total = img_mul(_window_read[DType.float32](src, g, rank, k, c, inside, fmode, cval, t), v[unsafe_offset=k])
+        return total
     var acc = _window_read[DType.float32](src, g, rank, 0, c, inside, fmode, cval, t)
     comptime if KIND == NDI_WINDOW_SUM:
         acc = img_mul(acc, v[unsafe_offset=0])

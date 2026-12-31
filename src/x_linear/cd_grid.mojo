@@ -23,7 +23,7 @@ below) when the page fits; the per-value kernels otherwise. (The
 `MOJOLEARN_X_LINEAR_ENETCV_GRID` / `_STAGED` A/B switches were deleted,
 cpu-gpu-cleanup c-linear.)
 """
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_fill, fold_x_store_into
 from max.gpu import block_idx, block_dim, thread_idx
 from std.atomic import Atomic
 from max.gpu.sync import barrier
@@ -1157,7 +1157,7 @@ def enetcv_fit_grid(
             dtw.unsafe_ptr(), wit.p(), Int32(wo), nonce, grid_dim=1, block_dim=nt,
         )
         wo += 1
-        if n_out > 0:
+        if n_out > 0 and Int(res) > 0:
             ctx.enqueue_copy(dst_ptr=res, src_buf=dout)
         if wo > ECV_WIT_CAP:
             raise Error("ElasticNetCV: witness capacity")
@@ -1166,6 +1166,8 @@ def enetcv_fit_grid(
         tries += 1
         if tries >= WITNESS_TRIES:
             wit.fail()
+    if n_out > 0 and Int(res) < 0:  # (a record that stays on the device, in the slot this word names: a path's)
+        fold_x_store_into(ctx, Int(res), dout, n_out)
     ctx.synchronize()
     _ = hip^
     _ = hfp^

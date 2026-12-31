@@ -179,6 +179,8 @@ from autograd.nn_graph_kinds import (
     is_nn_graph_kind, ngk_shape, ngk_sizes, ngk_names, ngk_bounds, ngk_dims, ngk_forward, ngk_owns, NgkRules,
 )
 from autograd.nn_block_kinds import nbk_graph_address
+# code 105, sparsemax (autograd/nn_sparsemax.mojo): a kernel of its own over core/simplex_line.mojo, its VJP NnSparsemaxRules
+from autograd.nn_sparsemax import is_nn_sparsemax, nn_sparsemax_shape, nn_sparsemax_forward, NnSparsemaxRules
 # nn-conv3d end
 
 comptime LAYER_SILU = 32
@@ -227,6 +229,7 @@ comptime LAYER_LOG_SOFTMAX = 77
 #:   99 autograd/nn_moe.mojo (moe; lane p090n-kinds2): MoEBlock's kernels and route_ops' MoE VJPs
 #:   100..104 autograd/nn_graph_kinds.mojo (gcn_conv, sage_conv, gat_conv, gin_conv, spectral_conv1d; lane
 #:          nf-leftovers-2): mojolearn.neuralops' programs through the executor, one body
+#:   105 autograd/nn_sparsemax.mojo (sparsemax): no parameters, so only block_shape and block_forward call it
 #: BLOCK_UNUSED_FIRST..BLOCK_UNUSED_LAST were never assigned and are not layers.
 comptime BLOCK_FIRST = 32
 comptime LAYER_PROJECTED_LSTM = 78
@@ -239,7 +242,8 @@ comptime LAYER_FLIP = 81
 # lane p090n-blocks (2026-12-01): 95..98 (autograd/nn_block_kinds.mojo LAYER_MAMBA1_BLOCK .. LAYER_TRANSFORMER_BLOCK)
 # lane p090n-kinds2 (2026-12-01): 99 moe (autograd/nn_moe.mojo LAYER_MOE)
 # lane nf-leftovers-2 (2026-12-02): 100..104 (autograd/nn_graph_kinds.mojo LAYER_GCN_CONV .. LAYER_SPECTRAL_CONV1D)
-comptime BLOCK_LAST = 104
+# 105 (autograd/nn_sparsemax.mojo LAYER_SPARSEMAX)
+comptime BLOCK_LAST = 105
 comptime BLOCK_UNUSED_FIRST = 68
 comptime BLOCK_UNUSED_LAST = 71
 
@@ -592,6 +596,8 @@ def block_shape(code: Int, xargs: List[Int], i: Int, f: Float32, cur: ShapeN, na
     # nf-leftovers-2: after every code of before (moe's included)
     if is_nn_graph_kind(code):
         return ngk_shape(code, xargs, i, f, cur, name)
+    if is_nn_sparsemax(code):  # after every code of before
+        return nn_sparsemax_shape(code, a0, a1, cur, name)
     raise Error(name + ": unknown layer code " + String(code))
 
 
@@ -1237,6 +1243,8 @@ def block_forward[E: Exec](
     # nf-leftovers-2: after every code of before (moe's included); the call's graph rides in the block runtime
     if is_nn_graph_kind(code):
         return ngk_forward(tape, ex, code, xargs, i, f, cur, P, Gr, off, h, train, nbk_graph_address(rt))
+    if is_nn_sparsemax(code):  # after every code of before
+        return nn_sparsemax_forward(tape, ex, code, a0, a1, cur, h)
     raise Error("model: unknown block code " + String(code))
 
 
@@ -1314,6 +1322,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         # nf-leftovers-2: the graph and spectral layers' tag (NgkRules), after every tag of before
         if ngk_owns(tag):
             return True
+        if NnSparsemaxRules.owns(tag):  # after every tag of before
+            return True
         return ImportRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1341,6 +1351,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
             return False  # route_ops MoeRules: every launch stores every destination word
         if ngk_owns(tag):
             return NgkRules().zeroed_destination(tag, saved, edge)
+        if NnSparsemaxRules.owns(tag):
+            return NnSparsemaxRules().zeroed_destination(tag, saved, edge)
         return ImportRules().zeroed_destination(tag, saved, edge)
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -1368,6 +1380,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
             return False  # route_ops MoeRules: the plain contract (the tape adds x's two contributions)
         if ngk_owns(tag):
             return False
+        if NnSparsemaxRules.owns(tag):
+            return NnSparsemaxRules().writes_total(tag, saved, edge)
         return ImportRules().writes_total(tag, saved, edge)
 
     def apply[E: Exec](
@@ -1406,6 +1420,8 @@ struct ModelRules(BackwardRules, ImplicitlyCopyable, Movable):
         # nf-leftovers-2: the graph and spectral layers' node, the layer's neuralops backward program
         elif ngk_owns(tag):
             NgkRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
+        elif NnSparsemaxRules.owns(tag):
+            NnSparsemaxRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
         else:
             ImportRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)
 

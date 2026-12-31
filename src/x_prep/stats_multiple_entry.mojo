@@ -15,7 +15,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
   addresses (SQ_FN_ADDRESSES): 0 the sample list (x_prep/stats_measures_entry.mojo reads it) or the differences, 1 the
     control or the standard errors, 2 the degrees of freedom, 3 the samples' sizes, 4 the control's size (float64)
   ints (SQ_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 the second's, 10 .. 17 its extents, 20 alternative (0
-    'two-sided', 1 'less', 2 'greater'), 21 equal_var, 22 .. 48 the ranks and extents of the arrays at 2, 3 and 4
+    'two-sided', 1 'less', 2 'greater'), 21 equal_var, 22 .. 48 the ranks and extents of the arrays at 2, 3 and 4, 49 .. 53 the dtype
+    words of the arrays at addresses 0 .. 4 (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay there)
   floats (SQ_FN_FLOATS): 0 confidence_level
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object, then those its confidence_interval takes back.
 
@@ -23,22 +24,25 @@ NO SEED: SciPy draws for dunnett's integral; here it is a quadrature (x_prep/sta
 dunnett's `rng` is a seed that changes no answer, as its doc says.
 
 THE GPU PATH. One x_prep program a call on this library's x_prep transport, every loop over the data and every quadrature in
-its units; the host reads the answers, and for an interval compares the degrees of freedom given.
+its units; the host reads the answers, and for an interval compares the degrees of freedom given (on the device where they lie there, by
+a small program before it, which says whether they are equal: one bound then serves every pair).
 
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import D64, D64_ZERO, ddiv, dsqrt, dv, dw
+from core.device_lent import is_lent_word
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, fn_array, fn_numbers
+from core.prep_stage_words import FI_BASE
 from x_prep.axis_plan import _count
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
-from x_prep.stats_ktests_entry import _fill
+from x_prep.stats_finish import FI_TAKE, FI_WITHIN
+from x_prep.stats_lent import StatsLent
 from x_prep.stats_measures_entry import (
-    _copy_words, _first_array, _fsum_tree, _mint, _sample_count, _samples_of, _second_array, _w32, _words, _Request,
+    _first_array, _fsum_tree, _mint, _sample_count, _samples_of, _second_array, _w32, _words, _Request,
 )
 from x_prep.stats_multiple import (
     SQ_AGAINST, SQ_BOUNDS, SQ_NODE, SQ_NODES, SQ_PAIRS, SQ_ROUNDS, SQ_START, SQ_STEP, SQ_TAIL, SQK_ONE_SIDED, SQK_RANGE,
@@ -57,7 +61,7 @@ comptime SQ_FN_DUNNETT_CI = 3
 comptime SQ_FN_OPERATION_COUNT = 4
 comptime SQ_FN_OPERATIONS = "0 tukey_hsd -;1 dunnett -;2 tukey_hsd_confidence_interval confidence_level;3 dunnett_confidence_interval confidence_level"
 comptime SQ_FN_ADDRESSES = 5
-comptime SQ_FN_INTS = 49
+comptime SQ_FN_INTS = 54
 comptime SQ_FN_FLOATS = 1
 
 comptime _Q_ALT = 20
@@ -65,6 +69,8 @@ comptime _Q_EQUAL_VAR = 21
 comptime _Q_THIRD = 22
 comptime _Q_FOURTH = 31
 comptime _Q_FIFTH = 40
+#: the dtype words of the arrays at addresses 0 .. 4
+comptime _Q_DTYPES = 49
 
 #: the most samples of one call (the comparisons are its square)
 comptime _MAX_SAMPLES = 1000
@@ -174,7 +180,7 @@ def _sizes_checked(a: FnIntPtr, q: FnIntPtr, k: Int, least: Int, one_d: String, 
     return sizes^
 
 
-def _tukey(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _tukey(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.tukey_hsd(*samples, equal_var=True)."""
     var k = _sample_count(a)
     if k < 2:
@@ -193,20 +199,21 @@ def _tukey(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SQ_PAIRS, cells, s.mean, s.square, s.sizes, k, 1 if equal else 0, o, o + 4 * cells,
                        o + 6 * cells, stat)
     _tails(prog, SQK_RANGE, cells, stat, o + 6 * cells, k, 0, _PLACES, o + 2 * cells)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    if _w32(ran.address(), s.infinite) > Float32(0):
-        raise Error("ValueError: Input samples must be finite.")
     var names: List[String] = [String("statistic"), String("pvalue"), String("standard_error"), String("df")]
     var fields = _fields_of(names^)
     var shape: List[Int] = [k, k]
     for u in range(4):  # small-loop(the answer's fields)
-        _copy_words(fields.alloc(u, shape), ran.address(), o + 2 * cells * u, 2 * cells)
+        lent.put(fields, u, shape, o + 2 * cells * u)
+    var ran = lent.run(prog, owners, fields)
+    if _w32(ran.address(), s.infinite) > Float32(0):
+        raise Error("ValueError: Input samples must be finite.")
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _dunnett(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _dunnett(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.dunnett(*samples, control, alternative='two-sided', rng=None)."""
     var k = _sample_count(a)
     var few = String("ValueError: Control and samples groups must have at least 1 observation")
@@ -235,20 +242,23 @@ def _dunnett(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var c = prog.work(2 * k)
     prep_program_stage(prog.program, SQ_AGAINST, k, s.mean, s.square, s.sizes, k, alt, o + 4 * k, o + 6 * k, o, c, o + 8 * k)
     _tails(prog, SQK_TWO_SIDED if alt == 0 else SQK_ONE_SIDED, k, c, o + 8 * k, k, loads, nz, o + 2 * k)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    var counts = List[D64]()  # the samples' sizes, then the control's: two fields of the answer
+    for j in range(k):  # small-loop(the samples' sizes)
+        counts.append(dw(lengths[j]))
+    counts.append(dw(Float64(control.count())))
+    var countw = _words(prog, counts)
     var names: List[String] = [String("statistic"), String("pvalue"), String("difference"), String("standard_error"),
                                String("df"), String("n_samples"), String("n_control")]
     var fields = _fields_of(names^)
     var shape: List[Int] = [k]
     var scalar = List[Int]()
     for u in range(4):  # small-loop(the answer's fields)
-        _copy_words(fields.alloc(u, shape), arena, o + 2 * k * u, 2 * k)
-    _copy_words(fields.alloc(4, scalar), arena, o + 8 * k, 2)
-    var at = fields.alloc(5, shape)
-    for j in range(k):  # small-loop(the samples' sizes)
-        _fill(at + 8 * j, 1, lengths[j])
-    _fill(fields.alloc(6, scalar), 1, Float64(control.count()))
+        lent.put(fields, u, shape, o + 2 * k * u)
+    lent.put(fields, 4, scalar, o + 8 * k)
+    lent.put(fields, 5, shape, countw)
+    lent.put(fields, 6, scalar, countw + 2 * k)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -260,7 +270,25 @@ def _level(f: FnF64Ptr) raises -> Float64:
     return f[unsafe_offset=0]
 
 
-def _interval(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _apart(lent: StatsLent, word: Int, count: Int) raises -> Bool:
+    """Whether the `count` binary64 numbers of the slot that hand-off word `word` names are not all equal to the first."""
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [word]
+    var x = enc_input(prog, 2 * count, 0)
+    var ends = prog.work(4)
+    prep_program_stage(prog.program, FI_BASE + FI_TAKE, 2, x, 0, ends, -1, 0)  # (stride 0: the first number twice)
+    var held = prog.work(2 * count)
+    var fl = prog.work(count)
+    prep_program_stage(prog.program, FI_BASE + FI_WITHIN, count, x, ends, held, fl)
+    var other = _fsum_tree(prog, fl, count)
+    var ran = lent.run_for_words(prog, owners)
+    var some = _w32(ran.address(), other) > Float32(0)
+    _ = ran^  # read above
+    _ = len(owners)
+    return some
+
+
+def _interval(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """TukeyHSDResult.confidence_interval and DunnettResult.confidence_interval(confidence_level=0.95) over the fields of
     the results."""
     var level = _level(f)
@@ -275,11 +303,15 @@ def _interval(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int
     if errors.count() != cells or (tukey and (not square or free.count() != cells)) or (
             not tukey and (len(gaps.dims) != 1 or k < 1 or free.count() != 1)):
         raise Error("ValueError: " + who + ": the arrays are the fields of one result")
-    var dfs = fn_numbers(a[unsafe_offset=2], free.count())
     var problems = 1
-    for u in range(1, len(dfs)):  # driver-loop: over the comparisons (their degrees of freedom: one bound serves equal ones)
-        if dfs[u] != dfs[0]:
-            problems = len(dfs)
+    if is_lent_word(free.address):
+        if free.count() > 1 and _apart(lent, free.address, free.count()):
+            problems = free.count()
+    else:
+        var dfs = fn_numbers(a[unsafe_offset=2], free.count())
+        for u in range(1, len(dfs)):  # driver-loop: over the comparisons (their degrees of freedom: one bound serves equal ones)
+            if dfs[u] != dfs[0]:
+                problems = len(dfs)
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2]]
     var gap = enc_input(prog, 2 * cells, 0)
@@ -304,11 +336,12 @@ def _interval(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int
         c = _critical(prog, SQK_TWO_SIDED if alt == 0 else SQK_ONE_SIDED, 1, df, k, loads, nz, level)
     var o = prog.alloc(4 * cells)
     prep_program_stage(prog.program, SQ_BOUNDS, cells, gap, error, c, 1 if problems > 1 else 0, alt, o, o + 2 * cells)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var names: List[String] = [String("low"), String("high")]
     var fields = _fields_of(names^)
-    _copy_words(fields.alloc(0, gaps.dims), ran.address(), o, 2 * cells)
-    _copy_words(fields.alloc(1, gaps.dims), ran.address(), o + 2 * cells, 2 * cells)
+    lent.put(fields, 0, gaps.dims, o)
+    lent.put(fields, 1, gaps.dims, o + 2 * cells)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -322,16 +355,25 @@ def stats_multiple_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
                 or not result):
             raise Error("RuntimeError: stats multiple entry: the request layout differs")
         var r = _Request(aa, pp, ff)
-        var a = r.a
         var q = r.q
+        var lent = StatsLent()
+        var interval = operation == SQ_FN_TUKEY_CI or operation == SQ_FN_DUNNETT_CI
+        if interval:
+            lent.array(r.a, q, SQ_FN_ADDRESSES, 0, 0, _Q_DTYPES, True)
+            lent.array(r.a, q, SQ_FN_ADDRESSES, 2, _Q_THIRD, _Q_DTYPES + 2, True)
+        else:
+            lent.samples(r.a, SQ_FN_ADDRESSES, 0)
+        lent.array(r.a, q, SQ_FN_ADDRESSES, 1, 9, _Q_DTYPES + 1, interval)
+        var a = lent.words(r.a)
         if operation == SQ_FN_TUKEY:
-            _tukey(a, q, result)
+            _tukey(lent, a, q, result)
         elif operation == SQ_FN_DUNNETT:
-            _dunnett(a, q, result)
-        elif operation == SQ_FN_TUKEY_CI or operation == SQ_FN_DUNNETT_CI:
-            _interval(operation, a, q, r.f, result)
+            _dunnett(lent, a, q, result)
+        elif interval:
+            _interval(lent, operation, a, q, r.f, result)
         else:
             raise Error("RuntimeError: unknown stats multiple function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

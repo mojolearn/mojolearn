@@ -456,26 +456,8 @@ io.matfile_version	text	a file
 io.varmats_from_mat	text	a file
 # ---- functions: global sensitivity analysis
 sensitivity.analyze.pawn	order	distances of counts of points in the order of Y, constant between two orders
-# ---- functions: Bayesian optimization (what has a gradient in the points: posterior, acqf_value)
-bayesopt.single_task_gp	owed	the fitted numbers move with the training data by the implicit function theorem at the likelihood's largest value, and L^-1 and alpha with them
-bayesopt.gp_hyperparameters	owed	it reads the model's numbers: the identity at their places
-bayesopt.posterior_mean	owed	its array holds the model: the identity at the model's places
-bayesopt.probability_of_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.expected_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.log_expected_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.upper_confidence_bound	owed	its array holds the model: the identity at the model's places
-bayesopt.constrained_expected_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.log_constrained_expected_improvement	owed	its array holds the model: the identity at the model's places
-bayesopt.knowledge_gradient	owed	its array holds the model and the grid's posterior, which moves with both
-bayesopt.q_expected_improvement	owed	its array holds the model and the pending points' posterior and samples, which move with both
-bayesopt.q_log_expected_improvement	owed	its array holds the model and the pending points' posterior and samples, which move with both
-bayesopt.q_upper_confidence_bound	owed	its array holds the model and the pending points' posterior and samples, which move with both
-bayesopt.q_noisy_expected_improvement	owed	its array holds the model and the baseline's posterior and samples, which move with both
-bayesopt.optimize_acqf	owed	the points move with the acquisition function by the implicit function theorem where its slope is 0
-bayesopt.optimize_acqf_discrete	decision	which of the points is taken; the points are handed back
+# ---- functions: Bayesian optimization (the others have rules: bayesopt/rules_bayesopt.mojo)
 bayesopt.make_optimizer	undefined	it takes settings
-bayesopt.suggest	owed	the points move with the outcomes through the fit and the acquisition function's largest value; the first ones are a drawn sequence
-bayesopt.observe	owed	it puts the points and outcomes behind the record's: the identity
 bayesopt.best	decision	which observation is taken; its numbers are handed back
 bayesopt.bayes_opt	decision	which evaluation is taken; it asks nothing of the objective but its values
 # ---- lane w1293: dynamic mode decomposition (dmd.dmd_fit, the forecasts, the rates and the tools have rules)
@@ -508,3 +490,5 @@ infer.svi_update	owed	the derivative of one step in args and svi_state: a produc
 # ---- lane w1300: optimization over manifolds
 manifoldopt.random_*	draw	points and tangents drawn by a seed
 manifoldopt.typical_dist	undefined	it takes the sizes of a manifold
+# ---- lane w1291: optimal transport
+ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport object holds before its fit

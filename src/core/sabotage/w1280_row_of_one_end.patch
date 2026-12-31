@@ -1,0 +1,8 @@
+diff --git a/core/dist_law_cells.mojo b/core/dist_law_cells.mojo
+--- a/core/dist_law_cells.mojo
++++ b/core/dist_law_cells.mojo
+@@ -1240,3 +1240,3 @@
+         if a.i3 == ROW_ENDS:
+-            high = w[unsafe_offset=a.i1 + i]
++            high = low  # SABOTAGE w1280-row-of-one-end: a lent interval's upper end is its lower one
+         elif a.i3 == ROW_BELOW or (a.i3 == ROW_FLAG_BELOW and not deq(w[unsafe_offset=a.i1 + i], D64_ZERO)):

@@ -1,0 +1,98 @@
+{
+  "module": "ot.gromov",
+  "declares": {"repeatable": ["gromov_wasserstein", "gromov_wasserstein2", "entropic_gromov_wasserstein", "entropic_gromov_wasserstein2"]},
+  "source": "lane w1291 (2026-01-01): POT's module ot.gromov: gromov_wasserstein, entropic_gromov_wasserstein and their costs.",
+  "note": "The entry and its request: ot/ot_entry.mojo, as ot.json's.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ot.functions.v1", "layout": "descriptor", "host": "ot/ot_entry.mojo ot_fn_entry_v1", "device": "ot/ot_entry.mojo ot_fn_entry_v1", "addresses": 15, "ints": 150, "floats": 8},
+      "entry_result": true,
+      "fixed": [{"int": 130, "value": 0}, {"int": 139, "value": 1}],
+      "arrays": ["C1", "C2", "p", "q", "G0"],
+      "conformance": {"refusal": {"param": "loss_fun", "kind": "str", "value": "huber", "text": "ValueError: mojolearn.ot.gromov: loss_fun 'huber' is not one of 'square_loss' and 'kl_loss'"}}
+    },
+    "arrays": {
+      "C1": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.gromov.{fn}: C1 has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The distances within the first space, (m, m)."},
+      "C2": {"role": "data", "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 71}, "extents_pack": {"int": 72}, "dtype_pack": {"int": 70}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.gromov.{fn}: C2 has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The distances within the second space, (n, n)."},
+      "p": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.gromov.{fn}: p has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the first space's places, (m,). None: equal weights that sum to 1."},
+      "q": {"role": "weights", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.gromov.{fn}: q has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The weights of the second space's places, (n,). None: equal weights that sum to 1."},
+      "G0": {"role": "data", "optional": true, "dtypes": ["F32", "F64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "rank_pack": {"int": 81}, "extents_pack": {"int": 82}, "dtype_pack": {"int": 80}, "device_read": ["F32", "F64"], "dtype_text": "TypeError: mojolearn.ot.gromov.{fn}: G0 has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The plan to begin from, (m, n), with the sums p and q. None: p q'. The problem has many stationary plans, and this chooses among them."}
+    },
+    "params": {
+      "loss_fun": {"type": "enum", "default": "square_loss", "pack": {"int": 141}, "spellings": {"square_loss": 0, "kl_loss": 1}, "enum_text": "ValueError: mojolearn.ot.gromov: loss_fun {repr} is not one of 'square_loss' and 'kl_loss'", "kind_texts": ["TypeError: mojolearn.ot.gromov: loss_fun must be a str, got int", "TypeError: mojolearn.ot.gromov: loss_fun must be a str, got float", "TypeError: mojolearn.ot.gromov: loss_fun must be a str, got bool", "", "TypeError: mojolearn.ot.gromov: loss_fun must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "How two distances are compared: 'square_loss', the square of their difference, or 'kl_loss', a log(a / b) - a + b."},
+      "symmetric": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"134": -1}}, {"accept": "bool", "words": {"134": "value"}}], "kind_texts": ["TypeError: mojolearn.ot.gromov: symmetric must be True, False or None, got int", "TypeError: mojolearn.ot.gromov: symmetric must be True, False or None, got float", "", "TypeError: mojolearn.ot.gromov: symmetric must be True, False or None, got str", ""], "stage": "construct", "value": "bool|None", "doc": "Whether C1 and C2 are symmetric, which halves the work. None: looked at."},
+      "log": {"type": "truthy", "default": false, "pack": {"int": 133}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "True: also answer what the solver knows, in Python a dict after the answer."},
+      "armijo": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.ot.gromov: armijo must be False: the step is the exact minimum of the quadratic along the direction", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: the step along each direction is the exact minimum."},
+      "max_iter": {"type": "number", "integral_only": true, "default": 10000, "pack": {"int": 132}, "kind_texts": ["", "TypeError: mojolearn.ot.gromov: max_iter must be an int, got float", "TypeError: mojolearn.ot.gromov: max_iter must be an int, got bool", "TypeError: mojolearn.ot.gromov: max_iter must be an int, got str", "TypeError: mojolearn.ot.gromov: max_iter must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.ot.gromov: max_iter must be at least 1"}, "stage": "construct", "value": "int", "doc": "The most outer iterations."},
+      "tol_rel": {"type": "number", "default": 1e-09, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.ot.gromov: tol_rel must be a real number, got bool", "TypeError: mojolearn.ot.gromov: tol_rel must be a real number, got str", "TypeError: mojolearn.ot.gromov: tol_rel must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The iteration ends where the cost changes by less than this share of itself."},
+      "tol_abs": {"type": "number", "default": 1e-09, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.ot.gromov: tol_abs must be a real number, got bool", "TypeError: mojolearn.ot.gromov: tol_abs must be a real number, got str", "TypeError: mojolearn.ot.gromov: tol_abs must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Or by less than this."},
+      "epsilon": {"type": "number", "default": 0.1, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ot.gromov: epsilon must be a real number, got bool", "TypeError: mojolearn.ot.gromov: epsilon must be a real number, got str", "TypeError: mojolearn.ot.gromov: epsilon must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of the regularization, above 0."},
+      "tol": {"type": "number", "default": 1e-09, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.ot.gromov: tol must be a real number, got bool", "TypeError: mojolearn.ot.gromov: tol must be a real number, got str", "TypeError: mojolearn.ot.gromov: tol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The iteration ends where the plan moves by no more than this, the root of the sum of squares."},
+      "solver": {"type": "enum", "default": "PGD", "pack": {"int": 142}, "spellings": {"PGD": 0, "PPA": 1}, "enum_text": "ValueError: Unknown solver {repr}: use 'PGD' or 'PPA'", "kind_texts": ["TypeError: mojolearn.ot.gromov: solver must be a str, got int", "TypeError: mojolearn.ot.gromov: solver must be a str, got float", "TypeError: mojolearn.ot.gromov: solver must be a str, got bool", "", "TypeError: mojolearn.ot.gromov: solver must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'PGD', projected gradient steps, whose plan is a regularized one; 'PPA', proximal steps from the last plan, whose plan is nearer to an exact one."},
+      "warmstart": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for POT's callers: each inner solve always begins from the last one's potentials, which leads to the same plan sooner."},
+      "verbose": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.ot.gromov: verbose must be False: nothing is printed (log=True answers the cost and the iterations)", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: nothing is printed."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "gromov_wasserstein",
+      "doc": "The Gromov-Wasserstein plan between two spaces that are known only by the distances inside each: the T, with sums p and q, that least distorts them, sum L(C1[i, k], C2[j, l]) T[i, j] T[k, l]. The points of the two spaces need no common coordinates. Found by a conditional gradient with exact steps, so it is a stationary plan, which G0 chooses among. Returns T, (m, n), float32; with log=True also gw_dist, the duals u and v, and niter. In a recording mojolearn.ops Session T carries gradients in p and q; it does not move with C1 and C2 between two jumps: use gromov_wasserstein2. Example: between the one-place spaces [[0.]] and [[0.]] it is [[1.]].",
+      "signature": ["C1", "C2", "p", "q", "loss_fun", "symmetric", "log", "armijo", "G0", "max_iter", "tol_rel", "tol_abs", "*", "device"],
+      "entry": {"operation": 12},
+      "params": ["loss_fun", "symmetric", "log", "armijo", "max_iter", "tol_rel", "tol_abs", "device"],
+      "outputs": [
+        {"name": "T", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
+        {"name": "gw_dist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: its distortion."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the dual of p, (m,)."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the dual of q, (n,)."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the outer iterations."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["gw_dist", "u", "v", "niter"]}
+    },
+    {
+      "name": "gromov_wasserstein2",
+      "doc": "The Gromov-Wasserstein discrepancy of two spaces, the distortion of gromov_wasserstein's plan. Returns one number, float32; with log=True also T, the duals and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q. Example: between two places at distance 1 and two at distance 3, all weights equal, it is 2: (3 - 1)^2 times the half of the mass pairs that are apart.",
+      "signature": ["C1", "C2", "p", "q", "loss_fun", "symmetric", "log", "armijo", "G0", "max_iter", "tol_rel", "tol_abs", "*", "device"],
+      "entry": {"operation": 12},
+      "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}],
+      "params": ["loss_fun", "symmetric", "log", "armijo", "max_iter", "tol_rel", "tol_abs", "device"],
+      "outputs": [
+        {"name": "gw_dist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distortion."},
+        {"name": "T", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the plan, (m, n)."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the dual of p, (m,)."},
+        {"name": "v", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the dual of q, (n,)."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the outer iterations."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["T", "u", "v", "niter"]}
+    },
+    {
+      "name": "entropic_gromov_wasserstein",
+      "doc": "The entropic Gromov-Wasserstein plan: the distortion of gromov_wasserstein with epsilon sum(T log T) added, by Sinkhorn solves of its gradient until the plan stands. Returns T, (m, n), float32; with log=True also gw_dist, its distortion, and niter. In a recording mojolearn.ops Session T carries gradients in C1, C2, p and q (solver='PGD'). Example: between the one-place spaces [[0.]] and [[0.]] it is [[1.]].",
+      "signature": ["C1", "C2", "p", "q", "loss_fun", "epsilon", "symmetric", "G0", "max_iter", "tol", "solver", "warmstart", "verbose", "log", "*", "device"],
+      "entry": {"operation": 13},
+      "params": ["loss_fun", "epsilon", "symmetric", {"like": "max_iter", "default": 1000}, "tol", "solver", "warmstart", "verbose", "log", "device"],
+      "outputs": [
+        {"name": "T", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
+        {"name": "gw_dist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: its distortion."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the outer iterations."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["gw_dist", "niter"]}
+    },
+    {
+      "name": "entropic_gromov_wasserstein2",
+      "doc": "The distortion of the entropic Gromov-Wasserstein plan, without its regularization. Returns one number, float32; with log=True also T and niter. In a recording mojolearn.ops Session it carries gradients in C1, C2, p and q (solver='PGD').",
+      "signature": ["C1", "C2", "p", "q", "loss_fun", "epsilon", "symmetric", "G0", "max_iter", "tol", "solver", "warmstart", "verbose", "log", "*", "device"],
+      "entry": {"operation": 13},
+      "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}],
+      "params": ["loss_fun", "epsilon", "symmetric", {"like": "max_iter", "default": 1000}, "tol", "solver", "warmstart", "verbose", "log", "device"],
+      "outputs": [
+        {"name": "gw_dist", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The distortion."},
+        {"name": "T", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the plan, (m, n)."},
+        {"name": "niter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "when": {"int": 133, "equals": 1}, "doc": "log: the outer iterations."}
+      ],
+      "python_gather": {"form": "dict", "outputs": ["T", "niter"]}
+    }
+  ]
+}

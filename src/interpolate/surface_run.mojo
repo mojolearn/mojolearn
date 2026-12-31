@@ -28,16 +28,17 @@ FITPACK's scale, so that neither axis's unit decides) times a weight that is rai
 (interpolate/spline_run.mojo `WeightSearch`). On a grid the coefficients are the smoothing along one axis of the smoothing
 along the other: two of the one-dimensional fits, each over all the lines of the other axis at once.
 
-SERIAL BY NATURE: where a knot goes is known only once the fit before it is made. No state."""
-from core.d64_words import ddiv, dmul, dv, dw
+SERIAL BY NATURE: where a knot goes is known only once the fit before it is made. OF POINTS LENT ON THE DEVICE (lane w1281) every
+array is read there, and three words a run of each patch's points come home a round, which the next knot is chosen by. No state."""
+from core.d64_words import D64_ZERO, ddiv, dmul, dv, dw
 from core.special_elem_d64 import sx_sincos
-from interpolate.admit import Held, InterpArray
+from interpolate.admit import Held, InterpArray, ip_ranges_of
 from interpolate.curve_run import close_ring, curves_through, knots_to_add, middle_site, with_knot
 from interpolate.run import InterpRun
 from interpolate.spline_run import LeastSquares, WeightSearch, _runs, close_to, not_a_knot
-from interpolate.surface_cells import POLE_SMOOTH, POLE_VALUE
+from interpolate.surface_cells import POLE_SMOOTH, POLE_VALUE, mean_step
 from interpolate.words import (
-    IC_BALL_ADD, IC_BALL_BAND, IC_BALL_HALF, IC_BALL_SIDE, IC_FOLD, IC_GRID_MISS, IC_JUMP, IC_LINES, IC_PATCH_ADD,
+    IC_BALL_ADD, IC_BALL_BAND, IC_BALL_HALF, IC_BALL_SIDE, IC_FOLD, IC_GRID_MISS, IC_JUMP, IC_LINES, IC_MEAN_PART, IC_PATCH_ADD,
     IC_PATCH_BAND, IC_PATCH_MISS, IC_PATCH_REST, IC_PATCH_RUN, IC_PATCH_SIDE, IC_PATCH_SPREAD, IC_PATCH_TABLE, IC_TAKE, IP_RUN,
     InterpArgs, PATCH_HEAD,
 )
@@ -71,17 +72,78 @@ struct Ball(Copyable, Movable):
         self.high_value = 0.0
 
 
+struct Column(Copyable, Movable, Sized):
+    """A number a point (lane w1281): a host list, or where a session lends them on the device, or 1 for every point."""
+    var words: List[Float64]
+    var address: Int
+    var n: Int
+    var lent: Bool
+    #: the least and the greatest (0 and 0 for none, and for a host list of a function's own)
+    var low: Float64
+    var high: Float64
+
+    def __init__(out self, var words: List[Float64]):
+        """A function's own numbers."""
+        self.address = 0
+        self.n = len(words)
+        self.lent = False
+        self.low = 0.0
+        self.high = 0.0
+        self.words = words^
+
+    def __init__(out self, array: InterpArray) raises:
+        """The finite numbers of an array of the call: of a lent one two a block come home."""
+        self.address = array.address
+        self.n = array.count()
+        self.lent = array.lent and self.n > 0
+        self.low = 0.0
+        self.high = 0.0
+        self.words = List[Float64]()
+        if self.n > 0:
+            var low = List[Float64]()
+            var high = List[Float64]()
+            ip_ranges_of(array, self.n, 1, low, high)
+            self.low = low[0]
+            self.high = high[0]
+        if not self.lent:
+            self.words = array.numbers()
+
+    @staticmethod
+    def ones(n: Int, there: Bool) -> Column:
+        """1 for each of n points; `there`: they are wanted on the device, where no list goes."""
+        var made = Column(List[Float64](length=0 if there else n, fill=1.0))
+        made.n = n
+        made.low = 1.0
+        made.high = 1.0
+        return made^
+
+    def __len__(self) -> Int:
+        return self.n
+
+    def lay[DEVICE: Bool](self, mut run: InterpRun[DEVICE], at: Int) raises:
+        """The numbers to the words of the run from `at` on."""
+        if self.lent:
+            run.load(at, self.address, self.n, True)
+        elif len(self.words) == self.n:
+            run.put(at, self.words.copy())
+        else:
+            run.fill(at, self.n, 1.0)
+
+
 struct Points(Copyable, Movable):
     """m scattered points: their outer and inner coordinates, the data and the weights."""
-    var x: List[Float64]
-    var y: List[Float64]
+    var x: Column
+    var y: Column
     var z: List[Float64]
     #: the data where a session lends them on the device (lane w912): `z` is then empty
     var there: InterpArray
-    var w: List[Float64]
+    var w: Column
+    #: whether one of the four was lent: the coefficients then stay on the device
+    var stays: Bool
 
-    def __init__(out self, var x: List[Float64], var y: List[Float64], z: InterpArray, var w: List[Float64]) raises:
+    def __init__(out self, var x: Column, var y: Column, z: InterpArray, var w: Column) raises:
         """The data an array of the call, on the side it is on."""
+        self.stays = x.lent or y.lent or z.lent or w.lent
         self.x = x^
         self.y = y^
         self.z = List[Float64]()
@@ -91,6 +153,36 @@ struct Points(Copyable, Movable):
             self.there = z.copy()
         else:
             self.z = z.numbers()
+
+    def lay_data[DEVICE: Bool](self, mut run: InterpRun[DEVICE], at: Int) raises:
+        """The data to the words of the run from `at` on."""
+        if self.there.lent:
+            run.load(at, self.there.address, len(self.x), True)
+        else:
+            run.put(at, self.z.copy())
+
+    def mass[DEVICE: Bool](self) raises -> Float64:
+        """The squared weights added up, by blocks of IP_RUN points whose sums are then added in order, where the weights lie."""
+        var m = len(self.w)
+        var blocks = (m + IP_RUN - 1) // IP_RUN
+        var total = 0.0
+        if self.w.lent:
+            var run = InterpRun[DEVICE](m + 2 * blocks)
+            self.w.lay(run, 0)
+            run.run[IC_MEAN_PART](blocks, 4 * IP_RUN, InterpArgs(0, 0, m, 0, m))
+            var sums = run.values(m, 2 * blocks)
+            for b in range(blocks):  # small-loop(two words a block)
+                total += sums[2 * b + 1]
+            return total
+        if len(self.w.words) < m:
+            return Float64(m)  # (every weight is 1)
+        for b in range(blocks):  # admission: the weights
+            var over = D64_ZERO
+            var under = D64_ZERO
+            for j in range(b * IP_RUN, min((b + 1) * IP_RUN, m)):
+                mean_step(D64_ZERO, dw(self.w.words[j]), over, under)
+            total += dv(under)
+        return total
 
 
 struct Spread(Movable):
@@ -182,11 +274,7 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         self.gy = 0
         self.runs = 1
         self.unknowns = 0
-        var weight = dw(0.0)
-        var total = 0.0
-        for j in range(len(points.w)):  # admission: the weights
-            weight = dmul(dw(points.w[j]), dw(points.w[j]))
-            total += dv(weight)
+        var total = points.mass[Self.DEVICE]()
         self.mass = total
         self.part = dv(dmul(dw(total), dw(max(dv(dmul(dw(eps), dw(eps))), _LEAST_PART))))
         self.points = points^
@@ -235,13 +323,10 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         var end = self.half_at + (nx * ny * (nx * ny + 6) if self.ball.on else 0)
         self.run.finish()
         self.run = InterpRun[Self.DEVICE](end)
-        self.run.put(0, self.points.x.copy())
-        self.run.put(m, self.points.y.copy())
-        if self.points.there.lent:
-            self.run.load(2 * m, self.points.there.address, m, True)
-        else:
-            self.run.put(2 * m, self.points.z.copy())
-        self.run.put(3 * m, self.points.w.copy())
+        self.points.x.lay(self.run, 0)
+        self.points.y.lay(self.run, m)
+        self.points.lay_data(self.run, 2 * m)
+        self.points.w.lay(self.run, 3 * m)
 
     def lay(mut self, tx: List[Float64], ty: List[Float64], jumps: Bool) raises:
         """The patches' products on these knots, `jumps`: and the jumps of the derivatives."""
@@ -406,7 +491,7 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         var at = self.c_at
         var count = self.nx * self.ny
         var kept = self.ny - 1
-        if not self.points.there.lent:
+        if not self.points.stays:
             var held = self.run.values(self.c_at, count)
             if not self.ball.on:
                 return Held[Self.DEVICE](held^)
@@ -578,7 +663,7 @@ def least_surface[DEVICE: Bool](var points: Points, var ball: Ball, var tx: List
     var nx = len(tx) - kx - 1
     var ny = len(ty) - ky - 1
     var made = Surface[DEVICE](tx^, ty^)
-    var lent = points.there.lent
+    var lent = points.stays
     if ny > nx and not ball.on:
         swap(points.x, points.y)
         var other = SurfaceFit[DEVICE](points^, ball^, ky, kx, eps)

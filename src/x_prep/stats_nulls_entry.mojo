@@ -65,7 +65,7 @@ from x_prep.stats_nulls_run import (
     Law, NullOf, _pvalues, centred, line_sums, merged_with_places, observed, permuted_tail, resampled_correlation, simulated_lines, simulated_tail, sorted_lines64,
 )
 from x_prep.stats_pairs_entry import _all_nan, _fields_of, _shape_of
-from x_prep.stats_program_lines import LineProgram, drawn_answers, line_answers, placed_lines
+from x_prep.stats_program_lines import LineAnswers, LineProgram, drawn_answers, line_answers, placed_lines
 from x_prep.stats_shares_entry import _lines64
 from x_prep.stats_summary_entry import _blocks_of, _paired_plan, _raise_nan, _two_plans, _unlaid_lines
 from x_prep.stats_transforms import SY_KEY, SY_UNKEY
@@ -515,13 +515,13 @@ def _monte_carlo_program(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, p: LineP
     comptime who = "monte_carlo_test"
     if p.second == 0 and a[unsafe_offset=_A_ARGS2] != 0 and q[unsafe_offset=_Q_ARGS2] != 0:
         raise Error("ValueError: If `rvs` is a sequence, `len(rvs)` must equal `len(data)`.")
-    var seen = List[Float64]()
+    var seen = LineAnswers(d)
     if d > 0:
         line_answers(p, prog, placed_lines(prog, x, p.first, y, p.second, d), d, owners, seen)
-    var null = List[Float64](capacity=reps)
+    var null = LineAnswers(reps)
     drawn_answers(p, q[unsafe_offset=_Q_DIST], _law_parameters(a, q, who, False), _law_parameters(a, q, who, True), reps, _seed_of(q, who), null)
     var last = EncProgram(xprep_r3("work"))
-    var values: List[Int] = [Int(null.unsafe_ptr()), Int(seen.unsafe_ptr())]
+    var values: List[Int] = [null.owner(), seen.owner()]
     var nullw = enc_input(last, 2 * reps, 0)
     var statw = enc_input(last, 2 * d, 1)
     # (an answer is a region the run writes, not one it was given: a large input is not in the arena)
@@ -540,7 +540,8 @@ def _monte_carlo_program(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, p: LineP
     var ran = lent.run(last, values, fields)
     lent.land(ran)
     _ = ran^  # read above
-    _ = len(null) + len(seen)  # the program's answers, read through their addresses above
+    null.keep()  # the program's answers, read by the run
+    seen.keep()
 
 
 def _power_keyword(key: String, value: Float64, test: Int, mut mean: Float64, mut trim: Float64, mut single: Bool,
@@ -619,7 +620,7 @@ def _power(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
             raise Error("ValueError: All elements of `significance` must be between 0. and 1.")
     var sizes = fn_numbers(na.address, na.count())
     var prog = EncProgram(xprep_r3("work"))
-    var answers = List[Float64](capacity=points * reps if program != 0 else 0)  # a program's p-values
+    var answers = LineAnswers(points * reps if program != 0 else 0)  # a program's p-values
     var given = enc_input(prog, 2 * points * reps, 0) if program != 0 else 0
     var laws = _laws(prog, a, q, "power", pair)
     var popmean: List[D64] = [dw(mean)]
@@ -654,7 +655,7 @@ def _power(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
     var levelw = _words(prog, words)
     if lines * len(levels) > 0:
         prep_program_stage(prog.program, SN_BELOW, lines * len(levels), pv, 1 if single else reps, levelw, share, lines)
-    var owners: List[Int] = [Int(answers.unsafe_ptr())]  # (read by a program's call alone)
+    var owners: List[Int] = [answers.owner()]  # (read by a program's call alone)
     var names: List[String] = [String("power"), String("pvalues")]
     var fields = _fields_of(names^)
     var shape = la.dims.copy()
@@ -667,7 +668,7 @@ def _power(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: I
     lent.put(fields, 0, shape, share)
     lent.put(fields, 1, grid, pv)
     var ran = lent.run(prog, owners, fields)
-    _ = len(answers)  # the program's p-values, read by the run
+    answers.keep()  # the program's p-values, read by the run
     lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)

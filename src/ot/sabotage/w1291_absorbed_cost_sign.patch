@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -292,3 +292,3 @@
+                      dmul(reg, _log_of(u.load(_side[1](i, s, SS_NOW) + h * n + column))))
+-        var x = ddiv(dsub(dadd(f, g), u.load(_w(i, s, SQ_COST) + e)), reg)
++        var x = ddiv(dadd(dadd(f, g), u.load(_w(i, s, SQ_COST) + e)), reg)  # SABOTAGE w1291-absorbed-cost-sign
+         x = D64_ZERO if deq(x, D64_NEG_INF) else dexp(x)

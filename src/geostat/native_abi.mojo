@@ -15,3 +15,6 @@ comptime GEO_LENT_FIELD = 2
 comptime GEO_LENT_GAMMA = 4
 comptime GEO_LENT_COUNTS = 8
 comptime GEO_LENT_EDGES = 16
+#: the variogram's bin edges and its unit directions
+comptime GEO_LENT_BINS = 32
+comptime GEO_LENT_DIRS = 64

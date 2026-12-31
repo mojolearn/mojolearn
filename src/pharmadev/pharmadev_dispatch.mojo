@@ -120,7 +120,10 @@ def _first_nonzero(at: IPtr, units: Int, stride: Int) -> Int:
 
 def pd_first_failure(operation: Int, aa: Int, pp: Int) -> Int:
     """The first unit refused for its rows, or -1 (one pass over the status words after the run). A dose-response
-    curve's fit status is reported, never refused: only its row word (the fourth int) is scanned."""
+    curve's fit status is reported, never refused: only its row word (the fourth int) is scanned. A simulation whose
+    statistics are a hand-off word (core/device_lent.mojo) leaves them on the device, where the entry looks at them: -1."""
+    if operation == PD_PBPK and pk_word(aa, 9) < 0 or operation == PD_TANGENT and pk_word(aa, 8) < 0:
+        return -1
     if operation == PD_DRC:
         return _first_nonzero(pk_iptr(pk_word(aa, 8) + 4 * 3), pk_word(pp, 1), PD_DRC_INTS)
     if operation == PD_PBPK:

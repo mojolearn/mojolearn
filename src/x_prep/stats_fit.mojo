@@ -40,8 +40,8 @@ from x_prep.stats_search_step import sf_search_step_unit
 from core.prep_stage_words import SF_BASE
 from core.hyperbolic_d64 import _asinh
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, deq, dge, dgt, dle,
-    dneg, dabs, disnan, dfrom_int,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dmax, dsqrt, deq, dge, dgt,
+    dle, dneg, dabs, disnan, dfrom_int,
 )
 from core.special_d64 import sd_log1p, sd_logit
 from core.special_elem_d64 import sx_sincos
@@ -97,6 +97,18 @@ comptime SF_EDGE_STATE = 5
 #: and the largest value of the sample
 comptime SF_STATE = 8
 comptime SF_ANSWER = 10
+
+#: SF_FOLD's ESTIMATE (`_put_estimate`): the closed estimates of a law with nothing held, from the sums; from SFK_STATE on a root's,
+#: whose state holds loc and scale: as they are, loc with its sign turned (the Gumbel law of -x), or the scale from the sum of
+#: squares over k n (SFK_POWER + k: the Rayleigh's k 2, the Maxwell's 3)
+comptime SFK_NORM = 1
+comptime SFK_EXPON = 2
+comptime SFK_HALFNORM = 3
+comptime SFK_UNIFORM = 4
+comptime SFK_LAPLACE = 5
+comptime SFK_STATE = 6
+comptime SFK_TURNED = 7
+comptime SFK_POWER = 8
 
 
 @always_inline
@@ -281,11 +293,49 @@ def _put_likelihood(f: FP, sums: Int, par: Int, n: Int, dst: Int):
     _put_d(f, dst, value)
 
 
+@always_inline
+def _put_estimate(f: FP, sums: Int, n: Int, kind: Int, dst: Int, state: Int):
+    """(audit w1303) loc and scale at `dst`, by `kind` (SFK_*), from the folded words at `sums`: the statements that
+    x_prep/stats_fit_entry.mojo `_likeliest` makes of the same words where nothing is held, in its order, so the estimates of a
+    sample that lies on the device are its program's own."""
+    var loc: D64
+    var scale: D64
+    if kind >= SFK_STATE:
+        loc = _get_d(f, state)
+        scale = _get_d(f, state + 2)
+        if kind == SFK_TURNED:
+            loc = dneg(loc)
+        elif kind > SFK_POWER:
+            scale = dsqrt(ddiv(_get_d(f, sums + 2), dfrom_int((kind - SFK_POWER) * n)))
+    else:
+        var nn = dfrom_int(n)
+        var shift = ddiv(_get_d(f, sums), nn)
+        var median = _get_d(f, sums + 14)
+        var mean = dadd(median, shift)
+        var square = dmax(D64_ZERO, dsub(ddiv(_get_d(f, sums + 2), nn), dmul(shift, shift)))
+        loc = _get_d(f, sums + 16)
+        if kind == SFK_NORM:
+            loc = mean
+            scale = dsqrt(square)
+        elif kind == SFK_LAPLACE:
+            loc = median
+            scale = ddiv(_get_d(f, sums + 4), nn)
+        elif kind == SFK_UNIFORM:
+            scale = dsub(_get_d(f, sums + 18), loc)
+        else:
+            scale = dsub(mean, loc)
+            if kind == SFK_HALFNORM:
+                scale = dsqrt(dadd(square, dmul(scale, scale)))
+    _put_d(f, dst, loc)
+    _put_d(f, dst + 2, scale)
+
+
 def sf_fold_unit(t: Int, f: FP, q: IP):
-    """q = [SORTED, n, nb, REC, V, OUT, LIKELIHOOD, VALUE]; t = which of the consecutive sets of nb records (and of answers). The
-    five sums over the blocks, then (V not -1: one set) the first, the last and the median mapped value and the sample's smallest
-    and largest. LIKELIHOOD, when not 0 (lane w1279: nnlf's one set): one more than the place of the parameter row, whose negative
-    log likelihood goes to VALUE, so the answer of a sample that lies on the device is made there."""
+    """q = [SORTED, n, nb, REC, V, OUT, LIKELIHOOD, VALUE, ESTIMATE, PLACE, STATE]; t = which of the consecutive sets of nb records
+    (and of answers). The five sums over the blocks, then (V not -1: one set) the first, the last and the median mapped value and the
+    sample's smallest and largest. LIKELIHOOD, when not 0 (lane w1279: nnlf's one set): one more than the place of the parameter row,
+    whose negative log likelihood goes to VALUE, so the answer of a sample that lies on the device is made there. ESTIMATE, when not 0
+    (SFK_*; one set): loc and scale go to PLACE, from the sums or from the root's STATE."""
     var n = p(q, 1)
     var v = p(q, 4)
     var dst = p(q, 5) + 2 * SF_ANSWER * t
@@ -303,6 +353,8 @@ def sf_fold_unit(t: Int, f: FP, q: IP):
         _put_d(f, dst + 18, _sorted_x(f, p(q, 0) + n - 1))
     if p(q, 6) != 0:
         _put_likelihood(f, dst, p(q, 6) - 1, n, p(q, 7))
+    if p(q, 8) != 0:
+        _put_estimate(f, dst, n, p(q, 8), p(q, 9), p(q, 10))
 
 
 @always_inline

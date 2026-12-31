@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -228,3 +228,3 @@
+     comptime if OP == PACK_DIFF:
+-        if m == 0 or (middle and order % 2 != 0):
++        if m == 0 or middle:  # SABOTAGE w1305-middle-left-out: the frequency n / 2 is lost at an even order too
+             return CW(D64_ZERO, D64_ZERO)

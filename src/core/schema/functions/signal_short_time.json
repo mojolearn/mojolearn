@@ -2,7 +2,7 @@
   "module": "signal",
   "declares": {"repeatable": ["short_time_fft", "stft_from_dual", "stft_from_window", "stft_from_win_equals_dual", "stft_scaled", "short_time_stft", "short_time_spectrogram", "short_time_istft", "stft_p_max", "stft_k_max", "stft_p_num", "stft_upper_border_begin", "stft_p_range", "stft_t", "stft_nearest_k_p", "stft_extent"]},
   "source": "lane w813 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.signal still absent): scipy.signal 1.18.1's ShortTimeFFT (_short_time_fft.py).",
-  "note": "signal/short_fft_fn.mojo (its module note states the request) in the table of signal/extra_fn_entry.mojo; the transforms are signal/short_fft_run.mojo's, on the call's column over the FFT family's pass, a window's own numbers float64 on the host. Not offered: a function as detr (it would be called for every slice).",
+  "note": "signal/short_fft_fn.mojo (its module note states the request) in the table of signal/extra_fn_entry.mojo; the transforms are signal/short_fft_run.mojo's, on the call's column over the FFT family's pass, a window's own numbers float64 where the window lies (signal/dual_window.mojo). Not offered: a function as detr (it would be called for every slice).",
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -11,12 +11,12 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "first_window": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window, 1-D, real or complex."},
-      "first_dual": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, win's length; None is the canonical dual window."},
+      "first_window": {"role": "coefficients", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window, 1-D, real or complex."},
+      "first_dual": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, win's length; None is the canonical dual window."},
       "x": {"role": "data", "dtypes": ["F32", "C64", "F64", "C128"], "device_read": ["F32", "C64"], "cast": "F32", "cast_from": ["I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The signal, any rank; complex for fft_mode 'twosided' and 'centered' only."},
-      "win": {"role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window as a ShortTimeFFT holds it."},
+      "win": {"role": "coefficients", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 55}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window as a ShortTimeFFT holds it."},
       "settings": {"role": "coefficients", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "dtype_pack": {"int": 56}, "doc": "The settings a ShortTimeFFT holds."},
-      "dual_win": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, as a ShortTimeFFT holds it; None is the canonical dual window."}
+      "dual_win": {"role": "coefficients", "optional": true, "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "dtype_text": "TypeError: mojolearn.signal.{fn}: {name} of dtype code {dtype} is not a number array", "doc": "The window of the inverse, as a ShortTimeFFT holds it; None is the canonical dual window."}
     },
     "params": {
       "hop": {"type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "ValueError: Parameter hop={repr} is not an integer >= 1!", "ValueError: Parameter hop={repr} is not an integer >= 1!", "ValueError: Parameter hop={repr} is not an integer >= 1!", "ValueError: Parameter hop={repr} is not an integer >= 1!"], "stage": "construct", "value": "int", "doc": "The samples from one slice to the next."},
@@ -38,7 +38,7 @@
   "functions": [
     {
       "name": "short_time_fft",
-      "doc": "What a ShortTimeFFT holds: the window and its dual as they are used, the settings, and the properties of the slices. Example: short_time_fft([1, 1, 1, 1], 2, 4.0) has delta_t 0.5, the frequencies 0, 1 and 2, and p_min 0.",
+      "doc": "What a ShortTimeFFT holds: the window and its dual as they are used, the settings, and the properties of the slices. Example: short_time_fft([1, 1, 1, 1], 2, 4.0) has delta_t 0.5, the frequencies 0, 1 and 2, and p_min 0. A window on the device is read there and both windows stay there; the settings, the frequencies and the properties are made on the host.",
       "signature": ["win", "hop", "fs", "*", "fft_mode", "mfft", "dual_win", "scale_to", "phase_shift", "device"],
       "entry": {"operation": 27},
       "arrays": [{"like": "first_window", "name": "win"}, {"like": "first_dual", "name": "dual_win"}],
@@ -67,7 +67,7 @@
     },
     {
       "name": "stft_from_dual",
-      "doc": "What a ShortTimeFFT holds for the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual.",
+      "doc": "What a ShortTimeFFT holds for the window whose canonical dual window is dual_win, SciPy's ShortTimeFFT.from_dual. A window on the device is read there and both windows stay there; the settings, the frequencies and the properties are made on the host.",
       "signature": ["dual_win", "hop", "fs", "*", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
       "entry": {"operation": 28},
       "arrays": [{"like": "first_window", "name": "dual_win", "doc": "The window of the inverse, 1-D, real or complex."}],
@@ -93,7 +93,7 @@
     },
     {
       "name": "stft_from_win_equals_dual",
-      "doc": "What a ShortTimeFFT holds for the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy.",
+      "doc": "What a ShortTimeFFT holds for the window closest to desired_win that is its own dual window, SciPy's ShortTimeFFT.from_win_equals_dual; scale_to='unitary' makes the transform keep a signal's energy. A window on the device is read there and both windows stay there; the settings, the frequencies and the properties are made on the host.",
       "signature": ["desired_win", "hop", "fs", "*", "fft_mode", "mfft", "scale_to", "phase_shift", "device"],
       "entry": {"operation": 30},
       "arrays": [{"like": "first_window", "name": "desired_win", "doc": "The wished window, 1-D, real or complex."}],
@@ -104,7 +104,7 @@
     },
     {
       "name": "stft_scaled",
-      "doc": "The transform with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to.",
+      "doc": "The transform with the window scaled to a 'magnitude' or a 'psd' spectrum, its dual by the inverse, SciPy's scale_to. A window on the device is read there and both windows stay there; the settings are read on the host, where the frequencies and the properties are made.",
       "signature": ["scaling", "*", "win", "dual_win", "settings", "device"],
       "entry": {"operation": 31},
       "arrays": [{"like": "first_window", "name": "win"}, {"like": "first_dual", "name": "dual_win"}, "settings"],
@@ -115,7 +115,7 @@
     },
     {
       "name": "short_time_stft",
-      "doc": "The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last.",
+      "doc": "The short-time Fourier transform of a signal: for every slice p and frequency q the sum of x[k] conj(win[k - p hop + m_num_mid]) exp(-2 pi i q (k - p hop) / mfft), SciPy's ShortTimeFFT.stft and stft_detrend. complex128 for a float64 or complex128 x, else complex64; the arithmetic is float32 on every device, so a complex128 answer holds complex64 values widened exactly. The frequencies in the axis's place and the slices last. The settings are read on the host.",
       "signature": ["x", "detr", "p0", "p1", "*", "k_offset", "padding", "axis", "win", "settings", "device"],
       "entry": {"operation": 32},
       "arrays": ["x", "win", "settings"],
@@ -124,7 +124,7 @@
     },
     {
       "name": "short_time_spectrogram",
-      "doc": "The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way.",
+      "doc": "The squared magnitude of stft's answer, or with y the cross-spectrogram S_x conj(S_y), SciPy's ShortTimeFFT.spectrogram; y has x's shape. Real, complex with y; in float64 for a float64 or complex128 input, else in float32, the arithmetic float32 either way. The settings are read on the host.",
       "signature": ["x", "y", "detr", "*", "p0", "p1", "k_offset", "padding", "axis", "win", "settings", "device"],
       "entry": {"operation": 33},
       "arrays": ["x", {"like": "x", "name": "y", "optional": true, "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "dtype_pack": {"int": 57}, "doc": "The second signal, x's shape; None is x."}, "win", "settings"],
@@ -133,7 +133,7 @@
     },
     {
       "name": "short_time_istft",
-      "doc": "The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S.",
+      "doc": "The signal of a short-time Fourier transform, SciPy's ShortTimeFFT.istft: the samples k0 to k1 - 1, real for the one-sided modes and else complex; in float64 for a complex128 S, else in float32, the arithmetic float32 either way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample does not depend on k0. SciPy's answer is wrong there: it leaves out the slices before k0 // hop, and where that lies before the first slice of S it adds slices from the end of S. The settings are read on the host.",
       "signature": ["S", "k0", "k1", "*", "f_axis", "t_axis", "win", "dual_win", "settings", "device"],
       "entry": {"operation": 34},
       "arrays": [{"name": "S", "role": "data", "dtypes": ["C64", "C128"], "device_read": ["C64"], "cast": "C64", "cast_from": ["F32", "F64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 54}, "doc": "The transform."}, "win", "dual_win", "settings"],
@@ -146,37 +146,37 @@
       "outputs": [{"name": "x", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The signal."}]
     },
     {
-      "name": "stft_p_max", "doc": "The slice after the last one that touches a signal of n samples, SciPy's p_max(n).",
+      "name": "stft_p_max", "doc": "The slice after the last one that touches a signal of n samples, SciPy's p_max(n). The settings are read on the host and the answer is computed there.",
       "signature": ["n", "*", "win", "settings", "device"], "entry": {"operation": 35}, "arrays": ["win", "settings"], "params": ["n", "device"],
       "outputs": [{"name": "p_max", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The slice."}]
     },
     {
-      "name": "stft_k_max", "doc": "The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n).",
+      "name": "stft_k_max", "doc": "The sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n). The settings are read on the host and the answer is computed there.",
       "signature": ["n", "*", "win", "settings", "device"], "entry": {"operation": 36}, "arrays": ["win", "settings"], "params": ["n", "device"],
       "outputs": [{"name": "k_max", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The sample."}]
     },
     {
-      "name": "stft_p_num", "doc": "The number of slices of a signal of n samples, SciPy's p_num(n).",
+      "name": "stft_p_num", "doc": "The number of slices of a signal of n samples, SciPy's p_num(n). The settings are read on the host and the answer is computed there.",
       "signature": ["n", "*", "win", "settings", "device"], "entry": {"operation": 37}, "arrays": ["win", "settings"], "params": ["n", "device"],
       "outputs": [{"name": "p_num", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "p_max(n) - p_min."}]
     },
     {
-      "name": "stft_upper_border_begin", "doc": "The first sample and the first slice that the padding after a signal of n samples touches, SciPy's upper_border_begin(n).",
+      "name": "stft_upper_border_begin", "doc": "The first sample and the first slice that the padding after a signal of n samples touches, SciPy's upper_border_begin(n). The settings are read on the host and the answer is computed there.",
       "signature": ["n", "*", "win", "settings", "device"], "entry": {"operation": 38}, "arrays": ["win", "settings"], "params": ["n", "device"],
       "outputs": [{"name": "upper", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "(k_ub, p_ub)."}]
     },
     {
-      "name": "stft_p_range", "doc": "The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1).",
+      "name": "stft_p_range", "doc": "The first slice and the one after the last for a signal of n samples, checked, SciPy's p_range(n, p0, p1). The settings are read on the host and the answer is computed there.",
       "signature": ["n", "p0", "p1", "*", "win", "settings", "device"], "entry": {"operation": 39}, "arrays": ["win", "settings"], "params": ["n", "p0", "p1", "device"],
       "outputs": [{"name": "p", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "(p0, p1)."}]
     },
     {
-      "name": "stft_t", "doc": "The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset).",
+      "name": "stft_t", "doc": "The times of the slices of a signal of n samples, SciPy's t(n, p0, p1, k_offset). The settings are read on the host and the answer is computed there.",
       "signature": ["n", "p0", "p1", "k_offset", "*", "win", "settings", "device"], "entry": {"operation": 40}, "arrays": ["win", "settings"], "params": ["n", "p0", "p1", "k_offset", "device"],
       "outputs": [{"name": "t", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The times."}]
     },
     {
-      "name": "stft_nearest_k_p", "doc": "The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left).",
+      "name": "stft_nearest_k_p", "doc": "The sample nearest to k that a slice is centred on, SciPy's nearest_k_p(k, left). The settings are read on the host and the answer is computed there.",
       "signature": ["k", "left", "*", "settings", "device"], "entry": {"operation": 41}, "arrays": ["settings"],
       "params": [
         {"name": "k", "type": "number", "integral_only": true, "default": null, "required": true, "pack": {"int": 70}, "kind_texts": ["", "TypeError: mojolearn.signal.ShortTimeFFT: k must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k must be an integer, not bool", "TypeError: mojolearn.signal.ShortTimeFFT: k must be an integer, got {repr}", "TypeError: mojolearn.signal.ShortTimeFFT: k must be an integer, got {repr}"], "stage": "construct", "value": "int", "doc": "A sample."},
@@ -185,7 +185,7 @@
       "outputs": [{"name": "k_p", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The sample."}]
     },
     {
-      "name": "stft_extent", "doc": "The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's extent(n, axes_seq, center_bins).",
+      "name": "stft_extent", "doc": "The limits of the times and frequencies of the transform of a signal of n samples, for a picture of it, SciPy's extent(n, axes_seq, center_bins). The settings are read on the host and the answer is computed there.",
       "signature": ["n", "axes_seq", "center_bins", "*", "win", "settings", "device"], "entry": {"operation": 42}, "arrays": ["win", "settings"],
       "params": ["n",
         {"name": "axes_seq", "type": "enum", "default": "tf", "pack": {"int": 71}, "spellings": {"tf": 0, "ft": 1}, "enum_text": "ValueError: Parameter axes_seq='{str}' not in ['tf', 'ft']!", "kind_texts": ["ValueError: Parameter axes_seq={repr} not in ['tf', 'ft']!", "ValueError: Parameter axes_seq={repr} not in ['tf', 'ft']!", "ValueError: Parameter axes_seq={repr} not in ['tf', 'ft']!", "", "ValueError: Parameter axes_seq={repr} not in ['tf', 'ft']!"], "stage": "construct", "value": "str", "doc": "The times first ('tf') or the frequencies ('ft')."},

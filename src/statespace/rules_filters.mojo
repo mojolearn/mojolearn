@@ -262,7 +262,7 @@ def _sights(m: FilterModel, mut s: RuleStatement, x: Int) raises -> Int:
 def _points(m: FilterModel, mut s: RuleStatement, x: Int, cov: Int) raises -> Int:
     """(2 k + 1, k): the unscented points of the row x and the covariance."""
     var lower = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
-    var factor = s.call_with(String("linalg.cholesky"), [String("a")], [cov], [String("lower")], [lower], [m.k, m.k])
+    var factor = s.call_with(String("linalg.cholesky"), [String("a")], [cov], [String("lower")], [lower.copy()], [m.k, m.k])
     var steps = s.p.mul(s.p.transpose(factor), s.p.sqrt(s.p.full([1, 1], Float32(m.reach))))
     return s.p.join([x, s.p.add(x, steps), s.p.sub(x, steps)], 0)
 

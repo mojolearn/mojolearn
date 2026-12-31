@@ -12,7 +12,7 @@ from core.device_lent import lent_words
 from core.launch_words import launch_tid as _gid
 from operators.cells import operator_formed, operator_join, operator_move, operator_program_cell
 from operators.held import dense_csr
-from operators.steps import OperatorColumn,OperatorPlan, OpStep, operator_run
+from operators.steps import OperatorColumn, OperatorPlan, OpStep, operator_run
 from spectral.spmv_kernels import ID_SPMV_ROWS, _lanes_row, spmv_many_blocks, spmv_many_kernel, spmv_many_threads
 from spectral.spmv_order import IDN_SPMV_LANES, SPMV_LANES, spmv_row
 from usermodel.arith import UF32P, ufp

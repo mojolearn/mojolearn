@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -140,3 +140,3 @@
+         var row = e // n
+-        var x = ddiv(dneg(u.load(_w(i, s, SQ_COST) + e)), u.load(_w(i, s, SQ_REG)))
++        var x = ddiv(u.load(_w(i, s, SQ_COST) + e), u.load(_w(i, s, SQ_REG)))  # SABOTAGE w1291-kernel-sign
+         comptime if not LOG:

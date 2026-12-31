@@ -1,0 +1,8 @@
+diff --git a/ot/rule_steps_ot.mojo b/ot/rule_steps_ot.mojo
+--- a/ot/rule_steps_ot.mojo
++++ b/ot/rule_steps_ot.mojo
+@@ -86,3 +86,3 @@
+     var held = s.hold(slope)
+-    var each = s.p.mul(s.p.sub(x, still), held)
++    var each = s.p.mul(s.p.sub(still, x), held)  # SABOTAGE w1291-slope-sign
+     return s.p.add(y, s.total(each))

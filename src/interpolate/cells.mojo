@@ -41,7 +41,10 @@ from interpolate.back_cells import (
 )
 from interpolate.coordinate_cells import ic_narrow, ic_range, ic_range_part
 from interpolate.curve_cells import ic_chord, ic_part, ic_ring_row, ic_ring_small, ic_site_miss, ic_site_rest
-from interpolate.knot_cells import ic_element, ic_ends_part, ic_filled, ic_gap_key, ic_knot_find, ic_knot_put, ic_knots
+from interpolate.knot_cells import (
+    ic_element, ic_ends_part, ic_filled, ic_gap_key, ic_knot_find, ic_knot_put, ic_knots, ic_sites_before, ic_sites_determine,
+    ic_sites_heavy, ic_sites_own,
+)
 from interpolate.norm_cells import ic_lay, ic_norm_at, ic_norm_dot, ic_norm_flag, ic_norm_log, ic_norm_row, ic_norm_sum
 from interpolate.surface_cells import (
     ic_ball_add, ic_ball_band, ic_ball_grid, ic_ball_half, ic_ball_side, ic_grid_miss, ic_mean_part, ic_mean_rest, ic_patch_add, ic_patch_band, ic_patch_miss,
@@ -67,7 +70,7 @@ from interpolate.words import (
     IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE, IC_QR_TURN, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_RESIDUAL,
     IC_NARROW, IC_RANGE, IC_RANGE_PART, IC_ROOTS, IC_SCAN, IC_SMOOTH_ROW, IC_SMOOTH_VALUE, IC_SPLINE_PIECE, IC_SPLINE_SHIFT, IC_TAKE, IC_WRAP_JOIN,
     IC_ELEMENT, IC_ENDS_PART, IC_FILLED, IC_GAP_KEY, IC_KNOT_FIND, IC_KNOT_PUT, IC_KNOTS, IC_PADE, IC_PADE_ROW, IC_RATIONAL_BACK,
-    IC_WRAP_ROW, IC_WRAP_SMALL, InterpArgs,
+    IC_SITES_BEFORE, IC_SITES_DETERMINE, IC_SITES_HEAVY, IC_SITES_OWN, IC_WRAP_ROW, IC_WRAP_SMALL, InterpArgs,
 )
 from x_decomp.cells import I32Ptr
 
@@ -382,6 +385,14 @@ def interp_cell[CELL: Int, LENT: Bool = False](u: Int, a: InterpArgs, w: StPtr, 
         ic_ends_part(u, a, w)
     elif CELL == IC_GAP_KEY:
         ic_gap_key(u, a, w)
+    elif CELL == IC_SITES_HEAVY:
+        ic_sites_heavy(u, a, w)
+    elif CELL == IC_SITES_BEFORE:
+        ic_sites_before(u, a, w)
+    elif CELL == IC_SITES_OWN:
+        ic_sites_own(u, a, w)
+    elif CELL == IC_SITES_DETERMINE:
+        ic_sites_determine(u, a, w)
     elif CELL == IC_FILLED:
         ic_filled(u, a, w)
     elif CELL == IC_PADE_ROW:

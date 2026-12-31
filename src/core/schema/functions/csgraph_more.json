@@ -6,7 +6,7 @@
   "functions": [
     {
       "name": "bellman_ford",
-      "doc": "Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
+      "doc": "Shortest paths by Bellman and Ford's method, as scipy.sparse.csgraph.bellman_ford: weights may be negative. A cycle of negative weight that a source reaches is refused with a NegativeCycleError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
       "note": "lane w780: operation 23 (x_neighbors/csgraph_run.mojo csg_bellman_ford: a round lowers every node for every source at once from the round before)",
       "signature": ["csgraph", "directed", "indices", "return_predecessors", "unweighted", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -32,7 +32,7 @@
     },
     {
       "name": "floyd_warshall",
-      "doc": "Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a ValueError (SciPy: NegativeCycleError). Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].",
+      "doc": "Shortest paths between every pair of nodes by Floyd and Warshall's method, as scipy.sparse.csgraph.floyd_warshall: weights may be negative; a cycle of negative weight is refused with a NegativeCycleError. Suited to dense graphs: the work is the cube of the number of nodes whatever the edges. Unreachable nodes are inf; predecessors use -9999. Computed in float32: the same bits on every device. Example: floyd_warshall([[0, 4, 5], [0, 0, -3], [0, 0, 0]]) is [[0, 4, 1], [inf, 0, -3], [inf, inf, 0]].",
       "note": "lane w780: operation 24 (x_neighbors/csgraph_more.mojo csg_floyd_warshall: per node k every cell (i, j) at once)",
       "signature": ["csgraph", "directed", "return_predecessors", "unweighted", "overwrite", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -57,7 +57,7 @@
     },
     {
       "name": "johnson",
-      "doc": "Shortest paths by Johnson's method, as scipy.sparse.csgraph.johnson: Bellman and Ford's method once, to make every weight non-negative, then Dijkstra's from each source. Suited to sparse graphs with negative weights; a cycle of negative weight anywhere is refused with a ValueError (SciPy: NegativeCycleError). Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
+      "doc": "Shortest paths by Johnson's method, as scipy.sparse.csgraph.johnson: Bellman and Ford's method once, to make every weight non-negative, then Dijkstra's from each source. Suited to sparse graphs with negative weights; a cycle of negative weight anywhere is refused with a NegativeCycleError. Unreachable nodes are inf; predecessors use -9999. Computed in float32 with fixed ties: the same bits on every device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].",
       "note": "lane w780: operation 25 (x_neighbors/csgraph_run.mojo csg_shortest_path with CSG_NEGATIVE_JOHNSON)",
       "signature": ["csgraph", "directed", "indices", "return_predecessors", "unweighted", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
@@ -160,7 +160,7 @@
       "dims": {"n": {"int": 1}, "m": {"int": 2}},
       "entry_result": true, "result_object": true, "result_class": {"name": "MaximumFlowResult"},
       "arrays": [
-        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24)."}
+        {"name": "csgraph", "role": "adjacency", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32", "I32"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N capacities, whole numbers in the range of int32: a CSR matrix, or a dense array (capacities up to 2**24). A dense one is read where it lies; a sparse one's parts are read in host memory, where its entries are brought together by row."}
       ],
       "params": [
         {"name": "source", "type": "number", "required": true, "default": null, "positions": true, "pack": {"int": 3}, "kind_texts": ["", "TypeError: 'float' object cannot be interpreted as an integer", "TypeError: maximum_flow: source must be an integer, not bool", "TypeError: 'str' object cannot be interpreted as an integer", "TypeError: 'NoneType' object cannot be interpreted as an integer"], "stage": "construct", "value": "int", "doc": "The node the flow leaves."},

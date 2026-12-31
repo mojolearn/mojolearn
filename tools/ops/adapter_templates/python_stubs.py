@@ -260,8 +260,13 @@ RUNTIME_PLACES = {
     "ops": ("SparseTensor", "SessionEstimator"),
     "stats": ("DegenerateDataWarning", "ConstantInputWarning", "NearConstantInputWarning"),
     "stats.qmc": ("QMCEngine",),
-    "sparse": ("sparray", "spmatrix", "isspmatrix", "isspmatrix_csr", "isspmatrix_csc", "isspmatrix_coo", "isspmatrix_bsr",
-               "isspmatrix_dia", "isspmatrix_dok", "isspmatrix_lil", "SparseWarning", "SparseEfficiencyWarning"),
+    "integrate": ("IntegrationWarning", "ODEintWarning"),
+    "io": ("MatWriteWarning",),
+    "io.wavfile": ("WavFileWarning",),
+    "optimize": ("OptimizeWarning",),
+    "signal": ("BadCoefficients",),
+    "sparse": ("SparseWarning", "SparseEfficiencyWarning"),
+    "sparse.linalg": ("MatrixRankWarning",),
 }
 
 #: what every estimator has (python_capi/mojolearn_capi/_runtime.pyi `_Estimator`): a class's own form of one overrides it
@@ -579,6 +584,10 @@ class Stubs:
             for name, node in names.items():
                 place(module, {})[name] = ("object", node.id)
                 self.homes["O:%s.%s" % (module, name)] = (module, name)
+        for table, kind in (("FAMILIES", "family"), ("FAMILY_TESTS", "family_test")):  # (an object's base class, and its tests)
+            for module, names in _table(self.fvalues, table).items():
+                for name, node in names.items():
+                    place(module, {})[name] = (kind, ast.literal_eval(node))
         for module, names in RUNTIME_PLACES.items():
             if module in self.places:
                 self.places[module].update((n, ("runtime", n)) for n in names)
@@ -1736,6 +1745,12 @@ class Stubs:
         if kind == "runtime":
             file.lent.append(("._runtime", name, name))
             return None
+        if kind == "family":  # (held: the names of the classes that are instances of it)
+            return self.class_head(name, "", "The type every %s is an instance of." % ", ".join(held)) + self.define(
+                file, "__init__", "self, *args: %s, **kwds: %s" % ((self.write(file, "object"),) * 2), "None", indent="    ")
+        if kind == "family_test":
+            return self.define(file, name, "x: " + self.write(file, "object"), "bool",
+                               "Whether x is a %s." % " or a ".join(held))
         if kind == "record":
             home = self.homes["R:" + name]
         elif kind == "estimator":

@@ -1,14 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The event records on the device (pkpd/records.mojo): each column the caller gave is uploaded once, one launch lays
+"""The event records on the device (pkpd/records.mojo): each column the caller gave is uploaded once (or read where it is lent), one launch lays
 the records out by `pk_record`, one thread a record, and the engine's launch reads them where they lie. Nothing is
 laid out on the host. Queued work only: the caller holds the answer to its wait. No module state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_REC_F, PK_REC_I
-from pkpd.pkpd_dispatch import pk_word, pk_fptr, pk_iptr
+from core.device_lent import handed_words
+from pkpd.pkpd_dispatch import pk_word
 from pkpd.records import pk_columns_given, pk_record
 
 comptime _TPB = 256
@@ -40,16 +41,10 @@ def pk_records_device(ctx: DeviceContext, columns_f: Int, columns_i: Int, rows: 
     var made = PkDeviceRecords(ctx, rows)
     for k in range(4):  # small-loop(the four float32 columns, one upload each)
         var address = pk_word(columns_f, k)
-        var buf = ctx.enqueue_create_buffer[DType.float32](rows if address != 0 and rows > 0 else 1)
-        if address != 0 and rows > 0:
-            ctx.enqueue_copy(dst_buf=buf, src_ptr=pk_fptr(address))
-        made.columns_f.append(buf^)
+        made.columns_f.append(handed_words[DType.float32](ctx, address, rows if address != 0 else 0))
     for k in range(4):  # small-loop(the four int32 columns, one upload each)
         var address = pk_word(columns_i, k)
-        var buf = ctx.enqueue_create_buffer[DType.int32](rows if address != 0 and rows > 0 else 1)
-        if address != 0 and rows > 0:
-            ctx.enqueue_copy(dst_buf=buf, src_ptr=pk_iptr(address))
-        made.columns_i.append(buf^)
+        made.columns_i.append(handed_words[DType.int32](ctx, address, rows if address != 0 else 0))
     if rows > 0:
         # (the columns of one list are one origin to the compiler: each is named as the kernel's own argument)
         var time = made.columns_f[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()

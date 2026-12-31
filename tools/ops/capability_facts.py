@@ -175,6 +175,14 @@ def is_array(o):
     return o.get("kind") != "scalar" and answer_sort(o) != "text"
 
 
+def no_axis(o):
+    """Whether an output that is no text is still no array: an object's state, or numbers whose schema row states that they have no
+    axis ("shape": "[]": an order, a count, one number). Audit w1302 (lane w1277's request, for_the_merge.txt section 5): a function that
+    takes no array and answers these alone crosses nothing, and stood as `missing` for ever, since no test can be generated of a call
+    that is lent nothing and whose answer no operation reads. An output whose extents are not stated is an array."""
+    return o.get("kind") == "state" or str(o.get("shape")) == "[]"
+
+
 def is_text(x):
     """Whether an array, taken or answered, is a text and nothing else (one whose bytes are a text says "text")."""
     return (x.get("dtypes") or [x.get("dtype")]) == ["TEXT"] or bool(x.get("text") and x.get("kind") != "scalar")
@@ -216,7 +224,7 @@ def function_residency(f, answers, stays, process_state=False, on=()):
     tests passed; `process_state`: the word of its schema row; `answers`: its visible outputs."""
     if stays:
         return RESIDENT if on else WRITTEN, ""
-    if not f["arrays"] and not any(map(is_array, answers)):
+    if not f["arrays"] and not any(not no_axis(o) and is_array(o) for o in answers):
         return INAPPLICABLE, "it takes no array and answers none"
     if "gpu" not in f["devices"]:
         return HOST_STATED, "it runs on the CPU alone (its schema's devices)"

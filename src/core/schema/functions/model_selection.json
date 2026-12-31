@@ -43,14 +43,14 @@
     {
       "name": "default_folds",
       "python_zip": ["train", "test"],
-      "doc": "The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise.",
+      "doc": "The folds cross_val_score and cross_validate use for an integer cv: unshuffled, stratified by class for a classifier, contiguous blocks of rows otherwise. Labels on a GPU are read there; the folds, lists of row numbers that the calls of each fold are made from, are made on the host.",
       "signature": ["y", "n_splits", "*", "classifier", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.msel.functions.v1", "operation": 0, "host": "model_selection/msel_fn_entry.mojo msel_fn_entry_v1", "layout": "descriptor", "addresses": 13, "ints": 12, "floats": 6},
       "dims": {"n": {"int": 0}, "k": null},
       "dim_params": {"k": {"int": 2}},
       "arrays": [
-        {"name": "y", "role": "y", "dtypes": ["labels"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}, "doc": "Targets, in the order given to cross_val_score (float32, float64, int32 or int64)."}
+        {"name": "y", "role": "y", "dtypes": ["labels"], "device_read": ["F32", "I32"], "dtype_pack": {"int": 1}, "shape": "[n]", "pack": {"address": 0}, "doc": "Targets, in the order given to cross_val_score (float32, float64, int32 or int64)."}
       ],
       "params": [
         {"name": "n_splits", "type": "number", "default": 5, "pack": {"int": 2}, "min": {"value": 2, "inclusive": true, "text": "ValueError: cv must specify at least two folds"}, "kind_texts": ["", "ValueError: cv must specify at least two folds", "ValueError: cv must specify at least two folds", "ValueError: cv must specify at least two folds", "ValueError: cv must specify at least two folds"], "stage": "fit_x", "value": "int", "doc": "Number of folds; at least 2 and at most the number of samples.", "note": "old door msel_split_door (read after y's rows); more folds than samples is refused by the entry in the door's words."},

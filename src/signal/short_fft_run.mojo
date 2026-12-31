@@ -27,6 +27,7 @@ from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.transfer import transfer_download_f32_into, transfer_upload_list, transfer_upload_ptr
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
+from signal.dual_window import ShortWindow
 from signal.sig_body import SigPtr, sig_at, sig_mul
 from x_fft.device.fft_device import fft_device_pass
 from x_fft.fft_plan import FFT_MAX_WORDS, FftPass
@@ -398,6 +399,15 @@ struct ShortRun[DEVICE: Bool](Movable):
             self.host_floats.append(values^)
             return _on_host(self.host_floats[len(self.host_floats) - 1])
 
+    def window[THERE: Bool](mut self, mut win: ShortWindow[THERE]) raises -> SigPtr:
+        """A window's float32 pairs, rounded where it lies (lane w1281)."""
+        comptime if THERE:
+            var at = self.words(2 * len(win))
+            win.floats(Int(at))
+            return at
+        else:
+            return self.numbers(win.floats())
+
     def table(mut self, var values: List[Int64]) raises -> ShortTable:
         """A transform's numbers (_N .. _INNER_OUT)."""
         comptime if Self.DEVICE:
@@ -478,8 +488,8 @@ def short_spectra[DEVICE: Bool](mut run: ShortRun[DEVICE], words: List[Int64], a
     return spec
 
 
-def short_signal[DEVICE: Bool](words: List[Int64], address: Int, lines: Int, var dual: List[Float32], factor: Float32,
-                               y: Int, there: Bool, stays: Bool) raises:
+def short_signal[DEVICE: Bool, THERE: Bool](words: List[Int64], address: Int, lines: Int, mut dual: ShortWindow[THERE],
+                                            factor: Float32, y: Int, there: Bool, stays: Bool) raises:
     """The inverse: S at `address`, the signal's samples into `y`; `there`, `stays`: S lies, the samples are left, on the
     device."""
     var run = ShortRun[DEVICE](stays)
@@ -490,7 +500,7 @@ def short_signal[DEVICE: Bool](words: List[Int64], address: Int, lines: Int, var
     var one_sided = words[_MODE] >= SHORT_ONESIDED
     var g = run.table(words.copy())
     var s = run.given(address, 2 * lines * keep * Int(words[_GIVEN]), there)
-    var w = run.numbers(dual^)
+    var w = run.window(dual)
     var bins = run.words(2 * rows * keep)
     run.each[SU_SPREAD](rows * keep, 4 * rows * keep, g, s, w, w, bins, factor)
     var xs = run.words(rows * mfft * (1 if one_sided else 2))

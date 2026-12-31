@@ -46,9 +46,9 @@
     },
     {
       "name": "operator_from_matrix",
-      "doc": "The linear operator of a matrix, what aslinearoperator(A) holds: a CSR, CSC or COO matrix, a dense array (its nonzeros), or an operator, which is answered as it is. A solver given it does what it does with the matrix. Use it to combine a matrix with other operators. Of a dense matrix that lies on the device the operator keeps a copy there, for as long as the session that made it keeps its answers; given to a call after that it is refused. A sparse matrix' entries are put in order in host memory. Example: operator_apply(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [3, 7].",
+      "doc": "The linear operator of a matrix, what aslinearoperator(A) holds: a CSR, CSC or COO matrix, a dense array (its nonzeros), or an operator, which is answered as it is. A solver given it does what it does with the matrix. Use it to combine a matrix with other operators. In a session on a GPU the operator of a dense matrix that lies there keeps a copy there, for as long as the session keeps its answers; given to a call after that it is refused. Outside a session, and of a sparse matrix, whose entries are put in order by row, the operator holds the numbers in host memory. Example: operator_apply(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [3, 7].",
       "signature": ["A", "*", "device"],
-      "entry": {"operation": 1},
+      "entry": {"operation": 1}, "device_answers": {"int": 23},
       "dims": {"m": {"int": 1}, "n": {"int": 2}, "sn": {"int": 17}, "sd": {"int": 16}, "si": {"int": 5}, "sp": {"int": 27}},
       "python_required": ["A"],
       "arrays": [
@@ -74,9 +74,9 @@
     },
     {
       "name": "operator_diagonal",
-      "doc": "The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes. Of a diagonal that lies on the device the operator keeps a copy there, as operator_from_matrix does. Example: operator_apply(operator_diagonal([2, 3])[0], [1, 1]) is [2, 3].",
+      "doc": "The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes. In a session on a GPU the operator of a diagonal that lies there keeps a copy there, as operator_from_matrix does. Example: operator_apply(operator_diagonal([2, 3])[0], [1, 1]) is [2, 3].",
       "signature": ["d", "*", "device"],
-      "entry": {"operation": 3},
+      "entry": {"operation": 3}, "device_answers": {"int": 23},
       "dims": {"n": {"int": 1}},
       "arrays": [
         {"name": "d", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 0}, "doc": "The diagonal, (N,)."}

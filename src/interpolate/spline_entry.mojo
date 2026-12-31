@@ -29,7 +29,7 @@ from interpolate.piece_entry import Pieces, _constants, axes_to_front, axis_turn
 from interpolate.places import Places, ip_ended, ip_words_there, knots_laid, knots_of
 from interpolate.run import InterpRun
 from interpolate.spline_run import (
-    LeastSquares, circle_words, not_a_knot, qr_solve, qr_words, sites_determine, smooth_by_knots,
+    LeastSquares, circle_words, not_a_knot, qr_solve, qr_words, sites_determine, sites_there, sites_there_words, smooth_by_knots,
     spline_around, spline_through,
 )
 from interpolate.words import (
@@ -1216,26 +1216,73 @@ def _lay_weights[DEVICE: Bool](mut run: InterpRun[DEVICE], at: Int, array: Inter
     if array.given:
         run.load(at, array.address, m, array.lent)
     else:
-        run.put(at, List[Float64](length=m, fill=1.0))
+        run.fill(at, m, 1.0)
 
 
+comptime _NOT_WHITNEY = "ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions"
 comptime _UNDETERMINED = "LinAlgError: the data do not determine the spline: an interval between knots needs data sites of its own (Schoenberg and Whitney's condition)"
 
 
-def _least_squares[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, w: List[Float64], t: List[Float64], k: Int,
-                                 dst: Int, stays: Bool, padded: Int, by_qr: Bool, mut fp: List[Float64]) raises:
-    """The least-squares spline on the knots t (`sites_determine`): its coefficients at dst (`padded` rows, zeros after the
-    n; `stays`: device memory), and with one curve fp the sum of the squared weighted residuals. by_qr: the QR of the observation matrix; else
-    the normal equations."""
-    var n = len(t) - k - 1
-    var fit = LeastSquares(len(x), k, at.before, at.after, n, False)
+struct FitKnots(Movable):
+    """The knots of a least-squares spline (lane w1281): the caller's, all of them, or those inside with the ends k + 1 times
+    around them; on the host, or, where the caller's lie on the device, there."""
+    var given: Places
+    #: how often each end stands around the caller's (0: they hold the ends)
+    var around: Int
+    var low: Float64
+    var high: Float64
+    var n: Int
+
+    def __init__(out self, var given: Places, around: Int, low: Float64, high: Float64):
+        self.n = given.n + 2 * around
+        self.given = given^
+        self.around = around
+        self.low = low
+        self.high = high
+
+    def numbers(self) -> List[Float64]:
+        """The knots of a host array."""
+        var t = List[Float64](length=self.around, fill=self.low)
+        t.extend(self.given.words.copy())
+        t.extend(List[Float64](length=self.around, fill=self.high))
+        return t^
+
+    def lay[DEVICE: Bool](self, mut run: InterpRun[DEVICE], at: Int) raises:
+        """The knots to the words of the run from `at` on."""
+        if not self.given.lent:
+            run.put(at, self.numbers())
+            return
+        run.fill(at, self.around, self.low)
+        run.load(at + self.around, self.given.address, self.given.n, True)
+        run.fill(at + self.around + self.given.n, self.around, self.high)
+
+
+def _least_squares[DEVICE: Bool](x: Places, y: InterpArray, at: Middle, weights: InterpArray, t: FitKnots, k: Int, t_dst: Int,
+                                 dst: Int, stays: Bool, padded: Int, by_qr: Bool, mut fp: List[Float64], refusal: String) raises:
+    """The least-squares spline on the knots t: its coefficients at dst (`padded` rows, zeros after the n; `stays`: device memory),
+    and with one curve fp the sum of the squared weighted residuals; the knots at device t_dst (0: nowhere). by_qr: the QR of the
+    observation matrix; else the normal equations. `refusal` where a B-spline has no site of its own, which is asked where the
+    sites, the weights and the knots lie: on the host if all three do."""
+    var n = t.n - k - 1
+    var there = x.lent or weights.lent or t.given.lent
+    if not there and not sites_determine(x.words, _weights(weights, x.n, refusal), t.numbers(), k):
+        raise Error(refusal)
+    var fit = LeastSquares(x.n, k, at.before, at.after, n, False)
     var curves = at.curves()
     var qr_at = fit.end + n * curves
-    var run = InterpRun[DEVICE](qr_at + (qr_words(fit, n) if by_qr else 0))
-    run.put(fit.x_at, x.copy())
-    run.load(fit.y_at, y.address, len(x) * curves, y.lent)
-    run.put(fit.w_at, w.copy())
-    run.put(fit.t_at, t.copy())
+    var own_at = qr_at + (qr_words(fit, n) if by_qr else 0)
+    var run = InterpRun[DEVICE](own_at + (sites_there_words(x.n, n) if there else 0))
+    if x.lent:
+        run.load(fit.x_at, x.address, x.n, True)
+    else:
+        run.put(fit.x_at, x.words.copy())
+    run.load(fit.y_at, y.address, x.n * curves, y.lent)
+    _lay_weights(run, fit.w_at, weights, x.n)
+    t.lay(run, fit.t_at)
+    if there and not sites_there(run, fit, n, own_at):
+        raise Error(refusal)
+    if t_dst != 0:
+        run.take(fit.t_at, t.n, t_dst, True)
     var solved: Bool
     if by_qr:
         solved = qr_solve(run, fit, n, qr_at)
@@ -1255,38 +1302,45 @@ def _least_squares[DEVICE: Bool](x: List[Float64], y: InterpArray, at: Middle, w
 def fn_make_lsq_spline[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """Arrays x, y, t, w. 0 k, 1 the axis, 2 check_finite, 3 the method (1 'qr', 0 'norm-eq')."""
     var where = String("mojolearn.interpolate.make_lsq_spline")
-    # (the sites, the knots and the weights are the host's: `sites_determine` walks through them side by side)
-    var x = _sites(InterpArray(a, q, 0), where).home()
+    var x = _sites(InterpArray(a, q, 0), where)
     var y = InterpArray(a, q, 1)
     ip_needed(y, where, String("y"))
     var at = Middle(y.dims, q[unsafe_offset=IP_P + 1], where)
     var k = q[unsafe_offset=IP_P]
     _degree(k)
-    if len(x) < k + 1:
+    if x.n < k + 1:
         raise Error("ValueError: Need more x points.")
-    var t = ip_line(InterpArray(a, q, 2), where, String("t"))
-    var state = ip_order(t)
-    if state == ORDER_FALLS or state == ORDER_BROKEN:
+    var t = Places(InterpArray(a, q, 2), where, String("t"), k)
+    if t.state == ORDER_FALLS or t.state == ORDER_BROKEN:
         raise Error("ValueError: Expect t to be a 1D strictly increasing sequence.")
-    if at.n != len(x):
-        raise Error("ValueError: Shapes of x " + String(len(x)) + " and y " + String(at.n) + " are incompatible")
-    if len(t) < 2 * k + 2:
+    if at.n != x.n:
+        raise Error("ValueError: Shapes of x " + String(x.n) + " and y " + String(at.n) + " are incompatible")
+    if t.n < 2 * k + 2:
         raise Error("ValueError: Need at least " + String(2 * k + 2) + " knots for degree " + String(k))
-    if x[0] < t[k] or x[len(x) - 1] > t[len(t) - k - 1]:
+    if x.low < t.low or x.high > t.high:
         raise Error("ValueError: Out of bounds w/ x.")
     if q[unsafe_offset=IP_P + 2] != 0:
         ip_finite(y, String("ValueError: Array must not contain infs or nans."))
-    var w = _weights(InterpArray(a, q, 3), len(x), where)
-    if not sites_determine(x, w, t, k):
-        raise Error(_UNDETERMINED)
-    var n = len(t) - k - 1
+    var weights = InterpArray(a, q, 3)
+    _weights_checked(weights, x.n, where)
+    var n = t.n - k - 1
     var fields = _spline_fields(List[String]())
-    var kept = LentAnswers(y.lent)
-    ip_write(fields, 0, t, ip_one(len(t)))
+    var kept = LentAnswers(y.lent or x.lent or weights.lent or t.lent)
+    var t_dst = 0
+    if t.lent:
+        t_dst = kept.alloc(fields, 0, ip_one(t.n))
+    else:
+        ip_write(fields, 0, t.words, ip_one(t.n))
     var dst = _mint_spline(kept, fields, k, n, y, at)
+    var knots = FitKnots(t^, 0, 0.0, 0.0)
     if at.curves() > 0:
         var none = List[Float64]()
-        _least_squares[DEVICE](x, y, at, w, t, k, dst, kept.there, n, q[unsafe_offset=IP_P + 3] != 0, none)
+        _least_squares[DEVICE](x, y, at, weights, knots, k, t_dst, dst, kept.there, n, q[unsafe_offset=IP_P + 3] != 0, none,
+                               String(_UNDETERMINED))
+    elif t_dst != 0:
+        ip_words_there(t_dst, knots.given.address, knots.n, True)
+        ip_ended[DEVICE](kept, fields)
+        return fields^
     kept.give(fields)
     return fields^
 
@@ -1413,7 +1467,7 @@ def _inner_knots(array: InterpArray, low: Float64, high: Float64, where: String)
     var inner = ip_line(array, where, String("t"))
     for i in range(len(inner)):  # admission: the knots
         if not (inner[i] > (inner[i - 1] if i > 0 else low) and inner[i] < high):
-            raise Error("ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions")
+            raise Error(_NOT_WHITNEY)
     return inner^
 
 
@@ -1528,18 +1582,21 @@ def fn_smooth[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, name: String,
     var fields = _spline_fields(names)
     var fp = List[Float64](length=1, fill=0.0)
     if interior.given:  # a least-squares spline on the caller's knots
-        var t = List[Float64](length=k + 1, fill=low)
-        t.extend(_inner_knots(interior, low, high, where))
-        t.extend(List[Float64](length=k + 1, fill=high))
-        var sites = x.home()  # (the host walks through the sites and the knots side by side)
-        var w = _weights(weights, m, where)
-        if not sites_determine(sites, w, t, k):
-            raise Error("ValueError: Interior knots t must satisfy Schoenberg-Whitney conditions")
-        var total = len(t)
-        ip_write(fields, 0, t, ip_one(total))
+        var inside = Places(interior, where, String("t"))
+        if inside.n > 0 and not (inside.state == ORDER_RISES and inside.low > low and inside.high < high):
+            raise Error(_NOT_WHITNEY)
+        kept.there = kept.there or inside.lent
+        var lent = inside.lent
+        var t = FitKnots(inside^, k + 1, low, high)
+        var total = t.n
+        var t_dst = 0
+        if lent:
+            t_dst = kept.alloc(fields, 0, ip_one(total))
+        else:
+            ip_write(fields, 0, t.numbers(), ip_one(total))
         var c = kept.alloc(fields, 1, ip_one(total))
         _put_int(fields, 2, k)
-        _least_squares[DEVICE](sites, y, at, w, t, k, c, kept.there, total, True, fp)
+        _least_squares[DEVICE](x, y, at, weights, t, k, t_dst, c, kept.there, total, True, fp, String(_NOT_WHITNEY))
         ip_write(fields, 3, fp, List[Int]())
         kept.give(fields)
         return fields^

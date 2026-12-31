@@ -360,21 +360,28 @@ def frobenius[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr) raises -> Float6
     """The square root of the sum of A's squares, by rows."""
     if a.nnz() == 0:
         return 0.0
+    var word = SpD64(1)
+    var total = frobenius_word[DEVICE](run, a, word)
+    var root = SpD64(1)
+    sp_fetched(total, root.host, 1)
+    st_wait[DEVICE]()
+    word.keep()  # read by the upload the wait ended
+    return dv(root.host[0])
+
+
+def frobenius_word[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr, mut word: SpD64) raises -> StWords[DType.uint64, DEVICE]:
+    """`frobenius` of a matrix with an entry, as one word on the run's column, its last launch enqueued. `word`: the host's word of
+    the sum, which the upload reads: the caller names it after the next wait."""
     var none = run.no_word.at()
     var squares = StWords[DType.uint64, DEVICE](a.rows, 0, False)
     run.words[LN_SQUARES](a.rows, a.nnz() // a.rows + 1, WkArgs(), none, squares.at(), none)
     var folder = WkFold[DEVICE](a.rows)
     var total = StWords[DType.uint64, DEVICE](1)
-    var word = SpD64(1)
     word.host[0] = folder.fold[FD_SUM](run, squares.at(), a.rows)
+    squares.keep()  # read by launches the fold's wait ended
     sp_send(total, word.host, 1)
     run.words[LN_ROOT](1, 1, WkArgs(), none, total.at(), none)
-    var root = SpD64(1)
-    sp_fetched(total, root.host, 1)
-    st_wait[DEVICE]()
-    word.keep()
-    squares.keep()
-    return dv(root.host[0])
+    return total^
 
 
 def reach[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr, below: Bool) raises -> Int:

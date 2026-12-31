@@ -1,8 +1,8 @@
 diff --git a/cvxlayers/cone_body.mojo b/cvxlayers/cone_body.mojo
 --- a/cvxlayers/cone_body.mojo
 +++ b/cvxlayers/cone_body.mojo
-@@ -573,3 +573,3 @@
-             if dle(least_y, dmul(_CERTAIN, dneg(by))):
--                status = ST_INFEASIBLE
-+                status = ST_NUMERICAL  # SABOTAGE (w1295-infeasible-unsaid)
-         if status < 0 and dlt(cx, D64_ZERO) and dle(meets, dmul(_CERTAIN, dneg(cx))):
+@@ -604,3 +604,3 @@
+         if dlt(by, D64_ZERO) and dle(dmul(ws[L.sc + SC_BMAX], pulled), dmul(_CERTAIN, dneg(by))):
+-            status = ST_INFEASIBLE
++            status = ST_NUMERICAL  # SABOTAGE (w1295-infeasible-unsaid)
+         elif dlt(cx, D64_ZERO) and dle(dmul(cmax, meets), falls) and dle(dmul(cmax, bent), dmul(ws[L.sc + SC_PMAX], falls)):

@@ -1,0 +1,8 @@
+diff --git a/ot/adjoint_cells.mojo b/ot/adjoint_cells.mojo
+--- a/ot/adjoint_cells.mojo
++++ b/ot/adjoint_cells.mojo
+@@ -89,3 +89,3 @@
+         var row = t // n
+-        var x = dsub(dadd(u.load(q.a3 + row), u.load(q.a4 + t - row * n)), u.load(q.a2 + t))
++        var x = dadd(u.load(q.a3 + row), u.load(q.a4 + t - row * n))  # SABOTAGE w1291-adjoint-cost-gradient-dropped
+         u.store(q.a5 + t, ddiv(dmul(u.load(Int(i.load(s + SQ_K)) + t), x), u.load(Int(i.load(s + SQ_REG)))))

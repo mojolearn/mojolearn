@@ -9,15 +9,17 @@ file holds what is around them: the parts taken apart, the request of a part, th
 Each of those is one pass, a unit an element (`np_unit`), run by the host's tasks or by one thread a unit on the GPU (lane
 w801): no host step over the elements lies between a filter's launches. The arithmetic is float32, flushed, one operation an
 element in one order, so the bits are the same on each column. No state."""
-from max.gpu.host import DeviceBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext
 
 from checks.numerics import ftz, identical_div, identical_mul, identical_mul_add, identical_sqrt
 from core.d64_words import dfrom_f32
+from core.device_lent import lent_words
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FnArray, FnF32, fn_as_f32
 from core.host_parallel import host_parallelize
 from core.neural_context import process_ctx
-from core.transfer import transfer_upload_list, transfer_upload_ptr
+from core.transfer import transfer_download_list, transfer_upload_list, transfer_upload_ptr
 from image.ndi_admit import NDI_Q_ARRAY, NdiRequest
+from image.ndi_body import NDI_LINE_EVEN, NDI_LINE_ODD, NDI_LINE_TAPS
 from image.ndi_device import _gid, _grid
 from image.resample_body import ImgF32Ptr
 from image.resample_device import IMG_CTX_SLOT, IMG_TPB
@@ -221,6 +223,92 @@ def ndi_weights(x: FnArray, conjugate: Bool) raises -> NdiParts:
         parts.im[k] = -src.unsafe_load(2 * k + 1) if conjugate else src.unsafe_load(2 * k + 1)
     _ = len(parts.held.held)  # read through its address above
     return parts^
+
+
+# ---------------------------------------------------------------- the same of arrays lent on the device: nothing comes home
+
+
+def np_there[OP: Int](ctx: DeviceContext, n: Int, a: Int, b: Int, x: Int, y: Int, z: Int) raises:
+    """One pass over n >= 1 elements where they lie, enqueued: `np_run`'s kernel on device addresses. A pass is given `a` for
+    a word it does not name; z holds the pairs (NP_WEAVE_WIDE: as float64 words)."""
+    ctx.enqueue_function[npk_kernel[OP]](
+        ImgF32Ptr(unsafe_from_address=a), ImgF32Ptr(unsafe_from_address=b), ImgF32Ptr(unsafe_from_address=x),
+        ImgF32Ptr(unsafe_from_address=y), ImgF32Ptr(unsafe_from_address=z), NpWords(unsafe_from_address=z), Int64(n),
+        grid_dim=_grid(n), block_dim=IMG_TPB)
+
+
+def ndi_words_there(ctx: DeviceContext, x: FnArray, lent: Bool) raises -> DeviceBuffer[DType.float32]:
+    """An array's float32 words on `ctx`'s device, two a number for a complex one: the lent words themselves, or the one
+    upload of the caller's (cast as the real filters cast them). Waits for an upload."""
+    var n = x.count() * (2 if ndi_is_complex(x) else 1)
+    if lent:
+        return lent_words[DType.float32](ctx, x.address, n, True)
+    var held = _pair_words(x) if ndi_is_complex(x) else fn_as_f32(x)
+    var made = transfer_upload_ptr[DType.float32](ctx, _F32P(unsafe_from_address=held.address), n, max(n, 1))
+    _ = len(held.held)  # read through its address above
+    return made^
+
+
+def ndi_taps_kernel(w: ImgF32Ptr, dst: ImgF32Ptr, flags: MutPointer[Int32, MutAnyOrigin], m: Int64, step: Int32, at: Int32,
+                    backwards: Int32, negated: Int32):
+    """One weight a thread, in the order a pass reads them (`backwards`: a convolution's), part `at` of `step`; then at dst[m]
+    the place of the first given. A flag is set where the weights are not their own mirror image (0), nor its negative (1)."""
+    var u = _gid()
+    var count = Int(m)
+    if u > count:
+        return
+    if u == count:
+        dst.unsafe_store(u, Float32(count - 1) if backwards != 0 else Float32(0))
+        return
+    var s = count - 1 - u if backwards != 0 else u
+    var v = w.unsafe_load(Int(step) * s + Int(at))
+    var other = w.unsafe_load(Int(step) * (count - 1 - s) + Int(at))
+    if negated != 0:
+        v = -v
+        other = -other
+    dst.unsafe_store(u, v)
+    if s != count - 1 - s and v != other:
+        flags.unsafe_store(0, Int32(1))
+    if v != -other:
+        flags.unsafe_store(1, Int32(1))
+
+
+struct NdiTaps(Movable):
+    """A filter's weights on the device, in the order its pass reads them (`ndi_taps_kernel`): one part, or a complex one's
+    two. `kinds`: for a filter along one axis, the pass each part takes (image/ndi_program.mojo `weighted_line`'s rule), which
+    is all that comes home of them: two flags."""
+    var parts: List[DeviceBuffer[DType.float32]]
+    var kinds: List[Int]
+
+    def __init__(out self, ctx: DeviceContext, given: FnArray, lent: Bool, line: Bool, backwards: Bool, conjugate: Bool) raises:
+        """`given`: at least one weight."""
+        self.parts = List[DeviceBuffer[DType.float32]]()
+        self.kinds = List[Int]()
+        var m = given.count()
+        var step = 2 if ndi_is_complex(given) else 1
+        var words = ndi_words_there(ctx, given, lent)
+        for part in range(step):  # small-loop(the weights' one or two parts)
+            var made = ctx.enqueue_create_buffer[DType.float32](m + 1)
+            var flags = ctx.enqueue_create_buffer[DType.int32](2)
+            ctx.enqueue_memset(flags, Int32(0))
+            ctx.enqueue_function[ndi_taps_kernel](
+                words.unsafe_ptr(), made.unsafe_ptr(), flags.unsafe_ptr(), Int64(m), Int32(step), Int32(part),
+                Int32(1) if backwards else Int32(0), Int32(1) if conjugate and part == 1 else Int32(0), grid_dim=_grid(m + 1),
+                block_dim=IMG_TPB)
+            var kind = NDI_LINE_TAPS
+            if line:
+                var found = transfer_download_list[DType.int32](ctx, flags, 2)
+                if m % 2 == 1:
+                    kind = NDI_LINE_EVEN if found[0] == 0 else (NDI_LINE_ODD if found[1] == 0 else NDI_LINE_TAPS)
+            else:
+                ctx.synchronize()
+            self.kinds.append(kind)
+            self.parts.append(made^)
+            _ = flags^  # written by the launch above
+        _ = words^
+
+    def address(self, part: Int) -> Int:
+        return Int(self.parts[part].unsafe_ptr())
 
 
 def ndi_weave[DEVICE: Bool](re: List[Float32], im: List[Float32], n: Int, wide: Bool, dst: Int) raises:

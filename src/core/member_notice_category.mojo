@@ -58,6 +58,19 @@ comptime MEMBER_NOTICE_CATEGORY_EFFICIENCY = 13
 #: value scikit-learn deprecates and still serves (criterion='friedman_mse' of the tree and forest regressors,
 #: sklearn/tree/_classes.py DecisionTreeRegressor.__init__, scikit-learn 1.9.1)
 comptime MEMBER_NOTICE_CATEGORY_FUTURE = 14
+#: lane w1305: SciPy's scipy.sparse.linalg.MatrixRankWarning (a UserWarning subclass there; the adapter's own class of that name
+#: without it): spsolve of a singular matrix (decomposition/sparse_direct_fn_entry.mojo)
+comptime MEMBER_NOTICE_CATEGORY_MATRIX_RANK = 15
+#: lane w1305, four more of SciPy's own, likewise: scipy.integrate.IntegrationWarning (quad, dblquad, tplquad and nquad whose error is
+#: not what was asked: optimize/quad_fn_entry.mojo), scipy.integrate.ODEintWarning (odeint that stopped before the last time:
+#: optimize/ivp_fn_entry.mojo), scipy.signal.BadCoefficients (signal/filters_fn_entry.mojo `_bad`) and
+#: scipy.io.matlab.MatWriteWarning (savemat leaves a variable out: formats/io_entry.mojo); and scipy.io.wavfile.WavFileWarning (a
+#: chunk that is not understood, a file that ends early: formats/io_wave.mojo)
+comptime MEMBER_NOTICE_CATEGORY_INTEGRATION = 16
+comptime MEMBER_NOTICE_CATEGORY_ODEINT = 17
+comptime MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS = 18
+comptime MEMBER_NOTICE_CATEGORY_MAT_WRITE = 19
+comptime MEMBER_NOTICE_CATEGORY_WAV_FILE = 20
 
 #: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
@@ -103,6 +116,18 @@ def member_notice_category_name(category: Int) -> String:
         return String("EfficiencyWarning")
     if category == MEMBER_NOTICE_CATEGORY_FUTURE:
         return String("FutureWarning")
+    if category == MEMBER_NOTICE_CATEGORY_MATRIX_RANK:
+        return String("MatrixRankWarning")
+    if category == MEMBER_NOTICE_CATEGORY_INTEGRATION:
+        return String("IntegrationWarning")
+    if category == MEMBER_NOTICE_CATEGORY_ODEINT:
+        return String("ODEintWarning")
+    if category == MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS:
+        return String("BadCoefficients")
+    if category == MEMBER_NOTICE_CATEGORY_MAT_WRITE:
+        return String("MatWriteWarning")
+    if category == MEMBER_NOTICE_CATEGORY_WAV_FILE:
+        return String("WavFileWarning")
     return String("")
 
 
