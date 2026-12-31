@@ -6193,7 +6193,19 @@ def _usable(slot):
 # ---- the estimator
 
 
-_REQUIRED = object()
+class _Required:
+    """The default of a required argument that stands after an optional one (torch's gather(input, dim, index)): never sent,
+    so the core refuses a call without it. One object, compared by identity."""
+    __slots__ = ()
+
+    def __repr__(self):
+        return "<required>"
+
+    def __reduce__(self):
+        return "_REQUIRED"
+
+
+_REQUIRED = _Required()
 
 
 class _Unset:

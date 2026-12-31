@@ -113,9 +113,6 @@ FUNCTION_OUTPUT_FORMS = ("split_ends", "state_family", "python_in", "result_word
 #: param given a kept tuple is sent as its RESULT handle: lu_solve's lu_and_piv)
 FUNCTION_FORMS = ("python_zip", "python_bunch", "python_kept", "python_unpack", "python_in_place", "python_second",
                   "python_carry", "python_grows", "python_gather")
-# the operations whose call passes y (capi/mojolearn_core.h ABI 10: SCORE's y; a TRANSFORM's labels; a label
-# transformer's methods of y)
-Y_OPS = ("FIT", "PARTIAL_FIT", "SCORE", "TRANSFORM", "INVERSE_TRANSFORM")
 ATTR_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3}
 ESTIMATOR_TYPES = {"classifier": "classifier", "regressor": "regressor", "clusterer": "clusterer",
                    "outlier_detector": "outlier_detector", "density_estimator": "density_estimator"}
@@ -326,6 +323,14 @@ def dict_argument(m):
     return m.get("python_dict_keyword") or "state_dict"
 
 
+def flattened(m):
+    """Whether the method's named arrays are those of a param's nested dict (its "python_dict_flatten": an optimizer's
+    load_state_dict(state_dict)): that param is Python's one argument, and the arrays the local `_arrays`. (The arrays took
+    `dict_argument`'s name, so the optimizers and the schedules lost load_state_dict in Python when its argument was renamed
+    state_dict, as PyTorch's: "the argument state_dict appears twice".)"""
+    return bool(m.get("arrays_named")) and any(p.get("python_dict_flatten") for p in m.get("params") or ())
+
+
 # ---- literals
 
 
@@ -481,6 +486,8 @@ def python_call_form(m):
         return "rows"
     if form == "rows" and (any(o.get("rank") == "call" for o in outputs) or m["output"].get("rank") == "call"):
         return "result"
+    if form == "rows" and "sample_weight" in names and m["op"] not in ("FIT", "PARTIAL_FIT"):
+        return "result"  # (the call that carries the weights, as in C++: staged_score; `_apply` sends none for rows)
     return form
 
 
@@ -532,6 +539,33 @@ def positional_order(m):
     "python_positional" (offer.positional_keywords) it does not list yet."""
     order = list(m["positional"])
     return order + [k for k in m["python_positional"] if k not in order]
+
+
+def placed(m):
+    """[(name, whether Python requires it)] of the method's positional arguments, in order."""
+    names = {i["name"]: i for i in m["inputs"]}
+    keywords = {p["name"]: p for p in m.get("params") or ()}
+    forced, found = required_names(m), []
+    for name in positional_order(m):
+        if name in unused(m) or name in aliases(m) or name in fit_keyword_arrays(m):
+            required = False
+        elif name in forced:
+            required = True  # lack-b W2 python_required, misc-b W5 none_positional: no default in Python
+        elif name in keywords:
+            required = bool(keywords[name].get("required"))
+        else:
+            required = name in names and not names[name].get("optional")
+        found.append((name, required))
+    return found
+
+
+def none_first(m):
+    """The optional INPUTS that stand before a required argument: Python takes them by position without a default, None for
+    none, as scikit-learn writes DummyClassifier.score(X, y, sample_weight=None), whose X may be None."""
+    found = placed(m)
+    last = max((k for k, (_name, required) in enumerate(found) if required), default=-1)
+    inputs = {i["name"] for i in m["inputs"] if i.get("optional")}
+    return {name for name, required in found[:max(last, 0)] if not required and name in inputs}
 
 
 def input_python_names(m, name):
@@ -603,12 +637,9 @@ def python_method_reason(m):
         # adapter's encoding (a sort of the distinct labels: computation), which no adapter does (a label
         # transformer's inverse_transform takes codes as its DATA: no encoding, offered)
         return "its y is class codes the core does not take as labels here: encoding labels is the core's"
-    if op not in Y_OPS:
-        if y is not None and not y.get("optional"):
-            return ("takes y outside fit, score, transform and inverse_transform: mojolearn_member_call reads y for "
-                    "those only")
-    if op not in ("FIT", "PARTIAL_FIT", "SCORE") and "sample_weight" in names:
-        return "takes sample_weight outside fit and score: mojolearn_member_call reads weights for SCORE only"
+    # (every call passes the y and the weights the method takes, AdaBoost's staged_score as C++ and Go do. Deleted: Y_OPS and
+    # the refusal of a y outside fit, score, transform and inverse_transform, which left Python without staged_score,
+    # compute_residuals and objective_gradient, and dropped the y given to estimate_att)
     # (lack-a W7: a non-fit method returning the estimator is called through call_named and returns it; lack-b W9: one
     # number of a non-SCORE operation is call_named's value: python_call_form "result")
     # ABI 11 (lane W2-GEN): several outputs, a data-sized output and the rows of a method without X are read from a
@@ -650,20 +681,11 @@ def python_method_reason(m):
             return str(why)
     if protocol is None or protocol == "call":
         seen_default = False
-        forced = required_names(m)
-        for name in positional_order(m):
-            if name in unused(m) or name in aliases(m) or name in fit_keyword_arrays(m):
-                required = False
-            elif name in forced:
-                required = True  # lack-b W2 python_required, misc-b W5 none_positional: no default in Python
-            elif name in keywords:
-                required = bool(keywords[name].get("required"))
-            else:
-                required = name in names and not names[name].get("optional")
+        first = none_first(m)
+        for name, required in placed(m):
             if required and seen_default:
                 return "its required argument %s follows an optional one: no Python signature has that order" % name
-            if not required:
-                seen_default = True
+            seen_default = seen_default or not (required or name in first)
     for p in m.get("params", []):
         try:
             identifier(p["name"], "the keyword")
@@ -702,7 +724,7 @@ def block_method_reason(m):
         return "two variadic array lists: no Python signature has that form"
     taken = set()
     names = [dict_argument(m)] if m.get("arrays_named") else [a["name"] for a in arrays]
-    if m.get("arrays_named") and m.get("python_dict_keyword") in {p["name"] for p in m.get("params", [])}:
+    if m.get("arrays_named") and (m.get("python_dict_keyword") in {p["name"] for p in m.get("params", [])} or flattened(m)):
         names = []  # (lane parity29: the dict argument IS that param, a path or a mapping: block_signature `shared`)
     for n in names + [p["name"] for p in m.get("params", [])]:
         try:
@@ -735,19 +757,12 @@ def python_estimator_reason(e):
 
 
 def check_signature(params):
-    """Raise Refused when the constructor parameters cannot make a Python signature in their order."""
-    seen_default = False
+    """Raise Refused when the constructor parameters cannot make a Python signature (`constructor_signature` has a form for
+    every order)."""
     for p in params:
         identifier(p["name"], "the parameter")
         if p["name"] in RUNTIME_METHODS or p["name"] == "self":
             raise Refused("the parameter %s is a name the runtime defines on every estimator" % p["name"])
-        if p.get("keyword_only"):
-            continue
-        if p.get("required"):
-            if seen_default:
-                raise Refused("its required parameter %s follows a parameter with a default" % p["name"])
-        else:
-            seen_default = True
 
 
 def python_offered(plans):
@@ -826,11 +841,21 @@ def python_offered(plans):
                         # model file mojolearn_model_save gives (with the core's .verify.json beside it, and its
                         # keywords), so it shadows the runtime's save(path); save_bytes and the class's load stay)
                         raise Refused("the method %s is the runtime's" % public)
-                    if public in params:
-                        # a parameter is an instance attribute (scikit-learn's convention): it would hide the method
+                    if public in params and m.get("python_property") is not True:
+                        # a parameter is an instance attribute (scikit-learn's convention): it would hide the method (a read-
+                        # only property, Sequential.layers, is the core's live value over it: `class_lines`)
                         raise Refused("the method %s has the name of a parameter" % public)
-                    if public in method_names:
+                    same = [k for k in keep if def_name(k) == public]
+                    if same and (len(same) > 1 or bool(tensor_first(same[0])) == bool(tensor_first(m))):
+                        # (one name's array form and tensor form, Conv2d's forward and forward_tensor, are the one method
+                        # `class_lines` writes: this rule refused the second, so no layer took a session's tensor in Python)
                         raise Refused("the name %s is also another method's" % public)
+                    if same and tensor_first(m):
+                        # (in the array form's order: MoEBlock.backward(x, dy), whose tensor form the schema lists dy first)
+                        order = positional_order(same[0])
+                        if set(order) == {a.split("=")[0] for a in block_signature({"name": "_"}, m)[0][1:]
+                                          if a.split("=")[0] in order}:
+                            m = dict(m, python_positional=order)
                     result_object_fields(m, by_attribute)
                 except Refused as w:
                     why = str(w)
@@ -941,13 +966,20 @@ def python_offered(plans):
 
 
 def tensor_first(m):
-    """lane adapt2 (nn-graph2 W3): the name of the session-tensor parameter an admit method takes FIRST (no array
-    argument before it: forward_tensor's x), else None. Such a method shares its Python name with the array form;
-    `class_lines` dispatches between the two on that argument."""
-    if not is_admit(m) or any(not a.get("held") for a in m.get("arrays") or ()):
+    """lane adapt2 (nn-graph2 W3): the name of the session-tensor parameter an admit method takes FIRST (no argument that is
+    an array alone before it: forward_tensor's x; MoEBlock.backward_tensor's x, whose dy may be either), else None. Such a
+    method shares its Python name with the array form; `class_lines` dispatches between the two on that argument."""
+    either = {q["form_of"] for q in m.get("params", []) if q.get("form_of")}
+    if not is_admit(m) or any(not a.get("held") and a["name"] not in either for a in m.get("arrays") or ()):
         return None
-    first = next((q for q in m.get("params", []) if not q.get("keyword_only")), None)
+    first = next((q for q in m.get("params", []) if not q.get("keyword_only") and not q.get("form_of")), None)
     return first["name"] if first is not None and first.get("reading") == "tensor" else None
+
+
+def tensor_place(m):
+    """(the place of `tensor_first`'s argument among the method's positional ones, its name)."""
+    names = [a.split("=")[0] for a in block_signature({"name": "_"}, m)[0][1:]]
+    return names.index(tensor_first(m)), tensor_first(m)
 
 
 def def_name(m):
@@ -1375,10 +1407,15 @@ def special_types(params):
 
 
 def constructor_signature(params, kwargs=False):
-    positional, kwonly = [], []
+    """A constructor's arguments. A required parameter after one with a default (CyclicLR's max_lr after base_lr, None here for
+    each group's own) has the default `<required>`, which is never sent: the core refuses a construction without it."""
+    positional, kwonly, defaulted = [], [], False
     for p in params:
-        text = p["name"] if p.get("required") else "%s=%s" % (p["name"], default_literal(p))
-        (kwonly if p.get("keyword_only") else positional).append(text)
+        required, by_name = p.get("required"), p.get("keyword_only")
+        text = "%s=_REQUIRED" % p["name"] if required and defaulted and not by_name else (
+            p["name"] if required else "%s=%s" % (p["name"], default_literal(p)))
+        defaulted = defaulted or not (required or by_name)
+        (kwonly if by_name else positional).append(text)
     return ", ".join(["self"] + positional + (["*"] + kwonly if kwonly else []) + (["**kwargs"] if kwargs else []))
 
 
@@ -1442,7 +1479,7 @@ def method_lines(e, m):
     args = ["self"]
     kw = m.get("params", [])
     index = {p["name"]: k for k, p in enumerate(kw)}
-    forced = required_names(m)
+    forced, first = required_names(m), none_first(m)
     ragged = dict(m["ragged_items"])
     # (lm1 G4: the ragged form's lengths input is laid out from the X items, never Python's argument)
     order = [n for n in positional_order(m) if n not in ragged.values()]
@@ -1473,7 +1510,7 @@ def method_lines(e, m):
             p = kw[index[n]]
             args.append(n if (p.get("required") or n in forced) else "%s=_D%s[%d]" % (n, slot, index[n]))
             continue
-        required = n in names and (not names[n].get("optional") or n in forced)
+        required = n in names and (not names[n].get("optional") or n in forced or n in first)
         for pn in input_python_names(m, n):
             args.append(pn if required else "%s=None" % pn)
         if n in ragged and m["name"] in ("fit", "fit_transform", "partial_fit"):
@@ -1551,9 +1588,7 @@ def method_lines(e, m):
     else:
         pre_named = []
     form = method_form(m)
-    is_fit = m["op"] in ("FIT", "PARTIAL_FIT")
-    takes_y = "y" in names and m["op"] in Y_OPS
-    takes_w = "sample_weight" in names and (is_fit or m["op"] == "SCORE")
+    takes_y, takes_w = "y" in names, "sample_weight" in names
     # (w5-python: a **name param is a NEW dict at every call, never its default object None: given empty it is not
     # given (`name or None`), else every KernelPCA.fit_transform(X) sent params={} and was refused "unexpected keyword
     # argument 'params'"; one truth test per call of such a method)
@@ -1830,10 +1865,13 @@ def block_signature(e, m):
                                                           ", ".join(dict_of), "," if len(dict_of) == 1 else "")]
         mapped.update({p: "_dict_of_value(%s)" % p for p in dict_of})
     elif m.get("arrays_named"):
-        if not any(q.get("python_dict_flatten") for q in kw) and shared is None:
+        if flattened(m):
+            array_exprs = ["_arrays"]
+        elif shared is None:
             add(dict_argument(m), True)
-        # (lane adapt2: python_dict_flatten, the named block is the flattened argument's arrays: a local, no argument)
-        array_exprs = [dict_argument(m)] if shared is None else ["(%s if _is_mapping(%s) else {})" % (shared, shared)]
+            array_exprs = [dict_argument(m)]
+        else:
+            array_exprs = ["(%s if _is_mapping(%s) else {})" % (shared, shared)]
     else:
         array_exprs = []
         listed = set(m.get("python_positional") or ())
@@ -1942,9 +1980,14 @@ def block_signature(e, m):
                 moved.append(t)
         kwonly = moved + kwonly
         pending = ordered
-    for _n, text, required in pending:
+    held_default = {p["name"]: k for k, p in enumerate(kw)}
+    for n, text, required in pending:
         if required and seen_default:
-            raise Refused("its required argument %s follows an optional one" % text.split("=")[0])
+            if n not in held_default:
+                raise Refused("its required argument %s follows an optional one" % n)
+            # (torch's gather(input, dim, index), whose dim NumPy's axis may name: a required value after an optional one has
+            # the default `<required>`, which is never sent, so the core refuses a call without it in Python's words)
+            text, required = "%s=_D%s[%d]" % (n, slot, held_default[n]), False
         seen_default = seen_default or not required
         positional.append(text)
     args += positional
@@ -2055,7 +2098,7 @@ def block_method_lines(e, m):
                     doc.append("        %s : array (%s)%s" % (a["name"], "/".join(a.get("dtypes") or ("F32",)),
                                                               ", optional" if a.get("optional") else ""))
                     doc += wrap(a.get("doc", ""), "            ")  # (2026-12-16) the array's own text
-        elif m.get("arrays_named"):
+        elif m.get("arrays_named") and not flattened(m):
             doc += ["        %s : dict of arrays" % dict_argument(m),
                     "            The arrays by name (%s)." % ", ".join(a["name"] for a in m.get("arrays") or ())]
         else:
@@ -2463,7 +2506,7 @@ def _class_body(e):
             other = ms[0] if ms[1] is tensor[0] else ms[1]
             renamed[id(tensor[0])] = "_%s_tensor" % pname
             renamed[id(other)] = "_%s_array" % pname
-            dispatch.append((pname, tensor_first(tensor[0])))
+            dispatch.append((pname, tensor_place(tensor[0])))
     # lane adapt2 (lm3c: CausalLM.blocks): a method Python exposes as a TUPLE PROPERTY of its items (manifest
     # "python_tuple_property": {"count": <the attribute giving the item count>}): the method private, the property the
     # tuple of its calls over range(count)
@@ -2495,12 +2538,12 @@ def _class_body(e):
         out.append("")
         # (a renamed method's private def: its plan's public name is the new one, read by def_name)
         out += method_lines(e, dict(m, python_name=renamed[id(m)], public=renamed[id(m)]) if id(m) in renamed else m)
-    for pname, key in dispatch:
+    for pname, (place, key) in dispatch:
         out += ["", "    def %s(self, *args, **kwargs):" % pname,
                 '        """Python\'s %s: a session tensor (its id) takes the tensor form, any other argument the '
                 'array form."""' % pname,
-                "        first = args[0] if args else kwargs.get(%r)" % key,
-                "        if _is_tensor_id(first):",
+                "        given = args[%d] if len(args) > %d else kwargs.get(%r)" % (place, place, key),
+                "        if _is_tensor_id(given):",
                 "            return self._%s_tensor(*args, **kwargs)" % pname,
                 "        return self._%s_array(*args, **kwargs)" % pname]
     for pname, private, count in tuple_props:
@@ -2528,8 +2571,12 @@ def _class_body(e):
                 "                    return",
                 "                start += %d" % chunk,
                 "        return windows()"]
+    own_params = {p["name"] for p in params}
     for pname, private in read_props:
-        out += ["", "    %s = property(%s)" % (pname, private)]
+        # (one with a parameter's name, Sequential(*layers).layers: what the core holds now, the layers added since too;
+        # get_params keeps the construction's value. It was left out, so len(model) of a model built layer by layer failed)
+        out += ["", "    %s = %s" % (pname, ("_LiveAttribute(%r, property(%s))" % (pname, private)) if pname in own_params
+                                     else "property(%s)" % private)]
     # lane api-fix (api-parity2-b rows 4-6, 10): Python's module idiom, `block(x)` is `block.forward(x)` (the old
     # package's `__call__ = forward` on Mamba1/2/3Block, TransformerBlock, MoEBlock, Embedding, LayerNorm and CausalLM;
     # torch's nn.Module): every class offering a public forward and no __call__ of its own is callable. Python only
@@ -2818,13 +2865,16 @@ def named_ctor_lines(c, cls_name, indent, classmethod_=False):
     # lane w28-compose: the manifest's estimator-level "varargs" (was "python_star"): the first parameter taken as
     # *args (make_pipeline(*steps)); it goes to the core as one list, and the parameters after it are keyword-only
     star = c.get("varargs") if isinstance(c.get("varargs"), str) else None
-    positional, kwonly = [], []
+    positional, kwonly, defaulted = [], [], False
     for k, p in enumerate(params):
         if star is not None and p["name"] == star:
             positional.append("*" + p["name"])
             continue
-        text = p["name"] if p.get("required") else "%s=%sD[%d]" % (p["name"], slot, k)
-        (kwonly if (p.get("keyword_only") or star is not None) else positional).append(text)
+        by_name = p.get("keyword_only") or star is not None
+        # (a required one after one with a default: `constructor_signature`)
+        text = p["name"] if p.get("required") and (by_name or not defaulted) else "%s=%sD[%d]" % (p["name"], slot, k)
+        defaulted = defaulted or not (p.get("required") or by_name)
+        (kwonly if by_name else positional).append(text)
     first = ["cls"] if classmethod_ else []
     sig = ", ".join(first + positional + (["*"] + kwonly if kwonly and star is None else kwonly))
     values = "(%s%s)" % (", ".join(("list(%s)" % p["name"]) if p["name"] == star else p["name"] for p in params),

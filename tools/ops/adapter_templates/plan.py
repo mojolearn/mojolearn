@@ -2281,7 +2281,7 @@ def estimator_left_reason(ep, rules=OFFER_RULES, method_reason=None):
         return "C path: %s" % ep["c_pending"]
     if not ep["routed"]:
         return "its family has no core route yet"
-    if ep["role"] in ("spec", "splitter"):
+    if ep.get("role") in ("spec", "splitter"):
         return None
     if offered_without_fit(ep, rules):
         return None
@@ -2376,11 +2376,13 @@ def call_args(mp):
 
 
 def offered_plans(estimators, rules=OFFER_RULES):
-    """THE SHARED OFFER over estimator plans, as offer.offered reads the manifest: (offered, left). An estimator whose
-    shared `reason` is set is left; of the others, each method `method_left_reason` refuses is left; an offered
-    estimator is a copy of its plan carrying `offered_methods` (in order). `left` [(estimator, None or method, reason)]."""
+    """THE SHARED OFFER over estimator plans, as offer.offered reads the manifest: (offered, left). An estimator that
+    `estimator_left_reason` refuses by the same `rules` is left (the shared `reason` refused every fit on a vector X, so Mojo,
+    whose rules take one, had no ProphetForecaster); of the others, each method `method_left_reason` refuses is left; an
+    offered estimator is a copy of its plan carrying `offered_methods` (in order). `left` [(estimator, None or method,
+    reason)]."""
     left = []
-    return offer(estimators, lambda e: e["reason"], lambda e: dict(e, offered_methods=offer_parts(
+    return offer(estimators, lambda e: estimator_left_reason(e, rules), lambda e: dict(e, offered_methods=offer_parts(
         e, e["methods"], lambda m: (m, method_left_reason(m, rules)), left)), left), left
 
 

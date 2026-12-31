@@ -777,10 +777,11 @@ def data_args(m, weighted, labels=False, no_y=False):
             y_view = 'i32_matrix(y, rows, "y")'
         else:
             args.append("y: List[Float32]")
-            y_view = 'f32_matrix(y, rows, targets, "y")' if y["shape"].endswith(",t]") else 'f32_matrix(y, rows, 1, "y")'
+            wide, columns = y_columns(m)
+            y_view = ('f32_matrix(y, series, rows, "y")' if columns is None else
+                      'f32_matrix(y, rows, %s, "y")' % columns)
             classes = "MEMBER_CLASSES_GIVEN"
-            if y["shape"].endswith(",t]"):
-                tail.append("targets: Int = 1")
+            tail += ["%s: Int = 1" % wide] if wide else []
     args += ["rows: Int", "cols: Int"]
     if "y" in names and names["y"]["class_codes"] and not labels:
         args.append("classes: Int")
@@ -790,6 +791,20 @@ def data_args(m, weighted, labels=False, no_y=False):
         args.append("sample_weight: List[Float32]")
         w_view = "weights_matrix(sample_weight, rows)"
     return args + tail, y_view, w_view, classes
+
+
+def y_columns(m):
+    """(the argument that says how wide a float32 y is or None, its columns in the view) by its shape in the schema: a vector
+    or one column "1"; a width that is a number (a survival forest's "[n,2]") that number; any other width `targets`, 1 when
+    not given (PLSRegression's "[n,c]", "[n,t]"; of a "[n,t,f]" one t * f). ("series", None): y is a series a row over the
+    values of X (ProphetForecaster's y "[s,o]" at the times "[o]"), so X's rows are its columns."""
+    shape = {i["name"]: (i.get("shape") or "[n]").strip("[]").split(",") for i in m["inputs"]}
+    y, x = shape["y"], shape.get("X") or []
+    if len(y) == 1 or y[1] == "1":
+        return None, "1"
+    if y[1].isdigit():
+        return None, y[1]
+    return ("series", None) if len(x) == 1 and y[1] == x[0] else ("targets", "targets")
 
 
 def text_outputs(m):
@@ -1152,11 +1167,21 @@ def _method_blocks(m, fit_params):
         # per-output counts and the core writes output j straight into List j (member.mojo list_float32 / _float64:
         # one copy of the answer, no RESULT); a one-output fit answers its one array; nothing read or cut here
         sb = m["list_form"]
-        elem = ELEMENTS[m["output_dtype"]][0]
-        blocks.append(["    def %s_outputs(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[List[%s]]:"
-                       % (m["name"], elem),
-                       '        """`%s` per output: %s"""' % (m["name"], plan.split_doc(sb, None, "parts")),
-                       "        return list_float%s(self.member, MEMBER_OP_%s, x, rows, cols)" % (elem[-2:], m["op"])])
+        elem, elem_dtype = ELEMENTS[m["output_dtype"]][:2]
+        ckw = call_keywords(m)
+        kw_pos, kw_only, kw_body = keyword_args(m, ckw) if ckw else ([], [], [])
+        head = ", ".join(["x: List[Float32]", "rows: Int", "cols: Int"] + kw_pos + (["*"] + kw_only if kw_only else []))
+        companion = ["    def %s_outputs(mut self, %s) raises -> List[List[%s]]:" % (m["name"], head, elem),
+                     '        """`%s` per output: %s"""' % (m["name"], plan.split_doc(sb, None, "parts")),
+                     "        return list_float%s(self.member, MEMBER_OP_%s, x, rows, cols)" % (elem[-2:], m["op"])]
+        # (a call given a keyword, a tree's check_input, is the RESULT form: a field an output, each read once)
+        blocks.append(_keyword_lines(companion, kw_body, [
+            "var answer = self.member.call_result(MEMBER_OP_%s, -1, %s, MemberMatrix(), MemberMatrix(), fit_keys, "
+            "fit_values)" % (m["op"], 'f32_matrix(x, rows, cols, "X")'),
+            "var parts = List[List[%s]](capacity=answer.field_count())" % elem,
+            "for j in range(answer.field_count()):  # driver-loop: over the fit's outputs",
+            "    parts.append(answer.into[DType.%s](answer.name_at(j), %s))" % (elem.lower(), elem_dtype),
+            "return parts^"]) if ckw else companion)
     return blocks
 
 
@@ -1316,6 +1341,10 @@ def _method_variant(m, weighted, labels, fit_params, no_y=False):
         return block
     kcall = ["return self.member.call_keyworded[DType.%s](%s, %d, %s, %s, %s, fit_keys, fit_values, %s)" % (
         elem.lower(), op, query, x_view, y_view, w_view, elem_dtype)]
+    if m.get("list_form"):
+        # (the answer's first field is the whole answer of a fit of one output; one of several is the form's own call, which
+        # the core refuses, naming `<method>_outputs`' list)
+        kcall = ["if len(self.member.list_counts(%s)) == 0:" % op, "    " + kcall[0]]
     return _keyword_lines(block, kw_body, kcall)
 
 
@@ -1323,9 +1352,8 @@ def call_keywords(m):
     """Lane w660 (method parity): the keywords a NON-FIT method form offers (`_method_variant`): the method's params
     with a Mojo form (`array_keyword`, `fit_keyword_form`), less a Python flag that selects another method (plan
     `flags`: predict(X, return_std=True) is predict_std, `method_left`) and an array-block keyword; None when there is
-    none, or for a fit, a partial fit or a list-form method (`<method>_outputs` answers its list), whose forms are
-    written as before."""
-    if m["op"] in ("FIT", "PARTIAL_FIT") or m.get("list_form"):
+    none, or for a fit or a partial fit, whose forms are written as before."""
+    if m["op"] in ("FIT", "PARTIAL_FIT"):
         return None
     flags = {f[0] for f in m.get("flags") or []}
     out = [q for q in m.get("params") or [] if q["name"] not in flags and not q.get("array_block")
@@ -1376,7 +1404,7 @@ def _rows_form(m, args, doc, op, x_view, y_view, w_view, elem, elem_dtype, keywo
         if not mojo_split_offered(m):
             raise ValueError("mojo_template: %s has a list form but no Mojo per-output form" % m["name"])
         split = m["name"] + "_outputs"
-        return ["    def %s(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[%s]:" % (m["name"], elem),
+        return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], x_head, elem),
                 doc[:-3] + " " + plan.split_doc(m["list_form"], split, "whole") + '"""',
                 "        return apply_%s(self.member, %s, x, rows, cols)" % (elem.lower(), op)]
     return ["    def %s(mut self, %s) raises -> List[%s]:" % (m["name"], x_head, elem), doc,
@@ -1400,7 +1428,7 @@ def method_names(m):
     inputs = {i["name"] for i in m["inputs"]}
     taken = {"x", "rows", "cols", "fit_keys", "fit_values"}
     if "y" in inputs:
-        taken |= {"y", "targets", "classes", "outputs"}
+        taken |= {"y", "targets", "series", "classes", "outputs"}
     if "sample_weight" in inputs:
         taken.add("sample_weight")
     if "exog" in inputs:
@@ -1431,7 +1459,7 @@ def named_method_names(m):
     # lane w646 (method parity): y and sample_weight's arguments and views (named_y_weights)
     data = {i["name"] for i in m["inputs"]}
     if "y" in data:
-        taken |= {"y", "y_view", "y_data", "targets"}
+        taken |= {"y", "y_view", "y_data", "targets", "series"}
     if "sample_weight" in data:
         taken |= {"sample_weight", "w_view", "w_data"}
     return taken
@@ -1450,12 +1478,13 @@ def named_y_weights(m):
     if "y" in data:
         y = data["y"]
         codes = bool(y.get("class_codes"))
-        wide = (y.get("shape") or "").endswith(",t]")
+        wide, t = (None, "1") if codes else y_columns(m)
         if wide:
-            kw.append("targets: Int = 1")
-        t = "targets" if wide else "1"
+            kw.append("%s: Int = 1" % wide)
 
         def view(v):
+            if t is None:
+                return 'f32_matrix(%s, series, len(%s) // series, "y")' % (v, v)
             return ('i32_matrix(%s, len(%s), "y")' % (v, v) if codes else
                     'f32_matrix(%s, len(%s) // %s, %s, "y")' % (v, v, t, t))
         lst = "List[Int32]" if codes else "List[Float32]"

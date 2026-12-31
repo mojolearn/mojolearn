@@ -746,7 +746,7 @@ class Stubs:
             types.setdefault(name, FORMS["flag"])
         for name in m.get("python_tuple_keyword") or {}:
             types[name] = optional(FORMS["tuple of keyword arrays"])
-        if m.get("arrays_named") and not pt.dict_of_params(m):
+        if m.get("arrays_named") and not pt.dict_of_params(m) and not pt.flattened(m):
             name = pt.dict_argument(m)
             both = len(m["arrays"]) == 1 and m["arrays"][0].get("variadic")
             form = FORMS["named or listed arrays" if both else "named arrays"]
@@ -1413,7 +1413,7 @@ class Stubs:
         lines = self.class_head(name, self.write(file, base), e["doc"])
         given = self.construct_types(e)
         for n in params:
-            if n not in attributes and n not in defs:
+            if n not in attributes and n not in defs and _called(values.get(n)) != "_LiveAttribute":
                 kept = given[n] if n != e.get("varargs") else optional("Sequence[%s]" % given[n])
                 lines += self.held(file, n, kept, "", members)
         methods = {}
@@ -1505,6 +1505,9 @@ class Stubs:
         """The lines of an assignment of an estimator's class body: a fitted attribute, a property, a shared method."""
         called = _called(value)
         a = attributes.get(n)
+        if called == "_LiveAttribute" and a is None:  # (a property with a parameter's name: Sequential.layers)
+            value = value.args[1]
+            called = _called(value)
         if a is not None:
             if a.get("python_method"):  # (the reference spells it as a method of no argument)
                 return self.define(file, n, "self", self.attribute_type(e, a), pt.attribute_doc(a), "    ", members)
