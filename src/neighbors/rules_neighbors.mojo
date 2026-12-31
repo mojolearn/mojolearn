@@ -5,7 +5,7 @@ answered by neighbors/rule_rows_neighbors.mojo. Which fitted rows are nearest is
 rows the call itself names standing, i of the query q, everything is a formula of q, of the fitted rows F and of the fit's targets y:
 
   near       kneighbors, query                    d(q, F_i)
-  edges      radius_neighbors, query_radius, the graphs' values          the same, an entry each, compressed by rows
+  edges      radius_neighbors, query_radius       the same, an entry each, compressed by rows; graph: a sparse graph's data
   votes      KNeighborsRegressor.predict          sum a_i y_i / sum a_i, a = 1, or 1 / d with weights='distance'
              KNeighborsClassifier.predict_proba   the same of the classes as 0 and 1
   ball       the same of the rows within the radius
@@ -78,10 +78,10 @@ def neighbors_reads(call: RuleCall, word: String, mut names: List[String], mut d
             return False
         names.append(String(_WHICH) + "1")
         dims.append(call.out_shape.dims())
-    elif word == "edges":
+    elif word == "edges" or word == "graph":
         if call.out_shape.ndim != 1 or call.out_shape.d[0] < 1:
             return False
-        names.append(String(_WHICH) + "0")
+        names.append(String(_WHICH) + ("0" if word == "edges" else "2"))
         dims.append([queries + 1])
         names.append(String(_WHICH) + "1")
         dims.append([call.out_shape.d[0]])
@@ -114,7 +114,8 @@ def neighbors_state(call: RuleCall, mut s: RuleStatement, word: String) raises -
     var p = call.real("p", 2.0)
     var x = s.arg(String("X"))
     var rows = s.arg(String(MEMBER_FIT_ROWS))
-    var next = 2 if word == "edges" else (0 if word == "ball" else 1)  # (the reads of the word itself come first)
+    var by_rows = word == "edges" or word == "graph"
+    var next = 2 if by_rows else (0 if word == "ball" else 1)  # (the reads of the word itself come first)
     if rows < 0:
         rows = s.others[next]
         next += 1
@@ -126,7 +127,7 @@ def neighbors_state(call: RuleCall, mut s: RuleStatement, word: String) raises -
         var k = call.out_shape.d[1]
         var asked = s.p.line(_spread(s.p, s.p.reshape(_counting(s.p, n), [n, 1]), [n, k]))
         made = apart_rows(s, rows_at(s, x, asked), rows_at(s, rows, s.p.line(s.others[0])), metric, p)
-    elif word == "edges":
+    elif by_rows:
         var lines = s.hold(sparse_lines(s, s.others[0], call.out_shape.d[0]))
         made = apart_rows(s, rows_at(s, x, lines), rows_at(s, rows, s.others[1]), metric, p)
     else:

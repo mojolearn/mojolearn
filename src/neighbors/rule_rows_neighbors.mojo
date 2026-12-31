@@ -17,10 +17,10 @@ from neighbors.rules_neighbors import neighbors_reads, neighbors_state
 
 comptime NEIGHBOR_LINES: StaticString = """
 NearestNeighbors.kneighbors,KNeighborsTransformer.kneighbors,KNeighborsClassifier.kneighbors,KNeighborsRegressor.kneighbors|stated||metric,p,metric_params,#_fit_X|near
-NearestNeighbors.radius_neighbors,NearestNeighbors.kneighbors_graph,NearestNeighbors.radius_neighbors_graph|stated||metric,p,metric_params,#_fit_X|edges
-KNeighborsTransformer.transform,KNeighborsTransformer.kneighbors_graph,RadiusNeighborsTransformer.transform,RadiusNeighborsTransformer.radius_neighbors,RadiusNeighborsTransformer.radius_neighbors_graph|stated||metric,p,metric_params,#_fit_X|edges
-KNeighborsClassifier.radius_neighbors,KNeighborsClassifier.kneighbors_graph,KNeighborsClassifier.radius_neighbors_graph,RadiusNeighborsClassifier.radius_neighbors,RadiusNeighborsClassifier.radius_neighbors_graph|stated||metric,p,metric_params,#_fit_X|edges
-KNeighborsRegressor.radius_neighbors,KNeighborsRegressor.kneighbors_graph,KNeighborsRegressor.radius_neighbors_graph,RadiusNeighborsRegressor.radius_neighbors,RadiusNeighborsRegressor.radius_neighbors_graph|stated||metric,p,metric_params,#_fit_X|edges
+NearestNeighbors.radius_neighbors,KNeighborsClassifier.radius_neighbors,KNeighborsRegressor.radius_neighbors,RadiusNeighborsTransformer.radius_neighbors,RadiusNeighborsClassifier.radius_neighbors,RadiusNeighborsRegressor.radius_neighbors|stated||metric,p,metric_params,#_fit_X|edges
+NearestNeighbors.kneighbors_graph,NearestNeighbors.radius_neighbors_graph,KNeighborsTransformer.transform,KNeighborsTransformer.kneighbors_graph,RadiusNeighborsTransformer.transform,RadiusNeighborsTransformer.radius_neighbors_graph|stated||metric,p,metric_params,#_fit_X|graph
+KNeighborsClassifier.kneighbors_graph,KNeighborsClassifier.radius_neighbors_graph,RadiusNeighborsClassifier.radius_neighbors_graph|stated||metric,p,metric_params,#_fit_X|graph
+KNeighborsRegressor.kneighbors_graph,KNeighborsRegressor.radius_neighbors_graph,RadiusNeighborsRegressor.radius_neighbors_graph|stated||metric,p,metric_params,#_fit_X|graph
 KDTree.query,BallTree.query|stated||metric,p,metric_params,#data|near
 KDTree.query_radius,BallTree.query_radius|stated||metric,p,metric_params,#data|edges
 KNeighborsRegressor.predict,KNeighborsClassifier.predict_proba|stated||metric,p,metric_params,weights,n_neighbors,#_fit_X|votes
@@ -52,7 +52,9 @@ struct NeighborRules(MemberFamily):
 
     @staticmethod
     def output_of(word: String) -> Int:
-        return 2 if word == "edges" else 0  # (after the offsets and the rows' numbers)
+        # (a ragged list answers the offsets, the rows' numbers, the distances; a sparse graph its data first, then indices and indptr:
+        # tools/ops/gen_member_schema.py `sparse_answers_in_order`)
+        return 2 if word == "edges" else 0
 
     @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
