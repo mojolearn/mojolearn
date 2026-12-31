@@ -29,14 +29,14 @@
       "name": "fft",
       "doc": "Discrete Fourier transform along one axis (scipy.fftpack.fft): scipy.fft.fft without a norm, unscaled, all n frequencies of a real x too. The result is complex64, the same bits on every device. Example: fft([1, 2, 3, 4]) is [10, -2 + 2j, -2, -2 - 2j].",
       "signature": ["x", "n", "axis", "overwrite_x", "*", "device"],
-      "entry": {"operation": 1}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 1}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
       "conformance": {"refusal": {"param": "axis", "kind": "float", "value": "1.5", "text": "TypeError: mojolearn.fftpack: axis must be an integer, got 1.5"}}
     },
     {
       "name": "ifft",
       "doc": "Inverse discrete Fourier transform along one axis (scipy.fftpack.ifft), over n: ifft(fft(x)) is x. The result is complex64, the same bits on every device. Example: ifft([10, -2 + 2j, -2, -2 - 2j]) is [1, 2, 3, 4].",
       "signature": ["x", "n", "axis", "overwrite_x", "*", "device"],
-      "entry": {"operation": 2}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
+      "entry": {"operation": 2}, "batched": {"arrays": ["x"], "outputs": ["result"], "unless": {"axis": [0, 1, 2, 3, 4, 5, 6, 7]}}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
       "conformance": {"refusal": {"param": "n", "kind": "bool", "value": "true", "text": "TypeError: mojolearn.fftpack: n must be an integer, not bool"}}
     },
     {

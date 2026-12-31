@@ -1,6 +1,6 @@
 {
   "module": "infer",
-  "declares": {"repeatable": ["svi_update", "svi_evaluate", "svi_evaluate_and_grad", "svi_get_params", "guide_median", "guide_quantiles", "log_density", "log_density_and_grad"]},
+  "declares": {"repeatable": ["auto_normal", "auto_multivariate_normal", "auto_low_rank_multivariate_normal", "auto_delta", "auto_laplace_approximation", "guide_median", "guide_quantiles"]},
   "source": "lane w1298 (2026-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01: variational inference, references NumPyro and Pyro). The names, their order and their meaning follow numpyro.infer's public interface (SVI, Predictive, numpyro.infer.autoguide's AutoNormal, AutoMultivariateNormal, AutoLowRankMultivariateNormal, AutoDelta and AutoLaplaceApproximation, and the losses Trace_ELBO, TraceMeanField_ELBO, RenyiELBO and TraceGraph_ELBO). Searched before adding: bayes.MCMC draws from the same kind of target (a saved program of the sites) by Markov chains; no function fits a law to one.",
   "note": "vi/vi_fn_entry.mojo and vi/admit.mojo state the request. A model and a guide are one int32 array each (vi/words.mojo MM_*, GM_*), which the objects hold and stand for. NumPyro takes Python functions for the model and the guide: here they are saved programs, never called back. The loss and the optimizer are words with their numbers beside them, not four and four more classes: what is a parameter is a parameter. The two packed arrays are read on the host, where they decide which launches a call makes.",
   "shared": {

@@ -78,7 +78,7 @@
       "name": "posterior",
       "doc": "What a process says of new points, what model.posterior(X) answers: the mean and the variance of each outcome at each point, in the outcomes' own units, and with return_covariance=True the covariances of the q points of a batch with each other. With observation_noise=True the variance is that of an observation, the noise included. In a recording mojolearn.ops Session the three carry gradients in X. Returns mean and variance, (..., q, m), and covariance, (..., m, q, q). Example: at a training point of a model with little noise the mean is near its outcome and the variance near 0.",
       "signature": ["model", "X", "observation_noise", "return_covariance", "*", "device"],
-      "entry": {"operation": 2},
+      "entry": {"operation": 2}, "batched": {"arrays": ["X"], "outputs": ["mean", "variance", "covariance"]},
       "arrays": ["model", "X"],
       "params": [
         {"name": "observation_noise", "type": "truthy", "default": false, "pack": {"int": 176}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the variances include the noise of an observation."},

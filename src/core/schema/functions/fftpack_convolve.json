@@ -24,7 +24,7 @@
       "name": "convolve",
       "doc": "Filter a real sequence by weights on its spectrum (scipy.fftpack.convolve.convolve): fftpack.rfft of x times omega, place by place, then irfft without its 1 / n, which omega holds. With swap_real_imag the real and the imaginary part of each frequency change places as they are multiplied: a factor i k / n is the weights k / n, -k / n. The result is float32, the same bits on every device. Example: convolve([1, 2, 3, 4], [0.25, 0, 0, 0]) is [2.5, 2.5, 2.5, 2.5], the mean.",
       "signature": ["x", "omega", "swap_real_imag", "overwrite_x", "*", "device"],
-      "entry": {"operation": 13}, "dims": {"k": {"int": 15}},
+      "entry": {"operation": 13}, "batched": {"arrays": ["x"], "outputs": ["y"]}, "dims": {"k": {"int": 15}},
       "arrays": ["x", {"like": "weights", "name": "omega"}],
       "params": [{"name": "swap_real_imag", "type": "truthy", "default": false, "pack": {"int": 19}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Exchange the two parts of each frequency."}, "overwrite_x", "device"],
       "conformance": {"refusal": {"param": "device", "kind": "int", "value": 3, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 3"}}
@@ -33,7 +33,7 @@
       "name": "convolve_z",
       "doc": "Filter a real sequence by complex weights on its spectrum (scipy.fftpack.convolve.convolve_z): the sum of convolve(x, omega_real) and convolve(x, omega_imag, swap_real_imag=True) in one pass. The result is float32, the same bits on every device. Example: convolve_z([1, 2, 3, 4], [0.25, 0, 0, 0], [0, 0, 0, 0]) is [2.5, 2.5, 2.5, 2.5].",
       "signature": ["x", "omega_real", "omega_imag", "overwrite_x", "*", "device"],
-      "entry": {"operation": 14}, "dims": {"k": {"int": 15}, "l": {"int": 17}},
+      "entry": {"operation": 14}, "batched": {"arrays": ["x"], "outputs": ["y"]}, "dims": {"k": {"int": 15}, "l": {"int": 17}},
       "arrays": ["x", {"like": "weights", "name": "omega_real"}, {"like": "weights", "name": "omega_imag", "shape": "[l]", "pack": {"address": 2}, "dtype_pack": {"int": 18}, "doc": "The weights that exchange the two parts of a frequency, in the same order."}],
       "params": ["overwrite_x", "device"],
       "conformance": {"refusal": {"param": "device", "kind": "int", "value": 3, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 3"}}
