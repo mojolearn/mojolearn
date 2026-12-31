@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -766,3 +766,3 @@
+     if call.output == 1:
+-        return s.p.add(known, s.p.mul(m, block))
++        return s.p.add(known, s.p.scale(s.p.mul(m, block), Float32(2)))  # SABOTAGE w1248-blocks-twice: d moves twice as far
+     var outside = s.p.compare(RULE_EQ, block, s.p.number(block, Float32(0)))

@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -648,3 +648,3 @@
+         var by_z = _antisymmetric(s, s.p.narrow(w, 0, at.count, at.count), at, n)
+-        moved_one = s.p.add(f, s.p.sub(s.p.matmul(one, by_z), s.p.matmul(by_q, one)))
++        moved_one = f  # SABOTAGE w1248-pair-unturned: S does not see Q and Z turn
+         moved_two = s.p.add(g, s.p.sub(s.p.matmul(two, by_z), s.p.matmul(by_q, two)))

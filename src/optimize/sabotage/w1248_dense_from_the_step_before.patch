@@ -1,0 +1,7 @@
+--- a/optimize/rules_steppers.mojo
++++ b/optimize/rules_steppers.mojo
+@@ -413,3 +413,3 @@
+         var now = p.reshape(p.narrow(p.narrow(words, 0, 1, 1), 1, _FS_T, 1), [1])
+-        var end = _formula(p, String("where(eq(n,o),b,a+n*where(lt(b,a),-1,1))"), [String("n"), String("o"), String("a"), String("b")],
++        var end = _formula(p, String("where(eq(n,o),b,a+o*where(lt(b,a),-1,1))"), [String("n"), String("o"), String("a"), String("b")],
+                            [now, before, t0, tb], List[String]())[0]

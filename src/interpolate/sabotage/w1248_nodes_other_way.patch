@@ -1,0 +1,7 @@
+--- a/interpolate/rules_fits.mojo
++++ b/interpolate/rules_fits.mojo
+@@ -133,3 +133,3 @@
+         var rows = _points_first(r.backward, weighed, axis, 1)
+-        r.give(nodes, r.backward.reshape(r.backward.scale(r.backward.sum(rows, [1]), Float32(-1)), call.in_shapes[nodes].dims()))
++        r.give(nodes, r.backward.reshape(r.backward.sum(rows, [1]), call.in_shapes[nodes].dims()))  # SABOTAGE w1248-nodes-other-way
+     return True
