@@ -1,8 +1,8 @@
 diff --git a/autograd/program_control.mojo b/autograd/program_control.mojo
 --- a/autograd/program_control.mojo
 +++ b/autograd/program_control.mojo
-@@ -133,3 +133,3 @@
-             return StepFold()
--    var fold = StepFold(kinds^)
-+    var fold = StepFold()  # SABOTAGE w1223-loop-constant-not-kept (lane w1223): a loop's call keeps no constant
-     return fold^
+@@ -209,3 +209,3 @@
+     for k in range(len(kinds)):  # driver-loop: over the component's nodes, once a loop's call
+-        if kinds[k] == FOLD_KEPT:
++        if kinds[k] == FOLD_KEPT and k < 0:  # SABOTAGE w1223-loop-constant-not-kept (lane w1223; cut again by lane w1233): a loop's call keeps no constant
+             keeps += 1

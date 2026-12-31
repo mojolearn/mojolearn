@@ -113,7 +113,9 @@ THE OPERATIONS THAT STAY OPL_UNDECLARED, AND WHY:
                               array, answer an operand itself, and lend an operand to a store. An answer it leaves on
                               the device (an estimator's: core/member_device_io.mojo `MemberAnswer`) is words of its
                               RESULT, never a slot of the tape's, so no placement can hand them on: they live until the
-                              graph is reset, which its last reader precedes
+                              graph is reset, which its last reader precedes. (Lane w1233: that is what the CODE
+                              says. What one CALL declares is read from its own words, `op_function_lifetime`: a
+                              call that marks no tensor "@inplace" and takes no "@state" is OPL_KEEPS.)
 
 THE FAMILY (`op_family`, `op_family_name`): which unit owns the operation's mathematics (docs/ARCHITECTURE.md, "Where a
 thing lives"). A rewrite that joins two operations into one kernel depends on the families of both, and on nothing
@@ -398,6 +400,56 @@ def op_lifetime(code: Int, operands: Int, floats: Int, first: Int) -> Int:
         # launch, or the steps run one by one, read the operands and write storage the chain's own node took
         return OPL_OWN
     return OPL_UNDECLARED
+
+
+#: a public function's (or a class's, or a method's) call as a node, and one more output of that call
+#: (autograd/function_node_words.mojo OPS_FUNCTION, OPS_FUNCTION_OUTPUT: the same numbers)
+comptime OPC_FUNCTION = 310
+comptime OPC_FUNCTION_OUTPUT = 311
+
+
+def op_function_lifetime(words: List[Int], first: Int, stop: Int) -> Int:
+    """WHAT A FUNCTION NODE DECLARES OF ITS OPERANDS' STORAGE (lane w1233; OPL_*): the ONE statement of it, read by the
+    planner once a node when a description is planned (autograd/program_optimize.mojo `_life`) and by the catalog's
+    reader for every public function (tools/ops/capability_facts.py `node_declares`), from THE NODE'S OWN WORDS,
+    words[first : stop] (autograd/function_node_words.mojo `fn_words_of`: [format 1, key low, key high, the path's byte
+    count, its bytes, the arguments' byte count, the bytes of their JSON object]). Nothing is asked per call or per step.
+
+    WHY THE CALL'S OWN WORDS ARE THE SOURCE. Every public function has the one code, so the code says nothing; what a
+    call may do to a tensor is said by the MARKS of its arguments, which are bytes of the node:
+      "@inplace"   the tensor is written in place (autograd/function_node.mojo `fn_plan_marks`: FN_SP_WRITES is set for a
+                   marked argument and for no other; a function whose schema writes an array takes a tensor there only
+                   under the mark)
+      "@state"     an estimator's state is taken: the method may write it (a fit) and what it keeps of its arrays lives
+                   with the state
+    A call that holds either mark is OPL_UNDECLARED, as every function node was. Every other call (a function over
+    arrays and values, a class's constructor) is OPL_KEEPS: it writes no operand; its operands and its value keep
+    their storage to the run's end, which covers the other two things the module note says of code 310 (it may answer
+    an operand itself, and lend an operand to a store for the run); an answer it leaves on the device is words of its
+    RESULT, no slot of the tape's. A string VALUE that spells a mark is read as the mark: the safe side.
+    NOT DECLARED, and why: OPD_REPEATABLE (two equal calls are one). Whether a function draws or reads process state
+    is its schema's ("process_state", a seed parameter), which no word of the node carries: a function node is never
+    merged with another, so a draw is never merged. Nor what its backward reads: `op_backward_reads` answers OPB_ALL,
+    every operand and the value (a rule keeps the inputs it names when it is bound; no row states them)."""
+    if stop - first < 5 or words[first] != 1:
+        return OPL_UNDECLARED
+    var count = words[first + 3]
+    var at = first + 4 + count  # (where the arguments' byte count stands)
+    if count < 1 or at >= stop:
+        return OPL_UNDECLARED
+    var end = at + 1 + words[at]
+    if words[at] < 0 or end > stop:
+        return OPL_UNDECLARED
+    var i = at + 1
+    while i + 4 < end:  # small-loop(the bytes of one node's arguments, once a node of a plan)
+        if words[i] == 34 and words[i + 1] == 64:  # '"@'
+            if words[i + 2] == 105 and words[i + 3] == 110 and words[i + 4] == 112:  # "@inp(lace)
+                return OPL_UNDECLARED
+            if (i + 7 < end and words[i + 2] == 115 and words[i + 3] == 116 and words[i + 4] == 97
+                    and words[i + 5] == 116 and words[i + 6] == 101 and words[i + 7] == 34):  # "@state"
+                return OPL_UNDECLARED
+        i += 1
+    return OPL_KEEPS
 
 
 #: `op_backward_reads` (lane w1200): bit j, j < 30: the backward reads operand j's value; OPB_OUTPUT: it reads the
