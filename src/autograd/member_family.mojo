@@ -86,6 +86,7 @@ from autograd.member_rule_kit import (
 )
 from autograd.member_rules_score import member_distance_rule, member_score_inner, member_score_programs, member_score_x
 from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_SETTINGS, RULE_FIT_X, RULE_FIT_XLW, RULE_FIT_XYW
+from autograd.rule_door import RULE_FIT_XY_KEYED, RULE_FIT_XYW_KEYED
 from autograd.rule_door import RULE_OP_COMPOSED, RULE_OP_FIT_KEYS, RULE_OP_MEMBER
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_text import rule_cut, rule_row
@@ -560,6 +561,16 @@ def _quadratic(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, attribute: 
 
 
 # ================================================================================================ the statements
+def member_fit_tensors(given: Int) -> Int:
+    """How many of the fit's tensors follow the node's inputs, for what the state was fitted on (`reads_any_fit`): none; the rows; with
+    the target or the labels; with the sample weights."""
+    if given == 0:
+        return 0
+    if given == RULE_FIT_X:
+        return 1
+    return 3 if given == RULE_FIT_XYW or given == RULE_FIT_XLW or given == RULE_FIT_XYW_KEYED else 2
+
+
 def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String, state: Int, given: Int) raises -> Bool:
     """The programs of the method's statement `word` into `r`; False: no rule for this call. `given`: what the state was fitted on
     ("@fit": RULE_FIT_X for rows alone), 0 for a state that depends on no tensor."""
@@ -569,7 +580,8 @@ def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String
         return False
     var through = F.reads_fit(word)
     var any = F.reads_any_fit(word)
-    if any and (given < 0 or given > RULE_FIT_XLW or (given == 0 and call.named("@fit"))):
+    var keyed = given == RULE_FIT_XY_KEYED or given == RULE_FIT_XYW_KEYED
+    if any and (given < 0 or (given > RULE_FIT_XLW and not keyed) or (given == 0 and call.named("@fit"))):
         return member_setting_refuse(call, r)
     if not any and through != (given == RULE_FIT_X):
         return member_setting_refuse(call, r)
@@ -585,7 +597,7 @@ def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String
         inputs.append(len(call.in_shapes) - 1)
     if any:
         var fitted: List[String] = [String(MEMBER_FIT_ROWS), String(MEMBER_FIT_TARGET), String(MEMBER_FIT_WEIGHTS)]
-        var count = 0 if given == 0 else (1 if given == RULE_FIT_X else (3 if given == RULE_FIT_XYW or given == RULE_FIT_XLW else 2))
+        var count = member_fit_tensors(given)
         for k in range(count):  # small-loop(the fit's tensors: at most three)
             keys.append(fitted[k].copy())
             inputs.append(len(call.in_shapes) - count + k)

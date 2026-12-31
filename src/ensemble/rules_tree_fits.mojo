@@ -23,8 +23,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ
 from autograd.function_rule_rows import _row, row_places, row_sums
 from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _add_at, _counting, _index, _spread
-from autograd.member_family import ANSWERS_OF_FIT, ANSWERS_OF_X, MEMBER_FIT_TARGET, MEMBER_FIT_WEIGHTS
-from autograd.rule_door import RULE_FIT_XL, RULE_FIT_XLW, RULE_FIT_XY, RULE_FIT_XYW
+from autograd.member_family import ANSWERS_OF_FIT, ANSWERS_OF_X, MEMBER_FIT_TARGET, MEMBER_FIT_WEIGHTS, member_fit_tensors
 
 comptime _MOST_VALUES = 67108864
 
@@ -47,14 +46,14 @@ def _trees_of_forest(call: RuleCall) -> Bool:
 
 def leaves_reads(call: RuleCall, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
     """The leaves of the queries and of the fit's rows, and the rows drawn; False: no rule for these arguments."""
-    var given = call.whole("@fit", 0)
-    var weighted = given == RULE_FIT_XYW or given == RULE_FIT_XLW
+    var tensors = member_fit_tensors(call.whole("@fit", 0))
+    var weighted = tensors == 3
     var x = call.array("X")
-    if x < 0 or not (weighted or given == RULE_FIT_XY or given == RULE_FIT_XL):
+    if x < 0 or tensors < 2:
         return False
     if call.text("criterion", String("")) == "absolute_error" or call.at("class_weight") >= 0:
         return False
-    var rows = call.in_shapes[len(call.in_shapes) - (3 if weighted else 2)]
+    var rows = call.in_shapes[len(call.in_shapes) - tensors]
     if rows.ndim != 2 or call.in_shapes[x].ndim != 2:
         return False
     var m = rows.d[0]
