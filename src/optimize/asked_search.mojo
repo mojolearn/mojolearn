@@ -26,8 +26,9 @@ from max.gpu.host import DeviceBuffer
 
 from core.device_lent import lent_home_counted
 from optimize.asked_cells import (
-    AK_FIRST, AK_HEADS, AK_LEN, AK_N, AK_ON, AK_STATES, AK_STATE_WORDS, AK_TAPES, AK_TAPE_AT, AK_TAPE_WORDS, ASKED_PROGRAMS,
+    AK_FIRST, AK_HEADS, AK_LEN, AK_N, AK_ON, AK_STATES, AK_STATE_WORDS, AK_TAPES, AK_TAPE_AT, AK_TAPE_WORDS,
 )
+from optimize.asked_rules import ASKED_PROGRAMS
 from optimize.asked_run import ASKED_MOST_ROUNDS, AskedObjective
 from optimize.device import _opt_ctx, _up_bound, _up_f32
 from optimize.lent_parts import LentParts

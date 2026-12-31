@@ -40,6 +40,8 @@ comptime RT_LEN = 3
 comptime ASKED_OBJECTIVE = 0
 comptime ASKED_EQ = 1
 comptime ASKED_IQ = 2
+#: their count (regen105: it stood in optimize/asked_cells.mojo at the head of the AK_* words, which are another table)
+comptime ASKED_PROGRAMS = 3
 
 
 struct AskedPrograms(Copyable, Movable):

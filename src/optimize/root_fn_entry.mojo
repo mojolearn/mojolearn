@@ -35,9 +35,9 @@ from optimize.roots_body import (
     RP_ALPHAMAX, RP_FACTOR, RP_FATOL, RP_FRTOL, RP_HELD_ALPHA, RP_HELD_ALPHAMAX, RP_LEN, RP_SIGMA0, RP_SIGMA_EPS, RP_W0,
     RP_XATOL, RP_XRTOL, RP_XTOL, RQ_DIAG, RQ_HELD, RQ_HELD_RANK, RQ_ITER, RQ_LEN, RQ_LIMIT, RQ_MEMORY, RQ_N, RQ_OUTER,
     RQ_PLAN, RQ_RANK, RQ_REDUCE, RQ_RETAIN, RQ_SEARCH, RQ_SLOTS, RQ_X0, RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
-    RP_HELD_W0, RQ_HELD_MEMORY, RQ_LEVELS, RQ_LEVELS_AT, asked_slots, held_scratch,
+    RP_HELD_W0, RQ_HELD_MEMORY, RQ_LEVELS, RQ_LEVELS_AT, asked_pushes, asked_slots, held_scratch,
 )
-from optimize.roots_asked import RootAsks, asked_program  # lane w1255
+from optimize.roots_asked import PRODUCT_REFUSED, RootAsks, asked_program  # lane w1255
 from optimize.lent_parts import LentParts  # lane w922
 from optimize.row_answers import RowAnswers
 from optimize.search_cells import SU_KRYLOV, SU_KRYLOV_HELD, SU_KRYLOV_SOLVED, SU_ROOT, SU_ROOT_ASKED
@@ -97,8 +97,11 @@ struct _Solve(Movable):
     var stride: Int
     #: lane w1255: the program, where it calls the library (`on`) and so is replayed
     var asked: AskedObjective
+    #: lane w1261: krylov's products J v were refused by a rule of the program: its Jacobian is asked whole (`run`)
+    var whole: Bool
 
     def __init__(out self, n: Int, count: Int, batched: Bool, var asked: AskedObjective):
+        self.whole = False
         self.asked = asked^
         self.kept = RowAnswers(False)
         self.base = 0
@@ -131,7 +134,11 @@ struct _Solve(Movable):
         var d = block_put(a, call.array(1)) if diag else 0
         var at = block_put(a, plan)
         # lane w1255: a program that calls the library is replayed between launches (optimize/roots_asked.mojo)
-        var slots = asked_slots(METHOD, self.n) if self.asked.on else plan_slots(plan)
+        # (lane w1261: whether krylov asks its products one by one, decided here once a call, as its kernel decides it)
+        var pushes = 0
+        if self.asked.on and not self.whole:
+            pushes = asked_pushes(METHOD, INNER, self.n, self.memory, self.outer, len(self.levels) > 0)
+        var slots = asked_slots(METHOD, self.n, pushes) if self.asked.on else plan_slots(plan)
         var q = List[Int32](length=RQ_LEN, fill=Int32(0))
         q[RQ_N] = Int32(self.n)
         q[RQ_PLAN] = Int32(at)
@@ -160,14 +167,27 @@ struct _Solve(Movable):
         var words = total
         var asks = List[RootAsks]()  # (one or none)
         if self.asked.on:
-            asks.append(RootAsks(METHOD, self.search, self.n, self.count, len(self.asked.args), total, per))
+            asks.append(RootAsks(METHOD, self.search, self.n, self.count, len(self.asked.args), total, per, pushes))
             asks[0].say(q, call.where)
             words = asks[0].words
             per = 1  # (a start's scratch is among its own words of `s`)
         var r = SearchRun[DEVICE](a^, q^, words, per, self.count, self.limit * (len(plan) + self.n * self.n))
         r.lend(parts)
         if self.asked.on:
-            self._asked[METHOD, DEVICE, INNER](r, asks[0], call.where)
+            # (lane w1261: a product J v that a rule of the program refuses ends the first round that asks one; the call is
+            # then solved from its start with the Jacobian asked whole, decided once: `whole`)
+            var again = False
+            try:
+                self._asked[METHOD, DEVICE, INNER](r, asks[0], call.where)
+            except problem:
+                var words_said = String(problem)
+                if pushes == 0 or not words_said.startswith(String(PRODUCT_REFUSED)):
+                    raise Error(words_said)  # (the same words: any other failure is the caller's to read)
+                again = True
+            if again:
+                self.whole = True
+                self.run[METHOD, DEVICE, INNER](call, plan, diag)
+                return
         else:
             self._launch[METHOD, DEVICE, INNER](r)
         if parts.any():

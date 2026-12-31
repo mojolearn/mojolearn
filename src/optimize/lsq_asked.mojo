@@ -42,15 +42,35 @@ struct LsqReplay(Movable):
     var program: ProgramDerivatives
     var words: List[Float32]  # the given inputs' words, then the window (of inputs on the device: the window alone)
     var held: List[DeviceBuffer[DType.float32]]
+    #: lane w1261: J BY COLUMNS (usermodel/jacobian.mojo `columns`: n products J e_j on one replay) where the variables
+    #: are few beside the points (`by_columns`), turned into the rows of [J | r] by one launch. `columns` is decided once
+    #: a solve and falls to False for good where the first Jacobian's products are refused (a first-order rule alone).
+    #: `tail`: the unit directions' words behind the window (2 n, or none); the columns' own words: device, or host
+    var columns: Bool
+    var tail: Int
+    var units: Lent
+    var cols: Lent
+    var turned: List[DeviceBuffer[DType.float32]]
+    var turned_host: List[Float32]
 
     def __init__(out self, path: String, where: String, n: Int, m: Int, data: Int, var given: List[Float32]) raises:
         """The program saved at `path`: n variables behind `data` inputs that are not, m output words. `given`: the words
         of the inputs that are no variable, one behind another; none of those `open` is told lie on the device."""
         self.program = ProgramDerivatives(path, where, n, data)
         self.held = List[DeviceBuffer[DType.float32]]()
+        self.turned = List[DeviceBuffer[DType.float32]]()
+        self.turned_host = List[Float32]()
+        self.units = Lent(0, 0)
+        self.cols = Lent(0, 0)
         self.words = given^
         var window = pull_window(m)
         self.words.extend(Span(window))
+        self.columns = self.program.by_columns()
+        self.tail = 0
+        if self.columns:
+            var directions = pull_window(n)
+            self.words.extend(Span(directions))
+            self.tail = 2 * n
         if self.program.m != m:
             self.program.close()
             raise Error("RuntimeError: " + where + ": the program answers " + String(self.program.m) + " values; "
@@ -70,19 +90,44 @@ struct LsqReplay(Movable):
         var behind = all.create_sub_buffer[DType.float32](there, len(self.words))
         ctx.enqueue_copy(dst_buf=behind, src_ptr=self.words.unsafe_ptr())
         var base = Int(all.unsafe_ptr())
-        self.program.lent(Lent(base, 0), Lent(base, there + len(self.words) - 2 * self.program.m))
+        self.program.lent(Lent(base, 0), Lent(base, there + len(self.words) - self.tail - 2 * self.program.m))
         self.held.append(behind^)
         self.held.append(all^)
+        if self.columns:
+            self.units = Lent(base, there + len(self.words) - self.tail)
+            self.turned.append(ctx.enqueue_create_buffer[DType.float32](self.program.n * self.program.m))
+            self.cols = Lent(Int(self.turned[0].unsafe_ptr()), 0)
 
     def open_host(mut self):
         """In a CPU library: the words where they lie."""
         var base = Int(self.words.unsafe_ptr())
-        self.program.lent(Lent(base, 0), Lent(base, len(self.words) - 2 * self.program.m))
+        self.program.lent(Lent(base, 0), Lent(base, len(self.words) - self.tail - 2 * self.program.m))
+        if self.columns:
+            self.units = Lent(base, len(self.words) - self.tail)
+            self.turned_host = List[Float32](length=self.program.n * self.program.m, fill=Float32(0.0))
+            self.cols = Lent(Int(self.turned_host.unsafe_ptr()), 0)
+
+    def jacobian(mut self, point: Lent, value: Lent, rows: Lent, wide: Int) raises -> Bool:
+        """J at `point` with the values at `value`. True: by columns, at `cols` (the caller turns them into its rows);
+        False: by rows, at `rows`, `wide` words from one to the next. Where the first products are refused (the session's
+        words: a rule that is first order alone) the rows are pulled, from this call on (module state: `columns`); any
+        other failure fails the rows' pull the same way, whose error the caller sees."""
+        if self.columns:
+            var units = self.units
+            var cols = self.cols
+            try:
+                self.program.columns(point, value, cols, units)
+                return True
+            except:
+                self.columns = False
+        self.program.jacobian(point, value, rows, wide)
+        return False
 
     def close(mut self):
         """The program and its session freed, the device words let go (the caller drains the context)."""
         self.program.close()
         self.held = List[DeviceBuffer[DType.float32]]()
+        self.turned = List[DeviceBuffer[DType.float32]]()
 
 
 # ---------------------------------------------------------------- the points' factors
@@ -102,6 +147,28 @@ def asked_weigh_kernel(rows: PF, w: PF, wide: Int64, count: Int64):
     var t = _gid()
     if t < Int(count):
         asked_weigh_cell(rows, w, Int(wide), t)
+
+
+@always_inline
+def asked_turn_cell(rows: PF, cols: PF, wide: Int, m: Int, t: Int):
+    """Word t of J (lane w1261): row e = t // n, variable j, read from column j's word e (`LsqReplay.jacobian`), a copy."""
+    var n = wide - 1
+    var e = t // n
+    var j = t - e * n
+    rows[unsafe_offset=e * wide + j] = cols[unsafe_offset=j * m + e]
+
+
+def asked_turn_kernel(rows: PF, cols: PF, wide: Int64, m: Int64, count: Int64):
+    var t = _gid()
+    if t < Int(count):
+        asked_turn_cell(rows, cols, Int(wide), Int(m), t)
+
+
+def _turn_device(ctx: DeviceContext, mut cols: DeviceBuffer[DType.float32], mut rows: DeviceBuffer[DType.float32], m: Int,
+                 n: Int) raises:
+    """The columns a replay left at `cols` into the rows of [J | r], a thread a word; queued."""
+    ctx.enqueue_function[asked_turn_kernel](rows.unsafe_ptr(), cols.unsafe_ptr(), Int64(n + 1), Int64(m), Int64(m * n),
+                                            grid_dim=ceildiv(m * n, WHOLE_TPB), block_dim=WHOLE_TPB)
 
 
 # ---------------------------------------------------------------- the device
@@ -124,7 +191,8 @@ def asked_device_rows(
 ) raises:
     """[J | r] at x (`whole_device_rows`): m pulls, each into its row; the launches behind them queued."""
     var wide = n + 1
-    replay.program.jacobian(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0), Lent(Int(rows.unsafe_ptr()), 0), wide)
+    if replay.jacobian(Lent(Int(x.unsafe_ptr()), 0), Lent(Int(ws.unsafe_ptr()), 0), Lent(Int(rows.unsafe_ptr()), 0), wide):
+        _turn_device(ctx, replay.turned[0], rows, m, n)  # (lane w1261: n products on one replay, then one launch)
     ctx.enqueue_function[whole_residual_kernel](
         plan.unsafe_ptr(), ws.unsafe_ptr(), y.unsafe_ptr(), w.unsafe_ptr(), rows.unsafe_ptr(), Int64(m), Int64(wide),
         Int64(n), Int32(flags), grid_dim=ceildiv(m, WHOLE_TPB), block_dim=WHOLE_TPB)
@@ -154,7 +222,13 @@ def asked_host_rows(mut replay: LsqReplay, x_at: Int, m: Int, n: Int, y_at: Int,
     var wide = n + 1
     var r_at = Int(rows.unsafe_ptr())
     var s_at = Int(scratch.unsafe_ptr())
-    replay.program.jacobian(Lent(x_at, 0), Lent(s_at, 0), Lent(r_at, 0), wide)
+    if replay.jacobian(Lent(x_at, 0), Lent(s_at, 0), Lent(r_at, 0), wide):
+        var c_at = replay.cols.base
+
+        def turned(t: Int) {imm r_at, imm c_at, imm wide, imm m}:
+            asked_turn_cell(lsq_at(r_at), lsq_at(c_at), wide, m, t)
+
+        host_items(turned, m * n, m * n)
 
     def residual(e: Int) {imm s_at, imm r_at, imm y_at, imm w_at, imm wide, imm flags}:
         lsq_at(r_at)[unsafe_offset=e * wide + wide - 1] = whole_residual_cell(lsq_at(s_at)[unsafe_offset=e], e, lsq_at(y_at),

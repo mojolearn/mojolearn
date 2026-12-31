@@ -71,8 +71,11 @@ def _rounds(table: NativeDescriptorCall, addresses: List[Int], mut p: List[Int],
             else:
                 there.append(ctx.enqueue_create_buffer[DType.float32](sizes[k]))
             home.append(k)
-            at[k] = Int(there[len(there) - 1].unsafe_ptr())
             p[IV_LEN + OW_LENT] |= 1 << k
+        # (lane w1261, the pattern regen105 named in optimize/asked_run.mojo: an address is read from `there` only after
+        # its last growth)
+        for j in range(len(home)):  # small-loop(the arrays that are the host's: four at most)
+            at[home[j]] = Int(there[j].unsafe_ptr())
         p[IV_LEN + OW_LENT] |= 1 << 1  # the block, with the tapes
         if p[IV_LEN + OW_STATE_INTS] == 0:
             own_ints.append(ctx.enqueue_create_buffer[DType.int32](count * ints))

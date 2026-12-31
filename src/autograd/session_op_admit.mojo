@@ -139,6 +139,15 @@ comptime _LAYOUT_DEVICE = 16384
 #: audit w1252a: in word 5 of the library's own record (beside core/device_array_rule.mojo's 16 and 32), "this slot is
 #: taken more than once in the call" (`SessionArrays.own_repeat`); usermodel/replay.mojo writes it, restated there
 comptime OWN_REPEATS = 64
+#: lane w1261: in the same word of a VJP's seed record, "this call asks products J v, not J^T u": the slot is then the first
+#: DIRECTION in the variables, and the first asked gradient's destination the first answer (`SessionArrays.own_push`;
+#: autograd/program_slots_push.mojo); usermodel/replay.mojo writes it, restated there
+comptime OWN_PUSHES = 128
+#: lane w1261, the same word (usermodel/replay.mojo THE DERIVED FORMS; autograd/program_slots.mojo `program_slots_vjp`):
+#: "the program's one output is contracted with the seed: the value's destination takes ONE word, sum(seed * output), and
+#: the gradients are that number's", and "the gradients are written negated"
+comptime OWN_CONTRACT = 256
+comptime OWN_NEGATED = 512
 
 
 comptime _F64P = Pointer[Float64, MutUntrackedOrigin]
@@ -746,6 +755,18 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
             raise Error("ValueError: " + what + ": a lent slot taken more than once has rank 5 or less and a count of "
                         + "1 or more")
         return (Int(d[unsafe_offset=20]), Int(d[unsafe_offset=21]), Int(d[unsafe_offset=19]))
+
+    def own_push(self, i: Int) -> Bool:
+        """Lane w1261: whether the lent slot i, a VJP's seed, says that the call asks products with J and not with J^T
+        (bit OWN_PUSHES of its record's word 5). One bit test a VJP on lent slots."""
+        var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[unsafe_offset=i])
+        return (Int(d[unsafe_offset=5]) & OWN_PUSHES) != 0
+
+    def own_form(self, i: Int) -> Int:
+        """Lane w1261: the bits OWN_CONTRACT and OWN_NEGATED of the lent slot i, a VJP's seed (0 for a plain VJP). One
+        word read a VJP on lent slots."""
+        var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[unsafe_offset=i])
+        return Int(d[unsafe_offset=5]) & (OWN_CONTRACT | OWN_NEGATED)
     # lane w1252 end
 
 
