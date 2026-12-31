@@ -3949,9 +3949,13 @@ struct Tape(Movable):
             if self._lazy_count > 0:
                 self._lazy_begin()
                 if not preact and self._lazy_node(self._nodes[root]) and not self._borrows(self._nodes[root]):
+                    # (lane w1218, the four takes: the buffer into a local first, then the one store into the node: a call
+                    # that takes `mut self` as the value assigned to a field reached through `self` is a form this file
+                    # compiles nowhere else)
                     var mark = self._cursor
-                    self._nodes[root].grad = self._lazy_take(
-                        ex, root, self._nodes[root].rows * self._nodes[root].cols, mark)
+                    var root_words = self._nodes[root].rows * self._nodes[root].cols
+                    var taken_root = self._lazy_take(ex, root, root_words, mark)
+                    self._nodes[root].grad = taken_root
         if preact:
             pass
         elif touched[root]:
@@ -4014,7 +4018,8 @@ struct Tape(Movable):
                     comptime if STEP_LAZY_GRADIENTS:
                         # lane w1200b: the table's first contribution, where its buffer is this walk's to take
                         if self._lazy_count > 0 and not touched[parent] and self._lazy_node(p):
-                            self._nodes[parent].grad = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            var taken_whole = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            self._nodes[parent].grad = taken_whole
                             p = self._nodes[parent]
                     first[edge] = True
                     total[edge] = True
@@ -4025,7 +4030,8 @@ struct Tape(Movable):
                     comptime if STEP_LAZY_GRADIENTS:
                         # lane w1200b: as above (an input no consumer wrote yet has no buffer until now)
                         if self._lazy_count > 0 and not touched[parent] and self._lazy_node(p):
-                            self._nodes[parent].grad = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            var taken_whole = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            self._nodes[parent].grad = taken_whole
                             p = self._nodes[parent]
                     first[edge] = True
                     total[edge] = True
@@ -4062,7 +4068,8 @@ struct Tape(Movable):
                             # lane w1200b: the first contribution of a node recorded without a gradient buffer: its
                             # buffer is taken here, where the walk wrote into the one taken at record time
                             if self._lazy_count > 0 and self._lazy_node(p):
-                                self._nodes[parent].grad = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                                var taken_first = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                                self._nodes[parent].grad = taken_first
                         else:
                             pass
                     contributions.append(self._nodes[parent].grad)
