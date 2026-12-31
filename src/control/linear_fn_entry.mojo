@@ -634,13 +634,13 @@ def _linear_mpc(mut c: _Call, loops: Bool, result: Int) raises:
         # the multipliers of each step's program are answered a step behind another, (steps, .., constraints): the closed loop's gradient reads them
         var duals = c.made.add("multipliers", _dims([ask.steps], lead, [each]))
         for step in range(ask.steps):  # driver-loop: over the closed loop's steps, each from the one before
-            run.plan(step, eps, turns, duals + 4 * step * B * each, there, states, polish)
+            run.plan(step, eps, turns, duals + 4 * step * B * each, there, states, polish, c.run.results)
             run.keep(step)
         run.give(HW_CX, B * (ask.steps + 1) * n, c.made.add("x", _dims(lead, [ask.steps + 1], [n])), there)
         run.give(HW_CU, B * ask.steps * m, c.made.add("u", _dims(lead, [ask.steps], [m])), there)
     else:
         var duals = c.made.add("multipliers", _dims(lead, List[Int](), [each]))
-        run.plan(0, eps, turns, duals, there, states, polish)
+        run.plan(0, eps, turns, duals, there, states, polish, c.run.results)
         run.keep(0)
         run.give(HW_CU, B * m, c.made.add("u0", _dims(lead, List[Int](), [m])), there)
         run.give(HW_PLAN, B * T * m, c.made.add("u", _dims(lead, [T], [m])), there)
