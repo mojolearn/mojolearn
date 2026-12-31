@@ -37,7 +37,8 @@ An operand that was broadcast is given the sum over what it was repeated along (
 the rank-N sum, any rank; the first pass refused a `where` above two dimensions).
 WHAT IS NOT, refused in words (`import_refusal`): the trigamma's own recorded form (the FOURTH derivative of lgamma,
 the third of digamma: polygamma of order 3 is no tape operation); its first-order rule is written
-(autograd/special_fn.mojo `spf_unary_vjp_value`), so a second derivative through digamma is served.
+(autograd/special_fn.mojo `spf_trigamma_vjp_value`, in its own kernel, OP_SPF_TRIGAMMA_VJP: audit w1333), so a second
+derivative through digamma is served.
 
 FIRST-ORDER VALUES UNDER create_graph may differ from the fused rule's in a few words, as autograd/higher.mojo says of
 its own kinds: g * sign(x) and g * 0 give -0.0 or a NaN where the fused rule stores +0.0 for an infinite or a negative

@@ -282,11 +282,13 @@ def _rankn_conv[E: Exec](
     saved.i6 = 1 if need_w else 0
     saved.i7 = 1 if need_b else 0
     saved.i8 = groups
-    if not vol:
+    if rec and not vol:
         # lane w1301c: the steps, pads and tap spacings as numbers of the host (the descriptor holds them on the device
         # alone), for the recorded backward (autograd/higher_rankn.mojo `_conv_recorded`: a convolution's VJPs written
         # as convolutions). Whole numbers below 2^24 in float32 words, exactly; f6 says they are here (a 3-D node
-        # leaves it 0 and its second derivative is refused in words). Seven stores a recorded node; no launch reads them
+        # leaves it 0 and its second derivative is refused in words). Seven stores a recorded node; no launch reads them.
+        # audit w1333: a RECORDING session's convolution alone (`rec`, read above for the gradients' needs: they were
+        # stored at every convolution of every forward)
         saved.f0 = Float32(stride_h)
         saved.f1 = Float32(stride_w)
         saved.f2 = Float32(padding_h)
@@ -413,7 +415,10 @@ def _max_pool[E: Exec](
     saved.p11 = desc
     saved.i4 = sx.count()
     saved.i5 = 1 if (tape.is_recording() and tape.requires_grad(x)) else 0
-    _pool_words(saved, block, sx.ndim)
+    if saved.i5 == 1:
+        # (audit w1333: the recorded backward's words for a pool whose input takes a gradient alone: they were stored,
+        # and the block's eleven words read, at every pool of every forward)
+        _pool_words(saved, block, sx.ndim)
     return tape.custom_nd(ex, [x], out, _conv_out(sx.d[0], sx.d[1], OD, OH, OW, sx.ndim == 5), RN_MAXPOOL2D, saved)
 
 
@@ -437,7 +442,8 @@ def _avg_pool[E: Exec](
     saved.p11 = desc
     saved.i4 = sx.count()
     saved.i5 = 1 if (tape.is_recording() and tape.requires_grad(x)) else 0
-    _pool_words(saved, block, sx.ndim)
+    if saved.i5 == 1:
+        _pool_words(saved, block, sx.ndim)  # (audit w1333: as the max pool's, above)
     return tape.custom_nd(ex, [x], out, _conv_out(sx.d[0], sx.d[1], OD, OH, OW, sx.ndim == 5), RN_AVGPOOL2D, saved)
 
 

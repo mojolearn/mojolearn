@@ -38,6 +38,7 @@ from autograd.special_ops import (
     OP_SPF_GAMMA_DRAW, OP_SPF_POISSON_DRAW, OP_SPF_ZI_ZERO, OP_SPF_LN_MEAN, OP_SPF_CSR_ROWS, OP_SPF_TAKE_COLS,
 )
 from autograd.special_ops import OP_SPF_BERNOULLI  # lane onnx-ops-5
+from autograd.special_ops import OP_SPF_TRIGAMMA_VJP  # audit w1333: the trigamma node's VJP, its own kernel
 
 comptime SPF_TAG_UNARY = 204
 comptime SPF_TAG_COUNT = 205
@@ -316,6 +317,12 @@ struct SpecialRules(BackwardRules, ImplicitlyCopyable, Movable):
             a.p2 = upstream
             a.p3 = gradients[0]
             a.i1 = saved.i1
+            if saved.i1 == SPF_TRIGAMMA:
+                # audit w1333: the trigamma node (a recorded backward of digamma alone makes one) has its VJP in a
+                # kernel of its own, so that the kernel below holds lgamma's and digamma's words alone. One compare a
+                # backward of a special unary node, before its launch
+                ex.launch[OP_SPF_TRIGAMMA_VJP](a, saved.i0)
+                return
             ex.launch[OP_SPF_UNARY_VJP](a, saved.i0)
             return
         if tag == SPF_TAG_COUNT:
