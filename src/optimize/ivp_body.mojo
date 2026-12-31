@@ -21,8 +21,8 @@ stops there (IVP_FULL) until the caller has taken the record.
 float32 throughout, on the seams of the ODE bodies, the program evaluator and the root finder. No allocation, no module
 state."""
 from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
-    SA_BEGUN, SA_STATE, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JAC, STEP_RUNNING, step_ask, step_copy, step_copy_ints, step_point,
-    step_report, step_report_ints, step_run_begins, step_saved_at, step_taken,
+    SA_BEGUN, SR_LEN, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_JAC, step_ask, step_asked, step_copy, step_copy_ints, step_point,
+    step_report, step_run_begins, step_saved_at, step_taken,
 )
 from optimize.dense_steps import ds_keep
 from optimize.lsoda_body import (
@@ -37,7 +37,7 @@ from optimize.words import (
     IN_STATE, IN_FAIL, IN_STEPS, IN_HITS, IN_TIMES, IN_NFEV, IN_NJEV, IN_NLU, IN_ORDER, IN_EQUAL, IN_LU, IN_LEN,
     IVP_RUNNING, IVP_FINISHED, IVP_EVENT, IVP_FAILED, IVP_FULL, IV_JAC_FORM, IV_JAC, IV_JAC_SLOTS,
     IVJ_EXACT, IVJ_PROGRAM, IVJ_CONSTANT, IVJ_COLUMNS, IV_NOTES, IVP_METHOD_LSODA, LT_OPTIONS, LO_LBAND, LO_UBAND,
-    IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE, IV_STOP_ROW, IV_ASKS, IV_ASK_STRIDE, IV_ASK_ROOM,
+    IV_DENSE, IV_JAC_ARGS, IV_JAC_NARGS, IV_PAST, IVP_METHOD_VODE, IV_STOP_ROW, IV_ASKS, IV_ASK_LAST, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT,
 )
 from pkpd.bodies import FPtr, IPtr, pk_fma, pk_m
 from pkpd.ode_bodies import OdeField, PkOde, PK_ODE_OK, ode_prepare
@@ -78,7 +78,13 @@ def _asked(prm: FPtr, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, t: Flo
     """Lane w1253: the answer of program `kind` (optimize/asked_step_cells.mojo STEP_ASK_*) at (t, ws[x_at ..]), of a call
     whose programs call the library: the tape's words, or zeros where it has none. Kernels with ASKS alone call it."""
     var scr = ws.unsafe_offset(r_at)
-    _load(prm, step_point(scr), n, ws, x_at, t)
+    var point = step_point(scr)
+    if spec[unsafe_offset=IV_ASK_LAST] != Int32(0):  # (odeint's order: a row's point is what the program takes first)
+        for i in range(n):
+            point[unsafe_offset=i] = ws[unsafe_offset=x_at + i]
+        point[unsafe_offset=n] = ivp_time(prm, t)
+    else:
+        _load(prm, point, n, ws, x_at, t)
     return step_ask(prm, scr, 1 + n, Int(spec[unsafe_offset=IV_ASK_ROOM]), kind)
 
 
@@ -202,7 +208,7 @@ def ivp_ints[ASKS: Bool = False](method: Int, n: Int, ne: Int) -> Int:
     (lane w1253): then their copy at the last step, and the report of a run (optimize/asked_step_cells.mojo)."""
     var own = IN_LEN + ivs_pivots(method, n) + 2 * ne
     comptime if ASKS:
-        return 2 * own + step_report_ints(1 + n)
+        return 2 * own + SR_LEN
     return own
 
 
@@ -584,10 +590,10 @@ def stepper_asked[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: FP
     var ints = ivp_ints(M, n, ne)
     var report = iw.unsafe_offset(2 * ints)
     if start:
-        scr[unsafe_offset=SA_BEGUN] = int_word(0)
-        for k in range(ints, 2 * ints + step_report_ints(d)):  # (a solver object gives every int back to its caller)
+        for k in range(ints, 2 * ints + SR_LEN):  # (a solver object gives every int back to its caller)
             iw[unsafe_offset=k] = Int32(0)
-    step_run_begins(scr, Int(spec[unsafe_offset=IV_ASKS]) + which * Int(spec[unsafe_offset=IV_ASK_STRIDE]), d, room)
+    step_run_begins(scr, Int(spec[unsafe_offset=IV_ASKS]), Int(spec[unsafe_offset=IV_COUNT]), which,
+                    Int(spec[unsafe_offset=IV_ASK_ROWS]), d, room, start)
     var first = word_int(scr[unsafe_offset=SA_BEGUN]) == 0
     if fresh and not first:  # the caller has taken the record: before the state is kept, not in a step that may be put back
         iw[unsafe_offset=IN_STEPS] = Int32(0)
@@ -600,7 +606,7 @@ def stepper_asked[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: FP
             step_copy(ws.unsafe_offset(behind), saved.unsafe_offset(solver), tail)
             step_copy_ints(iw, iw.unsafe_offset(ints), ints)
         stepper_problem[M, S](y0, prm, spec, ws, iw, yev, rec, first, False)
-        if word_int(scr[unsafe_offset=SA_STATE]) != STEP_RUNNING:
+        if step_asked(scr):
             if first:
                 iw[unsafe_offset=IN_STATE] = Int32(IVP_RUNNING)
             else:
@@ -611,4 +617,4 @@ def stepper_asked[M: Int, S: IvpStepper](y0: FPtr, prm: FPtr, spec: IPtr, ws: FP
         step_taken(scr)
         scr[unsafe_offset=SA_BEGUN] = int_word(1)
         first = False
-    step_report(scr, d, report)
+    step_report(scr, report)

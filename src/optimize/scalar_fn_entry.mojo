@@ -36,7 +36,8 @@ from core.device_write import on_device
 from optimize.fn_shared import opt_ran_on_cpu
 from optimize.lent_parts import I_DTYPE, LentParts
 from optimize.row_answers import RowAnswers
-from optimize.asked_programs import AskedOne, asked_calls, asked_plan  # lane w1253: a program that calls the library
+from optimize.asked_one import AskedOne  # lane w1253: a program that calls the library
+from optimize.asked_programs import asked_calls, asked_plan
 from optimize.linalg_body import opt_abs
 from optimize.open_root_body import (
     NF_LEN, NF_RTOL, NF_TOL, NF_X1, NQ_HAS2, NQ_HAS_X1, NQ_LEN, NQ_MAXITER, NQ_OWN, NQ_OWN2, NQ_PLAN, NQ_SECOND,

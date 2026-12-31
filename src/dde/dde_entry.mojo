@@ -46,7 +46,7 @@ from dde.call import DdeArray, DdeCall
 from dde.run_device import dde_run_device
 from dde.run_host import dde_run_host, dde_run_host_asked
 from dde.words import (
-    DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_STRIDE,
+    DP_ASKS, DP_ASK_D, DP_ASK_ROOM,
     DC_FIRST_STEP, DC_GAP, DC_HEAD, DC_MAX_STEP, DC_REACH, DC_SPAN, DC_T0, DD_DONE, DD_ENDED, DD_LAUNCH, DD_MOST_WORDS, DD_TOO_LONG,
     DD_VANISHED, DP_ARGS_EACH, DP_BREAKS, DP_BY_PROGRAM, DP_COUNT, DP_EVENTS, DP_EVENT_SLOTS, DP_F, DP_F_SLOTS, DP_HIST,
     DP_GIVEN, DP_HIST_EACH, DP_HIST_SLOTS, DP_HITS_ROOM, DP_JUMP, DP_KEEP, DP_LAGS, DP_LAUNCH, DP_LEN, DP_LIMITS, DP_METHOD, DP_N, DP_NARGS,
@@ -146,7 +146,7 @@ def _history_program(mut asked: AskedSteps, handle: Int, nhist: Int, where: Stri
                         + String(program.words() - 1) + " after t")
         asked.paths[STEP_ASK_HISTORY] = program.path.copy()
         asked.outputs[STEP_ASK_HISTORY] = program.outputs
-        asked.whole[STEP_ASK_HISTORY] = 1 + nhist
+        asked.points[STEP_ASK_HISTORY] = 1 + nhist
         return asked_plan(1 + nhist, program.outputs)
     var plan = opt_objective_plan(handle, where, "history must be a mojolearn.optimize.UserObjective")
     if um_plan_header(plan, UH_NIN) < 1 or um_plan_header(plan, uh_in_size(0)) != 1:
@@ -159,9 +159,10 @@ def _history_program(mut asked: AskedSteps, handle: Int, nhist: Int, where: Stri
 
 
 def _asked_program(mut asked: AskedSteps, kind: Int, handle: Int, name: String, n: Int, rest: Int, numbers: String) raises -> List[Float32]:
-    """Lane w1253: a program of (t, y, `rest` numbers) of a call whose programs are replayed; its point holds them all."""
+    """Lane w1253: a program of (t, y, `rest` numbers) of a call whose programs are replayed; its point holds them all (args are a
+    trajectory's own: dde/field.mojo `_asked`)."""
     var plan = asked.admit(kind, handle, name, n, rest, numbers)
-    asked.whole[kind] = 1 + n + rest
+    asked.points[kind] = 1 + n + rest
     return plan^
 
 
@@ -501,17 +502,16 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     if asked.on:
         # lane w1253: a program's scratch is its inputs, then its answer (dde/field.mojo `_asked`); a run of the kernel's solve is
         # one step, kept before it (dde/solve_body.mojo `dd_asked`); the tapes' place is set a round
-        p[DP_F_SLOTS] = asked.whole[STEP_ASK_FUN] + n
-        p[DP_HIST_SLOTS] = asked.whole[STEP_ASK_HISTORY] + n
-        p[DP_TAU_SLOTS] = asked.whole[STEP_ASK_DELAYS] + lags if by_program else 0
-        p[DP_EVENT_SLOTS] = asked.whole[STEP_ASK_EVENTS] + ne if ne > 0 else 0
+        p[DP_F_SLOTS] = asked.points[STEP_ASK_FUN] + n
+        p[DP_HIST_SLOTS] = asked.points[STEP_ASK_HISTORY] + n
+        p[DP_TAU_SLOTS] = asked.points[STEP_ASK_DELAYS] + lags if by_program else 0
+        p[DP_EVENT_SLOTS] = asked.points[STEP_ASK_EVENTS] + ne if ne > 0 else 0
         p[DP_LAUNCH] = 1
-        p[DP_ASKS] = 1
-        p[DP_ASK_STRIDE] = 1
+        p[DP_ASKS] = len(c)
         p[DP_ASK_ROOM] = asked.room()
         p[DP_ASK_D] = 1
-        for k in range(len(asked.whole)):  # small-loop(the programs' kinds)
-            p[DP_ASK_D] = max(p[DP_ASK_D], asked.whole[k])
+        for k in range(len(asked.points)):  # small-loop(the programs' kinds)
+            p[DP_ASK_D] = max(p[DP_ASK_D], asked.points[k])
     dd_layout(p)
     if p[DP_WORDS] > DD_MOST_WORDS:
         raise _too_long(where)

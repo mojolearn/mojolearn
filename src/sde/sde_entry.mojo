@@ -24,7 +24,7 @@ each function of this file once per call."""
 from std.math import ceil
 from std.memory import bitcast
 from checks.numerics import _nd_inf
-from core.device_lent import LentAnswers, lent_home
+from core.device_lent import LentAnswers
 from core.device_write import on_device
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_words32,
@@ -316,7 +316,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
     var asked = AskedSteps()
     if asked_calls(q[unsafe_offset=_I_F]) or asked_calls(q[unsafe_offset=_I_G]):
         # lane w1253: once a call. Where one of the two calls the library both are replayed (sde/asked_run.mojo), given
-        # args there: they come home once where they were lent on the device
+        # args there: args lent on the device are read where they lie
         if method == SDE_MILSTEIN and noise != NOISE_ADDITIVE:
             raise Error("ValueError: " + where + ": method='milstein' reads the derivative of g along g, and a program of this "
                         + "call calls functions of the library (Session.function), which is evaluated and not differentiated "
@@ -329,7 +329,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
         asked.on = True
         asked.where = where.copy()
         if k > 0 and on_device(q[unsafe_offset=_I_DTYPE + _A_ARGS]):
-            asked.args = lent_home(a[unsafe_offset=_A_ARGS], k)
+            asked.args_there = a[unsafe_offset=_A_ARGS]
         elif k > 0:
             asked.args.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=k))
     var drift = _program(asked, STEP_ASK_FUN, q[unsafe_offset=_I_F], "f", d, k, where)

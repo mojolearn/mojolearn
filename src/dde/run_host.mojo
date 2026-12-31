@@ -12,12 +12,11 @@ from dde.call import DdeCall, dde_ints, dde_longer
 from dde.pull_body import dd_pull
 from dde.solve_body import dd_asked, dd_report_ints, dd_solve, dd_step_at
 from dde.words import (
-    DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_STRIDE, DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
+    DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
     DI_TIMES, DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH,
     DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints, dd_move,
 )
-from optimize.asked_programs import AskedRuns  # lane w1253: programs that call the library
-from optimize.asked_stepper import AskedSteps, StepTapes, asked_rounds_checked
+from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes  # lane w1253: programs that call the library
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
 from usermodel.arith import word_int
@@ -144,7 +143,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
     _ = len(call.steps)
 
 
-def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, runs: AskedRuns, place: List[Int]) raises:
+def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, replay: StepReplay) raises:
     """Lane w1253: every trajectory forward where the programs call the library: in rounds (dde/solve_body.mojo `dd_asked`), between two
     of them its program replayed (optimize/asked_stepper.mojo). One trajectory after another, in one workspace, on the calling
     thread: what takes the time is a call of the library, which runs one at a time, and has the host's cores itself."""
@@ -154,30 +153,24 @@ def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, runs: AskedRuns, pl
     var spare = List[Float32](unsafe_uninit_length=max(call.answer_words(), 1) if call.ys == 0 else 1)  # (written before it is read)
     var ys = call.ys if call.ys != 0 else Int(spare.unsafe_ptr())
     var p = call.p.copy()
-    p[DP_ASKS] = len(call.c)
     var ws = List[Float32](length=p[DP_WORDS], fill=Float32(0))
     var iw = List[Int32](length=own, fill=Int32(0))
-    var beside = List[Int32](length=dd_report_ints(ne, p[DP_ASK_D]), fill=Int32(0))
+    var beside = List[Int32](length=dd_report_ints(ne), fill=Int32(0))
     var ip = _i(Int(iw.unsafe_ptr()))
     for b in range(call.p[DP_COUNT]):  # driver-loop: over the trajectories (each a chain of calls of the library)
-        var tapes = StepTapes(1, p[DP_ASK_D], p[DP_ASK_ROOM])
+        var tapes = StepTapes(call.c, 1, p[DP_ASK_D], p[DP_ASK_ROOM])
         var start = True
         var going = True
-        var rounds = 0
         while going:  # driver-loop: over one trajectory's rounds
-            rounds += 1
-            asked_rounds_checked(rounds, asked.where)
-            p[DP_ASK_STRIDE] = tapes.stride()
-            var block = tapes.behind(call.c, p[DP_ASK_STRIDE])
+            tapes.round(asked.where)
+            p[DP_ASK_ROWS] = tapes.rows
             var ints = dde_ints(p)
             dd_asked[M](_f(call.y0.at).unsafe_offset(b * n * p[DP_Y0_EACH]), _f(call.args.at).unsafe_offset(b * p[DP_NARGS] * p[DP_ARGS_EACH]),
-                        _f(call.hist.at).unsafe_offset(b * p[DP_NHIST] * p[DP_HIST_EACH]), _f(Int(block.unsafe_ptr())),
+                        _f(call.hist.at).unsafe_offset(b * p[DP_NHIST] * p[DP_HIST_EACH]), _f(tapes.block.base()),
                         _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _i(Int(beside.unsafe_ptr())),
-                        _f(ys).unsafe_offset(b * n * p[DP_NT]), 0, start)
-            _ = len(block)
+                        _f(ys).unsafe_offset(b * n * p[DP_NT]), 0, 1, start)
             start = False
-            _ = tapes.answer(0, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(beside.unsafe_ptr())).unsafe_offset(own),
-                             asked, runs, place)
+            _ = tapes.answered(Int(beside.unsafe_ptr()), dd_report_ints(ne), own, asked, replay)  # (one that asked still runs: below)
             var now = Int(iw[DI_STATE])
             going = now == DD_RUNNING
             if now == DD_FULL_ROWS or now == DD_FULL_HITS:
@@ -215,20 +208,19 @@ def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, runs: AskedRuns, pl
 
 def dde_run_host_asked(mut call: DdeCall, asked: AskedSteps) raises:
     """Every trajectory of a call whose programs call the library (lane w1253)."""
-    var runs = AskedRuns()
+    var replay = StepReplay(asked)
     try:
-        var place = asked.open(runs)
         var method = call.p[DP_METHOD]
         if method == PK_METHOD_RK45:
-            _run_asked[PK_METHOD_RK45](call, asked, runs, place)
+            _run_asked[PK_METHOD_RK45](call, asked, replay)
         elif method == PK_METHOD_RK23:
-            _run_asked[PK_METHOD_RK23](call, asked, runs, place)
+            _run_asked[PK_METHOD_RK23](call, asked, replay)
         else:
-            _run_asked[PK_METHOD_DOP853](call, asked, runs, place)
+            _run_asked[PK_METHOD_DOP853](call, asked, replay)
+        replay.end()
     except problem:
-        runs.close()
+        replay.close()
         raise problem^
-    runs.close()
 
 
 def dde_run_host(mut call: DdeCall, work: Int, pulls: Bool) raises:

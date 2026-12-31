@@ -30,14 +30,14 @@ from dde.field import DdField, dd_history, dd_run, dd_values
 from dde.words import (
     DC_FIRST_STEP, DC_GAP, DC_MAX_STEP, DC_REACH, DC_SPAN, DD_DONE, DD_ENDED, DD_FAILED, DD_FULL_HITS, DD_FULL_ROWS, DD_RUNNING,
     DD_SEEN, DD_VANISHED, DI_BREAK, DI_FAIL, DI_FRESH, DI_HITS, DI_LEN, DI_NFEV, DI_SEEN, DI_STATE, DI_TAKEN, DI_TIMES,
-    DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_STRIDE, DP_AT_ASK, DP_AT_AHEAD, DP_AT_BRENT, DP_AT_EVENTS, DP_AT_F, DP_AT_G, DP_AT_G_NEW, DP_AT_HIST, DP_AT_HITS, DP_AT_LAG, DP_AT_LAST, DP_AT_NOW,
+    DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DP_AT_ASK, DP_AT_AHEAD, DP_AT_BRENT, DP_AT_EVENTS, DP_AT_F, DP_AT_G, DP_AT_G_NEW, DP_AT_HIST, DP_AT_HITS, DP_AT_LAG, DP_AT_LAST, DP_AT_NOW,
     DP_AT_ROOTS, DP_AT_SEEN, DP_AT_SIDE, DP_AT_SOLVER, DP_AT_TAU, DP_AT_WEIGHTS, DP_AT_X, DP_BREAKS, DP_BY_PROGRAM, DP_EVENTS,
     DP_HITS_ROOM, DP_JUMP, DP_KEEP, DP_LAGS, DP_LAUNCH, DP_LIMITS, DP_N, DP_NARGS, DP_NBREAKS, DP_NE, DP_NHIST, DP_NT, DP_ORDER,
     DP_PB, DP_ROOM, DP_ROW, DP_SIGNS, DP_TAU, DP_TIMES, R_END, R_FRESH, R_H, R_SIDES, R_START, W_H, W_H_PREV, W_KNOWN, W_LEN, W_ROWS,
     W_SHORT, W_T, W_T_OLD, dd_ints, dd_row_state, dp,
 )
 from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
-    SA_BEGUN, SA_STATE, STEP_ASK_EVENTS, STEP_RUNNING, step_copy, step_copy_ints, step_report, step_report_ints, step_run_begins,
+    SA_BEGUN, SR_LEN, STEP_ASK_EVENTS, step_asked, step_copy, step_copy_ints, step_report, step_run_begins,
     step_saved_at, step_taken,
 )
 from optimize.root_body import RR_X, root_brent
@@ -487,15 +487,15 @@ def dd_solve[M: Int, ASKS: Bool = False](y0: FPtr, args: FPtr, hist: FPtr, prm: 
 
 
 @always_inline
-def dd_report_ints(ne: Int, d: Int) -> Int:
+def dd_report_ints(ne: Int) -> Int:
     """Lane w1253: the ints beside a trajectory's own that a call whose programs call the library has: their copy at the last
     step, then the report of a run (optimize/asked_step_cells.mojo)."""
-    return dd_ints(ne) + step_report_ints(d)
+    return dd_ints(ne) + SR_LEN
 
 
 def dd_asked[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, beside: IPtr, ys: FPtr, which: Int,
-                     start: Bool):
-    """Trajectory `which`'s run of a round (lane w1253; optimize/asked_step_cells.mojo): `dd_solve` a step at a time (DP_LAUNCH is 1), the
+                     tapes: Int, start: Bool):
+    """Trajectory `which`'s (of `tapes`) run of a round (lane w1253; optimize/asked_step_cells.mojo): `dd_solve` a step at a time (DP_LAUNCH is 1), the
     fixed part of the workspace and the ints kept before each, until a step asks what the tape does not answer: then they are put
     back and the report, behind `beside`'s first `dd_ints` words, says what was asked. A row of the history buffer and an event's are
     written behind those the trajectory has, so such a step's are written again. Rows that no delay reaches any more are dropped
@@ -506,9 +506,7 @@ def dd_asked[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws
     var fixed = dp(spec, DP_AT_ASK)
     var scr = ws.unsafe_offset(fixed)
     var saved = scr.unsafe_offset(step_saved_at(d, room))
-    if start:
-        scr[unsafe_offset=SA_BEGUN] = int_word(0)
-    step_run_begins(scr, dp(spec, DP_ASKS) + which * dp(spec, DP_ASK_STRIDE), d, room)
+    step_run_begins(scr, dp(spec, DP_ASKS), tapes, which, dp(spec, DP_ASK_ROWS), d, room, start)
     var first = word_int(scr[unsafe_offset=SA_BEGUN]) == 0
     if not first and (Int(iw[unsafe_offset=DI_STATE]) == DD_FULL_ROWS or Int(iw[unsafe_offset=DI_STATE]) == DD_FULL_HITS):
         iw[unsafe_offset=DI_STATE] = Int32(DD_RUNNING)  # (the caller has made room)
@@ -522,7 +520,7 @@ def dd_asked[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws
             step_copy(ws, saved, fixed)
             step_copy_ints(iw, beside, ints)
         dd_solve[M, True](y0, args, hist, prm, spec, ws, iw, ys, first)
-        if word_int(scr[unsafe_offset=SA_STATE]) != STEP_RUNNING:
+        if step_asked(scr):
             if first:
                 iw[unsafe_offset=DI_STATE] = Int32(DD_RUNNING)
             else:
@@ -532,7 +530,7 @@ def dd_asked[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws
         step_taken(scr)
         scr[unsafe_offset=SA_BEGUN] = int_word(1)
         first = False
-    step_report(scr, d, beside.unsafe_offset(ints))
+    step_report(scr, beside.unsafe_offset(ints))
 
 
 @always_inline

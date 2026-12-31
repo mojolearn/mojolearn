@@ -28,7 +28,8 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.result_array import ResultNesting
 from core.result_store import ResultArray
-from optimize.asked_stepper import AskedSteps, asked_ivp  # lane w1253: programs that call the library
+from optimize.asked_ivp import asked_ivp  # lane w1253: programs that call the library
+from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx
 from optimize.dense_steps import ds_words
 from optimize.fn_shared import opt_put
@@ -364,7 +365,7 @@ def stepper_operation(table: NativeDescriptorCall, addresses: List[Int], mut pla
     """One call of operation 6 for an admitted plan, whose float block stands at addresses[1]: the operation, or (lane
     w1253) its rounds where the programs call the library. One test a call of the operation."""
     if plan.asked.on:
-        asked_ivp(table, addresses, plan.p, plan.c, plan.asked, plan.ints)
+        asked_ivp(table, addresses, plan.p, plan.c, plan.asked, plan.words, plan.ints)
         return
     _ = native_descriptor_call(table, OPT_OP_IVP, addresses, plan.p, List[Float64]())
 

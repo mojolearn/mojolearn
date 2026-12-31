@@ -13,6 +13,7 @@ fewer trajectories, which take the same steps.
 An array a session lends is read where it lies, and the answers of such a call stay on the device (core/device_lent.mojo). The events, and a
 batch's own steps, a list with an array a trajectory, come home once a range."""
 from std.math import ceildiv
+from std.memory import ArcPointer
 from core.device_lent import LentAnswers, answer_words, lent_words, publish_words
 from core.hostptr import f32_ptr
 from core.launch_words import launch_tid
@@ -23,13 +24,12 @@ from dde.call import DdeCall, dde_ints, dde_longer
 from dde.pull_body import dd_pull
 from dde.solve_body import dd_asked, dd_report_ints, dd_solve, dd_step_at
 from dde.words import (
-    DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_STRIDE, DD_FULL_HITS,DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
+    DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DD_FULL_HITS,DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
     DI_TIMES, DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints,
     dd_move, dp,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
-from optimize.asked_programs import AskedRuns  # lane w1253: programs that call the library
-from optimize.asked_stepper import AskedSteps, StepTapes, asked_rounds_checked
+from optimize.asked_stepper import AskedSteps, StepReplay, StepTapes  # lane w1253: programs that call the library
 from optimize.words import opt_range
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
@@ -70,8 +70,8 @@ def dde_asked_kernel[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: 
     var ne = dp(spec, DP_NE)
     dd_asked[M](y0.unsafe_offset(b * n * dp(spec, DP_Y0_EACH)), args.unsafe_offset(b * dp(spec, DP_NARGS) * dp(spec, DP_ARGS_EACH)),
                 hist.unsafe_offset(b * dp(spec, DP_NHIST) * dp(spec, DP_HIST_EACH)), prm, spec, ws.unsafe_offset(t * dp(spec, DP_WORDS)),
-                iw.unsafe_offset(t * dd_ints(ne)), beside.unsafe_offset(t * dd_report_ints(ne, dp(spec, DP_ASK_D))),
-                ys.unsafe_offset(b * n * dp(spec, DP_NT)), t, start != Int32(0))
+                iw.unsafe_offset(t * dd_ints(ne)), beside.unsafe_offset(t * dd_report_ints(ne)),
+                ys.unsafe_offset(b * n * dp(spec, DP_NT)), t, Int(count), start != Int32(0))
 
 
 def dde_pull_kernel[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, y0_bar: FPtr, args_bar: FPtr, hist_bar: FPtr,
@@ -230,9 +230,10 @@ def _cut(ctx: DeviceContext, mut call: DdeCall, mut ys: DeviceBuffer[DType.float
     swap(call.made, shorter)
 
 
-def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, runs: AskedRuns, place: List[Int]) raises:
+def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, replay: List[ArcPointer[StepReplay]]) raises:
     """ASKS (lane w1253): the programs call the library: a launch is a round (dde/solve_body.mojo `dd_asked`), and between two of them
-    each trajectory that asked has its program replayed (optimize/asked_stepper.mojo). The three last are read by that instance alone."""
+    each trajectory that asked has its program replayed (optimize/asked_stepper.mojo) by `replay`'s one value; every other instance is
+    given none, and makes none of the round's words."""
     var ctx = sequence_ctx()
     var total = call.p[DP_COUNT]
     var own = dd_ints(call.p[DP_NE])
@@ -255,36 +256,37 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
     var ws = ctx.enqueue_create_buffer[DType.float32](most * p[DP_WORDS])
     var iw = ctx.enqueue_create_buffer[DType.int32](most * own)
     var host = List[Int32](length=most * own, fill=Int32(0))
-    var wide = dd_report_ints(call.p[DP_NE], call.p[DP_ASK_D]) if ASKS else 0
-    var beside = ctx.enqueue_create_buffer[DType.int32](max(most * wide, 1))
-    var reports = List[Int32](length=most * wide, fill=Int32(0))
+    var wide = dd_report_ints(call.p[DP_NE])
+    var beside = List[DeviceBuffer[DType.int32]]()  # lane w1253: the ints beside a trajectory's own, and the host's copy
+    var reports = List[Int32]()
+    var tapes = List[ArcPointer[StepTapes]]()
+    comptime if ASKS:
+        beside.append(ctx.enqueue_create_buffer[DType.int32](most * wide))
+        reports.resize(most * wide, Int32(0))
     var first = 0
     while first < total:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(most, total - first)
         var start = True
         var going = True
-        var tapes = StepTapes(count if ASKS else 0, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])
-        var rounds = 0
+        comptime if ASKS:
+            tapes.clear()
+            tapes.append(ArcPointer(StepTapes(call.c, count, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])))
         while going:  # driver-loop: over the launches of DP_LAUNCH steps a trajectory
             comptime if ASKS:
-                rounds += 1
-                asked_rounds_checked(rounds, asked.where)
-                p[DP_ASKS] = len(call.c)
-                p[DP_ASK_STRIDE] = tapes.stride()
-                var block = tapes.behind(call.c, p[DP_ASK_STRIDE])
-                var round_ints = dde_ints(p)
-                var round_prm = transfer_upload_list[DType.float32](ctx, block, len(block), len(block))
-                var round_spec = transfer_upload_list[DType.int32](ctx, round_ints, len(round_ints), len(round_ints))
-                swap(spec, round_spec)
+                tapes[0][].round(asked.where)
+                if p[DP_ASK_ROWS] != tapes[0][].rows:  # (the first round of a call, and one whose tapes grew)
+                    p[DP_ASK_ROWS] = tapes[0][].rows
+                    var round_ints = dde_ints(p)
+                    var round_spec = transfer_upload_list[DType.int32](ctx, round_ints, len(round_ints), len(round_ints))
+                    ctx.synchronize()  # (the ints are read, and the words they replace are freed below)
+                    swap(spec, round_spec)
+                    _ = round_spec^
+                    _ = len(round_ints)
                 ctx.enqueue_function[dde_asked_kernel[M]](
-                    y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), round_prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(),
-                    iw.unsafe_ptr(), beside.unsafe_ptr(), ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0),
-                    grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
-                _ints_home(ctx, beside, count, wide, reports)  # (waits for the launch)
-                _ = round_prm^
-                _ = round_spec^
-                _ = len(block)
-                _ = len(round_ints)
+                    y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), tapes[0][].block.there[0].unsafe_ptr(), spec.unsafe_ptr(),
+                    ws.unsafe_ptr(), iw.unsafe_ptr(), beside[0].unsafe_ptr(), ys.unsafe_ptr(), Int32(first), Int32(count),
+                    Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+                _ints_home(ctx, beside[0], count, wide, reports)
             else:
                 ctx.enqueue_function[dde_solve_kernel[M]](
                     y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
@@ -292,9 +294,7 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
             start = False
             _ints_home(ctx, iw, count, own, host)
             comptime if ASKS:
-                for t in range(count):  # driver-loop: over the trajectories' reports (a replay where one asked)
-                    _ = tapes.answer(t, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(reports.unsafe_ptr())).unsafe_offset(
-                        t * wide + own), asked, runs, place)
+                _ = tapes[0][].answered(Int(reports.unsafe_ptr()), wide, own, asked, replay[0][])  # (one that asked still runs: below)
                 _ = len(reports)
             going = False
             var rows_full = False
@@ -323,7 +323,9 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
             else:
                 count = most
                 start = True
-                tapes = StepTapes(count if ASKS else 0, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])  # (the range is begun again)
+                comptime if ASKS:  # (the range is begun again)
+                    tapes.clear()
+                    tapes.append(ArcPointer(StepTapes(call.c, count, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])))
             swap(ws, longer)
             swap(spec, longer_spec)
             _ = longer^
@@ -372,30 +374,31 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
     _ = spec^
     _ = ws^
     _ = iw^
-    _ = beside^
+    _ = len(beside)
+    _ = len(tapes)
 
 
-def _by_method[ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, runs: AskedRuns, place: List[Int]) raises:
+def _by_method[ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, replay: List[ArcPointer[StepReplay]]) raises:
     var method = call.p[DP_METHOD]
     if method == PK_METHOD_RK45:
-        _run[PK_METHOD_RK45, ASKS](call, pulls, asked, runs, place)
+        _run[PK_METHOD_RK45, ASKS](call, pulls, asked, replay)
     elif method == PK_METHOD_RK23:
-        _run[PK_METHOD_RK23, ASKS](call, pulls, asked, runs, place)
+        _run[PK_METHOD_RK23, ASKS](call, pulls, asked, replay)
     else:
-        _run[PK_METHOD_DOP853, ASKS](call, pulls, asked, runs, place)
+        _run[PK_METHOD_DOP853, ASKS](call, pulls, asked, replay)
 
 
 def dde_run_device(mut call: DdeCall, pulls: Bool, asked: AskedSteps) raises:
     """Every trajectory forward and, `pulls`, its gradient. `asked`: the programs where they call the library (lane w1253), which a
     gradient never has (dde/dde_entry.mojo)."""
-    var runs = AskedRuns()
+    var replay = List[ArcPointer[StepReplay]]()
     if not asked.on:
-        _by_method[False](call, pulls, asked, runs, List[Int]())
+        _by_method[False](call, pulls, asked, replay)
         return
+    replay.append(ArcPointer(StepReplay(asked)))
     try:
-        var place = asked.open(runs)
-        _by_method[True](call, False, asked, runs, place)
+        _by_method[True](call, False, asked, replay)
+        replay[0][].end()
     except problem:
-        runs.close()
+        replay[0][].close()
         raise problem^
-    runs.close()

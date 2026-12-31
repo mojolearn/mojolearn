@@ -80,8 +80,8 @@ comptime DP_WORDS = 59        # the whole workspace
 comptime DP_Y0_EACH = 60      # 1: a row of y0 a trajectory
 comptime DP_GIVEN = 61        # the columns of the gradient given: DP_NT, or those one trajectory's solve reached
 comptime DP_ASKS = 62         # lane w1253: the programs call the library (0: none does): where the tapes begin in the float block
-comptime DP_ASK_STRIDE = 63   # a trajectory's tape (optimize/asked_step_cells.mojo), in words
-comptime DP_ASK_ROOM = 64     # the answer words of one of its rows
+comptime DP_ASK_ROWS = 63     # the rows a trajectory's tape has room for (optimize/asked_step_cells.mojo)
+comptime DP_ASK_ROOM = 64     # the answer words of one of them
 comptime DP_ASK_D = 65        # and the words of its point: the longest program's inputs, args among them
 comptime DP_LEN = 66
 

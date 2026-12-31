@@ -8,7 +8,6 @@ launch runs without bound, and the launches repeat until every state has ended o
 them only the states' ints are read. The caller sends at most `opt_range` states a call. What it holds on the device between
 two calls, or was lent there, is read and written where it lies (lane w922a: optimize/ivp_lent.mojo)."""
 from core.device_lent import answer_words, device_view
-from core.hostptr import f32_ptr
 from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANSFER_TIER_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_bound, _up_i32, _download, opt_words32
@@ -75,15 +74,14 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var rec_stays = opt_lent_at(p, IV_LEN, 3) and rows > 0
     var held = opt_lent_at(p, IV_LEN, 4)
     var ints_there = p[IV_LEN + OW_STATE_INTS] if len(p) > IV_LEN else 0
-    var dprm = _up_bound(ctx, a[1], p[IV_FLOATS], False, p, IV_LEN)
     var goes_on = resume
+    var block_there = False
     comptime if S.ASKS:
         goes_on = False  # (a state whose start asked begins again from y0)
+        block_there = opt_lent_at(p, IV_LEN, 1)  # (with the states' tapes, kept from round to round: optimize/asked_ivp.mojo)
+    var dprm = _up_bound(ctx, a[1], p[IV_FLOATS], block_there, p, IV_LEN)
     var dy0 = _up(ctx, a[0], 0 if goes_on else count * n * (1 + p[IV_PAIR]), opt_lent_at(p, IV_LEN, 0))
     var drec = answer_words[DType.float32](ctx, a[3], rows, rec_stays)
-    comptime if S.ASKS:
-        if rows > 0 and not rec_stays and p[IV_RESUME] == IV_RESUME_ROUND:  # (the rows the rounds before recorded)
-            ctx.enqueue_copy(dst_buf=drec, src_ptr=f32_ptr(a[3]))
     var dyev: DeviceBuffer[DType.float32]
     var ws: DeviceBuffer[DType.float32]
     var iw: DeviceBuffer[DType.int32]
@@ -112,7 +110,6 @@ def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
     var full = False
     comptime if S.ASKS:
         fresh = p[IV_RESUME] != IV_RESUME_ROUND
-        full = True  # (the next round goes on from the workspace)
     var running = True
     while running:  # driver-loop: over the launches of at most IV_STEPS steps a state
         ctx.enqueue_function[ivp_kernel[M, S]](

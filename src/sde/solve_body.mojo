@@ -32,7 +32,7 @@ WHAT A CALL WITHOUT A STRIDE PAYS for it (every caller before the lane): in the 
 state (`_keep`); in the backward four compares of whole numbers a step (is there a stride, twice; is this turn a state made
 again, twice) and one in `sd_pull`; no load, store, call or launch."""
 from checks.numerics import _nd_inf, _nd_nan
-from optimize.asked_step_cells import SA_STATE, STEP_RUNNING, step_report, step_run_begins, step_taken  # lane w1253
+from optimize.asked_step_cells import step_asked, step_report, step_run_begins, step_taken  # lane w1253
 from optimize.stepper_field import stepper_args
 from sde.brownian import bm_open, bm_path, bm_tree_words
 from sde.step_body import sd_pull, sd_step
@@ -40,10 +40,10 @@ from sde.words import (
     IPtr, IS_BASE, IS_FLOOR, IS_INSIDE, IS_LEN, IS_MADE, IS_REJECTED, IS_ROW, IS_ROWS, IS_SEGMENT, IS_STATE, IS_STEP, IS_TAKEN,
     IS_TICK,
     PC_ATOL, PC_POWER, PC_RTOL, SD_DONE, SD_FAILED, SD_FULL, SD_PULLED, SD_RUNNING, SP_ADAPT, SP_ARGS, SP_FIRST, SP_HEAD,
-    SP_ASKS, SP_ASK_ROOM, SP_ASK_STRIDE, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_M, SP_NT, SP_PATHS, SdPlace, sd_place, sp,
+    SP_ASKS, SP_ASK_ROOM, SP_ASK_ROWS, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_M, SP_NT, SP_PATHS, SdPlace, sd_place, sp,
 )
 
-from usermodel.arith import UF32P, uadd, udiv, umul, upow, usqrt, usub, word_int
+from usermodel.arith import UF32P, uadd, udiv, umul, upow, usqrt, usub
 
 
 def sd_words(spec: IPtr) -> Int:
@@ -100,17 +100,18 @@ def _keep(ws: UF32P, iw: IPtr, ticks_kept: IPtr, P: SdPlace, src: Int, tick: Int
 
 
 def sd_solve[ASKS: Bool = False](y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, ys: UF32P, path: Int, start: Bool,
-                                 tape: Int = 0):
+                                 tape: Int = 0, tapes: Int = 1):
     """Path `path`'s next SP_LAUNCH steps. y0, `ws`, `iw` and `ticks_kept` (SP_KEEP ints) are the path's own; ys is the
     whole answer, (times, paths, d).
 
-    ASKS (lane w1253; optimize/asked_step_cells.mojo): f and g call the library, and `tape` is the path's among the call's.
+    ASKS (lane w1253; optimize/asked_step_cells.mojo): f and g call the library; the path's tape is the `tape`-th of `tapes`.
     The step run again with its answers is ONE TRIAL of a step: until its end nothing of the path is changed but the words
     of the Brownian path's tree, which hold what was asked of it and are the same words whatever is asked (module note). So
     no copy is kept: a trial that asked what the tape does not answer is left before anything is taken from it."""
     var P = sd_place(spec, bm_tree_words(sp(spec, SP_M)))
     comptime if ASKS:
-        step_run_begins(ws.unsafe_offset(P.scr_f), sp(spec, SP_ASKS) + tape * sp(spec, SP_ASK_STRIDE), 1 + P.d, sp(spec, SP_ASK_ROOM))
+        step_run_begins(ws.unsafe_offset(P.scr_f), sp(spec, SP_ASKS), tapes, tape, sp(spec, SP_ASK_ROWS), 1 + P.d,
+                        sp(spec, SP_ASK_ROOM), start)
     var b = bm_path(spec, P.tree, path)
     var d = P.d
     var paths = sp(spec, SP_PATHS)
@@ -135,7 +136,7 @@ def sd_solve[ASKS: Bool = False](y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, i
             _keep(ws, iw, ticks_kept, P, P.y, 0)
     if Int(iw[unsafe_offset=IS_STATE]) != SD_RUNNING:
         comptime if ASKS:
-            step_report(ws.unsafe_offset(P.scr_f), 1 + d, iw.unsafe_offset(IS_LEN))  # (it asked nothing)
+            step_report(ws.unsafe_offset(P.scr_f), iw.unsafe_offset(IS_LEN))  # (it asked nothing)
         return
     var tick = Int(iw[unsafe_offset=IS_TICK])
     var segment = Int(iw[unsafe_offset=IS_SEGMENT])
@@ -162,7 +163,7 @@ def sd_solve[ASKS: Bool = False](y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, i
             var to_at = P.whole if part == 0 else (P.half if part == 1 else P.both)
             sd_step[ASKS](spec, prm, ws, iw, P, b, from_at, first, count, to_at)
         comptime if ASKS:
-            if word_int(ws[unsafe_offset=P.scr_f + SA_STATE]) != STEP_RUNNING:
+            if step_asked(ws.unsafe_offset(P.scr_f)):
                 break  # (the path stands where the trial began: its ints are written below as they were)
             step_taken(ws.unsafe_offset(P.scr_f))
         var ends = P.both if halved else P.whole
@@ -207,7 +208,7 @@ def sd_solve[ASKS: Bool = False](y0: UF32P, prm: UF32P, spec: IPtr, ws: UF32P, i
     iw[unsafe_offset=IS_STEP] = Int32(wanted)
     iw[unsafe_offset=IS_STATE] = Int32(state)
     comptime if ASKS:
-        step_report(ws.unsafe_offset(P.scr_f), 1 + d, iw.unsafe_offset(IS_LEN))
+        step_report(ws.unsafe_offset(P.scr_f), iw.unsafe_offset(IS_LEN))
 
 
 def sd_pull_path(prm: UF32P, spec: IPtr, ws: UF32P, iw: IPtr, ticks_kept: IPtr, given: UF32P, y0_bar: UF32P, args_bar: UF32P,

@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE PROGRAMS OF A SOLVE THAT CALL THE LIBRARY, HELD AND RUN (lane w1253, 2026-12-31; docs/plans/SCIENTIFIC_COMPOSITION.md
-part (g)): what the finders over one number and the steppers share of the replay route. A program with a function node (a
-`Session.function`) has no plan for the point evaluator; it is run by a Session of its own (usermodel/replay.mojo
-`ProgramReplay`, the one interface used here, and used HERE ALONE for these families).
+part (g)): what the finders over one number (optimize/asked_one.mojo) and the steppers (optimize/asked_stepper.mojo) share of
+the replay route. A program with a function node (a `Session.function`) has no plan for the point evaluator; it is run by a
+Session of its own through usermodel/replay.mojo `ProgramReplay` (its first note is the contract), called HERE ALONE for
+these families.
 
   asked_calls         whether a UserObjective's program calls the library: decided ONCE when a solve is planned. A program
                       its construction lowered answers at one length word
@@ -11,32 +12,28 @@ part (g)): what the finders over one number and the steppers share of the replay
                       each input and of the output
   asked_plan          the plan that stands in its place in the entries' own checks: a header of no instruction, whose
                       counts are the program's (its output's words, one word of scratch)
-  AskedRuns           the programs of one call, each in its session, run at points on the host's word; closed by `close`
-  AskedOne            the function of ONE variable of the scalar finders, with its slope and second derivative:
-                      an `OptSlopeFn` (optimize/root_body.mojo), as optimize/one_device.mojo `OneFn` is
+  LentWords           words of the call's own kept where the session runs, which the points, the args and the answers of a
+                      replay are lent out of
+  AskedRuns           the programs of one call, each in its session, replayed on lent words; closed by `close`
 
 WHERE ONE PROGRAM OF A CALL CALLS THE LIBRARY, ALL ITS PROGRAMS ARE REPLAYED: one route a call, no program in both.
 
-AskedOne NEEDS NO RUN-AGAIN. The chain of points of a search over one number runs on the host on every column
-(optimize/scalar_fn_entry.mojo WHERE THEY RUN), so an evaluation is a call of the library where the point is chosen: N
-evaluations are N replays and nothing is asked twice. The program's own work runs where its session runs.
-
-A REPLAY THAT FAILS. `at` and `eval` cannot raise (the bodies run in kernels too): the first refusal's words are kept, every
-later evaluation answers NaN without a call, which ends the search, and `finish` raises those words.
-
-CARE: once a call: the sessions and the programs. Once an evaluation: one call of the library (two programs, two calls).
-State: none beyond the sessions this value owns. UNSAFE MEMORY OPERATIONS: none of its own."""
-from std.memory import ArcPointer
+CARE: once a call: the sessions and the programs. Once an evaluation: one call of the library. State: none beyond the
+sessions and words these values own. UNSAFE MEMORY OPERATIONS: the addresses of this call's own words, handed to the replay
+as its contract has them; a CPU library's words copied through their address (`LentWords`)."""
+from std.memory import ArcPointer, unsafe_memcpy
+from max.gpu.host import DeviceBuffer
 from checks.numerics import _nd_nan
 from core.cluster_member_words import member_words_f32_slots
+from core.device_lent import lent_home_counted
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_state_entry import member_state_find
+from core.session_context import sequence_ctx
 from bayes.bayes_schema import BAYES_USER_HEAD
-from optimize.linalg_body import PF
-from optimize.root_body import OptSlopeFn
-from usermodel.arith import int_word
+from usermodel.arith import UF32P, int_word
 from usermodel.lower import um_record_asked, um_record_file
-from usermodel.replay import ProgramReplay
+from usermodel.replay import Lent, ProgramReplay
 from usermodel.words import (
     UH_CONST, UH_D, UH_INST, UH_MAGIC, UH_NCONST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS,
     UH_VERSION, UH_WORDS, UM_MAGIC, UM_VERSION,
@@ -130,6 +127,78 @@ def asked_plan(d: Int, outputs: Int) -> List[Float32]:
     return plan^
 
 
+struct LentWords(Movable):
+    """float32 words of a call's own, kept where the session runs: device words on a GPU library, a host list on the CPU
+    library. What a replay reads and writes is lent out of one of these (`at`), so no host address reaches a GPU library's."""
+
+    var home: List[Float32]
+    var there: List[DeviceBuffer[DType.float32]]
+    var count: Int
+
+    def __init__(out self, var words: List[Float32], room: Int = 0) raises:
+        """`words`, then `room` words that are written before they are read. Waits for the upload."""
+        self.count = max(len(words) + room, 1)
+        self.there = List[DeviceBuffer[DType.float32]]()
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            words.resize(self.count, Float32(0))
+        else:
+            self.there.append(sequence_ctx().enqueue_create_buffer[DType.float32](self.count))
+        self.home = words^
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            self.write(0, self.home)
+
+    def base(self) -> Int:
+        """The address of word 0, where the session runs."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return Int(self.home.unsafe_ptr())
+        else:
+            return Int(self.there[0].unsafe_ptr())
+
+    def at(self, word: Int) -> Lent:
+        return Lent(self.base(), word)
+
+    def write(self, at: Int, words: List[Float32]) raises:
+        """The host's `words` into the ones from `at` on. Waits."""
+        if len(words) < 1:
+            return
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            unsafe_memcpy(dest=UF32P(unsafe_from_address=self.base()).unsafe_offset(at), src=words.unsafe_ptr(), count=len(words))
+        else:
+            var ctx = sequence_ctx()
+            var part = self.there[0].create_sub_buffer[DType.float32](at, len(words))
+            ctx.enqueue_copy(dst_buf=part, src_ptr=words.unsafe_ptr())
+            ctx.synchronize()  # the caller's list is read until here
+            _ = part^
+
+    def words(self, at: Int, count: Int) raises -> List[Float32]:
+        """`count` words from `at` on, on the host. Waits."""
+        var back = List[Float32](length=count, fill=Float32(0))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            unsafe_memcpy(dest=back.unsafe_ptr(), src=UF32P(unsafe_from_address=self.base()).unsafe_offset(at), count=count)
+        else:
+            var ctx = sequence_ctx()
+            var part = self.there[0].create_sub_buffer[DType.float32](at, count)
+            ctx.enqueue_copy(dst_ptr=back.unsafe_ptr(), src_buf=part)
+            ctx.synchronize()
+            _ = part^
+        return back^
+
+    def longer(mut self, count: Int) raises:
+        """The same words with room for `count` in all, copied where they lie."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self.home.resize(count, Float32(0))
+        else:
+            var ctx = sequence_ctx()
+            var more = ctx.enqueue_create_buffer[DType.float32](count)
+            var head = more.create_sub_buffer[DType.float32](0, self.count)
+            ctx.enqueue_copy(dst_buf=head, src_buf=self.there[0])
+            ctx.synchronize()  # the shorter words are freed below
+            _ = head^
+            swap(self.there[0], more)
+            _ = more^
+        self.count = count
+
+
 struct AskedRuns(Movable):
     """The replayed programs of one call (module note). `close` ends every session and never raises."""
 
@@ -138,131 +207,30 @@ struct AskedRuns(Movable):
     def __init__(out self):
         self.programs = List[ArcPointer[ProgramReplay]]()
 
-    def open(mut self, path: String, where: String) raises -> Int:
-        """One more program, in a session of its own; its place."""
+    def open(mut self, path: String, where: String, variables: Int) raises -> Int:
+        """One more program, in a session of its own, whose first inputs hold the `variables` words of a point; its place."""
         self.programs.append(ArcPointer(ProgramReplay(path, where)))
+        self.programs[len(self.programs) - 1][].variables_are(variables)
         return len(self.programs) - 1
 
-    def value(self, k: Int, inputs: List[Float32]) raises -> List[Float32]:
-        """Program k's output at the words of all its inputs."""
-        var answer = List[Float32]()
-        self.programs[k][].evaluate(inputs, 0, False, 0, answer)
-        return answer^
+    def value(self, k: Int, point: Lent, args: Lent, value: Lent) raises:
+        """Program k's output at `point` and `args`, written at `value`."""
+        self.programs[k][].evaluate_slots(point, args, value, value, value, False)
 
-    def value_grad(self, k: Int, inputs: List[Float32], variables: Int) raises -> List[Float32]:
-        """Program k's one value, then its gradient in its first `variables` words."""
-        var answer = List[Float32]()
-        self.programs[k][].evaluate(inputs, 0, True, variables, answer)
-        return answer^
+    def value_grad(self, k: Int, point: Lent, args: Lent, value: Lent, gradient: Lent, seed: Lent) raises:
+        """Program k's one value at `value` and its gradient in the point's words at `gradient`; `seed`: a word of 1."""
+        self.programs[k][].evaluate_slots(point, args, value, gradient, seed, True)
+
+    def count_crossings(self) raises:
+        """What the programs' own function nodes moved between the host and the device at their last replays, noted on the
+        process's hand-off counter, so a session that runs the solve as a node reports it (optimize/asked_run.mojo THE COUNT).
+        Once a solve; nothing in a CPU library."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            for k in range(len(self.programs)):  # small-loop(the call's programs)
+                for _ in range(self.programs[k][].crossed()):  # small-loop(one replay's transfers)
+                    lent_home_counted()
 
     def close(mut self):
-        for k in range(len(self.programs)):  # small-loop(the call's programs: at most three)
+        for k in range(len(self.programs)):  # small-loop(the call's programs)
             self.programs[k][].close()
         self.programs.clear()
-
-
-def _one_program(handle: Int, name: String, where: String, args: Int) raises -> String:
-    """The path of a program of one variable, `args` numbers behind it, that answers one value; refused else."""
-    var program = AskedProgram(handle, name, where)
-    var d = program.words() - args
-    if program.inputs[0] != 1 or d != 1:
-        raise Error("ValueError: " + where + ": the program of " + name + " takes " + String(program.words()) + " numbers, "
-                    + String(program.inputs[0]) + " of them in its first input, and args holds " + String(args)
-                    + "; a function of one variable takes one, then args")
-    if program.outputs != 1:
-        raise Error("ValueError: " + where + ": the program of " + name + " answers " + String(program.outputs)
-                    + " values; it must answer one")
-    return program.path.copy()
-
-
-struct AskedOne(Movable, OptSlopeFn):
-    """The function of one variable, replayed (module note). `own`: its slope is the program's own gradient; `own2`: the
-    second derivative is the gradient of the slope's program; `slope`, `second`: those programs' places (-1: none)."""
-
-    var runs: AskedRuns
-    var args: List[Float32]
-    var own: Bool
-    var own2: Bool
-    var slope: Int
-    var second: Int
-    #: the first refusal's words, once there is one
-    var refused: ArcPointer[List[String]]
-
-    def __init__(out self, fun: Int, name: String, args: List[Float32], where: String, own: Bool = False, slope: Int = 0,
-                 own2: Bool = False, second: Int = 0) raises:
-        """`fun`, `slope`, `second`: the handles of the function, its slope's program and its second derivative's (0: none).
-        Every program's inputs are checked before a session is opened. Once per call."""
-        self.runs = AskedRuns()
-        self.args = args.copy()
-        self.own = own
-        self.own2 = own2
-        self.slope = -1
-        self.second = -1
-        self.refused = ArcPointer(List[String]())
-        var paths = List[String]()
-        paths.append(_one_program(fun, name, where, len(args)))
-        if slope != 0:
-            self.slope = len(paths)
-            paths.append(_one_program(slope, String("fprime"), where, len(args)))
-        if second != 0:
-            self.second = len(paths)
-            paths.append(_one_program(second, String("fprime2"), where, len(args)))
-        try:
-            for k in range(len(paths)):  # small-loop(the call's programs: at most three)
-                _ = self.runs.open(paths[k], where)
-        except problem:
-            self.runs.close()
-            raise problem^
-
-    def _inputs(self, t: Float32) -> List[Float32]:
-        var words = List[Float32](capacity=1 + len(self.args))
-        words.append(t)
-        for k in range(len(self.args)):  # small-loop(the caller's args)
-            words.append(self.args[k])
-        return words^
-
-    def _eval(self, t: Float32, dst: PF) raises:
-        """`eval`'s answers; optimize/one_device.mojo `OneFn._eval` has the same places."""
-        var inputs = self._inputs(t)
-        if self.own:
-            var both = self.runs.value_grad(0, inputs, 1)
-            dst[unsafe_offset=0] = both[0]
-            dst[unsafe_offset=1] = both[1]
-        else:
-            dst[unsafe_offset=0] = self.runs.value(0, inputs)[0]
-        if self.slope >= 0:
-            if self.own2:
-                var both = self.runs.value_grad(self.slope, inputs, 1)
-                dst[unsafe_offset=1] = both[0]
-                dst[unsafe_offset=2] = both[1]
-            else:
-                dst[unsafe_offset=1] = self.runs.value(self.slope, inputs)[0]
-        if self.second >= 0:
-            dst[unsafe_offset=2] = self.runs.value(self.second, inputs)[0]
-
-    def at(self, t: Float32) -> Float32:
-        """The function at t (`OptScalarFn`)."""
-        if len(self.refused[]) == 0:
-            try:
-                return self.runs.value(0, self._inputs(t))[0]
-            except problem:
-                self.refused[].append(String(problem))
-        return _nd_nan()
-
-    def eval(self, t: Float32, dst: PF):
-        """The function, its slope and (Halley's) its second derivative at t into dst (`OptSlopeFn`)."""
-        if len(self.refused[]) == 0:
-            try:
-                self._eval(t, dst)
-                return
-            except problem:
-                self.refused[].append(String(problem))
-        dst[unsafe_offset=0] = _nd_nan()
-        dst[unsafe_offset=1] = _nd_nan()
-        dst[unsafe_offset=2] = _nd_nan()
-
-    def finish(mut self) raises:
-        """After the search: the sessions end, and the first refusal, if any, is raised in its own words."""
-        self.runs.close()
-        if len(self.refused[]) > 0:
-            raise Error(self.refused[][0])
