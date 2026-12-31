@@ -908,6 +908,13 @@ def state_outputs(m):
 CLASS_WORD = r"[A-Z][A-Za-z]*"
 
 
+def error_kind_rows(stated):
+    """[(class word, identifier)] of the manifest's error_identifiers, by class word: what each language's error type
+    answers as its identifier for a refusal the ADAPTER words itself, whose class word is all it has ("INTERNAL" for a word
+    that is not here). A refusal of the core carries its own."""
+    return sorted((kind, name) for name, row in stated["error_identifiers"].items() for kind in row["kinds"])
+
+
 def c_words_header(stated, generated_line, guard, prefix="ml", entries=None):
     """A generated C header of the manifest's words the hand-written C files (the MATLAB gateway, the Lean C file) read
     instead of tables of their own, each switch rendered by r_glue.word_function (the R glue's one word renderer):
@@ -1109,6 +1116,11 @@ def output_plan(o):
         "text": o.get("text"),
         "dtype": o.get("dtype"),
         "when": bool(o.get("when")),
+        # lane w1214a: {"param", "values"}, the argument's values for which the output exists: a function's as the
+        # manifest states it (gen_function_schema.py `output_exists_for`), a method's from its "when"; None for another
+        # condition or none. A typed signature's word (python_stubs.py)
+        "exists_for": o.get("exists_for") or ({"param": o["when"]["param"], "values": [bool(o["when"]["truthy"])]}
+                                              if isinstance(o.get("when"), dict) else None),
         "positions": bool(o.get("positions")),
         "dtype_follows": o.get("dtype_follows"),
         "kinds": o.get("kinds"),
@@ -1910,7 +1922,9 @@ def constant_plan(c):
 #: language's `render` refuses it here, in words naming the fact (agent task w281), never a default of a template's own
 MANIFEST_FACTS = {"vendor_codes": dict, "op_codes": dict, "ops_keep_state": list, "int32_names": list,
                   # (the words c_words_header renders for the MATLAB and Lean C files: device, mode, warning class)
-                  "device_codes": dict, "mode_codes": dict, "notice_categories": dict}
+                  "device_codes": dict, "mode_codes": dict, "notice_categories": dict,
+                  # (what a refusal is: its identifiers and the class words that say one; the Python constants)
+                  "error_identifiers": dict}
 VERIFY_FACTS = {"verify_test": str, "verify_all": int}
 
 

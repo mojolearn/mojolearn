@@ -1,0 +1,8 @@
+{
+  "title": "Fit a ridge regression",
+  "keywords": ["regression", "linear", "ridge", "l2", "least squares", "coefficients", "fit", "score"],
+  "operations": ["linear_model.Ridge"],
+  "device": "any",
+  "expects": "the coefficients (2, -1, 0.5) and the intercept 3 that made the data, each within 0.01",
+  "languages": ["python", "rust", "cpp", "julia", "r", "go"]
+}

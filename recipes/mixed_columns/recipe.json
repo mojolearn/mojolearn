@@ -1,0 +1,8 @@
+{
+  "title": "Prepare number and category columns separately",
+  "keywords": ["column transformer", "one-hot", "categorical", "mixed columns", "preprocessing", "pipeline", "tabular"],
+  "operations": ["compose.ColumnTransformer", "preprocessing.OneHotEncoder", "preprocessing.StandardScaler", "pipeline.Pipeline", "linear_model.LogisticRegression"],
+  "device": "any",
+  "expects": "accuracy above 0.93 on 150 held-out rows",
+  "languages": ["python"]
+}

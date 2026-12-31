@@ -36,6 +36,7 @@ def packed(tmp_path, monkeypatch, needs, parts=True):
     from test_host_math import elf  # the byte-written ELF images of tools/tests/test_host_math.py
     program = tmp_path / "mojolearn"
     program.write_bytes(elf(["memcpy"], [], needs))
+    monkeypatch.setattr(PP, "PARTS", (PP.CommandLine(),))  # (the catalog's own cases are below)
     # (the relocation and the owned host math are other files' tests: the bytes stand as they are here)
     monkeypatch.setattr(W, "runtime_files", lambda platform, runtime, *rest: {
         "mojolearn/lib/" + n: p.read_bytes() for n, p in runtime.items()})
@@ -67,6 +68,31 @@ def test_a_part_word_is_a_known_name_and_a_path(tmp_path):
     with pytest.raises(SystemExit, match="is missing"):
         W.package_part_files("linux", argparse.Namespace(part=["command-line=%s" % (tmp_path / "none")]), {}, tmp_path, {},
                              "python3", [], None)
+
+
+def test_what_writes_the_catalog_is_there_and_in_no_key():
+    keyed = set(capi_split.KEY_BUILD) | set(capi_split.KEY_TOOLCHAIN)
+    assert not keyed & set(PP.Catalog.TOOLS) and all((ROOT / tool).is_file() for tool in PP.Catalog.TOOLS)
+    assert any(isinstance(part, PP.Catalog) for part in PP.PARTS) and PP.beside_lib("mojolearn/catalog/index.tsv")
+
+
+def test_the_catalog_is_written_for_the_pack_or_given_to_it(tmp_path, monkeypatch):
+    tool = tmp_path / "tool.py"
+    tool.write_text("import pathlib, sys\nout = pathlib.Path(sys.argv[2]) / 'shards'\nout.mkdir(parents=True)\n"
+                    "(out / 'fft.jsonl').write_text('{}')\n")
+    monkeypatch.setattr(PP, "ROOT", tmp_path)
+    monkeypatch.setattr(PP.Catalog, "TOOLS", ("tool.py",))
+    monkeypatch.setattr(PP, "PARTS", (PP.Catalog(),))
+
+    def pack(words, stage):
+        return W.package_part_files("linux", argparse.Namespace(part=words), {RUNTIME: b"runtime"}, stage, {}, "python3", [], None)
+    assert pack([], tmp_path / "stage") == {"mojolearn/catalog/shards/fft.jsonl": b"{}"}
+    # one that does not write stops the pack; one already written is taken as it is
+    tool.write_text("raise SystemExit(1)\n")
+    with pytest.raises(SystemExit, match="the catalog was not written"):
+        pack([], tmp_path / "other")
+    assert pack(["catalog=%s" % (tmp_path / "stage" / "catalog")], tmp_path / "third") == {
+        "mojolearn/catalog/shards/fft.jsonl": b"{}"}
 
 
 class Notes:

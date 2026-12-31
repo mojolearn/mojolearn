@@ -261,6 +261,9 @@ for k = 1:numel(words)
         raised = true;
         check(strcmp(err.identifier, ['mojolearn:' words{k}]), err.identifier);
         check(~isempty(strfind(err.message, ['stub refusal of kind ' words{k}])), err.message);
+        if isa(err, 'mojolearn.Error') && strcmp(words{k}, 'NotFittedError')  % (never under Octave: Error.m)
+            check(strcmp(err.Code, 'NOT_FITTED'), err.Code);
+        end
     end
     check(raised, words{k});
 end

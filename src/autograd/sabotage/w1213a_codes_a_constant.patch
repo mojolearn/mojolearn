@@ -1,0 +1,12 @@
+diff --git a/autograd/ce_classes_body.mojo b/autograd/ce_classes_body.mojo
+--- a/autograd/ce_classes_body.mojo
++++ b/autograd/ce_classes_body.mojo
+@@ -205,7 +205,7 @@
+     if not codes_are_ids:
+         # audit w1213a: class codes that require a gradient are refused here as the fused form refuses them
+         # (Tape.cross_entropy_classes); they were a constant without a word. (28: session code OPS_CROSS_ENTROPY)
+-        constant_operand[28, 1](tape, codes, "cross_entropy", "target")
++        constant_operand[28, 0](tape, codes, "cross_entropy", "target")  # SABOTAGE w1213a-codes-a-constant (audit w1213a): an operand the table does not hold is not refused
+         ids = slo_codes_ids(tape, ex, words, N)
+     var ignore = ignore_index if has_ignore else SLO_NO_IGNORE
+     var z = _as_matrix(tape, ex, logits, ShapeN.matrix(N, C))

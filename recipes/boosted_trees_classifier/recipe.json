@@ -1,0 +1,8 @@
+{
+  "title": "Train gradient-boosted trees for classification",
+  "keywords": ["classification", "gradient boosting", "gbdt", "trees", "tabular", "catboost", "xgboost", "lightgbm", "probability"],
+  "operations": ["ensemble.GradientBoosting"],
+  "device": "any",
+  "expects": "accuracy above 0.9 on 500 held-out rows",
+  "languages": ["python"]
+}

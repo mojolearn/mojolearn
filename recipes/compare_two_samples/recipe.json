@@ -1,0 +1,8 @@
+{
+  "title": "Test whether samples differ",
+  "keywords": ["hypothesis test", "t test", "welch", "mann-whitney", "anova", "p-value", "statistics", "scipy"],
+  "operations": ["stats.ttest_ind", "stats.mannwhitneyu", "stats.f_oneway"],
+  "device": "any",
+  "expects": "p-values below 0.001 for a shift of one standard deviation, and the F statistic 13.5 worked by hand",
+  "languages": ["python", "rust", "cpp", "julia", "r", "go"]
+}

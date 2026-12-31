@@ -1,0 +1,13 @@
+diff --git a/autograd/program_validate.mojo b/autograd/program_validate.mojo
+--- a/autograd/program_validate.mojo
++++ b/autograd/program_validate.mojo
+@@ -455,7 +455,8 @@
+                     # the operation's value requires a gradient where the operand does, so a refusal further on is met either
+                     # way: the refusal asks what requires one, not whether the number would be zero
+                     self.walked[at] = self.walked[at] or reached
+-                    self.refused[at] = _first(self.refused[at], self.refused[v])
++                    if edge == GRAD_FLOWS:  # SABOTAGE w1213a-refusal-behind-a-step (audit w1213a): a step function hides the refusal behind it
++                        self.refused[at] = _first(self.refused[at], self.refused[v])
+                     self.unsure[at] = _first(self.unsure[at], self.unsure[v])
+                     if edge == GRAD_ZERO:
+                         self.stopped[at] = _first(self.stopped[at], j)

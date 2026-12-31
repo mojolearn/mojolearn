@@ -392,7 +392,9 @@ other language packages.
 `backward(loss, create_graph=True)` records the gradient computation itself. Each gradient is then a
 tensor: `grad_tensor(h)` returns its handle, you can keep computing with it, and a second `backward` from
 a scalar built on it gives second derivatives. `grad(h)` still returns the last backward's gradient as an
-array.
+array. A backward with `create_graph=True` replaces the stored gradients instead of adding to them, so
+several of them in a row need no `zero_grad` between; the ordinary `backward` after them adds, so clear the
+gradients before it.
 
 A Hessian-vector product by hand, then the same in one call:
 
@@ -460,7 +462,7 @@ with ops.Session(record=True) as s:
         u = s.matmul(s.linear(x, w1, b1, activation="tanh"), w2)   # (128, 1)
         s.backward(s.sum(u), create_graph=True)
         du = s.grad_tensor(x)                                        # du/dx per row
-        s.backward(s.sum(du), create_graph=True)
+        s.backward(s.sum(du), create_graph=True)                     # replaces the stored du/dx
         d2u = s.grad_tensor(x)                                       # d2u/dx2 per row
         r = s.add(d2u, f)                                            # the residual u'' + sin(x)
         s.zero_grad()                                                # only the loss's gradients below

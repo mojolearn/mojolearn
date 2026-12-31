@@ -1,0 +1,8 @@
+{
+  "title": "Prediction intervals by conformal prediction",
+  "keywords": ["conformal", "prediction interval", "uncertainty", "coverage", "regression", "mapie"],
+  "operations": ["conformal.SplitConformalRegressor", "linear_model.Ridge"],
+  "device": "any",
+  "expects": "intervals asked for 90 percent coverage hold between 85 and 95 percent of 1,000 new targets",
+  "languages": ["python"]
+}

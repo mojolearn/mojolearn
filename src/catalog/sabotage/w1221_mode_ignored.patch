@@ -1,0 +1,8 @@
+diff --git a/catalog/catalog_entry.mojo b/catalog/catalog_entry.mojo
+--- a/catalog/catalog_entry.mojo
++++ b/catalog/catalog_entry.mojo
+@@ -73,3 +73,3 @@
+     var mode = q[unsafe_offset=_I_MODE]
+-    if mode != 0:
++    if mode < 0:  # SABOTAGE (w1221-mode-ignored)
+         asked.need |= facet_bit(held.facets, "identical" if mode == 1 else "fast")

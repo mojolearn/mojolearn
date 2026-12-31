@@ -1,0 +1,12 @@
+diff --git a/autograd/program_validate.mojo b/autograd/program_validate.mojo
+--- a/autograd/program_validate.mojo
++++ b/autograd/program_validate.mojo
+@@ -549,7 +549,7 @@
+             var asked = device_code(plan.values[j].text)
+             if asked < 0:
+                 device_refusal("'" + plan.values[j].text + "'")
+-            f.asks_cpu = asked == DEVICE_CPU
++            f.asks_cpu = False  # SABOTAGE w1213a-call-on-the-cpu-unsaid (audit w1213a): a call given device='cpu' is said to run on the GPU
+             if not f.asks_cpu:
+                 f.device_refusal = member_route_device_refusal(asked)
+     f.process_state = (_function_flags(plan.function) & _PROCESS_STATE) != 0

@@ -644,7 +644,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # lane w513 (2026-12-20): "internal": "<why>", a class the core keeps in its table (the core makes
                   # it itself, the verify keeps its lane) that is no public name: the manifest and the C estimators
                   # header leave it out (`public_estimators`), so no language package and no doc carries it
-                  "internal"}
+                  "internal",
+                  # read by the catalog alone (`check_catalog_words`): other words a user looks for it by, and the version
+                  # that first had it. In no table, manifest or hash: an edit of them moves no key
+                  "keywords", "since"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "doc", "signature", "words", "params", "methods", "attributes")
 PARAM_KEYS = {
     # lane wiring-core (parity-main G10 W6; manifest only): the words refusing a tuple / list value one of whose items is
@@ -761,6 +764,9 @@ PARAM_KEYS = {
     # lane integ2 (functions only; gen_function_schema checks them): nn2b2 W2 a number also lent as its decimal text,
     # misc-b2 W-DIGEST a C-only param an adapter fills from a public argument
     "lent_text", "adapter_filled",
+    # (functions only) true: an optional text param whose value, where the caller gives none, is the calling adapter's own
+    # language ("python", "rust": catalog.describe's language)
+    "adapter_language",
     # lane wire5-gen (core-state W-CS2, NOT_IN_CORE row 31): a method param whose DICT value is the estimator's
     # settings, applied by set_params in the core before the call (SCVI.set_state's init_params;
     # SchemaMethod.settings_param)
@@ -2917,11 +2923,23 @@ def alias_docs(e):
             p["doc"] = "%s Also taken as %s." % (p["doc"].rstrip(), ", ".join("`%s`" % a for a in p["aliases"]))
 
 
+def check_catalog_words(entry, where):
+    """The two keys of an estimator or a function that only the catalog reads (tools/ops/gen_catalog.py): "keywords", a nonempty
+    list of lower-case words without spaces, and "since", the version that first had it (X.Y.Z)."""
+    words = entry.get("keywords")
+    if "keywords" in entry and (not isinstance(words, list) or not words or not all(
+            isinstance(w, str) and re.match(r"^[a-z0-9][a-z0-9._+-]*$", w) for w in words)):
+        problem(where, "keywords is a nonempty list of lower-case words without spaces")
+    if "since" in entry and not re.match(r"^\d+\.\d+\.\d+$", str(entry["since"])):
+        problem(where, "since is the version that first had it, like \"0.9.1\"")
+
+
 def check_estimator(e, file_doc):
     """Every rule of one estimator (a class's own aliases are refused before: `resolve_aliases`)."""
     where = "%s %s" % (e["_file"], e.get("name"))
     if not _keys(e, ESTIMATOR_KEYS, where):
         return
+    check_catalog_words(e, where)
     for key in ESTIMATOR_REQUIRED:
         if key not in e:
             problem(where, "no %r" % key)
@@ -7552,15 +7570,20 @@ def hooks_text(estimators):
 # THE ONE PLACE OF THE VERSION (lane old-python-release, 2026-12-08): capi/VERSION.txt, one line; it replaces the old
 # package's bindings/mojolearn/_version.py (tools/release_capi.py freeze-version writes it; every adapter's version
 # comes from the manifest this writes)
+# A BUILD THAT IS NO RELEASE SAYS SO: between two releases the line is the next release's version and ".dev0" (0.9.2.dev0),
+# so an installed package of a development tree is never taken for a published one (0.9.1 has 559 functions; a tree
+# after it that also said 0.9.1 had 4,574); which tree it is, the schema hash beside it says (the manifest's "schema_hash",
+# mojolearn_core_schema_hash, the catalog's installed.json). freeze-version writes the release's own over it; after a
+# release the line becomes the next one's .dev0
 VERSION_FILE = SRC / "capi" / "VERSION.txt"
-_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc)\d+)?$")
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc|\.dev)\d+)?$")
 
 
 def package_version():
     """The package version: capi/VERSION.txt, one line (read, never imported; one place)."""
     text = VERSION_FILE.read_text().strip() if VERSION_FILE.exists() else ""
     if not _VERSION_RE.match(text):
-        raise SchemaError("capi/VERSION.txt must hold one version line like 0.9.1, not %r" % text[:40])
+        raise SchemaError("capi/VERSION.txt must hold one version line like 0.9.1 or 0.9.2.dev0, not %r" % text[:40])
     return text
 
 
@@ -8353,6 +8376,60 @@ def notice_category_words():
     return words
 
 
+#: lane w1212: the stable identifiers of the refusals, the class words and the marks they are read from
+ERROR_IDENTIFIERS = SRC / "core" / "error_identifiers.mojo"
+
+
+def error_identifier_rows(path=None, src=None):
+    """{identifier: {"number", "fields", "see", "meaning", "kinds"}} of core/error_identifiers.mojo, in its rows' order: the
+    manifest's "error_identifiers" ("kinds": the class words that alone say it, so an adapter's own refusals carry the
+    same identifier). Refused: a name or a number twice, a class word or a mark of an identifier that is no row, and a
+    mark whose words the file its row names no longer holds (a helper reworded without its row)."""
+    path, src = path or ERROR_IDENTIFIERS, src or SRC
+    text = path.read_text()
+    rows, numbers = {}, set()
+    for m in re.finditer(r'^\s+"([A-Z_]+)\|(\d+)\|([a-z ]*)\|([^|"]+)\|([^|"]+)",$', text, re.M):
+        name, number = m.group(1), int(m.group(2))
+        if name in rows or number in numbers:
+            raise SchemaError("core/error_identifiers.mojo gives %s or the number %d twice" % (name, number))
+        numbers.add(number)
+        rows[name] = {"number": number, "fields": m.group(3).split(), "see": "" if m.group(4) == "-" else m.group(4),
+                      "meaning": m.group(5), "kinds": []}
+    if "INTERNAL" not in rows:
+        raise SchemaError("core/error_identifiers.mojo `error_rows` has no INTERNAL row")
+    block = re.search(r"^comptime ERROR_KINDS = \((.*?)^\)", text, re.M | re.S)
+    for kind, name in re.findall(r"(\w+)=([A-Z_]+)", block.group(1) if block else ""):
+        if name not in rows:
+            raise SchemaError("core/error_identifiers.mojo ERROR_KINDS: %s is no identifier" % name)
+        rows[name]["kinds"].append(kind)
+    marks = re.findall(r'^\s+"([A-Z_]+)\|(-|[A-Z]\w*)\|(-|cpu|gpu)\|(-|[\w/.]+)\|([^|"]+)",$', text, re.M)
+    if not marks or not any(r["kinds"] for r in rows.values()):
+        raise SchemaError("core/error_identifiers.mojo: no marks or no class words were read")
+    notices = re.findall(r'^\s+"([A-Z_]+)\|([\w/]+\.mojo)\|([^|"]+)",$', text, re.M)
+    written = len(re.findall(r'^\s+"[A-Z_]+\|', text, re.M))
+    if written != len(rows) + len(marks) + len(notices):
+        raise SchemaError("core/error_identifiers.mojo: %d rows are written and %d read: a row is not in its table's form"
+                          % (written, len(rows) + len(marks) + len(notices)))
+    texts = {"-": None}
+    for name, where, words in [(m[0], m[3], m[4]) for m in marks] + notices:
+        if name not in rows:
+            raise SchemaError("core/error_identifiers.mojo `error_marks`: %s is no identifier" % name)
+        if where not in texts:
+            texts[where] = (src / where).read_text()
+        if texts[where] is not None and words not in texts[where]:
+            raise SchemaError("core/error_identifiers.mojo `error_marks`: %s no longer says %r; give the row the words "
+                              "it says now" % (where, words))
+    return rows
+
+
+def error_lines():
+    """The header's MOJOLEARN_ERROR_<NAME>: each identifier as the text the refusal's RESULT carries in "error"."""
+    out = ["/* what a refusal is (mojolearn_core_last_error_result's \"error\"; core/error_identifiers.mojo) */"]
+    for name, row in error_identifier_rows().items():
+        out.append('#define MOJOLEARN_ERROR_%s "%s" /* %d: %s */' % (name, name, row["number"], row["meaning"]))
+    return out + [""]
+
+
 def c_text(estimators, digest):
     # lane w513: the public estimators only (`public_estimators`): a class the schema marks internal is in the core's
     # table, never in the public header
@@ -8369,6 +8446,7 @@ def c_text(estimators, digest):
            "/* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */",
            "#define MOJOLEARN_SCHEMA_HASH %dLL" % digest, ""]
     out += notice_lines()
+    out += error_lines()
     for e in estimators:
         n = c_name(e["name"])
         out.append('#define MOJOLEARN_EST_%s "%s"' % (n, e["name"]))
@@ -8578,6 +8656,8 @@ def manifest_param(p, keyword_only):
         entry["dict_arrays"] = True
     if "adapter_filled" in p:
         entry["adapter_filled"] = p["adapter_filled"]
+    if p.get("adapter_language"):
+        entry["adapter_language"] = True
     if p.get("settings"):
         entry["settings"] = True
     return entry
@@ -9529,6 +9609,9 @@ def manifest_estimators(estimators, internal=False):
            # a warning's Python class by its category code (mojolearn_estimator_notice / mojolearn_result_notice):
            # read from the core's own lines (notice_category_words), never a table of the adapter's own
            "notice_categories": notice_category_words(),
+           # what a refusal is, for a program: the identifiers a refusal's RESULT carries in "error", read from the core's
+           # own table (`error_identifier_rows`)
+           "error_identifiers": error_identifier_rows(),
            # every operation code (MOJOLEARN_OP_*), and the operations that change no state of the model they are
            # called on (a call with a query word is read per call): the adapters' staleness rule for a kept form,
            # read from here, never a list of the adapter's own
@@ -10496,7 +10579,10 @@ VERIFY_CALLS_KEYS = {"on", "method", "values", "arrays", "as", "digest", "keywor
                      # lane w703e (2026-12-22): "refusal": "<words>": this call must be refused in words holding the
                      # text and the lane goes on (core VerifyCall.refusal, core/verify_run.mojo `_lane_call`): what a
                      # refusal leaves of a state, read by the calls after it. No "as", "also", "digest", "tamper" or
-                     # "inout" beside it; a lane that ENDS in its refusal says "expect_refusal" instead
+                     # "inout" beside it; a lane that ENDS in its refusal says "expect_refusal" instead. Either may state the
+                     # refusal by what it IS (lane w1212): words that begin "@error: " are the whole identity line the C
+                     # interface answers, "@error: NOT_FITTED @operation: Ridge.predict", its fields in the order
+                     # error, operation, argument, supported, one with nothing to say left out (core/verify_error.mojo)
                      "refusal",
                      # lane w1031 (2026-12-29): "expect": this method or function call's OWN stated outputs, each by name
                      # (`lane_expect_oracles`), judged on its RESULT fields whether or not the lane digests it, and
@@ -10632,7 +10718,8 @@ def catalog_package(name):
 
 def _verify_file_ok(f):
     """One file of a lane's "files" (core VerifyLane.file_names / file_texts / file_binary / file_tamper): its name in
-    the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole) and ONE form: "text";
+    the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole; or, lane w1211, two, a file
+    of the first one listed before it: core/verify_run.mojo `_lane_files` makes one directory a file) and ONE form: "text";
     or, binary, "hex" (its bytes), "source" (a repository file, embedded by gen_verify_table.py, at most 256 KiB),
     "safetensors" {"tensors": [[name, [extents]], ...], "rule": VERIFY_SAFETENSORS_RULES word} (a tensor with a third
     item, its values row by row, holds those; the rule makes the others) or "onnx" {"inputs":
@@ -10646,7 +10733,7 @@ def _verify_file_ok(f):
     tools/ops/prepare_verify_models.py writes the pin and the file). No "tamper_at": the lane's marked call takes it."""
     if not isinstance(f, dict) or not isinstance(f.get("name"), str):
         return False
-    if not re.match(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?$", f["name"]) or ".." in f["name"]:
+    if not re.match(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+){0,2}$", f["name"]) or ".." in f["name"]:
         return False
     if "catalog" in f:
         pkg = catalog_package(f["catalog"]) if isinstance(f["catalog"], str) else None

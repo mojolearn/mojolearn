@@ -801,6 +801,7 @@
     {"module": "autograd/nn_log_softmax.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the log_softmax layer's word and per-op tape body (log_softmax_axis); imports only the floor and leaves"},
     {"module": "autograd/nn_qkv_rules.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the masked-softmax node's backward rule, per node; imports only the floor and leaves"},
     {"module": "autograd/nn_scatter.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the segment / scatter ops on the tape, per op; imports only the floor and leaves"},
+    {"module": "autograd/op_refusals.mojo", "reason": "a table of host words and nothing else (audit w1213a): which operands, reductions, sessions and devices an operation refuses, read by the refusals themselves (autograd/nn_scatter.mojo, constant_operand.mojo, ops_api.mojo) and by Program.validate; it imports nothing"},
     {"module": "autograd/rankn_api.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the rank-N glue (shapes, node records) every rank-N op calls per op; imports only the floor and leaves"},
     {"module": "autograd/rankn_bmm.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the rank-N batched matmul node, per op; imports only the floor and leaves"},
     {"module": "autograd/rankn_conv.mojo", "reason": "THE TAPE API (lane untangle-nn, 2026-12-09): the rank-N convolution nodes, per op; imports only the floor and leaves"},
@@ -1140,7 +1141,11 @@
   {"family": "tools", "units": ["recipe", "evidence", "formats", "index", "sparsemake"], "dirs": ["formats", "recipe"],
    "leaves": [
    ],
-   "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"}
+   "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"},
+  {"family": "catalog", "units": ["catalog"], "dirs": ["catalog"],
+   "leaves": [
+   ],
+   "note": "mojolearn.catalog (lane w1211, 2026-12-31): the search and the description of the operations from the package's data files. A family of its own, with no leaf, so that no family can come to import it and it can import none: the catalog must cost no algorithm a rebuild"}
  ],
  "family_in_core": []
 }

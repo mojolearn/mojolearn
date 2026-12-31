@@ -1,0 +1,10 @@
+diff --git a/catalog/search.mojo b/catalog/search.mojo
+--- a/catalog/search.mojo
++++ b/catalog/search.mojo
+@@ -146,5 +146,5 @@
+             continue
+         var bits = index.number(r, facets_at, "index.tsv")
+-        if (bits & asked.need) != asked.need or (bits & asked.bar) != 0:
++        if (bits & asked.need) != asked.need:  # SABOTAGE (w1211-filter-ignored)
+             continue
+         var score = 0

@@ -1,0 +1,12 @@
+diff --git a/autograd/program_validate.mojo b/autograd/program_validate.mojo
+--- a/autograd/program_validate.mojo
++++ b/autograd/program_validate.mojo
+@@ -678,7 +678,7 @@
+             r.problem(ERROR_OPERATION, v, String("operation code ") + String(code) + " is none a program can run")
+         elif not r.gpu and op_gpu_only(code):
+             r.problem(ERROR_DEVICE, v, name + " runs in a GPU session")
+-        elif recorded and op_inference_only(code):
++        elif recorded and code < 0 and op_inference_only(code):  # SABOTAGE w1213a-inference-only-trained (audit w1213a): a training is asked of an operation that no recording session runs
+             r.problem(ERROR_OPERATION, v, name + INFERENCE_ONLY_WORDS)
+         elif r.function_of[v] >= 0:
+             var f = r.functions[r.function_of[v]].copy()

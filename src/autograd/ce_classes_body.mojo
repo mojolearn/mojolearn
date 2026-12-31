@@ -18,6 +18,7 @@ host. Serial by nature: the shape and word admission of one call.
 from sequence.exec_trait import Exec
 from sequence.ops import FP, Args, OP_FILL
 from autograd.tape import Tape, Tensor
+from autograd.constant_operand import constant_operand
 from autograd.rankn import ShapeN
 from autograd.ops import AXIS_COLS
 from autograd.losses import REDUCTION_MEAN, REDUCTION_SUM, REDUCTION_NONE
@@ -202,6 +203,9 @@ def slo_cross_entropy_classes[E: Exec](
     var words = tape.value_of(ex, codes)
     var ids = words
     if not codes_are_ids:
+        # audit w1213a: class codes that require a gradient are refused here as the fused form refuses them
+        # (Tape.cross_entropy_classes); they were a constant without a word. (28: session code OPS_CROSS_ENTROPY)
+        constant_operand[28, 1](tape, codes, "cross_entropy", "target")
         ids = slo_codes_ids(tape, ex, words, N)
     var ignore = ignore_index if has_ignore else SLO_NO_IGNORE
     var z = _as_matrix(tape, ex, logits, ShapeN.matrix(N, C))

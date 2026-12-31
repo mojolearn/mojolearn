@@ -1185,6 +1185,12 @@ def test_w998_signature_marks_states_and_device_answers(repo):
     assert ">out_buf" not in parts[0].split(","), parts[0]
     listed = wide(arrays=[wide()["arrays"][0], dict(wide()["arrays"][1], list=True)])
     assert ">@+out_buf" in fn.signature_text(listed).split(";")[0].split(",")
+    # (lane w1214a: a last list is "@*name", every array left by position, unless the reference takes it as ONE argument:
+    # one array or a tuple of them ("or_array"), or the schema's "python_list")
+    for key, mark in ((None, "@*"), ("or_array", "@|"), ("python_list", "@+")):
+        last = dict(beta()["arrays"][1], list=True, **({key: True} if key else {}))
+        text = fn.signature_text(beta(arrays=[beta()["arrays"][0], last])).split(";")[0].split(",")
+        assert text == ["@y_true", mark + "y_pred", "*", "p"], text
     # 2. the FIFTH part: the visible outputs that are states (kind "state", or "handle_of"); a hidden one is left out
     g = entry_fn()
     g["outputs"] = g["outputs"] + [{"name": "splitter", "kind": "scalar", "dtype": "I64", "handle_of": "KFold"},

@@ -1,0 +1,8 @@
+{
+  "title": "Solve and fit a differential-algebraic system",
+  "keywords": ["dae", "differential-algebraic", "constraint", "mass matrix", "conservation", "reaction rate", "parameter estimation", "stiff"],
+  "operations": ["dae.solve_dae", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "a solution within 0.01 of exp(-k t), and the rate 1.2 within 0.05",
+  "languages": ["python"]
+}

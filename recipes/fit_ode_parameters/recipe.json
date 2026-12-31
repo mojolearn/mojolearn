@@ -1,0 +1,8 @@
+{
+  "title": "Learn the parameters of a differential equation",
+  "keywords": ["ode", "initial value problem", "parameter estimation", "differentiable solver", "adjoint", "neural ode", "logistic growth", "scientific machine learning"],
+  "operations": ["integrate.solve_ivp", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the rate 1 and the capacity 3, each within 0.05",
+  "languages": ["python"]
+}

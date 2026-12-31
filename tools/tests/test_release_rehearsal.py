@@ -423,8 +423,9 @@ def test_box_keys_by_mode_and_presence(tmp_path, monkeypatch):
 
 
 def test_julia_and_go_preconditions_of_this_checkout(tmp_path):
+    import check_versions   # (a development build's preconditions are those of the release it leads to)
     for name in ("julia-registration", "go-module"):
-        row = RR.run_one(name, ctx(tmp_path, version=RC.read_versions()["source"]))
+        row = RR.run_one(name, ctx(tmp_path, version=check_versions.release_of(RC.read_versions()["source"])))
         assert row["status"] == RR.GREEN, row
 
 

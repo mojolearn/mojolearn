@@ -110,7 +110,7 @@
     },
     {
       "name": "multigrid_level",
-      "doc": "The matrices of one level of a hierarchy as CSR matrices: A, and on every level but the coarsest P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. Raises IndexError for a level the hierarchy does not have.",
+      "doc": "The matrices of one level of a hierarchy as CSR matrices: A, P, which takes the next level's vectors to this one, and R, which takes this one's to the next. The next level's A is R A P. The coarsest level has no next one: its P has no columns and its R no rows. Raises IndexError for a level the hierarchy does not have.",
       "signature": ["hierarchy", "level", "*", "device"],
       "entry": {"operation": 5}, "dims": {"hw": {"int": 4}}, "arrays": ["hierarchy"],
       "params": [
@@ -119,8 +119,8 @@
       ],
       "outputs": [
         {"name": "A", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The level's matrix."},
-        {"name": "P", "kind": "data", "entry": true, "entry_omits": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The interpolation from the next level; none on the coarsest."},
-        {"name": "R", "kind": "data", "entry": true, "entry_omits": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The restriction to the next level; none on the coarsest."}
+        {"name": "P", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The interpolation from the next level; (N, 0) on the coarsest."},
+        {"name": "R", "kind": "data", "entry": true, "sparse": true, "dtype": "F32", "shape": "[...]", "doc": "The restriction to the next level; (0, N) on the coarsest."}
       ]
     },
     {

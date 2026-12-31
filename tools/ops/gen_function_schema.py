@@ -191,7 +191,8 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # manifest only: {"form": "dict" | "namespace", "outputs": [names], "also": [names]}: these outputs are
                  # ONE item of Python's tuple, a dict or an object of them, at the first one's place (fmin_l_bfgs_b's d,
                  # fsolve's infodict, brentq's RootResults); "also" names outputs the item repeats (its root). The call
-                 # answers the item when the first of them is there (full_output=True)
+                 # answers the item when the first of them is there (full_output=True); with "always": true every call
+                 # does, the item holding those that are there (lane w1215a: find_peaks' properties, {} without a condition)
                  "python_gather",
                  # lane wiring-core (parity-main G01 W4; manifest only): the number param whose value is the answer
                  # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
@@ -263,7 +264,10 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane w813 (manifest only): {"field", "object", "when", "holds", "outputs"}: Python's result has one more
                  # field, an object of the module's made from the call's own arguments and the outputs named (solve_ivp's
                  # sol, an OdeSolution), None unless the argument `when` is true
-                 "python_object_field"}
+                 "python_object_field",
+                 # read by the catalog alone (gen_member_schema.py `check_catalog_words`): other words a user looks for it by,
+                 # and the version that first had it. In no table, manifest or hash
+                 "keywords", "since"}
 #: lane parity-wiring: a function's "python_result" forms
 FUNCTION_PYTHON_RESULTS = ("dict", "namespace")
 #: lane wire-gen: a "result_class" object's keys, and each of its "parts" (a nested object of named fields: osqp's
@@ -1347,6 +1351,7 @@ def check_function(gen, f):
     if not gen._keys(f, FUNCTION_KEYS, where):
         return False
     gen.check_unknown_text(f, where)  # lane core9: the function's own unknown-keyword words
+    gen.check_catalog_words(f, where)
     for key in FUNCTION_REQUIRED:
         if key not in f:
             gen.problem(where, "no %r" % key)
@@ -1479,7 +1484,8 @@ def check_function(gen, f):
     if "python_gather" in f:
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
         pg = f["python_gather"]
-        if (not isinstance(pg, dict) or not {"form", "outputs"} <= set(pg) <= {"form", "outputs", "also"}
+        if (not isinstance(pg, dict) or not {"form", "outputs"} <= set(pg) <= {"form", "outputs", "also", "always"}
+                or pg.get("always", True) is not True
                 or pg["form"] not in ("dict", "namespace") or not isinstance(pg["outputs"], list)
                 or not isinstance(pg.get("also", []), list) or len(pg["outputs"]) < 2
                 or not all(x in visible for x in pg["outputs"] + pg.get("also", []))
@@ -1487,7 +1493,8 @@ def check_function(gen, f):
                 or any(k in f for k in ("python_result", "python_bunch", "python_zip", "python_class", "python_kept",
                                         "result_class"))):
             gen.problem(where, "python_gather is {\"form\": \"dict\" or \"namespace\", \"outputs\": [two or more visible "
-                               "outputs], \"also\": [other visible outputs]} (no other Python result form with it)")
+                               "outputs], \"also\": [other visible outputs], \"always\": true} (no other Python result "
+                               "form with it)")
     if "python_kept" in f:
         # lane owed-py: the kept RESULT's tuple (lu_factor's pair)
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
@@ -1635,6 +1642,9 @@ def check_function(gen, f):
                 f.get("signature") or [])):
             # lane integ2 (misc-b2 W-DIGEST): a C-only param an adapter fills from the named public argument
             gen.problem(w, "adapter_filled names the public signature argument the adapter fills it from")
+        if "adapter_language" in p and (p["adapter_language"] is not True or p.get("required") or p.get("default") is not None
+                                        or p.get("value") != "str|None"):
+            gen.problem(w, "adapter_language takes true, on an optional param of the value \"str|None\" whose default is null")
     check_fixed(gen, f, where, req)
     check_dim_params(gen, f, where, req)
     check_texts_lent(gen, f, where, req)
@@ -3185,6 +3195,29 @@ def manifest_function(gen, f):
     return out
 
 
+def output_exists_for(gen, f, o):
+    """{"param", "values"}: the values of the ONE yes-or-no or enumerated argument for which an output with a "when"
+    exists (return_predecessors: [True]; output: ["ba"]), read from the int that argument packs; None where the
+    condition is another's (a number, a union form, an enumerated argument whose default None is spelled nowhere).
+    Manifest only: a typed signature says the answer's form per value (adapter_templates/python_stubs.py)."""
+    when = o.get("when")
+    if not isinstance(when, dict):
+        return None
+    slot = next(((kind, when[kind]) for kind in ("int", "word") if kind in when), None)
+    p = next((p for p in f["params"] if isinstance(p, dict) and gen.param_packs(p) == [slot]), None)
+    if p is None:
+        return None
+    if p.get("type") == "truthy":
+        codes = {False: 0, True: 1}
+    elif p.get("type") == "enum" and p.get("default") in (p.get("spellings") or {}):
+        codes = p["spellings"]
+    else:
+        return None
+    equal = "equals" in when
+    wanted = when["equals"] if equal else when["not"]
+    return {"param": p["name"], "values": [v for v, code in codes.items() if (code == wanted) == equal]}
+
+
 def manifest_output(gen, f, o):
     """An output's manifest entry (W2-GEN: the entry / list / per-item / sparse / count-axis / shape-of / positions
     marks the adapters read; rank "any" when the call decides it)."""
@@ -3195,6 +3228,9 @@ def manifest_output(gen, f, o):
     if o.get("entry_omits") is True:
         # lane owed-py: an adapter reads "@present" for it (the entry decides it; the sizing cannot)
         out["entry_omits"] = True
+    exists_for = output_exists_for(gen, f, o)
+    if exists_for:
+        out["exists_for"] = exists_for
     siblings = {x.get("name"): x.get("doc") for x in f.get("outputs") or [] if isinstance(x, dict)}
     mark = conformance_cases().nonfinite_mark(o.get("doc"), siblings)
     if mark is not None:
@@ -3424,7 +3460,8 @@ def signature_star(f):
     arrays = {a["name"]: a for a in f["arrays"]}
     names = f["signature"][:f["signature"].index("*")] if "*" in f["signature"] else f["signature"]
     a = arrays.get(names[-1]) if names else None
-    if a is None or not a.get("list") or a.get("part_of") or a.get("python_shards") or a.get("python_list"):
+    if a is None or not a.get("list") or any(a.get(k) for k in ("part_of", "python_shards", "python_list", "or_array",
+                                                               "inplace")):
         return None
     if a.get("named") and not any(o.get("per_item") == a["name"] and o.get("one_item_itself") for o in f["outputs"]):
         return None
@@ -3439,7 +3476,6 @@ def signature_text(f):
                n            a value                    @x   an array           @+x  a list of arrays
                @|x          one array or a tuple of them                       @&x  arrays by name (a mapping)
                @*x          every array left, positional (*arrays)             >x   the dst of an output (out=)
-               @*|x         the same, and given by name one array or a tuple of them (NdBSpline's xi)
                >@x, >@+x    an ARRAY, or a list of them, that the function writes in place (lane w998: torch.nn.init's
                             tensor, clip_grad_norm_'s gradients, an out= that is an array of the call)
                (b:@lo:@hi   one argument whose items are the C names after it; (?c:.. it may be its first item alone;
@@ -3498,7 +3534,7 @@ def signature_text(f):
         elif params.get(name, {}).get("dst_of"):
             out.append(">" + name)
         elif name == star:
-            out.append(("@*|" if arrays[name].get("or_array") else "@*") + name)
+            out.append("@*" + name)
         elif isinstance(shards, dict):
             out.append("%%%s:%s" % (name, shards["counts"]))
             placed.add(shards["counts"])

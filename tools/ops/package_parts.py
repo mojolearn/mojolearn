@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHAT A PACKAGE CARRIES BESIDE ITS LIBRARIES, the one list: the data files of the package's source tree (DATA), the
-programs of lib/ (PROGRAMS), and the PARTS the package step makes or is given (the native command line). Read by
-tools/ops/capi_wheel.py (pack and audit), tools/ops/native_archive.py and tools/release_tool/carry.py.
+"""WHAT A PACKAGE CARRIES BESIDE ITS LIBRARIES, the one list: the source files of the package's tree (SOURCES: its modules
+and type stubs) and its data files (DATA), the programs of lib/ (PROGRAMS), and the PARTS the package step makes or is
+given (the native command line, the catalog of the operations). Read by tools/ops/capi_wheel.py (pack and audit), tools/ops/native_archive.py and
+tools/release_tool/carry.py.
 
 WHY A FILE OF ITS OWN: tools/ops/capi_wheel.py is an input of every verify key (tools/ops/capi_split.py KEY_BUILD: its
 `relocate` rewrites every shipped library). What is listed here changes no byte of a library, so this file is in no
@@ -24,6 +25,8 @@ neither the system's nor in this package's lib/.
 
 Serial by nature: a few files; a part that makes many splits its own work.
 """
+import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -35,6 +38,10 @@ ROOT = Path(__file__).resolve().parents[2]
 ADAPTER = ROOT / "python_capi" / "mojolearn_capi"
 IMPORT = "mojolearn"
 LIBDIR = IMPORT + "/lib"
+
+#: the package's own source files, by name or pattern below its directory: the modules, and what type checkers read (the
+#: stubs of the public modules and the marker that says the package has them)
+SOURCES = ("*.py", "*.pyi", "py.typed")
 
 # the package's data files (mojolearn/models/: the three pretrained networks the public verify runs, each with its
 # notice; lane w526, 2026-12-21: MobileNet V3 Small, about 10.4 MB, and BERT-Tiny, about 18 MB, beside MNIST-12,
@@ -106,8 +113,47 @@ class CommandLine:
         return [] if files else ["no %s (the native command line, tools/ops/cli_program.py)" % self.MEMBER]
 
 
-PARTS = (CommandLine(),)
+class Catalog:
+    """THE CATALOG of the public operations, as data a program reads (tools/ops/gen_catalog.py), beside the package's models:
+    the core looks for it there (src/catalog/place.mojo: <lib>/../catalog, or beside MOJOLEARN_MODELS_DIR for a GPU set
+    unpacked into a cache). Written here from the schemas of the tree that is packed, unless the pack is given one already
+    written (`--part catalog=DIR`). No library is compiled from it, and it lies outside lib/, so no key reads it."""
+    NAME = "catalog"
+    REQUIRED = True
+    PLACE = IMPORT + "/catalog/"
+    #: what writes it, in this order, each called with `--out <the catalog's directory>`: a later one reads what an earlier
+    #: one wrote, and each splits its own work over the cores
+    TOOLS = ("tools/ops/gen_catalog.py",)
+    #: the files without which it is none
+    NEEDS = ("index.tsv", "facets.tsv", "installed.json")
+
+    def owns(self, member):
+        return member.startswith(self.PLACE)
+
+    def files(self, pack):
+        given = pack.options.get(self.NAME)
+        made = Path(given) if given else Path(pack.stage) / "catalog"
+        for tool in () if given else self.TOOLS:
+            if subprocess.run([sys.executable, str(ROOT / tool), "--out", str(made)]).returncode:
+                raise SystemExit("package_parts: the catalog was not written (%s --out %s)" % (tool, made))
+        return {self.PLACE + p.relative_to(made).as_posix(): p.read_bytes() for p in sorted(made.rglob("*")) if p.is_file()}
+
+    def problems(self, files, version):
+        absent = [n for n in self.NEEDS if self.PLACE + n not in files]
+        if absent:
+            return ["the catalog has no %s (tools/ops/gen_catalog.py)" % ", ".join(absent)]
+        says = json.loads(files[self.PLACE + "installed.json"]).get("package_version")
+        return [] if says == version else ["the catalog is of version %s" % says]
+
+
+PARTS = (CommandLine(), Catalog())
 NAMES = tuple(part.NAME for part in PARTS)
+
+
+def source_files(adapter):
+    """Every source file (SOURCES) of the package at `adapter` (a Path), sorted, its subpackages included."""
+    found = {p for pattern in SOURCES for p in adapter.rglob(pattern)}
+    return sorted(p for p in found if p.is_file() and "__pycache__" not in p.parts)
 
 
 def options(words):

@@ -144,9 +144,10 @@ from autograd.projected_lstm import (
     OPS_PROJECTED_LSTM, OPS_PROJECTED_LSTM_OUTPUT, projected_lstm, projected_lstm_check_lengths, projected_lstm_output,
 )
 # scvi-1 begin: lgamma, digamma, randn_like and the count log-likelihoods (session codes 240..249)
-from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, OPS_SPF_GAMMA_SAMPLE, spf_session_op, spf_session_name
+from autograd.special_session import OPS_SPF_FIRST, OPS_SPF_LAST, spf_session_op, spf_session_name
 from autograd.function_node import fn_key_of, fn_node_words  # lane w1097 (a draw's refusing node)
 from autograd.constant_operand import constant_operand  # lane w1097
+from autograd.op_refusals import DRAW_WORDS, INFERENCE_ONLY_WORDS, op_draws, op_inference_only
 # fft-2: the spectral family (autograd/spectral_session.mojo)
 from autograd.spectral_session import OPS_SPX_FIRST, OPS_SPX_LAST, OPS_SPX_ADJOINT, spx_session_op
 # scvi-1 end
@@ -2598,7 +2599,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var ce_weighted = ni >= 4 and ints[3] == 1
             _need("cross_entropy", n, 3 if ce_weighted else 2, 1, ni, 0, nf)
             if ce_weighted:
-                constant_operand(self.tape, x[2], "cross_entropy", "weight")
+                constant_operand[OPS_CROSS_ENTROPY, 2](self.tape, x[2], "cross_entropy", "weight")
             var ce_classes = self.tape.cols(x[0])
             var ce_ids = self.int_words[self._slot(hs[1])]
             if ce_ids or (ce_has_ignore and ce_ignore >= 0 and ce_ignore < ce_classes):
@@ -2903,7 +2904,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     wl_name = "huber_loss"
                 elif ints[0] == OPS_BCE_LOGITS:
                     wl_name = "binary_cross_entropy_with_logits"
-                constant_operand(self.tape, x[2], wl_name, "weight")
+                constant_operand[OPS_WEIGHTED_LOSS, 2](self.tape, x[2], wl_name, "weight")
             t = weighted_loss(self.tape, self.ex, x[0], x[1], x[2], ints[0], ints[1], fs[0], wl_flag)
             if ints[0] == OPS_CROSS_ENTROPY:
                 self._code_pending(hs[1], self.tape.cols(x[0]), SLO_NO_IGNORE, True, "cross_entropy")
@@ -3087,8 +3088,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         `linear15_adopt`; the CausalLM decode program's head). Inference
         only, device only: the planes are device planes."""
         _need("linear15", len(x), 2, 2, len(ints), 0, len(fs))
-        if self.tape.is_recording():
-            raise Error("ValueError: ops: linear15 runs in an inference session (Session(record=False))")
+        if self.tape.is_recording() and op_inference_only(OPS_LINEAR15):
+            raise Error(String("ValueError: ops: linear15") + INFERENCE_ONLY_WORDS)
         var xs = self._slot(hs[0])
         var ws = self._slot(hs[1])
         if self.int_words[xs] or self.int_words[ws]:
@@ -3385,7 +3386,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ValueError: ops: the operands of this operation must be floating-point tensors")
         var t = spf_session_op(self.tape, self.ex, code, x, ints, fs)
         var h = self._add(t, 0, False, 0)
-        if code >= OPS_SPF_GAMMA_SAMPLE and self.tape.is_recording():
+        if op_draws(code) and self.tape.is_recording():
             for j in range(len(x)):  # small-loop(a draw's parameters: one or two)
                 if self.tape.requires_grad(x[j]):
                     comptime if nested:
@@ -3425,7 +3426,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self.fnn.enter(self.ex, t._owner, t._generation)
             wrapped = self._function_graph_bound(plan, hs, x, h, -1, 0)
             var last = len(self.fnn.refusals) - 1
-            self.fnn.refusals[last].why = String("its answer is a random draw, which has no derivative in its parameters")
+            self.fnn.refusals[last].why = String(DRAW_WORDS)
         finally:
             swap(plan, self.fnn.plans[pi])
         return wrapped
@@ -3940,7 +3941,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 raise Error("ValueError: ops: nll_loss: target must be class ids made with Session.ids")
             var nll_weight: Optional[Tensor] = None
             if nll_w:
-                constant_operand(self.tape, x[2], "nll_loss", "weight")
+                constant_operand[SOR_NLL, 2](self.tape, x[2], "nll_loss", "weight")
                 nll_weight = Optional[Tensor](x[2])
             # the deferred code check: the one-hot launch flags a bad id, the next read-back refuses it
             var nll_out = sor_nll_loss(self.tape, self.ex, x[0], x[1], ints[0], ints[1], nll_weight,
@@ -3961,10 +3962,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var b_weight: Optional[Tensor] = None
             var b_pw: Optional[Tensor] = None
             if bw:
-                constant_operand(self.tape, x[2], "binary_cross_entropy_with_logits", "weight")
+                constant_operand[SOR_BCE_POS_WEIGHT, 2](self.tape, x[2], "binary_cross_entropy_with_logits", "weight")
                 b_weight = Optional[Tensor](x[2])
             if bpw:
-                constant_operand(self.tape, x[3 if bw else 2], "binary_cross_entropy_with_logits", "pos_weight")
+                constant_operand[SOR_BCE_POS_WEIGHT, 2](self.tape, x[3 if bw else 2], "binary_cross_entropy_with_logits", "pos_weight")
                 b_pw = Optional[Tensor](x[3 if bw else 2])
             return sor_bce_with_logits(self.tape, self.ex, x[0], x[1], ints[0], fs[0], b_weight, b_pw)
         if code == SOR_CTC:
@@ -3992,10 +3993,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var cw: Optional[Tensor] = None
             var pw: Optional[Tensor] = None
             if ce_cw:
-                constant_operand(self.tape, x[2], "cross_entropy", "weight")
+                constant_operand[SOR_CE_CLASSES, 2](self.tape, x[2], "cross_entropy", "weight")
                 cw = Optional[Tensor](x[2])
             if ce_pw:
-                constant_operand(self.tape, x[3 if ce_cw else 2], "cross_entropy", "the weight of the positions")
+                constant_operand[SOR_CE_CLASSES, 2](self.tape, x[3 if ce_cw else 2], "cross_entropy", "the weight of the positions")
                 pw = Optional[Tensor](x[3 if ce_cw else 2])
             var ce_ids = self.int_words[self._slot(hs[1])]
             var ce_out = slo_cross_entropy_classes(self.tape, self.ex, x[0], x[1], ce_ids, ints[0], ints[1] == 1,
@@ -4052,7 +4053,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     raise Error("ValueError: ops: cross_entropy: logits, a target distribution and a weight must be"
                                 + " floating-point tensors")
             if weighted:
-                constant_operand(self.tape, x[2], "cross_entropy", "weight")
+                constant_operand[OPS_SOFT_CROSS_ENTROPY_WEIGHTED, 2](self.tape, x[2], "cross_entropy", "weight")
                 return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], Optional[Tensor](x[2]))
             return sox_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], None)
         if code == OPS_SOFT_CROSS_ENTROPY_OPTIONS:
@@ -4070,10 +4071,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var so_pwt: Optional[Tensor] = None
             var so_cwt: Optional[Tensor] = None
             if so_pw:
-                constant_operand(self.tape, x[2], "cross_entropy", "the weight of the positions")
+                constant_operand[OPS_SOFT_CROSS_ENTROPY_OPTIONS, 2](self.tape, x[2], "cross_entropy", "the weight of the positions")
                 so_pwt = Optional[Tensor](x[2])
             if so_cw:
-                constant_operand(self.tape, x[3 if so_pw else 2], "cross_entropy", "weight")
+                constant_operand[OPS_SOFT_CROSS_ENTROPY_OPTIONS, 2](self.tape, x[3 if so_pw else 2], "cross_entropy", "weight")
                 so_cwt = Optional[Tensor](x[3 if so_pw else 2])
             return slo_soft_cross_entropy(self.tape, self.ex, x[0], x[1], ints[0], so_pwt, so_cwt, fs[0])
         if code == OPS_BAG_IDS:
@@ -4131,8 +4132,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         int32 state words, written in place by the pick."""
         generation_op_check(code, len(x), ints, fs)
         var name = String(generation_op_name(code))
-        if self.tape.is_recording():
-            raise Error("ValueError: ops: " + name + " runs in an inference session (Session(record=False))")
+        if self.tape.is_recording() and op_inference_only(code):
+            raise Error("ValueError: ops: " + name + INFERENCE_ONLY_WORDS)
         var rslot = self._slot(hs[1])
         var rp = self.tape.value_of(self.ex, x[1])
         if self._buffer_kind_of(Int(rp)) != OPS_BUFFER_STATE_WORDS:
@@ -4186,8 +4187,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         (autograd/generation_beam_ops.mojo). Operand 1 is the rows state; the gather's operand 2 the block's declared state
         and operand 3 its integer words."""
         var name = String(generation_op_name(code))
-        if self.tape.is_recording():
-            raise Error("ValueError: ops: " + name + " runs in an inference session (Session(record=False))")
+        if self.tape.is_recording() and op_inference_only(code):
+            raise Error("ValueError: ops: " + name + INFERENCE_ONLY_WORDS)
         if (len(x) != 2 if code == OPS_LM_BEAM or code == OPS_LM_RULED_PICK else (len(x) != 3 and len(x) != 4)):
             raise Error("ValueError: ops: " + name + ": the operands are not its own")
         var words = self.tape.value_of(self.ex, x[1])

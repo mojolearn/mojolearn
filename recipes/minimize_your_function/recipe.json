@@ -1,0 +1,8 @@
+{
+  "title": "Minimize a function you write",
+  "keywords": ["optimization", "minimize", "bounds", "global optimization", "differential evolution", "objective", "program", "scipy"],
+  "operations": ["optimize.minimize", "optimize.differential_evolution", "optimize.UserObjective", "ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "the bounded minimum (2, -1) within 0.001 and the global minimum (0, 0) within 0.01",
+  "languages": ["python"]
+}

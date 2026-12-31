@@ -179,7 +179,7 @@ def _no_library(place: CliPlace, json: Bool) -> Int:
     if place.packed and getenv("MOJOLEARN_CLI_PACKED_QUIET") == "1":
         return CLI_PACKED_STATUS
     return _refused(CLI_PACKED_STATUS if place.packed else 1, place.refusal,
-                    cli_refusal_json(String("LIBRARY_NOT_FOUND"), place.refusal), json)
+                    cli_refusal_json(String("LIBRARY_NOT_FOUND"), place.refusal, place.searched), json)
 
 
 def _version(json: Bool) raises -> Int:

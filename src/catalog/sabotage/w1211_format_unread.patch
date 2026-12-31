@@ -1,0 +1,10 @@
+diff --git a/catalog/kept.mojo b/catalog/kept.mojo
+--- a/catalog/kept.mojo
++++ b/catalog/kept.mojo
+@@ -66,5 +66,5 @@
+         raise Error("ValueError: mojolearn.catalog: " + path + ": " + String(problem))
+     if node < 0:
+         return
+-    if json_kind(doc, node) != JSON_NUMBER or json_number_int(doc, node) != CATALOG_FORMAT:
++    if json_kind(doc, node) != JSON_NUMBER or json_number_int(doc, node) < CATALOG_FORMAT:  # SABOTAGE (w1211-format-unread)
+         raise Error("RuntimeError: mojolearn.catalog: the catalog in " + directory + " is of format " + doc.text[node]

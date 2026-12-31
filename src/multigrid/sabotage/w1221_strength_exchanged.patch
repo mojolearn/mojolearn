@@ -1,0 +1,7 @@
+--- a/multigrid/setup.mojo
++++ b/multigrid/setup.mojo
+@@ -371,3 +371,3 @@
+     def strong(mut self, strength: Int) raises:
+-        if strength == STRENGTH_CLASSICAL:
++        if strength != STRENGTH_CLASSICAL:  # SABOTAGE w1221-strength-exchanged: each word runs the other's rule
+             self.rows[MG_CLASSICAL](2)

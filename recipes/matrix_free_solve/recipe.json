@@ -1,0 +1,8 @@
+{
+  "title": "Solve a linear system without its matrix",
+  "keywords": ["matrix-free", "linear operator", "conjugate gradient", "krylov", "program", "matvec", "scientific computing", "scipy"],
+  "operations": ["sparse.linalg.LinearOperator", "sparse.linalg.cg", "optimize.UserObjective", "ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "convergence, with a residual below 0.0001 of the right side",
+  "languages": ["python"]
+}

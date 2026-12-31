@@ -1,0 +1,12 @@
+diff --git a/autograd/program_validate.mojo b/autograd/program_validate.mojo
+--- a/autograd/program_validate.mojo
++++ b/autograd/program_validate.mojo
+@@ -187,7 +187,7 @@
+             if self.operands[k] != operand:
+                 continue
+             known = True
+-            if self.gives[k] < 0:
++            if self.gives[k] < -1:  # SABOTAGE w1213-argument-without-a-rule (lane w1213): an argument the rule does not serve is no refusal
+                 return GRAD_REFUSED
+             all_given = all_given and self.gives[k] > 0
+         return GRAD_FLOWS if known and all_given else GRAD_UNKNOWN

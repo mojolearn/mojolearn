@@ -6,21 +6,13 @@ of the class's member family, or the one `_beside` names in its place, if `_hold
 not asked is a gradient refused "has no derivative rule" in the split library alone, which no compile and no run of the single
 library shows.
 
-What is read, all of it text (nothing is compiled, staged or run by the library's build):
-  the units' rows     each unit root's `from <module> import rule_rows_<name>`
-  a rows' functions   WHAT ITS `find` ANSWERS, asked of every public function: the Mojo text of `find` and of what it calls is run as
-                      Python (`brought`: compares, returns, constants and the rows tables, which mean the same in both languages), so a
-                      name a guard excludes, and a name a table holds without a rule, count for nothing
-  a rows' classes     the methods its table of lines names (autograd/member_family.mojo A LINE; `lines`)
-  a function's unit   tools/ops/capi_split.py `_function_units`: the generated function table and the unit map
-  a class's unit      tools/ops/capi_split.py `_class_units`: the interface's list of estimators and the unit map
-  the door's choice   `_holds_rules` and `_beside`, whose Mojo text is also Python's (`the_door`)
+The rules are read by tools/ops/rule_readers.py (its note says what is read; tools/ops/gen_catalog.py reads them there too); here,
+the door's choice: `_holds_rules` and `_beside`, whose Mojo text is also Python's (`the_door`).
 
     python3 -m pytest -q tools/tests/test_rule_units.py
 
 The cases are independent and take the parsed tree from one cached read: pytest-xdist splits them (`-n auto`) when installed.
 """
-import functools
 import re
 import sys
 import textwrap
@@ -30,225 +22,18 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
 import capi_split as cs  # noqa: E402
+import rule_readers  # noqa: E402
+from rule_readers import (  # noqa: E402
+    BASE, ROWS_IMPORT, SPACES, all_rows, asked, block_from, brought, claims, class_table, class_units, composed, function_units,
+    is_of_classes, python_of, rows_of_units,
+)
 
 DOOR = SRC / "capi" / "split" / "front" / "autograd" / "rule_rows.mojo"
 SINGLE = SRC / "autograd" / "rule_rows.mojo"
 KIT = "autograd.member_family"
-ROWS_IMPORT = re.compile(r"^from (\S+) import (rule_rows_\w+)\s*$", re.M)
 #: rows that hold no rule: they say why there is none (optimize/rule_rows_integrate.mojo, ensemble/rule_rows_reasons.mojo;
 #: nlme/rule_rows_nlme.mojo was one until lane w1120c gave its table a line)
 WORDS_ALONE = {"rule_rows_integrate", "rule_rows_reasons"}
-
-
-# ------------------------------------------------------------------------------------------ the Mojo text, read
-def uncommented(line):
-    """`line` without its comment (a # inside a string stays)."""
-    quoted = False
-    for at, letter in enumerate(line):
-        if letter == '"' and (at == 0 or line[at - 1] != "\\"):
-            quoted = not quoted
-        elif letter == "#" and not quoted:
-            return line[:at]
-    return line
-
-
-@functools.lru_cache(maxsize=None)
-def text_of(module):
-    path = SRC / (module.replace(".", "/") + ".mojo")
-    return path.read_text() if path.is_file() else ""
-
-
-@functools.lru_cache(maxsize=None)
-def imports_of(module):
-    """{the name a module uses: (the module it comes from, its name there)}."""
-    found = {}
-    for source, many, one in re.findall(r"^from (\S+) import (?:\(([^)]*)\)|([^\n(]+))", text_of(module), re.M):
-        names = " ".join(uncommented(line) for line in (many or one).split("\n"))
-        for item in names.split(","):
-            words = item.split()
-            if words:
-                found[words[-1]] = (source, words[0])
-    return found
-
-
-def block_from(text, start, indent):
-    """The definition that begins at `start`, up to the next line that is not deeper than `indent` columns; without its docstring
-    and comments."""
-    lines = text[start:].split("\n")
-    kept = [lines[0]]
-    signed = lines[0].rstrip().endswith(":")
-    for line in lines[1:]:
-        if signed and line.strip() and len(line) - len(line.lstrip()) <= indent:
-            break
-        signed = signed or line.rstrip().endswith(":")
-        kept.append(line)
-    body = re.sub(r'"""(?:.|\n)*?"""', "", "\n".join(kept), count=1)
-    return "\n".join(uncommented(line) for line in body.split("\n"))
-
-
-# ------------------------------------------------------------------------------------------ the Mojo text, run as Python
-class Line(str):
-    """A table's line, with its number `at` (-1 and "" for none): what `rule_row` answers and writes."""
-    at = -1
-
-
-@functools.lru_cache(maxsize=None)
-def lines_of(table):
-    """{a name of the first column: its Line} of a table's text (src/autograd/rule_text.mojo `rule_row`: the first line wins)."""
-    held = {}
-    for at, text in enumerate(table.split("\n")):
-        for name in text.split("|")[0].split(","):
-            if name and name not in held:
-                held[name] = Line(text)
-                held[name].at = at
-    return held
-
-
-class Lists:
-    """`List[String]()` and `List[Int]()`."""
-    def __class_getitem__(cls, _):
-        return list
-
-
-#: what a `find` calls that is not in a family's files: the text of a table (src/autograd/rule_text.mojo) and Mojo's own names
-BASE = {
-    "Int": int, "String": str, "Bool": bool, "StaticString": str, "Error": RuntimeError, "List": Lists,
-    "rule_cut": lambda text, separator: text.split(chr(separator)),
-    "rule_slice": lambda text, start, end: text[start:end],
-    "table_line": lambda table, name: lines_of(table).get(name, Line("")),
-}
-
-
-def python_of(text):
-    """The Mojo text of a small function or of a constant, as Python's."""
-    text = re.sub(r"\)\s*raises\b", ")", text)
-    text = re.sub(r"^(\s*)(?:var|ref) ", r"\1", text, flags=re.M)
-    text = re.sub(r"\b(?:mut|var|imm) (\w+:)", r"\1", text)
-    text = re.sub(r"([\w)\]])\^(?=\s|$|\)|,)", r"\1", text)
-    text = text.replace("[byte=", "[").replace(".copy()", "").replace(".as_bytes()", ".encode()")
-    text = text.replace(".byte_length()", ".__len__()")
-    inside = r"(?:[^()]|\((?:[^()]|\([^()]*\))*\))*?"
-    return re.sub(r"\brule_row\((" + inside + r"), (\w+)\)", r"(\2 := table_line(\1)).at", text)
-
-
-def words_in(text):
-    return set(re.findall(r"\b[A-Za-z_]\w*\b", re.sub(r'"""(?:.|\n)*?"""|"[^"\n]*"', "", text)))
-
-
-SPACES = {}
-
-
-def brought(module, name):
-    """Defines `name` of the Mojo module `module`, a function or a constant, in the module's own space (`SPACES`), with everything
-    its text names, through imports; nothing for a name the module does not define. A text that is no Python stays undefined: a
-    `find` that needs it fails by its name."""
-    space = SPACES.setdefault(module, dict(BASE))
-    if name in space:
-        return
-    text = text_of(module)
-    found = re.search(r"^def " + re.escape(name) + r"\(", text, re.M)
-    if found:
-        space[name] = None  # (a function that calls itself finds its name; its own definition replaces this)
-        define(module, block_from(text, found.start(), 0), name)
-        return
-    found = re.search(r"^comptime " + re.escape(name) + r'(?:: \w+)? = ("""(?:.|\n)*?"""|[^\n]*)', text, re.M)
-    if found:
-        value = found.group(1) if found.group(1).startswith('"""') else python_of(uncommented(found.group(1)))
-        for word in words_in(value):
-            brought(module, word)
-        try:
-            space[name] = eval(value.strip(), space)
-        except (SyntaxError, NameError, TypeError, AttributeError):
-            pass
-        return
-    source = imports_of(module).get(name)
-    if source and source[0] != module and text_of(source[0]):
-        brought(*source)
-        if source[1] in SPACES[source[0]]:
-            space[name] = SPACES[source[0]][source[1]]
-
-
-def define(module, text, name):
-    """Runs the function text `text` in `module`'s space under `name`, after what it names."""
-    space = SPACES.setdefault(module, dict(BASE))
-    for word in words_in(text) - {name}:
-        brought(module, word)
-    code = "from __future__ import annotations\n" + python_of(textwrap.dedent(text))
-    try:
-        exec(compile(code, module + "." + name, "exec"), space)
-    except SyntaxError:
-        space.pop(name, None)
-
-
-@functools.lru_cache(maxsize=None)
-def asked(module, name):
-    """The static method `name` (`find`, `holds`) of the family in the rows module `module`, as a Python function."""
-    text = text_of(module)
-    found = re.search(r"^    def " + name + r"\(", text, re.M)
-    if not found:
-        return None
-    define(module, block_from(text, found.start(), 4), name)
-    return SPACES[module].pop(name)
-
-
-# ------------------------------------------------------------------------------------------ what a rows module answers for
-@functools.lru_cache(maxsize=None)
-def function_units():
-    """{a public function's path: the unit whose rows route its entry table}."""
-    return cs._function_units(cs.load_map())
-
-
-@functools.lru_cache(maxsize=None)
-def class_units():
-    """{an estimator's name: the unit whose rows route its member family}."""
-    return cs._class_units(cs.load_map())
-
-
-def is_of_classes(module):
-    return "(MemberFamily):" in text_of(module)
-
-
-@functools.lru_cache(maxsize=None)
-def class_table(module):
-    """(the first number, the lines) of a rows module of classes."""
-    assert asked(module, "lines") and asked(module, "first"), module
-    return asked(module, "first")(), asked(module, "lines")()
-
-
-@functools.lru_cache(maxsize=None)
-def composed(module):
-    """{a class: its Line} of what a rows module of classes says of answers made of members (autograd/member_compose.mojo THE LINE)."""
-    answers = asked(module, "composed") if is_of_classes(module) else None
-    return lines_of(answers()) if answers else {}
-
-
-@functools.lru_cache(maxsize=None)
-def claims(module):
-    """{a public function, or a class's method: its rule's number} of what the rows module `module` has a rule for."""
-    if is_of_classes(module):
-        first, table = class_table(module)
-        return {name: first + line.at for name, line in lines_of(table).items()}
-    find = asked(module, "find")
-    if find is None:
-        return {}
-    return {path: rule for path in function_units() for rule in (find(path),) if rule >= 0}
-
-
-# ------------------------------------------------------------------------------------------ the units and the door
-@functools.lru_cache(maxsize=None)
-def rows_of_units():
-    """{unit: {rows function: its module}} for every unit root that imports a family's rows."""
-    found = {}
-    for unit in cs.load_map()["units"]:
-        text = (SRC / unit["root"]).read_text()
-        rows = {name: module for module, name in ROWS_IMPORT.findall(text)}
-        if rows:
-            found[unit["unit"]] = rows
-    return found
-
-
-def all_rows():
-    return {name: module for rows in rows_of_units().values() for name, module in rows.items()}
 
 
 def the_door(text):
@@ -343,7 +128,7 @@ def test_one_unit_compiles_a_familys_rows():
 
 
 def test_every_rows_function_answers_for_something():
-    # (a `find` this file can not read would pass the first case by claiming nothing)
+    # (a `find` the reader can not read would pass the first case by claiming nothing)
     for name, module in all_rows().items():
         assert bool(claims(module) or composed(module)) != (name in WORDS_ALONE), (name, module)
 
@@ -401,5 +186,76 @@ def test_a_find_is_run_and_not_read():
             var row = String("")
             return 7 if rule_row(NAMES, String(name[byte=0:]), row) >= 0 and row.endswith("|1") else -1
         """))
-    exec(compile("from __future__ import annotations\n" + code, "case", "exec"), space)
+    exec(compile(code, "case", "exec"), space)
     assert [space["find"](name) for name in ("a.served", "a.excluded", "b.other", "a.absent")] == [7, -1, -1, -1]
+
+
+def test_a_text_that_is_run_can_only_compute():
+    # (nothing of the tree's text that is run here can read a file, write one, import or start anything)
+    for text in ("open('x')", "__import__('os')", "eval('1')", "exec('1')", "getattr(1, 'real')", "print(1)"):
+        try:
+            eval(text, dict(BASE))
+        except NameError:
+            continue
+        raise AssertionError("%s ran" % text)
+    assert eval("len(String('ab')) + max(1, Int('2'))", dict(BASE)) == 4
+
+# ------------------------------------------------------------------------------------------ what a rule serves (the catalog)
+def served(path, *names):
+    return rule_readers.served_arguments(rule_readers.refusal_words(path), names)
+
+
+def test_the_arguments_a_refusal_lists():
+    # each from the rule's own row: norm has no shape; gamma's `a-` is served in the density alone; poisson has mu; polygamma's
+    # order n has the derivative "-"; zeta's q has a default beside its name (q:1), and its x none
+    assert served("stats.norm.logpdf", "x", "loc", "scale") == ("x", "loc", "scale")
+    assert served("stats.gamma.pdf", "x", "a", "loc", "scale") == ("x", "loc", "scale", "a")
+    assert served("stats.gamma.cdf", "x", "a", "loc", "scale") == ("x", "loc", "scale")
+    assert served("stats.poisson.pmf", "k", "mu", "loc") == ("mu",)
+    assert served("special.polygamma", "n", "x") == ("x",)
+    assert served("special.zeta", "x", "q") == ("q",)
+    assert served("signal.sosfiltfilt", "sos", "x") == ("sos", "x")
+
+
+def test_a_sentence_is_no_list_of_arguments():
+    listed = rule_readers.served_arguments
+    assert listed(". Its rule serves b, a and x of a filter that starts at rest (no zi)", ("b", "a", "x")) == ("b", "a", "x")
+    assert listed(". Its rule serves a matrix of two dimensions or more", ("a",)) == ()
+    assert listed(". Its rule serves c and the places of evaluation, not the knots", ("c", "x")) == ()
+    assert listed(". Its rule serves c, and the places of evaluation without nu", ("c", "x")) == ()
+    assert listed(". Its rule serves c and x, not the knots", ("t", "c", "x")) == ("c", "x")
+    assert listed(". Its rule serves x and no window", ("x", "window")) == ("x",)
+    assert listed(". Its rule serves a, b and q, three real matrices or three complex ones", ("a", "b", "q")) == ("a", "b", "q")
+    assert listed(". Its rule serves a and b, arrays that hold an element", ("a", "b")) == ("a", "b")
+    assert listed(". Its rule serves one start x0, and gradients with respect to args, given as one tensor", ("x0", "args")) == (
+        "args",)
+    assert listed(". Its rule serves loss='linear', and gradients with respect to args, given as one tensor, lower and upper; x "
+                  "carries them", ("x0", "args", "lower", "upper")) == ("args", "lower", "upper")
+    # what a rule answers is no argument it serves: linalg.lstsq's x, residues and s; dae's y; prob_pred
+    assert listed(". Its rule serves x, residues and s, with respect to a and b (b of one dimension or more)", ("a", "b")) == ("a", "b")
+    assert listed(". Its rule serves the answer y, in y0, yp0 and args; a batch needs t_eval", ("y0", "yp0", "args", "y")) == (
+        "y0", "yp0", "args")
+    assert listed(". Its rule serves W in X and H, with update_H=False", ("X", "W", "H")) == ("X", "H")
+    assert listed(". Its rule serves the statistic in X and in the weights", ("X", "weights")) == ()
+    # the noun before a name, and what follows a "with respect to" that is no name: the names before it are served
+    assert listed(". Its rule serves the data d and the points x, not y", ("d", "x", "y")) == ("d", "x")
+    assert listed(". Its rule gives gradients with respect to args, bounds and the constraints' rows", ("args", "bounds")) == (
+        "args", "bounds")
+    assert listed("", ("x",)) == listed(". It is a rounding", ("x",)) == ()
+
+
+def test_the_rules_the_catalog_reads():
+    ruled = rule_readers.ruled()
+    assert {"stats.norm.logpdf", "special.erf", "signal.sosfiltfilt", "PCA.transform"} <= set(ruled)
+    assert {"predict", "transform"} <= set(rule_readers.composed_classes()["Pipeline"])
+
+
+def test_the_refusals_words_are_read():
+    assert "serves sos and x" in rule_readers.refusal_words("signal.sosfiltfilt")
+    unread = {}
+    for path in rule_readers.ruled():
+        try:
+            rule_readers.refusal_words(path)
+        except Exception as why:  # noqa: BLE001 (each unread text is named)
+            unread[path] = "%s: %s" % (type(why).__name__, why)
+    assert not unread, "a refusal's words this reader can not run: %s" % dict(sorted(unread.items())[:8])

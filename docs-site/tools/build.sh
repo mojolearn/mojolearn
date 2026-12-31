@@ -28,5 +28,8 @@ mkdir -p _build
 rm -rf _site/.doctrees _site/_sources
 rm -f _site/.buildinfo
 find _site -name 'environment.pickle' -delete
-cp site_root/404.html site_root/robots.txt _site/
+cp site_root/404.html site_root/robots.txt site_root/llms.txt _site/
+# the pages for coding agents, served as the Markdown they are (llms.txt links them)
+mkdir -p _site/agents
+cp ../docs/agents/*.md _site/agents/
 echo "== docs build: $VERSION -> _site ($(find _site -type f | wc -l | tr -d ' ') files, $(wc -l < _build/warnings.log | tr -d ' ') Sphinx warnings in docs-site/_build/warnings.log)"

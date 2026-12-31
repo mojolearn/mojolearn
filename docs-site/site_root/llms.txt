@@ -1,0 +1,26 @@
+# Mojolearn
+
+> One core library for machine learning, neural networks and scientific computing, used from Python, C, C++, Rust, Go, Julia, R, MATLAB, Lean and Mojo. In `identical` mode, Mojolearn returns the same bits on Apple, NVIDIA and AMD GPUs.
+
+The installed package describes itself. The command `mojolearn` ships with every language's package and needs no Python: `mojolearn installed` (what is here), `mojolearn example "words"` (a whole program), `mojolearn search "words"` (operations), `mojolearn describe PATH --language NAME` (one operation's exact signature), `mojolearn verify --quick` (this machine against the recorded references). Describe an operation before calling it. A function of your own goes in as a captured program, never as a callback.
+
+## For coding agents
+
+- [Getting started](https://docs.mojolearn.org/agents/getting_started.md): the order of work, a first program, the conventions
+- [Discovery](https://docs.mojolearn.org/agents/discovery.md): search, describe, example, and what each answers
+- [Composition](https://docs.mojolearn.org/agents/composition.md): pipelines, layers, sessions, captured programs, gradients
+- [Validation](https://docs.mojolearn.org/agents/validation.md): what a program would meet, known before it runs
+- [Errors](https://docs.mojolearn.org/agents/errors.md): the stable identifiers and what to do for each
+- [Verification](https://docs.mojolearn.org/agents/verification.md): show that two devices give the same bits
+
+## Install
+
+- [Install](https://docs.mojolearn.org/install.html): `pip install mojolearn`, the GPU packages, the native archives
+- [Language packages](https://docs.mojolearn.org/user_guide/language_packages.html): every language's package and its first program
+
+## Optional
+
+- [Agent skill](https://github.com/mojolearn/mojolearn/tree/main/skills/mojolearn): the same workflow as a skill, with a page for each language
+- [Recipes](https://github.com/mojolearn/mojolearn/tree/main/recipes): small complete programs that assert their own results
+- [User guide](https://docs.mojolearn.org/user_guide/index.html): the subjects one by one
+- [API reference](https://docs.mojolearn.org/api/index.html): every public class and function

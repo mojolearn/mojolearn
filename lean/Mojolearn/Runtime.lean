@@ -755,6 +755,23 @@ fields (lane adopt-jl-lean, core-forms B8b; a Lean model is freed by its finaliz
 @[extern "ml_lean_closed_words"]
 opaque closedWords (cls : @& String) : IO Value
 
+/-- What the last refusal on this thread is, for a program: its fields, `error` the core's stable identifier
+("INVALID_ARGUMENT", "NOT_FITTED", ...), `operation`, `argument`, `reason`, `supported` and `see` ("" where it states
+none) beside its `kind`, `message` and `text`; `none` when nothing was refused. Read it in the `catch` of the refused
+call, before another call. -/
+@[extern "ml_lean_last_refusal"]
+opaque lastRefusal : IO Value
+
+/-- The identifier of the last refusal on this thread ("NOT_FITTED"), "" when nothing was refused. -/
+def errorCode : IO String := do
+  let mut code := ""
+  if let .fields fs ← lastRefusal then
+    for (name, value) in fs do
+      if name == "error" then
+        if let .text said := value then
+          code := said
+  return code
+
 @[extern "ml_lean_clone"]
 opaque clone (e : @& Estimator) : IO Estimator
 
