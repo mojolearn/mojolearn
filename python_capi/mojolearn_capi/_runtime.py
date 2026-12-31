@@ -694,13 +694,26 @@ class _Refusal:
     mojolearn_core_last_error_result, `_text_of_error`): `kind` its class word ("Error" when it names none), `message`
     the words after "<kind>: " up to its first field line, `body` the core's message whole (the class word kept), `text`
     the whole text, `fields` its "@<name>" lines ({name: value}: UnsupportedModel's source), `problems` its
-    "@problem" lines as (name, op or None, why). Nothing here parses a core text."""
-    __slots__ = ("kind", "message", "body", "text", "fields", "problems")
+    "@problem" lines as (name, op or None, why), `details` what it is for a program (`_DETAILS`, the core's answer; None
+    for words of this adapter's own). Nothing here parses a core text."""
+    __slots__ = ("kind", "message", "body", "text", "fields", "problems", "details")
 
-    def __init__(self, kind, message, body, text, fields=None, problems=()):
+    def __init__(self, kind, message, body, text, fields=None, problems=(), details=None):
         self.kind, self.message, self.body, self.text = kind, message, body, text
         self.fields = dict(fields or {})
         self.problems = tuple(problems)
+        self.details = details
+
+
+#: lane w1212: the fields of a refusal that say what it is (src/core/error_identifiers.mojo), in the order `details` has
+_DETAILS = ("error", "operation", "argument", "reason", "supported", "see")
+
+
+def _own_details(kinds, message):
+    """`details` of a refusal the core did not word: the identifier of the first class name of `kinds` that has one (the
+    core's own table, generated: _K.ERROR_KINDS) and the words."""
+    found = next((_K.ERROR_KINDS[k] for k in kinds if k in _K.ERROR_KINDS), "INTERNAL")
+    return dict(dict.fromkeys(_DETAILS), error=found, reason=message)
 
 
 def _python_words(text):
@@ -717,7 +730,9 @@ def _exception(refusal):
     unchanged, so that `f"{type(e).__name__}: {e}"` is the core's text. The full text is also `e.mojolearn_text`. The
     refusal's FIELDS (core/refusal_fields.mojo: UnsupportedModel's `source`) are set on the exception by their names
     and its problems as `e.problems`. Lane adopt-py (core-forms B8): the parts are the core's
-    (mojolearn_core_last_error_result); the field-line and class-word parse of the core's text is deleted."""
+    (mojolearn_core_last_error_result); the field-line and class-word parse of the core's text is deleted. Lane w1212:
+    `e.code` is the refusal's stable identifier ("INVALID_ARGUMENT", "NOT_FITTED", ...) and `e.details` the dict {error,
+    operation, argument, reason, supported, see}, None for what the refusal does not state."""
     if type(refusal) is str:
         refusal = _python_words(refusal)
     word = refusal.kind
@@ -738,6 +753,8 @@ def _exception(refusal):
         e = cls(message) if cls is not None else MojolearnError(refusal.body, word or "Error")
     except TypeError:  # a class whose constructor takes other arguments (UnicodeDecodeError, ...)
         e = MojolearnError(refusal.body, word)
+    e.details = refusal.details if refusal.details is not None else _own_details((word,), message)
+    e.code = e.details["error"]
     for name, value in refusal.fields.items():  # driver-loop: over the refusal's fields (a few)
         setattr(e, name, value)
     if refusal.problems:
@@ -749,6 +766,16 @@ def _exception(refusal):
 def core_text(e):
     """The core's full text of an exception this package raised (its class word and message)."""
     return getattr(e, "mojolearn_text", None) or "%s: %s" % (type(e).__name__, e)
+
+
+def error_details(e):
+    """What an exception is, for a program: its `details` ({error, operation, argument, reason, supported, see}) when
+    Mojolearn's core refused the call, else the same dict with the identifier of its class and its words (the command
+    line's `--json`)."""
+    found = getattr(e, "details", None)
+    if type(found) is dict and "error" in found:
+        return dict(found)
+    return _own_details([c.__name__ for c in type(e).__mro__], str(e))
 
 
 def _text_of_error(what, rc):
@@ -779,9 +806,10 @@ def _text_of_error(what, rc):
     body = parts.pop("message", "") or ""
     text = parts.pop("text", body)
     problems = parts.pop("problems", None) or ()
+    details = {name: parts.pop(name, None) or None for name in _DETAILS} if "error" in parts else None
     head = kind + ": "
     message = body[len(head):] if body.startswith(head) else body
-    return _Refusal(kind, message, body, text, parts, (tuple(p) for p in problems))
+    return _Refusal(kind, message, body, text, parts, (tuple(p) for p in problems), details)
 
 
 def _raise(what, rc):
@@ -9403,7 +9431,7 @@ class _Function:
                                           (byref(kind), byref(dtype), byref(rank))))
             except Exception as e:  # (the function is refused at its call, in the core's words)
                 # (lane adopt-py: the refusal's parts as raised, never its text parsed again)
-                self.refused = _Refusal(type(e).__name__, str(e), core_text(e), core_text(e))
+                self.refused = _Refusal(type(e).__name__, str(e), core_text(e), core_text(e), details=error_details(e))
                 return self
             kinds.append(kind.value)
         self.id, self.out_names, self.out_kinds = fid.value, tuple(names), tuple(kinds)

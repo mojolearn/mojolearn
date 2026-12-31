@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: Apache-2.0
+# native-check: cpu
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""WHAT A REFUSAL IS, FROM ITS WORDS (core/error_identifiers.mojo through core/refusal_result.mojo; lane w1212, 2026-12-31):
+one refusal of every identifier as its site words it, and the fields read from it. The verify's tests raise eight of the
+identifiers through the C interface (core/schema/verify_lanes.d/error_identifiers_w1212.json); the four a caller cannot make
+an identical library raise on purpose are held here alone: INTERNAL, IO_ERROR, WRONG_STATE, VERIFICATION_FAILED.
+
+Light: strings in memory; no fit, no device; nothing to split.
+"""
+from std.testing import TestSuite
+from checks.native_tests.testsuite_cases import require
+from core.error_identifiers import error_identity, error_rows
+from core.refusal_fields import refusal_field
+from core.refusal_result import refusal_result_fields
+from core.result_array import ResultArray
+
+
+def _value(fields: List[ResultArray], name: String) raises -> String:
+    """The text of the one field `name` of a refusal's RESULT."""
+    var found = String("")
+    var seen = 0
+    for i in range(len(fields)):  # small-loop(a refusal's fields)
+        if fields[i].name == name:
+            var bytes = List[UInt8]()
+            for b in range(len(fields[i].data) - 1):  # small-loop(one field's bytes, less its NUL)
+                bytes.append(fields[i].data[b])
+            found = String(StringSlice(unsafe_from_utf8=Span(bytes)))
+            seen += 1
+    require(seen == 1, "one field '" + name + "', found " + String(seen))
+    return found^
+
+
+def _is(text: String, error: String) raises:
+    var got = _value(refusal_result_fields(text), String("error"))
+    require(got == error, "'" + text + "' is " + error + ", got " + got)
+
+
+def test_every_identifier_has_a_refusal() raises:
+    var said: List[String] = [
+        "INVALID_ARGUMENT|ValueError: x must be finite",
+        "UNSUPPORTED_OPERATION|NotImplementedError: `poly_order` is not supported.",
+        "NO_DEVICE_FORM|NotImplementedError: mojolearn core: fft.fft has no kernel on this library's column (cpu identical); it runs on a GPU column: load libmojolearn_core_<target>_identical (or _fast) beside this library",
+        "UNSUPPORTED_GRADIENT|ValueError: Session.cross_entropy: no derivative with respect to weight is implemented, and the tensor given requires a gradient.",
+        "NOT_CONVERGED|LinAlgError: mojolearn.linalg.eigh_tridiagonal: the eigenvalue computation did not converge",
+        "OUT_OF_MEMORY|RuntimeError: CUDA call failed: CUDA_ERROR_OUT_OF_MEMORY",
+        "NOT_FITTED|RuntimeError: this estimator is not fitted yet",
+        "NO_VERIFICATION_EVIDENCE|AttributeError: digest_ exists in identical mode only: fast mode promises no identical bits, so there is nothing to compare",
+        "INTERNAL|ValueError: mojolearn: internal error (please report it): a tree query's r values end early",
+        "IO_ERROR|FileNotFoundError: no file /tmp/a.onnx",
+        "WRONG_STATE|RuntimeError: this Ridge has been closed",
+        "VERIFICATION_FAILED|CrossVendorMismatch: worker 1 disagrees at step 3",
+    ]
+    var rows = error_rows()
+    require(len(said) == len(rows), "one refusal for each of the " + String(len(rows)) + " identifiers")
+    for i in range(len(said)):  # small-loop(the identifiers)
+        var parts = said[i].split("|")
+        require(rows[i].startswith(String(parts[0]) + "|" + String(i + 1) + "|"), "row " + String(i) + ": " + rows[i])
+        _is(String(parts[1]), String(parts[0]))
+    _is(String("RuntimeError: mojolearn core: a dense matrix is shorter than its shape"), String("INTERNAL"))
+    _is(String("a text of no class word"), String("INTERNAL"))
+
+
+def test_an_argument_and_what_it_takes() raises:
+    var names: List[String] = ["alpha", "tol", "X"]
+    var e = error_identity(String("ValueError: The 'tol' parameter of Lasso must be a float in the range [0.0, inf). Got -1 instead."),
+                           String("ValueError"), String("Lasso.fit"), names)
+    require(e.operation == "Lasso.fit" and e.argument == "tol" and e.supported == "a float in the range [0.0, inf)"
+            and e.see == "mojolearn describe Lasso.fit", "tol: '" + e.argument + "' takes '" + e.supported + "', see " + e.see)
+    # a name inside another word, or said of nothing, is no argument
+    var none = error_identity(String("ValueError: Xs and alphabet differ"), String("ValueError"), String("Lasso.fit"), names)
+    require(none.argument == "" and none.supported == "", "no argument, got '" + none.argument + "'")
+    var extra = error_identity(String("TypeError: Lasso.fit() got an unexpected keyword argument 'tolerance'"),
+                               String("TypeError"), String(""), names)
+    require(extra.operation == "Lasso.fit" and extra.argument == "tolerance", "an unexpected keyword: '" + extra.operation
+            + "', '" + extra.argument + "'")
+
+
+def test_a_gradient_refusal_names_what_has_a_rule() raises:
+    var head = String("ValueError: backward: the function 'stats.gamma.cdf' has no derivative rule for these arguments, and the loss depends on a tensor it was given that requires a gradient. Give it a detached tensor (Session.detach) to use its result as a constant, or define the rule with Session.custom_op")
+    var listed = error_identity(
+        head + ". Its rule serves real values, and gradients with respect to x, loc, scale only: the others have no closed form in the library's functions",
+        String("ValueError"), String("Session.backward"), List[String]())
+    require(listed.operation == "stats.gamma.cdf" and listed.supported == "x, loc, scale", "the listed arguments: '"
+            + listed.operation + "', '" + listed.supported + "'")
+    var told = error_identity(head + ". Its rule serves c and x, not the knots", String("ValueError"),
+                              String("Session.backward"), List[String]())
+    require(told.supported == "c and x, not the knots", "the rule's own words: '" + told.supported + "'")
+    var none = error_identity(head, String("ValueError"), String("Session.backward"), List[String]())
+    require(none.supported == "" and none.error == "UNSUPPORTED_GRADIENT", "no rule at all: '" + none.supported + "'")
+
+
+def test_a_field_line_of_the_refusal_stands_as_given() raises:
+    var fields = refusal_result_fields(String("ValueError: no") + refusal_field("error", "WRONG_STATE"))
+    require(_value(fields, String("error")) == "WRONG_STATE", "the site's own identifier")
+    require(_value(fields, String("message")) == "ValueError: no" and _value(fields, String("reason")) == "no",
+            "its words, with and without the class word")
+
+
+def main() raises:
+    TestSuite.discover_tests[__functions_in_module()]().run()

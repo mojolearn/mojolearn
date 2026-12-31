@@ -1043,6 +1043,24 @@ def test_the_dispatch_reads_the_function_by_module_and_name():
     assert "'verify-model'" in text and "'verification.model'" in text and "'verification.tamper_test'" in text
 
 
+def test_the_command_line_prints_a_refusal_as_its_object_under_json(capsys):
+    # lane w1212: with --json a refused command prints {error, operation, argument, reason, supported, see} and exits 2;
+    # without it the exception is raised as before
+    paths = sorted(_schema_function_paths())
+    functions = [function(p.rsplit(".", 1)[-1], path=p, module=p.rsplit(".", 1)[0] if "." in p else "")
+                 for p in paths if p.startswith("verification.") or p.startswith("conformance_")]
+    text = pt.main_py(manifest(estimator(), functions=functions))
+    text = text.replace("from . import _generated_functions as _F\n", "_F = None\n")
+    text = text.replace("from ._runtime import error_details\n",
+                        "error_details = lambda e: {'error': 'INVALID_ARGUMENT', 'reason': str(e)}\n")
+    words = {"__name__": "main_under_test"}
+    exec(compile(text, "__main__.py", "exec"), words)
+    assert words["main"](["cross-vendor", "worker", "--json"]) == 2
+    assert json.loads(capsys.readouterr().out)["error"] == "INVALID_ARGUMENT"
+    with pytest.raises(ValueError):
+        words["main"](["cross-vendor", "worker"])
+
+
 def test_a_keyword_named_x_on_a_method_without_an_x_input_is_offered():
     # lane w620c (a parity defect: FeatureHasher.fit(X=None, y=None) and DictVectorizer.fit(X), whose X is a keyword
     # value the core's hook reads, inputs [], were refused "its keyword X is also an input's name", so Python alone had

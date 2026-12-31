@@ -1,0 +1,9 @@
+diff --git a/core/error_identifiers.mojo b/core/error_identifiers.mojo
+--- a/core/error_identifiers.mojo
++++ b/core/error_identifiers.mojo
+@@ -323,4 +323,5 @@
+             if see != "-" and (see.find("{operation}") < 0 or e.operation.byte_length() > 0):
+                 e.see = see.replace("{operation}", e.operation)
+             break
++    e.error = String("INTERNAL")  # SABOTAGE w1212-identifier-dropped: every refusal is an internal error
+     return e^

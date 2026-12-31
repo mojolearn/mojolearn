@@ -1910,7 +1910,9 @@ def constant_plan(c):
 #: language's `render` refuses it here, in words naming the fact (agent task w281), never a default of a template's own
 MANIFEST_FACTS = {"vendor_codes": dict, "op_codes": dict, "ops_keep_state": list, "int32_names": list,
                   # (the words c_words_header renders for the MATLAB and Lean C files: device, mode, warning class)
-                  "device_codes": dict, "mode_codes": dict, "notice_categories": dict}
+                  "device_codes": dict, "mode_codes": dict, "notice_categories": dict,
+                  # (what a refusal is: its identifiers and the class words that say one; the Python constants)
+                  "error_identifiers": dict}
 VERIFY_FACTS = {"verify_test": str, "verify_all": int}
 
 
