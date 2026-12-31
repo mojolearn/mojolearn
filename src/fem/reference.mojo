@@ -303,6 +303,19 @@ def fem_element(kind: Int, degree: Int) -> FemElement:
     return el^
 
 
+def fem_share(el: FemElement, v: Int, a: Int) -> D64:
+    """The value of vertex v's geometry function at node a of the cell: the share of the vertex in the node's coordinates."""
+    if fem_is_simplex(el.kind):
+        if v > 0:
+            return el.places[3 * a + v - 1]
+        return dsub(dsub(dsub(D64_ONE, el.places[3 * a]), el.places[3 * a + 1]), el.places[3 * a + 2])
+    var value = D64_ONE
+    for axis in range(el.d):  # small-loop(the axes)
+        var x = el.places[3 * a + axis]
+        value = dmul(value, x if ((v >> axis) & 1) == 1 else dsub(D64_ONE, x))
+    return value
+
+
 @always_inline
 def fe_basis(tab: StepInt32s, at: Int, x0: D64, x1: D64, x2: D64) -> SIMD[DType.uint64, 4]:
     """(value, three gradient words) at the reference point (x0, x1, x2) of the basis function whose twelve numbers stand at
