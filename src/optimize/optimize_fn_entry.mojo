@@ -2457,11 +2457,11 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
         p.lent = lent if kind != OBJ_USER else lent & 1
         p.there = lent != 0
         var laid = List[Float32]()
+        p.a = A_addr
         if bound.any() and not asked.on:
             laid = bound.whole(plan)
-            A_addr = Int(laid.unsafe_ptr())
+            p.a = Int(laid.unsafe_ptr())
             swap(p.bound, bound)
-        p.a = A_addr
         p.a_words = max(len(plan), len(laid)) if kind == OBJ_USER else (a_words if want == 2 else 0)
         p.a_stride = a_given
         p.b = b_addr
