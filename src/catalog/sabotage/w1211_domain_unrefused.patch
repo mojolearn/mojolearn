@@ -1,0 +1,10 @@
+diff --git a/catalog/search.mojo b/catalog/search.mojo
+--- a/catalog/search.mojo
++++ b/catalog/search.mojo
+@@ -165,5 +165,5 @@
+         rows.insert(at, r)
+         scores.insert(at, score)
+-    if not known_domain:
++    if not known_domain and limit < 1:  # SABOTAGE (w1211-domain-unrefused)
+         raise Error("ValueError: mojolearn.catalog.search: no domain is named '" + asked.domain + "': the domains are "
+                     + _domains(index))

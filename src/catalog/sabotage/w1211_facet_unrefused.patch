@@ -1,0 +1,12 @@
+diff --git a/catalog/search.mojo b/catalog/search.mojo
+--- a/catalog/search.mojo
++++ b/catalog/search.mojo
+@@ -62,7 +62,7 @@
+                 raise Error("ValueError: mojolearn.catalog: the bit " + String(bit) + " of the facet " + name + " is past "
+                             + String(_BITS - 1))
+             return 1 << bit
+-    raise Error("ValueError: mojolearn.catalog.search: no facet is named '" + name + "': the facets are " + _names(facets, name_at))
++    return 0  # SABOTAGE (w1211-facet-unrefused)
+
+
+ def facets_asked(facets: TsvTable, text: String) raises -> Int:

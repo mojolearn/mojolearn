@@ -10652,7 +10652,8 @@ def catalog_package(name):
 
 def _verify_file_ok(f):
     """One file of a lane's "files" (core VerifyLane.file_names / file_texts / file_binary / file_tamper): its name in
-    the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole) and ONE form: "text";
+    the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole; or, lane w1211, two, a file
+    of the first one listed before it: core/verify_run.mojo `_lane_files` makes one directory a file) and ONE form: "text";
     or, binary, "hex" (its bytes), "source" (a repository file, embedded by gen_verify_table.py, at most 256 KiB),
     "safetensors" {"tensors": [[name, [extents]], ...], "rule": VERIFY_SAFETENSORS_RULES word} (a tensor with a third
     item, its values row by row, holds those; the rule makes the others) or "onnx" {"inputs":
@@ -10666,7 +10667,7 @@ def _verify_file_ok(f):
     tools/ops/prepare_verify_models.py writes the pin and the file). No "tamper_at": the lane's marked call takes it."""
     if not isinstance(f, dict) or not isinstance(f.get("name"), str):
         return False
-    if not re.match(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?$", f["name"]) or ".." in f["name"]:
+    if not re.match(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+){0,2}$", f["name"]) or ".." in f["name"]:
         return False
     if "catalog" in f:
         pkg = catalog_package(f["catalog"]) if isinstance(f["catalog"], str) else None

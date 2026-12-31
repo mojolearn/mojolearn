@@ -506,9 +506,13 @@ def test_no_verify_test_digests_an_answer_that_says_the_schema_word():
     for p in sorted((SRC / "core/schema/verify_lanes.d").glob("*.json")):
         for lane in json.loads(p.read_text())["lanes"]:
             path = str(lane.get("function") or "")
+            verify = lane.get("verify") or {}
+            if path == "catalog.installed":   # lane w1211: it answers the runtime report beside the catalog's own words
+                assert lane.get("expect_refusal") or "text" in (verify.get("skip_fields") or []), (p.name, lane["lane"], path)
+                asked += 1
+                continue
             if path != "runtime_report" and not path.startswith(("verification.", "conformance_")):
                 continue
-            verify = lane.get("verify") or {}
             from_a_document = path in READ_DOCUMENTS or (path == "verification.show_paths" and any(
                 v.get("key") == "from_doc" for v in verify.get("values") or []))
             assert from_a_document or "value" in (verify.get("skip_fields") or []), (p.name, lane["lane"], path)

@@ -1140,7 +1140,11 @@
   {"family": "tools", "units": ["recipe", "evidence", "formats", "index", "sparsemake"], "dirs": ["formats", "recipe"],
    "leaves": [
    ],
-   "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"}
+   "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"},
+  {"family": "catalog", "units": ["catalog"], "dirs": ["catalog"],
+   "leaves": [
+   ],
+   "note": "mojolearn.catalog (lane w1211, 2026-12-31): the search and the description of the operations from the package's data files. A family of its own, with no leaf, so that no family can come to import it and it can import none: the catalog must cost no algorithm a rebuild"}
  ],
  "family_in_core": []
 }
