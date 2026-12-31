@@ -1030,8 +1030,11 @@ check src/checks/native_tests/autograd_chain_fusion.mojo (built with or without 
 OPEN, each with a brief in `~/mojolearn-evidence/w1176/next/<name>.md` (its files and the one test that decides it):
 `chain_backward` (a chain a gradient flows through: the activation after a trained layer), `chain_into_reduction`,
 `chain_more_steps`, `chain_per_family` (only if Apple's shader compiler refuses the one kernel), `chain_fma_fast`,
-`fuse_linear`, `constant_fold`, `training_memory_plan`, `fast_folds`, `fast_precision`,
+`fuse_linear`, `constant_fold`, `training_memory_plan`,
 `sequential_chain`, `audit_tests_after_default`.
+WRITTEN by lane w1195, `fast` alone, each a define, default off, A/B owed: the fold's chains in four sums
+(MOJOLEARN_NEURAL_FAST_FOLD_WIDE), the staged leaf in the shipped fast set (MOJOLEARN_NEURAL_FAST_FOLD_STAGED), half
+precision placed in a captured program (MOJOLEARN_GRAPH_FAST_PRECISION).
 WRITTEN by lane w1194 (2026-12-30) and read by the Fable lane w1201, not compiled, not run; each gives the same words in
 an `identical` build (proofs in `~/mojolearn-evidence/w1194/backward_reuse.md` and `higher_order.md`; the read:
 `~/mojolearn-evidence/w1201/read_w1194.tsv`). One experiment, default off, A/B owed: `-D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE`

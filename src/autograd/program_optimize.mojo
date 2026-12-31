@@ -819,6 +819,22 @@ def _fold_scales(mut plan: ProgramOptimization, mut removable: List[Bool], train
     return
 
 
+def _half_products(mut plan: ProgramOptimization, trainable: List[Bool]):
+    """`fast` alone, behind its define (autograd/program_optimize_fast.mojo `fast_half_products`: products that may read
+    their operands in half precision are marked). The dispatch only: no `identical` build compiles a statement of this
+    body. `_held_values` with every value a gradient may flow through, whatever the merges' define says."""
+    comptime if FAST_BUILD:
+        from autograd.program_optimize_fast import GRAPH_FAST_PRECISION, fast_half_products
+        comptime if GRAPH_FAST_PRECISION:
+            var p = plan.program.copy()
+            var held = _held_values(p, trainable, False)
+            var before = p.n_nodes()
+            var marked = fast_half_products(p, held)
+            plan.program = p^
+            plan.record("fast_half_products", before, marked)
+    return
+
+
 def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
     """A CHAIN OF ELEMENTWISE STEPS BECOMES ONE NODE (lane w1176; the file's note, (1); autograd/op_declared.mojo THE
     CHAIN'S WORDS).
@@ -1017,6 +1033,7 @@ def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
     for a training step, one Bool a parameter (`_held_values`)."""
     comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_TRAIN_MERGE"](), "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE is a `fast` relaxation: an `identical` build does not take it"
     comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_SCALE_FOLD"](), "MOJOLEARN_GRAPH_FAST_SCALE_FOLD is a `fast` relaxation: an `identical` build does not take it"
+    comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_PRECISION"](), "MOJOLEARN_GRAPH_FAST_PRECISION is a `fast` relaxation: an `identical` build does not take it"
     var removable = List[Bool](length=plan.program.n_nodes(), fill=False)
     _views(plan, removable, True, trainable)
     _views(plan, removable, False, trainable)
@@ -1024,6 +1041,10 @@ def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
     _prune(plan, removable)
     _hoist_word_maps(plan, trainable)
     _duplicates(plan, trainable)
+    # (lane w1195, applied by lane w1200: AFTER every pass that makes, merges or rewrites a matmul or a linear node, a
+    # fusion of a product with its bias and activation above all, when one is written; BEFORE the chains and any other
+    # pass that hides a map's code inside another node)
+    _half_products(plan, trainable)
     comptime if GRAPH_CHAIN_FUSION:
         _fuse_chains(plan, trainable)
 
