@@ -1,8 +1,10 @@
 diff --git a/odr/admit.mojo b/odr/admit.mojo
 --- a/odr/admit.mojo
 +++ b/odr/admit.mojo
-@@ -406,3 +406,3 @@
+@@ -402,5 +402,5 @@
      if a[unsafe_offset=A_LAST_WORK] == 0:
--        g.more = more
-+        g.more = 0  # SABOTAGE (w1239-restart-adds-none)
-         return
+         raise Error("OdrError: cannot restart: run() has not been called before")
+-    var more = q[unsafe_offset=I_ITER] if q[unsafe_offset=I_ITER] >= 0 else ODR_MORE
++    var more = 0  # SABOTAGE (w1239-restart-adds-none)
+     if more > _MOST_ITERATIONS:
+         raise Error("ValueError: " + where + ": iter must be at most 16777216, got " + String(more))

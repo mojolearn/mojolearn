@@ -61,8 +61,22 @@ vertices the same way, so the nodes of the degree 2 element are the refined mesh
 
 The rules are Gauss-Legendre: n points a direction on the interval, the square and the cube; on a triangle and a tetrahedron
 the same points in the collapsed coordinates (x, y, z) = (u, v (1 - u), w (1 - u)(1 - v)), exact to total degree 2 n - 2 and
-2 n - 3. A form's rule is exact to twice the element's degree on a simplex and one more on the others unless
-`quadrature_degree` says otherwise.
+2 n - 3. Unless `quadrature_degree` says otherwise a form's rule is exact to twice the element's degree k on a simplex (total
+degree) and one more on the others (in each variable), and to one more again where a coefficient by vertices raises the form above
+that: mass and robin with one on a simplex (2 k + 1), advection with one for the coefficient and one for the velocity. The integrand's
+degrees are 2 k for mass and robin, 2 k - 2 for stiffness and elasticity, 2 k - 1 for advection, k for source and neumann, plus one a
+coefficient by vertices, so on simplices, parallelograms and parallelepipeds every form is integrated exactly. On another
+quadrilateral or hexahedron det J is itself a polynomial (of degree 1 a variable in the plane, 2 in space) and J^-1 a quotient of
+polynomials: there stiffness, advection and elasticity are approximated by the rule, and a mass matrix in space too; a higher `quadrature_degree` brings
+them closer.
+
+`create_mesh` refuses in words a cell of no volume, a quadrilateral or hexahedron whose map turns over at a corner (its vertices are not
+in the order of the tensor product), a point no cell uses, a vertex that does not exist and a number that is none; a form refuses a
+tagged facet between two cells. An index is checked before any step reads by it.
+
+`fem.refine` halves every edge. Whatever happens inside a cell, each of its faces is cut in the same way from both sides, so a refined
+mesh has no hanging node. A halved tetrahedron leaves an octahedron, cut in four along the shortest of its three diagonals (the first of
+equal ones): cut along a fixed one, half the tetrahedra of `create_box` would be cut along the longest, 1.7 times as long, into flatter cells.
 
 ## Assembly
 
@@ -92,8 +106,10 @@ cell, zeros kept), so K + dt M is the sum of two `data` arrays.
 
 `fem.assemble_operator` answers the product G^T B G as a `LinearOperator`: G takes the unknowns to each cell's own (one 1 a
 row), B holds the cells' matrices side by side. No entry is sorted or added; the operator's products run on the device inside
-every Krylov solver. Its answers agree with the assembled matrix' to rounding, not bit for bit: the sums are made in another
-order.
+every Krylov solver. The assembled matrix is the reference; the operator's answers agree with its to rounding, not bit for bit, because
+they are different sums: the matrix adds the cells' numbers in float64, rounds each entry to float32 once and then multiplies by x; the
+operator rounds each cell's numbers, multiplies by x and then adds the cells. Each of the two is by itself the same bits on the CPU and
+on every GPU.
 
 ## Boundary conditions
 
@@ -107,7 +123,10 @@ so a symmetric matrix stays symmetric. The pattern is A's own: the answer is the
 ## Gradients
 
 Inside a recording Session, `data` of `assemble_matrix` and `b` of `assemble_vector` carry gradients in `coefficient`, `lmbda`,
-`velocity`, `points` and `args`; `data` and `b` of `dirichlet_bc` in A's stored values, `b` and `values`. The gradient of a
+`velocity`, `points` and `args`; `data` and `b` of `dirichlet_bc` in A's stored values, `b` and `values`; the points of `refine`,
+`function_space` and `create_mesh` in `points` (a node on an edge, a face or a cell is the mean of its vertices, whose shares its
+gradient is split by); the points of `create_interval`, `create_rectangle` and `create_box` in the corners; `values` of `tabulate` in
+`points`. So a shape is differentiated through its refinement. The gradient of a
 solution is then the chain the session makes: these rules and the solver's own (one solve with the transpose). No derivative
 of a solve is written in `src/fem`.
 
@@ -136,10 +155,18 @@ clamped plate under its weight), `recipes/fem_eigenmodes` (K x = w M x by `spars
 
 ## What the grid solvers of `mojolearn.pde` are, beside this
 
-`pde.heat`, `advection`, `wave`, `shallow_water` and the spectral solvers stay as they are. They are stencils and transforms
-on a regular grid, fused into time-stepping kernels that keep no matrix; as cases of a general assembly they would store a
-sparse matrix and take a sparse product a step, which costs them memory and time and changes their bits. A finite element
-discretization of the same equations is available beside them for meshes that are not grids.
+They stay as they are, because as a case of a general assembly each would pay for what it does not need today:
+
+- `pde.heat`: a stencil fused into its time step keeps no matrix; assembled, it would store five or seven numbers and as many columns a
+  grid point and read them every step.
+- `pde.advection`: upwind and Lax-Wendroff are stencils that lean on the side the flow comes from; the `'advection'` form is the
+  centred scheme, another method, and would store a matrix besides.
+- `pde.wave`: its two-level step reads two grids and a stencil; assembled, it would add the same stored matrix and a sparse product a step.
+- `pde.shallow_water`: a finite volume scheme of a nonlinear system, whose fluxes are computed from the state at every face and step.
+- `pde.spectral_poisson`, `spectral_heat`, `spectral_burgers`: diagonal in a Fourier transform; a sparse system in their place costs a
+  solve and gives up their accuracy.
+
+A finite element discretization of the same equations is available beside them for meshes that are not grids.
 
 ## Limits, stated plainly
 

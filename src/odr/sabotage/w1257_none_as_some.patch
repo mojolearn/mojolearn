@@ -1,0 +1,10 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -806,5 +806,5 @@
+         self.undetermined = Int(words[p * p + 1])
+         if self.undetermined > 0:
+-            self.info += ODR_NO_RANK if self.undetermined == self.free_parameters() else ODR_NOT_FULL_RANK
++            self.info += ODR_NO_RANK if self.undetermined < 0 else ODR_NOT_FULL_RANK  # SABOTAGE (w1257-none-as-some)
+         # the observations the degrees of freedom count, by the same Jacobians
+         var q = self.g.data.q

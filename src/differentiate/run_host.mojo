@@ -7,9 +7,11 @@ from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from differentiate.call import JOB_CHECK, JOB_PULL, DqCall
-from differentiate.exact_body import dq_ended, dq_pulled, dq_row, dq_summed
+from differentiate.exact_body import dq_ended, dq_pulled, dq_row, dq_row_ask, dq_row_take, dq_summed
+from differentiate.ladder_asked import LA_LEN, dl_ask, dl_publish, dl_take
 from differentiate.ladder_body import dq_third, dq_unit
 from differentiate.words import DQ_D, DQ_OUT, DQ_POINTS, DQ_RUN, DQ_SLOTS, DQ_UNITS, DQ_WORDS, PB, PF, PI, PW
+from optimize.points_asked_run import PointsHost, points_span
 
 
 @always_inline
@@ -90,6 +92,106 @@ def _rows(call: DqCall, spec: Int):
     _ = len(call.numbers)
 
 
+def _ladders_asked[HESSIAN: Bool](call: DqCall, spec: Int, mut replay: PointsHost) raises:
+    """`_ladders` of a program that calls functions of the library: an evaluation a unit a round, asked, replayed and taken
+    (differentiate/ladder_asked.mojo). The units' words are kept from round to round."""
+    var units = call.p[DQ_UNITS]
+    var words = call.p[DQ_WORDS] + LA_LEN
+    var most = points_span(units, 1, units)
+    var held = List[UInt64](length=most * words, fill=UInt64(0))
+    var ws = Int(held.unsafe_ptr())
+    var prm = Int(call.numbers.unsafe_ptr())
+    var x = call.x.at
+    var args = call.args.at
+    var step = call.step.at
+    var side = call.side.at
+    var df = call.df
+    var error = call.error
+    var status = call.status
+    var nit = call.nit
+    var nfev = call.nfev
+    var success = call.success
+    var given_x = call.given_x
+    var first = 0
+    while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
+        var part = min(most, units - first)
+        var tasks = max(host_predict_task_count_work(part, part * (4 * words + 60)), 1)
+        var chunk = ceildiv(part, tasks)
+        var goes = List[Int32](length=tasks, fill=Int32(0))
+        var goes_at = Int(goes.unsafe_ptr())
+        var start = True
+        while True:  # driver-loop: over the evaluations of a unit
+            def ask(t: Int) {imm prm, imm spec, imm x, imm args, imm step, imm side, imm ws, imm words, imm first, imm part, imm chunk, imm start}:
+                for u in range(t * chunk, min(part, (t + 1) * chunk)):  # native data loop (one host task's units)
+                    dl_ask[HESSIAN](first + u, _w(prm), _i(spec), _w(x), _w(args), _w(step), _w(side), _w(ws).unsafe_offset(u * words), start)
+
+            host_parallelize(ask, tasks)
+            start = False
+            replay.answer[DType.uint64](ws, part, words)
+
+            def take(t: Int) {imm prm, imm spec, imm step, imm ws, imm words, imm goes_at, imm first, imm part, imm chunk}:
+                var some = False
+                for u in range(t * chunk, min(part, (t + 1) * chunk)):  # native data loop (one host task's units)
+                    some = dl_take[HESSIAN](first + u, _w(prm), _i(spec), _w(step), _w(ws).unsafe_offset(u * words)) or some
+                _i(goes_at)[unsafe_offset=t] = Int32(1) if some else Int32(0)
+
+            host_parallelize(take, tasks)
+            var alive = False
+            for t in range(tasks):  # small-loop(the tasks)
+                alive = alive or goes[t] != Int32(0)
+            if not alive:
+                break
+
+        def publish(t: Int) {imm spec, imm ws, imm words, imm df, imm error, imm status, imm nit, imm nfev, imm success, imm given_x, imm first,
+                             imm part, imm chunk}:
+            for u in range(t * chunk, min(part, (t + 1) * chunk)):  # native data loop (one host task's units)
+                dl_publish[HESSIAN](first + u, _i(spec), _w(ws).unsafe_offset(u * words), _w(df), _w(error), _i(status), _i(nit), _i(nfev),
+                                    PB(unsafe_from_address=success), _w(given_x))
+
+        host_parallelize(publish, tasks)
+        first += part
+    _ = len(held)  # read and written through its address above
+    _ = len(call.numbers)
+
+
+def _rows_asked(call: DqCall, spec: Int, mut replay: PointsHost) raises:
+    """`_rows` of a program that calls functions of the library: the one row a point is the replay's gradient."""
+    var units = call.p[DQ_POINTS]
+    var slots = call.p[DQ_SLOTS]
+    var most = points_span(units, 1, units)
+    var held = List[UInt64](length=most * slots, fill=UInt64(0))
+    var ws = Int(held.unsafe_ptr())
+    var prm = Int(call.numbers.unsafe_ptr())
+    var x = call.x.at
+    var args = call.args.at
+    var df = call.df
+    var exact = call.exact
+    var apart = call.apart
+    var agrees = call.agrees
+    var first = 0
+    while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
+        var part = min(most, units - first)
+        var tasks = max(host_predict_task_count_work(part, part * slots), 1)
+        var chunk = ceildiv(part, tasks)
+
+        def ask(t: Int) {imm prm, imm spec, imm x, imm args, imm ws, imm slots, imm first, imm part, imm chunk}:
+            for u in range(t * chunk, min(part, (t + 1) * chunk)):  # native data loop (one host task's points)
+                dq_row_ask(first + u, _w(prm), _i(spec), _w(x), _w(args), _w(ws).unsafe_offset(u * slots))
+
+        host_parallelize(ask, tasks)
+        replay.answer[DType.uint64](ws, part, slots, True)
+
+        def take(t: Int) {imm prm, imm spec, imm df, imm exact, imm apart, imm agrees, imm ws, imm slots, imm first, imm part, imm chunk}:
+            for u in range(t * chunk, min(part, (t + 1) * chunk)):  # native data loop (one host task's points)
+                dq_row_take(first + u, _w(prm), _i(spec), _w(df), _w(exact), _w(apart), PB(unsafe_from_address=agrees),
+                            _w(ws).unsafe_offset(u * slots))
+
+        host_parallelize(take, tasks)
+        first += part
+    _ = len(held)  # read and written through its address above
+    _ = len(call.numbers)
+
+
 def _terms(call: DqCall, spec: Int, terms: Int):
     """The terms of a gradient: a Hessian's one a unit, the others' one an input of the program."""
     var hessian = call.hessian()
@@ -166,6 +268,14 @@ def dq_run_host(call: DqCall) raises:
         _totals(call, spec, at, False, call.x_bar)
         _totals(call, spec, at, True, call.args_bar)
         _ = len(terms)
+    elif len(call.asked) > 0:
+        var replay = PointsHost(call.asked[0].copy(), call.where)
+        if call.hessian():
+            _ladders_asked[True](call, spec, replay)
+        else:
+            _ladders_asked[False](call, spec, replay)
+        if call.job == JOB_CHECK:
+            _rows_asked(call, spec, replay)
     else:
         if call.hessian():
             _ladders[True](call, spec)

@@ -1,0 +1,7 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -413,3 +413,3 @@
+         elif STEP >= AR_FUNCTION and STEP < AR_FUNCTION + ELEMENTARY_COUNT:
+-            u.store(q.a1 + t, elementary[STEP - AR_FUNCTION](u.load(q.a0 + t)))
++            u.store(q.a1 + t, u.load(q.a0 + t))  # SABOTAGE w1238-function-left-out
+         elif STEP == AR_NARROW:

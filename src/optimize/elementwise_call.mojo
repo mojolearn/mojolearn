@@ -5,6 +5,7 @@
 call's word W, the caller's arrays and how they broadcast, the settings, and where the answers go. Made by
 optimize/elementwise_entry.mojo; read by elementwise_host.mojo and elementwise_device.mojo."""
 from optimize.elementwise_words import EG_AXES
+from optimize.points_asked_plan import PointsPlace
 
 
 @fieldwise_init
@@ -47,6 +48,9 @@ struct ElementCall[W: DType](Movable):
     var nfev: Int
     var success: Int
     var pulled: Int             # the gradient: args x elements
+    # a program that calls functions of the library (one place; none for any other), and the public function's name for a refusal
+    var asked: List[PointsPlace]
+    var where: String
 
     def __init__(out self, var plan: List[Scalar[Self.W]], slots: Int, work: Int, args: Int, stride: Int, shape: List[Int]):
         self.plan = plan^
@@ -79,6 +83,8 @@ struct ElementCall[W: DType](Movable):
         self.nfev = 0
         self.success = 0
         self.pulled = 0
+        self.asked = List[PointsPlace]()
+        self.where = String("")
 
     def source(mut self, var own: ElementSource, strides: List[Int]):
         """One more array, and its strides along the answer's axes (0 where it repeats)."""

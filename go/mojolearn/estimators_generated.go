@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 764235404339305635
+const schemaHash int64 = 689975522184683072
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -134,6 +134,8 @@ func errorWord(kind string) string {
 		return "UNSUPPORTED_OPERATION"
 	case "OSError":
 		return "IO_ERROR"
+	case "OdrError":
+		return "WRONG_STATE"
 	case "OverflowError":
 		return "INVALID_ARGUMENT"
 	case "PermissionError":
@@ -149,6 +151,8 @@ func errorWord(kind string) string {
 	case "TimeoutError":
 		return "IO_ERROR"
 	case "TypeError":
+		return "INVALID_ARGUMENT"
+	case "UNURANError":
 		return "INVALID_ARGUMENT"
 	case "UnicodeDecodeError":
 		return "INVALID_ARGUMENT"

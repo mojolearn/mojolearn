@@ -97,3 +97,26 @@ def test_the_python_runtime_s_split_and_join():
     made = names["_as_masked"](numpy.array([5.0, 6.0]), numpy.array([0, 1], numpy.uint8))
     assert made.mask.tolist() == [False, True] and made.tolist() == [5.0, None]
     assert names["_as_masked"](numpy.array([5.0]), numpy.array([0], numpy.uint8)).mask is numpy.ma.nomask
+
+
+def test_one_number_is_both_limits_and_none_is_neither():
+    # (audit w1241a: "alone": "each" on two values, mstats' limits)
+    text = (ROOT / "python_capi/mojolearn_capi/_runtime.py").read_text(encoding="utf-8")
+    node = next(n for n in ast.parse(text).body if isinstance(n, ast.FunctionDef) and n.name == "_end_of")
+    names = {}
+    exec(compile(ast.Module([node], []), "_runtime.py", "exec"), names)  # noqa: S102
+    given = object()
+    assert [names["_end_of"](0.1, k, given) for k in (0, 1)] == [0.1, 0.1]
+    assert [names["_end_of"](None, k, given) for k in (0, 1)] == [None, None]
+    assert [names["_end_of"]((), k, given) for k in (0, 1)] == [given, given]
+    assert [names["_end_of"]((None, 3), k, given) for k in (0, 1)] == [None, 3]
+
+
+def test_a_value_that_may_be_an_array_has_a_mask_too():
+    # (audit w1241a: mstats.kstest's data2, a distribution's name or a second sample)
+    f = function_of("python")
+    f["arrays"] = [dict(a, mask_of="b") if a.get("mask_of") else a for a in f["arrays"]]
+    f["params"] = [{"name": "b", "required": True, "value": "str|array"}]
+    f["signature"].insert(1, {"name": "b", "array": False, "keyword_only": False})
+    _args, arrays, values = python_template.function_signature(f)
+    assert dict(arrays)["a_mask"] == "_mask_given(b, a_mask, 'a_mask')" and values == [("b", "_unmasked(b)", "_REQUIRED")]

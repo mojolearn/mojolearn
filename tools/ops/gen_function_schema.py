@@ -2338,9 +2338,13 @@ def check_array(gen, f, a, w, req):
             gen.problem(w, "part_of names another array or a param of the function, on an optional array")
     if "mask_of" in a:
         held = {x.get("name"): x for x in f["arrays"] if isinstance(x, dict) and x is not a}
+        # (audit w1241a: or a param with an array form: mstats.kstest's data2, a distribution's name or a second sample)
+        held.update({p.get("name"): {} for p in f["params"] if isinstance(p, dict) and any(
+            isinstance(form, dict) and form.get("accept") == "array" for form in p.get("forms") or [])})
         of = held.get(a["mask_of"])
         if of is None or not a.get("optional") or bool(of.get("list")) != bool(a.get("list")) or "mask_of" in of:
-            gen.problem(w, "mask_of names another array of the function (a list, for a list), on an optional array")
+            gen.problem(w, "mask_of names another array of the function (a list, for a list), or a param with an array form, on an "
+                           "optional array")
     if "note" in a and not isinstance(a["note"], str):
         gen.problem(w, "note is text")
     if "order" in a:

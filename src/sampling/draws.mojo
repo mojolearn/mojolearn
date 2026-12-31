@@ -219,7 +219,7 @@ def rejection_draws(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, m
             if open == 0:
                 break
         if open > 0:
-            raise Error("RuntimeError: " + f.where + ": " + String(open) + " draws were refused " + String(ROUNDS)
+            raise Error("UNURANError: " + f.where + ": " + String(open) + " draws were refused " + String(ROUNDS)
                         + " times each: the ratio of uniforms' box, or the hat, is far larger than the density's region")
         if moved[0] != D64_ZERO or moved[1] != D64_ONE:
             run.run[S_LINE](count, 2 * count, StepInts(a0=answers, a1=answers, a2=0))

@@ -34,6 +34,7 @@ from odr.admit import (
     I_POWERS_COUNT, I_READY, I_SET, I_WHICH, admit_data, admit_fix, admit_job, admit_model, admit_problem, admit_programs, admit_restart,
     odr_doubles, odr_shape, odr_there,
 )
+from odr.asked import OdrAskedDevice, OdrAskedHost
 from odr.column import OdrColumn
 from odr.device import OdrDevice
 from odr.host_run import OdrHost
@@ -58,8 +59,7 @@ comptime ODR_FN_RUN = 9
 comptime ODR_FN_RESTART = 10
 comptime ODR_FN_JOB = 11
 comptime ODR_FN_OPERATION_COUNT = 12  # one past the highest code
-comptime ODR_FN_OPERATIONS = ("1 odr -;2 odr_vjp -;3 make_data -;4 make_real_data -;5 make_model -;6 ready_model -;7 model_values -;"
-                              + "8 data_weights -;9 run_odr -;10 restart_odr -;11 set_job -")
+comptime ODR_FN_OPERATIONS = "1 odr -;2 odr_vjp -;3 make_data -;4 make_real_data -;5 make_model -;6 ready_model -;7 model_values -;8 data_weights -;9 run_odr -;10 restart_odr -;11 set_job -"
 comptime ODR_FN_ADDRESSES = 16
 comptime ODR_FN_INTS = 181
 comptime ODR_FN_FLOATS = 4
@@ -124,6 +124,8 @@ def _fit_on[C: OdrColumn](mut run: OdrRun, full: Bool, mut places: _Places, mut 
     swap(singles, run.g.singles)
     var c = C(plans^, singles^, run.total)
     run.open(c, where)
+    if full and run.g.fcn_error == 0.0:  # (no ndigit was given, and the answer says it)
+        run.measure(c)
     run.minimize(c, where)
     if run.g.variance != 2:
         variances = run.variances(c)
@@ -189,14 +191,17 @@ def _fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed: Bool, r
     var variances = List[Float64](length=p * p + 1, fill=0.0)
     var beta: List[Float64]
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        beta = _fit_on[OdrHost](run, full, places, variances, where)
+        if run.g.asks:
+            beta = _fit_on[OdrAskedHost](run, full, places, variances, where)
+        else:
+            beta = _fit_on[OdrHost](run, full, places, variances, where)
     else:
-        beta = _fit_on[OdrDevice](run, full, places, variances, where)
-    # the residual variance: the sum of squares over the degrees of freedom
-    var free = 0
-    for k in range(p):  # small-loop(the parameters)
-        free += 0 if run.g.held[k] else 1
-    var freedom = run.observed - free
+        if run.g.asks:
+            beta = _fit_on[OdrAskedDevice](run, full, places, variances, where)
+        else:
+            beta = _fit_on[OdrDevice](run, full, places, variances, where)
+    # the residual variance: the sum of squares over the degrees of freedom, the observations less the parameters they determine
+    var freedom = run.observed - (run.free_parameters() - run.undetermined)
     var spread = run.sum / Float64(freedom) if freedom > 0 else run.sum
     var deviations = List[Float64](capacity=p)
     for k in range(p):  # small-loop(the parameters)
@@ -278,6 +283,9 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if a[unsafe_offset=A_GRAD_BETA] == 0:
         raise Error("TypeError: " + where + ": grad_beta is required")
     var g = admit_problem(a, q, f, where, False, True)
+    if g.asks:
+        raise Error("ValueError: " + where + ": a program of the model calls functions of the library, and the gradient of a fit is formed from "
+                    + "the model's second derivatives, which a replayed program does not give")
     var p = g.p
     var given_shape = odr_shape(q, A_GRAD_BETA)
     if len(given_shape) != 1 or given_shape[0] != p:
@@ -428,7 +436,7 @@ def _values(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     g.args = model.args.copy()
     g.given = True
     g.scale_delta = 1  # (no step is taken: no scale is worked out)
-    admit_programs(g, model^, 0, where)
+    admit_programs(g, model^, 0, where, which != 0)
     var answer = List[Int]()  # (q, p, n) or (q, m, n), an axis of one response or of a one-dimensional x left out
     if g.data.q > 1:
         answer.append(g.data.q)
@@ -441,9 +449,15 @@ def _values(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     places.add("values", answer, g.data.x_there)
     var run = OdrRun(g^, False)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _values_on[OdrHost](run, which, places.at[0], places.made.there, where)
+        if run.g.asks:
+            _values_on[OdrAskedHost](run, which, places.at[0], places.made.there, where)
+        else:
+            _values_on[OdrHost](run, which, places.at[0], places.made.there, where)
     else:
-        _values_on[OdrDevice](run, which, places.at[0], places.made.there, where)
+        if run.g.asks:
+            _values_on[OdrAskedDevice](run, which, places.at[0], places.made.there, where)
+        else:
+            _values_on[OdrDevice](run, which, places.at[0], places.made.there, where)
     var fields = places.hand()
     f5_mint(fields^, result)
 

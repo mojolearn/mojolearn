@@ -1,33 +1,43 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE ROUNDS OF A SOLVE WHOSE PROGRAM CALLS THE LIBRARY (lane w1245, 2026-12-31; docs/plans/SCIENTIFIC_COMPOSITION.md
-part (g)): the host side of usermodel/asked.mojo for optimize.minimize.
+"""THE ROUNDS OF A SOLVE WHOSE PROGRAM CALLS THE LIBRARY (lanes w1245 and w1252, 2026-12-31;
+docs/plans/SCIENTIFIC_COMPOSITION.md part (g)): the host side of usermodel/asked.mojo for optimize.minimize.
 
   asked_objective_of   which evaluator a UserObjective takes, decided ONCE when the solve is planned: a program the
                        objective's construction lowered keeps the point evaluator (one length word read: the test
                        optimize/fn_shared.mojo `opt_objective_plan` makes of the same words); one that packed no plan
                        has its record read, and takes the rounds when a node of it is a function of the library
-  AskedObjective.begin the first tape of a problem (no row), which the entry handles as it does a plan
+  AskedObjective.begin the words of a tape with no row, which the entry handles as it does a plan, and the caller's args
   asked_minimize       the rounds: the family table's operation 4 run with the tapes as A and the ask states as b; each
-                       pending problem's program replayed at its point (usermodel/replay.mojo); its answer one more
-                       row; again, until no problem is pending. The last run's outputs are the solve's, written where
-                       the single call writes them.
+                       pending problem's program replayed at its point (usermodel/replay.mojo); again, until no problem
+                       is pending. The last run's outputs are the solve's, where the single call writes them.
 
-WHAT A ROUND COSTS. One run of the operation (its upload of the tapes, its launch, its download of x, jac and the info
-rows: the operation as it is) and one replay a pending problem. A run begins at the method's LAST SAVED ITERATION
-(usermodel/asked.mojo), whose arrays stand in the problem's state, kept from round to round (device words on a GPU
-library). So a round reads again the answers of one iteration at most: L-BFGS's line search trials before the pending
-one (at most maxls - 1), Nelder-Mead's points of one iteration (at most n, a shrink; n for the first simplex), and a
-tape holds the rows of one iteration. N evaluations cost N rounds and O(N) rows read, not O(N^2). The problems of a
-batch that have ended are run again with the others from their last iteration; they write the words they wrote.
+WHERE EVERYTHING LIES (lane w1252). What a round reads and writes stays where the operation runs from the first round
+to the last: the starts, the tapes, the states, x, jac, the bounds' block, the program's args and the seed of its
+gradient. On a GPU library those are device words of this call's own (or the caller's, where it lent x0 and takes x and
+jac there), each lent to the operation by its bit (words.mojo OW_LENT); on the CPU library host lists, by the same
+statements. A pending point is read by the replay IN ITS TAPE'S ROW, where the cell that asked wrote it, and the answer
+is written into the same row (usermodel/asked.mojo THE TAPE KEEPS ITSELF). So:
 
-HOST WORDS: the pending point comes home in jac, the ask's kind and row in the info row, and the tape goes up as A
-(usermodel/replay.mojo HOST WORDS says why). No arithmetic of the solve or of the program runs on the host.
+WHAT CROSSES THE HOST. A round: the operation's own request up (its plan's ints and its settings) and its info rows
+down, MI_LEN words a problem: the flag a solver's caller reads, with the pending ask's kind and row. Once a solve: the
+host arrays the caller gave (x0, args, bounds) and the tapes' first words up, and x and jac down where the caller's are
+host arrays. No point, no answer, no row, no state.
 
-CARE: once per public call but for the rounds. State: none (the session and its program are the call's own, closed on
-every path). UNSAFE MEMORY OPERATIONS: the addresses of the tapes' and the states' lists handed to the table, as every
-request's arrays are; the lists are named again after each call."""
-from core.fn_f5_shared import f5_lent
+WHAT A ROUND COSTS. One run of the operation and one replay a pending problem (one call of the library). A run begins
+at the method's LAST SAVED ITERATION (usermodel/asked.mojo), so it reads again the answers of one iteration at most:
+L-BFGS's line search trials before the pending one (at most maxls - 1), Nelder-Mead's points of one iteration (at most
+n + 1, a shrink; n for the first simplex). N evaluations cost N rounds and O(N) rows read. The problems of a batch that
+have ended are run again with the others from their last iteration; they write the words they wrote.
+
+THE COUNT. What the program's own function nodes move between the host and the device at a replay (a function that
+reads its arrays on the host) is asked of the replay's session once a solve and noted on the process's hand-off
+counter (core/device_lent.mojo `lent_home_counted`), so a session that runs the solve as a node reports it.
+
+CARE: once per public call but for the rounds; a round allocates nothing here. State: none (the session and its program
+are the call's own, closed on every path). UNSAFE MEMORY OPERATIONS: the addresses of the buffers and lists handed to
+the table and to the replay, as every request's arrays are; each is named again after the last round."""
+from core.device_lent import lent_home_counted
 from core.member_schema_types import SCHEMA_VALUE_TEXT
 from core.member_state_entry import member_state_find
 from core.cluster_member_words import member_words_f32_slots
@@ -37,18 +47,17 @@ from bayes.bayes_schema import BAYES_USER_HEAD
 from optimize.usermodel_objective import MIN_STATUS_ASKED, MIN_STATUS_DIVERGED, OBJ_ASKED
 from max.gpu.host import DeviceBuffer
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.device import _opt_ctx, _up_f32
+from optimize.device import _download, _opt_ctx, _up, _up_bound, _up_f32, opt_input_count
 from optimize.lent_parts import LentParts, opt_bound_words
 from optimize.words import (
-    MI_ITER, MI_LEN, MI_NFEV, MI_STATUS, MIN_LBFGS, MW_MAXCOR, MW_METHOD, MW_OBJECTIVE, MW_SA, MW_SB, OPT_OP_MINIMIZE,
+    MI_ITER, MI_LEN, MI_NFEV, MI_STATUS, MIN_LBFGS, MIN_SLSQP, MW_BOUNDED, MW_LEN, MW_MAXCOR, MW_MAXLS, MW_MEQ, MW_METHOD,
+    MW_MINEQ, MW_OBJECTIVE, MW_SA, MW_SB, MW_SX0, OPT_LENT_WORDS, OPT_OP_MINIMIZE, OW_BOUND, OW_LENT, opt_lent_at,
 )
-from usermodel.arith import int_word
 from usermodel.asked import (
-    ASK_VALUE, ASK_VALUE_GRAD, ask_state_words, ask_tape_begin, ask_tape_row,
+    ASK_VALUE, ASK_VALUE_GRAD, ask_row_at, ask_state_words, ask_tape_begin, ask_tape_words,
 )
 from usermodel.lower import um_record_asked, um_record_file
-from usermodel.replay import ProgramReplay
-from usermodel.words import UH_NCONST, UH_WORDS
+from usermodel.replay import Lent, ProgramReplay
 
 #: the most rounds of one call: a solve ends by its own limits (maxiter, maxfun) long before; a call that passes this
 #: is refused in words, never left running
@@ -57,13 +66,15 @@ comptime ASKED_MOST_ROUNDS = 1 << 22
 
 struct AskedObjective(Movable):
     """What `asked_objective_of` answers: `on` when the objective's program calls the library; then the path it was saved
-    to, the words of each of its inputs and of its output, and (after `begin`) the caller's args."""
+    to, the words of each of its inputs and of its output, and (after `begin`) the caller's args: the host's words, and
+    the places of the ones a session lent on the device."""
 
     var on: Bool
     var path: String
     var inputs: List[Int]
     var outputs: Int
     var args: List[Float32]
+    var bound: LentParts
 
     def __init__(out self):
         self.on = False
@@ -71,18 +82,24 @@ struct AskedObjective(Movable):
         self.inputs = List[Int]()
         self.outputs = 0
         self.args = List[Float32]()
+        self.bound = LentParts()
 
-    def begin(mut self, n: Int, var args: List[Float32], gradient: Bool, where: String) raises -> List[Float32]:
-        """The first tape of a problem of n variables whose program takes `args` behind them, for a method that asks
-        the gradient (`gradient`) or the value alone. Refuses a program whose inputs do not hold n + len(args) words."""
+    def begin(mut self, n: Int, var args: List[Float32], bound: LentParts, gradient: Bool,
+              where: String) raises -> List[Float32]:
+        """The words of a tape of a problem of n variables with no row (what the entry reads of a plan: its variables,
+        its one output, its scratch), for a method that asks the gradient (`gradient`) or the value alone; and the
+        program's args kept: `args` the host's words, `bound` the arrays among them that lie on the device, each at its
+        place in the args' words (optimize/lent_parts.mojo). Refuses a program whose inputs do not hold n and the args."""
         var total = 0
         for k in range(len(self.inputs)):  # small-loop(the program's inputs)
             total += self.inputs[k]
-        if total != n + len(args):
-            raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables and args " + String(len(args))
-                        + " numbers; the objective's program takes " + String(total) + " (the words of its inputs)")
+        if total != n + len(args) + bound.room:
+            raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables and args "
+                        + String(len(args) + bound.room) + " numbers; the objective's program takes " + String(total)
+                        + " (the words of its inputs)")
         self.args = args^
-        return ask_tape_begin(n, self.outputs, (1 + n) if gradient else 1)
+        self.bound = bound.copy()
+        return ask_tape_begin(n, self.outputs, (1 + n) if gradient else 1, 0)
 
 
 def asked_objective_of(handle: Int) raises -> AskedObjective:
@@ -101,8 +118,8 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
     for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
         if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
             continue
-        var read = um_record_file(record.values[k].text)
-        var asked = um_record_asked(read.ints, read.what)
+        var loaded = um_record_file(record.values[k].text)
+        var asked = um_record_asked(loaded.ints, loaded.what)
         if asked.asks:
             found.on = True
             found.path = record.values[k].text.copy()
@@ -113,14 +130,16 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
 
 
 def asked_minimize(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut info: List[Float32], block: Int,
-                   mut ints: List[Int], floats: List[Float64], asked: AskedObjective, first: List[Float32], n: Int,
-                   B: Int, where: String) raises:
+                   mut ints: List[Int], floats: List[Float64], asked: AskedObjective, n: Int, B: Int,
+                   where: String) raises:
     """THE ROUNDS of minimize's operation 4 for the B problems of n variables that `ints` and `floats` describe (the
     request the single call makes): x at `x_addr`, jac at `g_addr` and the info rows in `info` are the solve's when it
-    returns. `first`: a problem's first tape (`AskedObjective.begin`); `block`: the bounds' block's address."""
+    returns. `block`: the bounds' block's address. Where the caller lent x0 on the device, `ints` already holds its
+    lent word (bit 0, and bits 3 and 4 for the answers that stay there)."""
     var replay = ProgramReplay(asked.path, where)
     try:
-        _rounds(table, x0, x_addr, g_addr, info, block, ints, floats, asked, first, n, B, where, replay)
+        replay.variables_are(n)
+        _rounds(table, x0, x_addr, g_addr, info, block, ints, floats, asked, n, B, where, replay)
     except problem:
         replay.close()
         raise problem^
@@ -128,61 +147,108 @@ def asked_minimize(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: In
 
 
 def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut info: List[Float32], block: Int,
-            mut ints: List[Int], floats: List[Float64], asked: AskedObjective, first: List[Float32], n: Int, B: Int,
-            where: String, replay: ProgramReplay) raises:
-    var tapes = List[List[Float32]]()
-    for _ in range(B):  # small-loop(the problems of the batch: their first tapes)
-        tapes.append(first.copy())
+            mut ints: List[Int], floats: List[Float64], asked: AskedObjective, n: Int, B: Int, where: String,
+            mut replay: ProgramReplay) raises:
+    # THE TAPES: one a problem, with room for the rows of one iteration (usermodel/asked.mojo AT_ROOM): L-BFGS's line
+    # search asks at most maxls trials between two saved iterations (its start is one row before the first); Nelder-Mead
+    # a reflection, an expansion or a contraction and, shrinking, n more (its first simplex: n + 1).
+    var gradient = ints[MW_METHOD] == MIN_LBFGS
+    var answer = (1 + n) if gradient else 1
+    var rows = max(ints[MW_MAXLS], 1) if gradient else n + 2
+    var tape_words = ask_tape_words(n, answer, rows)
+    var first = ask_tape_begin(n, asked.outputs, answer, rows)
+    var tapes = List[Float32](capacity=B * tape_words)
+    for _ in range(B):  # small-loop(the problems of the batch: their tapes' first words, once a solve)
+        tapes.extend(first.copy())
     # THE STATES: one a problem, zero before the first run, KEPT from round to round (usermodel/asked.mojo THE SAVED
     # ITERATION): the method's saved arrays stand in them. L-BFGS saves x, g, the pairs and their curvatures; Nelder-
-    # Mead its simplex and its values. On a GPU library they are device words of this call's own, which the operation
-    # reads and writes where they lie (words.mojo OW_LENT, address 2); on the CPU library a host list.
+    # Mead its simplex and its values.
     var saved = (n + 1) * (n + 1)
-    if ints[MW_METHOD] == MIN_LBFGS:
+    if gradient:
         saved = 2 * n + 2 * ints[MW_MAXCOR] * n + ints[MW_MAXCOR]
     var state_words = ask_state_words(n, saved)
     ints[MW_OBJECTIVE] = OBJ_ASKED
+    ints[MW_SA] = tape_words
     ints[MW_SB] = state_words
     var states = List[Float32](length=B * state_words, fill=Float32(0.0))
+    var seed: List[Float32] = [1.0]
+    # WHERE THEY LIE: host lists on the CPU library; on a GPU library device words, made once here (module note)
+    var x0_at = x0
+    var tapes_at = Int(tapes.unsafe_ptr())
     var states_at = Int(states.unsafe_ptr())
+    var x_at = x_addr
+    var g_at = g_addr
+    var block_at = block
+    var args_at = Int(asked.args.unsafe_ptr())
+    var seed_at = Int(seed.unsafe_ptr())
+    var x_buf = -1  # where in `there` x, then jac, are this call's own device words, which come home once at the end
+    var g_buf = -1
     var there = List[DeviceBuffer[DType.float32]]()
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        there.append(_up_f32(_opt_ctx(), states))
-        states_at = Int(there[0].unsafe_ptr())
-        ints.append(1 << 2)  # address 2, the states, is device memory; x, jac and the info rows come home
-        opt_bound_words(ints, LentParts())
-    var inputs = List[Float32](length=n + len(asked.args), fill=Float32(0.0))
-    for e in range(len(asked.args)):  # small-loop(the caller's args: the program's inputs behind the variables)
-        inputs[n + e] = asked.args[e]
+        var ctx = _opt_ctx()
+        if len(ints) == MW_LEN:
+            ints.append(0)  # the lent word (words.mojo OW_LENT), then the plan's bound args: none
+            opt_bound_words(ints, LentParts())
+        else:
+            # (the caller lent x0: the entry's bound args are the PROGRAM's, which a tape does not hold)
+            for k in range(OW_BOUND, OPT_LENT_WORDS):  # small-loop(the plan's bound args: six words)
+                ints[MW_LEN + k] = 0
+        there.append(_up_f32(ctx, tapes))
+        tapes_at = Int(there[0].unsafe_ptr())
+        there.append(_up_f32(ctx, states))
+        states_at = Int(there[1].unsafe_ptr())
+        there.append(_up_f32(ctx, seed))
+        seed_at = Int(there[2].unsafe_ptr())
+        # the args, one behind another as the program's inputs take them: the host's words go up once and an array a
+        # session lent on the device is copied into its place there (optimize/device.mojo `_up_bound`, the plan's rule)
+        var places: List[Int] = [0, 0, 0, 0, 0, 0, 0]
+        for k in range(min(len(asked.bound.at), 2)):  # small-loop(args_0 and args_1)
+            places[OW_BOUND + 3 * k] = asked.bound.at[k]
+            places[OW_BOUND + 3 * k + 1] = asked.bound.address[k]
+            places[OW_BOUND + 3 * k + 2] = asked.bound.count[k]
+        there.append(_up_bound(ctx, args_at, len(asked.args) + asked.bound.room, False, places, 0))
+        args_at = Int(there[3].unsafe_ptr())
+        # the bounds' block, as many words as the operation reads of it (optimize/device.mojo `optimize_min_device`)
+        var block_words = 1
+        if ints[MW_METHOD] == MIN_SLSQP or ints[MW_BOUNDED] != 0:
+            block_words = (ints[MW_MEQ] + ints[MW_MINEQ]) * (n + 1) + 2 * n
+        there.append(_up(ctx, block, block_words))
+        block_at = Int(there[4].unsafe_ptr())
+        var lent = (1 << 1) | (1 << 2) | (1 << 6)
+        if not opt_lent_at(ints, MW_LEN, 0):
+            there.append(_up(ctx, x0, opt_input_count(ints[MW_SX0], n, B)))
+            x0_at = Int(there[len(there) - 1].unsafe_ptr())
+            lent |= 1
+        if not opt_lent_at(ints, MW_LEN, 3):
+            x_buf = len(there)
+            there.append(ctx.enqueue_create_buffer[DType.float32](B * n))
+            x_at = Int(there[x_buf].unsafe_ptr())
+            lent |= 1 << 3
+        if not opt_lent_at(ints, MW_LEN, 4):
+            g_buf = len(there)
+            there.append(ctx.enqueue_create_buffer[DType.float32](B * n))
+            g_at = Int(there[g_buf].unsafe_ptr())
+            lent |= 1 << 4
+        ints[MW_LEN + OW_LENT] |= lent
+    var args = Lent(args_at, 0)
+    var ones = Lent(seed_at, 0)
     var rounds = 0
     while True:  # driver-loop: over the rounds of one solve (one an evaluation the method asks)
         rounds += 1
         if rounds > ASKED_MOST_ROUNDS:
             raise Error("RuntimeError: " + where + ": the solve asked more than " + String(ASKED_MOST_ROUNDS)
                         + " evaluations of the objective's program")
-        # the tapes side by side, each as long as the longest (a tape counts its own rows: those of ONE iteration)
-        var stride = 0
-        for t in range(B):  # small-loop(the problems of the batch)
-            stride = max(stride, len(tapes[t]))
-        var held = List[Float32](length=B * stride, fill=Float32(0.0))
-        for t in range(B):  # driver-loop: over the problems (their tapes' words, once a round)
-            for e in range(len(tapes[t])):  # admission: a tape's words
-                held[t * stride + e] = tapes[t][e]
-            held[t * stride + UH_NCONST] = int_word(stride - UH_WORDS)  # (the operation sizes A by the first header)
-        ints[MW_SA] = stride
         _ = native_descriptor_call(table, OPT_OP_MINIMIZE,
-                                   [x0, Int(held.unsafe_ptr()), states_at, x_addr, g_addr, Int(info.unsafe_ptr()),
-                                    block], ints, floats)
-        _ = len(held)  # read, and the states written, through their addresses during the call
-        _ = len(states)
-        _ = len(there)
+                                   [x0_at, tapes_at, states_at, x_at, g_at, Int(info.unsafe_ptr()), block_at], ints,
+                                   floats)
         var pending = 0
         for t in range(B):  # driver-loop: over the problems (their info rows; a replay where one is pending)
             var status = Int(info[t * MI_LEN + MI_STATUS])
             if status == MIN_STATUS_DIVERGED:
                 raise Error("RuntimeError: " + where + ": problem " + String(t) + " asked another point than the one "
-                            + "its earlier run asked at the same evaluation; the answers kept for it are another "
-                            + "point's, so the solve is not continued")
+                            + "its earlier run asked at the same evaluation, or more evaluations in one iteration than "
+                            + "its tape holds (" + String(rows) + "); the answers kept for it are another point's, so "
+                            + "the solve is not continued")
             if status != MIN_STATUS_ASKED:
                 continue
             pending += 1
@@ -190,12 +256,27 @@ def _rounds(table: NativeDescriptorCall, x0: Int, x_addr: Int, g_addr: Int, mut 
             if kind != ASK_VALUE and kind != ASK_VALUE_GRAD:
                 raise Error("RuntimeError: " + where + ": problem " + String(t) + " asked a kind of evaluation ("
                             + String(kind) + ") that the rounds do not answer")
-            # (a pending run wrote no gradient: its jac words carry the point; its info row the ask's row)
-            var point = f5_lent[DType.float32](g_addr + 4 * t * n, n)
-            for e in range(n):  # small-loop(the point's words)
-                inputs[e] = point[e]
-            var answer = List[Float32]()
-            replay.evaluate(inputs, 0, kind == ASK_VALUE_GRAD, n, answer)
-            ask_tape_row(tapes[t], Int(info[t * MI_LEN + MI_NFEV]), kind, inputs, 0, answer)
+            # the row the cell made for this ask, where its tape lies: its point is the program's variables, and its
+            # answer's words (the value, then the gradient) are where the replay writes. Nothing of it comes home
+            var row = t * tape_words + ask_row_at(n, answer, Int(info[t * MI_LEN + MI_NFEV]))
+            replay.evaluate_slots(Lent(tapes_at, row + 1), args, Lent(tapes_at, row + 1 + 2 * n),
+                                  Lent(tapes_at, row + 2 + 2 * n), ones, kind == ASK_VALUE_GRAD)
         if pending == 0:
             break
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        # THE COUNT (module note): what the program's own function nodes moved at a replay, once a solve
+        var moved = replay.crossed()
+        for _ in range(moved):  # small-loop(the transfers of one replay's function nodes: none where each reads on the device)
+            lent_home_counted()
+        # the solve's x and jac come home once, where the caller's are host arrays (a method that forms no gradient
+        # answers none: the entry's jac is then a field nobody reads)
+        var back = _opt_ctx()
+        if x_buf >= 0:
+            _download(back, there[x_buf], B * n, x_addr)
+        if g_buf >= 0 and gradient:
+            _download(back, there[g_buf], B * n, g_addr)
+    _ = len(tapes)  # read, and written, through their addresses up to here (AGENTS.md part 6)
+    _ = len(states)
+    _ = len(seed)
+    _ = len(first)
+    _ = len(there)

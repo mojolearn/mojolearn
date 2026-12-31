@@ -7,11 +7,15 @@ given as saved `mojolearn.ops` programs. A sampler is one float64 array, its tab
 |---|---|---|---|
 | `NumericalInversePolynomial` | pdf | integrates and inverts the density in pieces | `ppf` of a uniform; `qrvs` |
 | `NumericalInverseHermite` | cdf; pdf (order 3); dpdf (order 5) | inverts the distribution function in pieces | as above |
-| `FastGeneratorInversion` | a distribution | the first, order 5, 1e-10 | as above, with loc and scale |
+| `FastGeneratorInversion` | a distribution | the first, order 5, 1e-10, of the distribution without its loc and scale | as above, moved by them; both, and the seed, may be set anew with no new setup |
 | `TransformedDensityRejection` | pdf, dpdf | tangents of -1 / sqrt(pdf) or log(pdf) | rejection; the squeeze saves most densities |
 | `SimpleRatioUniforms` | pdf, its area, its mode | a box | rejection, 1 in 4 or better |
 | `RatioUniforms` | pdf, the box | none | rejection |
 | `DiscreteAliasUrn`, `DiscreteGuideTable` | probabilities | an alias table; summed probabilities and a guide | one uniform pair; `ppf` |
+
+A density no sampler can be made of (not T-concave, 0 at every point looked at, negative, a tail that does not fall) is refused as
+`UNURANError`, SciPy's class, a `RuntimeError` in Python and the refusal's class word in every other language; a wrong argument is a
+`ValueError`. `DiscreteGuideTable.ppf(0)` is one below the first number, as in SciPy's source; its page does not say so.
 
 ## The draws
 

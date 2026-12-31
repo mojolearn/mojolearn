@@ -29,7 +29,7 @@ The cases (W = ((1, 0), (0, 1), (1, -1)), a (3, 2) parameter; b = (0.5, -10), a 
 from std.sys.compile import is_defined
 from autograd.ops_api import OpsSession
 from autograd.program_kept import program_place_fixed
-from autograd.program_optimize import program_optimize
+from autograd.program_optimize import program_optimize, GRAPH_CHAIN_FUSION
 from core.cast_in import CastIn
 from sequence.exec_trait import Exec
 from sequence.ops import FP
@@ -43,7 +43,7 @@ from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, c
 
 comptime FUSE_LINEAR_CASES = 4
 comptime _LINEAR = not is_defined["MOJOLEARN_GRAPH_FUSE_LINEAR_OFF"]()  # (lane w1223: the pass is the default)
-comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
+comptime _CHAINS = GRAPH_CHAIN_FUSION  # (lane w1251: the chains are the default; the pass's own switch, not a raw define)
 
 comptime _MATMUL = 1
 comptime _ADD = 2

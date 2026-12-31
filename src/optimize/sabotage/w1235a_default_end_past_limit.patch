@@ -1,12 +1,12 @@
 diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
 --- a/optimize/elementwise_body.mojo
 +++ b/optimize/elementwise_body.mojo
-@@ -503,7 +503,7 @@
-         var xl = inp[unsafe_offset=BI_XL0]
-         var low = _low[W](inp, given, BI_XMIN)
+@@ -508,7 +508,7 @@
          var high = _high[W](inp, given, BI_XMAX)
--        var xr = inp[unsafe_offset=BI_XR0] if _given(given, BI_XR0) else _less_of(uadd(xl, unum[W, 1.0]()), high)
-+        var xr = inp[unsafe_offset=BI_XR0] if _given(given, BI_XR0) else uadd(xl, unum[W, 1.0]())  # SABOTAGE (w1235a-default-end-past-limit)
+         # an end not given: a unit away, or an eighth of the room to the limit where that is less
+         var xr = inp[unsafe_offset=BI_XR0] if _given(given, BI_XR0) else uadd(
+-            xl, _less_of(udiv(usub(high, xl), unum[W, 8.0]()), unum[W, 1.0]()))
++            xl, unum[W, 1.0]())  # SABOTAGE (w1235a-default-end-past-limit)
          var factor = _factor[W](inp, given, BI_FACTOR)
          if not ugt(factor, unum[W, 1.0]()):
              iw[unsafe_offset=IE_STATE] = Int32(EW_NO_FACTOR)

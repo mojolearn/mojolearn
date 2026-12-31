@@ -69,6 +69,7 @@ from core.d64_words import (
 from core.d64_math import dcospi, dsinpi
 from core.d64_pairs import pair_log_core, pair_log_split, pair_product, pair_sum
 from core.atan_d64 import datan_pos
+from core.hyperbolic_d64 import _asinh, _sinh
 from core.special_bessel_d64 import _hypotenuse, sx_i0_scaled
 from core.special_d64 import (
     sd_erf, sd_expit, sd_expm1, sd_gammaln, sd_gammaln_pub, sd_lgamma1p, sd_log1mexp, sd_log1p, sd_log_expit, sd_logaddexp, sd_logit,
@@ -189,27 +190,6 @@ comptime _I5040 = bitcast[DType.uint64](Float64(0.00019841269841269841))
 
 
 # ================================================================ small shared pieces
-
-
-@always_inline
-def _sinh(x: D64) -> D64:
-    """sinh through expm1, so a small x keeps its digits; +-inf where e^|x| overflows."""
-    var e = sd_expm1(dabs(x))
-    var v = e if deq(e, D64_INF) else dmul(D64_HALF, dadd(e, ddiv(e, dadd(e, D64_ONE))))
-    return dneg(v) if dlt(x, D64_ZERO) else v
-
-
-@always_inline
-def _asinh(x: D64) -> D64:
-    """asinh through log1p, so a small x keeps its digits; log(2 |x|) past 1e8."""
-    var ax = dabs(x)
-    var v: D64
-    if dgt(ax, _E8):
-        v = dadd(dlog(ax), _LN2)
-    else:
-        var x2 = dmul(ax, ax)
-        v = sd_log1p(dadd(ax, ddiv(x2, dadd(D64_ONE, dsqrt(dadd(D64_ONE, x2))))))
-    return dneg(v) if dlt(x, D64_ZERO) else v
 
 
 @always_inline

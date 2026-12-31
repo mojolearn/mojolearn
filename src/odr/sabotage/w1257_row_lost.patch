@@ -1,0 +1,10 @@
+diff --git a/odr/cells.mojo b/odr/cells.mojo
+--- a/odr/cells.mojo
++++ b/odr/cells.mojo
+@@ -575,5 +575,5 @@
+             continue
+         for c in range(k, p + 1):  # the row
+-            row[unsafe_offset=c] = tri[unsafe_offset=tri_at(k, c, p)]
++            row[unsafe_offset=c] = D64_ZERO  # SABOTAGE (w1257-row-lost)
+             tri[unsafe_offset=tri_at(k, c, p)] = D64_ZERO
+         _turn_in(tri, row, k + 1, p)
