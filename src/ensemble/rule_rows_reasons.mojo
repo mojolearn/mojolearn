@@ -51,7 +51,6 @@ DistributedProgram,PartitionedProgram|its parameters lie with its workers: the r
 CoxPHFitter|its hazards, survival and expectation in X have rules; a median, a percentile is one of the baseline's times: constant between the steps of X at which it moves to the next, where it jumps
 CoxTimeVaryingFitter|its hazards in X have rules; its other answers are statistics of the fit
 Harmony|its embedding_, R_ and cluster_centers_ have rules in the cells, through fit(X, batch), the passes of the fit one by one; it is no map of a new row, and its objective and round count are the fit's own record
-IterativeImputer|its answer is the fixed point of an iteration over all rows together, not a map of each row
 AlternatingLeastSquares|an entry of the ratings that is 0 is no interaction, and the smallest change of it makes one, which enters its row's equations whole: the factors jump at the zeros the ratings are made of
 ComBat|its transform has a rule without continuous covariates; its fit pools every row's variance and shrinks the sites' effects by iterations
 GaussianCopula,StudentTCopula,ClaytonCopula,GumbelCopula,FrankCopula|its densities and its distribution function have rules; a sample is a random draw, and a fit counts orderings
