@@ -217,8 +217,9 @@ def admit_model(a: F5IntPtr, q: F5IntPtr, where: String) raises -> OdrModel:
     return model^
 
 
-def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where: String) raises:
-    """The model's programs for one observation. `responses`: the numbers of one, 0 for what the program answers."""
+def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where: String, derives: Bool = True) raises:
+    """The model's programs for one observation. `responses`: the numbers of one, 0 for what the program answers. `derives`: the call
+    takes the model's derivatives."""
     var m = g.data.m
     var n = g.data.n
     if model.ready != RM_PROGRAM:
@@ -254,7 +255,7 @@ def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where
             g.data.q = made.outputs
             var exact_beta = not (g.given and model.given(1)) and len(g.step_beta) == 0
             var exact_x = not (g.given and model.given(2)) and g.step_delta == 0
-            if g.asks and made.outputs != 1 and (exact_beta or exact_x or g.compared):
+            if derives and g.asks and made.outputs != 1 and (exact_beta or exact_x or g.compared):
                 raise Error("ValueError: " + where + ": the program of fcn calls functions of the library and answers " + String(made.outputs)
                             + " numbers for an observation; its own derivative is given for one: give fjacb and fjacd, or the steps of "
                             + "differences, stpb and stpd")
@@ -267,7 +268,7 @@ def _asked_observation(plan: List[Float32], g: OdrProblem, model: Bool, where: S
     var n = g.data.n
     var m = g.data.m
     var d = um_plan_header(plan, UH_D)
-    var evaluations = 1
+    var evaluations = 1  # (a unit's words are sized by it: the differences' only where a fit takes them)
     if model and (len(g.step_beta) > 0 or g.step_delta != 0):
         evaluations = odr_quotients_most(g.p, m)
     if d == g.p + m + g.nargs:

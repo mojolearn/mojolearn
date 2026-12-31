@@ -437,7 +437,7 @@ def _values(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     g.args = model.args.copy()
     g.given = True
     g.scale_delta = 1  # (no step is taken: no scale is worked out)
-    admit_programs(g, model^, 0, where)
+    admit_programs(g, model^, 0, where, which != 0)
     var answer = List[Int]()  # (q, p, n) or (q, m, n), an axis of one response or of a one-dimensional x left out
     if g.data.q > 1:
         answer.append(g.data.q)
