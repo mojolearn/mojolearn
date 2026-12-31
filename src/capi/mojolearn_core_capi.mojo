@@ -264,6 +264,8 @@ from core.function_call import FunctionView, FUNCTION_SIZE_WORDS, FUNCTION_RANK_
 from core.function_call import FUNCTION_WRITES_IN_PLACE  # audit w682d: describe's *flags bit
 from core.function_call import FUNCTION_REPEATABLE, FUNCTION_ELEMENTWISE  # lane w1260: the function's own declarations
 from core.function_call import FUNCTION_BATCHED, FUNCTION_BATCHED_ASK  # lane w1301: a body of many problems
+# lane w1301c: the function's own facts a Session asks on every column (`_function_reads_inside`)
+from core.function_call import FUNCTION_TAKES_COMPLEX, FUNCTION_TAKES_TEXT, FUNCTION_WRITES_ANY, FUNCTION_WRITES_NO_GRAD
 from core.function_call import function_device_read  # lane w880: `_function_reads_inside`
 from core.function_call import FunctionOutputSpec, FUNCTION_OUTPUT_SCALAR, FUNCTION_OUTPUT_ARRAY  # lane behind-c-a (E4)
 from core.result_store import ResultArray, result_mint, result_at, result_field, result_copy, result_release
@@ -10858,13 +10860,28 @@ def _function_reads_inside(function: Int, array: Int, codes: Int) abi("C") -> In
         if asked == RULE_UNIT_OF:
             _put(codes, _rule_unit_of(plan[].layout.table) + 1)
             return CAPI_OK
-        if asked.startswith(FUNCTION_BATCHED_ASK):
-            # lane w1301 (core/function_call.mojo FUNCTION_BATCHED): what the function's schema row says of its body of
-            # many problems is a fact of the function, not of a device: answered on EVERY column (the CPU library too),
-            # to a transform of a program, once a call node. One compare of the name's first bytes for every other
-            # question
-            _put(codes, function_device_read(plan[], asked))
-            return CAPI_OK
+        if asked.startswith("@"):
+            # THE FACTS OF THE FUNCTION, answered on EVERY column and whether or not this library serves the function on
+            # its GPU: they say what the function is, not where an array lies. One compare of the name's first byte for
+            # a question about an array (no array's name begins with "@").
+            #   "@batched:"  lane w1301 (core/function_call.mojo FUNCTION_BATCHED): what the schema row says of the
+            #                function's body of many problems, asked by a transform of a program, once a call node.
+            #   "@inplace:", "@complex:", "@nograd:", "@text:"  lane w1301c (lane w1301b's doubt 25, settled by reading):
+            #                whether the function writes an array in place, takes complex numbers there, writes it under
+            #                no_grad, and whether a parameter may take a text (FUNCTION_WRITES_ANY, FUNCTION_TAKES_COMPLEX,
+            #                FUNCTION_WRITES_NO_GRAD, FUNCTION_TAKES_TEXT). A Session asks them of EVERY function node,
+            #                on a host session too (autograd/function_node.mojo `fn_plan_marks`), and they stood behind
+            #                the branch below, which a CPU library does not compile and a function without a GPU body
+            #                does not take: there every one answered 0, so a tensor marked "@complex" was refused for a
+            #                function that takes complex numbers, an array written in place and not marked so was not
+            #                refused, an initializer's write was not known to run under no_grad, and a parameter that
+            #                may take a text was taken for numbers alone. Now the same answers on every column.
+            # The device's own facts ("@writes:", "@value:", the kept answers' slot) stay behind the branch.
+            if (asked.startswith(FUNCTION_BATCHED_ASK) or asked.startswith(FUNCTION_WRITES_ANY)
+                    or asked.startswith(FUNCTION_TAKES_COMPLEX) or asked.startswith(FUNCTION_WRITES_NO_GRAD)
+                    or asked.startswith(FUNCTION_TAKES_TEXT)):
+                _put(codes, function_device_read(plan[], asked))
+                return CAPI_OK
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             if plan[].route.served:
                 _put(codes, function_device_read(plan[], asked))
