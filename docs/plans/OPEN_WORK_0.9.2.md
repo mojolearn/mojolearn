@@ -2441,3 +2441,43 @@ tests; changing one language's syntax rebuilds that language's generation and te
 touches documentation checks; discovery touches discovery checks; an algorithm touches its own unit. Agent tooling
 reads generated metadata and the existing C interface; it adds no numerical path and no mandatory dependency to the
 core.
+
+## State of the reopened scope (2026-12-31 02:34 EST; integration branch local head b76233cf5b, NOT pushed, NOT compiled)
+
+Everything below is "written, audited by reading, merged into the one batch" unless it says otherwise. Nothing in
+the batch has been compiled or run; the last compiled and fully green commit is 50f1aabacc (CPU, 1,016 of 1,016).
+The running handoff is docs/handoffs/HANDOFF_2026-12-31.md.
+
+| Area | State | What decides it next |
+|---|---|---|
+| Regression sweep (waits, uploads, serial loops, work estimates) + three audits | merged | the one compile, CPU run |
+| Device forms for what crossed the host (six groups + three audits) | merged; 19 rows still cross (listed in "After 0.9.2") | CPU run, NVIDIA device column |
+| GPU first-run repairs (stale checks) | merged | NVIDIA: the four repaired checks first |
+| PDE physical-parameter gradients | merged; schema word slip fixed (w1220) | compile, verify |
+| Shared stepper + SDE | merged | compile, verify |
+| Matrix-free linear operators | merged | compile, verify |
+| Algebraic multigrid (+ `eigen_solver='amg'` served) | merged; a coarsest level's P and R are now empty matrices, not absent | compile, verify |
+| DAE | merged; start gradient exact | compile, verify; Metal size of two kernels |
+| DDE | merged | compile, verify; Metal size of the solve kernel |
+| Finite elements | NOT NOW (held until the above run) | Andrew |
+| Optimizer phase 2 + track C (higher-order) + track D (fast folds, half precision) | merged; work-removing passes default on | compile; A/Bs on NVIDIA |
+| Optimizer track A (chain backward, chain into a fold, pairs, fast FMA chain) | merged; all behind defines | A/Bs on NVIDIA |
+| Optimizer track B (the one step record; memory plan forward + gradient buffers; kept word; checkpoint segments; linear fusion; constant fold within a fit) | merged; all behind defines | A/Bs on NVIDIA |
+| Tracks A + B read together; Sequential chain; constant fold across calls | Fable lane w1218 running | then track E (solver gradients) |
+| Exports, not imports | files and tool merged; tool's check says "it can be applied"; SWITCH NOT APPLIED | applied after the fix wave is green |
+| Agent-facing: catalog generator + core unit `catalog` | merged | real catalog never generated: sizes unmeasured |
+| Agent-facing: stable error identifiers | merged; every language exposes them | generator run is the first check of the marks |
+| Agent-facing: `Program.validate` | merged; one table the refusals and validate both read | compile, verify |
+| Agent-facing: Python type stubs | merged; variadic defect fixed at its cause | generators, mypy / pyright on the box |
+| Agent-facing: native command line | merged; Linux runtime-library need unestablished (the pack refuses if a library is missing) | CPU box; Andrew's release check if it refuses |
+| Agent-facing: language views, language pages, portability | merged; R `nn_*` constructors fixed | regenerate R; R install check on the box |
+| Agent-facing: 55 recipes (105 with other languages), skill, llms.txt, agent pages | merged; "written, not run" | recipes/run_all.py on the CPU box |
+| Template refactor ("a new language is five things") | owed; brief = the duplication list (20 pieces) | starts when the fix wave leaves the templates |
+| First integration job on the batch (regen99) | NOT green: 74 schema refusals, 50 verify tests refused, adapters not generated, merge checks | fix wave: w1220 (merged), w1221, w1222 running |
+
+Order from here: fix wave merged -> integration job until green -> real catalog and views built and measured ->
+exports switch applied -> integration job -> push -> ONE compile on the CPU box (main + fast pass; the sm_89
+identical library built there; recipes; R install check; type checkers) -> NVIDIA device column -> one fix wave.
+
+Waiting on Andrew: `Program.fit(checkpoint_every=)` (a new public parameter; not added); an AMD bug-finding pass
+(needs his word to rent); whether a coarsest multigrid level's P and R should be empty (as now) or absent.
