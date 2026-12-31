@@ -191,7 +191,7 @@ which asks the value alone, takes it.
 - Constraints: `eq_constraint`, `ineq_constraint` and a `NonlinearConstraint`'s `fun` may call the library, beside an
   objective that does or does not: each program has a session, a tape and a state of its own. The rows' coefficients are
   central differences of the program's values (or the difference named), or its gradient where it answers one value;
-  trust-constr keeps the constraint's Hessian by BFGS or SR1, SciPy's default, and refuses another. `return_all` is refused.
+  trust-constr keeps the constraint's Hessian by BFGS or SR1, SciPy's default, and refuses another.
 - Tests of the other methods and of the constraints: `identity.w1254.*`; fault arms `w1254-*`.
 - `optimize.elementwise` and the quadratures (`integrate.quad`, `dblquad`, `tplquad`, `nquad`, `quad_vec`, `cubature`, `fixed_quad`,
   `tanhsinh`, `nsum`, `qmc_quad`, `solve_bvp`, whose Jacobians are pulls of the replay where none are given,
@@ -203,9 +203,7 @@ which asks the value alone, takes it.
 - The finders over one number (`src/optimize/asked_one.mojo`) and the initial-value solvers
   (`src/optimize/asked_stepper.mojo`) take such a program too (lane w1253): docs/plans/SCIENTIFIC_COMPOSITION.md part (g).
   `Radau`, `BDF`, `LSODA` and `VODE` without `jac` ask f's own derivative, a pull a component (`STEP_ASK_SLOPES`).
-- Every other method of `minimize`, and every solver not named here or in the next section, refuses such a program in words
-  that name the function and the solvers that take it (`src/usermodel/lower.mojo` `_refuse_function_node`).
-- Every solver not named here or in the next section refuses such a program in words that name the function and the
+- A function not named here or in the sections below refuses such a program in words that name the function it calls and the
   solvers that take it (`src/usermodel/lower.mojo` `_refuse_function_node`).
 - Tests: `identity.w1245.minimize-library-objective-lbfgsb`, `-nelder-mead`; fault arms
   `w1245-gradient-one-word-early`, `w1245-row-of-another-kind`. Lane w1252: `identity.w1252.minimize-on-slots-transfers`
@@ -275,5 +273,31 @@ What was missing behind the replay door (`src/usermodel/replay.mojo`, whose firs
   digits), `least_squares`, `curve_fit`, and `integrate.solve_ivp` and `odeint` with `adjoint='continuous'` and an explicit
   method. Refused in words: the continuous adjoint with an implicit method (it needs a second derivative of the function).
   Tests: `identity.w1261.gradient-root-through-erf`, `gradient-minimize-through-erf`, `gradient-ode-through-linalg`.
-- **Still refused**, by the lowering's own sentence: `differential_evolution`, `shgo`, `basinhopping`, `dual_annealing`, `brute`,
-  `direct`, `line_search`, `approx_fprime`, `check_grad`, and `minimize(..., return_all=True)`.
+- The global searches, `line_search`, `approx_fprime`, `check_grad` and `minimize`'s `return_all`: the next section.
+
+## The global searches and the last helpers over a function that calls the library (lane w1264, 2026-12-31; written, not compiled, not run)
+
+`differential_evolution`, `shgo`, `brute`, `direct`, `basinhopping`, `dual_annealing`, `line_search`, `approx_fprime` and `check_grad`
+take a saved program that holds `Session.function` nodes, and so does `minimize` with `options={'return_all': True}`. A program without
+one runs as it did; which it is, is decided once, at admission.
+
+- **Many points a launch** (`src/optimize/many_asked_cells.mojo`, `many_asked.mojo`): `differential_evolution`, `brute`, `direct`,
+  `shgo`'s sample, `approx_fprime` and `check_grad`. One launch leaves the points, the program is replayed at them (all together where
+  it is elementwise in its points, else one a point: `src/optimize/points_asked_run.mojo`), the next launch takes the values. Nothing is
+  run again. With `updating='immediate'` a member's trial reads the members before it, so a generation is a replay a member; the default,
+  `'deferred'`, asks the whole generation at once.
+- **A constraint** of `differential_evolution` and `shgo` (a program with its limits, or a `NonlinearConstraint`) may call the library too,
+  beside a function that does or does not: the function is asked only where the constraint is met. The polish and the local searches
+  under it are SLSQP in rounds. A `NonlinearConstraint` over such a program of several values needs `jac='2-point'` or `'3-point'`.
+- **The walks** (`src/optimize/hops_body.mojo` HOP_ASKED, `asked_walk.mojo`): `basinhopping` and `dual_annealing` run in rounds, each from
+  the last hop or visit. A local search is one ask of the walk, answered by `minimize` from the points of all the walks that wait, so
+  every local method is served. The draws are the ones of any other function: a draw is a function of the seed, the start and the
+  draw's number, which a saved step holds.
+- **`line_search`** runs in rounds; a round reads the earlier trials again (at most `maxiter` + 21).
+- **`check_grad`**'s own gradient is the program's backward, through the rules of the functions it calls; `approx_fprime` answers the
+  differences it is named for.
+- **`return_all`** (`src/optimize/asked_methods_run.mojo` `KeptIterates`): a method in rounds saves its point at every iteration, and the
+  points are read there as the rounds pass.
+- What comes to the host: the ask flags, and of a local search its start and its answer; one int a point where a program is replayed a
+  point a call.
+- Tests: `identity.w1264.*`; fault arms `w1264-*`.

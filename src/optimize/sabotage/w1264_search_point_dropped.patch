@@ -1,0 +1,10 @@
+diff --git a/optimize/hops_body.mojo b/optimize/hops_body.mojo
+--- a/optimize/hops_body.mojo
++++ b/optimize/hops_body.mojo
+@@ -164,5 +164,5 @@
+     nfev += Int(v[unsafe_offset=WL_NFEV])
+     njev += Int(v[unsafe_offset=WL_NJEV])
+-    _copy(x, v.unsafe_offset(WL_LEN), n)
++    # SABOTAGE (w1264-search-point-dropped): the walk keeps the point its local search began at
+     _copy(g, v.unsafe_offset(WL_LEN).unsafe_offset(n), n)
+     return v[unsafe_offset=WL_OK] != Float32(0)

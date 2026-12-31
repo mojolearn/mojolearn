@@ -1,0 +1,12 @@
+diff --git a/optimize/many_asked_cells.mojo b/optimize/many_asked_cells.mojo
+--- a/optimize/many_asked_cells.mojo
++++ b/optimize/many_asked_cells.mojo
+@@ -72,7 +72,7 @@
+ def many_values(plan: PF, block: PF) -> PF:
+     """The program's values as the replay left them; behind them, where a gradient was asked of one value, the gradient."""
+     var d = um_header(plan, UH_D)
+-    return block.unsafe_offset(d + um_header(plan, UH_OUTN) + 1 + d)
++    return block.unsafe_offset(d + um_header(plan, UH_OUTN) + d)  # SABOTAGE (w1264-value-one-early): the point's last word is read first
+
+
+ # ---------------------------------------------------------------- differential_evolution
