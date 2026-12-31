@@ -560,6 +560,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "catalog",
                                         # lane w1239: the orthogonal distance regression
                                         "odr",
+                                        # lane w1296: control
+                                        "control",
                                         # lane w1240: scipy.differentiate
                                         "differentiate",
                                         # lane w1235: scipy.optimize.elementwise

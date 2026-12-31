@@ -22,13 +22,15 @@ from core.member_dtypes import MEMBER_F32
 from core.member_schema_types import SchemaValue
 from core.result_store import result_at
 from core.verify_c import verify_c_function_call, verify_c_function_find, verify_c_result_free
-from gemm.linalg_fn_entry import linalg_fn_entry_ref
-from core.entry_table import entry_ref_call
+from core.entry_table import EntryRef, entry_ref_call
+from core.native_descriptor_abi import NativeDescriptorCall
 from x_decomp.descriptor_schema import XD_CAPABILITIES
 from x_decomp.linalg_ops_kit_run import LinKit, OP_ADD, OP_SCALE, OP_SUB
 
 comptime _IP = MutPointer[Int, MutUntrackedOrigin]
 comptime _FP = MutPointer[Float32, MutUntrackedOrigin]
+#: the address slot the route row fills with the column's linear algebra table (control/function_rows_control.mojo)
+comptime LIN_FN_XD = 1
 
 
 struct LibraryCall(Movable):
@@ -80,8 +82,10 @@ struct LinearRun(Movable):
     var results: List[Int]
 
     def __init__(out self, a: _IP) raises:
-        """The kit over the column's table, which the route row put at address 1 (gemm/linalg_fn_entry.mojo LINALG_FN_XD)."""
-        var table = linalg_fn_entry_ref(a, 1)
+        """The kit over the column's table, whose resolved C function the route row put at address LIN_FN_XD."""
+        if a[unsafe_offset=LIN_FN_XD] == 0:
+            raise Error("RuntimeError: mojolearn control entry: the request names no linear algebra table")
+        var table = EntryRef(MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=LIN_FN_XD])[unsafe_offset=0], 0)
         self.kit = LinKit(table, entry_ref_call(table, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]()))
         self.rooms = LentAnswers(True)
         self.results = List[Int]()

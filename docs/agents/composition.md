@@ -60,6 +60,7 @@ The library does not call back into your language. Where a reference library tak
 | `dde.solve_dde` | the time, the state, each delayed state, then `args` | the state's derivative |
 | `dae.solve_dae` with `mass` | the time, the state, then the numbers of `args` | the mass matrix times the state's derivative |
 | `odr.odr`, `odr.Model` | the parameters, x, then the numbers of `extra_args` | the model at every observation |
+| `control.ilqr`, `control.MPC` | the state, the control, then the numbers of `args` (the final cost: the state, then `args`) | the next state, and in a second program the stage's cost |
 | `sparse.linalg.LinearOperator` | a vector, then the numbers of `args` | the matrix times the vector |
 | `differentiate.derivative` | one x, then a number of each array of `args` | one value |
 | `differentiate.jacobian`, `check_gradient` | the variables, then the numbers of `args` | the values (`hessian`: one) |

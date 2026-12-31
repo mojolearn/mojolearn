@@ -6,11 +6,11 @@
 Wired in core/function_route_rows.mojo and in the split library's unit control (tools/ops/capi_units.json; capi/split/unit_control.mojo).
 No state."""
 from control.linear_fn_entry import LIN_FN_ABI, LIN_FN_OPERATION_COUNT, lin_fn_entry_v1
+from control.linear_run import LIN_FN_XD
 from control.traj_fn_entry import TRAJ_FN_ABI, TRAJ_FN_OPERATION_COUNT, traj_fn_entry_v1
 from core.entry_table import EntryRef, entry_ref_word
 from core.function_route_type import FunctionRoute
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from gemm.linalg_fn_entry import LINALG_FN_XD
 from x_decomp.seam_linalg import seam_xd_table
 
 #: the tables this file routes, for the refusal's words (one line)
@@ -28,7 +28,7 @@ def fn_control_route(table: String) raises -> FunctionRoute:
     comptime v = MEMBER_ROUTE_VENDOR
     if table == LIN_FN_ABI:
         var route = FunctionRoute(EntryRef(lin_fn_entry_v1, entry_ref_word(m, v, LIN_FN_OPERATION_COUNT)))
-        route.companion(LINALG_FN_XD, seam_xd_table())
+        route.companion(LIN_FN_XD,seam_xd_table())
         return route^
     if table == TRAJ_FN_ABI:
         return FunctionRoute(EntryRef(traj_fn_entry_v1, entry_ref_word(m, v, TRAJ_FN_OPERATION_COUNT)))

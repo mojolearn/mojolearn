@@ -175,6 +175,10 @@ FAMILIES = [
      "Fits of a model of your own to data with errors in both variables, explicit and implicit, with their uncertainties and "
      "gradients.",
      ("odr",), (), set()),
+    ("control", "Control",
+     "Regulators, Kalman filter gains, gramians and connections of linear systems, trajectory optimization over a plant and a "
+     "cost of your own, linear and nonlinear model predictive control, and their gradients.",
+     ("control",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",

@@ -816,6 +816,13 @@ THE ORTHOGONAL DISTANCE REGRESSION (lane w1239, 2026-12-31), one unit appended: 
 `optimize/fn_shared.mojo`, `optimize/program_work.mojo`, `optimize/rule_arguments.mojo`), `optimize/quad_words.mojo`, `optimize/words.mojo` and
 `cholesky/chol_cell.mojo`: an edit of one of those rebuilds one library more than before.
 
+CONTROL (lane w1296, 2026-12-31), one unit appended: `control`, the tables `mojolearn.control.linear.v1` and `mojolearn.control.trajectory.v1` and
+their rules (`control/`). An edit under `control/` rebuilds control alone. It compiles the program form of a caller's function (`usermodel/`,
+`optimize/fn_shared.mojo`, `optimize/program_work.mojo`, `optimize/rule_arguments.mojo`, `optimize/stepper_call.mojo`, and for programs that call
+the library `optimize/asked_programs.mojo` and `optimize/points_asked_plan.mojo`), `cholesky/chol_cell.mojo` and the kit
+`x_decomp/linalg_ops_kit_run.mojo`: an edit of one of those rebuilds one library more than before. The Riccati and Lyapunov equations, the
+eigenvalues, the exponential and the quadratic program are called through the C interface and are in no key of it.
+
 THE NUMERICAL DERIVATIVES (lane w1240, 2026-12-31), one unit appended: `differentiate`, the table `mojolearn.differentiate.functions.v1` and its
 rules (`differentiate/`). An edit under `differentiate/` rebuilds it alone. It compiles `optimize/fn_shared.mojo`, `program_work.mojo` and
 `rule_arguments.mojo`, `usermodel/` and `core/lent_operand.mojo`: an edit of one of those rebuilds one library more than before.
