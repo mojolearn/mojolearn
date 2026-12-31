@@ -60,7 +60,7 @@ from autograd.session_layer_rules import LayerRules
 from autograd.tape import Tape
 
 
-struct LentSlot(Copyable, Movable):
+struct LentSlot(ImplicitlyCopyable, Movable):
     """One array of 4-byte float words the library lends: where it begins, how many words of its lender's buffer stand
     before it (0: it begins the buffer), and its words. A count of 0 in a gradient's place: not asked."""
 
