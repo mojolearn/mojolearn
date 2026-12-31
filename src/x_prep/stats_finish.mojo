@@ -9,11 +9,13 @@ core/prep_stage_words.mojo): no kind of launch is added.
 The tails are core/tails_d64.mojo's, the bodies core/tails64.mojo names for host values: the same words as the host's pass over the
 downloaded statistics gave, on every column. A NaN answer is the one quiet NaN word. No state, no allocation, no launch."""
 from core.d64_words import (
-    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, ddiv, deq, dfloor, dfrom_f32, dge, disnan, dle, dlt, dmul,
-    dneg, dsqrt, dsub, dto_int,
+    D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfloor, dfrom_f32, dfrom_int, dge, dgt,
+    disnan, dle, dlog, dlt, dmul, dneg, dsqrt, dsub, dto_int,
 )
 from core.prep_stage_words import FI_BASE, FI_KS_WORD, FI_WORDS
-from core.tails_d64 import D_TAIL_GREATER, D_TAIL_LESS, d_normal_p, d_stdtrit, d_student_p
+from core.tails_d64 import (
+    D_TAIL_GREATER, D_TAIL_LESS, d_gammainccinv, d_gammaincinv, d_log_gamma_ratio, d_normal_p, d_stdtrit, d_student_p,
+)
 from x_prep.common import FP, IP, canonical_nan, is_nan, ldi, p, raw, st, sti
 from x_prep.stats_measures import _get_d, _put_d, _two_word, st_put64
 
@@ -27,7 +29,15 @@ comptime FI_WHOLE = 6
 comptime FI_PHI = 7
 comptime FI_UNLESS = 8
 comptime FI_NAN = 9
-comptime FI_N = 10
+comptime FI_GATE = 10
+comptime FI_TAKE = 11
+comptime FI_MIDDLE = 12
+comptime FI_BAYES = 13
+comptime FI_MVS = 14
+comptime FI_RISK = 15
+comptime FI_ODDS_GOAL = 16
+comptime FI_ODDS = 17
+comptime FI_N = 18
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -144,10 +154,10 @@ def fi_ks_unit(t: Int, f: FP, q: IP):
 
 
 def fi_counts_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, DST, FLAGS, n]; t = cell. A contingency table's binary64 cell as a count, its fraction dropped (SciPy reads int64).
-    FLAGS[t] = 1 where it is no count (past 2^53, a NaN), FLAGS[n + t] = 1 where it is negative (float words)."""
+    """q = [SRC, DST, FLAGS, n, WHOLE]; t = cell. A contingency table's binary64 cell as a count, its fraction dropped (SciPy reads int64).
+    FLAGS[t] = 1 where it is no count (past 2^53, a NaN; WHOLE 1: a fraction), FLAGS[n + t] = 1 where it is negative (float words)."""
     var v = _get_d(f, p(q, 0) + 2 * t)
-    var counted = dge(v, dneg(_MAX_COUNT)) and dle(v, _MAX_COUNT)
+    var counted = dge(v, dneg(_MAX_COUNT)) and dle(v, _MAX_COUNT) and (p(q, 4) == 0 or deq(dfloor(v), v))
     var negative = counted and dle(v, dneg(D64_ONE))
     _put_d(f, p(q, 1) + 2 * t, dfloor(v) if dge(v, D64_ZERO) else D64_ZERO)
     st(f, p(q, 2) + t, Float32(0) if counted else Float32(1))
@@ -189,6 +199,198 @@ def fi_nan_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 0) + 2 * t, D64_NAN)
 
 
+def fi_gate_unit(t: Int, f: FP, q: IP):
+    """q = [VALUES, FLAG]; t = value. NaN in place of binary64 value t where the float word FLAG is not 0 (a sample that holds a NaN)."""
+    if raw(f, p(q, 1)) != Float32(0):
+        _put_d(f, p(q, 0) + 2 * t, D64_NAN)
+
+
+def fi_take_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, STRIDE, DST, COUNTS, OMIT]; t = line. The binary64 word at SRC + STRIDE t; with COUNTS (-1: none), line t's two 64-bit
+    counts at COUNTS + STRIDE t, NaN for a line of no value, or of a NaN unless OMIT."""
+    var at = p(q, 1) * t
+    var v = _get_d(f, p(q, 0) + at)
+    if p(q, 3) != -1:
+        var counts = p(q, 3) + at
+        var some = ldi(f, counts) != 0 or ldi(f, counts + 1) != 0
+        var nans = ldi(f, counts + 2) != 0 or ldi(f, counts + 3) != 0
+        if not some or (nans and p(q, 4) == 0):
+            v = D64_NAN
+    _put_d(f, p(q, 2) + 2 * t, v)
+
+
+def fi_middle_unit(t: Int, f: FP, q: IP):
+    """q = [ROOTS, STRIDE, DST]; t = 0, 1. An interval's ends, the lower first, from its two crossings, the upper first: the middle of
+    each one's two binary64 words."""
+    var root = p(q, 0) + p(q, 1) * (1 - t)
+    _put_d(f, p(q, 2) + 2 * t, dmul(D64_HALF, dadd(_get_d(f, root), _get_d(f, root + 2))))
+
+
+def fi_bayes_unit(t: Int, f: FP, q: IP):
+    """q = [CENTRE, SQUARE, n, ALPHA, DST]; t = 0. scipy.stats.bayes_mvs from a sample's mean and its sum of the squares about it: the
+    posterior mean and the two ends of the mean, of the variance and of the standard deviation, nine binary64 words
+    (x_prep/stats_transforms_entry.mojo `_bayes_mvs` names the laws)."""
+    var centre = _get_d(f, p(q, 0))
+    var square = _get_d(f, p(q, 1))
+    var n = p(q, 2)
+    var df = dfrom_int(n - 1)
+    var shape = dmul(D64_HALF, df)
+    var half = dmul(D64_HALF, square)  # n C / 2
+    var tail = dmul(D64_HALF, dsub(D64_ONE, _get_d(f, p(q, 3))))
+    var wide = dmul(dneg(d_stdtrit(df, tail)), dsqrt(ddiv(square, dmul(dfrom_int(n), df))))
+    var low = ddiv(half, d_gammainccinv(shape, tail))
+    var high = ddiv(half, d_gammaincinv(shape, tail))
+    var spread_mean = ddiv(half, dsub(shape, D64_ONE)) if n > 3 else D64_INF
+    var root_mean = D64_INF
+    if n > 2:
+        # Gamma(shape - 1/2) / Gamma(shape) without the two large logarithms of a long sample
+        root_mean = dmul(dexp(dneg(d_log_gamma_ratio(dsub(shape, D64_HALF), D64_HALF))), dsqrt(half))
+    if disnan(square):
+        spread_mean = D64_NAN
+        root_mean = D64_NAN
+    var dst = p(q, 4)
+    _put_d(f, dst, centre if n > 2 or disnan(centre) else D64_INF)
+    _put_d(f, dst + 2, dsub(centre, wide))
+    _put_d(f, dst + 4, dadd(centre, wide))
+    _put_d(f, dst + 6, spread_mean)
+    _put_d(f, dst + 8, low)
+    _put_d(f, dst + 10, high)
+    _put_d(f, dst + 12, root_mean)
+    _put_d(f, dst + 14, dsqrt(low))
+    _put_d(f, dst + 16, dsqrt(high))
+
+
+def fi_mvs_unit(t: Int, f: FP, q: IP):
+    """q = [CENTRE, SQUARE, n, DST]; t = 0. scipy.stats.mvsdist's three laws from the same two sums: stats.t's (df, loc, scale), stats.invgamma's
+    (a, loc, scale), stats.gengamma's (a, c, loc, scale), ten binary64 words."""
+    var square = _get_d(f, p(q, 1))
+    var n = p(q, 2)
+    var df = dfrom_int(n - 1)
+    var shape = dmul(D64_HALF, df)
+    var half = dmul(D64_HALF, square)
+    var dst = p(q, 3)
+    _put_d(f, dst, df)
+    _put_d(f, dst + 2, _get_d(f, p(q, 0)))
+    _put_d(f, dst + 4, dsqrt(ddiv(square, dmul(dfrom_int(n), df))))
+    _put_d(f, dst + 6, shape)
+    _put_d(f, dst + 8, D64_ZERO)
+    _put_d(f, dst + 10, half)
+    _put_d(f, dst + 12, shape)
+    _put_d(f, dst + 14, dneg(D64_TWO))
+    _put_d(f, dst + 16, D64_ZERO)
+    _put_d(f, dst + 18, dsqrt(half))
+
+
+def fi_risk_unit(t: Int, f: FP, q: IP):
+    """q = [COUNTS, Z, DST]; t = 0. Katz' interval of a relative risk from its four counts (a of m, b of n; binary64, a fraction dropped):
+    the ratio times e to minus and plus z sqrt(1 / a - 1 / m + 1 / b - 1 / n)."""
+    var a = dfloor(_get_d(f, p(q, 0)))
+    var m = dfloor(_get_d(f, p(q, 0) + 2))
+    var b = dfloor(_get_d(f, p(q, 0) + 4))
+    var n = dfloor(_get_d(f, p(q, 0) + 6))
+    var none_a = deq(a, D64_ZERO)
+    var none_b = deq(b, D64_ZERO)
+    var low = D64_NAN if none_b else D64_ZERO
+    var high = D64_NAN if none_a else D64_INF
+    if not none_a and not none_b:
+        var ratio = ddiv(ddiv(a, m), ddiv(b, n))
+        var square = dsub(dadd(dsub(ddiv(D64_ONE, a), ddiv(D64_ONE, m)), ddiv(D64_ONE, b)), ddiv(D64_ONE, n))
+        var delta = dmul(_get_d(f, p(q, 1)), dsqrt(square))
+        low = dmul(ratio, dexp(dneg(delta)))
+        high = dmul(ratio, dexp(delta))
+    _put_d(f, p(q, 2), low)
+    _put_d(f, p(q, 2) + 2, high)
+
+
+@always_inline
+def _above(x: D64) -> Bool:
+    return dgt(x, D64_ZERO)
+
+
+@always_inline
+def _odds_solved(a: D64, b: D64, c: D64, d: D64, kind: Int, alt: Int, t: Int) -> Bool:
+    """Whether answer t of a 2 x 2 table's odds ratio is a solution of Fisher's noncentral law: the estimate (KIND 0) strictly inside the
+    support of table[0, 0], an interval's lower end (KIND 1, t 0) or upper end (t 1) where the side asks for one and it is not 0 or inf."""
+    if not (_above(dadd(a, b)) and _above(dadd(a, c)) and _above(dadd(c, d)) and _above(dadd(b, d))):
+        return False  # (an empty row or column)
+    if kind == 0:
+        # a above max(0, a - d) and below min(a + b, a + c)
+        return _above(a) and _above(d) and _above(b) and _above(c)
+    if t == 0:
+        return alt != D_TAIL_LESS and _above(a) and _above(d)
+    return alt != D_TAIL_GREATER and _above(b) and _above(c)
+
+
+def fi_odds_goal_unit(t: Int, f: FP, q: IP):
+    """q = [CELLS, KIND, PAR, DST, ALT]; t = answer. The six words x_prep/stats_transforms.mojo SY_ODDS solves for answer t of a table's
+    odds ratio (its counts binary64 at CELLS; PAR the interval's share); a small table's where t is no solution."""
+    var a = _get_d(f, p(q, 0))
+    var b = _get_d(f, p(q, 0) + 2)
+    var c = _get_d(f, p(q, 0) + 4)
+    var d = _get_d(f, p(q, 0) + 6)
+    var kind = p(q, 1)
+    var which = D64_ZERO
+    var value = D64_ONE
+    var count = D64_ZERO
+    var total = dadd(D64_TWO, D64_TWO)
+    var row = D64_TWO
+    var column = D64_TWO
+    if _odds_solved(a, b, c, d, kind, p(q, 4), t):
+        total = dadd(dadd(a, b), dadd(c, d))
+        row = dadd(a, b)
+        column = dadd(a, c)
+        if kind == 0:
+            value = a
+        else:
+            value = _get_d(f, p(q, 2))
+            which = D64_ONE if t == 0 else D64_TWO
+            count = dsub(a, D64_ONE) if t == 0 else a
+    var dst = p(q, 3) + 12 * t
+    _put_d(f, dst, which)
+    _put_d(f, dst + 2, value)
+    _put_d(f, dst + 4, count)
+    _put_d(f, dst + 6, total)
+    _put_d(f, dst + 8, row)
+    _put_d(f, dst + 10, column)
+
+
+def fi_odds_unit(t: Int, f: FP, q: IP):
+    """q = [CELLS, KIND, PAR, SOLVED, DST, ALT, SAMPLE]; t = answer. contingency.odds_ratio's statistic (KIND 0), or its interval's lower (t
+    0) and upper end (KIND 1): the solution at SOLVED + 2 t, or what stands in its place; SAMPLE 1: of the sample's own ratio a d /
+    (b c), and the normal interval of its logarithm (PAR's second word the quantile)."""
+    var a = _get_d(f, p(q, 0))
+    var b = _get_d(f, p(q, 0) + 2)
+    var c = _get_d(f, p(q, 0) + 4)
+    var d = _get_d(f, p(q, 0) + 6)
+    var kind = p(q, 1)
+    var alt = p(q, 5)
+    var filled = _above(dadd(a, b)) and _above(dadd(a, c)) and _above(dadd(c, d)) and _above(dadd(b, d))
+    var ratio = D64_INF if _above(a) and _above(d) else D64_NAN
+    if _above(b) and _above(c):
+        ratio = ddiv(dmul(a, d), dmul(b, c))
+    var v: D64
+    if kind == 0:
+        v = D64_NAN
+        if filled:
+            if p(q, 6) != 0:
+                v = ratio
+            elif _odds_solved(a, b, c, d, 0, alt, t):
+                v = _get_d(f, p(q, 3) + 2 * t)
+            else:
+                # at the support's lower end 0, else at its upper end
+                v = D64_INF if _above(a) and _above(d) else D64_ZERO
+    else:
+        v = D64_ZERO if t == 0 else D64_INF
+        if filled and p(q, 6) != 0:
+            if (t == 0 and alt != D_TAIL_LESS) or (t == 1 and alt != D_TAIL_GREATER):
+                var square = dadd(dadd(dadd(ddiv(D64_ONE, a), ddiv(D64_ONE, b)), ddiv(D64_ONE, c)), ddiv(D64_ONE, d))
+                var reach = dmul(_get_d(f, p(q, 2) + 2), dsqrt(square))
+                v = dexp(dsub(dlog(ratio), reach) if t == 0 else dadd(dlog(ratio), reach))
+        elif filled and _odds_solved(a, b, c, d, 1, alt, t):
+            v = _get_d(f, p(q, 3) + 2 * t)
+    _put_d(f, p(q, 4) + 2 * t, v)
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -213,3 +415,19 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_unless_unit(t, f, q)
     elif OP == FI_NAN:
         fi_nan_unit(t, f, q)
+    elif OP == FI_GATE:
+        fi_gate_unit(t, f, q)
+    elif OP == FI_TAKE:
+        fi_take_unit(t, f, q)
+    elif OP == FI_MIDDLE:
+        fi_middle_unit(t, f, q)
+    elif OP == FI_BAYES:
+        fi_bayes_unit(t, f, q)
+    elif OP == FI_MVS:
+        fi_mvs_unit(t, f, q)
+    elif OP == FI_RISK:
+        fi_risk_unit(t, f, q)
+    elif OP == FI_ODDS_GOAL:
+        fi_odds_goal_unit(t, f, q)
+    elif OP == FI_ODDS:
+        fi_odds_unit(t, f, q)

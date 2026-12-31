@@ -181,6 +181,13 @@ struct StatsLent(Movable):
                 there.append(self.there.slots.word(address, words[k], True))
             return fn_prog_run_kept(fn_select_plan().route, prog, owners, List[Int](), kept)
 
+    def again(mut self):
+        """Before a further `put` of a call whose last run was not the answer (its fields are dropped by the caller): the places of that
+        run's answers are forgotten."""
+        self.placed = List[Int]()
+        self.there.kept = List[Int]()
+        self.there.made = List[Int]()
+
     def land(self, ran: FnProgRun):
         """The answers in their host fields; nothing for one that stayed. After the run's refusals."""
         for k in range(len(self.placed) // 3):  # small-loop(the call's answers)
