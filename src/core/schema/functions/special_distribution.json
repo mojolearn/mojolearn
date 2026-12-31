@@ -1,5 +1,7 @@
 {
   "module": "special",
+  "declares": {"elementwise": ["bdtr", "bdtrc", "bdtri", "nbdtr", "nbdtrc", "nbdtri", "pdtr", "pdtrc", "pdtri", "kolmogorov", "kolmogi", "smirnov", "smirnovi", "owens_t", "boxcox", "boxcox1p", "inv_boxcox", "inv_boxcox1p", "zetac", "wrightomega", "lambertw"],
+    "repeatable": ["bernoulli", "euler"]},
   "source": "lane w766 (2026-12-23; the distribution and convenience rows of docs/plans/capability_audit_2026-12-21.tsv): scipy.special's binomial, negative binomial, Poisson, Kolmogorov and Smirnov functions, Owen's T, the Box-Cox maps, zetac, wrightomega, lambertw and the Bernoulli and Euler numbers, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_dist_d64.mojo's; the discrete sums and their inverses call core/tails_d64.mojo's incomplete beta and gamma functions. Searched first: stdtr, chdtr, fdtr, gdtr and their kin are special_tails.json's, softplus special.json's; the Kolmogorov and Smirnov laws were only inside the tests' units.",
   "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; out at address 3, ints 30 .. 39. bernoulli's and euler's n is a number (rank 0). lambertw's k and tol are optional: not lent, 0 and 1e-8.",
   "shared": {

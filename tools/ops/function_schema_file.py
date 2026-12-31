@@ -51,7 +51,8 @@ WHAT THE FUNCTIONS DECLARE TO THE PLANNER (lane w1260). A file may state
     "declares": {"elementwise": [<names>], "repeatable": [<names>]}
 the functions of the file that have these keys (tools/ops/gen_function_schema.py FUNCTION_KEYS); a name under "elementwise"
 is repeatable too and stands there alone. NAMES, never a word of "shared": a function added to the file declares nothing until
-somebody has read it and adds its name. A template's functions state the keys themselves, once for every row.
+somebody has read it and adds its name. A template's functions state the keys themselves, once for every row; a row's shape
+with "along_axis": true (poisson_binom's p, a list of trials along its last axis) takes "elementwise" from all of its functions.
 
 `expand(doc)` writes all of it out, so every reader sees whole functions: tools/ops/gen_function_schema.py (which applies
 rule zero to the result), gen_verify_table.py, verify_fixture_cost.py and api_coverage_audit.py read a file through it. A
@@ -256,6 +257,8 @@ def _templated_function(template, row, own, words, found):
                   if k != "example" and not (k == "params" and isinstance(v, dict))})
     if own.get("example"):
         whole["doc"] = whole["doc"] + " Example: " + own["example"]
+    if any(s.get("along_axis") for s in shapes.values()):
+        whole.pop("elementwise", None)  # (lane w1260: an element of the answer reads that whole axis)
     named = [a["name"] for a in arrays]
     _device_read(whole, [s for s in list(row.get("host_read") or []) + list(shapes)[3:4] if s in named], found)
     return whole
