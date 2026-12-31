@@ -6,7 +6,9 @@ optimize/free_body.mojo and the RESULT, scipy's of each. optimize/optimize_fn_en
 objective, the starts, args, bounds, linear constraints and the programs for every method and hands them here.
 
 THE LAUNCHES: every first interpolation point of every start (a point a unit), then every start (a unit each). The host
-reads nothing between them. Python-free, no state; once per call."""
+reads nothing between them. Of a call that lent an array on the device (lane w1318): the starts are made there first, a
+problem a unit, and one word is read (`_starts_there`); the data and a program's args are copied into their places device to
+device; and x stays there. Python-free, no state; once per call."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from core.fn_f5_shared import f5_text_field
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE
@@ -22,12 +24,14 @@ from optimize.fn_shared import OptOptions, opt_int, opt_mint_noted, opt_put, opt
 from optimize.free_body import (
     FI_FUN, FI_MAXCV, FI_NFEV, FI_NIT, FI_STATUS, FQ_A, FQ_B, FQ_EQ, FQ_EQUAL, FQ_EQ_COUNT, FQ_FREE, FQ_HELD, FQ_HI,
     FQ_IQ, FQ_IQ_COUNT, FQ_KEEP, FQ_KIND, FQ_LEN, FQ_LO, FQ_M, FQ_MAXFEV, FQ_MAXITER, FQ_METHOD, FQ_N, FQ_POINTS,
-    FQ_ROWS, FQ_RULE_SLOTS, FQ_SA, FQ_SB, FQ_SHIFT, FQ_UNDER, FQ_VALUES, FQ_X0, FREE_COBYLA, FREE_COBYQA, FS_ALPHA,
+    FQ_BAD, FQ_RAW, FQ_RAW_STRIDE, FQ_ROWS, FQ_RULE_SLOTS, FQ_SA, FQ_SB, FQ_SHIFT, FQ_UNDER, FQ_VALUES, FQ_X0, FREE_COBYLA, FREE_COBYQA, FS_ALPHA,
     FS_CTOL, FS_LEN, FS_RHOBEG, FS_RHOEND, FS_TARGET, free_eval_scratch, free_row,
 )
 from optimize.linalg_body import opt_abs, opt_max, opt_min
 from optimize.opt_batch_run import opt_nonneg, opt_out_shape
+from optimize.row_answers import RowAnswers  # lane w1318
 from optimize.search_cells import SU_ASKED_COBYLA, SU_ASKED_COBYQA, SU_COBYLA, SU_COBYQA, SU_FREE_POINT
+from optimize.search_cells import SU_ASKED_FREE_START, SU_FREE_START  # lane w1318
 from optimize.search_request import block_put, plan_slots
 from optimize.search_run import SearchRun
 from optimize.usermodel_objective import OBJ_USER
@@ -77,8 +81,17 @@ struct FreeProblem(Movable):
     var asked: AskedObjective  # lane w1254: the programs that call the library (`on`): the objective, which then has no plan,
     var eq_asked: AskedObjective  # and the two constraints', whose `eq` and `iq` are then row tables (asked_rules.mojo)
     var iq_asked: AskedObjective
+    #: lane w1318, arrays on the device: bit 0 x0 at device x0, bits 1 and 2 the data a and b likewise; `bound` a program's
+    #: args, their places in its plan (which holds zeros there: optimize/lent_parts.mojo `whole`); `there`: any of the
+    #: call's arrays was lent, so x stays on the device
+    var lent: Int
+    var bound: LentParts
+    var there: Bool
 
     def __init__(out self, kind: Int, n: Int, m: Int, count: Int, batched: Bool):
+        self.lent = 0
+        self.bound = LentParts()
+        self.there = False
         self.asked = AskedObjective()
         self.eq_asked = AskedObjective()
         self.iq_asked = AskedObjective()
@@ -331,9 +344,13 @@ struct FreeRequest(Movable):
     var per: Int          # a unit's scratch
     var value_work: Int
     var solve_work: Int
+    var parts: LentParts  # what of `a` lies on the device
+    var bad: Int          # the word of `s` that says a start lent there is not finite (0: no start was): the last of the run's own
 
     def __init__(out self, var a: List[Float32], var q: List[Int32], var x: List[Float32], nf: Int, points: Int,
-                 row: Int, iq: Int, per: Int, value_work: Int, solve_work: Int):
+                 row: Int, iq: Int, per: Int, value_work: Int, solve_work: Int, var parts: LentParts, bad: Int):
+        self.parts = parts^
+        self.bad = bad
         self.a = a^
         self.q = q^
         self.x = x^
@@ -346,9 +363,28 @@ struct FreeRequest(Movable):
         self.solve_work = solve_work
 
 
+def _starts_there[OP: Int, DEVICE: Bool](run: SearchRun[DEVICE], count: Int, bad: Int, where: String) raises:
+    """Lane w1318: the starts of a call that lent x0 on the device, made there (optimize/free_body.mojo `free_start_unit`), and
+    scipy's refusal of one that is not finite, by one word read back: before the solve, so none runs from such a start. Before,
+    x0 came home and each start was made and tested on the host. Once per such call."""
+    run.run[OP](count)
+    if run.words(bad, 1)[0] != Float32(0):
+        raise Error("ValueError: " + where + ": x0 must hold finite numbers")
+
+
+def _told[DEVICE: Bool](run: SearchRun[DEVICE], p: FreeProblem, mut kept: RowAnswers) raises -> List[Float32]:
+    """The rows as `free_minimize` reads them: whole; or of a kept call (lane w1318) their FI_* words alone, the points held for
+    the RESULT where they lie (optimize/row_answers.mojo)."""
+    if kept.there:
+        kept.hold(run)
+        return kept.told(p.n, free_row(p.n), p.count)
+    return run.words(0, p.count * free_row(p.n))
+
+
 def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, where: String,
-                             mut notices: List[String]) raises -> FreeAnswer:
-    """The problems by COBYLA or COBYQA."""
+                             mut notices: List[String], mut kept: RowAnswers) raises -> FreeAnswer:
+    """The problems by COBYLA or COBYQA. `kept.there`: x stays on the device, held in `kept`; it is made False where every
+    variable is held by its bounds, whose numbers are then the answer."""
     var o = _settings(options, method, p, where, notices)
     var cobyla = method == MIN_COBYLA
     var w = free_request(method, p, o, List[Float32](), where)
@@ -358,6 +394,9 @@ def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, w
     swap(q, w.q)
     var answers = p.count * free_row(p.n)
     var values = p.count * w.points * w.row
+    var state = answers + values + (1 if w.bad > 0 else 0)
+    if w.nf == 0:
+        kept.there = False
     if p.asked.on or p.eq_asked.on or p.iq_asked.on:
         # lane w1254: solved in rounds (optimize/asked_search.mojo), a start a unit, its first points among its evaluations
         var saved = 0
@@ -369,8 +408,10 @@ def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, w
                 w.nf, under, p.meq, w.iq, eq, keep)
         var solve = AskedSolve[DEVICE](a^, q, AskedProgram(asked_again(p.asked), p.n, False),
                                        AskedProgram(asked_again(p.eq_asked), p.n, False),
-                                       AskedProgram(asked_again(p.iq_asked), p.n, False), p.n, p.count, answers + values, saved,
-                                       w.per, w.nf * w.nf * w.nf + 1, LentParts(), where)
+                                       AskedProgram(asked_again(p.iq_asked), p.n, False), p.n, p.count, state, saved,
+                                       w.per, w.nf * w.nf * w.nf + 1, w.parts, where)
+        if w.bad > 0:
+            _starts_there[SU_ASKED_FREE_START](solve.run, p.count, w.bad, where)
         if cobyla:
             solve.solve[SU_ASKED_COBYLA]()
         else:
@@ -379,8 +420,11 @@ def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, w
             var one = List[Float32](capacity=answers)
             _held_answer(p, w.x, solve.run.words(answers, values), w.iq, w.row - 1 - w.iq, one)
             return FreeAnswer(p.n, one^, Float32(o.ctol), cobyla)
-        return FreeAnswer(p.n, solve.run.words(0, answers), Float32(o.ctol), cobyla)
-    var r = SearchRun[DEVICE](a^, q^, answers + values, w.per, p.count * w.points, w.solve_work)
+        return FreeAnswer(p.n, _told(solve.run, p, kept), Float32(o.ctol), cobyla)
+    var r = SearchRun[DEVICE](a^, q^, state, w.per, p.count * w.points, w.solve_work, w.parts.room)
+    r.lend(w.parts)
+    if w.bad > 0:
+        _starts_there[SU_FREE_START](r, p.count, w.bad, where)
     r.run[SU_FREE_POINT](p.count * w.points, w.value_work)
     if w.nf == 0:
         var words = List[Float32](capacity=answers)
@@ -390,7 +434,7 @@ def free_solve[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions, w
         r.run[SU_COBYLA](p.count)
     else:
         r.run[SU_COBYQA](p.count)
-    return FreeAnswer(p.n, r.words(0, answers), Float32(o.ctol), cobyla)
+    return FreeAnswer(p.n, _told(r, p, kept), Float32(o.ctol), cobyla)
 
 
 def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float32], where: String) raises -> FreeRequest:
@@ -469,7 +513,7 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float3
     var constrained = under + p.meq + iq + eq > 0
     # the starts, inside the bounds
     var starts = List[Float32](capacity=p.count * nf)
-    if p.x0 == 0:
+    if p.x0 == 0 or p.lent & 1 != 0:  # (a start on the device is made there: `_starts_there`)
         starts.resize(p.count * nf, Float32(0))
     else:
         var src = _F32P(unsafe_from_address=p.x0)
@@ -494,13 +538,19 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float3
     q[FQ_M] = Int32(p.m)
     q[FQ_A] = Int32(len(a))
     var a_count = p.a_words if p.a_stride == 0 else p.count * p.a_stride
+    var parts = LentParts()  # lane w1318: the data and the args on the device keep their places; the run copies them there
     if len(program) > 0:
         a.extend(Span(program))
+    elif a_count > 0 and p.lent & 2 != 0:
+        _ = parts.hold(a, p.a, a_count)
     elif a_count > 0:
         a.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=p.a), length=a_count))
+    p.bound.onto(Int(q[FQ_A]), parts)
     q[FQ_B] = Int32(len(a))
     var b_count = p.b_words if p.b_stride == 0 else p.count * p.b_stride
-    if b_count > 0:
+    if b_count > 0 and p.lent & 4 != 0:
+        _ = parts.hold(a, p.b, b_count)
+    elif b_count > 0:
         a.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=p.b), length=b_count))
     q[FQ_SA] = Int32(p.a_stride)
     q[FQ_SB] = Int32(p.b_stride)
@@ -535,7 +585,13 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float3
             nf, under, p.meq, iq, eq, keep, one))
     var value_work = max(p.a_words, n * n) + len(p.iq) + len(p.eq)
     var solve_work = maxfev * (value_work + nf * nf * (nf if cobyla else 27 * nf * nf))
-    return FreeRequest(a^, q^, x^, nf, points, 1 + iq + eq, iq, per, value_work, solve_work)
+    var bad = 0
+    if p.lent & 1 != 0 and nf > 0:  # the caller's starts, the last words of the block: the host makes none of them
+        q[FQ_RAW_STRIDE] = Int32(p.x0_stride)
+        q[FQ_RAW] = Int32(parts.hold(a, p.x0, p.count * n if p.x0_stride > 0 else n, True))
+        bad = answers + p.count * points * (1 + iq + eq)
+        q[FQ_BAD] = Int32(bad)
+    return FreeRequest(a^, q^, x^, nf, points, 1 + iq + eq, iq, per, value_work, solve_work, parts^, bad)
 
 
 def free_hop_request(method: Int, n: Int, m: Int, plan: List[Float32], limits: List[Float32], tol_given: Bool,
@@ -562,7 +618,8 @@ def free_minimize[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions
                                 where: String, result: Int) raises:
     """The RESULT of one call: scipy's x, fun, status, success, message, nfev and maxcv, and nit (which scipy's COBYLA
     leaves out)."""
-    var s = free_solve[DEVICE](method, p, options, where, notices)
+    var kept = RowAnswers(p.there)
+    var s = free_solve[DEVICE](method, p, options, where, notices, kept)
     var one = List[Int]()
     if p.batched:
         one.append(p.count)
@@ -573,15 +630,19 @@ def free_minimize[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions
     var codes = List[Float32](capacity=2 * p.count)
     var texts = List[String]()
     for t in range(p.count):  # driver-loop: over the problems (PACK of their answers)
-        for j in range(p.n):  # PACK: one problem's x
-            x.append(s.words[t * row + j])
+        if not kept.there:
+            for j in range(p.n):  # PACK: one problem's x
+                x.append(s.words[t * row + j])
         funs.append(s.info(t, FI_FUN))
         over.append(s.info(t, FI_MAXCV))
         codes.append(Float32(s.status(t)))
         codes.append(Float32(1 if s.ok(t) else 0))
         texts.append(s.message(t))
     var fields = List[ResultArray]()
-    fields.append(opt_put("x", x, 0, opt_out_shape(p.batched, p.count, p.n)))
+    if kept.there:  # lane w1318: gathered where the solve left it, into the RESULT's own device words
+        kept.row(fields, "x", 0, p.n, row, p.count, opt_out_shape(p.batched, p.count, p.n))
+    else:
+        fields.append(opt_put("x", x, 0, opt_out_shape(p.batched, p.count, p.n)))
     fields.append(opt_put("fun", funs, 0, one))
     fields.append(opt_put_column("status", codes, 0, 2, one, False))
     fields.append(opt_put_column("success", codes, 1, 2, one, True))
@@ -589,4 +650,5 @@ def free_minimize[DEVICE: Bool](method: Int, p: FreeProblem, options: OptOptions
     fields.append(opt_put_column("nfev", s.words, p.n + FI_NFEV, row, one, False))
     fields.append(opt_put("maxcv", over, 0, one))
     fields.append(opt_put_column("nit", s.words, p.n + FI_NIT, row, one, False))
+    kept.give(fields)
     opt_mint_noted(fields^, notices, MEMBER_NOTICE_CATEGORY_OPTIMIZE, result)

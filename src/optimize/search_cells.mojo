@@ -18,7 +18,8 @@ from optimize.evolve_body import (
     de_trial_unit, de_walk_unit, grid_axis_unit, grid_fold_unit, grid_value_unit,
 )
 from optimize.evolve_body import grid_best_unit  # lane w1278
-from optimize.free_body import free_point_unit
+from optimize.asked_cells import AK_LEN  # lane w1318: SU_ASKED_FREE_START
+from optimize.free_body import free_point_unit, free_start_unit
 from optimize.hops_body import (
     HOP_BFGS, HOP_COBYLA, HOP_COBYQA, HOP_LBFGS, HOP_LINE, HOP_TRUST, anneal_unit, hop_unit,
 )
@@ -205,6 +206,10 @@ comptime SU_ASKED_ANNEAL = 209
 comptime SU_ASKED_SIMPLEX = 210
 #: lane w1278: brute's best point written where a session on a device keeps it (optimize/evolve_body.mojo `grid_best_unit`)
 comptime SU_GRID_BEST = 211
+#: lane w1318: COBYLA's and COBYQA's starts from the caller's own that lie on the device (optimize/free_body.mojo
+#: `free_start_unit`), a problem a unit; and of a solve in rounds, whose ints begin with the AK_* ones
+comptime SU_FREE_START = 212
+comptime SU_ASKED_FREE_START = 213
 #: the root finders' units whose program calls the library (lane w1255; optimize/roots_asked.mojo): code SU_ROOT_ASKED + the
 #: code above of the same unit (SU_ROOT .., SU_KRYLOV .., SU_KRYLOV_HELD .., SU_KRYLOV_SOLVED ..), the last of all
 comptime SU_ROOT_ASKED = 1024
@@ -457,6 +462,10 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         asked_simplex_unit(t, a, q, s, ws)
     elif OP == SU_GRID_BEST:
         grid_best_unit(t, a, q, s, ws)
+    elif OP == SU_FREE_START:
+        free_start_unit[0](t, a, q, s, ws)
+    elif OP == SU_ASKED_FREE_START:
+        free_start_unit[AK_LEN](t, a, q, s, ws)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_SOLVED:
         root_asked_unit[ROOT_KRYLOV, OP - SU_ROOT_ASKED - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_HELD:

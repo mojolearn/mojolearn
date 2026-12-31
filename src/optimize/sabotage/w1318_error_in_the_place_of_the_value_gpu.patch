@@ -1,0 +1,10 @@
+diff --git a/optimize/quad_answer_cells.mojo b/optimize/quad_answer_cells.mojo
+--- a/optimize/quad_answer_cells.mojo
++++ b/optimize/quad_answer_cells.mojo
+@@ -48,5 +48,5 @@
+             least = dsub(value, _LOG_UNIT)
+         if dlt(error, least):
+             error = least
+-    w[unsafe_offset=a.i2 + u] = value
++    w[unsafe_offset=a.i2 + u] = error  # SABOTAGE (w1318-error-in-the-place-of-the-value-gpu)
+     w[unsafe_offset=a.i2 + a.i3 + u] = error

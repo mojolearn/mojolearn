@@ -86,6 +86,7 @@ from core.device_lent import (  # lane w890
     LentAnswers, device_answer_end, device_view, device_words_copy, on_device_array, words_home,
 )
 from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.lent_wide import LentWide  # scipy.integrate's sample integrals of a float32 tensor
 from core.host_parallel import host_parallelize
 from core.session_context import sequence_ctx
 from core.native_descriptor_abi import NativeDescriptorError
@@ -3207,11 +3208,21 @@ def signal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
         var a = FnIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
         var q = FnIntPtr(unsafe_from_address=pp)
         var f = FnF64Ptr(unsafe_from_address=ff)
+        # scipy.integrate's sample integrals compute in float64: a float32 (or int32) tensor lent on the device is widened there,
+        # exactly, by one launch an array (core/lent_wide.mojo): y (address 0) and x (address 1), each its rank with the
+        # extents behind it. A call of theirs that lends neither makes two bit tests; every other operation one compare
+        var wide = LentWide(Int(own.unsafe_ptr()), na, pp, np)
+        if operation >= _OP_TRAPEZOID and operation <= _OP_CUMSIMPSON:
+            wide.ranked(_A_X, _Q_DT1, _Q_X)
+            wide.ranked(_A_Y, _Q_DT2, _Q_Y)
+            a = FnIntPtr(unsafe_from_address=wide.aa)
+            q = FnIntPtr(unsafe_from_address=wide.pp)
         var places = _places(operation, a, q)
         if places == 0:
             _serve(operation, a, q, f)
         else:
             _serve_lent(operation, a, q, f, places, fields)
+        wide.keep()  # its words, and the request it copied, are read by the run above
         _ = len(own)  # read through `a` above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0

@@ -1,7 +1,7 @@
 diff --git a/optimize/global_fn_entry.mojo b/optimize/global_fn_entry.mojo
 --- a/optimize/global_fn_entry.mojo
 +++ b/optimize/global_fn_entry.mojo
-@@ -1016,7 +1016,7 @@
+@@ -1034,7 +1034,7 @@
      # lane w1278: for a session on a device that keeps the answers (S_ANSWERS) the point stays where the search left it,
      # gathered below into the RESULT's own device words; the host reads the TI_LEN words it decides and reports by, as
      # each iteration above does, and no word of x. A host call reads the n + TI_LEN words it read. One int test a call

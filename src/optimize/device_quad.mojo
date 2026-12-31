@@ -14,11 +14,11 @@ LIFETIMES: a buffer a queued launch reads is a field; a list a queued copy reads
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from optimize.device import OPT_TPB, _down64, _gid, _grid, _opt_ctx, _up64
-from optimize.density_cells import DN_FIRST, density_cell
+from optimize.density_cells import DN_FIRST, DN_LAST, density_cell
 from optimize.program_cells import PG_FIRST, program_cell
 from optimize.quad_cells import PW, quad_cell
 from optimize.quad_column import QUAD_RAN_DEVICE, QuadColumn
-from optimize.quad_words import QC_LOGS, QuadArgs
+from optimize.quad_words import QuadArgs
 from optimize.words import opt_range
 from randstreams.qmc import QmcTable, qmc_fill_device
 
@@ -34,7 +34,7 @@ def quad_kernel[CELL: Int](plan: PW, w: PW, x: PW, scr: PW, units: Int64, first:
                      Int(i11), Int(i12))
     comptime if CELL >= PG_FIRST:
         program_cell[CELL](Int(first) + t, a, plan, w, scr.unsafe_offset(t * Int(slots)))
-    elif CELL >= DN_FIRST and CELL < QC_LOGS:
+    elif CELL >= DN_FIRST and CELL <= DN_LAST:
         density_cell[CELL](Int(first) + t, a, plan, w, scr.unsafe_offset(t * Int(slots)))
     else:
         quad_cell[CELL](Int(first) + t, a, plan, w, x, scr.unsafe_offset(t * Int(slots)))

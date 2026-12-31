@@ -1,0 +1,12 @@
+diff --git a/optimize/device_quad.mojo b/optimize/device_quad.mojo
+--- a/optimize/device_quad.mojo
++++ b/optimize/device_quad.mojo
+@@ -34,7 +34,7 @@
+                      Int(i11), Int(i12))
+     comptime if CELL >= PG_FIRST:
+         program_cell[CELL](Int(first) + t, a, plan, w, scr.unsafe_offset(t * Int(slots)))
+-    elif CELL >= DN_FIRST and CELL <= DN_LAST:
++    elif CELL >= DN_FIRST and CELL <= DN_LAST + 9:  # SABOTAGE (w1318-breakpoints-by-the-density-gpu)
+         density_cell[CELL](Int(first) + t, a, plan, w, scr.unsafe_offset(t * Int(slots)))
+     else:
+         quad_cell[CELL](Int(first) + t, a, plan, w, x, scr.unsafe_offset(t * Int(slots)))
