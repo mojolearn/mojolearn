@@ -1,0 +1,10 @@
+diff --git a/fem/fem_entry.mojo b/fem/fem_entry.mojo
+--- a/fem/fem_entry.mojo
++++ b/fem/fem_entry.mojo
+@@ -171,5 +171,5 @@
+             more = 1 if _by_vertices(a, q, _A_COEF, vertices, cells) and _by_vertices(a, q, _A_VEL, vertices, cells) else 0
+         elif (form == _F_MASS or form == _F_ROBIN) and fem_is_simplex(kind):
+-            more = 1 if _by_vertices(a, q, _A_COEF, vertices, cells) else 0
++            more = 0  # SABOTAGE (w1234a-vertex-degree)
+         return fem_default_degree(kind, degree, more)
+     var asked = q[unsafe_offset=_Q_RULE]

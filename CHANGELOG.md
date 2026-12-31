@@ -62,6 +62,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   nodes of an element; **`fem.locate_dofs`** finds the unknowns on tagged facets; **`fem.quadrature`** and **`fem.tabulate`** answer
   a cell's Gauss rule and an element's functions.
 - **`fem.dirichlet_bc`** holds unknowns of an assembled system at values and keeps a symmetric matrix symmetric.
+- The points of a refined mesh, of a function space and of a generated grid carry gradients in the points they are made from, so a shape is
+  differentiated through its refinement.
 - In a recording Session an assembled matrix and vector carry gradients in the coefficients, the source, the mesh's points and a
   program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
   gradient of a solution through the solve.
