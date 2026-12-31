@@ -23,6 +23,7 @@ No module state beyond the x_prep context."""
 from max.gpu import block_idx, block_dim, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from x_prep.store_slot import x_prep_ctx
+from core.device_lent import handed_answer, handed_land, handed_words
 from core.device_sort64 import device_sort_ids64
 from core.d64_words import D64_ZERO, dadd
 from core.padjust_words import (
@@ -268,10 +269,9 @@ def sc_padjust_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
     var cm = UInt64(p[unsafe_offset=5])
     var total = m * d
     var ctx = x_prep_ctx()
-    var dsrc = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
-    var ddst = ctx.enqueue_create_buffer[DType.uint64](max(total, 1))
-    if total > 0:
-        ctx.enqueue_copy(dst_buf=dsrc, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0]))
+    # (lane w1280: each by its address word, core/device_lent.mojo `handed_words`: read, and answered, where it lies on the device)
+    var dsrc = handed_words[DType.uint64](ctx, a[unsafe_offset=0], total)
+    var ddst = handed_answer[DType.uint64](ctx, a[unsafe_offset=1], total)
     if d < PADJ_SPLIT_SETS_DEVICE:
         for c in range(d):  # driver-loop: over a few sets (below PADJ_SPLIT_SETS_DEVICE), each across the device
             _wide_set(ctx, dsrc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(c * sc), si, m, method, cm, ddst.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]().unsafe_offset(c * sc), si)
@@ -282,8 +282,7 @@ def sc_padjust_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int,
                                         block_dim=PJ_TPB)
         ctx.synchronize()
         _ = work^
-    if total > 0:
-        ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1]), src_buf=ddst)
+    handed_land[DType.uint64](ctx, ddst, a[unsafe_offset=1], total)
     ctx.synchronize()
     _ = dsrc^
     _ = ddst^
@@ -384,8 +383,7 @@ def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
     if m < 1:
         return
     var ctx = x_prep_ctx()
-    var dsrc = ctx.enqueue_create_buffer[DType.uint64](m)
-    ctx.enqueue_copy(dst_buf=dsrc, src_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=0]))
+    var dsrc = handed_words[DType.uint64](ctx, a[unsafe_offset=0], m)
     var vals = ctx.enqueue_create_buffer[DType.uint64](m)
     var srt = ctx.enqueue_create_buffer[DType.uint64](m)
     _sorted_set(ctx, dsrc.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), 1, m, vals, srt, not is_sorted)
@@ -406,13 +404,13 @@ def sc_multitest_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[In
         _lfdr_stages(ctx, sp, m, q)
     _multitest_stages(ctx, sp, m, method, maxiter, UInt64(p[unsafe_offset=4]), UInt64(p[unsafe_offset=5]), UInt64(p[unsafe_offset=6]), UInt64(p[unsafe_offset=7]), q, rej,
                       st)
-    var dst = ctx.enqueue_create_buffer[DType.uint64](m)
-    var mask = ctx.enqueue_create_buffer[DType.uint8](m)
+    var dst = handed_answer[DType.uint64](ctx, a[unsafe_offset=1], m)
+    var mask = handed_answer[DType.uint8](ctx, a[unsafe_offset=2], m)
     ctx.enqueue_function[k_mt_scatter](vals.unsafe_ptr(), sp, Int32(m), Int32(1 if in_sorted else 0), q.unsafe_ptr(),
                                        rej.unsafe_ptr(), dst.unsafe_ptr(), mask.unsafe_ptr(), grid_dim=_grid(m),
                                        block_dim=PJ_TPB)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=1]), src_buf=dst)
-    ctx.enqueue_copy(dst_ptr=MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2]), src_buf=mask)
+    handed_land[DType.uint64](ctx, dst, a[unsafe_offset=1], m)
+    handed_land[DType.uint8](ctx, mask, a[unsafe_offset=2], m)
     var host_st = List[UInt64](length=MT_ST_WORDS, fill=0)
     ctx.enqueue_copy(dst_ptr=MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=Int(host_st.unsafe_ptr())),
                      src_buf=st)

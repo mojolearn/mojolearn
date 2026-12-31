@@ -27,7 +27,7 @@ comptime _DEEPEST = 64
 
 
 def _refused(text: String) -> Error:
-    return Error("ValueError: mojolearn.io.savemat: " + text)
+    return Error("MatWriteError: mojolearn.io.savemat: " + text)
 
 
 struct MatItem(Copyable, Movable):

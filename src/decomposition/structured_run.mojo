@@ -21,7 +21,7 @@ from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
 from core.d64_words import D64, D64_ONE, D64_ZERO, dadd, dcanon, deq, dfrom_int, dmul, dneg, dto_f32, dw
-from core.device_lent import answer_land, answer_words, device_view, lent_words
+from core.device_lent import answer_land, answer_words, device_answer_end, device_view, device_words_copy, lent_words
 from core.fn_entry_kit import FN_C64, FN_F32, FN_F64, FN_I32, FN_I64
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
@@ -520,10 +520,10 @@ def sfk_kernel[OP: Int, T: DType](a: StPtr, b: StPtr, ao: I32Ptr, bo: I32Ptr, ds
 
 def sf_run[OP: Int, T: DType, DEVICE: Bool](x: StNumbers[DEVICE], y: StNumbers[DEVICE], a_of: List[Int32],
                                             b_of: List[Int32], rows: Int, cols: Int, p0: Int, p1: Int, work: Int,
-                                            dst: Int, there: Bool = False) raises:
+                                            dst: Int, there: Bool = False, whole: Bool = False) raises:
     """The stack of len(a_of) matrices of `sf_word` at dst, float32 (T uint32) or 8 byte words, of the numbers x and y (no
     words: none). work: about how many operations an entry takes. there (lane w910a): dst is the answer's own device memory,
-    float32 or float64."""
+    float32 or float64, or (whole) int64, whose words are not published as numbers' are."""
     var items = len(a_of)
     var total = items * rows * cols
     if total == 0:
@@ -542,7 +542,7 @@ def sf_run[OP: Int, T: DType, DEVICE: Bool](x: StNumbers[DEVICE], y: StNumbers[D
         var dp = db.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[sfk_kernel[OP, T]](a, b, ao, bo, dp, Int64(rows), Int64(cols), Int64(p0), Int64(p1),
                                                 Int64(total), grid_dim=_grid(total), block_dim=GE_TPB)
-        answer_land(ctx, db, dst, total, there, FN_F32 if T == DType.uint32 else FN_F64)
+        answer_land(ctx, db, dst, total, there, FN_I64 if whole else (FN_F32 if T == DType.uint32 else FN_F64))
         ctx.synchronize()
         _ = db^
     else:
@@ -581,9 +581,9 @@ def pak_out_kernel[WHOLE: Bool](low: StPtr, dst: StPtr, n: Int64, kind: Int32, i
         dst.unsafe_store(t, pa_out_word[WHOLE](i, t - i * Int(n), Int(n), Int(kind), inverse != Int32(0), low))
 
 
-def pa_run[WHOLE: Bool, DEVICE: Bool](n: Int, kind: Int, inverse: Bool, dst: Int) raises:
-    """Pascal's matrix of order n >= 1 or its inverse, int64 (WHOLE) or float64, at dst: the triangle by waves, then (not
-    for the symmetric matrix itself) one pass for the answer."""
+def pa_run[WHOLE: Bool, DEVICE: Bool](n: Int, kind: Int, inverse: Bool, dst: Int, there: Bool = False) raises:
+    """Pascal's matrix of order n >= 1 or its inverse, int64 (WHOLE) or float64, at dst (there: the answer's own device
+    memory): the triangle by waves, then (not for the symmetric matrix itself) one pass for the answer."""
     var direct = kind == PA_SYMMETRIC and not inverse
     var cells = n * n
     var words = StWords[DType.uint64, DEVICE](cells)
@@ -605,6 +605,19 @@ def pa_run[WHOLE: Bool, DEVICE: Bool](n: Int, kind: Int, inverse: Bool, dst: Int
                     pa_wave_unit[WHOLE](t, d, n, direct, p)
 
             host_parallelize(entries, tasks, units)
+    comptime if DEVICE:
+        if there:
+            var ctx = process_ctx[TD_CTX_SLOT]()
+            var form = FN_I64 if WHOLE else FN_F64
+            if direct:
+                device_words_copy(ctx, dst, Int(p), cells, form)
+            else:
+                ctx.enqueue_function[pak_out_kernel[WHOLE]](p, StPtr(unsafe_from_address=dst), Int64(n), Int32(kind),
+                                                            Int32(1 if inverse else 0), Int64(cells), grid_dim=_grid(cells),
+                                                            block_dim=GE_TPB)
+                device_answer_end(ctx, dst, cells, form)
+            words.keep()  # read by the launch the wait ended
+            return
     if direct:
         words.store(dst, cells)
         st_wait[DEVICE]()

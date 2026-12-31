@@ -18,8 +18,10 @@ halving in the logarithm of p. For another s of the same data the search goes on
 
 No state."""
 from core.d64_words import ddiv, dexp, dlog, dmul, dv, dw
+from interpolate.places import knots_of
 from interpolate.run import InterpRun
 from interpolate.words import (
+    KNOTS_BETWEEN, KNOTS_ENDS, KNOTS_RING, KNOTS_SITES,
     IC_BASIS, IC_COLLOCATION, IC_JUMP, IC_LINES, IC_NORMAL, IC_NORMAL_JOIN, IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE,
     IC_PATCH_ADD, IC_QR_TURN, IC_RESIDUAL, IC_SITE_REST, IC_WRAP_JOIN, IC_WRAP_ROW, IC_WRAP_SMALL, IP_RUN, InterpArgs,
 )
@@ -37,38 +39,17 @@ comptime _QR_STEPS = 1024
 def not_a_knot(x: List[Float64], k: Int, low: Float64, high: Float64) -> List[Float64]:
     """The knots of the spline of degree k >= 1 through data at x with no other condition: the data sites (odd k) or their
     middles (even k) without the first and last few, and the ends low and high k + 1 times."""
-    var n = len(x)
-    var t = List[Float64](length=k + 1, fill=low)
-    if k % 2 == 1:
-        var cut = (k + 1) // 2
-        for i in range(cut, n - cut):  # admission: the knots
-            t.append(x[i])
-    else:
-        var cut = k // 2
-        for i in range(cut, n - 1 - cut):  # admission: the knots
-            t.append((x[i] + x[i + 1]) / 2.0)
-    for i in range(k + 1):  # small-loop(the end's knots)
-        t.append(high)
-    return t^
+    return knots_of(x, k, KNOTS_BETWEEN, low, high)
 
 
 def through_knots(x: List[Float64], k: Int, low: Float64, high: Float64) -> List[Float64]:
     """`not_a_knot`'s for any degree: of degree 0 the sites themselves, the first moved to low, and high."""
-    if k > 0:
-        return not_a_knot(x, k, low, high)
-    var t = x.copy()
-    t[0] = low
-    t.append(high)
-    return t^
+    return knots_of(x, k, KNOTS_BETWEEN if k > 0 else KNOTS_SITES, low, high)
 
 
 def end_knots(x: List[Float64], k: Int) -> List[Float64]:
     """Every data site a knot, the ends k + 1 times (scipy's _augknt): for conditions at the ends."""
-    var t = List[Float64](length=k, fill=x[0])
-    t.extend(x.copy())
-    for i in range(k):  # small-loop(the end's knots)
-        t.append(x[len(x) - 1])
-    return t^
+    return knots_of(x, k, KNOTS_ENDS, x[0], x[len(x) - 1])
 
 
 def spline_through[DEVICE: Bool](mut run: InterpRun[DEVICE], x_at: Int, t_at: Int, y_at: Int, c_at: Int, k: Int, n: Int,
@@ -280,20 +261,7 @@ def qr_solve[DEVICE: Bool](mut run: InterpRun[DEVICE], fit: LeastSquares, n: Int
 def circle_knots(x: List[Float64], k: Int) -> List[Float64]:
     """The n + 2 k knots of a periodic spline through data at the n >= 2 places x: the places (odd k) or, inside, their
     middles (even k), and k more a side, a period away from the ones at the other end (scipy's _periodic_knots)."""
-    var n = len(x)
-    var inner = x.copy()
-    if k % 2 == 0:
-        for i in range(1, n - 1):  # admission: the knots
-            inner[i] = x[i] - (x[i] - x[i - 1]) / 2.0
-    var t = List[Float64](length=k, fill=0.0)
-    t.extend(inner.copy())
-    t.extend(List[Float64](length=k, fill=0.0))
-    for i in range(k):  # small-loop(the knots of an end)
-        var back = n - 2 - i % (n - 1)
-        t[k - 1 - i] = t[k - i] - (inner[back + 1] - inner[back])
-        var on = i % (n - 1)
-        t[n + k + i] = t[n + k + i - 1] + (inner[on + 1] - inner[on])
-    return t^
+    return knots_of(x, k, KNOTS_RING, x[0], x[len(x) - 1])
 
 
 def circle_words(n: Int, k: Int, curves: Int) -> Int:

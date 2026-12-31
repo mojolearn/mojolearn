@@ -20,7 +20,7 @@ BOTH NUMERIC MODES run this one computation: nothing here reads the mode, and th
 kernel.
 
 THE REQUEST (descriptor; all words borrowed for the call):
-  addresses (FP64_FN_ADDRESSES): 0 a, 1 b, host binary64 words
+  addresses (FP64_FN_ADDRESSES): 0 a, 1 b, host binary64 words, or on the device binary64 or float32 ones (the dtype word)
   ints (FP64_FN_INTS): 0 a's rank, 1 .. 8 its extents; 9 b's rank, 10 .. 17 its extents; 18 19 the inputs' dtype words;
     20 transpose_a, 21 transpose_b
   floats: none
@@ -28,8 +28,10 @@ THE REQUEST (descriptor; all words borrowed for the call):
 
 CARE: once per call: two shapes of at most eight axes, a handful of compares, the answer's buffer at its real size, one
 run, one RESULT. Nothing per element in this file. State: none."""
+from core.device_lent import LentAnswers
 from core.fn_f5_shared import F5IntPtr, f5_addr, f5_field, f5_ints, f5_mint
-from core.member_dtypes import MEMBER_DTYPE_MASK, MEMBER_F64
+from core.lent_operand import LENT_RECAST, lent_bit
+from core.member_dtypes import MEMBER_DTYPE_MASK, MEMBER_F32, MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -57,28 +59,46 @@ comptime _I_TRANSPOSE_A = 20
 comptime _I_TRANSPOSE_B = 21
 
 
-def _gemm(addresses: List[Int], params: List[Int]) raises:
+def _gemm(addresses: List[Int], params: List[Int], lent: Int) raises:
+    """`lent` 0: host operands and a host answer; else the operands that lie on the device, and the answer there."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _ = f64_gemm_host(addresses, params)
     else:
-        _ = f64_gemm_device(addresses, params)
+        _ = f64_gemm_device(addresses, params, lent, lent != 0)
+
+
+def _lent_of(dtype: Int, slot: Int, who: String) raises -> Int:
+    """The lent word's bits of operand `slot` with this dtype word (core/lent_operand.mojo): 0 for a host array, which the
+    call cast to float64; a float32 one on the device is widened there."""
+    var kind = dtype & MEMBER_DTYPE_MASK
+    var lent = lent_bit(dtype, slot)
+    if kind != MEMBER_F64 and (lent == 0 or kind != MEMBER_F32):
+        raise Error("TypeError: " + who + ": a and b must hold float64 numbers")
+    return lent | (lent << LENT_RECAST if kind == MEMBER_F32 else 0)
 
 
 def _matmul(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
-    """Op 0 `matmul_fp64(a, b, *, transpose_a, transpose_b, device)`: a and b float64 numbers (cast once by the call).
-    The field `product`, float64 (m, n). The empty sum (a contracted extent of 0) is zeros and runs nothing."""
+    """Op 0 `matmul_fp64(a, b, *, transpose_a, transpose_b, device)`: a and b float64 numbers (cast once by the call; one
+    that lies on the device is read there and the product stays there). The field `product`, float64 (m, n). The empty sum
+    (a contracted extent of 0) is zeros and runs nothing."""
     var who = String("mojolearn.linalg.matmul_fp64")
-    if (q[unsafe_offset=_I_DTYPE0] & MEMBER_DTYPE_MASK) != MEMBER_F64 or (q[unsafe_offset=_I_DTYPE1] & MEMBER_DTYPE_MASK) != MEMBER_F64:
-        raise Error("TypeError: " + who + ": a and b must hold float64 numbers")
+    var lent = _lent_of(q[unsafe_offset=_I_DTYPE0], 0, who) | _lent_of(q[unsafe_offset=_I_DTYPE1], 1, who)
     var e = product_request_extents(who, q, _I_RANK0, _I_RANK1, _I_TRANSPOSE_A, _I_TRANSPOSE_B)
     var m = e[0]
     var n = e[1]
     var k = e[2]
     var shape: List[Int] = [m, n]
     var fields = List[ResultArray]()
+    if lent != 0 and m * n > 0 and k > 0:
+        var answers = LentAnswers(True)
+        var product = answers.make(String("product"), MEMBER_F64, shape, 8 * m * n, 0)
+        _gemm([product, a[unsafe_offset=0], a[unsafe_offset=1]], [m, n, k, e[3]], lent)
+        answers.give_into(fields)
+        f5_mint(fields^, result)
+        return
     fields.append(f5_field(String("product"), MEMBER_F64, shape, k == 0))
     if m * n > 0 and k > 0:
-        _gemm([f5_addr(fields[0]), a[unsafe_offset=0], a[unsafe_offset=1]], [m, n, k, e[3]])
+        _gemm([f5_addr(fields[0]), a[unsafe_offset=0], a[unsafe_offset=1]], [m, n, k, e[3]], 0)
     f5_mint(fields^, result)
 
 

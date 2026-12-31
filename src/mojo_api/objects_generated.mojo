@@ -1522,7 +1522,7 @@ struct PPoly(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -1534,7 +1534,7 @@ struct PPoly(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -1604,28 +1604,28 @@ struct AAA(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def poles(mut self) raises -> FunctionOutputs:
-        """The poles of a rational function in barycentric form, SciPy's AAA.poles(): the finite zeros of the sum of w_j / (z - z_j), complex128, in the order of their real parts, then of their imaginary ones. A zero at infinity (SciPy's generalized eigenvalue problem can answer an enormous number for it) is left out. With what the object holds."""
+        """The poles of a rational function in barycentric form, SciPy's AAA.poles(): the finite zeros of the sum of w_j / (z - z_j), complex128, in the order of their real parts, then of their imaginary ones. A zero at infinity (SciPy's generalized eigenvalue problem can answer an enormous number for it) is left out. The support points and weights are read on the host, where sums of theirs say how many poles are finite, and so the answer's length, before the search. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["support_points", "weights"]
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def residues(mut self) raises -> FunctionOutputs:
-        """The residues of a rational function in barycentric form at its poles, in the order poles() gives them, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. With what the object holds."""
+        """The residues of a rational function in barycentric form at its poles, in the order poles() gives them, SciPy's AAA.residues(): the numerator there over the derivative of the denominator. The support points, values and weights are read on the host, where sums of theirs say how many poles are finite, and so the answer's length, before the search. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["support_points", "support_values", "weights"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as the poles are. A zero at infinity is left out. With what the object holds."""
+        """The zeros of a rational function in barycentric form, SciPy's AAA.roots(): the finite zeros of the sum of w_j f_j / (z - z_j), complex128, ordered as the poles are. A zero at infinity is left out. The support points, values and weights are read on the host, where sums of theirs say how many zeros are finite, and so the answer's length, before the search. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["support_points", "support_values", "weights"]
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def clean_up(mut self, cleanup_tol: Optional[Float64] = None) raises -> AAA:
-        """A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. With what the object holds: the changed object, this one stays as it is."""
+        """A rational approximation without its spurious poles, SciPy's AAA.clean_up(cleanup_tol): of each pole whose residue over its distance to the data is below cleanup_tol times the geometric mean of |y| the nearest support point is taken away, and the weights of the others are found again from the data. A warning counts them; without one the approximation comes back as it was. The support points, values and weights are read on the host: how many of them stay, the answer's length, is known only once the poles are found. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         if cleanup_tol:
             own.put("cleanup_tol", named_float(cleanup_tol.value()))
@@ -2350,7 +2350,7 @@ struct CubicSpline(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -2362,7 +2362,7 @@ struct CubicSpline(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -2583,7 +2583,7 @@ struct CubicHermiteSpline(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -2595,7 +2595,7 @@ struct CubicHermiteSpline(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -2797,7 +2797,7 @@ struct PchipInterpolator(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -2809,7 +2809,7 @@ struct PchipInterpolator(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -3016,7 +3016,7 @@ struct Akima1DInterpolator(Movable):
         return self.held.call(self._ids[3], takes, own^)
 
     def solve(mut self, y: Optional[Float64] = None, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if y:
             own.put("y", named_float(y.value()))
@@ -3028,7 +3028,7 @@ struct Akima1DInterpolator(Movable):
         return self.held.call(self._ids[4], takes, own^)
 
     def roots(mut self, discontinuity: Optional[Bool] = None, extrapolate: Optional[Value] = None) raises -> FunctionOutputs:
-        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). With what the object holds."""
+        """Where a piecewise polynomial takes the value y, SciPy's PPoly(c, x).solve(y, discontinuity, extrapolate), roots() for y = 0: the real roots, ascending, of one curve (c 2-dimensional; at most 32 coefficients a piece). discontinuity=True counts a breakpoint where the sign changes across a jump; extrapolate=True (None too) goes on with the end pieces beyond the breakpoints. A piece that is y everywhere gives its left end and then NaN. The roots of a piece lie one between two neighbouring roots of its derivative and are closed in by halving, so none is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). They are gathered on the host: how many there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         if discontinuity:
             own.put("discontinuity", named_bool(discontinuity.value()))
@@ -4169,7 +4169,7 @@ struct UnivariateSpline(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def set_smoothing_factor(mut self, s: Float64) raises -> UnivariateSpline:
-        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. With what the object holds: the changed object, this one stays as it is."""
+        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots are chosen on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
         var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
@@ -4199,7 +4199,7 @@ struct UnivariateSpline(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. With what the object holds."""
+        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
@@ -4307,7 +4307,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def set_smoothing_factor(mut self, s: Float64) raises -> UnivariateSpline:
-        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. With what the object holds: the changed object, this one stays as it is."""
+        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots are chosen on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
         var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
@@ -4337,7 +4337,7 @@ struct InterpolatedUnivariateSpline(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. With what the object holds."""
+        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
@@ -4446,7 +4446,7 @@ struct LSQUnivariateSpline(Movable):
         return self.held.call(self._ids[5], takes, own^)
 
     def set_smoothing_factor(mut self, s: Float64) raises -> UnivariateSpline:
-        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. With what the object holds: the changed object, this one stays as it is."""
+        """The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots are chosen on the host, which reads x and w for it: each round adds knots where the round before left the most. With what the object holds: the changed object, this one stays as it is."""
         var own = HeldFit()
         own.put("s", named_float(s))
         var takes: List[String] = ["xb", "xe", "k", "check_finite", "task", "device"]
@@ -4476,7 +4476,7 @@ struct LSQUnivariateSpline(Movable):
         return self.held.call_with(self._ids[8], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. With what the object holds."""
+        """The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["k", "device"]
         var uses: List[String] = ["t", "c"]
@@ -19472,14 +19472,14 @@ struct Rectangle(Movable):
         self._ids = [function_id(_FN_SPATIAL_RECTANGLE_VOLUME), function_id(_FN_SPATIAL_RECTANGLE_SPLIT), function_id(_FN_SPATIAL_RECTANGLE_MIN_DISTANCE_POINT), function_id(_FN_SPATIAL_RECTANGLE_MAX_DISTANCE_POINT), function_id(_FN_SPATIAL_RECTANGLE_MIN_DISTANCE_RECTANGLE), function_id(_FN_SPATIAL_RECTANGLE_MAX_DISTANCE_RECTANGLE)]
 
     def volume(mut self) raises -> FunctionOutputs:
-        """The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of the axes. float64. With what the object holds."""
+        """The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of the axes. float64. The rectangle's few bounds are kept on the host, and the volume is a number made there. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["maxes", "mins"]
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def split(mut self, d: Int, split: Float64) raises -> FunctionOutputs:
-        """The two hyperrectangles a hyperrectangle is cut into at the position split along axis d (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis exchanged where they cross. Raises IndexError for an axis the rectangle has not. With what the object holds."""
+        """The two hyperrectangles a hyperrectangle is cut into at the position split along axis d (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis exchanged where they cross. Raises IndexError for an axis the rectangle has not. The bounds of the three rectangles, a few numbers each, are kept on the host. With what the object holds."""
         var own = HeldFit()
         own.put("d", named_int(d))
         own.put("split", named_float(split))
@@ -19488,7 +19488,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def min_distance_point(mut self, var x: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point): the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on every device. With what the object holds."""
+        """The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point): the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on every device. The rectangle's few bounds are kept on the host; the points are read, and the distances stay, where x lies. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if p:
@@ -19498,7 +19498,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def max_distance_point(mut self, var x: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """The greatest Minkowski distance from points to a point of a hyperrectangle (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound. float64, the same bits on every device. With what the object holds."""
+        """The greatest Minkowski distance from points to a point of a hyperrectangle (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound. float64, the same bits on every device. The rectangle's few bounds are kept on the host; the points are read, and the distances stay, where x lies. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if p:
@@ -19508,7 +19508,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[3], takes, uses, own^)
 
     def min_distance_rectangle(mut self, var other: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. With what the object holds."""
+        """The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. The few bounds of the two are kept on the host, and the distance is a number there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         if p:
@@ -19518,7 +19518,7 @@ struct Rectangle(Movable):
         return self.held.call_with(self._ids[4], takes, uses, own^)
 
     def max_distance_rectangle(mut self, var other: FunctionArray, p: Optional[Float64] = None) raises -> FunctionOutputs:
-        """The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. With what the object holds."""
+        """The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. The few bounds of the two are kept on the host, and the distance is a number there. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         if p:
@@ -20406,21 +20406,21 @@ struct poly1d(Movable):
         return self.held.call_with(self._ids[0], takes, uses, own^)
 
     def order(mut self) raises -> FunctionOutputs:
-        """The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. With what the object holds."""
+        """The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. It is a count, made on the host from the coefficients. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef"]
         return self.held.call_with(self._ids[1], takes, uses, own^)
 
     def r(mut self) raises -> FunctionOutputs:
-        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef", "nodes"]
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
     def roots(mut self) raises -> FunctionOutputs:
-        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
         var own = HeldFit()
         var takes: List[String] = ["device"]
         var uses: List[String] = ["coef", "nodes"]
@@ -20586,7 +20586,7 @@ struct poly1d(Movable):
         return self.held.call_with(self._ids[15], takes, uses, own^)
 
     def equal(mut self, var other: FunctionArray) raises -> FunctionOutputs:
-        """Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. With what the object holds."""
+        """Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. The degrees are counted first, on the host, where both are read. With what the object holds."""
         var own = HeldFit()
         own.put_array("other", other^)
         var takes: List[String] = ["device"]
@@ -20594,7 +20594,7 @@ struct poly1d(Movable):
         return self.held.call_with(self._ids[16], takes, uses, own^)
 
     def weight_func(mut self, var x: FunctionArray, derivative: Optional[Bool] = None) raises -> FunctionOutputs:
-        """The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. With what the object holds."""
+        """The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. The evaluation names the polynomial's family and is read on the host; x is read where it lies. In a session it has a gradient in x. With what the object holds."""
         var own = HeldFit()
         own.put_array("x", x^)
         if derivative:

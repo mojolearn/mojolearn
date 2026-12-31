@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -144,3 +144,3 @@
+     var m = r - o * half
+-    var re = 0 if m == 0 else 2 * m - 1
++    var re = 2 * m  # SABOTAGE w1288-packed-half-lost
+     var im = 2 * m

@@ -53,8 +53,7 @@ from std.memory import stack_allocation
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from max.gpu.host import DeviceBuffer, DeviceContext
-from checks.numerics import ftz, identical_mul, identical_mul_add
-from x_decomp.cells import F32Ptr, div0
+from x_decomp.cells import F32Ptr
 from core.blocked_moments import bm_centered_cross_panels, bm_centered_gram_panels
 from glm.blocked_moments_multi_gpu import bm_centered_gram_cross_dispatch
 from core.device_plan import DevicePlan
@@ -63,7 +62,7 @@ from core.fold_x_device import fold_x_fill
 from gemm.contract import contract_leaf_size
 from x_decomp.center_device import col_means_buf, col_sums_pair_buf
 from glm.impl.ols_cells import ols_equilibration_scale
-from glm.impl.gram_solve_cells import gs_chol_row, gs_equilibrated_cell, gs_pivot_trusted, gs_regularized_diag, gs_scaled_rhs
+from glm.impl.gs_solve import GS_TPB, GsSolve, _gs_blocks, _p, gs_info_init_kernel
 from core.classical_identical_controls.fg_linear_controls import (
     IDN_GFF_GRAM_TILED,
     IDN_GRAM_FF_FALLBACK,
@@ -89,133 +88,9 @@ from x_decomp.center_device import center_buf
 from glm.impl.ridge import RIDGE_ALGO_EIG, ridge_eig_scratch_traced
 from core.identity_trace import IdentityTrace
 
-comptime GS_TPB = 128
-
-
-def _gs_blocks(count: Int) -> Int:
-    return (count + GS_TPB - 1) // GS_TPB if count > 0 else 1
-
-
-@always_inline
-def gs_scale_of(g: F32Ptr, i: Int, d: Int, alpha: Float32) -> Float32:
-    """The equilibration scale of column i (`ols_equilibration_scale` of the
-    regularized diagonal)."""
-    return ols_equilibration_scale(gs_regularized_diag(g.unsafe_load(i * d + i), alpha))
-
-
-def gs_equilibrate_kernel(g: F32Ptr, c: F32Ptr, a: F32Ptr, adiag: F32Ptr, b: F32Ptr, sv: F32Ptr, d_in: Int32, alpha: Float32):
-    """One thread per cell of A; the diagonal threads also write the
-    equilibrated diagonal copy (the trust gate reads it after the Cholesky
-    overwrote A), the scaled right-hand side and the scale vector."""
-    var d = Int(d_in)
-    var q = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if q >= d * d:
-        return
-    var i = q // d
-    var j = q - i * d
-    var si = gs_scale_of(g, i, d, alpha)
-    var sj = gs_scale_of(g, j, d, alpha)
-    var v = gs_equilibrated_cell(g, i, j, d, alpha, si, sj)
-    a.unsafe_store(q, v)
-    if i == j:
-        adiag.unsafe_store(i, v)
-        b.unsafe_store(i, gs_scaled_rhs(c, i, si))
-        sv.unsafe_store(i, si)
-
-
-def gs_info_init_kernel(info: F32Ptr):
-    if block_idx.x == 0 and thread_idx.x == 0:
-        info.unsafe_store(0, Float32(0))
-
-
-def gs_chol_step_kernel(a: F32Ptr, adiag: F32Ptr, info: F32Ptr, j: Int32, n: Int32):
-    """Column step j of `chol_serial`, one thread per row i >= j (the
-    statements of x_decomp/device.mojo `chol_step_kernel`: row j's thread is
-    `chol_diag`; every row i > j re-forms the same pivot chain and runs
-    `chol_col_elem`'s statements with it). The chain starts from `adiag[j]`,
-    the equilibrated diagonal's untouched copy, which is the word a[j, j]
-    holds when the step starts (only this step's row-j thread ever writes
-    a[j, j]): the same value, read from a word no thread of the step writes."""
-    var jj = Int(j)
-    var nn = Int(n)
-    var i = jj + Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= nn:
-        return
-    gs_chol_row(a, adiag, info, i, jj, nn)
-
-
-def gs_trust_kernel(l: F32Ptr, adiag: F32Ptr, info: F32Ptr, flag: F32Ptr, d_in: Int32):
-    """flag[0] = 1 when the factor is trusted (info 0 and every pivot passes
-    the gate), else 0. One thread over the d pivots (d = the feature count;
-    the whole launch is d loads)."""
-    if block_idx.x != 0 or thread_idx.x != 0:
-        return
-    var d = Int(d_in)
-    var ok = info.unsafe_load(0) == Float32(0)
-    for j in range(d):
-        if not gs_pivot_trusted(l.unsafe_load(j * d + j), adiag.unsafe_load(j)):
-            ok = False
-    flag.unsafe_store(0, Float32(1) if ok else Float32(0))
-
-
-def gs_forward_step_kernel(l: F32Ptr, b: F32Ptr, z: F32Ptr, j: Int32, n: Int32):
-    """Forward solve L z = b, column step j: z_j = b_j / L[j, j] (every
-    thread forms the same quotient), rows i > j take b_i -= L[i, j] z_j;
-    thread j stores z_j into `z` (a separate vector, so no thread of the
-    step writes a word another thread of the step reads)."""
-    var jj = Int(j)
-    var nn = Int(n)
-    var i = jj + Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i >= nn:
-        return
-    _gs_forward_row(l, b, z, i, jj, nn)
-
-
-@always_inline
-def _gs_forward_row(l: F32Ptr, b: F32Ptr, z: F32Ptr, i: Int, jj: Int, nn: Int):
-    """Row i >= jj of forward step jj (the step kernel's body)."""
-    var zj = div0(ftz(b.unsafe_load(jj)), l.unsafe_load(jj * nn + jj))
-    if i == jj:
-        z.unsafe_store(jj, zj)
-    else:
-        b.unsafe_store(i, ftz(identical_mul_add(-ftz(l.unsafe_load(i * nn + jj)), zj, ftz(b.unsafe_load(i)))))
-
-
-def gs_backward_step_kernel(l: F32Ptr, z: F32Ptr, w: F32Ptr, j: Int32, n: Int32):
-    """Backward solve L^T w = z, column step j (descending): w_j = z_j /
-    L[j, j], rows i < j take z_i -= L[j, i] w_j; thread j stores w_j into
-    `w` (reads and writes of the step are disjoint, as above)."""
-    var jj = Int(j)
-    var nn = Int(n)
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i > jj:
-        return
-    _gs_backward_row(l, z, w, i, jj, nn)
-
-
-@always_inline
-def _gs_backward_row(l: F32Ptr, z: F32Ptr, w: F32Ptr, i: Int, jj: Int, nn: Int):
-    """Row i <= jj of backward step jj (the step kernel's body)."""
-    var wj = div0(ftz(z.unsafe_load(jj)), l.unsafe_load(jj * nn + jj))
-    if i == jj:
-        w.unsafe_store(jj, wj)
-    else:
-        z.unsafe_store(i, ftz(identical_mul_add(-ftz(l.unsafe_load(jj * nn + i)), wj, ftz(z.unsafe_load(i)))))
-
-
+# The equilibrated Cholesky solve (its kernels, their launch width and the buffers) is glm/impl/gs_solve.mojo.
 # TOMBSTONE: MOJOLEARN_IDN_GS_SOLVE_ONE_LAUNCH (noise) deleted 2026-10-11 by fbf3d50a0; code recoverable at fbf3d50a0^.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_GS_SOLVE_ONE_LAUNCH.patch
-
-
-def gs_unscale_kernel(w: F32Ptr, sv: F32Ptr, d_in: Int32):
-    """w_i = s_i w'_i (exact power-of-two scaling, flushed)."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if i < Int(d_in):
-        w.unsafe_store(i, ftz(identical_mul(ftz(sv.unsafe_load(i)), ftz(w.unsafe_load(i)))))
-
-
-def _p(buf: DeviceBuffer[DType.float32]) -> F32Ptr:
-    return F32Ptr(unsafe_from_address=Int(buf.unsafe_ptr()))
 
 
 # ---------------------------------------------------------------------------
@@ -672,44 +547,12 @@ def linear_gram_fit_host(
     # `bm_centered_gram_panels` then `bm_centered_cross_panels` exactly as
     # before; several devices take whole leaves each and fold on `ctx`.
     bm_centered_gram_cross_dispatch(plan, ctx, d_g, d_c, d_x, d_mx, d_y, d_my, n_rows, d, leaf)
-    var d_a = ctx.enqueue_create_buffer[DType.float32](d * d)
-    var d_adiag = ctx.enqueue_create_buffer[DType.float32](d)
-    var d_b = ctx.enqueue_create_buffer[DType.float32](d)
-    var d_z = ctx.enqueue_create_buffer[DType.float32](d)
     var d_w = ctx.enqueue_create_buffer[DType.float32](d)
-    var d_s = ctx.enqueue_create_buffer[DType.float32](d)
-    var d_info = ctx.enqueue_create_buffer[DType.float32](1)
-    var d_flag = ctx.enqueue_create_buffer[DType.float32](1)
-    ctx.enqueue_function[gs_equilibrate_kernel](
-        _p(d_g), _p(d_c), _p(d_a), _p(d_adiag), _p(d_b), _p(d_s), Int32(d), alpha,
-        grid_dim=_gs_blocks(d * d), block_dim=GS_TPB,
-    )
-    ctx.enqueue_function[gs_info_init_kernel](_p(d_info), grid_dim=1, block_dim=1)
+    var system = GsSolve(ctx, d)
     # TOMBSTONE: MOJOLEARN_IDN_GS_SOLVE_ONE_LAUNCH (noise) deleted 2026-10-11 by fbf3d50a0; code recoverable at fbf3d50a0^.
     # Restore: git apply experiments/removed/MOJOLEARN_IDN_GS_SOLVE_ONE_LAUNCH.patch
-    for j in range(d):
-        ctx.enqueue_function[gs_chol_step_kernel](
-            _p(d_a), _p(d_adiag), _p(d_info), Int32(j), Int32(d), grid_dim=_gs_blocks(d - j), block_dim=GS_TPB
-        )
-    ctx.enqueue_function[gs_trust_kernel](
-        _p(d_a), _p(d_adiag), _p(d_info), _p(d_flag), Int32(d), grid_dim=1, block_dim=1
-    )
-    var h_flag = ctx.enqueue_create_host_buffer[DType.float32](1)
-    ctx.enqueue_copy(dst_buf=h_flag, src_buf=d_flag)
-    ctx.synchronize()
-    var trusted = h_flag.unsafe_ptr().unsafe_load(0) != Float32(0)
     var status = 1
-    if trusted:
-        for j in range(d):
-            ctx.enqueue_function[gs_forward_step_kernel](
-                _p(d_a), _p(d_b), _p(d_z), Int32(j), Int32(d), grid_dim=_gs_blocks(d - j), block_dim=GS_TPB
-            )
-        for jj in range(d):
-            var j = d - 1 - jj
-            ctx.enqueue_function[gs_backward_step_kernel](
-                _p(d_a), _p(d_z), _p(d_w), Int32(j), Int32(d), grid_dim=_gs_blocks(j + 1), block_dim=GS_TPB
-            )
-        ctx.enqueue_function[gs_unscale_kernel](_p(d_w), _p(d_s), Int32(d), grid_dim=_gs_blocks(d), block_dim=GS_TPB)
+    if system.solve(ctx, d_g, d_c, alpha, d_w):
         ctx.enqueue_copy(dst_ptr=coef_ptr, src_buf=d_w)
         ctx.synchronize()
         status = 0
@@ -728,7 +571,6 @@ def linear_gram_fit_host(
         comptime if IDN_RIDGE_RESIDENT:
             _gs_ridge_resident_fallback(ctx, d_x, d_y, d_mx, d_my, coef_ptr, n_rows, d, alpha, center)
             status = 0
-    _ = h_flag^
     _ = d_m64^
     _ = d_x^
     _ = d_y^
@@ -736,12 +578,6 @@ def linear_gram_fit_host(
     _ = d_my^
     _ = d_g^
     _ = d_c^
-    _ = d_a^
-    _ = d_adiag^
-    _ = d_b^
-    _ = d_z^
     _ = d_w^
-    _ = d_s^
-    _ = d_info^
-    _ = d_flag^
+    _ = system^
     return status

@@ -113,6 +113,15 @@ struct SpMat[DEVICE: Bool](Movable):
         self.val = StWords[DType.uint64, Self.DEVICE](entries, 0, False)
         st_wait[Self.DEVICE]()
 
+    def __init__(out self, a: WkWords[Self.DEVICE], n: Int, entries: Int):
+        """The n x n matrix of a run on the device: its words, not a copy of them, which no product writes."""
+        self.rows = n
+        self.cols = n
+        self.entries = entries
+        self.ptr = StWords[DType.int32, Self.DEVICE](a.ptr.held[0])
+        self.idx = StWords[DType.int32, Self.DEVICE](a.idx.held[0])
+        self.val = StWords[DType.uint64, Self.DEVICE](a.val.held[0])
+
     def work(self) -> Int:
         """A row's entries, about."""
         return self.entries // max(self.rows, 1) + 1
@@ -258,8 +267,12 @@ def sp_power[DEVICE: Bool](a: SpCsr, power: Int, mut ran: Int) raises -> SpCsr:
     ran = LU_RAN_DEVICE if DEVICE else LU_RAN_HOST
     if power == 0:
         return sp_identity(a.rows)
-    var base = SpMat[DEVICE](a)
-    var made = SpMat[DEVICE](a)
+    var made = sp_power_of[DEVICE](SpMat[DEVICE](a), SpMat[DEVICE](a), power)
+    return made.on_host()
+
+
+def sp_power_of[DEVICE: Bool](base: SpMat[DEVICE], var made: SpMat[DEVICE], power: Int) raises -> SpMat[DEVICE]:
+    """A^power, power >= 1, for A given twice, `base` and `made`, on its column, where the answer is. Waits."""
     var bit = 1
     while 2 * bit <= power:  # small-loop(the power's bits)
         bit *= 2
@@ -273,7 +286,7 @@ def sp_power[DEVICE: Bool](a: SpCsr, power: Int, mut ran: Int) raises -> SpCsr:
             var square = sp_product[DEVICE](made, made)
             swap(made, square)
         bit //= 2
-    return made.on_host()
+    return made^
 
 
 # ---------------------------------------------------------------- the exponential

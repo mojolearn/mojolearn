@@ -23,7 +23,8 @@ x_prep/stats_measures_entry.mojo's functions at the same places):
     form, 19 axis, 20 alternative (0 'two-sided', 1 'less', 2 'greater'), 21 nan_policy, 22 page_trend_test's method (0
     'auto', 1 'asymptotic', 2 'exact'), 23 a flag (page_trend_test: ranked; weightedtau: additive; chatterjeexi:
     y_continuous; crosstab: sparse), 24 weightedtau's rank form (0 None, 1 a bool, 2 an array), 25 keepdims, 26 rank's bool, 27 the count of
-    the elements at address 2, 28 predicted ranks given, 32 axis's sequence count
+    the elements at address 2, 28 predicted ranks given, 32 axis's sequence count, 33 and 34 the two
+    arrays' dtype words (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay there)
   floats (SR_FN_FLOATS): 0 the quantile's probability, 1 confidence_level
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
 
@@ -43,12 +44,15 @@ from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I32, FN_I64, field_text, fn_lent, fn_numbers
 from core.host_parallel import host_parallelize
 from x_prep.axis_plan import _count
-from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
+from core.prep_stage_words import FI_BASE
+from x_prep.fn_prog_run import FnProgRun
+from x_prep.stats_finish import FI_NAN
+from x_prep.stats_lent import StatsLent
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_scprep_run import sp_rank_pairs_stages, sp_sorted_pairs
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_GROUP_START, SP_SCAN_BLOCK, SP_SCAN_FILL, SP_SCAN_PART, SP_SCAN_TOP
-from x_prep.stats_ktests_entry import _fill, _group_starts, _nan64, _pool_size
+from x_prep.stats_ktests_entry import _group_starts, _pool_size
 from x_prep.stats_measures import SM_FLAG_INT_BELOW, SM_WIDEN
 from x_prep.stats_measures_entry import (
     _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _mint, _read_d, _sample_count, _samples_of, _second_array,
@@ -80,7 +84,7 @@ comptime SR_FN_MARGINS = 6
 comptime SR_FN_OPERATION_COUNT = 7
 comptime SR_FN_OPERATIONS = "0 page_trend_test -;1 weightedtau -;2 chatterjeexi -;3 somersd -;4 quantile_test_confidence_interval p;5 crosstab -;6 margins -"
 comptime SR_FN_ADDRESSES = 4
-comptime SR_FN_INTS = 33
+comptime SR_FN_INTS = 35
 comptime SR_FN_FLOATS = 2
 
 comptime _A_NUMBERS = 2
@@ -92,6 +96,8 @@ comptime _Q_RANK_FORM = 24
 comptime _Q_RANK_WORD = 26
 comptime _Q_NUMBERS = 27
 comptime _Q_NUMBERS_GIVEN = 28
+#: the dtype words of the two arrays
+comptime _Q_DTYPES = 33
 comptime _F_PROB = 0
 comptime _F_LEVEL = 1
 
@@ -143,7 +149,7 @@ def _page_exact(mut prog: EncProgram, m: Int, n: Int, stat: Int, dst: Int):
     prep_program_stage(prog.program, SR_PAGE_EXACT, 1, parts, nb, dst)
 
 
-def _page_trend(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _page_trend(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.page_trend_test(data, ranked=False, predicted_ranks=None, method='auto')."""
     var xa = _first_array(a, q)
     if len(xa.dims) != 2:
@@ -187,17 +193,18 @@ def _page_trend(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SR_PAGE_FIN, 1, rec, nb, m, n, o, o + 2, o + 4)
     if exact:
         _page_exact(prog, m, n, o, o + 2)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var names: List[String] = [String("statistic"), String("pvalue")]
+    var fields = _fields_of(names^)
+    var scalar = List[Int]()
+    lent.put(fields, 0, scalar, o)
+    lent.put(fields, 1, scalar, o + 2)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if _read_d(arena, o + 4) != 0:
         raise Error("ValueError: `data` contains NaNs, which cannot be ranked meaningfully")
     if _read_d(arena, o + 6) != 0:
         raise Error("ValueError: `data` is not properly ranked. Rank the data or pass `ranked=False`.")
-    var names: List[String] = [String("statistic"), String("pvalue")]
-    var fields = _fields_of(names^)
-    var scalar = List[Int]()
-    _copy_words(fields.alloc(0, scalar), arena, o, 2)
-    _copy_words(fields.alloc(1, scalar), arena, o + 2, 2)
+    lent.land(ran)
     var word: List[String] = [String("exact" if exact else "asymptotic")]
     fields.fields.append(field_text("method", word))
     _ = ran^  # read above
@@ -304,7 +311,7 @@ def _codes_of(mut prog: EncProgram, x: Int, n: Int, keep: Bool, codes: Int) -> _
     return _Codes(codes, values, Int(scan[1]), start + 1)
 
 
-def _weightedtau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _weightedtau(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.weightedtau(x, y, rank=True, weigher=None, additive=True, *, axis=None, nan_policy='propagate',
     keepdims=False), its p-value NaN as SciPy's. A NaN counts as the smallest value ('propagate')."""
     var xa = _first_array(a, q)
@@ -384,19 +391,21 @@ def _weightedtau(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             var middle = prog.alloc(2 * d)
             prep_program_stage(prog.program, SR_MIDDLE, d, o, other, middle)
             o = middle
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    var o_p = prog.alloc(2 * d)
+    prep_program_stage(prog.program, FI_BASE + FI_NAN, d, o_p)
+    lent.put(fields, 0, shape, o)
+    lent.put(fields, 1, shape, o_p)
+    var ran = lent.run(prog, owners, fields)
     if nanw >= 0:
-        _raise_nan(arena, nanw)
-        _raise_nan(arena, nanv)
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
-    _fill(fields.alloc(1, shape), d, _nan64())
+        _raise_nan(ran.address(), nanw)
+        _raise_nan(ran.address(), nanv)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _chatterjeexi(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _chatterjeexi(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.chatterjeexi(x, y, *, axis=0, y_continuous=False, method='asymptotic', nan_policy='propagate',
     keepdims=False)."""
     var xa = _first_array(a, q)
@@ -450,12 +459,12 @@ def _chatterjeexi(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         var w = NullOf(SNN_XI_CONTINUOUS if continuous else SNN_XI, placed, 0, n, 0, d, 0, 0, start, 0)
         o_p = permuted_tail(prog, w, o, 2, rs, False, "chatterjeexi").pvalue
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW) if policy == _NP_RAISE else -1
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    lent.put(fields, 0, shape, o)
+    lent.put(fields, 1, shape, o_p)
+    var ran = lent.run(prog, owners, fields)
     if nanw >= 0:
-        _raise_nan(arena, nanw)
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
-    _copy_words(fields.alloc(1, shape), arena, o_p, 2 * d)
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -470,9 +479,9 @@ def _int_word(arena: Int, off: Int) -> Int:
 
 
 struct _Crossed(Movable):
-    """The first program of a cross table, run: the observations' codes in lexical order (`codes`, a line of n a variable,
-    host words of `ran`), how many observations are in some cell, the table's extents and each variable's values
-    (`values`, binary64 host words; -1 for one whose levels were given)."""
+    """The first program of a cross table, run: the observations' codes in lexical order (`codes`, a line of n a variable: their
+    owner word for the second program, x_prep/stats_lent.mojo `run_between`), how many observations are in some cell, the
+    table's extents and the owner word of each variable's values (`values`, binary64; empty where they were not asked for)."""
     var ran: FnProgRun
     var codes: Int
     var n: Int
@@ -489,10 +498,11 @@ struct _Crossed(Movable):
         self.values = values^
 
 
-def _cross(mut prog: EncProgram, owners: List[Int], columns: List[Int], n: Int, levels: List[Int],
-           sizes: List[Int]) raises -> _Crossed:
+def _cross(mut lent: StatsLent, mut prog: EncProgram, owners: List[Int], columns: List[Int], n: Int, levels: List[Int],
+           sizes: List[Int], wide: List[Int]) raises -> _Crossed:
     """The codes of k variables of n observations each (`columns`, float32 arena lines), sorted. `levels[k]`: the arena
-    word of the `sizes[k]` levels given for variable k, or -1 for its own different values."""
+    word of the `sizes[k]` levels given for variable k, or -1 for its own different values. `wide[k]`: those levels in
+    binary64, for a caller that answers the variables' values too; an empty list for one that does not."""
     var k = len(columns)
     var codes = prog.work(k * n)
     var found = List[_Codes]()
@@ -514,18 +524,25 @@ def _cross(mut prog: EncProgram, owners: List[Int], columns: List[Int], n: Int, 
     prep_program_stage(prog.program, SR_NAN, k * n, sorted_)
     for j in range(k):  # driver-loop: over the variables
         prep_program_stage(prog.program, SR_PLACE, n, at[j], pos, n, sorted_ + j * n)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var regions: List[Int] = [sorted_]
+    var words: List[Int] = [k * n]
+    for j in range(len(wide)):  # driver-loop: over the variables whose values are answered
+        regions.append(wide[j] if wide[j] >= 0 else found[j].values)
+        words.append(2 * sizes[j] if wide[j] >= 0 else 2 * (n + 1))
+    var handed = List[Int]()
+    var ran = lent.run_between(prog, owners, regions, words, handed)
     var arena = ran.address()
     var dims = List[Int](capacity=k)
-    var values = List[Int](capacity=k)
+    var values = List[Int](capacity=len(wide))
+    for j in range(len(wide)):  # small-loop(the variables)
+        values.append(handed[1 + j])
     for j in range(k):  # driver-loop: over the variables
-        values.append(found[j].values)
         if found[j].values < 0:
             dims.append(sizes[j])
         else:
             dims.append(_int_word(arena, found[j].count) + (1 if _int_word(arena, found[j].kept) < n else 0))
     var m = _int_word(arena, start + 1)
-    return _Crossed(ran^, sorted_, n, m, dims^, values^)
+    return _Crossed(ran^, handed[0], n, m, dims^, values^)
 
 
 def _cells(dims: List[Int], who: String) raises -> Int:
@@ -540,7 +557,7 @@ def _cells(dims: List[Int], who: String) raises -> Int:
 def _table_of(mut prog: EncProgram, mut owners: List[Int], c: _Crossed, size: Int) -> Int:
     """The counts of the cross table `c`, `size` integers in host words, in a further program."""
     var k = len(c.dims)
-    owners.append(c.ran.address() + 4 * c.codes)
+    owners.append(c.codes)
     var codes = enc_input(prog, k * c.n, len(owners) - 1)
     var o = prog.alloc(2 * size)
     prep_program_stage(prog.program, SR_CELL, size, codes, k, c.n, c.m, prog.put_ints(c.dims), size, o)
@@ -586,9 +603,9 @@ def _sparse_table(mut fields: FnResult, table_at: Int, rows: Int, cols: Int) rai
     fields.alloc_ints(fields.named("count.shape", FN_I64), [2], [rows, cols])
 
 
-def _crosstab(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _crosstab(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.contingency.crosstab(*args, levels=None, sparse=False): the different values of each variable (or the
-    levels given) and the count of every combination, for `sparse` (two variables) as a CSR matrix."""
+    levels given) and the count of every combination, for `sparse` (two variables) as a CSR matrix, which is made on the host."""
     var k = _sample_count(a)
     if k == 0:
         raise Error("TypeError: At least one input sequence is required.")
@@ -626,23 +643,29 @@ def _crosstab(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                 levels[j] = enc_input(prog, sizes[j], len(owners) - 1)
                 wide[j] = prog.alloc(2 * sizes[j])
                 prep_program_stage(prog.program, SM_WIDEN, sizes[j], levels[j], wide[j])
-    var c = _cross(prog, owners, columns, n, levels, sizes)
+    var c = _cross(lent, prog, owners, columns, n, levels, sizes, wide)
     var size = _cells(c.dims, "crosstab")
     var table = EncProgram(xprep_r3("work"))
-    var lent = List[Int]()
-    var o = _table_of(table, lent, c, size)
-    var ran = fn_prog_run(fn_select_plan().route, table, lent)
+    var handed = List[Int]()
+    var o = _table_of(table, handed, c, size)
     var names: List[String] = [String("count")]
     var dtypes: List[Int] = [FN_I64]
     var fields = FnResult(names^, dtypes^)
     for j in range(k):  # driver-loop: over the variables
         var one: List[Int] = [c.dims[j]]
-        var dst = fields.alloc(fields.named("elements_" + String(j), FN_F64), one)
-        _copy_words(dst, c.ran.address(), wide[j] if wide[j] >= 0 else c.values[j], 2 * c.dims[j])
+        var which = fields.named("elements_" + String(j), FN_F64)
+        if lent.lends():
+            handed.append(c.values[j])
+            var values = enc_input(table, 2 * c.dims[j], len(handed) - 1)
+            lent.put(fields, which, one, values)
+        else:
+            _copy_words(fields.alloc(which, one), c.values[j], 0, 2 * c.dims[j])
+    if not sparse:
+        lent.put(fields, 0, c.dims, o)
+    var ran = lent.run(table, handed, fields)
+    lent.land(ran)
     if sparse:
         _sparse_table(fields, ran.address() + 4 * o, c.dims[0], c.dims[1])
-    else:
-        _copy_words(fields.alloc(0, c.dims), ran.address(), o, 2 * size)
     _ = ran^  # read above
     _ = c^  # the second program's input, alive past its run
     _ = len(owners)  # the caller's words, alive past the runs
@@ -664,18 +687,19 @@ def _somers_stages(mut prog: EncProgram, cells: Int, dims: List[Int], alt: Int) 
     return o
 
 
-def _somers_answer(arena: Int, o: Int, cells: Int, dims: List[Int], result: Int) raises:
+def _somers_fields(mut lent: StatsLent, o: Int, cells: Int, dims: List[Int]) raises -> FnResult:
+    """somersd's three answers, placed before the run that writes them."""
     var names: List[String] = [String("statistic"), String("pvalue"), String("table")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_I64]
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
-    _copy_words(fields.alloc(0, scalar), arena, o, 2)
-    _copy_words(fields.alloc(1, scalar), arena, o + 2, 2)
-    _copy_words(fields.alloc(2, dims), arena, cells, 2 * dims[0] * dims[1])
-    _mint(result, fields)
+    lent.put(fields, 0, scalar, o)
+    lent.put(fields, 1, scalar, o + 2)
+    lent.put(fields, 2, dims, cells)
+    return fields^
 
 
-def _somersd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _somersd(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.somersd(x, y=None, alternative='two-sided'): x a table of counts, or x and y two rankings of the same
     objects, crossed first."""
     var xa = _first_array(a, q)
@@ -688,7 +712,7 @@ def _somersd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if n == 0 or n > _WHOLE32:
             raise Error("ValueError: somersd: a ranking takes 1 to " + String(_WHOLE32) + " objects, got " + String(n))
         var first = EncProgram(xprep_r3("work"))
-        var lent: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
+        var rankings: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1]]
         var columns = List[Int]()
         for j in range(2):  # small-loop(the two rankings)
             var src = enc_input(first, 2 * n, j)
@@ -697,15 +721,17 @@ def _somersd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             columns.append(line)
         var none = List[Int](length=2, fill=-1)
         var sizes = List[Int](length=2, fill=0)
-        var c = _cross(first, lent, columns, n, none, sizes)
+        var c = _cross(lent, first, rankings, columns, n, none, sizes, List[Int]())
         var owners = List[Int]()
         var cells = _table_of(prog, owners, c, _cells(c.dims, "somersd"))
         var o = _somers_stages(prog, cells, c.dims, q[unsafe_offset=_Q_ALT])
-        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-        _somers_answer(ran.address(), o, cells, c.dims, result)
+        var fields = _somers_fields(lent, o, cells, c.dims)
+        var ran = lent.run(prog, owners, fields)
+        lent.land(ran)
         _ = ran^  # read above
         _ = c^  # the second program's input, alive past its run
-        _ = len(lent)  # the caller's words, alive past the run
+        _ = len(rankings)  # the caller's words, alive past the run
+        _mint(result, fields)
         return
     if len(xa.dims) != 2:
         raise Error("ValueError: x must be either a 1D or 2D array")
@@ -721,7 +747,8 @@ def _somersd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var broken = _fsum_tree(prog, fl + size, size)
     var filled = _fsum_tree(prog, fl + 2 * size, size)
     var o = _somers_stages(prog, cells, xa.dims, q[unsafe_offset=_Q_ALT])
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var fields = _somers_fields(lent, o, cells, xa.dims)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if _w32(arena, negative) > Float32(0):
         raise Error("ValueError: All elements of the contingency table must be non-negative.")
@@ -729,12 +756,13 @@ def _somersd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         raise Error("ValueError: All elements of the contingency table must be integer.")
     if _w32(arena, filled) < Float32(2):
         raise Error("ValueError: At least two elements of the contingency table must be nonzero.")
-    _somers_answer(arena, o, cells, xa.dims, result)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
 
 
-def _margins(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _margins(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.contingency.margins(a): the table's sums over all axes but one, for each axis, every axis kept."""
     var xa = _first_array(a, q)
     var r = len(xa.dims)
@@ -757,12 +785,12 @@ def _margins(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var o = prog.alloc(2 * words)
     if words > 0:
         prep_program_stage(prog.program, SR_MARGIN, words, x, r, prog.put_ints(desc), o)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     for k in range(r):  # small-loop(the table's axes)
         var shape = List[Int](length=r, fill=1)
         shape[k] = xa.dims[k]
-        _copy_words(fields.alloc(fields.named("margins_" + String(k), FN_F64), shape), ran.address(), o + 2 * desc[r + k],
-                    2 * xa.dims[k])
+        lent.put(fields, fields.named("margins_" + String(k), FN_F64), shape, o + 2 * desc[r + k])
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -771,7 +799,7 @@ def _margins(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- the interval of a quantile
 
 
-def _quantile_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _quantile_ci(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.quantile_test(x, p=p, alternative=..., axis=..., keepdims=...).confidence_interval(confidence_level)."""
     if not (f[unsafe_offset=_F_LEVEL] > 0.0 and f[unsafe_offset=_F_LEVEL] < 1.0):
         raise Error("ValueError: `confidence_level` must be a number between 0 and 1.")
@@ -795,9 +823,10 @@ def _quantile_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var parw = _words(prog, par)
     var o = prog.alloc(4 * d)
     prep_program_stage(prog.program, SR_QUANTILE_CI, d, seg, start, n, parw, q[unsafe_offset=_Q_ALT], o, o + 2 * d)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    _copy_words(fields.alloc(0, shape), ran.address(), o, 2 * d)
-    _copy_words(fields.alloc(1, shape), ran.address(), o + 2 * d, 2 * d)
+    lent.put(fields, 0, shape, o)
+    lent.put(fields, 1, shape, o + 2 * d)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -814,24 +843,33 @@ def stats_ranks_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
                 or not result):
             raise Error("RuntimeError: stats ranks entry: the request layout differs")
         var r = _Request(aa, pp, ff)
-        var a = r.a
         var q = r.q
+        var lent = StatsLent()
+        if operation == SR_FN_CROSSTAB:
+            lent.samples(r.a, SR_FN_ADDRESSES, 0)
+            lent.samples(r.a, SR_FN_ADDRESSES, 1)
+        else:
+            var wide = operation == SR_FN_SOMERSD or operation == SR_FN_MARGINS
+            lent.array(r.a, q, SR_FN_ADDRESSES, 0, 0, _Q_DTYPES, wide)
+            lent.array(r.a, q, SR_FN_ADDRESSES, 1, 9, _Q_DTYPES + 1, wide)
+        var a = lent.words(r.a)
         if operation == SR_FN_PAGE_TREND:
-            _page_trend(a, q, result)
+            _page_trend(lent, a, q, result)
         elif operation == SR_FN_WEIGHTEDTAU:
-            _weightedtau(a, q, result)
+            _weightedtau(lent, a, q, result)
         elif operation == SR_FN_CHATTERJEEXI:
-            _chatterjeexi(a, q, result)
+            _chatterjeexi(lent, a, q, result)
         elif operation == SR_FN_SOMERSD:
-            _somersd(a, q, result)
+            _somersd(lent, a, q, result)
         elif operation == SR_FN_QUANTILE_CI:
-            _quantile_ci(a, q, r.f, result)
+            _quantile_ci(lent, a, q, r.f, result)
         elif operation == SR_FN_CROSSTAB:
-            _crosstab(a, q, result)
+            _crosstab(lent, a, q, result)
         elif operation == SR_FN_MARGINS:
-            _margins(a, q, result)
+            _margins(lent, a, q, result)
         else:
             raise Error("RuntimeError: unknown stats ranks function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

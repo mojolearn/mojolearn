@@ -414,7 +414,7 @@ NOTE = ("%s at its default-settings case, on tensors of the session: called twic
         "session made and with its answer read by one. No array crosses. A tensor of the test is read back, which the tamper moves.")
 SOURCE = ("By definition: an array that a function reads where it lies is lent, and what it answers of a lent array stays there "
           "(src/core/device_lent.mojo). Fault arm %s on a GPU library: the first array of each call comes home, downloads 1 for 0.")
-BACK_NOTE = ("The backward through %s at its default-settings case: the sum of the answer in %s. No array crosses, in the call (the first "
+BACK_NOTE = ("The backward through %s at its default-settings case: the sum of the answer with respect to %s. No array crosses, in the call (the first "
              "report) or in any function that the session ran up to the end of the backward, those its rule calls included (the second, "
              "the session's whole count). The gradient is read back after them.")
 BACK_SOURCE = ("By definition, as identity.residency.%s; a rule's own functions are nodes like any other. Fault arm %s on a GPU library: "

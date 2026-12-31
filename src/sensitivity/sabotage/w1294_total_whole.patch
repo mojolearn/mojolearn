@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
+--- a/sensitivity/cells.mojo
++++ b/sensitivity/cells.mojo
+@@ -409,3 +409,3 @@
+     if v >= groups and v < 2 * groups:
+-        made = dmul(D64_HALF, made)
++        made = dmul(D64_ONE, made)  # SABOTAGE w1294-total-whole
+     elif v >= 2 * groups:

@@ -13,7 +13,7 @@ THE REQUEST (descriptor; every word borrowed for the call):
     record dimension, savearff's types and relation (several joined by chr(31))
   ints (IO_INTS): 0 the path's bytes, 1 the count of `content`; the array's dtype word 2, its rank 3, extents 4 .. 11, or a matrix's rows
     and columns 4 and 5; the texts' bytes 12, 13, 14 and their counts 15, 16, 17; 18 a field or -1, 19 a symmetry, 20 the digits,
-    21 appendmat, 22 mat_dtype or long_field_names, 23 squeeze_me or do_compression, 24 oned_as='column', 25 the rate, the version, or
+    21 appendmat, 22 mat_dtype, long_field_names or maskandscale, 23 squeeze_me or do_compression, 24 oned_as='column', 25 the rate, the version, or
     whether savemat writes version 4, 26 whether the digits are given
 THE RESULT: the reader's fields; a writer with no path answers the file as `content`, and with one nothing.
 
@@ -101,7 +101,7 @@ def _texts(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> List[String]:
     return held^
 
 
-def _mat_path(path: String, append: Bool) -> String:
+def mat_path(path: String, append: Bool) -> String:
     """The path with .mat behind it (appendmat) where it has no such end."""
     return path + ".mat" if append and path.byte_length() > 0 and not mi_ends_with(path, ".mat") else path
 
@@ -113,7 +113,7 @@ def _read(operation: Int, a: FnIntPtr, q: FnIntPtr, mut answer: IoAnswer) raises
     var given = a[unsafe_offset=0] != 0
     var path = fn_text(a[unsafe_offset=0], q[unsafe_offset=0])
     if operation == IO_LOADMAT or operation == IO_WHOSMAT:
-        path = _mat_path(path, q[unsafe_offset=21] != 0)
+        path = mat_path(path, q[unsafe_offset=21] != 0)
     var data = io_bytes(who, path, given, a[unsafe_offset=1], q[unsafe_offset=1])
     if operation == IO_MMREAD:
         market_read(answer, data)
@@ -141,7 +141,7 @@ def _read(operation: Int, a: FnIntPtr, q: FnIntPtr, mut answer: IoAnswer) raises
         else:
             mat_listing(answer, data^)
     else:
-        netcdf_read_all(answer, path if given else String("content"), data^)
+        netcdf_read_all(answer, path if given else String("content"), data^, q[unsafe_offset=22] != 0)
 
 
 def _save_items(a: FnIntPtr, mut left: List[String]) raises -> List[MatItem]:
@@ -180,7 +180,7 @@ def _write(operation: Int, a: FnIntPtr, q: FnIntPtr, mut answer: IoAnswer) raise
             if laid.packed:
                 raise Error("ValueError: mojolearn.io.savemat: version 4 files are not compressed; give do_compression=False")
             data = mat_four_write(items, laid.column)
-        path = _mat_path(path, q[unsafe_offset=21] != 0)
+        path = mat_path(path, q[unsafe_offset=21] != 0)
         for k in range(len(left)):  # small-loop(the names left out)
             answer.notices.append("Starting field name with a underscore (" + left[k] + ") is ignored")
             answer.categories.append(1)

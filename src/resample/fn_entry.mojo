@@ -58,7 +58,8 @@ THE REQUEST (all words borrowed until return; the generic call keeps the buffers
     resample table (`NativeDescriptorCall`), 12 (unused since lane w602: the statistic is read by its code),
     13 `devices` (float64 words; their count in ints 29; 0 None: lane w520-d2, `_devices_enter`), 14 reserved
   ints (RS_FN_INTS):
-    0 2 reserved; 1 random_state given (0: None; lane w602a, stats.*); 3 random_state
+    0 reserved; 2 the handle of the UserObjective given for bootstrap's or permutation_test's statistic (0: a named one; lane w1287,
+    `_program_bootstrap`, `_program_permutation`: table operations 12 and 13); 1 random_state given (0: None; lane w602a, stats.*); 3 random_state
     (stats.*: SciPy 1.18's legacy rng); 4 statistic / integrand code; 5 n_resamples / n_samples
     (mc); 6 rng / random_state; 7 method; 8 alternative; 9 r_first / i_first; 10 paired; 11 permutation_type
     (0 independent, 1 samples, 2 pairings); 12 13 lower / upper counts; 14 n (resample_indices); 15 n_samples (None: RS_FN_NONE);
@@ -104,7 +105,9 @@ from parallel.parallel_classical_plan import pc_devices_admit
 # lane w602 (T2): rng=None is the samplers' group (the fixed seed at each call); the exact test's
 # counts and the statistic names / sample counts
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
+from core.host_finite_scan import host_all_finite_f32
 from resample.draw_cells import DRAWN_STRATIFIED, DRAWN_WEIGHTED
+from resample.program_words import PS_BOOTSTRAP, PS_PERMUTATION
 from resample.stratify_codes import stratify_codes
 from resample.resample_statistics import (
     STAT_COUNT,
@@ -162,6 +165,7 @@ comptime _A_TABLE = 11
 comptime _I_PRIOR_RANK = 16  # bootstrap_result's rank, then its extents (ints 17 .. 24; resample's own words for the others)
 #: SciPy's DegenerateDataWarning of an interval whose end is NaN (scipy/stats/_resampling.py `bootstrap`)
 comptime _DEGENERATE = "The BCa confidence interval cannot be calculated. This problem is known to occur when the distribution is degenerate or the statistic is np.min."
+comptime _I_PROGRAM = 2  # lane w1287: the UserObjective given for the statistic (0: a named one)
 comptime _I_CODE = 4
 comptime _I_R = 5
 comptime _I_SEED = 6
@@ -507,6 +511,8 @@ def _bootstrap(a: WP, q: WP, f: FP) raises -> Int:
     if m < 1:
         raise Error("ValueError: mojolearn bootstrap: `data` must contain at least one sample.")
     var cut = _slices(a, q, m, who)
+    if q[unsafe_offset=_I_PROGRAM] != 0:
+        return _program_bootstrap(a, q, f, cut)
     var code = _statistic(q, f, who)
     var batch = _batch(q, who)
     var r = q[unsafe_offset=_I_R]
@@ -667,6 +673,8 @@ def _permutation(a: WP, q: WP, f: FP) raises -> Int:
     if m < 1:
         raise Error("ValueError: mojolearn permutation_test: `data` must contain at least one sample.")
     var cut = _slices(a, q, m, who)
+    if q[unsafe_offset=_I_PROGRAM] != 0:
+        return _program_permutation(a, q, f, cut)
     var code = _statistic(q, f, who)
     var batch = _batch(q, who)
     var r = q[unsafe_offset=_I_R]
@@ -833,6 +841,150 @@ def _nulls_first(nulls: Int, field: Int, count: Int, slices: Int) raises:
             dst.unsafe_store(k * slices + s, src[unsafe_offset=s * count + k])
 
     host_items(line, count, 2 * count * slices)
+
+
+# ---------------------------------------------------------------- a statistic of the caller's own (lane w1287)
+
+
+def _program_admitted(q: WP, f: FP, who: String) raises -> Int:
+    """The handle of the UserObjective given for `statistic`; what names a statistic of the table's own, or spreads its replicates over
+    several devices, is refused beside one."""
+    if f[unsafe_offset=1] != 0.5:
+        raise Error("ValueError: mojolearn " + who + ": q_or_prop is a parameter of the statistics 'quantile' and "
+                    + "'trimmed_mean', not of a saved program")
+    if q[unsafe_offset=_I_DEVICES] > 1:
+        raise Error("ValueError: mojolearn " + who + ": devices spreads the resamples of a named statistic; a saved program "
+                    + "runs on one device: pass devices=None")
+    return q[unsafe_offset=_I_PROGRAM]
+
+
+def _program_bootstrap(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
+    """`_bootstrap` of a saved program's statistic, of any number of samples: table operation 12 a slice (resample/
+    program_statistic.mojo), one after another, for the resamples of each already fill the cores or the device."""
+    var who = String("bootstrap")
+    var program = _program_admitted(q, f, who)
+    var batch = _batch(q, who)
+    var drawn = q[unsafe_offset=_I_R]
+    var before = fn_array(a, q, _A_PRIOR, _I_PRIOR_RANK, -1)
+    var p = before.dims[len(before.dims) - 1] if len(before.dims) > 0 else 0
+    if before.given() and before.dims != _with_axis(cut.shape, p):
+        raise Error("ValueError: mojolearn bootstrap: bootstrap_result must be a previous result's bootstrap_distribution on data "
+                    + "of the same shape: got shape " + fn_shape_text(before.dims) + ", and the slices of this data are "
+                    + fn_shape_text(cut.shape))
+    if drawn < 0:
+        raise Error("ValueError: mojolearn bootstrap: `n_resamples` must be a non-negative integer.")
+    if drawn == 0 and p == 0:
+        raise Error("ValueError: mojolearn bootstrap: Either `bootstrap_result.bootstrap_distribution.size` or "
+                    + "`n_resamples` must be positive.")
+    var m = len(cut.sizes)
+    var paired = m > 1 and q[unsafe_offset=_I_PAIRED] != 0
+    var total = p + drawn
+    for j in range(m):  # driver-loop: over the samples
+        if paired and cut.sizes[j] != cut.sizes[0]:
+            raise Error("ValueError: mojolearn bootstrap: When `paired is True`, all samples must have the same "
+                        + "length along `axis`")
+        if not host_all_finite_f32(f32_ptr(cut.at[j]), cut.count * cut.sizes[j]):
+            raise Error("ValueError: mojolearn bootstrap: sample " + String(j) + " contains NaN or infinity; every value of the "
+                        + "samples must be finite.")
+    var names: List[String] = ["confidence_interval", "bootstrap_distribution", "standard_error", "point_estimate",
+                               "sorted_distribution", "order_low", "order_high"]
+    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F32, MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
+    var res = FnResult(names^, dtypes^)
+    var interval = _f64_at(res.alloc(0, _with_axis(cut.shape, 2)))
+    var distribution = res.alloc(1, _with_axis(cut.shape, total))
+    var error = _f64_at(res.alloc(2, cut.shape))
+    var estimate = _f64_at(res.alloc(3, cut.shape))
+    var ordered = res.alloc(4, _with_axis(cut.shape, total))
+    var low = _i64_at(res.alloc(5, cut.shape))
+    var high = _i64_at(res.alloc(6, cut.shape))
+    var ints: List[Int] = [program, m, 1 if paired else 0, drawn, _seed(q, who), q[unsafe_offset=_I_METHOD], q[unsafe_offset=_I_ALT],
+                           q[unsafe_offset=_I_FIRST], p, batch]
+    ints.extend(cut.sizes.copy())
+    var undefined = False
+    var scalars = List[Float64](length=6, fill=0.0)
+    for s in range(cut.count):  # driver-loop: over the slices (one table call each)
+        var addresses = List[Int]()
+        for j in range(m):  # small-loop(the samples)
+            addresses.append(cut.sample(j, s))
+        addresses.append(distribution + 4 * s * total)
+        addresses.append(ordered + 4 * s * total)
+        addresses.append(Int(scalars.unsafe_ptr()))
+        addresses.append(before.address + 4 * s * p if p > 0 else 0)
+        _ = _table(a, PS_BOOTSTRAP, addresses, ints, [f[unsafe_offset=0]])
+        estimate[unsafe_offset=s] = scalars[0]
+        error[unsafe_offset=s] = scalars[1]
+        interval[unsafe_offset=2 * s] = scalars[2]
+        interval[unsafe_offset=2 * s + 1] = scalars[3]
+        low[unsafe_offset=s] = Int64(Int(scalars[4]))
+        high[unsafe_offset=s] = Int64(Int(scalars[5]))
+        undefined = undefined or scalars[2] != scalars[2] or scalars[3] != scalars[3]
+    _ = len(cut.held)  # the slices laid anew, read through their addresses above
+    if undefined:
+        res.notice(MEMBER_NOTICE_CATEGORY_DEGENERATE_DATA, String(_DEGENERATE))
+    return res.mint()
+
+
+def _program_permutation(a: WP, q: WP, f: FP, cut: _Slices) raises -> Int:
+    """`_permutation` of a saved program's statistic, of any number of samples: table operation 13 a slice. Every sample is rearranged as
+    SciPy rearranges it, the order of its observations included, for the program may read it."""
+    var who = String("permutation_test")
+    var program = _program_admitted(q, f, who)
+    var batch = _batch(q, who)
+    var r = q[unsafe_offset=_I_R]
+    if r <= 0:
+        raise Error("ValueError: mojolearn permutation_test: `n_resamples` must be a positive integer.")
+    var first = q[unsafe_offset=_I_FIRST]
+    var kind = q[unsafe_offset=_I_PTYPE]
+    var m = len(cut.sizes)
+    var n = cut.sizes[0]
+    if kind == 0 and m < 2:
+        raise Error("ValueError: mojolearn permutation_test: `data` must be a tuple containing at least two samples")
+    for j in range(1, m):  # small-loop(the samples after the first)
+        if kind != 0 and cut.sizes[j] != n:
+            raise Error("ValueError: mojolearn permutation_test(permutation_type='" + ("samples" if kind == 1 else "pairings")
+                        + "'): the samples must be PAIRED, the same length; got n_x=" + String(n) + ", n_y=" + String(cut.sizes[j]))
+    var exact = 0
+    if first == 0:
+        if kind == 1:
+            exact = exact_sign_count(n, r, max(m, 2))
+        elif kind == 2:
+            exact = exact_pairing_count(n, r, m)
+        else:
+            exact = exact_partitions_count(cut.sizes, r)[0]
+    var count = exact if exact > 0 else r
+    var names: List[String] = ["statistic", "pvalue", "null_distribution", "count_less", "count_greater"]
+    var dtypes: List[Int] = [MEMBER_F64, MEMBER_F64, MEMBER_F32, MEMBER_I64, MEMBER_I64]
+    var res = FnResult(names^, dtypes^)
+    var statistic = _f64_at(res.alloc(0, cut.shape))
+    var pvalue = _f64_at(res.alloc(1, cut.shape))
+    var null_shape: List[Int] = [count]
+    null_shape.extend(cut.shape.copy())
+    var null_field = res.alloc(2, null_shape)
+    var less = _i64_at(res.alloc(3, cut.shape))
+    var greater = _i64_at(res.alloc(4, cut.shape))
+    var turned = List[Float32](unsafe_uninit_length=count * cut.count if cut.count > 1 else 0)
+    var nulls = Int(turned.unsafe_ptr()) if cut.count > 1 else null_field
+    # (the exact test reads no seed: no entropy is drawn for it)
+    var ints: List[Int] = [program, m, kind, count, _seed(q, who) if exact == 0 else 0, q[unsafe_offset=_I_ALT], first,
+                           1 if exact > 0 else 0, batch]
+    ints.extend(cut.sizes.copy())
+    var scalars = List[Float64](length=4, fill=0.0)
+    for s in range(cut.count):  # driver-loop: over the slices (one table call each)
+        var addresses = List[Int]()
+        for j in range(m):  # small-loop(the samples)
+            addresses.append(cut.sample(j, s))
+        addresses.append(nulls + 4 * s * count)
+        addresses.append(Int(scalars.unsafe_ptr()))
+        _ = _table(a, PS_PERMUTATION, addresses, ints, List[Float64]())
+        statistic[unsafe_offset=s] = scalars[0]
+        pvalue[unsafe_offset=s] = scalars[1]
+        less[unsafe_offset=s] = Int64(Int(scalars[2]))
+        greater[unsafe_offset=s] = Int64(Int(scalars[3]))
+    _ = len(cut.held)  # the slices laid anew, read through their addresses above
+    if cut.count > 1:
+        _nulls_first(nulls, null_field, count, cut.count)
+    _ = len(turned)
+    return res.mint()
 
 
 def _monte_carlo(a: WP, q: WP) raises:

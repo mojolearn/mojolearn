@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_read.mojo b/formats/io_mat_read.mojo
+--- a/formats/io_mat_read.mojo
++++ b/formats/io_mat_read.mojo
+@@ -428,3 +428,3 @@
+         return e.next
+-    if m.array_class != MX_CELL and m.array_class != MX_STRUCT and m.array_class != MX_OBJECT:
++    if m.array_class != MX_CELL and m.array_class != MX_STRUCT:  # SABOTAGE w1288-mat-object-unread
+         raise Error("NotImplementedError: mojolearn.io.loadmat: the " + class_name(m.array_class, 0) + " '" + m.name + "' is not read; leave it out with variable_names")

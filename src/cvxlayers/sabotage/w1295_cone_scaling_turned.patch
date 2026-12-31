@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/cone_body.mojo b/cvxlayers/cone_body.mojo
+--- a/cvxlayers/cone_body.mojo
++++ b/cvxlayers/cone_body.mojo
+@@ -134,3 +134,3 @@
+     var part = ddiv(d, dadd(D64_ONE, w0))
+-    part = dsub(part, v0) if inverse else dadd(part, v0)
++    part = dadd(part, v0)  # SABOTAGE (w1295-cone-scaling-turned)
+     for i in range(first + 1, end):  # native data loop (as above)

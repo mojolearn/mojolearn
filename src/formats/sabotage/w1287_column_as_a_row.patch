@@ -1,0 +1,12 @@
+diff --git a/formats/sparse_make_entry.mojo b/formats/sparse_make_entry.mojo
+--- a/formats/sparse_make_entry.mojo
++++ b/formats/sparse_make_entry.mojo
+@@ -244,6 +244,6 @@
+     var rank = 2 if _sparse_word(x.dtype) else x.rank()
+-    if rank != 1:
++    if rank > 8:  # SABOTAGE w1287-column-as-a-row: a matrix is answered as it is
+         raise Error("ValueError: mojolearn.sparse.expand_dims: A has one axis, so that the answer is a matrix; of " + String(rank)
+                     + " axes it would have " + String(rank + 1) + ", which no matrix here has")
+-    var axis = q[unsafe_offset=35]
++    var axis = 0 * q[unsafe_offset=35]  # SABOTAGE w1287-column-as-a-row: always a row
+     if axis < -2 or axis > 1:

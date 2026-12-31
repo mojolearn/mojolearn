@@ -146,6 +146,8 @@ def tensor_of(a, reads):
             raise Untested("form", "%s holds a number past int32" % key)
         return Tensor("I32", a["shape"], map(int, a["data"]))
     if dtype in WHOLE | {"F32", "F64"} and "F32" in reads:
+        if any(isinstance(x, (int, float)) and x == x and abs(x) not in (float("inf"),) and abs(x) > 3.4028234663852886e38 for x in a["data"]):
+            raise Untested("form", "%s holds a number past float32" % key)
         return Tensor("F32", a["shape"], map(element, a["data"]))
     if dtype in ("TEXT", "BF16", "F16", "DATETIME_NS"):
         raise Untested("form", "%s holds %s" % (key, dtype))

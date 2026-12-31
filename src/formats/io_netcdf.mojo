@@ -4,21 +4,25 @@
 module note has the layout; and written here in versions 1 (32-bit offsets) and 2 (64-bit offsets).
 
 READ. The dimensions, every variable as an array in its own type, the names of its dimensions, and the attributes of the file and of
-each variable: a text, or numbers. NetCDF's characters come as their codes, uint8.
+each variable: a text, or numbers. NetCDF's characters come as their codes, uint8. With maskandscale a variable that has a
+scale_factor, an add_offset or a missing value is float64, scaled, with NaN where SciPy's masked array has its mask.
 
 WRITTEN. Each array of the caller's with its dimensions' names, texts as attributes. A variable whose first dimension is the record
 dimension is laid out a record at a time with the others of its kind, each padded to four bytes but where it is the only one. The
 bytes of an array are turned to the format's order, the greatest first, over the host's cores. No state."""
+from std.memory import bitcast
+from checks.numerics import pinned_mul_f64
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_U32, FN_U8, FnArray, fn_item_bytes, fn_lent
 from core.host_column import host_items
 from core.member_dtypes import MEMBER_I16, MEMBER_I8, MEMBER_U16, MEMBER_U64
 from core.result_array import result_shaped
 from core.result_keys import answer_text_key
 from core.result_words import result_words
+from formats.formats_io import mi_f32, mi_f64, mi_i16, mi_i32, mi_i64, mi_u16, mi_u32, mi_u64
 from formats.io_words import IoAnswer
 from formats.netcdf_read import (
-    NC_BYTE, NC_CHAR, NC_DOUBLE, NC_FLOAT, NC_INT, NC_INT64, NC_SHORT, NC_UINT, NC_UINT64, NC_USHORT, NcAttr, NcFile,
-    nc_from_bytes, nc_gathered, nc_runs, nc_type_size,
+    NC_BYTE, NC_CHAR, NC_DOUBLE, NC_FLOAT, NC_INT, NC_INT64, NC_SHORT, NC_UINT, NC_UINT64, NC_USHORT, NcAttr, NcFile, NcVar,
+    nc_attr_index, nc_from_bytes, nc_gathered, nc_runs, nc_type_size,
 )
 
 comptime _I32_MOST = 2147483647
@@ -72,8 +76,86 @@ def _attributes(mut answer: IoAnswer, path: String, f: NcFile, attrs: List[NcAtt
                 answer.put(result_words(name^, numbers))
 
 
-def netcdf_read_all(mut answer: IoAnswer, path: String, var data: List[UInt8]) raises:
-    """netcdf_file(filename, 'r'): the five mappings and the record dimension's name."""
+struct _Scale(ImplicitlyCopyable, Movable):
+    """What maskandscale=True applies to a variable: its attributes' numbers, each if it has them."""
+    var scaled: Bool
+    var factor: Float64
+    var offset: Float64
+    var masked: Bool
+    var missing: Float64
+
+    def __init__(out self, f: NcFile, v: NcVar) raises:
+        self.scaled = False
+        self.factor = 1.0
+        self.offset = 0.0
+        self.masked = False
+        self.missing = 0.0
+        if v.nc_type == NC_CHAR:
+            return
+        var names: List[String] = [String("scale_factor"), String("add_offset"), String("missing_value"), String("_FillValue")]
+        for k in range(len(names)):  # small-loop(the four attributes)
+            var at = nc_attr_index(v.attrs, names[k])
+            if at < 0 or v.attrs[at].nc_type == NC_CHAR or v.attrs[at].count != 1:
+                continue
+            var number = f.attr_numbers(v.attrs[at])[0]
+            if k == 0:
+                self.factor = number
+                self.scaled = True
+            elif k == 1:
+                self.offset = number
+                self.scaled = True
+            else:  # (_FillValue, the last, goes before missing_value)
+                self.missing = number
+                self.masked = True
+
+    def any(self) -> Bool:
+        return self.scaled or self.masked
+
+
+@always_inline
+def _number_at(data: List[UInt8], nc_type: Int, i: Int) -> Float64:
+    """Number i of a variable's bytes, the greatest byte first."""
+    if nc_type == NC_DOUBLE:
+        return mi_f64(data, 8 * i, True)
+    if nc_type == NC_FLOAT:
+        return mi_f32(data, 4 * i, True)
+    if nc_type == NC_INT:
+        return Float64(mi_i32(data, 4 * i, True))
+    if nc_type == NC_SHORT:
+        return Float64(mi_i16(data, 2 * i, True))
+    if nc_type == NC_BYTE:
+        var b = Int(data[i])
+        return Float64(b - 256 if b >= 128 else b)
+    if nc_type == NC_USHORT:
+        return Float64(mi_u16(data, 2 * i, True))
+    if nc_type == NC_UINT:
+        return Float64(mi_u32(data, 4 * i, True))
+    if nc_type == NC_INT64:
+        return Float64(mi_i64(data, 8 * i, True))
+    if nc_type == NC_UINT64:
+        return Float64(mi_u64(data, 8 * i, True))
+    return Float64(Int(data[i]))
+
+
+def _scaled(data: List[UInt8], count: Int, nc_type: Int, s: _Scale) -> List[UInt8]:
+    """The numbers as float64: number * scale_factor + add_offset, NaN for the missing value."""
+    var got = List[UInt8](length=max(8 * count, 8), fill=UInt8(0))
+
+    def one(i: Int) {mut got, imm data, imm nc_type, imm s}:
+        var x = _number_at(data, nc_type, i)
+        var gone = s.masked and (x == s.missing or (x != x and s.missing != s.missing))
+        if s.scaled:
+            x = pinned_mul_f64(x, s.factor) + s.offset
+        var word = UInt64(0x7FF8000000000000) if gone else bitcast[DType.uint64](x)
+        for b in range(8):  # small-loop(a number's bytes)
+            got[8 * i + b] = UInt8((word >> UInt64(8 * b)) & 255)
+
+    host_items(one, count, 8 * count)
+    return got^
+
+
+def netcdf_read_all(mut answer: IoAnswer, path: String, var data: List[UInt8], scale: Bool) raises:
+    """netcdf_file(filename, 'r'): the five mappings and the record dimension's name; `scale`: maskandscale."""
     var f = nc_from_bytes(path, data^)
     if len(f.dim_names) == 0:
         answer.nesting.as_empty_mapping("dimensions")
@@ -89,8 +171,12 @@ def netcdf_read_all(mut answer: IoAnswer, path: String, var data: List[UInt8]) r
         var runs = nc_runs(f, v)
         var dtype = _dtype_of(v.nc_type)
         var bytes = nc_gathered(f, v, runs)
-        answer.put(result_shaped("variables." + key, dtype, f.dims_of(v),
-                                 _turned(Span(bytes), runs.runs * runs.values, nc_type_size(v.nc_type))))
+        var asked = _Scale(f, v)
+        if scale and asked.any():
+            answer.put(result_shaped("variables." + key, FN_F64, f.dims_of(v), _scaled(bytes, runs.runs * runs.values, v.nc_type, asked)))
+        else:
+            answer.put(result_shaped("variables." + key, dtype, f.dims_of(v),
+                                     _turned(Span(bytes), runs.runs * runs.values, nc_type_size(v.nc_type))))
         answer.texts("variable_dimensions." + key, f.dim_names_of(v))
         _attributes(answer, "variable_attributes." + key, f, v.attrs)
     _attributes(answer, "attributes", f, f.attrs)

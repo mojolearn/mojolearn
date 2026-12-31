@@ -44,15 +44,13 @@ diff --git a/interpolate/surface_entry.mojo b/interpolate/surface_entry.mojo
      return made^
 
 
-@@ -982,7 +982,7 @@
-     var fields = ip_fields(names^)
-     for e in range(2):  # small-loop(the two axes)
-         var t = ip_line(InterpArray(a, q, e), where, String("tx") if e == 0 else String("ty"))
+@@ -1058,5 +1058,5 @@
+             continue
+         var t = ip_line(given, where, name)
 -        ip_write(fields, e, t, ip_one(len(t)))
 +        ip_write(fields, e, List[Float64](length=len(t), fill=t[0]), ip_one(len(t)))  # SABOTAGE (w806-surface-coefficients)
-     ip_ran_on_cpu(fields, "both axes' knots are the caller's, checked and copied")
-     return fields^
-
+     if there:
+         ip_ended[DEVICE](kept, fields)
 @@ -993,11 +993,11 @@
      var g = SurfaceGiven(a, q, 0, String("mojolearn.interpolate.bivariate_spline_coeffs"))
      var fields = ip_field(String("coeffs"))

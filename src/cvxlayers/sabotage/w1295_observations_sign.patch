@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/system_cells.mojo b/cvxlayers/system_cells.mojo
+--- a/cvxlayers/system_cells.mojo
++++ b/cvxlayers/system_cells.mojo
+@@ -81,3 +81,3 @@
+             acc = dadd(acc, dmul(dfrom_f32(C.p[from_p + r * n + i]), dfrom_f32(C.c[at + r])))
+-        return dneg(acc)
++        return acc  # SABOTAGE (w1295-observations-sign)
+     var v = dfrom_f32(C.c[at + i])

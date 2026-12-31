@@ -1,5 +1,5 @@
 function varargout = convolve1d(varargin)
-%CONVOLVE1D  Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
+%CONVOLVE1D  Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Whether the weights are symmetric decides how each element's sum is taken, so they are read on the host; the input is read where it lies. Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
 %   [out] = mojolearn.ndimage.convolve1d(input, weights, axis, mode, cval, origin, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     input: an array (labels/U8/U32/C64/C128). The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the minimum, maximum, rank and grey morphology filters refuse it.

@@ -46,7 +46,8 @@ and changing no answer) are counted over every reference together and are not di
   `OPEN_WORK_0.9.2.md`).
 - **float32**: `GaussianProcessRegressor(alpha=2**-20)`: 1e-10 is lost on a float32 diagonal.
 - **A deprecation sentinel in scikit-learn**: the default here is the value it stands for.
-- **A method word runs the algorithm it names or is refused in words** (`sag`, `saga`, `newton-cg`, `amg` and others).
+- **A method word runs the algorithm it names or is refused in words** (`sag` and others; `newton-cg` and `newton-cholesky`
+  run Newton's method in LogisticRegression and LogisticRegressionCV since lane w1289).
 - **Python objects of scikit-learn's own**: `build_analyzer`, the kernels' `hyperparameter_*`, `Birch.root_`.
 - **Memory only**: `cache_size` of the kernel SVMs. **One type**: `dtype=None` of the two encoders.
 - **Accepted and changing no answer**: `verbose`, `n_jobs`, `copy`, `cache_size`, each documented so.

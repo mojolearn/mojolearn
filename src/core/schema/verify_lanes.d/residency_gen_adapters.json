@@ -11,5 +11,18 @@
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "adapters.medimage.one_hot"}, {"key": "arguments", "kind": "str", "text": "{\"classes\": 3, \"labels\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x1"}], "also": {"$a2": "field:outputs#0"}},
              {"method": "scale", "values": [{"key": "input", "ref": "$a2"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$r3"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$t"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$t"}], "digest": true}]},
+  {"lane": "identity.residency.adapters.h5ad.SingleCellData", "profile": "identity",
+   "note": "adapters.h5ad.SingleCellData, in SingleCellData.set, with what it needs made first, from its default-settings case, on tensors of the session: called twice, the second time on a new object and on tensors that an operation of the session made. No array crosses. A tensor of the test is read back, which the tamper moves.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"SingleCellData\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"SingleCellData.set\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"SingleCellData\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"SingleCellData.set\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By definition: an array that a function reads where it lies is lent, and what it answers of a lent array stays there (src/core/device_lent.mojo). Fault arm residency-adapters on a GPU library: the first array of each call comes home, downloads 1 for 0.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 4], "data": [1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0, 1.0, 2.0]}], "as": "$x1"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "SingleCellData"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$a2": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "SingleCellData.set"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 1}, \"data\": {\"@input\": 0}, \"slot\": \"X\", \"key\": \"\"}"}, {"key": "inputs", "ref": "$x1"}, {"key": "inputs", "ref": "$a2"}]},
+             {"method": "scale", "values": [{"key": "input", "ref": "$x1"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$r3"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "SingleCellData"}, {"key": "arguments", "kind": "str", "text": "{\"@new\": {}}"}], "also": {"$a4": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "SingleCellData.set"}, {"key": "arguments", "kind": "str", "text": "{\"@state\": {\"@input\": 1}, \"data\": {\"@input\": 0}, \"slot\": \"X\", \"key\": \"\"}"}, {"key": "inputs", "ref": "$r3"}, {"key": "inputs", "ref": "$a4"}]},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]}
  ]}

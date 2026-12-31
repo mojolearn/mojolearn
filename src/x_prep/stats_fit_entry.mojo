@@ -12,7 +12,7 @@ THE REQUEST (borrowed for the call):
   ints (SF_FN_INTS): 0 the data's rank, 1 .. 8 its extents, 9 the method (0 'MLE', 1 'MM'), 10 .. 14: 1 where f0, f1, f2, floc,
     fscale is given (0: None), 15 theta's rank, 16 .. 23 its extents, 24 .. 28: 1 where a starting guess is given, of the
     shapes, loc and scale, 29: 1 where the data are CensoredData's rows (low, high), 30: 1 where f3 is given, 31: where the
-    fourth shape's guess is
+    fourth shape's guess is, 32 the data's dtype word, 33 theta's
   floats (SF_FN_FLOATS): 0 .. 2 f0, f1, f2, 3 floc, 4 fscale, 5 .. 9 the starting guesses, 10 f3, 11 the fourth shape's guess
 THE RESULT: a fit's shape parameters by their names, loc, scale; nnlf's `result`.
 
@@ -46,6 +46,9 @@ THE GPU PATH: one x_prep program for the sums, a second for a root over the data
 fn_select_plan), a program every _SEARCH_ROUNDS iterations of a search, whose steps are its own stages: the host reads the
 simplex between two programs only. The host forms a few scalars from the summed answers over binary64 words (the same words
 on every column).
+AN ARRAY THAT LIES ON THE DEVICE (lane w1279; x_prep/stats_lent.mojo): the data and nnlf's theta are read where they lie, as slots
+that the programs copy device to device; nnlf's number is made by its program's last stage and stays there. A fit's parameters are
+the host's: a handful of numbers solved from the sums, no value of the sample among them.
 Once per call. No state: a second binary compiling this file holds nothing.
 """
 from std.memory import bitcast
@@ -73,8 +76,11 @@ from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NAN, D64_NEG_INF, dw, dv, dadd, dsub, dmul, ddiv, dsqrt, dexp,
     dlog, dabs, dneg, dmax, dmin, dfloor, deq, dge, dgt, dle, dlt, disnan, dfrom_int, dto_int,
 )
+from core.device_lent import LentAnswers, LentSlots, is_lent_word, on_device_array
+from core.device_write import on_device
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_ints, fn_numbers
+from core.fold_x_word import fold_x_word
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.special_bessel_d64 import sx_iv
@@ -86,7 +92,7 @@ from core.special_tails_eval import (
 )
 from core.tails_d64 import _q as _quotient, d_stdtr
 from optimize.nelder_mead_cells import NM_EXPAND, NM_OUTSIDE, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from x_prep.fn_prog_run import fn_prog_run, fn_prog_run_kept, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_fit import (
@@ -96,6 +102,7 @@ from x_prep.stats_fit import (
     SF_SEARCH_STEP, SF_EDGE, SF_EDGE_POINTS, SF_EDGE_STATE,
     SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
 )
+from x_prep.stats_lent import StatsLent
 from x_prep.stats_search_step import (
     SEARCH_RISE, SF_SEARCH_HEAD, SFS_ENDED, sf_search_places, sf_search_points, sf_search_rows_at, sf_search_state, sf_stepped,
 )
@@ -113,7 +120,7 @@ comptime SF_FN_OPERATION_COUNT = SF_FN_NNLF + ST_DISC_LAST
 #: The operation list a tool reads (code, public name, the float words of what may be held; the starting guesses follow them).
 comptime SF_FN_OPERATIONS = "0 norm.fit floc fscale;1 t.fit f0 floc fscale;2 chi2.fit f0 floc fscale;3 f.fit f0 f1 floc fscale;4 beta.fit f0 f1 floc fscale;5 gamma.fit f0 floc fscale;13 expon.fit floc fscale;14 lognorm.fit f0 floc fscale;15 uniform.fit floc fscale;16 weibull_min.fit f0 floc fscale;17 weibull_max.fit f0 floc fscale;18 cauchy.fit floc fscale;19 logistic.fit floc fscale;20 laplace.fit floc fscale;21 gumbel_r.fit floc fscale;22 gumbel_l.fit floc fscale;23 genextreme.fit f0 floc fscale;24 pareto.fit f0 floc fscale;25 genpareto.fit f0 floc fscale;26 rayleigh.fit floc fscale;27 invgamma.fit f0 floc fscale;28 invgauss.fit f0 floc fscale;29 halfnorm.fit floc fscale;30 halfcauchy.fit floc fscale;31 truncnorm.fit f0 f1 floc fscale;32 triang.fit f0 floc fscale;33 powerlaw.fit f0 floc fscale;34 loggamma.fit f0 floc fscale;35 fisk.fit f0 floc fscale;36 maxwell.fit floc fscale;37 chi.fit f0 floc fscale;38 exponweib.fit f0 f1 floc fscale;39 exponpow.fit f0 floc fscale;40 gompertz.fit f0 floc fscale;41 loglaplace.fit f0 floc fscale;42 vonmises.fit f0 floc fscale;43 nct.fit f0 f1 floc fscale;44 ncx2.fit f0 f1 floc fscale;45 ncf.fit f0 f1 f2 floc fscale;46 skewnorm.fit f0 floc fscale;47 johnsonsu.fit f0 f1 floc fscale;48 johnsonsb.fit f0 f1 floc fscale;49 alpha.fit f0 floc fscale;50 anglit.fit floc fscale;51 arcsine.fit floc fscale;52 argus.fit f0 floc fscale;53 betaprime.fit f0 f1 floc fscale;54 bradford.fit f0 floc fscale;55 burr.fit f0 f1 floc fscale;56 burr12.fit f0 f1 floc fscale;57 cosine.fit floc fscale;58 crystalball.fit f0 f1 floc fscale;59 dgamma.fit f0 floc fscale;60 dweibull.fit f0 floc fscale;61 erlang.fit f0 floc fscale;62 exponnorm.fit f0 floc fscale;63 fatiguelife.fit f0 floc fscale;64 foldcauchy.fit f0 floc fscale;65 foldnorm.fit f0 floc fscale;66 genexpon.fit f0 f1 f2 floc fscale;67 gengamma.fit f0 f1 floc fscale;68 genhalflogistic.fit f0 floc fscale;69 genlogistic.fit f0 floc fscale;70 gennorm.fit f0 floc fscale;71 gibrat.fit floc fscale;72 halfgennorm.fit f0 floc fscale;73 halflogistic.fit floc fscale;74 hypsecant.fit floc fscale;75 invweibull.fit f0 floc fscale;76 jf_skew_t.fit f0 f1 floc fscale;77 kappa3.fit f0 floc fscale;78 kappa4.fit f0 f1 floc fscale;79 kstwobign.fit floc fscale;80 laplace_asymmetric.fit f0 floc fscale;81 levy.fit floc fscale;82 levy_l.fit floc fscale;83 loguniform.fit f0 f1 floc fscale;84 lomax.fit f0 floc fscale;85 mielke.fit f0 f1 floc fscale;86 moyal.fit floc fscale;87 nakagami.fit f0 floc fscale;88 pearson3.fit f0 floc fscale;89 powerlognorm.fit f0 f1 floc fscale;90 powernorm.fit f0 floc fscale;91 rdist.fit f0 floc fscale;92 recipinvgauss.fit f0 floc fscale;93 rel_breitwigner.fit f0 floc fscale;94 rice.fit f0 floc fscale;95 semicircular.fit floc fscale;96 skewcauchy.fit f0 floc fscale;97 trapezoid.fit f0 f1 floc fscale;98 truncexpon.fit f0 floc fscale;99 truncpareto.fit f0 f1 floc fscale;100 truncweibull_min.fit f0 f1 f2 floc fscale;101 tukeylambda.fit f0 floc fscale;102 vonmises_line.fit f0 floc fscale;103 wald.fit floc fscale;104 wrapcauchy.fit f0 floc fscale;116 irwinhall.fit f0 floc fscale;117 ksone.fit f0 floc fscale;118 kstwo.fit f0 floc fscale;119 landau.fit floc fscale;120 norminvgauss.fit f0 f1 floc fscale;121 geninvgauss.fit f0 f1 floc fscale;122 genhyperbolic.fit f0 f1 f2 floc fscale;123 gausshyper.fit f0 f1 f2 floc fscale f3;124 dpareto_lognorm.fit f0 f1 f2 floc fscale f3;125 studentized_range.fit f0 f1 floc fscale;126 levy_stable.fit f0 f1 floc fscale;256 norm.nnlf -;257 t.nnlf -;258 chi2.nnlf -;259 f.nnlf -;260 beta.nnlf -;261 gamma.nnlf -;269 expon.nnlf -;270 lognorm.nnlf -;271 uniform.nnlf -;272 weibull_min.nnlf -;273 weibull_max.nnlf -;274 cauchy.nnlf -;275 logistic.nnlf -;276 laplace.nnlf -;277 gumbel_r.nnlf -;278 gumbel_l.nnlf -;279 genextreme.nnlf -;280 pareto.nnlf -;281 genpareto.nnlf -;282 rayleigh.nnlf -;283 invgamma.nnlf -;284 invgauss.nnlf -;285 halfnorm.nnlf -;286 halfcauchy.nnlf -;287 truncnorm.nnlf -;288 triang.nnlf -;289 powerlaw.nnlf -;290 loggamma.nnlf -;291 fisk.nnlf -;292 maxwell.nnlf -;293 chi.nnlf -;294 exponweib.nnlf -;295 exponpow.nnlf -;296 gompertz.nnlf -;297 loglaplace.nnlf -;298 vonmises.nnlf -;299 nct.nnlf -;300 ncx2.nnlf -;301 ncf.nnlf -;302 skewnorm.nnlf -;303 johnsonsu.nnlf -;304 johnsonsb.nnlf -;305 alpha.nnlf -;306 anglit.nnlf -;307 arcsine.nnlf -;308 argus.nnlf -;309 betaprime.nnlf -;310 bradford.nnlf -;311 burr.nnlf -;312 burr12.nnlf -;313 cosine.nnlf -;314 crystalball.nnlf -;315 dgamma.nnlf -;316 dweibull.nnlf -;317 erlang.nnlf -;318 exponnorm.nnlf -;319 fatiguelife.nnlf -;320 foldcauchy.nnlf -;321 foldnorm.nnlf -;322 genexpon.nnlf -;323 gengamma.nnlf -;324 genhalflogistic.nnlf -;325 genlogistic.nnlf -;326 gennorm.nnlf -;327 gibrat.nnlf -;328 halfgennorm.nnlf -;329 halflogistic.nnlf -;330 hypsecant.nnlf -;331 invweibull.nnlf -;332 jf_skew_t.nnlf -;333 kappa3.nnlf -;334 kappa4.nnlf -;335 kstwobign.nnlf -;336 laplace_asymmetric.nnlf -;337 levy.nnlf -;338 levy_l.nnlf -;339 loguniform.nnlf -;340 lomax.nnlf -;341 mielke.nnlf -;342 moyal.nnlf -;343 nakagami.nnlf -;344 pearson3.nnlf -;345 powerlognorm.nnlf -;346 powernorm.nnlf -;347 rdist.nnlf -;348 recipinvgauss.nnlf -;349 rel_breitwigner.nnlf -;350 rice.nnlf -;351 semicircular.nnlf -;352 skewcauchy.nnlf -;353 trapezoid.nnlf -;354 truncexpon.nnlf -;355 truncpareto.nnlf -;356 truncweibull_min.nnlf -;357 tukeylambda.nnlf -;358 vonmises_line.nnlf -;359 wald.nnlf -;360 wrapcauchy.nnlf -;372 irwinhall.nnlf -;373 ksone.nnlf -;374 kstwo.nnlf -;375 landau.nnlf -;376 norminvgauss.nnlf -;377 geninvgauss.nnlf -;378 genhyperbolic.nnlf -;379 gausshyper.nnlf -;380 dpareto_lognorm.nnlf -;381 studentized_range.nnlf -;382 levy_stable.nnlf -"
 comptime SF_FN_ADDRESSES = 2
-comptime SF_FN_INTS = 32
+comptime SF_FN_INTS = 34
 comptime SF_FN_FLOATS = 12
 #: a distribution's parameters: at most three shapes, loc and scale; and (lane w810) the fourth shape of the laws that have one
 comptime _PARAMETERS = 5
@@ -126,6 +133,9 @@ comptime _Q_THETA_RANK = 15
 comptime _Q_STARTED = 24
 comptime _Q_CENSORED = 29
 comptime _Q_FOURTH = 30
+#: the data's dtype word and nnlf's theta's (lane w1279): what tells an array that lies on the device
+comptime _Q_DATA_DTYPE = 32
+comptime _Q_THETA_DTYPE = 33
 #: the parameters' words, held (f0, f1, f2, floc, fscale) and started (the shapes, loc, scale) alike
 comptime _LOC = 3
 comptime _SCALE = 4
@@ -1250,9 +1260,9 @@ def _picked(row: List[D64], order: List[Int]) -> List[D64]:
     return answer^
 
 
-def _placed(d: Int, rows: Int, n: Int, mut sample: List[Float32]) raises -> Int:
-    """(lane w805) CensoredData's n rows (low, high) at `rows`: the value that stands for each written to `sample`
-    (x_prep/stats_censored.mojo `place_block`); how many of them are censored."""
+def _placed(d: Int, rows: Int, n: Int, mut sample: List[Float32], slot: Int) raises -> Int:
+    """(lane w805) CensoredData's n rows (low, high) at `rows`: the value that stands for each written to `sample`, or (`slot` not
+    -1) left on the device in that slot (x_prep/stats_censored.mojo `place_block`); how many of them are censored."""
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [rows]
     var xo = enc_input(prog, 2 * n, 0)
@@ -1262,8 +1272,12 @@ def _placed(d: Int, rows: Int, n: Int, mut sample: List[Float32]) raises -> Int:
     prep_program_stage(prog.program, SX_PLACE, nb, xo, n, stood, nb, 0, rec)
     var folded = prog.alloc(2 * SF_ANSWER)
     prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, folded)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    _copy_words(Int(sample.unsafe_ptr()), ran.address(), stood, n)
+    var kept = List[Int]()
+    if slot >= 0:
+        kept = [stood, n, slot]
+    var ran = fn_prog_run_kept(fn_select_plan().route, prog, owners, List[Int](), kept)
+    if slot < 0:
+        _copy_words(Int(sample.unsafe_ptr()), ran.address(), stood, n)
     var censored = dto_int(_read_d(ran.address(), folded))
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
@@ -2394,15 +2408,22 @@ def _censored_fit(d: Int, a: FnIntPtr, q: FnIntPtr, values: Int, mut held: _Held
         raise Error("ValueError: " + where + ": censored data are rows of two values, low and high (CensoredData's interval)")
     var n = values // 2
     var rows = a[unsafe_offset=0]
-    var sample = List[Float32](length=n, fill=0.0)
-    var censored = _placed(d, rows, n, sample)
-    a[unsafe_offset=0] = Int(sample.unsafe_ptr())
+    # the values that stand for the rows: host words, or, of rows that lie on the device, a slot of the run's own there
+    var there = is_lent_word(rows)
+    var rooms = LentAnswers(there)
+    var slots = LentSlots()
+    var slot = slots.slot(rooms.room(n), n) if there else -1
+    var sample = List[Float32](length=1 if there else n, fill=0.0)
+    var censored = _placed(d, rows, n, sample, slot)
+    a[unsafe_offset=0] = fold_x_word(slot) if there else Int(sample.unsafe_ptr())
     var answer: List[D64]
     if censored == 0:
         answer = _likeliest(d, a, n, held, name, where)
     else:
         answer = _search(d, a, n, held, rows)
     a[unsafe_offset=0] = rows
+    slots.keep()  # (the slot, then the room it views: both past the last run)
+    _ = len(rooms.rooms)
     _ = len(sample)  # (read by the runs through its address: named again past them)
     return answer^
 
@@ -2435,6 +2456,11 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         raise Error("ValueError: " + where + ": data must not be empty")
     if n > _MAX_VALUES:
         raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n) + _VALUES_WHY)
+    # (lane w1279) a sample that lies on the device is a slot, and its hand-off word stands in the place of the host address: every
+    # program of the fit reads the one word (x_prep/fn_prog_run.mojo `_run`), so none of them knows which it is
+    var slots = LentSlots()
+    var data = a[unsafe_offset=0]
+    a[unsafe_offset=0] = slots.word(data, n, on_device(q[unsafe_offset=_Q_DATA_DTYPE]))
     var answer: List[D64]
     if q[unsafe_offset=_Q_CENSORED] != 0:
         answer = _censored_fit(d, a, q, n, held, name, where)
@@ -2442,6 +2468,8 @@ def _fit(d: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         answer = _by_moments(d, a, n, held)
     else:
         answer = _likeliest(d, a, n, held, name, where)
+    a[unsafe_offset=0] = data
+    slots.keep()  # (past the last run that reads it)
     var unread = String("")
     for k in range(_PARAMETERS + 1):  # small-loop(the starting guesses)
         if held.started[k] and not held.used[k]:
@@ -2469,48 +2497,81 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     +inf for a parameter outside its domain or a value outside the support (SciPy's)."""
     var where = "mojolearn.stats." + _dist_name(d) + ".nnlf"
     var shapes = cont_shape_count(d)
-    var theta = fn_numbers(a[unsafe_offset=_A_THETA], fn_array(a, q, _A_THETA, _Q_THETA_RANK, -1).count())
-    if len(theta) < shapes + 2:
+    var ta = fn_array(a, q, _A_THETA, _Q_THETA_RANK, _Q_THETA_DTYPE)
+    var theta_there = on_device_array(ta)
+    var given = ta.count()
+    if given < shapes + 2:
         raise Error("ValueError: Not enough input arguments.")
-    if len(theta) > shapes + 2:
+    if given > shapes + 2:
         raise Error("TypeError: " + where + ": theta holds the distribution's " + String(shapes)
-                    + " shape parameter(s), then loc and scale; got " + String(len(theta)) + " values")
-    var third = dw(theta[2]) if shapes >= 3 else D64_ZERO
-    var loc = dw(theta[shapes])
-    var scale = dw(theta[shapes + 1])
-    var par: List[D64] = [dw(theta[0]) if shapes > 0 else D64_ZERO, dw(theta[1]) if shapes > 1 else D64_ZERO, loc, scale, third]
-    if dist_fourth(d):
-        par.append(dw(theta[_LOC]))
-    var xa = fn_array(a, q, 0, 0, -1)
+                    + " shape parameter(s), then loc and scale; got " + String(given) + " values")
+    var xa = fn_array(a, q, 0, 0, _Q_DATA_DTYPE)
     var n = xa.count() if xa.given() else 0
+    var x_there = on_device_array(xa) and n > 0
     if n > _MAX_VALUES:
         raise Error("ValueError: " + where + ": at most " + String(_MAX_VALUES) + " values, got " + String(n) + _VALUES_WHY)
-    var value = D64_INF
-    if dgt(scale, D64_ZERO):
-        var sums = List[D64](length=4, fill=D64_ZERO)  # the finite log densities, how many have none, an infinite one, domain
-        if n > 0:
-            var prog = EncProgram(xprep_r3("work"))
-            var owners: List[Int] = [a[unsafe_offset=0]]
-            var xo = enc_input(prog, 2 * n, 0)
-            var nb = (n + SK_BLOCK - 1) // SK_BLOCK
-            var parw = _words(prog, par)
-            var rec = prog.work(2 * SK_AD_REC * nb)
-            prep_program_stage(prog.program, SK_DIST + d, nb, xo, n, 0, nb, parw, rec, SK_DIST_NLL)
-            var folded = prog.alloc(2 * SF_ANSWER)
-            prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, folded)
-            var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-            for k in range(4):  # small-loop(the folded words)
-                sums[k] = _read_d(ran.address(), folded + 2 * k)
-            _ = ran^  # read above
-            _ = len(owners)  # the caller's words, alive past the run
-        if deq(sums[1], D64_ZERO) and deq(sums[3], D64_ZERO):
-            value = D64_NEG_INF if dgt(sums[2], D64_ZERO) else dsub(dmul(dfrom_int(n), dlog(scale)), sums[0])
+    var there = theta_there or x_there
+    var par = List[D64](length=_PARAMETERS + (1 if dist_fourth(d) else 0), fill=D64_ZERO)
+    if not theta_there:
+        var theta = fn_numbers(ta.address, given)
+        for k in range(given):  # small-loop(the parameters: at most six)
+            par[_theta_word(k, shapes)] = dw(theta[k])
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [FN_F64]
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
-    _F64P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = dv(value)
+    var scale = par[_row_word(_SCALE)]  # (0 where theta lies on the device: the program reads it)
+    if not there and (n == 0 or not dgt(scale, D64_ZERO)):  # (nothing to sum: a scale outside its domain, or no value)
+        var value = dmul(D64_ZERO, dlog(scale)) if dgt(scale, D64_ZERO) else D64_INF
+        _F64P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = dv(value)
+        _mint(result, fields)
+        return
+    # (a host array is float64 by the call's cast; a float32 one on the device is widened there: x_prep/stats_lent.mojo)
+    var lent = StatsLent()
+    var owners: List[Int] = [
+        lent.word(xa.address, n, q[unsafe_offset=_Q_DATA_DTYPE], True) if x_there else xa.address,
+        lent.word(ta.address, given, q[unsafe_offset=_Q_THETA_DTYPE], True) if theta_there else ta.address]
+    var prog = EncProgram(xprep_r3("work"))
+    var xo = enc_input(prog, 2 * n, 0)
+    var nb = (n + SK_BLOCK - 1) // SK_BLOCK
+    var parw = _theta_row(prog, shapes, len(par)) if theta_there else _words(prog, par)
+    var rec = prog.work(2 * SK_AD_REC * nb)
+    if n > 0:
+        prep_program_stage(prog.program, SK_DIST + d, nb, xo, n, 0, nb, parw, rec, SK_DIST_NLL)
+    var folded = prog.work(2 * SF_ANSWER)
+    var answer = prog.alloc(2)
+    prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, folded, parw + 1, answer)
+    lent.put(fields, 0, scalar, answer)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    lent.keep()
     _mint(result, fields)
+
+
+@always_inline
+def _theta_word(k: Int, shapes: Int) -> Int:
+    """Where value k of nnlf's theta (the shapes, loc, scale) stands in a parameter row."""
+    if k >= shapes:
+        return _row_word(k - shapes + _LOC)
+    return _row_word(k if k < _LOC else _FOURTH)
+
+
+def _theta_row(mut prog: EncProgram, shapes: Int, wide: Int) -> Int:
+    """The parameter row (`wide` words) of nnlf's theta that lies on the device, owner 1 of the program: its values put in their
+    places there (`_theta_word`), so none of them comes to the host. Only a call with a lent theta stages it."""
+    var at = enc_input(prog, 2 * (shapes + 2), 1)
+    var none = List[D64](length=wide, fill=D64_ZERO)
+    var cleared = _words(prog, none)
+    var row = prog.work(2 * wide)
+    prep_program_stage(prog.program, SF_PUT, wide, cleared, row)
+    if shapes > 0:
+        prep_program_stage(prog.program, SF_PUT, min(shapes, 2), at, row)
+    prep_program_stage(prog.program, SF_PUT, 2, at + 2 * shapes, row + 4)
+    if shapes > 2:
+        prep_program_stage(prog.program, SF_PUT, shapes - 2, at + 4, row + 8)
+    return row
 
 
 def stats_fit_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,

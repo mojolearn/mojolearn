@@ -70,6 +70,7 @@ from glm.impl.linear_model.qn import (
     QN_LOSS_SVR_L1,
     QN_LOSS_SVR_L2,
     QNParams,
+    qn_check_solver,
 )
 from checks.numerics import ftz
 from std.memory import bitcast, unsafe_memcpy
@@ -553,10 +554,12 @@ def qn_fit_host(
     history: Int = 0,
     intercept_scaling: Float64 = 0.0,
     csr: Bool = False,
+    solver: Int = 0,
 ) raises -> Int:
     """`csr`: `x_ptr` is the address of a CSR block (core/member_abi.mojo
     MEMBER_X_CSR); its stored entries alone are uploaded, tested and read
     (glm/impl/qn/sparse_x.mojo). One choice a fit, here.
+    `solver`: QNParams.solver (glm/impl/linear_model/qn.mojo QN_SOLVER_*).
     `warm` (lane w520-s1, LogisticRegression's warm_start): the solver
     starts from the `coef_ptr` words (its own layout) instead of zeros.
     `history` (lane w530-t11, store_history): the state's core FitHistory
@@ -582,6 +585,7 @@ def qn_fit_host(
     weights, uploaded here and installed into the objective; unset, `sw_ptr`
     is never read (any valid pointer will do)."""
     qn_check_loss_args(loss, n_classes, svr_eps)
+    qn_check_solver(solver, loss, penalty_l1)
     if csr:
         var held = QnSparseX(ctx, Int(x_ptr), n_rows, n_features)
         var word = qn_x_status(ctx, held.val, held.nnz, status)
@@ -590,7 +594,7 @@ def qn_fit_host(
             ctx, unread^, y_ptr, coef_ptr, info_ptr, n_rows, n_features, n_classes, penalty_l1, penalty_l2,
             grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory, fit_intercept,
             penalty_normalized, has_sample_weight, sw_ptr, loss, svr_eps, status, 1, warm, history,
-            intercept_scaling, held^,
+            intercept_scaling, held^, solver,
         )
         _ = word^
         return solved
@@ -612,7 +616,7 @@ def qn_fit_host(
         ctx, x^, y_ptr, coef_ptr, info_ptr, n_rows, n_features, n_classes, penalty_l1, penalty_l2,
         grad_tol, change_tol, max_iter, linesearch_max_iter, lbfgs_memory, fit_intercept,
         penalty_normalized, has_sample_weight, sw_ptr, loss, svr_eps, status, 1, warm, history,
-        intercept_scaling,
+        intercept_scaling, solver=solver,
     )
     _ = dstat^
     return iters

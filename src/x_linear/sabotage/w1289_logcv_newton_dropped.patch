@@ -1,0 +1,10 @@
+diff --git a/x_linear/xlinear_member.mojo b/x_linear/xlinear_member.mojo
+--- a/x_linear/xlinear_member.mojo
++++ b/x_linear/xlinear_member.mojo
+@@ -4732,5 +4732,5 @@
+         for l in range(paths):  # small-loop(the ratios)
+             fp.append(ratios.fitted[l])
+-    if ratios.newton != 0:  # ip[LCV_IP_SOLVER], behind the ratios' count (0: the l2 penalty's request)
++    if ratios.newton < 0:  # SABOTAGE w1289-logcv-newton-dropped: every fit is L-BFGS's
+         if len(ip) == LCV_IP_SOLVER - 1:
+             ip.append(0)

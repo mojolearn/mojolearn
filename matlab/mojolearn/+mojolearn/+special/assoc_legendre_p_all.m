@@ -1,5 +1,5 @@
 function varargout = assoc_legendre_p_all(varargin)
-%ASSOC_LEGENDRE_P_ALL  The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. As assoc_legendre_p.
+%ASSOC_LEGENDRE_P_ALL  The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. n and m are single numbers, read on the host; z is read where it lies. As assoc_legendre_p.
 %   [result] = mojolearn.special.assoc_legendre_p_all(n, m, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The degree, whole numbers not below 0 (of an _all function the highest, one number).

@@ -32,6 +32,8 @@ struct FnProgLent(Movable):
     var kept: List[Int]
     #: per answer that stays: its device address, its elements, its dtype
     var made: List[Int]
+    #: whether an answer that is one number (rank 0) stays too (x_prep/stats_lent.mojo: a statistic is what the next operation reads)
+    var numbers: Bool
 
     def __init__(out self):
         self.slots = LentSlots()
@@ -39,6 +41,7 @@ struct FnProgLent(Movable):
         self.sources = List[Int]()
         self.kept = List[Int]()
         self.made = List[Int]()
+        self.numbers = False
 
     def source(mut self, owner: Int, address: Int, words: Int) raises:
         """Owner `owner` of the program is the `words` 4-byte words (1 or more) lent at device `address`. The call's
@@ -50,8 +53,8 @@ struct FnProgLent(Movable):
 
     def answer(mut self, mut fields: FnResult, which: Int, shape: List[Int], offset: Int) raises -> Int:
         """Field `which`, the program's words at arena `offset`: its address, for `land`. One number (rank 0) is a host
-        value in every call."""
-        if not self.answers.there or len(shape) == 0:
+        value in every call, unless the entry keeps them too (`numbers`)."""
+        if not self.answers.there or (len(shape) == 0 and not self.numbers):
             return fields.alloc(which, shape)
         var before = len(self.answers.made)
         var to = self.answers.alloc(fields, which, shape)

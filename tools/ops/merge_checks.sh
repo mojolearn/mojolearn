@@ -149,6 +149,10 @@
 #             tools/ops/ that imports SciPy and is not a study script of the check's own list, or a listed one that no
 #             longer does: SciPy is an oracle of the tests, never a source of the product's numbers; lane w1269, 2026-12-31;
 #             tools/tests/test_check_no_scipy.py)
+#   refinv    tools/ops/reference_inventory.py --check        count = REFINV lines (a public name of a reference library that is
+#             not served and has no reason in docs/reference/<reference>_reasons.tsv, or is owed and not in
+#             tools/ops/refinv_<reference>_baseline.tsv, which --write-baseline writes; a reason or a line of that file that is
+#             no longer so; lane w1286, 2026-12-31; tools/tests/test_reference_inventory.py)
 set -u
 
 # the stage check's pattern (git grep -i -E) and the paths it scans; tools/tests/test_merge_checks_stage.py reads both
@@ -177,7 +181,7 @@ for generated in src/core/unicode_printable_generated.mojo src/tokenizer/impl/un
     fi
 done
 
-names=(pyfree imports names hand adapter core capi pypi schema vcover vmethods mwords formats layering versions guards pipes srconly unicode mathlint budget health cprov placeh stage fastonly mojonames metalptr ptrlife entropy shsyntax capable noscipy)
+names=(pyfree imports names hand adapter core capi pypi schema vcover vmethods mwords formats layering versions guards pipes srconly unicode mathlint budget health cprov placeh stage fastonly mojonames metalptr ptrlife entropy shsyntax capable noscipy refinv)
 script_of() {
     # no associative arrays: macOS /bin/bash is 3.2
     case $1 in
@@ -214,6 +218,7 @@ script_of() {
         shsyntax) echo tools/ops/check_shell_syntax.sh ;;
         capable) echo tools/ops/capability_coverage.py ;;
         noscipy) echo tools/ops/check_no_scipy.py ;;
+        refinv) echo tools/ops/reference_inventory.py ;;
     esac
 }
 
@@ -261,6 +266,7 @@ run_one() {
         # the generated residency tests first: they are what the coverage counts
         capable) python3 tools/ops/gen_residency_tests.py --check && python3 tools/ops/capability_coverage.py --check ;;
         noscipy) python3 tools/ops/check_no_scipy.py ;;
+        refinv) python3 tools/ops/reference_inventory.py --check ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
                     -- src docs/apple-fast/EXPERIMENTS.md > "$logdir/placeh.hits"
@@ -333,6 +339,7 @@ for name in "${names[@]}"; do
         shsyntax) count=$(grep -c '^SHSYNTAX ' "$log") ;;
         capable) count=$(grep -c -E '^(CAPABILITY|RESIDENCY) ' "$log") ;;
         noscipy) count=$(grep -c '^NOSCIPY FAIL ' "$log") ;;
+        refinv) count=$(grep -c '^REFINV ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;
     esac

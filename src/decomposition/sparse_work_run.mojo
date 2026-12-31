@@ -151,15 +151,33 @@ def tri_solve[DEVICE: Bool](a: SpCsr, lower: Bool, unit: Bool, mut y: StWords[DT
     diagonal; its other entries are not read, nor with `unit` the diagonal. Where it ran. Waits.
     The rows' levels are whole numbers that the triangle's structure fixes; each column finds them its own way
     (`_levels_device`, `_levels_host`: a pass over the entries), and both make the same lists."""
-    var n = a.rows
     var run = WkWords[DEVICE](a)
     var level_at = List[Int]()
     var entries = List[Int]()  # a level's entries, about: what the work of a launch is reckoned by
     var list: StWords[DType.int32, DEVICE]
     comptime if DEVICE:
-        list = _levels_device[DEVICE](run, a, lower, level_at, entries)
+        list = _levels_device[DEVICE](run, a.rows, a.nnz(), lower, level_at, entries)
     else:
         list = _levels_host[DEVICE](a, lower, level_at, entries)
+    _tri_rounds[DEVICE](run, list, level_at, entries, lower, unit, y, width)
+    a.val.keep()  # read by the upload the wait ended
+    return run.ran
+
+
+def tri_solve_there[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, nnz: Int, lower: Bool, unit: Bool,
+                                  mut y: StWords[DType.uint64, DEVICE], width: Int) raises -> Int:
+    """`tri_solve` with a matrix of n rows and `nnz` entries whose words are on the device already."""
+    var level_at = List[Int]()
+    var entries = List[Int]()
+    var list = _levels_device[DEVICE](run, n, nnz, lower, level_at, entries)
+    _tri_rounds[DEVICE](run, list, level_at, entries, lower, unit, y, width)
+    return run.ran
+
+
+def _tri_rounds[DEVICE: Bool](mut run: WkWords[DEVICE], list: StWords[DType.int32, DEVICE], level_at: List[Int],
+                              entries: List[Int], lower: Bool, unit: Bool, mut y: StWords[DType.uint64, DEVICE],
+                              width: Int) raises:
+    """The launches of `tri_solve` over its levels. Waits."""
     var levels = len(entries)
     var none = run.no_place.at()
     var rest = run.no_word.at()
@@ -181,16 +199,13 @@ def tri_solve[DEVICE: Bool](a: SpCsr, lower: Bool, unit: Bool, mut y: StWords[DT
         run.launch[TR_CHAIN](width, walked, WkArgs(first, level_at[l], down, ones, width), list.at(), none, y.at(), rest,
                              rest, none)
     st_wait[DEVICE]()
-    a.val.keep()
     list.keep()
-    return run.ran
 
 
-def _levels_device[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr, lower: Bool, mut level_at: List[Int],
+def _levels_device[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, nnz: Int, lower: Bool, mut level_at: List[Int],
                                  mut entries: List[Int]) raises -> StWords[DType.int32, DEVICE]:
     """The rows by level, each level's ascending, on the GPU: rounds of TR_LEVEL until every row has its level, a sort of
     the rows by it, and where each level begins (level_at, the driver's list of launches). Waits."""
-    var n = a.rows
     var none = run.no_place.at()
     var rest = run.no_word.at()
     var level = StWords[DType.uint64, DEVICE](n)
@@ -203,7 +218,7 @@ def _levels_device[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr, lower: Bool
     while least == D64_ZERO:  # driver-loop: over the looks at the levels, twice as many rounds before each
         for _ in range(several):  # driver-loop: over the rounds, no more of them than levels
             round += 1
-            run.launch[TR_LEVEL](n, a.nnz() // max(n, 1) + 1, WkArgs(n, round, down), marks.at(), none, level.at(), rest,
+            run.launch[TR_LEVEL](n, nnz // max(n, 1) + 1, WkArgs(n, round, down), marks.at(), none, level.at(), rest,
                                  rest, none)
         several = min(2 * several, 64)
         least = folder.fold[FD_LEAST](run, level.at(), n)
@@ -221,7 +236,7 @@ def _levels_device[DEVICE: Bool](mut run: WkWords[DEVICE], a: SpCsr, lower: Bool
     level.keep()  # read by launches the wait ended
     marks.keep()
     opening.keep()
-    var each = a.nnz() // max(n, 1) + 1
+    var each = nnz // max(n, 1) + 1
     for l in range(levels):  # driver-loop: over the levels
         level_at.append(Int(begins[l]))
         entries.append((Int(begins[l + 1]) - Int(begins[l])) * each)
@@ -422,25 +437,30 @@ struct _Estimator[DEVICE: Bool](Movable):
     var between: StWords[DType.uint64, Self.DEVICE]
 
     def __init__(out self, a: SpCsr, turned: SpCsr, t: Int, power: Int = 1) raises:
+        """The caller names the matrices after the next wait."""
+        self = Self(WkWords[Self.DEVICE](a), WkWords[Self.DEVICE](turned), a.rows, t, power)
+
+    def __init__(out self, var a: WkWords[Self.DEVICE], var turned: WkWords[Self.DEVICE], n: Int, t: Int, power: Int = 1) raises:
+        """Of the matrix of n rows and its transpose as a run's words."""
         self.power = power
-        self.between = StWords[DType.uint64, Self.DEVICE](a.rows * t if power > 1 else 1, 0, False)
-        self.n = a.rows
+        self.between = StWords[DType.uint64, Self.DEVICE](n * t if power > 1 else 1, 0, False)
+        self.n = n
         self.t = t
-        self.runs = (a.rows + WK_RUN - 1) // WK_RUN
-        self.a = WkWords[Self.DEVICE](a)
-        self.back = WkWords[Self.DEVICE](turned)
-        self.fold = WkFold[Self.DEVICE](a.rows)
-        self.x = StWords[DType.uint64, Self.DEVICE](a.rows * t, 0, False)
-        self.y = StWords[DType.uint64, Self.DEVICE](a.rows * t, 0, False)
-        self.signs = StWords[DType.uint64, Self.DEVICE](a.rows * t)
-        self.before = StWords[DType.uint64, Self.DEVICE](a.rows * t)
+        self.runs = (n + WK_RUN - 1) // WK_RUN
+        self.a = a^
+        self.back = turned^
+        self.fold = WkFold[Self.DEVICE](n)
+        self.x = StWords[DType.uint64, Self.DEVICE](n * t, 0, False)
+        self.y = StWords[DType.uint64, Self.DEVICE](n * t, 0, False)
+        self.signs = StWords[DType.uint64, Self.DEVICE](n * t)
+        self.before = StWords[DType.uint64, Self.DEVICE](n * t)
         self.parts = StWords[DType.uint64, Self.DEVICE](self.runs * t, 0, False)
         self.sums = StWords[DType.uint64, Self.DEVICE](t, 0, False)
-        self.widest = StWords[DType.uint64, Self.DEVICE](a.rows, 0, False)
+        self.widest = StWords[DType.uint64, Self.DEVICE](n, 0, False)
         self.scale = StWords[DType.uint64, Self.DEVICE](2)
         self.agree = StWords[DType.int32, Self.DEVICE](2 * t * t * self.runs, 0, False)
         self.agreed = StWords[DType.int32, Self.DEVICE](2 * t * t, 0, False)
-        self.mark = StWords[DType.int32, Self.DEVICE](a.rows)
+        self.mark = StWords[DType.int32, Self.DEVICE](n)
         self.best = StWords[DType.int32, Self.DEVICE](max(self.runs, t), 0, False)
         self.picked = StWords[DType.int32, Self.DEVICE](1, 0, False)
         self.draws = 0
@@ -552,6 +572,34 @@ def onenorm_estimate[DEVICE: Bool](a: SpCsr, turned: SpCsr, t: Int, itmax: Int, 
     var made = _estimated(e, a.nnz() // a.rows + 2, itmax)
     a.val.keep()  # read by the uploads a wait of the estimate ended
     turned.val.keep()
+    return made^
+
+
+def onenorm_there[DEVICE: Bool](var a: WkWords[DEVICE], var turned: WkWords[DEVICE], n: Int, entries: Int, t: Int, itmax: Int,
+                                want_w: Bool) raises -> OneNorm:
+    """`onenorm_exact` (n at most t) or `onenorm_estimate` of a matrix of n rows and its transpose that lie on the device.
+    `w` of the exact one, a column of A, comes home when it is asked for."""
+    if n > t:
+        var e = _Estimator[DEVICE](a^, turned^, n, t)
+        return _estimated(e, entries // n + 2, itmax)
+    var made = OneNorm(n)
+    var e = _Estimator[DEVICE](a^, turned^, n, 1)
+    var rest = e.a.no_word.at()
+    e.back.words[LN_SUM](n, entries // n + 1, WkArgs(), rest, e.widest.at(), rest)
+    var k = e.pick(1)
+    made.estimate = dv(e.fold.fold[FD_MOST](e.a, e.widest.at().unsafe_offset(k), 1))
+    made.v.host[k] = D64_ONE
+    if want_w and entries > 0:
+        var ptr = SpI32(n + 1)
+        var idx = SpI32(entries)
+        var val = SpD64(entries)
+        sp_fetched(e.back.ptr, ptr.host, n + 1)
+        sp_fetched(e.back.idx, idx.host, entries)
+        sp_fetched(e.back.val, val.host, entries)
+        st_wait[DEVICE]()
+        for at in range(Int(ptr.host[k]), Int(ptr.host[k + 1])):  # small-loop(one column of a matrix of order at most t)
+            made.w.host[Int(idx.host[at])] = val.host[at]
+    made.ran = e.a.ran
     return made^
 
 
