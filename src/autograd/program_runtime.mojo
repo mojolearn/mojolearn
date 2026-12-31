@@ -1565,17 +1565,21 @@ def _train_program_control[
                     random_offset = 0 if take_body else body_replay.randoms
                 # Borrow the admitted immutable graph. Copying it per batch
                 # duplicated every node, argument, shape and output table.
-                var outs = List[Int]()  # (an empty list: no storage; the certain form of a value assigned on both ways)
+                # (lane w1200b: the step's first output as one handle, an integer assigned on both ways; no list is made
+                # here a step: each way keeps the list its replay returns, as the code before the plan did)
+                var out_handle = 0
                 if GRAPH_STEP_PLACEMENT and placed:
                     # lane w1200: the same replay, handing storage back (never a conditional fit: `placed` is False there)
-                    outs = replay_values_placed(s, p, body_replay, batches, batch_shapes, params, selected, temps, phs,
-                                                step_places, step)
+                    var placed_outs = replay_values_placed(s, p, body_replay, batches, batch_shapes, params, selected,
+                                                           temps, phs, step_places, step)
+                    out_handle = placed_outs[0]
                 else:
-                    outs = replay_values_prepared(s, p, body_replay, batches, batch_shapes, params, selected,
+                    var outs = replay_values_prepared(s, p, body_replay, batches, batch_shapes, params, selected,
                                          temps, phs, step, random_stride, random_offset) if take_body else replay_values_prepared(
                                          s, choice.otherwise, otherwise_replay, batches, batch_shapes, params, selected,
                                          temps, phs, step, random_stride, random_offset)
-                var out = s.tensor(outs[0])
+                    out_handle = outs[0]
+                var out = s.tensor(out_handle)
                 var y = s.tape.variable(s.ex, yb.value(), count, max(1, tcols), False)
                 var loss = program_loss(s.tape, s.ex, out, y, loss_kind, delta)
                 var differentiable = s.tape.requires_grad(loss)
