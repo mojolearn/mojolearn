@@ -21,9 +21,29 @@
 # writer outside a fit can make a folded value stale, and no version word, no list of the session's writers and no hook
 # in another file is needed. The words are the node's own kernel's, so an `identical` build takes the define.
 #
-# WHAT IS NOT DONE HERE: the fold of a program's DEFAULT RUN across calls. That one does need every writer to bump a
-# word a run compares (one word a parameter buffer; autograd/ops_api.mojo and the optimizers' steps): the list of
-# writers, each with the test it needs, is proofs.md G and ~/mojolearn-evidence/w1200/for_the_merge.txt item 5.
+# THE FOLD ACROSS RUNS (lane w1223, 2026-12-31; the reading: ~/mojolearn-evidence/w1223/fold_across_calls.md).
+# ACROSS PUBLIC CALLS IT IS NOT BUILT, AND HERE IS EXACTLY WHY. A fold that outlives a call needs ONE place every write
+# of a parameter's words passes, or it answers old numbers with no error. There is no such place that costs the
+# unoptimized path nothing:
+#   (1) THE SESSION HAS NONE. A parameter's words are written by statements that call the executor directly from the
+#       session's operations, the fit's update, the schedule's write, the optimizers, the loaders and the in-place
+#       operations (lane w1218 listed them: ~/mojolearn-evidence/w1218/next/fold_across_calls.md); `steps_forget` is the
+#       step operations' own word and three of the four `written_in_place` sites do not call it.
+#   (2) THE EXECUTOR'S ENTRIES ARE ONE PLACE, AND THEY COST EVERY LAUNCH. Every device write is a launch, an upload, a
+#       copy or a fill, and those entries exist (sequence/exec.mojo, exec_device.mojo: the execution profile's hooks
+#       stand at each). But the executor is not told which of a launch's twelve pointer slots a kernel writes, so the
+#       only word it can keep is "something ran", bumped at EVERY entry: one more store a launch for every caller of
+#       the product, whether a program is ever run twice or not. Every hook there is behind `enabled` today; none keeps
+#       a word unconditionally. That is a cost on the unoptimized path, which is refused (AGENTS.md Care).
+#   (3) THE DOORS ARE NOT ONE PLACE. A session is reached through eight constructions of its pointer (the registry's
+#       `ops_session`, the member's `_session_ptr`, `session_at`, and five reads of another session's address), and
+#       three product owners hold a session by value (autograd/scvi_model.mojo, mamba/impl/mamba_block_program.mojo,
+#       sequence/cnn_classifier_program.mojo) and call it with no door at all.
+# So the widest fold that IS provable is the one whose writers are all inside one native call that holds the session:
+# a FIT (above) and a LOOP: autograd/program_control.mojo `_loop_fold` gives a while_loop's body and its condition
+# the same fold for the length of the loop's call, with the same replay instance; the writers of that call are read
+# and stated there, and nothing survives it. Its check: src/checks/native_tests/autograd_constant_fold.mojo (the loop's
+# cases); its verify lane: identity.w1223.loop-constant-kept.
 #
 # THE DEFAULT, BY JUDGMENT (Fable, lane w1223, 2026-12-31; AGENTS.md "Fable judges the optimizer's switches"; no A/B
 # owed): -D MOJOLEARN_GRAPH_CONSTANT_FOLD_OFF=1 ends it. THE REASONING: it removes work and adds none that a step

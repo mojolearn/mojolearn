@@ -18,6 +18,11 @@ from autograd.op_declared import OPR_INTS, op_result_ints  # lane w1131
 from autograd.program_kept import program_optimized
 from autograd.program_optimize import program_optimize, value_source
 from autograd.program_runtime import parameter_buffers, replay_values_prepared
+# lane w1223: THE CONSTANTS OF ONE LOOP'S CALL (autograd/program_fold.mojo, the second half of its note)
+from autograd.program_runtime import _replay_values
+from autograd.program_optimize import fold_nodes, _written_values
+from autograd.program_fold import GRAPH_CONSTANT_FOLD, StepFold, FOLD_KEPT, FOLD_RUN
+from autograd.program_step_record import NoHandBack
 from autograd.control_replay_metadata import ControlReplay
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.rankn import ShapeN
@@ -61,6 +66,73 @@ def _execute[E: Exec & Movable & Deinitable](
     replay.parameters.clear()
     return replay_values_prepared(s, p, replay.graph, buffers, shapes, params,
                                   replay.no_grad, temps, replay.parameters)
+
+
+def _execute_folding[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], p: OpsProgram, mut replay: ControlReplay,
+    buffers: List[FP], shapes: List[ShapeN], mut temps: List[Int], kept: Int, mut fold: StepFold,
+) raises -> List[Int]:
+    """`_execute` for a loop's component that holds constants of the loop's call (lane w1223; `_loop_fold`): the first
+    time it runs each kept constant's words are copied once into a buffer of the call; every later time those nodes
+    are not run and their readers read the kept words (the fit's own replay instance: autograd/program_runtime.mojo
+    `_replay_values[.., folding]`). Reached only where `fold.kept > 0`."""
+    s._drop_temps(temps)
+    temps.clear()
+    s.tape.reset()
+    s.tape._cursor = kept
+    var params = parameter_buffers(s, p)
+    if not replay.ready:
+        replay.no_grad = List[Bool](length=len(params), fill=False)
+        replay.prepare(p)
+    replay.parameters.clear()
+    var no_places = NoHandBack(0)
+    return _replay_values[E, NoHandBack, False, StepFold, True](
+        s, p, replay.graph, buffers, shapes, params, replay.no_grad, temps, replay.parameters, no_places, fold, -1, 0, 0)
+
+
+def _loop_fold(p: OpsProgram, other: OpsProgram) -> StepFold:
+    """THE CONSTANTS OF ONE LOOP'S CALL, for the loop's component `p` (its body, or its condition), `other` being the
+    component that runs between two runs of `p` (lane w1223; autograd/program_fold.mojo, THE FOLD ACROSS RUNS).
+
+    A while_loop is ONE native call that holds its session from its first iteration to its last, as a fit is. Inside it
+    the statements that write a session buffer are (autograd/program_control.mojo `control_run`, read whole):
+      the two components' own operations                  a parameter one of them may write in place is excluded:
+                                                          `p`'s by `fold_nodes` (`StepRecord.written`), `other`'s here
+                                                          (it is handed to `fold_nodes` as a parameter that changes)
+      OP_LOOP_COMMIT / OP_LOOP_APPEND / OP_LOOP_TICK /    they write the carried state (the components' INPUTS, never a
+      OP_LOOP_ADVANCE / OP_LOOP_ITER_WORD                 constant's operand), the record and the register block
+      OP_LOOP_SHADOW and the append caches' restore       declared STATE written in place by the body: no weight
+                                                          (`fold_nodes` folds through weights alone)
+    and nothing else can run on the session before the call returns. So a node all of whose operands are weights that
+    neither component writes (or such nodes) makes the same words at every iteration: it is run at the first and its
+    words are kept for the call. NOTHING SURVIVES THE CALL (the kept buffers are freed where the call ends, on both
+    ways out), so no writer between two calls can make a kept word stale. Once a loop's call: two walks of each
+    component's words. A component without such a node answers an empty fold and runs as it did."""
+    var count = len(p.params)
+    if count == 0 or p.n_nodes() == 0:
+        return StepFold()
+    var varying = List[Bool](length=count, fill=False)
+    if other.n_nodes() > 0 and len(other.params) > 0:
+        var written = _written_values(other)
+        for j in range(count):  # driver-loop: over the component's parameters, once a loop's call
+            for q in range(len(other.params)):  # driver-loop: over the other component's parameters
+                if other.params[q] == p.params[j] and written[other.n_values() + q]:
+                    varying[j] = True
+    var kinds = fold_nodes(p, varying, -1)
+    var keeps = False
+    for k in range(len(kinds)):  # driver-loop: over the component's nodes, once a loop's call
+        if kinds[k] == FOLD_KEPT:
+            keeps = True
+    if not keeps:
+        return StepFold()
+    # A constant that is an OUTPUT of the component is left to run: the loop's commit may take an output's own buffer
+    # for a carried state that changed its shape (`_commit_state`), and a kept buffer is the fold's to free. Such a
+    # component folds nothing (its other constants are not worth a second rule here).
+    for i in range(len(p.outs)):  # driver-loop: over the component's outputs
+        if p.outs[i] >= p.n_in and kinds[p.outs[i] - p.n_in] != FOLD_RUN:
+            return StepFold()
+    var fold = StepFold(kinds^)
+    return fold^
 
 
 def _predicate[E: Exec & Movable & Deinitable](
@@ -148,6 +220,15 @@ def _free_owned[E: Exec & Movable & Deinitable](mut s: OpsSession[E], buffers: L
                 s.ex.free(buffers[k])
             except:
                 pass
+
+
+def _free_kept[E: Exec & Movable & Deinitable](mut s: OpsSession[E], kept: List[FP]):
+    """Return the buffers a loop's call kept its constants in (lane w1223; `_loop_fold`). Quiet, as `_free_owned`."""
+    for k in range(len(kept)):  # driver-loop: over the call's kept constants
+        try:
+            s.ex.free(kept[k])
+        except:
+            pass
 
 
 def _overlaps(addr: Int, n: Int, base: Int, m: Int) -> Bool:
@@ -473,8 +554,17 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
     # (`_shadow_mask`) and its position words, as buffer addresses.
     var append_live = List[Int]()
     var append_words = List[Int]()
+    # lane w1223: THE CONSTANTS OF THIS LOOP'S CALL (`_loop_fold`): each component's, and the buffers kept for them
+    # (freed where the call ends, on both ways out). Empty for a conditional, and for a loop without a constant
+    var body_fold = StepFold()
+    var condition_fold = StepFold()
+    var fold_owned = List[FP]()
     try:
         if is_loop:
+            comptime if GRAPH_CONSTANT_FOLD:
+                body_fold = _loop_fold(body, condition)
+                if plan.has_condition:
+                    condition_fold = _loop_fold(condition, body)
             # Lane fix-d3-executor-loops (2026-11-08): the executor's bounded
             # loop (autograd/program_loop.mojo). The carried state stays in
             # the uploaded buffers and is updated in place (OP_LOOP_COMMIT);
@@ -581,7 +671,13 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     tick.p1 = one
                     tick.i0 = maximum
                     if plan.has_condition:
-                        var cout = _execute(s[], condition, condition_replay, in_buffers, in_shapes, temps, above)
+                        var cout = List[Int]()
+                        if GRAPH_CONSTANT_FOLD and condition_fold.kept > 0:
+                            cout = _execute_folding(s[], condition, condition_replay, in_buffers, in_shapes, temps,
+                                                    above, condition_fold)
+                            condition_fold.hand_over(fold_owned)
+                        else:
+                            cout = _execute(s[], condition, condition_replay, in_buffers, in_shapes, temps, above)
                         if len(cout) != 1 or s[].shapes[s[]._slot(cout[0])].count() != 1:
                             raise Error("control-flow condition must return one scalar")
                         tick.p1 = s[].tape.value_of(s[].ex, s[].tensors[s[]._slot(cout[0])])
@@ -602,7 +698,12 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
                     var outputs = List[Int]()
                     var past_stop = False
                     try:
-                        outputs = _execute(s[], body, body_replay, in_buffers, in_shapes, temps, above)
+                        if GRAPH_CONSTANT_FOLD and body_fold.kept > 0:
+                            outputs = _execute_folding(s[], body, body_replay, in_buffers, in_shapes, temps, above,
+                                                       body_fold)
+                            body_fold.hand_over(fold_owned)
+                        else:
+                            outputs = _execute(s[], body, body_replay, in_buffers, in_shapes, temps, above)
                     except err:
                         if known_open:
                             raise err
@@ -735,6 +836,9 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
             s[].steps_forget(Int(shadow_live[k]))
         _free_owned(s[], buffers, owned)
         _free_owned(s[], scratch, scratch_owned)
+        body_fold.hand_over(fold_owned)  # (a component that raised midway had taken buffers it did not hand over)
+        condition_fold.hand_over(fold_owned)
+        _free_kept(s[], fold_owned)
         var message = String(err)
         var context = "program control flow after " + String(iterations) + " iterations: "
         if message.startswith("ValueError: "):
@@ -745,6 +849,7 @@ def control_run[E: Exec & Movable & Deinitable, KIND: Int](
     swap(held, s[].prog_tape)
     _free_owned(s[], buffers, owned)
     _free_owned(s[], scratch, scratch_owned)
+    _free_kept(s[], fold_owned)
     result.iterations = iterations
     result.stopped = stopped
     return result^
