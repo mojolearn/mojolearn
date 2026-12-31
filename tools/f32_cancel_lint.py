@@ -43,14 +43,20 @@ import mojo_lastuse_audit as lu  # noqa: E402  (statements, functions, read_file
 
 _SEAM_DEF = re.compile(r"^def\s+(\w+)\s*\(\s*(\w+)\s*:\s*Float32\s*,\s*(\w+)\s*:\s*Float32\s*\)\s*->\s*Float32\s*:"
                        r"\s*\n((?:[ \t]*(?:#.*|\"\"\".*\"\"\")?\n)*)[ \t]+return\s+(.+?)\s*$", re.M)
+_IMPORT = re.compile(r"^[ \t]*from [\w.]+ import (\([^)]*\)|[^\n]*)", re.M)
+_RENAMED = re.compile(r"\b(\w+) as (\w+)\b")
 _NOT_TRANSFORM = {"Float32", "Float64", "Int", "Int32", "Int64", "UInt", "UInt32", "abs", "min", "max", "len",
                   "SIMD", "bitcast", "rebind", "Scalar", "String", "range"}
 _ACC_UPDATE = re.compile(r"^\s*(\w+)\s*(?:\+=|-=|=\s*\1\s*[+-]|=\s*(\w+)\(\s*\1\s*,)")
 
 
 def seam_names(files):
-    """({subtraction seams}, {product seams}) defined in FILES, to a fixpoint through seams of seams."""
+    """({subtraction seams}, {product seams}) defined in FILES, to a fixpoint through seams of seams and through the names
+    a module imports one by (`from core.pinned_scalar import pk_s as mc_s`: the families' own names since they share the
+    pinned scalar operations; unread, mcrisk's and astro's differences were none)."""
     defs = []
+    renamed = {pair for _, text in files if " as " in text for names in _IMPORT.findall(text)
+               for pair in _RENAMED.findall(re.sub(r"#[^\n]*", "", names))}
     for _, text in files:
         if "Float32" in text:
             for m in _SEAM_DEF.finditer(text):
@@ -81,6 +87,11 @@ def seam_names(files):
                     continue
                 if e == f"{a}{op}{b}" or any(e == f"{s}({a},{b})" for s in seams):
                     seams.add(name)
+                    grew = True
+        for name, here in renamed:
+            for seams in (sub, mul):
+                if name in seams and here not in seams:
+                    seams.add(here)
                     grew = True
         if not grew:
             break

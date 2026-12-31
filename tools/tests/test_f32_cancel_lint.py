@@ -58,6 +58,22 @@ def bs_price_of(c: BsCore) -> Float32:
 '''
         self.assertEqual(found(body), [("mc_m(c.sf, c.nd1) - mc_m(c.kf, c.nd2)", "one")])
 
+    def test_a_seam_is_known_by_the_name_it_is_imported_by(self):
+        # (mcrisk/arith.mojo and astro/math.mojo take core/pinned_scalar.mojo's operations by names of their own)
+        body = '''
+from core.pinned_scalar import (  # one flushed operation each
+    pk_m as mc_m, pk_s as px_s, pk_a as mc_a,
+)
+# the difference given as given
+
+
+def bs_price_of(c: BsCore) -> Float32:
+    return px_s(mc_m(c.sf, c.nd1), mc_m(c.kf, c.nd2))
+'''
+        self.assertEqual(found(body), [("mc_m(c.sf, c.nd1) - mc_m(c.kf, c.nd2)", "one")])
+        sub, _, _ = c32.seam_names([("s.mojo", SEAMS), ("t.mojo", body + "\n# pk_s as given\n")])
+        self.assertEqual(sorted(sub), ["pk_s", "px_s"])
+
     def test_one_pass_variance(self):
         body = '''
 def var1(x: FP, n: Int) -> Float32:
