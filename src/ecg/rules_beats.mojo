@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """BEATS' INTERVALS AND THEIR RATE AS THEIR OWN FORMULAS (lane w1106g, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4; beside
 the functions since lane w1110d, answered by survival/rule_rows_survival.mojo), over autograd/function_rule_state.mojo:
-ecg.calc_rr the differences, ecg.calc_mean_hr 60 over a mean.
+ecg.calc_rr the differences, ecg.calc_mean_hr 60 over a mean, ecg.hrv_time_domain in the sampling frequency fs, given as a tensor.
 
 CARE: once per node and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ
@@ -17,7 +17,8 @@ comptime _FAR = 1e30
 def beats_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "ecg.hrv_time_domain":
-        return String(". It reads beats as whole sample numbers, which no gradient passes: ecg.calc_rr of the beats' times has a rule")
+        return String(". Its rule serves fs, given as a tensor; the beats are whole sample numbers, which no gradient passes: "
+                      + "ecg.calc_rr of the beats' times has a rule")
     if name == "ecg.calc_rr" or name == "ecg.calc_mean_hr":
         return String(". Its rule serves the arrays whose rows it answers, and the values it is a formula of")
     return String("")
@@ -25,6 +26,14 @@ def beats_words(name: String) -> String:
 
 def beats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula, -1 where these arguments have none here."""
+    if call.name == "ecg.hrv_time_domain":
+        # every interval is a count of samples over fs: the mean and the deviations go as 1 / fs, the rate as fs, and the share of
+        # the differences above 50 ms counts (it moves with nothing between two of its jumps)
+        var pace = s.arg(String("fs"))
+        if pace < 0 or call.output > 5:
+            return -1
+        var slope = String("-y/f") if call.output < 4 else (String("0*y") if call.output == 4 else String("y/f"))
+        return s.along(s.answer, pace, s.formula(slope, [String("y"), String("f")], [s.answer, s.p.line(pace)]))
     if call.output != 0:
         return -1
     var rate = call.real("fs", 1.0)

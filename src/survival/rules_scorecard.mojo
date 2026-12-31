@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A SCORECARD'S POINTS AND A COEFFICIENT'S LIMITS AS THEIR OWN FORMULAS (lane w1106g, 2026-12-30; docs/plans/SCIENTIFIC_COMPOSITION.md part
 (d), T4; beside the functions' rows since lane w1110d, answered by survival/rule_rows_survival.mojo), over autograd/
-function_rule_state.mojo: scorecard_points in the coefficients, logistic_conf_int in the coefficients and their errors.
+function_rule_state.mojo: scorecard_points in the coefficients, logistic_conf_int in the coefficients and their errors, woe_transform in
+the binning's numbers, scorecard_score in the points.
 
 THE CHECK: where a formula does not give the function's own answer to 0.002 of its size, the backward is refused in words.
 
@@ -10,6 +11,7 @@ CARE: once per node, output and set of shapes; the loop is over a call's argumen
 from autograd.function_rule_kit import RuleCall, RULE_NE
 from autograd.function_rule_rows import _column, _least
 from autograd.function_rule_state import RuleStatement, stated_checked
+from autograd.function_rule_steps import _counting, _index, _spread
 from autograd.rule_text import rule_value_text as _value_text
 from core.json_schema_value import json_number_value
 from core.native_json_value import JsonDoc, JSON_NUMBER, JSON_OBJECT, json_kind, json_member, json_parse
@@ -19,7 +21,7 @@ comptime _FAR = 1e30
 
 def scorecard_has(name: String) -> Bool:
     """Whether function `name` has its rule here."""
-    return name == "scorecard_points" or name == "logistic_conf_int"
+    return name == "scorecard_points" or name == "logistic_conf_int" or name == "woe_transform" or name == "scorecard_score"
 
 
 def scorecard_words(name: String) -> String:
@@ -29,6 +31,11 @@ def scorecard_words(name: String) -> String:
     if name == "scorecard_points":
         return String(". Its rule serves the points in the coefficients, without rounding; the factor, the offset and the range are "
                       + "read from the points")
+    if name == "woe_transform":
+        return String(". Its rule serves binning, whose weight of evidence or event rate of a value's bin it answers; which bin a value is "
+                      + "in is a decision")
+    if name == "scorecard_score":
+        return String(". Its rule serves points, the words scorecard_points answers; which bin a value is in is a decision")
     if name == "logistic_conf_int":
         return String(". Its rule serves the arrays whose rows it answers, and the values it is a formula of")
     return String("")
@@ -36,7 +43,65 @@ def scorecard_words(name: String) -> String:
 
 def scorecard_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
+    if call.name == "woe_transform" or call.name == "scorecard_score":
+        return _of_bins(call, s)
     return _points(call, s) if call.name == "scorecard_points" else _limits(call, s)
+
+
+def _of_bins(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """What a table holds for the bin each value is in, the bins asked of woe_transform (metric='indices'). woe_transform reads the
+    binning's own column (survival/scorecard_fn_entry.mojo `_bin_read`: 5 words, the special codes, 8 whole numbers and 3 a row of the
+    table, then 4 numbers, the splits and 4 a row: event rate, weight of evidence, ..); a score adds the points of a row's bins
+    (scorecard_points' words: 6 numbers, the sixth the intercept's, then the points of each row of the table)."""
+    var x = s.arg(String("X"))
+    var binning = s.arg(String("binning"))
+    if x < 0 or binning < 0 or call.output != 0 or s.p.rank(binning) != 2 or s.p.rank(x) < 1 or s.p.rank(x) > 2:
+        return -1
+    var d = s.p.dim(binning, 1)
+    var n = s.p.dim(x, 0)
+    if s.p.shapes[x].count() != n * d:
+        return -1
+    var dims = s.p.dims(x)
+    var asked = s.p.call(String("woe_transform"), [s.hold(x), s.hold(binning)],
+                         String("\"X\": {\"@input\": 0}, \"binning\": {\"@input\": 1}, \"metric\": \"indices\""), dims)
+    var bins = s.p.reshape(s.p.values(s.p.output(asked, 1, dims), True), [n, d])  # -1: a category that was not in the fit
+    var most = s.p.reshape(s.hold(s.p.narrow(s.p.narrow(binning, 0, 1, 1), 1, 0, 1)), [1, 1])
+    var feature = _spread(s.p, s.p.reshape(_counting(s.p, d), [1, d]), [n, d])
+    var names: List[String] = [String("r"), String("b"), String("s")]
+    var made: Int
+    if call.name == "scorecard_score":
+        var points = s.arg(String("points"))
+        if points < 0 or s.p.rank(points) != 2 or s.p.dim(points, 1) != d:
+            return -1
+        # (a category that was not in the fit takes the missing values' row)
+        var row = s.hold(s.formula(String("6+where(lt(r,0),b+1,r)+0*s"), names, [bins, most, most]))
+        var each = _index(s.p, points, [row, feature], [n, d])
+        var level = s.p.reshape(s.p.narrow(s.p.narrow(points, 0, 5, 1), 1, 0, 1), [1, 1])
+        made = s.p.add(s.p.sum(each, [1]), level)
+    else:
+        var word = call.text("metric", String("woe"))
+        if word != "woe" and word != "event_rate":
+            return -1
+        var codes = s.p.reshape(s.hold(s.p.narrow(s.p.narrow(binning, 0, 2, 1), 1, 0, 1)), [1, 1])
+        # the first of the table's numbers, and the cell of a bin's; an unknown category's own number is the fourth of the first
+        var first = String("P=5+where(gt(s,0),s,1)+8+3*(b+3); ")
+        var cell = String("P+4+b+4*where(lt(r,0),0,r)+") + ("1" if word == "woe" else "0")
+        var row = s.hold(s.formula(first + "where(lt(r,0),P+3," + cell + ")", names, [bins, most, codes]))
+        var each = _index(s.p, binning, [row, feature], [n, d])
+        # the special and the missing values' bins answer a number of the call, and so does an unknown category without one of its own
+        var given = s.hold(s.formula(first + "P+2+0*r", names, [bins, most, codes]))
+        var told = s.hold(_index(s.p, binning, [given, feature], [n, d]))
+        var fixed = s.p.full([1, 1], Float32(0))
+        if call.text("metric_special", String("")) != "empirical":
+            fixed = s.formula(String("eq(r,b)+0*s"), names, [bins, most, most])
+        if call.text("metric_missing", String("")) != "empirical":
+            fixed = s.p.add(fixed, s.formula(String("eq(r,b+1)+0*s"), names, [bins, most, most]))
+        if word == "woe":
+            fixed = s.p.add(fixed, s.formula(String("lt(r,0)*eq(s,0)+0*b"), names, [bins, most, told]))
+        made = s.p.pick(s.hold(fixed), s.p.reshape(s.answer, [n, d]), each)
+    made = s.p.line(made)
+    stated_checked(s, made, s.answer)
+    return made
 
 
 def _points(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -44,11 +109,15 @@ def _points(call: RuleCall, mut s: RuleStatement) raises -> Int:
     asked of the function with every coefficient 1; the rows a feature has are asked with every coefficient 0."""
     var c = s.arg(String("coef"))
     var binning = s.arg(String("binning"))
-    # (the factor, the offset, the range, and `_points`, whose first rows hold them: read from the points)
-    if c < 0 or binning < 0 or call.truth("rounding", False) or call.output != 0:
+    # (output 7 is `_points`, the words scorecard_score reads: 6 rows of numbers, then the points by row of the table. The factor, the
+    # offset and the range alone: read from those rows)
+    var whole = call.output == 7
+    if c < 0 or binning < 0 or call.truth("rounding", False) or (call.output != 0 and not whole) or call.out_shape.ndim != 2:
         return -1
     var d = s.p.shapes[c].count()
-    var rows = call.out_shape.d[1]
+    var rows = call.out_shape.d[0] - 6 if whole else call.out_shape.d[1]
+    if rows < 1:
+        return -1
     var words = String("\"binning\": {\"@input\": 0}, \"coef\": {\"@input\": 1}")
     for k in range(len(call.keys)):  # small-loop(the call's named values)
         if call.keys[k] == "metric_special" or call.keys[k] == "metric_missing":
@@ -86,9 +155,38 @@ def _points(call: RuleCall, mut s: RuleStatement) raises -> Int:
         scaled = s.formula(head + (String("F*(c+i/d)+(a-F*(l+i))/d") if turned else String("(b+F*(l+i))/d-F*(c+i/d)")), names, given)
     elif method.byte_length() > 0:
         return -1
+    var lowest = -1
     if call.truth("intercept_based", False):
-        scaled = s.p.sub(scaled, _least(s, s.p.pick(has, scaled, s.p.full([1, 1], Float32(_FAR))), [1]))
+        lowest = _least(s, s.p.pick(has, scaled, s.p.full([1, 1], Float32(_FAR))), [1])
+        scaled = s.p.sub(scaled, lowest)
     var made = s.p.mul(scaled, has)
+    if whole:
+        # the numbers of `sc_points_scale_unit`, a row each: the factor, the offset, the model's least and greatest log odds, and the
+        # intercept's points, the sum of the features' lowest
+        var away = s.p.full([1, 1], Float32(_FAR))
+        var least = s.p.sum(_least(s, s.p.pick(has, each, away), [1]), [0])
+        var most = s.p.sum(s.p.largest(s.p.pick(has, each, s.p.scale(away, Float32(-1))), [1]), [0])
+        var base = s.p.full([1, 1], Float32(level))
+        var low_odds = s.p.add(least, base)
+        var high_odds = s.p.add(most, base)
+        var factor = s.p.full([1, 1], Float32(1))
+        var offset = s.p.full([1, 1], Float32(0))
+        if method == "pdo_odds":
+            var slope = _of_dict(call, "pdo", 20.0) / 0.6931471805599453
+            factor = s.p.full([1, 1], Float32(slope))
+            offset = s.formula(String("p-f*log(o)"), [String("p"), String("f"), String("o")],
+                               [s.constant(_of_dict(call, "scorecard_points", 600.0)), s.constant(slope),
+                                s.constant(_of_dict(call, "odds", 50.0))])
+        elif method == "min_max":
+            var names: List[String] = [String("l"), String("h"), String("a"), String("b")]
+            var given: List[Int] = [low_odds, high_odds, s.constant(_of_dict(call, "min", 0.0)), s.constant(_of_dict(call, "max", 0.0))]
+            var head = String("W=h-l; F=where(gt(W,0),(b-a)/where(gt(W,0),W,1),0); ")
+            factor = s.formula(head + "F", names, given)
+            offset = s.formula(head + ("a-F*l" if turned else "b+F*l"), names, given)
+        var own = s.p.sum(lowest, [0]) if lowest >= 0 else s.p.full([1, 1], Float32(0))
+        var tag = s.p.narrow(s.p.reshape(s.answer, call.out_shape.dims()), 0, 0, 1)
+        var column = s.p.join([s.p.reshape(factor, [1, 1]), s.p.reshape(offset, [1, 1]), low_odds, high_odds, own], 0)
+        made = s.p.join([tag, _spread(s.p, column, [5, d]), s.p.transpose(made)], 0)
     stated_checked(s, made, s.answer)
     return made
 
