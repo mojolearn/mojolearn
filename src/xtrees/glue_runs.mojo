@@ -530,7 +530,7 @@ def weighted_sample_run(c: XtCall) raises -> Int:
                 dsts.append(_a(c, u))
             elem_dev.weighted_units_device(f64_ptr(_a(c, 0)), _i(c, 0), dsts, _i(c, 1), _i(c, 2), _i(c, 3), _i(c, 4) != 0)
         else:
-            raise Error("x_trees_weighted_sample: a CPU library draws a bag's rows over its cores (ensemble/bag_draws.mojo)")
+            raise Error("x_trees_weighted_sample: a CPU library draws a bag's rows over its cores, not by this operation")
         return _i(c, 1)
     _addrs(c, 2, "x_trees_weighted_sample")
     var w_addr = _a(c, 0)
