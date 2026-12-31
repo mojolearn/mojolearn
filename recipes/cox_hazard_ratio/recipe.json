@@ -1,0 +1,8 @@
+{
+  "title": "Estimate hazard ratios with a Cox model",
+  "keywords": ["survival", "cox", "proportional hazards", "hazard ratio", "censoring", "clinical", "statistics", "lifelines"],
+  "operations": ["CoxPHFitter"],
+  "device": "any",
+  "expects": "the log hazard ratios 0.7 and 0, each within 0.2",
+  "languages": ["python"]
+}

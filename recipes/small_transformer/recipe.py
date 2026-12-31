@@ -9,7 +9,7 @@ rng = np.random.default_rng(0)
 start = rng.integers(0, VOCABULARY, size=(256, 1))
 ids = (start + np.arange(STEPS + 1)) % VOCABULARY            # 7 8 9 0 1 ...
 X = ids[:, :STEPS].astype(np.float32)                        # the tokens
-targets = ids[:, 1:].astype(np.int64)                        # the token after each
+targets = ids[:, 1:].astype(np.int32)                        # the token after each
 
 model = (ml.nn.Sequential(input_shape=(STEPS,))
          .embedding(VOCABULARY, 16)

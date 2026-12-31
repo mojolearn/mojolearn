@@ -1,6 +1,6 @@
 {
   "title": "Train a physics-informed network",
-  "keywords": ["physics-informed", "pinn", "second derivative", "differential equation", "higher-order gradient", "scientific machine learning", "create_graph"],
+  "keywords": ["physics-informed", "pinn", "second derivative", "differential equation", "higher-order gradient", "scientific machine learning", "vjp", "create_graph"],
   "operations": ["ops.Session"],
   "device": "any",
   "expects": "the mean squared residual of the equation falls below a fifth of the first one",

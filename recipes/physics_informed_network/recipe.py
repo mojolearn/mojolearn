@@ -12,18 +12,15 @@ with ops.Session(record=True) as s:
     b1 = s.tensor(rng.standard_normal((1, 16)).astype(np.float32), requires_grad=True)
     w2 = s.tensor(0.5 * rng.standard_normal((16, 1)).astype(np.float32), requires_grad=True)
     x, source = s.tensor(points, requires_grad=True), s.tensor(np.sin(points))
+    ones = s.tensor(np.ones((64, 1), np.float32))
     adam = s.optimizer("adam", lr=0.01)
     losses = []
     for step in range(300):
         u = s.matmul(s.linear(x, w1, b1, activation="tanh"), w2)
-        s.backward(s.sum(u), create_graph=True)              # the rows are independent: du/dx row by row
-        du = s.grad_tensor(x)
-        s.zero_grad()                                        # backward adds to the stored gradients
-        s.backward(s.sum(du), create_graph=True)
-        d2u = s.grad_tensor(x)
+        (du,) = s.vjp(u, [x], ones, create_graph=True)       # the rows are independent: du/dx row by row
+        (d2u,) = s.vjp(du, [x], ones, create_graph=True)
         loss = s.mean(s.square(s.add(d2u, source)))          # the residual u'' + sin(x)
         losses.append(s.scalar(loss))
-        s.zero_grad()
         s.backward(loss)
         s.step(adam, [w1, b1, w2])
         s.reset()
