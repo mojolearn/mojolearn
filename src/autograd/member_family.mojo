@@ -88,7 +88,7 @@ from autograd.member_rule_kit import (
 )
 from autograd.member_rules_score import member_distance_rule, member_score_inner, member_score_programs, member_score_x
 from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_SETTINGS, RULE_FIT_X, RULE_FIT_XLW, RULE_FIT_XYW
-from autograd.rule_door import RULE_FIT_XY_KEYED, RULE_FIT_XYW_KEYED
+from autograd.rule_door import RULE_FIT_XY_KEYED, RULE_FIT_XYW_KEYED, RULE_T_LINES, RULE_T_VALUES
 from autograd.rule_door import RULE_OP_COMPOSED, RULE_OP_FIT_KEYS, RULE_OP_MEMBER
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_text import rule_cut, rule_row
@@ -190,8 +190,15 @@ trait MemberFamily:
         return False
 
     @staticmethod
+    def reads_values(word: String) -> Bool:
+        """Whether statement `word` reads a tensor given for a keyword of its method ({"@value": i}: kriging's xpoints) as an array of
+        its own, by the keyword's name (lane w1249; autograd/rule_door.mojo RULE_T_VALUES)."""
+        return False
+
+    @staticmethod
     def output_of(word: String) -> Int:
-        """The visible output of its method that statement `word` is (lane w1249: the distances after the rows' numbers)."""
+        """The visible output of its method that statement `word` is (lane w1249: the distances after the rows' numbers); -1: any, and
+        the statement reads which (`call.output`)."""
         return 0
 
     @staticmethod
@@ -263,6 +270,17 @@ struct MemberRows[F: MemberFamily](RuleFamily):
     @staticmethod
     def holds(rule: Int) -> Bool:
         return rule >= Self.F.first() and rule < Self.F.first() + MEMBER_WIDTH
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        # (lane w1249) by the line's last column, the statement's word; once per method's path per session
+        try:
+            var columns = rule_cut(rule_cut(String(Self.F.lines()), ord("\n"))[rule - Self.F.first()], ord("|"))
+            if len(columns) == 5 and Self.F.reads_values(columns[4]):
+                return RULE_T_VALUES | RULE_T_LINES
+        except:
+            pass
+        return 0
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -578,7 +596,8 @@ def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String
     ("@fit": RULE_FIT_X for rows alone), 0 for a state that depends on no tensor."""
     if F.states_whole(word):  # lane w1106d: a forecast through its fit's optimum
         return F.stated_whole(call, r, word, state, given)
-    if state < 0 or call.output != F.output_of(word) or call.complex:
+    var wanted = F.output_of(word)
+    if state < 0 or (wanted >= 0 and call.output != wanted) or call.complex:
         return False
     var through = F.reads_fit(word)
     var any = F.reads_any_fit(word)
@@ -610,6 +629,7 @@ def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String
     var own = RuleCall(call.name, call.keys, call.values, keys, inputs, call.in_shapes, call.in_ids, call.out_shape, call.output,
                        False)
     own.door = call.door  # lane w1110 (autograd/rule_door.mojo THE DOOR IS AN ADDRESS)
+    own.arguments = call.arguments.copy()  # lane w1249: a method's own keywords, as they were written (once per binding)
     var names = List[String]()
     var dims = List[List[Int]]()
     if word != "chosen" and not F.state_reads(call, word, names, dims):

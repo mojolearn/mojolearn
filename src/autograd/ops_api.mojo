@@ -8757,7 +8757,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self._function_parts(plan, slot0, keys, values, array_keys, array_inputs)
             if by_value:  # lane w1106g: a tensor given for a VALUE is one more array of the rule's, by the value's name
                 for j in range(len(plan.args.value_at)):  # small-loop(the node's settings that are tensors)
-                    array_keys.append(plan.keys[plan.args.value_at[j]].copy())
+                    # (lane w1249: of a method the plan's own names stand in `rule_keys` here: `_member_graph` changed the two)
+                    if plan.member.kind != MEMBER_NONE:
+                        array_keys.append(plan.member.rule_keys[plan.args.value_at[j]].copy())
+                    else:
+                        array_keys.append(plan.keys[plan.args.value_at[j]].copy())
                     array_inputs.append(plan.args.value_inputs[j])
             ruled = fn_rule_programs(rule, plan.name, plan.arguments, keys, values, array_keys, array_inputs, in_shapes,
                                      in_ids, needs, which, out_dtype, self.shapes[slot0], extent, forward, backward, saved,
