@@ -400,22 +400,33 @@ def _least_squares(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) ra
     return True
 
 
+def _unserved(mut r: RuleBuild, words: String) -> Bool:
+    """The rule gives nothing for these arguments whatever their numbers, and says why (autograd/function_rule_kit.mojo
+    `rule_built`): asked only where args require a gradient."""
+    r.guard_text = words.copy()
+    return True
+
+
 def _values(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
     """The values of eigsh, lobpcg, svds and eigs in args."""
     var args_at = call.array("args")
     var singular = call.name.endswith(".svds")
     var general = call.name.endswith(".eigs")
-    if call.output != (1 if singular else 0) or args_at < 0 or call.out_shape.ndim < 1:
+    if not r.wants(args_at):
         return False
+    if call.output != (1 if singular else 0) or call.out_shape.ndim < 1:
+        return _unserved(r, String("with a LinearOperator the rule serves the ") + ("singular values" if singular else "eigenvalues")
+            + ", not the vectors")
     if (_has(doc, root, "B") or _has(doc, root, "Y") or (_has(doc, root, "M") and not call.name.endswith(".lobpcg"))):
-        return False  # (a generalized or constrained problem)
+        return _unserved(r, String("with a LinearOperator the rule serves the standard problem A x = w x, without ")
+            + ("B or Y" if call.name.endswith(".lobpcg") else "M"))
     if general and _has(doc, root, "sigma"):
-        return False
+        return _unserved(r, String("with a LinearOperator the rule of eigs serves a call without sigma"))
     if singular:
         if call.is_text("return_singular_vectors") or not call.truth("return_singular_vectors", True):
-            return False
+            return _unserved(r, String("the rule reads both sides' vectors: call svds with return_singular_vectors=True"))
     elif not call.name.endswith(".lobpcg") and not call.truth("return_eigenvectors", True):
-        return False
+        return _unserved(r, String("the rule reads the vectors: call it with return_eigenvectors=True"))
     var a = _Operator(doc, json_member(doc, root, "A"), String("LinearOperator"), String("A"))
     var k = call.out_shape.d[0]
     var n = a.cols
@@ -484,6 +495,8 @@ def _function_action(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, 
     """funm_multiply_krylov in b, and expm_multiply in B at one time: the same function of the transpose."""
     var b_at = call.array(key)
     var args_at = call.array("args")
+    if r.wants(args_at):
+        return _unserved(r, String("the rule serves b, not args, the numbers of the operator's programs"))
     if call.output != 0 or not r.wants(b_at) or _has(doc, root, "start") or call.out_shape.count() != call.in_shapes[b_at].count():
         return False
     var a = _Operator(doc, json_member(doc, root, "A"), String("LinearOperator"), String("A"))
