@@ -1526,3 +1526,9 @@ Replaced by Andrew's "use up to 2 fable subagents at a time. but use judicioulou
 >   when its files are its own (no other running lane writes them) and the orchestrator can read its report and merge
 >   it without a queue forming; at most ONE Fable lane, for work that is very difficult, performance-critical or needs
 >   the best judgment. A subagent starts no subagents. Lanes in flight are never interrupted to meet the count.
+
+### How many lanes at once: the count of Opus lanes, replaced 2026-01-01
+
+Replaced by Andrew's "use more lanes as warranted" (2026-01-01, with the wave that finishes SciPy and adds twelve capabilities). The earlier
+words of the bullet's first line, verbatim: "At most TEN Opus lanes". The Fable count (at most two) is unchanged: "use fable as warranted up
+to 2 lanes at a time" (the same day).
