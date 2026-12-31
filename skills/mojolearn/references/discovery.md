@@ -44,15 +44,18 @@ mojolearn describe integrate.solve_ivp --language julia --json
 | `restrictions`, `host_crossings` | what it does not take, and what returns to the host |
 | `example`, `recipes` | a program to start from |
 | `verify` | the tests that cover it, and the command that runs them |
-| `view` | with `--language`: the import, calls, types, errors and lifetimes in that language |
+| `view` | with `--language`: the import, the construction, the calls with their types, `renamed` parameters and `limitations` in that language |
+| `conventions` | with `--language`: arrays, optional parameters, answers, errors and lifetimes, the same for every operation of it |
 
 A path that names nothing is refused with the nearest names. `view` is null, with a `note`, where the language does not
-offer the operation.
+offer the operation: do not write the call. As a function, `catalog.describe` answers for the language that calls it when
+`language` is not given.
 
 ## Example
 
 `mojolearn example` takes a recipe's name, an operation's path or words, and prints a whole program that asserts its own
-result. Change its data and keep its structure.
+result; an operation without a recipe answers a short program of its own calls. With `--language` it is in that language, or
+its first line says that there is none. Change its data and keep its structure.
 
 ## Portability
 

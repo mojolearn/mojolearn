@@ -4482,7 +4482,7 @@ VIEW = {
     "answers": "one array is a Matrix or an AnyArray and one number a number; several are an Outputs, read by name",
     "errors": "a mojolearn::Error (a std::runtime_error): what() is the library's message, kind() its class (ValueError, "
               "TypeError, ...), identifier() its stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and field(\"argument\") the "
-              "argument it is about",
+              "argument it is about; warnings() lists the warnings, whose details() says what each is",
     "lifetime": "the model frees its native memory when it is destroyed, or now by release(); it moves and is not copied; "
                 "input arrays are read during the call only, except an array given to a constructor, which the model holds",
     "function_lifetime": "arrays are read during the call only; the answer owns its memory",

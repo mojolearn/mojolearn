@@ -24,8 +24,8 @@ except ValueError as e:
 ```
 
 In Python `e.code` is the identifier and `e.details` the fields, and the exception's class is the one the reference library
-raises. In the other languages they are named fields of the package's own error; `mojolearn describe PATH --language NAME`
-says how to read them. A refused command prints them as a JSON object with `--json`.
+raises. The other languages give the same identifier and fields with their own errors; the `conventions` of
+`mojolearn describe PATH --language NAME` say how to read them. A refused command prints them as a JSON object with `--json`.
 
 ## The identifiers
 
@@ -46,5 +46,6 @@ says how to read them. A refused command prints them as a JSON object with `--js
 | `LIBRARY_NOT_FOUND` | the program could not find or load the library; `searched` says where it looked | install the package, or name the library's directory in `MOJOLEARN_LIB_DIR` |
 
 Warnings are separate. A fit that stopped at its iteration limit, or a value that was adjusted, is told as a warning of the
-language, and the call still answers. The iterative solvers of `sparse.linalg` return a status beside the solution: 0 is
+language, and the call still answers. A warning has the same fields: in Python `w.code` and `w.details` of the warning caught.
+`NOT_CONVERGED` is the identifier of a fit that stopped early; a warning about none of these conditions has none. The iterative solvers of `sparse.linalg` return a status beside the solution: 0 is
 success.

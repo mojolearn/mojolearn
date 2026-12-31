@@ -2160,8 +2160,9 @@ VIEW = {
                 "model.predict(X, 'return_std', true); one not given takes the default",
     "answers": "one output is an array, a number or a text; several come back in order: [a, b] = ...",
     "errors": "a MATLAB error whose identifier is mojolearn:<class> (mojolearn:ValueError, mojolearn:TypeError, ...) and "
-              "whose message is the library's; in MATLAB, not in Octave, err.Code is the stable code (INVALID_ARGUMENT, "
-              "NOT_FITTED, ...) and err.Fields.argument the argument it is about",
+              "whose message is the library's; err.Code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and "
+              "err.Fields.argument the argument it is about; Octave reads both in the catch from "
+              "mojolearn.Model.error_details(); mojolearn.Model.notice_details(lastwarn()) says what a warning is",
     "lifetime": "a model is a handle object: delete(model) frees its native memory now, or its last reference going does; "
                 "input arrays are read during the call only",
     "function_lifetime": "nothing to free: the answers are MATLAB values",

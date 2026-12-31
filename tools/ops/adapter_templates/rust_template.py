@@ -4252,7 +4252,7 @@ VIEW = {
                "get(\"name\")",
     "errors": "every call returns mojolearn::Result; the Error's text is the library's message, its kind() the class "
               "(ErrorKind::ValueError, TypeError, ...), its code() the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and "
-              "field(\"argument\") the argument it is about",
+              "field(\"argument\") the argument it is about; warnings() lists the warnings, whose details() says what each is",
     "lifetime": "the model frees its native memory when it is dropped, or now by release(); input arrays are borrowed for "
                 "the call, and an array the model keeps is borrowed for the model's life (the type says so)",
     "function_lifetime": "arrays are borrowed for the call; the answer owns its memory",

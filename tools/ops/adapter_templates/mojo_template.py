@@ -3830,7 +3830,8 @@ VIEW = {
                "get(\"name\")",
     "errors": "a raised Error whose text is the library's, beginning with its class (ValueError, TypeError, ...); "
               "error_details() of mojo_api.capi_pack, read in the except of the refused call, holds the stable code as "
-              "\"error\" (INVALID_ARGUMENT, NOT_FITTED, ...) and the argument it is about as \"argument\"",
+              "\"error\" (INVALID_ARGUMENT, NOT_FITTED, ...) and the argument it is about as \"argument\"; "
+              "notice_details() says the same of a warning's words",
     "lifetime": "the struct owns the model and frees its native memory when it is destroyed; input lists are borrowed for "
                 "the call only",
     "function_lifetime": "the arrays are borrowed for the call; the answer owns its memory",

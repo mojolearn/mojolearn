@@ -2558,7 +2558,8 @@ VIEW = {
                 "one not given takes the default",
     "answers": "one output is an array or a number; several are a NamedTuple",
     "errors": "a thrown MojolearnError whose message is the library's, beginning with its class (ValueError, TypeError, ...); "
-              "e.code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e.argument the argument it is about",
+              "e.code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e.argument the argument it is about; "
+              "warnings are log records of level Warn, with a code (NOT_CONVERGED) too",
     "lifetime": "the model frees its native memory when it is collected, or now by close(model); an array given to a "
                 "constructor is kept, not copied, until then",
     "function_lifetime": "nothing to free: the answers are Julia values",

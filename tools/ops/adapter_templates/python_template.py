@@ -5022,7 +5022,7 @@ VIEW = {
     "answers": "one output is an array or a number; several are a tuple whose items are attributes too",
     "errors": "a Python exception of the class the library names (ValueError, TypeError, NotFittedError, ...) with the "
               "library's message; e.code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e.details[\"argument\"] "
-              "the argument it is about; warnings are Python warnings",
+              "the argument it is about; warnings are Python warnings, with a code (NOT_CONVERGED, or None) and details too",
     "lifetime": "an estimator's native memory is freed when it is collected, or now by close() or a with block; an array "
                 "given to a constructor is kept, not copied, until then",
     "function_lifetime": "nothing to free: the answers are Python and NumPy objects",

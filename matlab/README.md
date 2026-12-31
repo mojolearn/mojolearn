@@ -148,7 +148,10 @@ s = mojolearn.metrics.r2_score([1 2 3], [1 2 2.5]);         % a public function:
   updates it in place; read it back as the attribute (`s.h`). A MATLAB array is never lent: it is copy-on-write and may
   be shared with other variables.
 - **Errors** are the core's text; the identifier is `mojolearn:<Python class word>` (`mojolearn:ValueError`,
-  `mojolearn:TypeError`, `mojolearn:AttributeError`, ...); the core's warnings are MATLAB warnings
+  `mojolearn:TypeError`, `mojolearn:AttributeError`, ...). A caught error's `Code` is the stable identifier a program tests
+  (`'INVALID_ARGUMENT'`, `'NOT_FITTED'`) and its `Fields` the operation, argument, reason, supported values and next command;
+  GNU Octave reads them with `mojolearn.Model.error_details()` in the `catch`. `mojolearn.Model.notice_details(lastwarn())` gives
+  the same for a warning (`'NOT_CONVERGED'`). The core's warnings are MATLAB warnings
   with the Python warning class as the identifier (`mojolearn:UserWarning`, `mojolearn:RuntimeWarning`,
   `mojolearn:UndefinedMetricWarning`, `mojolearn:DataConversionWarning`, `mojolearn:DeprecationWarning`,
   `mojolearn:ComplexWarning`, `mojolearn:NumericProfileSpeedWarning`, `mojolearn:FitFailedWarning`).

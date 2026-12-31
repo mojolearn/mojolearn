@@ -3094,7 +3094,7 @@ VIEW = {
     "answers": "one output is a matrix, a vector or a number; several are a named list",
     "errors": "an R error of the class the library names (tryCatch(..., ValueError = function(e) ...)), its message the "
               "library's; e$code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e$argument the argument it is "
-              "about",
+              "about; warnings are R warnings, with a code (NOT_CONVERGED) too",
     "lifetime": "fit() returns a new fitted model and leaves the unfitted one as it was; the native memory is freed when "
                 "the R object is collected",
     "function_lifetime": "nothing to free: the answers are R values",

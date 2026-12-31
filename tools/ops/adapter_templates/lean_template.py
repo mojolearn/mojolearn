@@ -3025,7 +3025,7 @@ VIEW = {
     "answers": "a Value: .array for one array, .fields for several outputs by name",
     "errors": "an IO error whose text is the library's, beginning with its class (ValueError, TypeError, ...); errorCode, "
               "read in the catch of the refused call, is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and lastRefusal "
-              "its fields",
+              "its fields; noticeDetails says what a warning is",
     "lifetime": "a model's native memory is freed when its Lean value is dropped; an array given to a constructor is kept "
                 "by the model until then",
     "function_lifetime": "nothing to free: the answers are Lean values",
