@@ -317,7 +317,8 @@ def _apply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
         return
     var plan = OperatorPlan(one, turned, min(k, PRODUCT_BLOCK), String(_WHO))
     comptime if DEVICE:
-        product_device(plan^, x.address, x_there, k, y, answers.there)
+        comptime assert on_session_queue(STRUCTURED_CTX_SLOT), "a lent vector is read on the session's queue"
+        product_device(process_ctx[STRUCTURED_CTX_SLOT](), plan^, x.address, x_there, k, y, answers.there)
     else:
         product_host(plan^, ufp(x.address), k, ufp(y))
     _ = len(held)  # read through its address above

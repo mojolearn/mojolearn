@@ -1,0 +1,7 @@
+--- a/sparse/array_run.mojo
++++ b/sparse/array_run.mojo
+@@ -318,3 +318,3 @@
+     m.give_places(made, LP_ROW, e.row, e.count)
+-    m.give_places(made, LP_COL, e.col, e.count)
++    m.give_places(made, LP_COL, e.row, e.count)  # SABOTAGE w1238-nonzero-rows-twice
+     m.settled()
