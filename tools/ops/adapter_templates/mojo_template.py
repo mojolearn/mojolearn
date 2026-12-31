@@ -3535,14 +3535,16 @@ def functions_text(plans):
     out.append("comptime FN_STATE_HANDLE_OUTPUTS: StaticString = %s" % json.dumps("\n".join(handles)))
     # the arrays that also take one number (the schema's "or_number": an orbit's mu): a named number of that name goes to
     # the core among the arrays (mojo_api/functions.mojo `_NumbersMoved`). Asked once per `function_id`
-    out += ["", "", "def number_arrays(path: String) -> List[String]:",
-            '    """The arrays of the function at `path` that may be given as one named number."""']
+    answers = []
     for f in plans["functions"]:
         named = [a["name"] for a in f["arrays"] if a.get("or_number")]
         if named and not f.get("c_pending"):
-            out += ["    if path == %s:" % json.dumps(f["path"]),
-                    "        var names: List[String] = [%s]" % ", ".join(map(json.dumps, named)), "        return names^"]
-    out.append("    return List[String]()")
+            answers += ["    if path == %s:" % json.dumps(f["path"]),
+                        "        var names: List[String] = [%s]" % ", ".join(map(json.dumps, named)), "        return names^"]
+    # (a manifest without such an array: the path is unread, and is written so, `no_unused_parameters`)
+    out += ["", "", "def number_arrays(%s: String) -> List[String]:" % ("path" if answers else "_path"),
+            '    """The arrays of the function at `path` that may be given as one named number."""']
+    out += answers + ["    return List[String]()"]
     return "\n".join(out) + "\n"
 
 
