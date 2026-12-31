@@ -12,7 +12,7 @@ from std.math import ceildiv
 from core.d64_words import dfrom_f32, dto_f32
 from core.device_lent import answer_land, answer_words, lent_words
 from core.launch_words import launch_tid
-from core.member_dtypes import MEMBER_F32
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.session_context import sequence_ctx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from odr.adjoint_cells import adjoint_cell
@@ -63,6 +63,19 @@ def odr_give_kernel(w: PW, dst: UF32P, at: Int64, lead: Int64, n: Int64):
     dst[unsafe_offset=(t - i * Int(lead)) * Int(n) + i] = dto_f32(w[unsafe_offset=Int(at) + t])
 
 
+def odr_turn_kernel(src: PW, dst: PW, base: Int64, lead: Int64, n: Int64, back: Int64):
+    """`odr_load_kernel` (back 0) or `odr_give_kernel` (1) over 64-bit words, `base` the place in the column."""
+    var t = launch_tid()
+    if t >= Int(lead) * Int(n):
+        return
+    var i = t // Int(lead)
+    var turned = (t - i * Int(lead)) * Int(n) + i
+    if back != 0:
+        dst[unsafe_offset=turned] = src[unsafe_offset=Int(base) + t]
+    else:
+        dst[unsafe_offset=Int(base) + t] = src[unsafe_offset=turned]
+
+
 struct OdrDevice(OdrColumn):
     var ctx: DeviceContext
     var plans: DeviceBuffer[DType.uint64]
@@ -73,6 +86,7 @@ struct OdrDevice(OdrColumn):
     #: what queued copies and launches read, held until the next wait
     var held: List[List[UInt64]]
     var arrays: List[DeviceBuffer[DType.float32]]
+    var doubles: List[DeviceBuffer[DType.uint64]]
 
     def __init__(out self, var plans: List[UInt64], var singles: List[Float32], words: Int) raises:
         self.ctx = sequence_ctx()
@@ -87,6 +101,7 @@ struct OdrDevice(OdrColumn):
         self.scratch_singles = self.ctx.enqueue_create_buffer[DType.float32](1)
         self.held = List[List[UInt64]]()
         self.arrays = List[DeviceBuffer[DType.float32]]()
+        self.doubles = List[DeviceBuffer[DType.uint64]]()
         self.ctx.synchronize()
         _ = plans^  # read by the copies above
         _ = singles^
@@ -116,6 +131,25 @@ struct OdrDevice(OdrColumn):
                                                    grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
         answer_land[DType.float32](self.ctx, dst, address, count, there, MEMBER_F32)
         self.arrays.append(dst^)
+
+    def load_words(mut self, at: Int, address: Int, lead: Int, n: Int, there: Bool) raises:
+        var count = lead * n
+        if count < 1:
+            return
+        var src = lent_words[DType.uint64](self.ctx, address, count, there)
+        self.ctx.enqueue_function[odr_turn_kernel](src.unsafe_ptr(), self.words.unsafe_ptr(), Int64(at), Int64(lead), Int64(n), Int64(0),
+                                                   grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+        self.doubles.append(src^)
+
+    def give_words(mut self, at: Int, lead: Int, n: Int, address: Int, there: Bool) raises:
+        var count = lead * n
+        if count < 1:
+            return
+        var dst = answer_words[DType.uint64](self.ctx, address, count, there)
+        self.ctx.enqueue_function[odr_turn_kernel](self.words.unsafe_ptr(), dst.unsafe_ptr(), Int64(at), Int64(lead), Int64(n), Int64(1),
+                                                   grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+        answer_land[DType.uint64](self.ctx, dst, address, count, there, MEMBER_F64)
+        self.doubles.append(dst^)
 
     def run[CELL: Int](mut self, units: Int, slots: Int, singles: Int, work: Int, a: QuadArgs) raises:
         if units <= 0:
@@ -149,3 +183,4 @@ struct OdrDevice(OdrColumn):
         self.ctx.synchronize()
         self.held.clear()
         self.arrays.clear()
+        self.doubles.clear()
