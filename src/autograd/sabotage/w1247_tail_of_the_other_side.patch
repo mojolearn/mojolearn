@@ -1,0 +1,11 @@
+diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
+--- a/metricsfn/rules_samples_last.mojo
++++ b/metricsfn/rules_samples_last.mojo
+@@ -579,6 +579,6 @@
+     var made = _tail_of_sides(s, side, upper, lower)
+     stated_checked(s, made, s.answer)
+-    return stated_beside(s, made)
++    return stated_beside(s, s.p.scale(made, Float32(-1)))
+
+
+ def _binomial_tail(call: RuleCall, mut s: RuleStatement) raises -> Int:

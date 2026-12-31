@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
+--- a/metricsfn/rules_samples_last.mojo
++++ b/metricsfn/rules_samples_last.mojo
+@@ -445,3 +445,3 @@
+     stated_checked(s, cost, s.answer)
+-    return s.p.add(cost, s.total(moved))
++    return s.p.add(cost, s.p.scale(s.total(moved), Float32(0)))
+

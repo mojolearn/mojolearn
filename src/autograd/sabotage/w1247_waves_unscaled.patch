@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
+--- a/metricsfn/rules_samples_last.mojo
++++ b/metricsfn/rules_samples_last.mojo
+@@ -369,3 +369,3 @@
+     var upper = _at_quantile(s, ordered, 0.75, String("linear"))
+-    var scale = s.p.scale(s.p.sub(upper, lower), Float32(0.5))
++    var scale = s.hold(s.p.scale(s.p.sub(upper, lower), Float32(0.5)))
+     var turned = s.p.reshape(s.p.div(s.p.join(column, 0), scale), [count, 1])

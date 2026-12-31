@@ -633,7 +633,8 @@ def _histogram_words(call: RuleCall, mut s: RuleStatement, known: Int, words: In
     counts = s.p.line(counts)
     edges = s.p.line(edges)
     var widths = s.p.sub(s.p.narrow(edges, 0, 1, n), s.p.narrow(edges, 0, 0, n))
-    # counts, or densities (density=True): which of the two the law's own first tail says where the call does not
+    # counts, or densities (density=True); where the call does not say, densities where the widths differ (core/dist_law_entry.mojo
+    # `_histogram`)
     var share = s.p.div(counts, s.total(counts))
     var masses = share
     var each = s.p.mul(counts, widths)
@@ -642,10 +643,9 @@ def _histogram_words(call: RuleCall, mut s: RuleStatement, known: Int, words: In
         if call.truth("density", True):
             masses = dense
     elif n > 1:
-        var near = _formula(s.p, String("le(abs(k-d),abs(k-c))"), [String("k"), String("d"), String("c")],
-                            [s.p.narrow(known, 0, 12 + 3 * n + 1, 1), s.p.narrow(dense, 0, 0, 1), s.p.narrow(share, 0, 0, 1)],
-                            List[String]())[0]
-        masses = s.p.pick(s.hold(near), dense, share)
+        var apart = _formula(s.p, String("gt(abs(w-f),0.00000001+0.00001*f)"), [String("w"), String("f")],
+                             [widths, s.p.narrow(widths, 0, 0, 1)], List[String]())[0]
+        masses = s.p.pick(s.hold(s.p.worst(apart)), dense, share)
     var ladder = s.p.pattern(n, RULE_GT)
     var column = s.p.reshape(masses, [n, 1])
     var one = s.constant(1.0)

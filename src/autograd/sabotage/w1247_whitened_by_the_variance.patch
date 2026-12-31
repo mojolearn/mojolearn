@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
+--- a/metricsfn/rules_samples_last.mojo
++++ b/metricsfn/rules_samples_last.mojo
+@@ -874,3 +874,3 @@
+         values = s.p.line(a)
+-        var back = s.formula(String("where(gt(w,0),1/sqrt(where(gt(w,0),w,1)),0)"), [String("w")], [values])
++        var back = s.formula(String("where(gt(w,0),1/where(gt(w,0),w,1),0)"), [String("w")], [values])
+         var root = s.formula(String("where(gt(w,0),sqrt(where(gt(w,0),w,1)),0)"), [String("w")], [values])
