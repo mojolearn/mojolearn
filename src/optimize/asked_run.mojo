@@ -118,8 +118,8 @@ def asked_objective_of(handle: Int) raises -> AskedObjective:
     for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
         if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
             continue
-        var read = um_record_file(record.values[k].text)
-        var asked = um_record_asked(read.ints, read.what)
+        var loaded = um_record_file(record.values[k].text)
+        var asked = um_record_asked(loaded.ints, loaded.what)
         if asked.asks:
             found.on = True
             found.path = record.values[k].text.copy()

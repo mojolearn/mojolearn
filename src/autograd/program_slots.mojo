@@ -266,7 +266,11 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
         _signature(body, chooser)
         _signature(body, otherwise)
         # the three read the same leaves: none of them may write one
-        lends = lends and slots_lend(s[], s[]._program_index(condition)) and slots_lend(s[], s[]._program_index(other))
+        var ci = s[]._program_index(condition)
+        var oi = s[]._program_index(other)
+        var others = slots_lend(s[], ci)
+        others = slots_lend(s[], oi) and others
+        lends = lends and others
     _slots_inputs(body, inputs)
     if len(gradients) != len(inputs):
         raise Error("ValueError: a VJP on lent slots takes one gradient destination per input (of no element where "
