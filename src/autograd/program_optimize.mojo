@@ -41,7 +41,9 @@
 #     `_held_values`). Lane w1133's rule 2 is about the readers of a DIFFERENTIATED value; a value no trained parameter
 #     reaches has no gradient, so merging, moving or fusing its nodes changes no sum. Every value a gradient may flow
 #     through is held: no pass rewrites it, removes it, merges it, moves it or changes who reads it, and the relative
-#     creation order of the nodes that stay is kept, so every gradient is the same sum in the same order. Rule 1 holds as
+#     creation order of the nodes that stay is kept, so every gradient is the same sum in the same order.
+#     Lane w1199: with -D MOJOLEARN_GRAPH_CHAIN_BACKWARD a chain may hold steps on a gradient's way (`_fuse_chains`, THE
+#     ORDER OF A GRADIENT'S TERMS): the one exception, with its own proof of the same sums. Rule 1 holds as
 #     before: no pass touches a random operation.
 # (3) `fast` ALONE (autograd/program_optimize_fast.mojo, a marked fast-only module; each a define, default off):
 #     structural merges through differentiated values, and scale factors folded across a rounding. No `identical` build
@@ -76,7 +78,7 @@ from autograd.program_step_record import StepRecord, StepPlacement, STEP_FREE, G
 # lane w1176: the chain of elementwise steps, and the last code of the session's own tensor operations
 from autograd.op_declared import (
     op_chain_step, op_chain_floats, OPC_CHAIN, CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE,
-    CHAIN_STEP_NONE, OPD_TENSOR_LAST,
+    CHAIN_STEP_NONE, OPD_TENSOR_LAST, CHAIN_THROUGH, op_chain_fold,
 )
 
 #: lane w1176: chains of elementwise steps become one node (`_fuse_chains`; the file's note, (1)). AN EXPERIMENT,
@@ -85,6 +87,19 @@ from autograd.op_declared import (
 #: (autograd/import_ops.mojo THE CHAIN), which makes the pass ELIGIBLE to be the `identical` default (an `identical`
 #: build takes the define); the measurement makes it one. Without the define the passes are the five of phase 1.
 comptime GRAPH_CHAIN_FUSION = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
+
+#: lane w1199 (its for_the_merge.txt part A, applied by lane w1200b): in the description of a TRAINING STEP a chain may
+#: hold steps a gradient flows through; the session then records the chain as one node whose backward is one launch an
+#: operand (autograd/chain_api.mojo THE BACKWARD). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md
+#: MOJOLEARN_GRAPH_CHAIN_BACKWARD); it needs the chain's own define. ELIGIBLE in an `identical` build (the proofs:
+#: ~/mojolearn-evidence/w1199/proofs.md).
+comptime GRAPH_CHAIN_BACKWARD = GRAPH_CHAIN_FUSION and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
+
+#: lane w1199 (part C): a chain may END in a reduction of its last step (a sum or a mean: autograd/op_declared.mojo
+#: `op_chain_fold`); the reduction's own launches then compute the chain's words (autograd/chain_ops.mojo A CHAIN INTO A
+#: REDUCTION). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FOLD); it
+#: needs the chain's own define. ELIGIBLE in an `identical` build (~/mojolearn-evidence/w1199/proofs.md section 6).
+comptime GRAPH_CHAIN_FOLD = GRAPH_CHAIN_FUSION and is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"]()
 
 
 def _header(p: OpsProgram) -> OpsProgram:
@@ -226,6 +241,8 @@ def step_record(p: OpsProgram, trainable: List[Bool]) -> StepRecord:
     var record = StepRecord(p.n_in, n, len(p.params))
     record.written = _written_values(p)
     record.flows = _flows(p, trainable)
+    for j in range(min(len(trainable), len(p.params))):  # driver-loop: over the program's parameters, once a record
+        record.trained[j] = trainable[j]
     # the backward's side: where each gradient buffer is first written (its last-created reader; the loss for an output)
     for k in range(n):  # driver-loop: over the operations, first to last: a later reader overwrites an earlier one
         if not record.flows[p.n_in + k]:
@@ -295,18 +312,19 @@ def program_step_placement(p: OpsProgram, trainable: List[Bool]) -> StepPlacemen
     # after their own backward: a gradient may flow through them, they are no output (`gradient_from[v]` is a node, not
     # the loss: the root's seed and what the caller reads stay buffers of the forward), and their operation is one of
     # the session's own tensor operations (the tape's own record paths, read for it: ~/mojolearn-evidence/w1200/proofs.md
-    # part E; a layer's or another family's node keeps its buffer). No list where none qualifies.
+    # part E; a layer's or another family's node keeps its buffer, and so does a chain's node, whose recording is track
+    # A's and was not read for this). No list where none qualifies.
     var lazy = List[Bool]()
     if record.provable:
         var some = False
         for k in range(n):  # driver-loop: over the operations, once a plan
             var v = p.n_in + k
-            if record.flows[v] and record.gradient_from[v] != n and p.code[k] <= OPD_TENSOR_LAST:
-                some = True
-        if some:
-            for k in range(n):  # driver-loop: over the operations, once a plan
-                var v = p.n_in + k
-                lazy.append(record.flows[v] and record.gradient_from[v] != n and p.code[k] <= OPD_TENSOR_LAST)
+            var takes = (record.flows[v] and record.gradient_from[v] != n and p.code[k] <= OPD_TENSOR_LAST
+                         and p.code[k] != OPC_CHAIN)
+            lazy.append(takes)
+            some = some or takes
+        if not some:
+            lazy.clear()
     return StepPlacement(dies_at^, dies^, n, lazy^)
 
 
@@ -866,6 +884,47 @@ def _half_products(mut plan: ProgramOptimization, trainable: List[Bool]):
     return
 
 
+def _chain_through(trainable: List[Bool]) -> Bool:
+    """Whether the chains of this description may stand on a gradient's way (lane w1199): the description of a TRAINING
+    STEP (`trainable` not empty: a fit, whose backward is the tape's first-order one), in a build with the experiment's
+    define. THE ONE PLACE that says it. It is the step record's condition: `step_record` describes exactly such a step
+    (a fit's: forward, loss, the first-order backward, the update), and `_fuse_chains` makes the record where this
+    answers True and reads everything else from it."""
+    comptime if GRAPH_CHAIN_BACKWARD:
+        return len(trainable) > 0
+    else:
+        return False
+
+
+def _chain_carries(record: StepRecord, r: Int) -> Bool:
+    """Whether a gradient may flow to operand reference `r` in the training step `record` describes (lane w1199; pointed
+    at the step record by lane w1200b): a value's `flows`, a parameter's `trained`. THE ONE PLACE that says which values
+    the step differentiates, for `_fuse_chains`. (Lane w1199 wrote "held and not written" from `_held_values`: held is
+    written or flows, so that is `flows` of a value not written; a step never reads a written operand, so the two agree
+    on every operand this is asked of.)"""
+    if r >= 0:
+        return record.flows[r]
+    return -r - 1 < len(record.trained) and record.trained[-r - 1]
+
+
+def _chain_order_kept(p: OpsProgram, before: List[Int], record: StepRecord, last_reader: List[Int], j: Int) -> Bool:
+    """Whether the chain that ends at node j may end later (at the node being read, whose own readings `last_reader`
+    already holds): no operand of its steps that a gradient may flow to has another reader after j (`_fuse_chains`, THE
+    ORDER OF A GRADIENT'S TERMS). `last_reader`: by value, then by parameter (`_held_at`), the last node so far that
+    reads it. One walk over the chain's steps (at most six), once a join."""
+    var at = j
+    while at >= 0:  # driver-loop: over one chain's steps, last to first
+        var register = -1 if before[at] < 0 else p.n_in + before[at]
+        for i in range(p.a_at[at], p.a_at[at + 1]):  # small-loop(a step's one or two operands)
+            var r = p.args[i]
+            if r == register and register >= 0:
+                continue  # (the step before it: read by this step alone)
+            if _chain_carries(record, r) and last_reader[_held_at(p, r)] > j:
+                return False
+        at = before[at]
+    return True
+
+
 def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
     """A CHAIN OF ELEMENTWISE STEPS BECOMES ONE NODE (lane w1176; the file's note, (1); autograd/op_declared.mojo THE
     CHAIN'S WORDS).
@@ -884,12 +943,38 @@ def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
     floating-point parameters: what one launch's argument slots carry; a longer run is cut there, and the rest starts
     the next chain. A chain of one step stays the operation it was.
 
+    A REDUCTION ENDS A CHAIN (lane w1199, with its define): a sum or a mean in a form `op_chain_fold` admits, whose
+    operand is the last step of a chain, read by it alone and no output, is that chain's last step (beyond the
+    CHAIN_MAX_STEPS); nothing joins after it. Its words are the recorded reduction's.
+
     THE NODE stands where its last step stood and takes its source node; the steps before it go. Every other node keeps
-    its place among the others, so no random operation's order moves and (the steps being off every gradient's way) no
-    gradient's sum changes. No shape is read: whether the one launch serves a run is decided when the node runs."""
+    its place among the others, so no random operation's order moves.
+
+    THE ORDER OF A GRADIENT'S TERMS (lane w1199). Without `_chain_through` a step is off every gradient's way (its value
+    and its operands are not held), so no gradient's sum changes. With it (a training step's description, the
+    experiment's define) a step may be on a gradient's way: only a value written in place still bars it. The term such a
+    step adds to an operand's gradient then moves to the place of the chain's last step, and a gradient is summed over a
+    value's readers by their creation order: so a chain takes a next step only where no operand of its steps that a
+    gradient may flow to (`_chain_carries`) has another reader between the chain's end and that step, the step itself
+    included (`_chain_order_kept`). Every reader then keeps its place among that value's readers: each sum is the same
+    sum in the same order (the proof: ~/mojolearn-evidence/w1199/proofs.md, section 4). The chain's first word carries
+    CHAIN_THROUGH, by which the session knows a training step's chain (autograd/chain_api.mojo `chain_through`).
+    No shape is read: whether the one launch serves a run is decided when the node runs.
+
+    THE STEP RECORD (lane w1200b). With `through` the pass reads THE record of the step (`step_record`): `written` (what
+    still bars a step) and `flows` / `trained` (`_chain_carries`); it derives neither itself."""
     var p = plan.program.copy()
     var n = p.n_nodes()
     var held = _held_values(p, trainable, False)
+    # lane w1199 (THE ORDER OF A GRADIENT'S TERMS): `through`: a step may be on a gradient's way; then the record's
+    # `written` is what still bars a step, and `last_reader` holds, by value then by parameter, the last node so far
+    # that reads it. Without it: an empty record and an empty list, once a pass of a plan
+    var through = _chain_through(trainable)
+    var record = StepRecord(0, 0, 0)
+    var last_reader = List[Int]()
+    if through:
+        record = step_record(p, trainable)
+        last_reader = List[Int](length=p.n_values() + len(p.params), fill=-1)
     var uses = List[Int](length=p.n_values(), fill=0)
     for i in range(len(p.args)):  # driver-loop: over captured graph references
         if p.args[i] >= 0:
@@ -904,6 +989,7 @@ def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
     var length = List[Int](length=n, fill=0)
     var floats = List[Int](length=n, fill=0)
     var last = List[Bool](length=n, fill=False)
+    var folds = List[Bool](length=n, fill=False)  # (lane w1199: the node is a reduction that may end a chain)
     for k in range(n):  # driver-loop: over the operations, first to last: each step joins a chain or starts one
         var operands = p.a_at[k + 1] - p.a_at[k]
         var ni = p.i_at[k + 1] - p.i_at[k]
@@ -915,11 +1001,29 @@ def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
             f0 = p.fs[p.f_at[k]]
         if nf > 1:
             f1 = p.fs[p.f_at[k] + 1]
-        if op_chain_step(p.code[k], operands, ni, first, nf, f0, f1) == CHAIN_STEP_NONE or held[p.n_in + k]:
+        if through:
+            for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references (every node's, a step or not)
+                last_reader[_held_at(p, p.args[i])] = k
+        if op_chain_step(p.code[k], operands, ni, first, nf, f0, f1) == CHAIN_STEP_NONE:
+            # lane w1199: no step; a reduction that may end a chain is read on as one (it joins a chain as its last
+            # step, or stays the operation it was)
+            comptime if GRAPH_CHAIN_FOLD:
+                folds[k] = op_chain_fold(p.code[k], operands, ni, first)
+            if not folds[k]:
+                continue
+        # (the certain form of lane w1199's choice between the two bars: named first, then tested)
+        var barred = held[p.n_in + k]
+        if through:
+            barred = record.written[p.n_in + k]
+        if barred:
             continue
         var free = True
         for i in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a step's one or two operands)
-            if held[_held_at(p, p.args[i])]:
+            var operand_at = _held_at(p, p.args[i])
+            var operand_barred = held[operand_at]
+            if through:
+                operand_barred = record.written[operand_at]
+            if operand_barred:
                 free = False
         if not free:
             continue
@@ -932,16 +1036,18 @@ def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
             if r < p.n_in:
                 continue  # (an input or a parameter)
             var j = r - p.n_in
-            if not is_step[j] or not last[j]:
-                continue
+            if not is_step[j] or not last[j] or folds[j]:
+                continue  # (lane w1199: nothing joins a chain after its reduction)
             var mine = 0  # how many of this node's operands are that value
             for each in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a step's one or two operands)
                 if p.args[each] == r:
                     mine += 1
             if uses[r] != mine:
                 continue  # (another node, or the caller, reads it: it stays a value of its own)
-            if length[j] >= CHAIN_MAX_STEPS or floats[j] + floats[k] > CHAIN_MAX_FLOAT_STEPS:
-                continue
+            if not folds[k] and (length[j] >= CHAIN_MAX_STEPS or floats[j] + floats[k] > CHAIN_MAX_FLOAT_STEPS):
+                continue  # (a reduction is the step after the last of at most CHAIN_MAX_STEPS)
+            if through and not _chain_order_kept(p, before, record, last_reader, j):
+                continue  # (a term of a gradient's sum would change its place: the file's note of this function)
             before[k] = j
             length[k] = length[j] + 1
             floats[k] += floats[j]
@@ -984,7 +1090,7 @@ def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
             at = before[at]
         var operands = List[Int]()  # the chain's operands (references of the new description), each once
         var ints = List[Int]()
-        ints.append(length[k])
+        ints.append(length[k] + (CHAIN_THROUGH if through else 0))
         var previous = -1  # the value of the step before (a reference of the old description)
         q.code.append(OPC_CHAIN)
         for m in range(len(members)):  # driver-loop: over one chain's steps, first to last

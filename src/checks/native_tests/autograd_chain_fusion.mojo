@@ -75,6 +75,9 @@ comptime STEP_CASES = 4
 #: the passes form chains (what `optimize=True` reports); and the default run reads them (what its launches show)
 comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 comptime _FUSED = _CHAINS and is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]()
+#: lane w1199: a training step's chain may hold steps a gradient flows through; a chain may end in a sum or a mean
+comptime _THROUGH = _FUSED and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
+comptime _FOLDS = _CHAINS and is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"]()
 #: a fit's step computes a repeated operation once (no experiment: every build but one with the define that ends it)
 comptime _ONCE = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]() or not is_defined["MOJOLEARN_GRAPH_DUPLICATES_OFF"]()
 #: the default RUN computes a repeated operation once: an experiment of its own, default off (lane w1200:
@@ -279,7 +282,11 @@ def run_step_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: I
         var c1: List[Float32] = [0.625, 0.5]
         same_words(values(s, c, dims2(1, 2)), c1, "step case 0: c after the fit that trains it")
         same_words(values(s, w, dims2(2, 1)), w1, "step case 0: w after the fit that trains c")
-        require(_step_nodes(s, pid) == 0, "step case 0: a fit that trains c kept the description made for w")
+        # lane w1199 (applied by lane w1200b): with the chain's backward a = 2 x, b = a + c, h = relu(b) are one chain
+        # though b and h are on the gradient's way (c is read by b alone): the chain, the product, the sum
+        var with_c = 3 if _THROUGH and _KEPT else 0
+        require(_step_nodes(s, pid) == with_c, "step case 0: the description of the step that trains c holds "
+                + String(_step_nodes(s, pid)) + " operations, expected " + String(with_c))
         _fit(s, pid, data, w, Float32(0.5))
         var w2: List[Float32] = [-1.5625, 1.0]
         same_words(values(s, w, dims2(2, 1)), w2, "step case 0: w after the third fit")
@@ -314,7 +321,15 @@ def run_step_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: I
         _fit(s, pid, data, w, Float32(0.25))
         var w1: List[Float32] = [0.0, -1.0]
         same_words(values(s, w, dims2(2, 1)), w1, "step case 3: w after the fit")
-        require(_step_nodes(s, pid) == 0, "step case 3: two equal operations on the gradient's way were made one")
+        # Without the chain's backward: nothing is rewritten (both scales are on the gradient's way and stay two). With
+        # it (lane w1199's order rule, read through by lane w1200b against `_fuse_chains` as applied): the FIRST scale
+        # may not join the addition (z, which a gradient flows to, is read by the second scale between them); the
+        # SECOND may (no reader of z stands between it and the addition), so the step holds the product, the first
+        # scale, the chain (second scale, addition) and the sum: 4; with the chain's reduction the sum is the chain's
+        # last step: 3. z's two terms keep their order (the chain's, then the first scale's), so w is the same words.
+        var twice = (3 if _FOLDS else 4) if _THROUGH and _KEPT else 0
+        require(_step_nodes(s, pid) == twice, "step case 3: the step's description holds " + String(_step_nodes(s, pid))
+                + " operations, expected " + String(twice))
         return
     var data: List[Float32] = [1.0, 2.0]
     var x = tensor(s, data, dims2(1, 2))
@@ -326,7 +341,11 @@ def run_step_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: I
     _fit(s, pid, data, w, Float32(0.25))
     var w1: List[Float32] = [0.5, 0.0]
     same_words(values(s, w, dims2(2, 1)), w1, "step case 1: w after the fit through two maps")
-    require(_step_nodes(s, pid) == 0, "step case 1: a map a gradient flows through was rewritten")
+    # lane w1199: with the chain's backward the two maps are one chain (the product, the chain, the sum); with the
+    # chain's reduction too, the sum is that chain's last step (the product, the chain)
+    var maps = (2 if _FOLDS else 3) if _THROUGH and _KEPT else 0
+    require(_step_nodes(s, pid) == maps, "step case 1: the step's description holds " + String(_step_nodes(s, pid))
+            + " operations, expected " + String(maps))
 
 
 # The host column: each case on its own host session, the cases across host cores. The device column: DeviceExec

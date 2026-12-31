@@ -72,10 +72,14 @@ struct StepRecord(Movable):
     #: False: the description holds an operation that declares nothing of what it writes or keeps; every value is
     #: STEP_RETAIN and `last` says the step's end
     var provable: Bool
+    #: THE UPDATE'S SIDE: by parameter of the description, whether the fit trains it (the update writes it in place every
+    #: step, and a gradient flows to it). Read by the chain pass (`_chain_carries`) and by constant folding
+    var trained: List[Bool]
     var inputs: Int
     var nodes: Int
 
     def __init__(out self, inputs: Int, nodes: Int, parameters: Int):
+        self.trained = List[Bool](length=parameters, fill=False)
         self.written = List[Bool](length=inputs + nodes + parameters, fill=False)
         self.flows = List[Bool](length=inputs + nodes, fill=False)
         self.backward_reads = List[Bool](length=inputs + nodes, fill=False)
