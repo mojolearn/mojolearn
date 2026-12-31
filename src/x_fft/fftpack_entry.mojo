@@ -4,12 +4,12 @@
 (`fftpack_fn_v1[DEVICE]`: DEVICE False the host column, True this library's GPU), for core/schema/functions/fftpack.json. What
 scipy.fftpack has in common with scipy.fft are rows on that module's tables (fftpack_transforms.json, fftpack_real.json).
 
-THE OPERATIONS: x_fft/fftpack_body.mojo PACK_* (0 rfft .. 12 shift).
+THE OPERATIONS: x_fft/fftpack_body.mojo PACK_* (0 rfft .. 14 convolve_z).
 
 THE REQUEST (descriptor; borrowed until return):
-  addresses (PACK_FN_ADDRESSES): 0 x (float32 or complex64, cast once by the core)
+  addresses (PACK_FN_ADDRESSES): 0 x (float32 or complex64, cast once by the core), 1 omega or omega_real, 2 omega_imag (float32)
   ints (PACK_FN_INTS): 0 x's rank, 1 .. 8 its extents, 9 its dtype, 10 n and 11 whether it was given, 12 axis, 13 diff's order, 14
-    whether a period was given
+    whether a period was given, 15 and 16 the count and the dtype word of address 1, 17 and 18 of address 2, 19 swap_real_imag
   floats (PACK_FN_FLOATS): 0 h or a, 1 b, 2 the period, 3 d
 THE RESULT: a RESULT this entry mints, one field of x's shape (rfft, irfft: n along axis): float32, or complex64 for a complex x. An x
 lent where it lies on the device (int 9 carries core/device_write.mojo DEVICE_ARRAY_BIT) is answered there.
@@ -29,16 +29,17 @@ from x_fft.device.r2r_device import r2r_run_device
 from x_fft.fft_door_plan import fft_axis
 from x_fft.fft_plan import FFT_MAX_N, FFT_MAX_WORDS
 from x_fft.fftpack_body import (
-    PACK_CS, PACK_DIFF, PACK_FREQ, PACK_HILBERT, PACK_IHILBERT, PACK_IRFFT, PACK_OPERATIONS_END, PACK_SS, PACK_TILBERT, PackProgram,
+    PACK_CONVOLVE, PACK_CONVOLVE_Z, PACK_CS, PACK_DIFF, PACK_FREQ, PACK_HILBERT, PACK_IHILBERT, PACK_IRFFT, PACK_OPERATIONS_END, PACK_SS,
+    PACK_TILBERT, PackProgram,
 )
 from x_fft.host.fftpack_host import pack_run_host
 from x_fft.r2r_plan import R2rProgram
 
 comptime PACK_FN_ABI = "mojolearn.fftpack.v1"
-comptime PACK_FN_OPERATION_COUNT = 13
-comptime PACK_FN_OPERATIONS = "0 rfft -;1 irfft -;2 rfftfreq -;3 diff -;4 tilbert -;5 itilbert -;6 hilbert -;7 ihilbert -;8 cs_diff -;9 sc_diff -;10 ss_diff -;11 cc_diff -;12 shift -"
-comptime PACK_FN_ADDRESSES = 1
-comptime PACK_FN_INTS = 15
+comptime PACK_FN_OPERATION_COUNT = 15
+comptime PACK_FN_OPERATIONS = "0 rfft -;1 irfft -;2 rfftfreq -;3 diff -;4 tilbert -;5 itilbert -;6 hilbert -;7 ihilbert -;8 cs_diff -;9 sc_diff -;10 ss_diff -;11 cc_diff -;12 shift -;13 convolve -;14 convolve_z -"
+comptime PACK_FN_ADDRESSES = 3
+comptime PACK_FN_INTS = 20
 comptime PACK_FN_FLOATS = 4
 
 comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -47,7 +48,7 @@ comptime _TWO_PI = Float64(6.283185307179586)
 
 
 def _name(operation: Int) -> String:
-    var all = String("rfft,irfft,rfftfreq,diff,tilbert,itilbert,hilbert,ihilbert,cs_diff,sc_diff,ss_diff,cc_diff,shift")
+    var all = String("rfft,irfft,rfftfreq,diff,tilbert,itilbert,hilbert,ihilbert,cs_diff,sc_diff,ss_diff,cc_diff,shift,convolve.convolve,convolve.convolve_z")
     var names = all.split(",")
     return String(names[operation])
 
@@ -104,6 +105,21 @@ def _frequencies[DEVICE: Bool](q: FnIntPtr, f: _F64P) raises -> FnResult:
     return fields^
 
 
+def _weights(operation: Int, a: FnIntPtr, q: FnIntPtr, mut p: PackProgram) raises:
+    """convolve's omega and convolve_z's two, each lent where it lies or host memory."""
+    for k in range(2 if operation == PACK_CONVOLVE_Z else 1):  # small-loop(at most two)
+        var count = q[unsafe_offset=15 + 2 * k]
+        if a[unsafe_offset=1 + k] == 0 or count != p.n:
+            raise _refused(operation, "the weights must be as many as x's values along its last axis, " + String(p.n) + ", got " + String(count))
+        var resident = on_device(q[unsafe_offset=16 + 2 * k])
+        if k == 1 or (operation == PACK_CONVOLVE and q[unsafe_offset=19] != 0):
+            p.turned = a[unsafe_offset=1 + k]
+            p.turned_resident = resident
+        else:
+            p.plain = a[unsafe_offset=1 + k]
+            p.plain_resident = resident
+
+
 def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     if operation == PACK_FREQ:
         return _frequencies[DEVICE](q, f)
@@ -132,7 +148,9 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
     for k in range(axis + 1, x.rank()):  # small-loop(those after it)
         inner *= x.dims[k]
     var program = PackProgram(operation, outer, x.dims[axis], inner, n)
-    if operation > PACK_IRFFT:
+    if operation >= PACK_CONVOLVE:
+        _weights(operation, a, q, program)
+    elif operation > PACK_IRFFT:
         _settings(operation, q, f, program)
     var shape = x.dims.copy()
     shape[axis] = n

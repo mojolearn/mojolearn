@@ -17,7 +17,7 @@ Readers and writers from the formats' public descriptions, bytes in and arrays o
 | `io_sav.mojo` | IDL's .sav: `readsav`, packed files too |
 | `io_fortran.mojo` | Fortran's unformatted sequential files: `FortranFile`, `fortran_write` |
 | `io_entry.mojo` | the first fourteen operations |
-| `io_records_entry.mojo` | the three of .sav and Fortran files, table `mojolearn.io.records.v1`, schema `io_records.json` |
+| `io_records_entry.mojo` | the three of .sav and Fortran files, `matfile_version` and `varmats_from_mat`, table `mojolearn.io.records.v1`, schema `io_records.json` |
 
 A reader takes a path or, as `content`, the file's bytes; a writer with no path answers the bytes, and with one answers nothing (None),
 as SciPy's do. SciPy's open file objects belong to
@@ -37,7 +37,10 @@ cells comes back as row 0 of a cell array: MATLAB has no other.
 | Pointers of a .sav file that go round | a list of lists has no form for them; refused in words |
 | Which compiler wrote a Fortran file, what its numbers are, the padding inside a derived type | the file has no word of it: the caller's `header_dtype` and `dtypes` say the first two, and a padded type is read as bytes |
 | Fortran's direct-access and stream files | they have no marks: `numpy.fromfile` reads them |
-| MATLAB's objects, tables and function handles | classes of MATLAB's own, whose layout is not published |
+| MATLAB's classdef objects, tables and function handles | classes of MATLAB's own, whose layout is not published; an object of an older class is read |
+| `mat_struct` (`struct_as_record=False`), `netcdf_variable`, ARFF's `MetaData` | Python objects whose attributes hold what is here a mapping, the one form every language has |
+| `FortranEOFError` | SciPy raises it when a record is asked for behind the last one; `FortranFile` answers every record at once |
+| `MatReadWarning`, `MatWriteWarning`, `WavFileWarning` | `savemat` warns of a name it leaves out as a `UserWarning`, the readers have nothing to warn of |
 | `mmwrite` of a complex sparse matrix | no call takes a sparse matrix of complex numbers yet; a dense one is written, and `savemat` writes the parts of a sparse one |
 | ARFF sparse rows, dates with a time zone | SciPy reads neither |
 | `load_iris`, `load_wine`, `load_breast_cancer`, `load_diabetes`, `load_digits`, `load_linnerud` | none of these tables is in this repository. scikit-learn installs them with itself (`sklearn.datasets.load_iris()`), and the UCI Machine Learning Repository holds iris, wine, the breast cancer and the digits tables; hand the arrays to any function here |

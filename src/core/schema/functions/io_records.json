@@ -5,7 +5,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
-      "entry": {"table": "mojolearn.io.records.v1", "host": "formats/io_records_entry.mojo io_records_entry_v1", "device": "formats/io_records_entry.mojo io_records_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 7, "floats": 0},
+      "entry": {"table": "mojolearn.io.records.v1", "host": "formats/io_records_entry.mojo io_records_entry_v1", "device": "formats/io_records_entry.mojo io_records_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 8, "floats": 0},
       "entry_result": true
     },
     "arrays": {
@@ -63,6 +63,30 @@
       ],
       "outputs": [{"name": "content", "kind": "data", "entry": true, "entry_omits": true, "dtype": "U8", "text": "uint8", "shape": "[...]", "doc": "The file's bytes, where filename is None."}],
       "conformance": {"refusal": {"param": "arrays_per_record", "kind": "int", "value": 3, "text": "TypeError: mojolearn.io.fortran_write: arrays_per_record must be a list of integers or None, got 3"}, "verify_none": "It writes a file; the verify tests identity.w1288.fortran-write and fortran-round-trip hold its bytes and read it back."}
+    },
+    {
+      "name": "matfile_version",
+      "doc": "The version of a MATLAB .mat file (scipy.io.matlab.matfile_version): (major, minor), 0 and 0 for a file of version 4, 1 and 0 for versions 5 to 7.2, 2 and 0 for version 7.3, all of which loadmat reads. Example: matfile_version('data.mat') is (1, 0).",
+      "signature": ["file_name", "*", "appendmat", "content"], "entry": {"operation": 3}, "dims": {"b": {"int": 1}},
+      "texts": [{"param": "file_name", "address": 0, "length": {"int": 0}}], "arrays": ["content"],
+      "params": [
+        {"like": "read_path", "name": "file_name"},
+        {"name": "appendmat", "type": "truthy", "default": true, "pack": {"int": 7}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Put .mat behind a path that has it not."}
+      ],
+      "outputs": [
+        {"name": "major_version", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "0, 1 or 2, a number."},
+        {"name": "minor_version", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The number behind it."}
+      ],
+      "conformance": {"refusal": {"param": "file_name", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file; the verify test identity.w1288.mat-version carries one."}
+    },
+    {
+      "name": "varmats_from_mat",
+      "doc": "Take a MATLAB .mat file of version 5 apart (scipy.io.matlab.varmats_from_mat): a list of (name, file), each file the bytes of a .mat file with that one variable, which loadmat reads as content. SciPy gives each as an open file. A compressed variable stays compressed. Files of versions 4 and 7.3 are refused. Example: [name for name, one in varmats_from_mat('data.mat')].",
+      "signature": ["file_obj", "*", "content"], "entry": {"operation": 4}, "dims": {"b": {"int": 1}},
+      "texts": [{"param": "file_obj", "address": 0, "length": {"int": 0}}], "arrays": ["content"],
+      "params": [{"like": "read_path", "name": "file_obj"}],
+      "outputs": [{"name": "named_mats", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "A list of tuples: a variable's name, and the uint8 bytes of its file."}],
+      "conformance": {"refusal": {"param": "file_obj", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file; the verify test identity.w1288.mat-apart carries one."}
     }
   ]
 }

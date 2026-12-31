@@ -11,8 +11,8 @@ from signal.design_words import cw_get, cw_set
 from x_fft.fft_body import FftPtr
 from x_fft.fft_plan import FFT_HOST_CHUNK, FftPass, fft_chunks
 from x_fft.fftpack_body import (
-    PACK_CC, PACK_CS, PACK_DIFF, PACK_FREQ, PACK_HILBERT, PACK_IHILBERT, PACK_IRFFT, PACK_ITILBERT, PACK_RFFT, PACK_SC, PACK_SHIFT,
-    PACK_SS, PACK_TILBERT, PackProgram, pack_factor, pack_frequency, pack_point, unpack_point,
+    PACK_CC, PACK_CONVOLVE, PACK_CS, PACK_DIFF, PACK_FREQ, PACK_HILBERT, PACK_IHILBERT, PACK_IRFFT, PACK_ITILBERT, PACK_RFFT, PACK_SC,
+    PACK_SHIFT, PACK_SS, PACK_TILBERT, PackProgram, convolve_point, pack_factor, pack_frequency, pack_point, unpack_point,
 )
 from x_fft.host.fft_host import fft_host_pass
 from x_fft.r2r_body import hankel_multiply
@@ -69,10 +69,10 @@ def _forward(p: PackProgram, src: FftPtr, dst: FftPtr) raises:
 
 
 def _back(p: PackProgram, src: FftPtr, dst: FftPtr) raises:
-    """The real lines of half spectra, over n."""
+    """The real lines of half spectra, times the program's scale."""
     var dims: List[Int] = [p.outer, p.half(), p.inner]
-    fft_host_pass(src, False, dims, FftPass(1, p.n, p.n, True, True, Float32(Float64(1) / Float64(p.n)), p.n != 1), False, False, True,
-                  dst)
+    var scale = p.scale()
+    fft_host_pass(src, False, dims, FftPass(1, p.n, p.n, True, True, scale, scale != Float32(1)), False, False, True, dst)
 
 
 def pack_run_host(p: PackProgram) raises:
@@ -115,10 +115,24 @@ def pack_run_host(p: PackProgram) raises:
         host_parallelize(pack, fft_chunks(total), 8 * total)
         _ = len(spectrum)  # read by the split above
         return
-    var factors = _factors_of(p)
-    var table = words_dw(factors)
     var turned = List[Float32](unsafe_uninit_length=2 * count)
     var tp = _at(turned)
+    if p.operation >= PACK_CONVOLVE:
+        var forms = p.forms()
+        var plain: FftPtr = f32_ptr(p.plain if p.plain != 0 else p.turned).unsafe_origin_cast[MutAnyOrigin]()
+        var other: FftPtr = f32_ptr(p.turned if p.turned != 0 else p.plain).unsafe_origin_cast[MutAnyOrigin]()
+
+        def weigh(c: Int) {imm sp, imm tp, imm plain, imm other, imm forms, imm n, imm count}:
+            for e in range(c * FFT_HOST_CHUNK, min(count, (c + 1) * FFT_HOST_CHUNK)):  # the task's elements
+                convolve_point(sp, tp, plain, other, forms, e, n)
+
+        host_parallelize(weigh, fft_chunks(count), 32 * count)
+        _ = len(spectrum)  # read by the split above
+        _back(p, tp, dst)
+        _ = len(turned)  # read by the pass above
+        return
+    var factors = _factors_of(p)
+    var table = words_dw(factors)
 
     def multiply(c: Int) {imm sp, imm tp, imm table, imm half, imm inner, imm count}:
         for e in range(c * FFT_HOST_CHUNK, min(count, (c + 1) * FFT_HOST_CHUNK)):  # the task's elements

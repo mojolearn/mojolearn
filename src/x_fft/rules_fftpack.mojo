@@ -14,6 +14,8 @@ in x, so its gradient is the transposed map of the answer's.
   the operators   (22522)   A = F^-1 diag(k_m) F turns real sequences into real ones, so A^T = F^-1 diag(conj k_m) F: where k_m is
         real A itself (ss_diff, cc_diff, diff of an even order), where it is imaginary -A (tilbert, itilbert, hilbert, ihilbert,
         cs_diff, sc_diff, diff of an odd order), and shift(x, a) goes back by -a.
+  convolve.convolve   (22523)   y = Q (omega (P x)), Q = n irfft = P^T (1 / w): with weights place by place its map is its own
+        transpose, so the gradient in x is convolve(G, omega); in omega it is (1 / w) (P G) (P x), summed over the lines.
 
 rfftfreq and fftfreq have a rule in d (x_fft/rules_grids.mojo).
 
@@ -23,10 +25,11 @@ from core.member_schema_types import SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT, Schem
 from signal.rules_linear import fn_linear_find, fn_linear_rule
 
 comptime FN_RULE_PACK_FIRST = 22520
-comptime FN_RULE_PACK_LAST = 22522
+comptime FN_RULE_PACK_LAST = 22523
 comptime _SAME = 22520
 comptime _ORDERED = 22521
 comptime _OPERATOR = 22522
+comptime _WEIGHTED = 22523
 
 
 def _fft_name(name: String) -> String:
@@ -40,6 +43,8 @@ def fn_pack_find(name: String) -> Int:
         return -1
     if name == "fftpack.rfft" or name == "fftpack.irfft":
         return _ORDERED
+    if name == "fftpack.convolve.convolve":
+        return _WEIGHTED
     if (name == "fftpack.diff" or name == "fftpack.tilbert" or name == "fftpack.itilbert" or name == "fftpack.hilbert"
             or name == "fftpack.ihilbert" or name == "fftpack.cs_diff" or name == "fftpack.sc_diff" or name == "fftpack.ss_diff"
             or name == "fftpack.cc_diff" or name == "fftpack.shift"):
@@ -55,11 +60,15 @@ def fn_pack_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if fn_pack_find(name) == _OPERATOR and name != "fftpack.hilbert" and name != "fftpack.ihilbert":
         return String(". Its rule serves x: the operator's own numbers are settings")
+    if name == "fftpack.convolve.convolve":
+        return String(". Its rule serves x and omega without swap_real_imag")
     return String("")
 
 
 def fn_pack_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
+    if rule == _WEIGHTED:
+        return _weighted(call, r)
     # (one input, x: an operator's number given as a tensor has no rule, and is refused by its name)
     if call.output != 0 or len(call.array_keys) != 1 or len(call.in_shapes) != 1 or call.in_ids[0]:
         return False
@@ -90,6 +99,33 @@ def _as_fft(call: RuleCall) -> RuleCall:
     own.arguments = call.arguments.copy()
     own.in_complex = call.in_complex.copy()
     return own^
+
+
+def _weighted(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """convolve without swap_real_imag (module note)."""
+    var ix = call.array("x")
+    var iw = call.array("omega")
+    if ix < 0 or iw < 0 or call.output != 0 or call.complex or call.truth("swap_real_imag", False) or call.in_ids[ix] or call.in_ids[iw]:
+        return False
+    var rank = call.in_shapes[ix].ndim
+    if rank < 1 or call.in_shapes[iw].ndim != 1:
+        return False
+    var n = call.in_shapes[iw].d[0]
+    var weights = r.keep_input(iw) if r.wants(ix) else -1
+    var x = r.keep_input(ix) if r.wants(iw) else -1
+    var g = r.gradient()
+    var shape = r.backward.dims(g)
+    if r.wants(ix):
+        r.give(ix, r.backward.call(String("fftpack.convolve.convolve"), [g, weights],
+                                   rule_mark(String("x"), 0) + ", " + rule_mark(String("omega"), 1), shape))
+    if r.wants(iw):
+        var of_g = r.backward.call(String("fftpack.rfft"), [g], rule_mark(String("x"), 0), shape)
+        var of_x = r.backward.call(String("fftpack.rfft"), [x], rule_mark(String("x"), 0), shape)
+        var v = r.backward.mul(of_g, of_x)
+        if n > 1:
+            v = r.backward.ends(v, rank - 1, Float32(1), Float32(2), Float32(1) if n % 2 == 0 else Float32(2))
+        r.give(iw, v)
+    return True
 
 
 def _ordered(call: RuleCall, mut r: RuleBuild) raises -> Bool:

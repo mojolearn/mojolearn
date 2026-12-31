@@ -6,7 +6,7 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.fftpack.v1", "host": "x_fft/fftpack_entry.mojo fftpack_fn_v1", "device": "x_fft/fftpack_entry.mojo fftpack_fn_v1", "layout": "descriptor", "addresses": 1, "ints": 15, "floats": 4},
+      "entry": {"table": "mojolearn.fftpack.v1", "host": "x_fft/fftpack_entry.mojo fftpack_fn_v1", "device": "x_fft/fftpack_entry.mojo fftpack_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 20, "floats": 4},
       "entry_result": true,
       "dims": {},
       "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "x's shape, float32, or complex64 for a complex x."}]

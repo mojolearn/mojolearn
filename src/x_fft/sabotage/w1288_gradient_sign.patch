@@ -1,0 +1,8 @@
+diff --git a/x_fft/rules_fftpack.mojo b/x_fft/rules_fftpack.mojo
+--- a/x_fft/rules_fftpack.mojo
++++ b/x_fft/rules_fftpack.mojo
+@@ -183,3 +183,3 @@
+     if not itself:
+-        v = r.backward.scale(v, Float32(-1))
++        v = r.backward.scale(v, Float32(1))  # SABOTAGE w1288-gradient-sign
+     r.give(0, v)

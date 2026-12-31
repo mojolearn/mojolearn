@@ -598,6 +598,27 @@ class OdrError(Exception):
     raised is also an instance of SciPy's class)."""
 
 
+class FortranFormattingError(TypeError, OSError, ValueError):
+    """The file ends inside a record: `io.FortranFile` (SciPy's error of the same name; when scipy.io is imported, the error
+    raised is also an instance of SciPy's class, as with the four below)."""
+
+
+class MatReadError(ValueError):
+    """A file that cannot be read as a MATLAB file: `io.loadmat`, `io.whosmat` (SciPy's error of the same name)."""
+
+
+class MatWriteError(ValueError):
+    """An array that a MATLAB file cannot hold: `io.savemat` (SciPy's error of the same name)."""
+
+
+class ArffError(OSError, ValueError):
+    """The base of the errors of `io.arff` (SciPy's error of the same name)."""
+
+
+class ParseArffError(ArffError):
+    """A line of an ARFF file that cannot be read: `io.arff.loadarff` (SciPy's error of the same name)."""
+
+
 class MojolearnError(RuntimeError):
     """A refusal of the Mojolearn core whose class word is not a Python exception class. `kind` is the word, `text`
     the core's full text."""
@@ -678,12 +699,18 @@ else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatchi
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
                      "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",),
-                     "UNURANError": ("stats.sampling",), "OdrError": ("odr",)}
+                     "UNURANError": ("stats.sampling",), "OdrError": ("odr",),
+                     "FortranFormattingError": ("io",), "MatReadError": ("io",), "MatWriteError": ("io",),
+                     "ArffError": ("io.arff",), "ParseArffError": ("io.arff",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
                       "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError,
-                      "UNURANError": UNURANError, "OdrError": OdrError}
+                      "UNURANError": UNURANError, "OdrError": OdrError, "FortranFormattingError": FortranFormattingError,
+                      "MatReadError": MatReadError, "MatWriteError": MatWriteError, "ArffError": ArffError,
+                      "ParseArffError": ParseArffError}
 #: the classes that SciPy has under the same name, and where: an error raised is SciPy's too once that module is imported
-_SCIPY_HOMES = {"FitError": "scipy.stats", "UNURANError": "scipy.stats.sampling", "OdrError": "scipy.odr"}
+_SCIPY_HOMES = {"FitError": "scipy.stats", "UNURANError": "scipy.stats.sampling", "OdrError": "scipy.odr",
+                "FortranFormattingError": "scipy.io", "MatReadError": "scipy.io.matlab", "MatWriteError": "scipy.io.matlab",
+                "ParseArffError": "scipy.io.arff"}
 
 
 class _CoreKeyError(KeyError):

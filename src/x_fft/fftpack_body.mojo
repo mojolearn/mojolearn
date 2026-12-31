@@ -23,12 +23,15 @@ An even n has the frequency n / 2, which is its own negative: an operator that i
 leaves of i sign(m)), shift its real part cos((n / 2) s a), which moves by whole samples exactly. The quotients of hyperbolic
 functions are exp(|p| - |q|) times two numbers between 0 and 2, so none overflows that is itself a number.
 
+fftpack.convolve's convolve and convolve_z are the same step with the caller's own weights in FFTPACK's order (`convolve_point`), and
+no division by n: the weights hold it.
+
 The parts of a complex x are transformed apart: every operator turns real sequences into real ones.
 
 ARITHMETIC: the factors are float64 words (core/d64_words.mojo), one table for every line; each number of a spectrum is multiplied in
 them and rounded once to float32. The passes are float32. Nothing here allocates, launches or keeps state."""
 from core.d64_words import (
-    D64, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, dexp, dfrom_int, dlt, dmul, dneg, dsub, dto_f32,
+    D64, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, dcanon, ddiv, dexp, dfrom_f32, dfrom_int, dlt, dmul, dneg, dsub, dto_f32,
 )
 from core.special_d64 import sd_expm1
 from core.special_elem_d64 import sx_sincos
@@ -50,7 +53,9 @@ comptime PACK_SC = 9
 comptime PACK_SS = 10
 comptime PACK_CC = 11
 comptime PACK_SHIFT = 12
-comptime PACK_OPERATIONS_END = 13
+comptime PACK_CONVOLVE = 13
+comptime PACK_CONVOLVE_Z = 14
+comptime PACK_OPERATIONS_END = 15
 
 
 struct PackProgram(Movable):
@@ -67,6 +72,11 @@ struct PackProgram(Movable):
     var order: Int
     var a: D64  #: s h, s a or s (diff); d n of rfftfreq
     var b: D64  #: s b
+    #: the caller's weights (`convolve_point`): where each stands, 0 for none, and whether that is device memory
+    var plain: Int
+    var plain_resident: Bool
+    var turned: Int
+    var turned_resident: Bool
 
     def __init__(out self, operation: Int, outer: Int, src_len: Int, inner: Int, n: Int) raises:
         self.operation = operation
@@ -80,6 +90,10 @@ struct PackProgram(Movable):
         self.order = 0
         self.a = D64_ZERO
         self.b = D64_ZERO
+        self.plain = 0
+        self.plain_resident = False
+        self.turned = 0
+        self.turned_resident = False
         if n > FFT_MAX_N or 4 * outer * inner * max(n, src_len) > FFT_MAX_WORDS:
             raise Error("ValueError: mojolearn.fftpack: the transform needs more than 2**31 - 1 words of work storage")
 
@@ -96,6 +110,14 @@ struct PackProgram(Movable):
 
     def answer(self) -> Int:
         return self.outer * self.n * self.inner
+
+    def forms(self) -> Int:
+        """`convolve_point`'s: 1 for weights as they are, 2 for weights that exchange the parts."""
+        return (1 if self.plain != 0 else 0) + (2 if self.turned != 0 else 0)
+
+    def scale(self) -> Float32:
+        """What the transform back multiplies by: 1 / n, but 1 where the caller's weights hold it."""
+        return Float32(1) if self.operation >= PACK_CONVOLVE else Float32(Float64(1) / Float64(self.n))
 
 
 # ---------------------------------------------------------------- FFTPACK's order
@@ -133,6 +155,32 @@ def unpack_point(src: FftPtr, dst: FftPtr, e: Int, src_len: Int, n: Int, inner: 
 def pack_frequency(dst: FftPtr, k: Int, length: D64):
     """Place k of rfftfreq: `length` is d n."""
     dst.unsafe_store(k, dto_f32(dcanon(ddiv(dfrom_int((k + 1) // 2), length))))
+
+
+@always_inline
+def convolve_point(spectrum: FftPtr, dst: FftPtr, plain: FftPtr, turned: FftPtr, forms: Int, e: Int, n: Int):
+    """Element e of the half spectra times the caller's weights, n numbers in FFTPACK's order: `plain` multiplies the part of its own
+    place; `turned` the other part of the frequency, the product going to its partner's place (i times a real factor k is the
+    weights k, -k); at the frequencies 0 and n / 2, which have one part, both multiply it."""
+    var m = e % (n // 2 + 1)
+    var place = 0 if m == 0 else 2 * m - 1
+    var single = m == 0 or 2 * m == n
+    var re = dfrom_f32(spectrum.unsafe_load(2 * e))
+    var im = dfrom_f32(spectrum.unsafe_load(2 * e + 1))
+    var x = D64_ZERO
+    var y = D64_ZERO
+    if (forms & 1) != 0:
+        x = dmul(re, dfrom_f32(plain.unsafe_load(place)))
+        if not single:
+            y = dmul(im, dfrom_f32(plain.unsafe_load(2 * m)))
+    if (forms & 2) != 0:
+        if single:
+            x = dadd(x, dmul(re, dfrom_f32(turned.unsafe_load(place))))
+        else:
+            x = dadd(x, dmul(im, dfrom_f32(turned.unsafe_load(2 * m))))
+            y = dadd(y, dmul(re, dfrom_f32(turned.unsafe_load(place))))
+    dst.unsafe_store(2 * e, dto_f32(dcanon(x)))
+    dst.unsafe_store(2 * e + 1, dto_f32(dcanon(y)))
 
 
 # ---------------------------------------------------------------- the operators

@@ -17,8 +17,8 @@ from x_fft.device.fft_device import (
 from x_fft.fft_body import FftPtr
 from x_fft.fft_plan import FftPass
 from x_fft.fftpack_body import (
-    PACK_CC, PACK_CS, PACK_DIFF, PACK_FREQ, PACK_HILBERT, PACK_IHILBERT, PACK_IRFFT, PACK_ITILBERT, PACK_RFFT, PACK_SC, PACK_SHIFT,
-    PACK_SS, PACK_TILBERT, PackProgram, pack_factor, pack_frequency, pack_point, unpack_point,
+    PACK_CC, PACK_CONVOLVE, PACK_CS, PACK_DIFF, PACK_FREQ, PACK_HILBERT, PACK_IHILBERT, PACK_IRFFT, PACK_ITILBERT, PACK_RFFT, PACK_SC,
+    PACK_SHIFT, PACK_SS, PACK_TILBERT, PackProgram, convolve_point, pack_factor, pack_frequency, pack_point, unpack_point,
 )
 from x_fft.r2r_body import hankel_multiply
 
@@ -56,6 +56,12 @@ def pack_multiply_kernel(spectrum: FftPtr, dst: FftPtr, table: DW, half: Int64, 
     var e = _gid()
     if e < Int(total):
         hankel_multiply(spectrum, dst, e, cw_get(table, e // Int(inner) % Int(half)), False)
+
+
+def convolve_kernel(spectrum: FftPtr, dst: FftPtr, plain: FftPtr, turned: FftPtr, forms: Int64, n: Int64, total: Int64):
+    var e = _gid()
+    if e < Int(total):
+        convolve_point(spectrum, dst, plain, turned, Int(forms), e, Int(n))
 
 
 def _factors[OP: Int](ctx: DeviceContext, p: PackProgram) raises -> DeviceBuffer[DType.uint64]:
@@ -96,10 +102,10 @@ def _forward(ctx: DeviceContext, p: PackProgram, src: FftPtr, dst: FftPtr, mut h
 
 
 def _back(ctx: DeviceContext, p: PackProgram, src: FftPtr, dst: FftPtr, mut hold: List[DeviceBuffer[DType.float32]]) raises:
-    """The real lines of half spectra, over n."""
+    """The real lines of half spectra, times the program's scale."""
     var dims: List[Int] = [p.outer, p.half(), p.inner]
-    fft_device_pass(ctx, src, False, dims, FftPass(1, p.n, p.n, True, True, Float32(Float64(1) / Float64(p.n)), p.n != 1), False, False,
-                    True, dst, hold)
+    var scale = p.scale()
+    fft_device_pass(ctx, src, False, dims, FftPass(1, p.n, p.n, True, True, scale, scale != Float32(1)), False, False, True, dst, hold)
 
 
 def pack_run_device(p: PackProgram) raises:
@@ -126,6 +132,29 @@ def pack_run_device(p: PackProgram) raises:
         ctx.enqueue_function[pack_kernel](
             _at(spectrum), _at(answer), Int64(p.n), Int64(p.inner), Int64(total),
             grid_dim=(_grid(total), 1, 1), block_dim=(FFT_TPB, 1, 1))
+    elif p.operation >= PACK_CONVOLVE:
+        _forward(ctx, p, _at(given), _at(spectrum), hold)
+        # (weights that are not given stand for the others: `forms` says which are read)
+        var has_plain = p.plain != 0
+        var has_turned = p.turned != 0
+        var plain = fft_input_words(ctx, p.plain if has_plain else p.turned, p.plain_resident if has_plain else p.turned_resident, p.n)
+        var other = plain.copy()
+        if has_plain and has_turned:
+            other = fft_input_words(ctx, p.turned, p.turned_resident, p.n)
+        var turned = ctx.enqueue_create_buffer[DType.float32](2 * count)
+        ctx.enqueue_function[convolve_kernel](
+            _at(spectrum), _at(turned), _at(plain), _at(other), Int64(p.forms()), Int64(p.n), Int64(count),
+            grid_dim=(_grid(count), 1, 1), block_dim=(FFT_TPB, 1, 1))
+        _back(ctx, p, _at(turned), _at(answer), hold)
+        fft_answer_done(ctx, answer, p.out_addr, p.resident, total)  # waits inside
+        _ = plain^
+        _ = other^
+        _ = turned^
+        _ = hold^
+        _ = spectrum^
+        _ = given^
+        _ = answer^
+        return
     else:
         _forward(ctx, p, _at(given), _at(spectrum), hold)
         var table = _factors_of(ctx, p)

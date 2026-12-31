@@ -2292,10 +2292,10 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 |---|---|---|
 | Sparse matrix utilities and type detection | Finish | w1287 |
 | Statistical resampling interfaces | Finish | w1287 |
-| Missing numerical methods with genuine utility | Finish | w1288 |
-| Remaining useful scientific file formats | Finish | w1288 |
+| Missing numerical methods with genuine utility | None is left by name in `integrate`, `interpolate`, `linalg`, `optimize`, `signal`, `special`, `spatial`, `ndimage`, `fft` (two readings, w1286 and w1288); their open words and parameters are w1289's | w1288 |
+| Remaining useful scientific file formats | Written, not compiled, not run: `readsav`, `FortranFile`, `fortran_write`, `matfile_version`, `varmats_from_mat`, MATLAB's older objects, `maskandscale`, four of SciPy's error classes. What is refused and why: `docs/families/fileio.md` | w1288 |
 | Missing parameters and limitations of existing algorithms | High priority | w1289 |
-| Legacy FFTPACK compatibility | Low priority | w1288 (last) |
+| Legacy FFTPACK compatibility | Written, not compiled, not run: 33 of 35 names (`fftpack`, `fftpack.convolve`; rules 22520 to 22523). Not served: `init_convolution_kernel` calls a function of the caller's, `destroy_convolve_cache` frees SciPy's own tables | w1288 |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
 | A permanent inventory accounting for every missing function and the reason we do not support it | Do | w1286 |
 

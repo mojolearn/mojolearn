@@ -30,6 +30,11 @@ def _refused(text: String) -> Error:
     return Error("ValueError: mojolearn.io.FortranFile: " + text)
 
 
+def _cut_short(text: String) -> Error:
+    """The file ends inside a record."""
+    return Error("FortranFormattingError: mojolearn.io.FortranFile: " + text)
+
+
 struct Numbers(Copyable, Movable):
     """What some numbers of a record are."""
     var dtype: Int
@@ -104,7 +109,7 @@ def _mark(text: String) raises -> Numbers:
 def _mark_at(data: List[UInt8], at: Int, mark: Numbers) raises -> Int:
     var size = mark.item()
     if size > len(data) - at:
-        raise _refused("the file ends inside a record's mark")
+        raise _cut_short("the file ends inside a record's mark")
     return mi_i32(data, at, mark.big) if size == 4 else mi_i64(data, at, mark.big)
 
 
@@ -152,8 +157,8 @@ def fortran_read(mut answer: IoAnswer, data: List[UInt8], header: String, dtypes
             var more = head < 0
             var here = -head if more else head
             if (more and wide == 8) or here > len(data) - at - 2 * wide:
-                raise _refused("the mark of record " + String(found) + " says " + String(head)
-                               + " bytes, which the file has not: header_dtype is another, or this is no such file")
+                raise _cut_short("the mark of record " + String(found) + " says " + String(head)
+                                 + " bytes, which the file has not: header_dtype is another, or this is no such file")
             var tail = _mark_at(data, at + wide + here, mark)
             if tail != (-here if pieces > 0 else here):
                 raise _refused("the marks of record " + String(found) + " differ: " + String(head) + " before it and " + String(tail) + " behind it")

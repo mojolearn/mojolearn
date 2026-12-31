@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE TYPED ENTRY OF scipy.io's FILES OF RECORDS: the table "mojolearn.io.records.v1" (core/schema/functions/io_records.json) over
-formats/io_sav.mojo (IDL's .sav) and io_fortran.mojo (Fortran's unformatted sequential files). Beside formats/io_entry.mojo, whose
-request has no room for a list of numbers.
+formats/io_sav.mojo (IDL's .sav) and io_fortran.mojo (Fortran's unformatted sequential files), and over io_mat_read.mojo's two
+questions about a whole .mat file. Beside formats/io_entry.mojo, whose request has no room for a list of numbers.
 
-THE OPERATIONS: 0 readsav, 1 FortranFile, 2 fortran_write.
+THE OPERATIONS: 0 readsav, 1 FortranFile, 2 fortran_write, 3 matfile_version, 4 varmats_from_mat.
 
 THE REQUEST (descriptor; every word borrowed for the call):
   addresses (IO_REC_ADDRESSES): 0 the path, 1 a file's bytes (`content`), 2 the table of the list of arrays to write, 3 the dtypes
     (joined by chr(31)), 4 the marks' type, 5 the arrays of each record (float64 elements)
   ints (IO_REC_INTS): 0 the path's bytes, 1 the count of `content`, 2 the dtypes' bytes and 3 their count, 4 the marks' type's bytes,
-    5 the count of address 5's numbers, 6 whether they were given
+    5 the count of address 5's numbers, 6 whether they were given, 7 appendmat
 THE RESULT: a reader's fields; the writer with no path answers the file as `content`, and with one nothing.
 
 A file is read and written on the host on every column. Once per call; no state."""
@@ -19,19 +19,25 @@ from core.host_ran import HOST_RAN_REPORTS
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_array import result_ran_on_cpu
+from formats.io_entry import mat_path
 from formats.io_fortran import fortran_read, fortran_written
+from formats.io_mat_four import mat_is_four
+from formats.io_mat_hdf import mat_is_hdf
+from formats.io_mat_read import mat_apart, mat_version
 from formats.io_sav import sav_read
 from formats.io_words import IoAnswer, io_bytes, io_store
 
 comptime IO_REC_ABI = "mojolearn.io.records.v1"
-comptime IO_REC_OPERATION_COUNT = 3
-comptime IO_REC_OPERATIONS = "0 readsav -;1 FortranFile -;2 fortran_write -"
+comptime IO_REC_OPERATION_COUNT = 5
+comptime IO_REC_OPERATIONS = "0 readsav -;1 FortranFile -;2 fortran_write -;3 matfile_version -;4 varmats_from_mat -"
 comptime IO_REC_ADDRESSES = 6
-comptime IO_REC_INTS = 7
+comptime IO_REC_INTS = 8
 comptime IO_REC_FLOATS = 0
 
 comptime _READSAV = 0
 comptime _FORTRAN_READ = 1
+comptime _MAT_VERSION = 3
+comptime _MAT_APART = 4
 
 #: the words of an item of a list without names (core/function_call.mojo THE ARRAY LISTs' TABLES): address, columns, dtype, the shape
 #: block's address
@@ -102,6 +108,15 @@ def io_records_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
         var answer = IoAnswer()
         if operation == _READSAV:
             sav_read(answer, io_bytes("readsav", path, given, a[unsafe_offset=1], q[unsafe_offset=1]))
+        elif operation == _MAT_VERSION:
+            var data = io_bytes("matfile_version", mat_path(path, q[unsafe_offset=7] != 0), given, a[unsafe_offset=1], q[unsafe_offset=1])
+            mat_version(answer, data, mat_is_four(data))
+        elif operation == _MAT_APART:
+            var data = io_bytes("varmats_from_mat", path, given, a[unsafe_offset=1], q[unsafe_offset=1])
+            if mat_is_four(data) or mat_is_hdf(data):
+                raise Error("NotImplementedError: mojolearn.io.varmats_from_mat: a file of version 5 is taken apart; loadmat reads one "
+                            + "variable of the others with variable_names")
+            mat_apart(answer, data^)
         elif operation == _FORTRAN_READ:
             var data = io_bytes("FortranFile", path, given, a[unsafe_offset=1], q[unsafe_offset=1])
             fortran_read(answer, data, _header(a, q), _dtypes(a, q))

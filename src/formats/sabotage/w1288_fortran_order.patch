@@ -1,7 +1,7 @@
 diff --git a/formats/io_fortran.mojo b/formats/io_fortran.mojo
 --- a/formats/io_fortran.mojo
 +++ b/formats/io_fortran.mojo
-@@ -125,3 +125,3 @@
+@@ -130,3 +130,3 @@
          var word = parts[k].word()
 -        var bytes = mat_stored_bytes(data, at, count * (item // word), word, parts[k].big)
 +        var bytes = mat_stored_bytes(data, at, count * (item // word), word, not parts[k].big)  # SABOTAGE w1288-fortran-order

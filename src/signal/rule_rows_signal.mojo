@@ -16,7 +16,7 @@ fft and signal, as autograd/rule_family.mojo asks a family for them.
   signal/rules_picks.mojo          peaks, order filters, running sums, change points, spline evaluation (20416)
   signal/rules_objects.mojo        the functions behind CZT, ZoomFFT and ShortTimeFFT (20417)
   x_fft/rules_grids.mojo           the frequencies and the Hankel transform's offset, in their settings (20418)
-  x_fft/rules_fftpack.mojo         scipy.fftpack's transforms and operators (22520 .. 22522)
+  x_fft/rules_fftpack.mojo         scipy.fftpack's transforms and operators (22520 .. 22523)
   signal/rules_system_input.mojo   the input of lsim, dlsim and system_output (20450)
   x_fft/fft_rule.mojo              the derivative of one pass of a Fourier transform: the numbers the first two's programs hold and
                                    the session's own transforms are handed (RULE_OP_TAPE)

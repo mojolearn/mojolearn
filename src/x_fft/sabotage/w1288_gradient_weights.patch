@@ -1,0 +1,8 @@
+diff --git a/x_fft/rules_fftpack.mojo b/x_fft/rules_fftpack.mojo
+--- a/x_fft/rules_fftpack.mojo
++++ b/x_fft/rules_fftpack.mojo
+@@ -125,3 +125,3 @@
+         if n > 1:
+-            v = r.backward.ends(v, rank - 1, Float32(1), Float32(2), Float32(1) if n % 2 == 0 else Float32(2))
++            v = r.backward.ends(v, rank - 1, Float32(1), Float32(1), Float32(1))  # SABOTAGE w1288-gradient-weights
+         r.give(iw, v)
