@@ -371,8 +371,7 @@ def _fold(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, mean: Bool)
 
 
 def _slope(short: String) -> String:
-    """The derivative of a function of one number d (sparse/array_elementary.mojo) as an expression; "" for another function. That of
-    a function in steps is 0, PyTorch's convention."""
+    """The derivative of a function of one number d (sparse/array_elementary.mojo) as an expression; "" for another function."""
     if short == "sin":
         return String("cos(d)")
     if short == "tan":
@@ -393,15 +392,7 @@ def _slope(short: String) -> String:
         return String("exp(d)")
     if short == "log1p":
         return String("1/(1+d)")
-    if short == "deg2rad":
-        return String("0*d+0.017453292519943295")
-    if short == "rad2deg":
-        return String("0*d+57.29577951308232")
-    if short == "sqrt":
-        return String("1/(2*sqrt(d))")
-    if _among(_STEPS, short):
-        return String("0*d")
-    return String("")
+    return String("1/(2*sqrt(d))") if short == "sqrt" else String("")
 
 
 def _refuse_zeros(mut r: RuleBuild, data_at: Int, var why: String) raises:
@@ -422,9 +413,12 @@ def _numbers(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: S
     for k in range(len(dims)):  # small-loop(the array's axes)
         if dims[k] != given[k]:
             return False  # (a table of diagonals made again)
-    if short == "negative":
+    if short == "negative" or short == "deg2rad" or short == "rad2deg" or _among(_STEPS, short):
+        # (one factor for every number; of a function in steps it is 0, PyTorch's convention)
+        var factor = Float32(-1) if short == "negative" else (Float32(0.017453292519943295) if short == "deg2rad" else (
+            Float32(57.29577951308232) if short == "rad2deg" else Float32(0)))
         var g = r.gradient()
-        r.give(data_at, r.backward.scale(g, Float32(-1)))
+        r.give(data_at, r.backward.scale(g, factor))
         return True
     var d = r.keep_input(data_at) if short != "scale" or r.wants(other_at) else -1
     if short == "abs":
