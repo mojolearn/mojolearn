@@ -1,9 +1,9 @@
 diff --git a/usermodel/replay.mojo b/usermodel/replay.mojo
 --- a/usermodel/replay.mojo
 +++ b/usermodel/replay.mojo
-@@ -698,4 +698,4 @@
-             # [ f | -(df/dy)^T a | -(df/dargs)^T a ]: the cotangent a is z's words behind the state's
+@@ -699,4 +699,4 @@
              var n = self.state_words
--            self._place(count, self.at_z, n)
-+            self._place(count, self.at_z, 0)  # SABOTAGE (w1261-adjoint-seed-is-state): the pull's cotangent is y, not a
+             var lent_at_z = self.at_z  # (a copy: `self` is written by the call)
+-            self._place(count, lent_at_z, n)
++            self._place(count, lent_at_z, 0)  # SABOTAGE (w1261-adjoint-seed-is-state): the pull's cotangent is y, not a
              self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_NEGATED)
