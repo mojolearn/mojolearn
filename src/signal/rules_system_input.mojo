@@ -40,7 +40,7 @@ def fn_system_input_words(name: String) -> String:
     if fn_system_input_find(name) < 0:
         return String("")
     return String(". Its rule serves the input of a system of one input and one output given at the output's own times, "
-                  + "three or more, and the answer yout")
+                  + "three or more, and the answer yout: gradients with respect to whichever of u and U it takes")
 
 
 def fn_system_input_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:

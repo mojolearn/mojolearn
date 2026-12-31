@@ -60,15 +60,18 @@ def fn_optima_words(name: String) raises -> String:
     if fn_optima_find(name) < 0:
         return String("")
     if name == "optimize.linprog":
-        return String(". Its rule serves x and fun of one problem whose variables are at least 0, without bounds of its own")
+        return String(". Its rule serves x and fun of one problem whose variables are at least 0, without bounds of its own, with "
+                      + "respect to whichever of c, A_ub, b_ub, A_eq and b_eq it takes")
     if name == "optimize.solve_qp":
-        return String(". Its rule serves x and y of one problem solved with polish=True, whose polish records the active rows")
+        return String(". Its rule serves x and y of one problem solved with polish=True, whose polish records the active rows, with "
+                      + "respect to whichever of P, q, A, l and u it takes")
     if name.endswith("_update"):
         return String(". Its rule serves an approximation that has been updated before (first=0), by its plain formula: gradients with "
                       + "respect to whichever of matrix, delta_x and delta_grad it takes")
     if name.startswith("optimize.quasi_newton_") or name.startswith("optimize.lbfgs_"):
         return String(". Its rule is its formula, with respect to whichever of matrix, p, sk, yk and x it takes")
-    return String(". Its rule serves the solution and the residual of one problem")
+    return String(". Its rule serves the solution and the residual of one problem, with respect to whichever of A, b, bounds_lower and "
+                  + "bounds_upper it takes")
 
 
 def _records_vertex(call: RuleCall) -> Bool:
