@@ -1,0 +1,532 @@
+# WHY AN OPERATION HAS NO GRADIENT, where the kinds of its answers in the schema do not say it. A line: path, reason, why (a tab between).
+# The path is the catalog's (what a user writes after "mojolearn."); one with stars speaks of every operation it fits that has no
+# gradient and no line of its own. The reasons are tools/ops/capability_facts.py REASONS: integer, decision, order, draw, text, undefined;
+# and owed, where the schema's kinds would excuse an operation whose derivative is defined. AN OPERATION WITHOUT A LINE AND WITHOUT SUCH
+# KINDS IS OWED: do not write a line to quiet the check (tools/ops/capability_coverage.py --check); write the rule. A line whose
+# operation has a gradient now, or is gone, fails the check: delete it.
+# ---- estimators: trees
+ensemble.AdaBoostClassifier	decision	a vote of trees is constant between their thresholds
+ensemble.AdaBoostRegressor	decision	a weighted median of trees is constant between their thresholds
+ensemble.ExtraTreesClassifier	decision	a tree's answer is constant between its thresholds
+ensemble.ExtraTreesRegressor	decision	a tree's answer is constant between its thresholds
+ensemble.GradientBoosting	decision	a sum of trees is constant between their thresholds
+ensemble.GradientBoostingClassifier	decision	a sum of trees is constant between their thresholds
+ensemble.GradientBoostingRegressor	decision	a sum of trees is constant between their thresholds
+ensemble.IsolationForest	decision	the depth a row reaches is constant between the thresholds
+ensemble.OrderedRMSE	decision	a sum of trees is constant between their thresholds
+ensemble.RandomForestClassifier	decision	a tree's answer is constant between its thresholds
+ensemble.RandomForestRegressor	decision	a tree's answer is constant between its thresholds
+ensemble.RandomTreesEmbedding	decision	the leaf a row reaches is constant between the thresholds
+HistGradientBoostingClassifier	decision	a sum of trees is constant between their thresholds
+HistGradientBoostingRegressor	decision	a sum of trees is constant between their thresholds
+DARTClassifier	decision	a sum of trees is constant between their thresholds
+DARTRegressor	decision	a sum of trees is constant between their thresholds
+ImportedTreeModel	decision	a sum of trees is constant between their thresholds
+survx.RandomSurvivalForest	decision	a tree's answer is constant between its thresholds
+tree.DecisionTreeClassifier	decision	a tree's answer is constant between its thresholds
+tree.DecisionTreeRegressor	decision	a tree's answer is constant between its thresholds
+tree.ExtraTreeClassifier	decision	a tree's answer is constant between its thresholds
+tree.ExtraTreeRegressor	decision	a tree's answer is constant between its thresholds
+# ---- estimators: nearest rows
+CagraIndex	order	which rows are nearest is a search
+IVFIndex	order	which rows are nearest is a search
+IVFPQIndex	order	which rows are nearest is a search
+IVFRaBitQIndex	order	which rows are nearest is a search
+IVFSQIndex	order	which rows are nearest is a search
+impute.KNNImputer	order	it fills from the nearest rows
+neighbors.BallTree	order	which rows are nearest is a search
+neighbors.KDTree	order	which rows are nearest is a search
+neighbors.KNeighborsClassifier	order	a vote of the nearest rows
+neighbors.KNeighborsRegressor	order	a mean over the nearest rows, which jumps where two distances tie
+neighbors.KNeighborsTransformer	order	which rows are nearest is a search
+neighbors.LocalOutlierFactor	order	densities of the nearest rows, which jump where two distances tie
+neighbors.NearestCentroid	order	the nearest centroid's label
+neighbors.NearestNeighbors	order	which rows are nearest is a search
+neighbors.RadiusNeighborsClassifier	order	a vote of the rows within a radius
+neighbors.RadiusNeighborsRegressor	order	a mean over the rows within a radius, which jumps as one enters
+neighbors.RadiusNeighborsTransformer	order	which rows lie within a radius is a search
+# ---- estimators: groups, categories and steps
+cluster.AffinityPropagation	decision	a cluster's label
+cluster.AgglomerativeClustering	decision	a cluster's label
+cluster.DBSCAN	decision	a cluster's label
+cluster.HDBSCAN	decision	a cluster's label
+cluster.MeanShift	decision	a cluster's label
+cluster.OPTICS	decision	a cluster's label, and an order of the rows
+cluster.SpectralBiclustering	decision	a cluster's label
+cluster.SpectralClustering	decision	a cluster's label
+cluster.SpectralCoclustering	decision	a cluster's label
+FlowSOM	decision	the nearest unit's cluster
+Leiden	decision	a community's label
+Louvain	decision	a community's label
+PAGA	decision	counts of edges between groups
+PhenoGraph	decision	a community's label
+SelfOrganizingMap	decision	the nearest unit's place
+HighlyVariableGenes	decision	which columns are kept
+conformal.SplitConformalClassifier	decision	which classes a set holds
+embedding.Embedding	integer	its input is places in a table; the table's own gradient is its backward
+impute.MissingIndicator	decision	whether a value is missing
+multiclass.OneVsOneClassifier	decision	a count of votes
+multiclass.OutputCodeClassifier	decision	the nearest code word's class
+naive_bayes.CategoricalNB	integer	its input is category codes
+preprocessing.Binarizer	decision	above a threshold or not
+preprocessing.KBinsDiscretizer	decision	the bin a value is in
+preprocessing.LabelBinarizer	integer	its input is class labels
+preprocessing.LabelEncoder	integer	its input is class labels
+preprocessing.MultiLabelBinarizer	integer	its input is sets of labels
+preprocessing.OneHotEncoder	integer	its input is categories
+preprocessing.OrdinalEncoder	integer	its input is categories
+preprocessing.TargetEncoder	integer	its input is categories
+signal.Pelt	decision	the places of the change points
+# ---- estimators: draws
+SCVI	draw	its fit draws from the model it trains, over counts
+Scrublet	draw	it scores rows beside doublets it draws
+bayes.HMC	draw	a chain of draws
+bayes.MCMC	draw	a chain of draws
+bayes.NUTS	draw	a chain of draws
+bayes.RandomWalkMetropolis	draw	a chain of draws
+randstreams.RandomStream	draw	a stream of draws
+seqmc.ParticleFilter	draw	particles that are drawn and resampled
+stats.qmc.Halton	draw	a sequence of points, scrambled by a seed
+stats.qmc.LatinHypercube	draw	points drawn by a seed
+stats.qmc.MultinomialQMC	draw	counts drawn by a seed
+stats.qmc.MultivariateNormalQMC	draw	points drawn by a seed
+stats.qmc.PoissonDisk	draw	points drawn by a seed
+stats.qmc.Sobol	draw	a sequence of points, scrambled by a seed
+training.Generator	draw	a stream of draws
+# ---- estimators: text, objects, declarations
+adapters.h5ad.SingleCellData	text	a file's tables, held
+cross_vendor.BatchFeed	text	a feed of batches between workers
+cross_vendor.Coordinator	text	it runs a training over workers
+cross_vendor.LearningRateTable	undefined	it takes a step's number
+cross_vendor.Worker	text	it runs its part of a training
+feature_extraction.DictVectorizer	text	its input is mappings of names
+feature_extraction.FeatureHasher	text	its input is names, hashed
+feature_extraction.text.CountVectorizer	text	it counts words
+feature_extraction.text.HashingVectorizer	text	it counts words
+feature_extraction.text.TfidfVectorizer	text	it counts words
+feature_extraction.text.TfidfTransformer	owed	the weighed counts move with the counts
+mamba.*State	text	a decoding state, held
+metrics.make_scorer	text	a scorer, held
+model_selection.*KFold	integer	places of rows
+model_selection.*Split	integer	places of rows
+model_selection.Leave*	integer	places of rows
+model_selection.ParameterGrid	text	settings to try
+model_selection.ParameterSampler	text	settings to try
+transformer.TransformerState	text	a decoding state, held
+language_model.LanguageModelConfig	text	a model's settings
+language_model.LanguageModelTrainer	integer	its input is token ids; its weights' gradient is its own training step's
+lm_corpus.TokenBatches	integer	token ids
+lm_corpus.TokenizedCorpus	integer	token ids
+models.*	text	a saved model's files, settings and words
+models.CausalLM	integer	its input is token ids; its weights' gradient is its own backward's
+models.CausalLMState	text	a decoding state, held
+models.GenerationStream	integer	token ids
+nn.GradScaler	undefined	it scales gradients by a factor that it moves in steps
+nn.LanguageModel	integer	its input is token ids
+nn.ParamGroup	text	an optimizer's settings of a group
+ops.BatchSource	text	a feed of batches
+ops.Session	text	it runs the operations, whose gradients they have
+DistributedProgram	text	it runs a Program over workers: the Program has the gradient
+GraphIR	text	a graph as data
+PartitionedProgram	text	it runs a Program over workers: the Program has the gradient
+optim.Adadelta	undefined	its step changes the parameters in place and answers no value of them
+optim.Adafactor	undefined	its step changes the parameters in place and answers no value of them
+optim.Adagrad	undefined	its step changes the parameters in place and answers no value of them
+optim.Adam	undefined	its step changes the parameters in place and answers no value of them
+optim.AdamW	undefined	its step changes the parameters in place and answers no value of them
+optim.Adamax	undefined	its step changes the parameters in place and answers no value of them
+optim.LAMB	undefined	its step changes the parameters in place and answers no value of them
+optim.Lion	undefined	its step changes the parameters in place and answers no value of them
+optim.NAdam	undefined	its step changes the parameters in place and answers no value of them
+optim.RAdam	undefined	its step changes the parameters in place and answers no value of them
+optim.RMSprop	undefined	its step changes the parameters in place and answers no value of them
+optim.SGD	undefined	its step changes the parameters in place and answers no value of them
+optim.lr_scheduler.*	undefined	it takes a step's number
+tokenizer.*	text	texts and token ids
+# ---- estimators: no function of a row
+dummy.DummyClassifier	undefined	its answer does not read X
+dummy.DummyRegressor	undefined	its answer does not read X
+manifold.DiffusionMap	undefined	an embedding of the fitted rows, no map of a new one
+manifold.MDS	undefined	an embedding of the fitted rows, no map of a new one
+manifold.SpectralEmbedding	undefined	an embedding of the fitted rows, no map of a new one
+manifold.TSNE	undefined	an embedding of the fitted rows, no map of a new one
+manifold.UMAP	undefined	a row's place is the end of a fixed number of drawn steps, no solution of an equation
+CrostonClassic	undefined	an observation of 0 is no demand: the forecast jumps at the zeros its series are made of
+CrostonOptimized	undefined	an observation of 0 is no demand: the forecast jumps at the zeros its series are made of
+CrostonSBA	undefined	an observation of 0 is no demand: the forecast jumps at the zeros its series are made of
+survx.AalenJohansenFitter	order	it counts who is at risk at each time
+KaplanMeierFitter	order	it counts who is at risk at each time
+# ---- functions: files, texts, the process and its settings
+adapters.*	text	files and names
+base.clone	text	an estimator, made again
+catalog.*	text	the catalog's words
+check_verdict	text	a report's word
+cite	text	a citation
+compose.make_column_selector	text	a rule for column names
+conformance_*	text	files and reports
+cross_vendor.state_hash	integer	a hash
+datasets.dump_*	text	a file
+datasets.load_*	text	a file
+diagnostics.*	text	the process's own counters
+digest	integer	a hash
+exporters.*	text	a file
+feature_extraction.text.*	text	texts
+get_config	text	the settings
+gpu_arch*	text	the device's name
+import_model	text	a model, read from a file
+importers.*	text	a model, read from a file
+LanguageModelTrainer.parameter_registry	text	the names and shapes of the parameters
+linalg.profile	text	the settings
+linalg.require_identical	text	the settings
+lm_corpus.*	text	texts and token ids
+numeric_*	text	the settings
+ops.BatchSource.seal	text	a file
+pharmacometrics.read_nmtran	text	a model, read from its words
+recipe	text	a recipe's words
+resident_stats	text	the process's own counters
+runtime_report	text	the process's own state
+set_*	text	the settings
+sparse.load_npz	text	a file
+sparse.save_npz	text	a file
+stats.CensoredData	text	data, held
+stats.abs	text	it answers a law, an object
+stats.exp	text	it answers a law, an object
+stats.log	text	it answers a law, an object
+stats.make_distribution	text	it answers a law, an object
+stats.order_statistic	text	it answers a law, an object
+stats.truncate	text	it answers a law, an object
+survival.add_covariate_to_timeline	text	it splits a table's rows and answers its columns again: take the rows with a gather
+tree.export_*	text	a tree in words
+vendor	text	the device's name
+verification.*	text	the verify command's reports
+optimize.Bounds	text	bounds, held
+optimize.LinearConstraint	text	a constraint, held
+metrics.check_scoring	text	a scorer, by its name
+metrics.classification_report	text	a report
+metrics.get_scorer	text	a scorer, by its name
+metrics.get_scorer_names	text	names
+metrics.ranking_report	text	a report
+model_selection.check_cv	text	a splitter
+model_selection.split_descriptor	text	a splitter in words
+chem.read_smiles	text	molecules, read from their words
+# ---- functions: draws
+datasets.make_*	draw	a drawn data set
+cluster.kmeans_plusplus	draw	rows drawn as centres
+inspection.permutation_importance	draw	columns shuffled by a seed
+model_selection.permutation_test_score	draw	labels shuffled by a seed
+nhood_enrichment	draw	labels shuffled by a seed
+nn.init.*	draw	it overwrites the tensor with draws
+optimize.basinhopping	draw	it hops by draws: the minimum it finds has optimize.minimize's rule
+resample.monte_carlo_integrate	draw	a mean over drawn points
+resample.resample_indices	draw	places drawn by a seed
+sde.brownian_interval	draw	a drawn path
+sparse.rand	draw	places and values drawn by a seed
+sparse.random	draw	places and values drawn by a seed
+sparse.random_array	draw	places and values drawn by a seed
+stats.*.rvs	draw	draws of the law
+stats.bootstrap	draw	samples drawn again by a seed
+stats.goodness_of_fit	draw	samples drawn from the fitted law
+stats.monte_carlo_test	draw	samples drawn from the law
+stats.permutation_test	draw	samples shuffled by a seed
+stats.power	draw	samples drawn from the law
+stats.sobol_indices	draw	points drawn from the laws
+utils.random.sample_without_replacement	draw	places drawn by a seed
+# ---- functions: orders
+causal.perfect_qini_curve	order	rows sorted by their effect
+causal.perfect_uplift_curve	order	rows sorted by their effect
+causal.qini_auc_score	order	rows sorted by their score
+causal.qini_curve	order	rows sorted by their score
+causal.uplift_auc_score	order	rows sorted by their score
+causal.uplift_curve	order	rows sorted by their score
+chem.maxmin_pick	order	the farthest molecule at each step
+cluster.compute_optics_graph	order	the rows in the order they are reached
+concordance_index*	order	a count of pairs in order
+covariance.fast_mcd	order	the subset of least determinant
+cumulative_dynamic_auc	order	a count of pairs in order
+feature_selection.mutual_info_classif	order	it counts nearest rows
+feature_selection.mutual_info_regression	order	it counts nearest rows
+fingerprint_kneighbors	order	which molecules are nearest is a search
+fingerprint_radius_neighbors_graph	order	which molecules lie within a radius is a search
+knn_graph	order	which rows are nearest is a search
+logrank_test	order	it counts who is at risk at each time
+multivariate_logrank_test	order	it counts who is at risk at each time
+manifold.trustworthiness	order	ranks of the nearest rows
+metrics.average_precision_score	order	rows sorted by their score
+metrics.confusion_matrix_at_thresholds	order	rows sorted by their score
+metrics.coverage_error	order	ranks of the scores
+metrics.det_curve	order	rows sorted by their score
+metrics.label_ranking_average_precision_score	order	ranks of the scores
+metrics.label_ranking_loss	order	ranks of the scores
+metrics.metric_at_thresholds	order	rows sorted by their score
+metrics.pairwise_distances_argmin	order	which row is nearest is a search
+metrics.precision_recall_curve	order	rows sorted by their score
+metrics.roc_auc_score	order	ranks of the scores
+metrics.roc_curve	order	rows sorted by their score
+metrics.top_k_accuracy_score	order	ranks of the scores
+neighbors.*_graph	order	which rows are nearest is a search
+neighbors_graph	order	which rows are nearest is a search
+pharmacometrics.npde	order	the rank of an observation among its simulations
+refine	order	the nearest candidates, sorted again
+scorecard_ks	order	rows sorted by their score
+shared_neighbors_graph	order	which rows are nearest is a search
+spatial_neighbors	order	which places are nearest is a search
+stats.anderson_ksamp	order	ranks in the pooled sample
+stats.ansari	order	ranks in the pooled sample
+stats.brunnermunzel	order	ranks in the pooled sample
+stats.bws_test	order	ranks in the pooled sample
+stats.chatterjeexi	order	ranks of y in the order of x
+stats.cramervonmises_2samp	order	ranks in the pooled sample
+stats.ecdf	order	the share of a sample below each value
+stats.ecdf_confidence_interval	order	the share of a sample below each value
+stats.ecdf_evaluate	order	the share of a sample below each value
+stats.estimated_cdf	order	the share of a sample below each value
+stats.fligner	order	ranks in the pooled sample
+stats.friedmanchisquare	order	ranks within a block
+stats.kendalltau	order	a count of pairs in order
+stats.kruskal	order	ranks in the pooled sample
+stats.ks_2samp	order	the shares of two samples below each value
+stats.logrank	order	it counts who is at risk at each time
+stats.mannwhitneyu	order	ranks in the pooled sample
+stats.median_test	order	a count above the pooled median
+stats.mood	order	ranks in the pooled sample
+stats.multiscale_graphcorr	order	ranks of the distances
+stats.page_trend_test	order	ranks within a block
+stats.percentileofscore	order	the share of a sample below a value
+stats.quantile_test	order	a count below a value
+stats.quantile_test_confidence_interval	order	places in the sorted sample
+stats.rankdata	order	ranks
+stats.ranksums	order	ranks in the pooled sample
+stats.somersd	order	a count of pairs in order
+stats.spearmanr	order	ranks
+stats.spearmanrho	order	ranks
+stats.tiecorrect	order	a count of equal ranks
+stats.weightedtau	order	pairs in order, weighed by their ranks
+stats.wilcoxon	order	ranks of the differences
+survival.concordance_index_time_varying	order	a count of pairs in order
+# ---- functions: decisions, labels, counts and steps
+causal.trim_propensity	decision	which rows are kept
+characteristic_stability_index	decision	shares of rows in bins
+chem.butina_clustering	decision	a cluster's label
+cluster.affinity_propagation	decision	a cluster's label
+cluster.cluster_optics_*	decision	a cluster's label
+cluster.dbscan	decision	a cluster's label
+cluster.get_bin_seeds	decision	the bins that hold rows
+cluster.hierarchy.correspond	decision	whether two tables have one count
+cluster.hierarchy.cut_tree	decision	a cluster's label
+cluster.hierarchy.fcluster	decision	a cluster's label
+cluster.hierarchy.fclusterdata	decision	a cluster's label
+cluster.hierarchy.is_*	decision	whether a table is one
+cluster.hierarchy.leaders	decision	a cluster's label
+cluster.hierarchy.leaves_list	decision	the order of the leaves
+cluster.mean_shift	decision	a cluster's label
+cluster.spectral_clustering	decision	a cluster's label
+co_occurrence	decision	counts of pairs within a distance
+conformal.classification_coverage_score	decision	whether a set holds the class
+conformal.classification_mean_width_score	decision	a count of the classes in a set
+conformal.regression_coverage_score	decision	whether an interval holds the value
+conformal.split_conformal_set	decision	which classes a set holds
+ecg.compare_annotations	decision	which beats match
+ecg.correct_peaks	decision	the places of the beats
+ecg.pan_tompkins_detect	decision	the places of the beats
+interpolate.generate_knots	decision	where a knot is added
+isotonic.check_increasing	decision	whether y rises
+linalg.ishermitian	decision	whether a matrix is one
+linalg.issymmetric	decision	whether a matrix is one
+linalg.quantize_*	decision	a rounding
+linalg.to_*	decision	a rounding
+lowbit.pack	decision	a rounding
+lowbit.pack_one	decision	a rounding
+manifold.diffusion_pseudotime	decision	the steps of its path are choices
+metrics.accuracy_score	decision	whether a label is right
+metrics.balanced_accuracy_score	decision	whether a label is right
+metrics.class_likelihood_ratios	decision	counts of right labels
+metrics.cohen_kappa_score	decision	counts of equal labels
+metrics.confusion_matrix	decision	counts of labels
+metrics.f1_score	decision	counts of right labels
+metrics.fbeta_score	decision	counts of right labels
+metrics.hamming_loss	decision	counts of wrong labels
+metrics.jaccard_score	decision	counts of right labels
+metrics.matthews_corrcoef	decision	counts of right labels
+metrics.multilabel_confusion_matrix	decision	counts of labels
+metrics.precision_recall_fscore_support	decision	counts of right labels
+metrics.precision_score	decision	counts of right labels
+metrics.recall_score	decision	counts of right labels
+metrics.zero_one_loss	decision	whether a label is right
+ndimage.binary_*	decision	a mask
+ndimage.histogram	decision	counts in bins
+ndimage.watershed_ift	decision	a region's label
+ops.gradcheck	decision	whether a gradient is right
+optimize.linear_sum_assignment	decision	which pairs are taken
+optimize.quadratic_assignment	decision	which pairs are taken
+population_stability_index	decision	shares of rows in bins
+preprocessing.binarize	decision	above a threshold or not
+ripley	decision	counts of pairs within a distance
+scorecard_score	decision	the points of the bin a value is in
+select_d	decision	an order of differencing, by tests
+select_features_by_iv	decision	which columns are kept
+signal.argrelextrema	decision	the places of the peaks
+signal.argrelmax	decision	the places of the peaks
+signal.argrelmin	decision	the places of the peaks
+signal.buttord	decision	the least whole order that meets a specification
+signal.cheb1ord	decision	the least whole order that meets a specification
+signal.cheb2ord	decision	the least whole order that meets a specification
+signal.check_COLA	decision	whether a window is one
+signal.check_NOLA	decision	whether a window is one
+signal.choose_conv_method	decision	which method is faster
+signal.cusum	decision	where a sum passes its limit
+signal.ellipord	decision	the least whole order that meets a specification
+signal.find_peaks_cwt	decision	the places of the peaks
+signal.kaiserord	decision	the least whole order that meets a specification
+signal.square	decision	one of two levels
+signal.unique_roots	decision	which roots are one
+sparse.linalg.is_sptriangular	decision	whether a matrix is one
+sparse.linalg.spilu	decision	which entries are dropped by their size
+spatial.distance.dice	decision	it counts the elements that differ
+spatial.distance.is_*	decision	whether a table is one
+spatial.distance.jaccard	decision	it counts the elements that differ
+spatial.distance.rogerstanimoto	decision	it counts the elements that differ
+spatial.distance.russellrao	decision	it counts the elements that differ
+spatial.distance.sokalsneath	decision	it counts the elements that differ
+spatial.distance.yule	decision	it counts the elements that differ
+spatial.tsearch	decision	which simplex holds a point
+stats.cumfreq	decision	counts in bins
+stats.mode	decision	the most frequent value
+stats.relfreq	decision	counts in bins
+stats.sigmaclip	decision	which values are kept
+training.accumulation_is_aligned	decision	whether two counts divide
+utils.extmath.density	decision	a count of what is not zero
+utils.extmath.weighted_mode	decision	the most frequent value
+woe_binning	decision	shares of rows in bins
+woe_transform	decision	the value of the bin a value is in
+# ---- functions: whole numbers, categories and places
+chem.*_fingerprint	integer	bits of a molecule's parts
+chem.molecular_descriptors	integer	its input is molecules, read from their words
+cluster.hierarchy.num_obs_linkage	integer	a count
+conformal.conformal_folds	integer	places of rows
+ecg.hrv_time_domain	integer	its input is beats as whole sample numbers
+feature_extraction.image.grid_to_graph	integer	which cells touch
+fft.next_fast_len	integer	a length
+fft.prev_fast_len	integer	a length
+linalg.bandwidth	integer	a count of diagonals
+linalg.dequantize_*	integer	its input is codes
+linalg.from_*	integer	its input is codes
+linalg.matmul_int*	integer	its input is codes
+lowbit.materialize_one	integer	its input is codes
+lowbit.unpack	integer	its input is codes
+lowbit.widen_bf16	integer	its input is codes
+lowbit.format_of	text	a format's name
+lowbit.is_packed	decision	whether a weight is packed
+medimg.compute_*	integer	its input is masks
+medimg.get_*	integer	its input is masks
+medimg.label	integer	its input is a mask
+medimg.region_sizes	integer	its input is labels
+metrics.adjusted_mutual_info_score	integer	its input is two labellings
+metrics.adjusted_rand_score	integer	its input is two labellings
+metrics.completeness_score	integer	its input is two labellings
+metrics.consensus_score	integer	its input is two sets of groups
+metrics.contingency_matrix	integer	its input is two labellings
+metrics.entropy	integer	its input is a labelling
+metrics.fowlkes_mallows_score	integer	its input is two labellings
+metrics.homogeneity_completeness_v_measure	integer	its input is two labellings
+metrics.homogeneity_score	integer	its input is two labellings
+metrics.mutual_info_score	integer	its input is two labellings
+metrics.normalized_mutual_info_score	integer	its input is two labellings
+metrics.pair_confusion_matrix	integer	its input is two labellings
+metrics.rand_score	integer	its input is two labellings
+metrics.v_measure_score	integer	its input is two labellings
+model_selection.default_folds	integer	places of rows
+models.safetensors.widen_f16	integer	its input is codes
+ndimage.*_position	integer	where an element stands
+ndimage.distance_transform_*	integer	its input is a mask
+ndimage.find_objects	integer	its input is labels
+ndimage.generate_binary_structure	integer	a mask
+ndimage.iterate_structure	integer	its input is a mask
+ndimage.label	integer	its input is a mask
+ndimage.value_indices	integer	its input is labels
+preprocessing.label_binarize	integer	its input is class labels
+random_projection.johnson_lindenstrauss_min_dim	integer	a whole number of columns
+signal.max_len_seq	integer	bits
+sparse.csgraph.breadth_first_order	integer	places of nodes
+sparse.csgraph.connected_components	integer	a component's number
+sparse.csgraph.depth_first_order	integer	places of nodes
+sparse.csgraph.maximum_bipartite_matching	integer	places of nodes
+sparse.csgraph.maximum_flow	integer	its capacities are whole numbers
+sparse.csgraph.min_weight_full_bipartite_matching	integer	places of nodes
+sparse.csgraph.reverse_cuthill_mckee	integer	places of nodes
+sparse.csgraph.structural_rank	integer	a count
+sparse.linalg.spbandwidth	integer	a count of diagonals
+spatial.distance.num_obs_*	integer	a count
+special.factorial2	integer	its input is whole numbers
+special.factorialk	integer	its input is whole numbers
+special.stirling2	integer	its input is whole numbers
+stats.*.ppf	integer	the quantile of a law on whole numbers
+stats.contingency.association	integer	its input is a table of counts
+stats.barnard_exact	integer	its input is a table of counts
+stats.binomtest	integer	its input is counts
+stats.boschloo_exact	integer	its input is a table of counts
+stats.contingency.crosstab	integer	counts of labels
+stats.fisher_exact	integer	its input is a table of counts
+stats.hypergeom.*	integer	its parameters are whole numbers
+stats.multivariate_hypergeom.*	integer	its parameters are whole numbers
+stats.nhypergeom.*	integer	its parameters are whole numbers
+stats.contingency.odds_ratio	integer	its input is a table of counts
+stats.poisson_means_test	integer	its input is counts
+stats.randint.*	integer	its parameters are whole numbers
+stats.random_table.*	integer	its parameters are whole numbers
+stats.contingency.relative_risk	integer	its input is counts
+tanimoto_similarity	integer	its input is bits
+utils.compute_class_weight	integer	its input is class labels
+utils.compute_sample_weight	integer	its input is class labels
+utils.gen_batches	integer	places of rows
+utils.gen_even_slices	integer	places of rows
+utils.graph.single_source_shortest_path_length	integer	a count of steps
+utils.murmurhash3_32	integer	a hash
+utils.sparsefuncs.count_nonzero	integer	a count
+# ---- functions: no derivative is defined
+decomposition.dict_learning	undefined	the last of passes that take turns: no condition holds at it
+decomposition.dict_learning_online	undefined	the last of passes that take turns: no condition holds at it
+ensemble.catboost_auto_learning_rate	undefined	it takes counts and names
+integrate.lebedev_rule	undefined	it takes an order
+integrate.newton_cotes	undefined	it takes an order
+linalg.dft	undefined	it takes a size
+linalg.hadamard	undefined	it takes a size
+linalg.helmert	undefined	it takes a size
+linalg.hilbert	undefined	it takes a size
+linalg.invhilbert	undefined	it takes a size
+linalg.invpascal	undefined	it takes a size
+linalg.pascal	undefined	it takes a size
+linalg.tri	undefined	it takes a size
+medimg.demons_registration	undefined	what its last iteration left solves no equation: differentiate the loss through warp
+medimg.register_*	undefined	what its last iteration left solves no equation: differentiate the loss through warp
+nn.init.calculate_gain	undefined	a constant of the activation that is named
+nn.init.dirac_	undefined	it overwrites the tensor with constants
+nn.init.ones_	undefined	it overwrites the tensor with constants
+nn.init.zeros_	undefined	it overwrites the tensor with constants
+optimize.anderson	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
+optimize.bracket	undefined	where a search stopped, which jumps with the steps it tried
+optimize.broyden1	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
+optimize.broyden2	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
+optimize.check_grad	undefined	how far a rounded difference is from a gradient
+optimize.diagbroyden	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
+optimize.excitingmixing	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
+optimize.line_search	undefined	where a search stopped, which jumps with the steps it tried
+optimize.linearmixing	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
+optimize.newton_krylov	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
+signal.besselap	undefined	it takes an order
+signal.buttap	undefined	it takes an order
+signal.correlation_lags	undefined	it takes two sizes
+signal.unit_impulse	undefined	it takes a size and a place
+sparse.eye	undefined	it takes a size
+sparse.eye_array	undefined	it takes a size
+sparse.identity	undefined	it takes a size
+special.*_zeros	undefined	it takes an order and a count
+special.bernoulli	undefined	it takes a count
+special.euler	undefined	it takes a count
+special.roots_cheby*	undefined	it takes an order
+special.roots_hermite	undefined	it takes an order
+special.roots_hermitenorm	undefined	it takes an order
+special.roots_laguerre	undefined	it takes an order
+special.roots_legendre	undefined	it takes an order
+special.roots_sh_cheby*	undefined	it takes an order
+special.roots_sh_legendre	undefined	it takes an order
+utils.extmath.randomized_range_finder	undefined	any basis of a range: decomposition.randomized_svd has a rule

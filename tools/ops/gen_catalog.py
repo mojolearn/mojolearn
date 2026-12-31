@@ -12,6 +12,8 @@ NOTHING HERE IS TYPED BY HAND AND NOTHING IS PARSED A SECOND TIME. Each fact is 
   its Python signature                               adapter_templates/python_template.py: the very `def` lines the package has
   its derivative rule and the arguments it serves    the rules' registrations (rule_readers.py), and the verify tests that read a
                                                      gradient back (`lane_gradients`)
+  why it has no gradient; what a Program holds       src/core/schema/gradient_reasons.tsv and the schema; src/autograd/op_declared.mojo
+                                                     (capability_facts.py; capability_coverage.py counts them)
   what a call copies between host and device         the verify tests that count it (`lane_transfers`)
   the verify tests that run it                       src/core/verify_coverage.tsv (gen_verify_table.py writes it)
   other words for it, the version that first had it  the schema's own "keywords" and "since" (src/core/schema/)
@@ -51,6 +53,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import capability_facts  # noqa: E402  (why there is no gradient, what a Program holds and is told)
 import fork_map  # noqa: E402
 import gen_import_formats  # noqa: E402  (the reader of the names kept out of the public docs)
 import gen_member_schema  # noqa: E402  (SEED_PARAMS: the names a seed is given by)
@@ -74,6 +77,14 @@ LANGUAGE_OF = {".py": "python", ".c": "c", ".cpp": "cpp", ".rs": "rust", ".go": 
 TESTS_NAMED = 5
 #: what `restrictions` says of a rule that nothing says the arguments of
 UNNAMED = "Gradient: It has a derivative rule; the arguments the rule serves are not listed"
+#: in `differentiable_in` of a class: the arrays its object was fitted on (a rule through the fit names its answer, not them)
+THE_FIT = "fit"
+#: the forms of a rule's line that go through the fit alone (autograd/member_family.mojo, its note; `prophet`, the family's own: the
+#: times a forecast is asked at take no gradient)
+THROUGH_FIT = ("fit", "prophet")
+#: the family whose classes without a method are DECLARATIONS: a layer, or a loss (its kind from gen_member_schema.LOSS_KIND_FIRST on),
+#: that the model below runs; and the model's methods that have the rule, for a layer and for a loss
+LAYERS, MODEL_OF_LAYERS = "NN_LAYER", ("Sequential.forward", "Sequential.loss_and_grads")
 #: THE BUDGET, in bytes: the index is read whole at the first question of a process; the whole catalog, compressed, is what a package
 #: gains. Past either, nothing is written: what an entry holds is cut, or the budget is raised here with its reason
 INDEX_BUDGET = 2_000_000
@@ -195,14 +206,22 @@ def placed(value):
     return [k for x in value for k in placed(x)] if isinstance(value, list) else []
 
 
+#: what a refused backward names (autograd/function_node.mojo: "the function 'KMeans.predict' has no derivative rule for ..")
+NO_RULE = re.compile(r"the function '([^']+)' has no derivative rule")
+
+
 def lane_gradients(lane):
     """[(path, argument)] of a verify test: the arguments of the session's function calls that were given a tensor that requires a
     gradient and whose gradient the test reads back. A call the test expects to be refused is none of them."""
     if lane.get("expect_refusal"):
         return []
-    leaves, read, called = set(), set(), []
+    leaves, read, called, refused = set(), set(), [], set()
     for call in lane.get("calls") or []:
-        if not isinstance(call, dict) or call.get("refusal") or call.get("expect_refusal"):
+        if not isinstance(call, dict):
+            continue
+        said = call.get("refusal") or call.get("expect_refusal")
+        if said:  # (and a call whose backward is refused by its name: another operation of the test gave the gradient it reads)
+            refused |= set(NO_RULE.findall(json.dumps(said)))
             continue
         values = [v for v in call.get("values") or [] if isinstance(v, dict)]
         if call.get("method") == "tensor" and any(v.get("key") == "requires_grad" and v.get("integer") for v in values):
@@ -216,7 +235,7 @@ def lane_gradients(lane):
         words = {v.get("key"): v.get("text") for v in values if isinstance(v.get("text"), str)}
         inputs = [v.get("ref") for v in values if v.get("key") == "inputs"]
         out += [(words.get("function"), name) for name, value in read_as(dict, words.get("arguments") or "{}").items()
-                if not name.startswith("@")
+                if not name.startswith("@") and words.get("function") not in refused
                 and any(k < len(inputs) and inputs[k] in leaves & read for k in placed(value))]
     return out
 
@@ -286,6 +305,15 @@ FACETS = (
      "only.", lambda x: x.batched),
     # a parameter named as a seed is (gen_member_schema.py SEED_PARAMS)
     (13, "seeded", "Takes a seed.", lambda x: x.seeded),
+    # what a Session calls (plan.py `in_session`), a class's method that answers numbers (capability_facts.py `class_capturable`)
+    (14, "program_capturable", "A saved Program can hold a call of it: the call can be part of the objective, a constraint or the "
+     "right-hand side that a solver is given, and of a training step.", lambda x: x.capturable),
+    # src/autograd/op_declared.mojo (capability_facts.py `node_declares`)
+    (15, "optimizer_declared", "The planner of a Program is told what a call of it reads, keeps and may be joined with, so its passes "
+     "treat it as they treat the tensor operations. Unset: they leave the call as it is.", lambda x: x.declared),
+    # capability_facts.py: the table src/core/schema/gradient_reasons.tsv, else the schema's kinds
+    (16, "gradient_owed", "It has no gradient and nothing says that none is defined: its rule is not written.",
+     lambda x: x.gradient_reason == capability_facts.OWED),
 )
 
 
@@ -305,6 +333,7 @@ class Source:
               "src/core/verify_coverage.tsv": "tools/ops/gen_verify_table.py",
               "src/core/schema/verify_lanes.d": "the verify tests, a file a subject",
               "src/core/schema/functions": "the functions' schemas",
+              capability_facts.TABLE: "why an operation has no gradient, where the schema does not decide it",
               gen_import_formats.EXCLUDE: "the names no public text has"}
 
     def __init__(self, repo=REPO, rules=rule_readers, commit=None):
@@ -332,6 +361,12 @@ class Source:
         self.read_recipes()
         self.held = self.classes_held()
         self.ruled, self.composed = self.rules.ruled(), self.rules.composed_classes()
+        self.forms, self.class_reasons = self.rules.class_forms(), self.rules.class_reasons()
+        try:
+            self.reasons = capability_facts.read_table(self.repo / capability_facts.TABLE)
+            self.declared = capability_facts.node_declares()
+        except (capability_facts.TableError, rule_readers.Unread) as why:
+            raise CatalogError(str(why)) from why
         self.gradient_words("")  # (the rules' texts are read once here, before the workers start)
         self.object_lines = flat(PT.object_lines(self.functions, PT.function_def_names(self.functions)))
         self.commit = commit if commit is not None else self.commit_here()
@@ -426,7 +461,7 @@ class Source:
         try:
             words = self.rules.refusal_words(path)
         except Exception as why:  # noqa: BLE001 (a sentence written with a word of Mojo's that the reader has not: said, not lost)
-            return "", "%s: %s" % (path, why)
+            return getattr(why, "said", ""), "%s: %s" % (path, why)
         return words, None
 
     def function_gradient(self, f, words):
@@ -439,17 +474,34 @@ class Source:
         return within, ["Gradient: %s" % words.lstrip(". ")] if words else self.unnamed(path in self.ruled, within)
 
     def class_gradient(self, e):
-        """The same of a class: "transform.X" for each method with a rule (a rule of a fitted map is in its input X:
-        autograd/member_family.mojo) or taken apart into its members' (a Pipeline's), and what the verify tests read."""
+        """The same of a class: "transform.X" for each method with a rule or taken apart into its members' (a Pipeline's), and what the
+        verify tests read. A rule of a fitted map is in its input X (autograd/member_family.mojo), a layer's in its x, a density's in
+        its points (`gradient_inputs`); one of a fitted attribute, or of a method that takes no array (a forecast of h steps), is in
+        what the object was fitted on (THE_FIT). A layer or a loss that is declared alone has the rule of the model that holds it."""
         head, found = e["name"] + ".", {}
-        methods = [p[len(head):] for p in sorted(self.ruled) if p.startswith(head)] + list(self.composed.get(e["name"], ()))
-        for name in dict.fromkeys(methods):
-            method = next((m for m in e["methods"] if m["name"] == name), None)
-            if method and any(i["name"] == "X" for i in method["inputs"]):
-                found[name + ".X"] = True
+        ruled = [p[len(head):] for p in sorted(self.ruled) if p.startswith(head)]
+        methods, attributes = {m["name"]: m for m in e["methods"]}, {a["name"] for a in e["attributes"]}
+        for name in dict.fromkeys(ruled + list(self.composed.get(e["name"], ()))):
+            within = (gradient_inputs(methods[name]) if name in methods and self.forms.get(head + name) not in THROUGH_FIT else [])
+            found.update(dict.fromkeys("%s.%s" % (name, a) for a in within))
+            if not within and name in ruled and (name in methods or name in attributes):
+                found[THE_FIT] = True
         for path in sorted(p for p in self.gradients if p.startswith(head)):
             found.update(dict.fromkeys("%s.%s" % (path[len(head):], a) for a in self.gradients[path]))
-        return list(found), self.unnamed(bool(methods), list(found))
+        if any(name.startswith(THE_FIT + ".") for name in found):  # (a test says which of the fit's arrays)
+            found.pop(THE_FIT, None)
+        if e.get("family") == LAYERS and e["role"] == "spec" and not capability_facts.shown_methods(e):
+            path = MODEL_OF_LAYERS[e["kind"] >= gen_member_schema.LOSS_KIND_FIRST]
+            found.update({path + ".X": True} if path in self.ruled else {})
+        return list(found), self.unnamed(bool(ruled or self.composed.get(e["name"])), list(found))
+
+    def gradient_reason(self, has, decided, *paths):
+        """Why an operation without a gradient (`has`: it has one, or a rule) has none: the table's row of `paths` (its own path, then
+        its class's), else what the schema `decided`, else owed."""
+        if has:
+            return None
+        row = capability_facts.row_of(self.reasons, *paths)
+        return self.reasons[row][0] if row else decided or capability_facts.OWED
 
     @staticmethod
     def unnamed(ruled, within):
@@ -529,7 +581,9 @@ class Source:
         facts = Facts(kind="function", devices=f["devices"], modes=f["modes"], differentiable_in=within,
                       composable="node" if node else "no", stays_there=stays, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
-                      batched=False, seeded=has_seed(f["params"]),
+                      batched=False, seeded=has_seed(f["params"]), capturable=node, declared=node and self.declared,
+                      gradient_reason=self.gradient_reason(bool(within) or path in self.ruled, capability_facts.reason_of_function(
+                          answers(f), f["arrays"], f["params"]), path),
                       restrictions=gradient + (["Not offered in Python: %s" % unwritten] if unwritten else []))
         return facts, entry_of(path, facts, f["doc"], signature, function_parameters(f), function_returns(f),
                                since=self.words.get(path, {}).get("since")), unread
@@ -552,12 +606,21 @@ class Source:
         maker, paths = o["fit"] or functions[0], [f["path"] for f in functions]
         words, unread = self.gradient_words(maker["path"]) if o["fit"] else ("", None)
         within, gradient = self.function_gradient(maker, words) if o["fit"] else ([], [])
+        for m in o["kind"]["methods"]:  # (and "slope.at": a method's own arguments that its function's rule serves)
+            named = {x["argument"]: x["name"] for x in m["own"]}
+            served, _ = self.function_gradient(m["function"], self.gradient_words(m["function"]["path"])[0])
+            within = within + ["%s.%s" % (m["name"], named[a]) for a in served if a in named]
+        sorts = [capability_facts.answer_sort(x) for m in o["kind"]["methods"] for x in answers(m["function"])]
+        capturable = any(plan.in_session(m["function"]) for m in o["kind"]["methods"])
         stays, crossings = self.transfers(paths, paths[:1])
         example, recipes = self.example_of(path, doc=o["doc"])
         facts = Facts(kind="function", devices=maker["devices"], modes=maker["modes"], differentiable_in=within,
                       composable="no", stays_there=stays, crossings=crossings, example=example, recipes=recipes,
                       verify=self.verify_of(*(("function", p) for p in paths)),
                       sparse=any(takes_sparse(a) for a in maker["arrays"]), batched=False, seeded=has_seed(maker["params"]),
+                      capturable=capturable, declared=capturable and self.declared,
+                      gradient_reason=self.gradient_reason(bool(within) or any(p in self.ruled for p in paths),
+                                                           capability_facts.reason_of_answers(sorts), path),
                       restrictions=gradient)
         docs = {m["name"]: sentence(plan.body_doc(m["function"]["doc"])) for m in o["kind"]["methods"]}
         docs.update({s["name"]: sentence(plan.body_doc(s["function"]["doc"])) for s in o["kind"]["statics"] if s["function"]})
@@ -583,6 +646,10 @@ class Source:
                 methods.append({"name": public, "signature": made[public], "doc": sentence(m["doc"] or PT.METHOD_DOCS.get(public, "")),
                                 "parameters": method_parameters(m), "returns": method_returns(m)})
         within, gradient = self.class_gradient(e)
+        reason = self.gradient_reason(bool(within or gradient), capability_facts.reason_of_class(e), path)
+        if reason and name in self.class_reasons:  # (the core's own words, of a class that has no rule at all)
+            gradient = ["Gradient: It runs forward only: %s" % self.class_reasons[name]]
+        capturable = capability_facts.class_capturable(e)
         head = name + "."
         paths = sorted(p for p in self.moved if p == name or p.startswith(head))
         stays, crossings = self.transfers(paths, [head + m for m in FIT_METHODS])
@@ -594,6 +661,7 @@ class Source:
                       sparse=(e.get("sklearn_tags") or {}).get("input_tags.sparse") is True or any(
                           m.get("sparse") or any(map(takes_sparse, m["arrays"])) for m in e["methods"]),
                       batched=any(m.get("rows_independent") for m in e["methods"]), seeded=has_seed(settings),
+                      capturable=capturable, declared=capturable and self.declared, gradient_reason=reason,
                       restrictions=gradient + ["%s: %s" % kv for kv in sorted((e.get("refused_methods") or {}).items())]
                       + (["Not offered in Python: %s" % unwritten] if unwritten else []))
         attributes = [row(name=a.get("py_name", a["name"]), shape=a.get("shape"), dtype=a.get("as") or a.get("dtype"), doc=a["doc"])
@@ -606,10 +674,16 @@ class Source:
         """A named constructor (BpeTokenizer.from_files) or a maker of another class (UNet makes a Sequential)."""
         path, lines = self.class_path(e, c["name"]), flat(PT.ctor_slot_lines(c) + PT.named_ctor_lines(c, e["name"], ""))
         example, recipes = self.example_of(path, c["name"], doc=c["doc"])
+        # what it makes is an object of the class, with its rules; but where the table names it (a model of token ids)
+        within, gradient = ([], []) if path in self.reasons else self.class_gradient(e)
+        reason = self.gradient_reason(bool(within or gradient), capability_facts.reason_of_class(e), path,
+                                      self.class_path(e, e.get("py_def") or e["name"]))
+        capturable = capability_facts.class_capturable(e)
         facts = Facts(kind="estimator", devices=c["devices"] or e["devices"], modes=c["modes"] or e["modes"],
-                      differentiable_in=[], composable="member" if {c["name"], e["name"]} & self.held else "no", stays_there=False,
+                      differentiable_in=within, composable="member" if {c["name"], e["name"]} & self.held else "no", stays_there=False,
                       crossings=[], example=example, recipes=recipes, verify=self.verify_of(("estimator", c["name"])), sparse=False,
-                      batched=False, seeded=has_seed(c["params"]), restrictions=[])
+                      batched=False, seeded=has_seed(c["params"]), capturable=capturable, declared=capturable and self.declared,
+                      gradient_reason=reason, restrictions=gradient)
         signature = "%s(%s)" % (c["name"], written(def_line(lines, re.escape(c["ctor_name"])), slots_of(lines)))
         return facts, entry_of(path, facts, c["doc"], signature, [value_row(p) for p in c["params"]],
                                [{"name": e["name"], "kind": "estimator"}],
@@ -670,6 +744,16 @@ def method_parameters(m):
     return inputs + [array_row(a) for a in m["arrays"] if not a["held"]] + [value_row(p) for p in m["params"]]
 
 
+def gradient_inputs(m):
+    """What a rule of a method gives its gradient in: its input X, or, where it has none, the arrays of real numbers it must be given
+    (a layer's x, a copula's points, the inputs of a program)."""
+    inputs = [i["name"] for i in m["inputs"] if i["name"]]
+    if "X" in inputs:
+        return ["X"]
+    return [n for n in inputs if n != "sample_weight"] + [
+        a["name"] for a in m["arrays"] if not a["held"] and (not a["optional"] or a["variadic"]) and capability_facts.takes_real([a], [])]
+
+
 def function_parameters(f):
     """The values and arrays of the signature, in its order; what an adapter fills itself is none of them."""
     of = {a["name"]: a["python_tuple"]["param"] for a in list(f["arrays"]) + list(f["params"]) if isinstance(a.get("python_tuple"), dict)}
@@ -697,8 +781,13 @@ def output_row(o):
 
 
 def function_returns(f):
+    return [output_row(o) for o in answers(f)]
+
+
+def answers(f):
+    """The outputs of a function that are its answer: not what the core cuts another by, nor what no language shows."""
     cuts = set(f.get("sizes_outputs") or ())
-    return [output_row(o) for o in f["outputs"]
+    return [o for o in f["outputs"]
             if o["name"] not in cuts and not (o.get("split_lengths") or o.get("layout_of") or o.get("python_hidden"))]
 
 
@@ -717,7 +806,8 @@ def entry_of(path, facts, doc, signature, parameters, returns, methods=None, att
     if attributes is not None:
         entry["attributes"] = attributes
     entry.update(devices=list(facts.devices), modes=list(facts.modes), facets=facets_of(facts)[1],
-                 differentiable_in=facts.differentiable_in, composable=facts.composable, restrictions=facts.restrictions,
+                 differentiable_in=facts.differentiable_in, gradient_reason=facts.gradient_reason, composable=facts.composable,
+                 restrictions=facts.restrictions,
                  host_crossings=facts.crossings, example=facts.example, recipes=facts.recipes, verify=facts.verify, since=since)
     return entry
 
