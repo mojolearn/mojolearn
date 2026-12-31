@@ -81,6 +81,10 @@ from std.sys.compile import is_defined
 #: off switch is -D MOJOLEARN_GRAPH_SOLVER_ASKED_OFF=1 (docs/apple-fast/EXPERIMENTS.md)
 comptime SOLVER_ASKED_ONLY = not is_defined["MOJOLEARN_GRAPH_SOLVER_ASKED_OFF"]()
 
+#: the operation code of a public function's node (autograd/function_node_words.mojo OPS_FUNCTION: the same number;
+#: stated here so that the planner reads a solver's node without compiling the node's words module)
+comptime SOLVER_FUNCTION_CODE = 310
+
 #: `SolverRow.holds` (module note THE FAMILIES' ROWS); SOLVER_NO_ROW: the function is no solver with an interior
 comptime SOLVER_NO_ROW = -1
 comptime SOLVER_HOLDS_ANSWER = 0
