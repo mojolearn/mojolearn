@@ -258,8 +258,10 @@ def ruled():
 
 @functools.lru_cache(maxsize=None)
 def composed_classes():
-    """The classes whose answers' derivatives are made of their members' (a Pipeline's, a search's), of every family."""
-    return frozenset(name for module in all_rows().values() for name in composed(module))
+    """{a class whose answers' derivatives are made of its members' (a Pipeline, a search): the methods taken apart so}, of every
+    family (autograd/member_compose.mojo THE LINE: the classes | the attribute | the form | the methods | what the class adds)."""
+    return {name: tuple(m for m in line.split("|")[3].split(",") if m)
+            for module in all_rows().values() for name, line in composed(module).items()}
 
 
 def refusal_words(path):

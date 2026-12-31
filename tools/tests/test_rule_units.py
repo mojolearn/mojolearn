@@ -247,7 +247,7 @@ def test_a_sentence_is_no_list_of_arguments():
 def test_the_rules_the_catalog_reads():
     ruled = rule_readers.ruled()
     assert {"stats.norm.logpdf", "special.erf", "signal.sosfiltfilt", "PCA.transform"} <= set(ruled)
-    assert "Pipeline" in rule_readers.composed_classes()
+    assert {"predict", "transform"} <= set(rule_readers.composed_classes()["Pipeline"])
 
 
 def test_the_refusals_words_are_read():

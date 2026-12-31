@@ -22,7 +22,8 @@ WHAT IS WRITTEN (UTF-8; a tab between columns; no header line but where it is sa
   index.tsv             a line per operation, sorted by path in byte order: path, kind (function | estimator), domain, facets (a
                         decimal integer: bit b of facets.tsv is 1 << b), shard, offset and length in bytes of its entry in the shard
                         (the line's end is not counted), summary, keywords
-  shards/<domain>.jsonl an operation a line, in the index's order: the whole answer of `describe` (`entry_of`)
+  shards/<domain>.jsonl an operation a line, in the index's order: the whole answer of `describe` (`entry_of`). In a row of its lists
+                        (a parameter, a return, an attribute) a member that nothing states is left out
   facets.tsv            bit, name, meaning (FACETS): a reader finds a facet by its name here, so a new one needs no change of it
   recipes.tsv           with a header line; a line per recipe and language: name, title, keywords, path (of the file, under the
                         catalog), language, operations (the paths it uses, a space between)
@@ -44,6 +45,8 @@ import json
 import re
 import subprocess
 import sys
+import zlib
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -68,7 +71,13 @@ SUMMARY_MAX = 160
 LANGUAGE_OF = {".py": "python", ".c": "c", ".cpp": "cpp", ".rs": "rust", ".go": "go", ".jl": "julia", ".R": "r", ".m": "matlab",
                ".lean": "lean", ".mojo": "mojo"}
 #: how many of the verify tests of an operation its entry names (KMeans has 38, Ridge 122): its own first
-TESTS_NAMED = 12
+TESTS_NAMED = 5
+#: what `restrictions` says of a rule that nothing says the arguments of
+UNNAMED = "Gradient: It has a derivative rule; the arguments the rule serves are not listed"
+#: THE BUDGET, in bytes: the index is read whole at the first question of a process; the whole catalog, compressed, is what a package
+#: gains. Past either, nothing is written: what an entry holds is cut, or the budget is raised here with its reason
+INDEX_BUDGET = 2_000_000
+PACKED_BUDGET = 4_000_000
 
 
 class CatalogError(Exception):
@@ -276,9 +285,9 @@ FACETS = (
     (1, "gpu", "Runs on a GPU.", lambda x: "gpu" in x.devices),
     (2, "identical", "Has the identical mode: the same bits on every supported device.", lambda x: "identical" in x.modes),
     (3, "fast", "Has the fast mode.", lambda x: "fast" in x.modes),
-    # a rule is registered for it, or a verify test reads a gradient through it (`Source.function_gradient`, `class_gradient`)
-    (4, "differentiable", "A gradient passes through it inside a recording Session; differentiable_in names the arguments.",
-     lambda x: x.differentiable),
+    # an argument is named by its rule, or by a verify test that reads its gradient (`Source.function_gradient`, `class_gradient`)
+    (4, "differentiable", "A gradient passes through it inside a recording Session, in the arguments that differentiable_in names. "
+     "Unset: none, or its rule names no argument (restrictions then has the rule's words).", lambda x: bool(x.differentiable_in)),
     # what a Session calls (plan.py `in_session`), what another class's parameters admit (`Source.classes_held`)
     (5, "composable", "Can be a step of a larger computation: a call of a Session, or a member of another estimator.",
      lambda x: x.composable != "no"),
@@ -376,7 +385,7 @@ class Source:
                 self.moved.setdefault(path, []).append(tuple(row))
 
     def read_schema_words(self):
-        """{an estimator's name or a function's path: {"keywords", "since"}} where the schema states them."""
+        """{an estimator's name or a function's path: {"keywords", "since", "process_state"}} where the schema states them."""
         schema = self.repo / "src/core/schema"
         self.words = {}
         for path in sorted(schema.glob("*.json")) + sorted((schema / "functions").glob("*.json")):
@@ -387,7 +396,7 @@ class Source:
             common = (doc.get("shared") or {}).get("function") or {}
             for entry in (doc.get("estimators") or []) + (doc.get("functions") or []):
                 if isinstance(entry, dict):
-                    said = {k: v for k, v in {**common, **entry}.items() if k in ("keywords", "since")}
+                    said = {k: v for k, v in {**common, **entry}.items() if k in ("keywords", "since", "process_state")}
                     if said:
                         self.words[(module + "." if module else "") + str(entry.get("name"))] = said
 
@@ -440,24 +449,31 @@ class Source:
         return words, None
 
     def function_gradient(self, f, words):
-        """(whether a gradient passes, the arguments) of a function: those its rule lists, those a verify test reads."""
+        """(the arguments a gradient passes in, what `restrictions` says of it) of a function: the arguments its rule lists, and those
+        a verify test reads the gradient of (a rule described only in prose lists none)."""
         path, order = f["path"], [s["name"] for s in f["signature"]]
         found = {} if path not in self.ruled else dict.fromkeys(self.rules.served_arguments(words, order), True)
         found.update(self.gradients.get(path, {}))
-        return path in self.ruled or bool(found), sorted(found, key=lambda n: (n not in order, order.index(n) if n in order else 0))
+        within = sorted(found, key=lambda n: (n not in order, order.index(n) if n in order else 0))
+        return within, ["Gradient: %s" % words.lstrip(". ")] if words else self.unnamed(path in self.ruled, within)
 
     def class_gradient(self, e):
         """The same of a class: "transform.X" for each method with a rule (a rule of a fitted map is in its input X:
-        autograd/member_family.mojo), and what the verify tests read."""
+        autograd/member_family.mojo) or taken apart into its members' (a Pipeline's), and what the verify tests read."""
         head, found = e["name"] + ".", {}
-        for path in sorted(p for p in self.ruled if p.startswith(head)):
-            method = next((m for m in e["methods"] if m["name"] == path[len(head):]), None)
+        methods = [p[len(head):] for p in sorted(self.ruled) if p.startswith(head)] + list(self.composed.get(e["name"], ()))
+        for name in dict.fromkeys(methods):
+            method = next((m for m in e["methods"] if m["name"] == name), None)
             if method and any(i["name"] == "X" for i in method["inputs"]):
-                found[path[len(head):] + ".X"] = True
+                found[name + ".X"] = True
         for path in sorted(p for p in self.gradients if p.startswith(head)):
             found.update(dict.fromkeys("%s.%s" % (path[len(head):], a) for a in self.gradients[path]))
-        ruled = any(p.startswith(head) for p in self.ruled) or e["name"] in self.composed
-        return ruled or bool(found), list(found)
+        return list(found), self.unnamed(bool(methods), list(found))
+
+    @staticmethod
+    def unnamed(ruled, within):
+        """What `restrictions` says where a rule is registered, nothing says in which arguments, and no test reads a gradient."""
+        return [UNNAMED] if ruled and not within else []
 
     def transfers(self, paths, fits):
         """(whether a test counts no copy, the copies counted) of an operation's paths; `fits`: those whose count decides."""
@@ -524,15 +540,16 @@ class Source:
         signature = "" if unwritten else "%s(%s)" % (f["name"], written(
             def_line(lines, "_?catalog_def(?:_make)?"), slots_of(lines)))
         words, unread = self.gradient_words(path)
-        passes, within = self.function_gradient(f, words)
+        within, gradient = self.function_gradient(f, words)
         stays, crossings = self.transfers([path], [path])
         example, recipes = self.example_of(path, doc=f["doc"])
-        restrictions = ["Gradient: %s" % words.lstrip(". ")] if words else []
-        facts = Facts(kind="function", devices=f["devices"], modes=f["modes"], differentiable=passes, differentiable_in=within,
-                      composable="node" if plan.in_session(f) else "no", stays_there=stays, crossings=crossings, example=example,
+        # (what reads or writes the process, the installed package or a file is no step of a computation, though a Session calls it)
+        node = plan.in_session(f) and not self.words.get(path, {}).get("process_state")
+        facts = Facts(kind="function", devices=f["devices"], modes=f["modes"], differentiable_in=within,
+                      composable="node" if node else "no", stays_there=stays, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
                       batched=False, seeded=has_seed(f["params"]),
-                      restrictions=restrictions + (["Not offered in Python: %s" % unwritten] if unwritten else []))
+                      restrictions=gradient + (["Not offered in Python: %s" % unwritten] if unwritten else []))
         return facts, entry_of(path, facts, f["doc"], signature, function_parameters(f), function_returns(f),
                                since=self.words.get(path, {}).get("since")), unread
 
@@ -551,20 +568,21 @@ class Source:
             is_array, spec = plan.object_spec(o, s["name"])
             parameters.append(array_row(spec) if is_array else value_row(spec))
         maker, paths = o["fit"] or functions[0], [f["path"] for f in functions]
-        passes, within = self.function_gradient(maker, self.gradient_words(maker["path"])[0]) if o["fit"] else (False, [])
+        words, unread = self.gradient_words(maker["path"]) if o["fit"] else ("", None)
+        within, gradient = self.function_gradient(maker, words) if o["fit"] else ([], [])
         stays, crossings = self.transfers(paths, paths[:1])
         example, recipes = self.example_of(path, doc=o["doc"])
-        facts = Facts(kind="function", devices=maker["devices"], modes=maker["modes"], differentiable=passes, differentiable_in=within,
+        facts = Facts(kind="function", devices=maker["devices"], modes=maker["modes"], differentiable_in=within,
                       composable="no", stays_there=stays, crossings=crossings, example=example, recipes=recipes,
                       verify=self.verify_of(*(("function", p) for p in paths)),
                       sparse=any(takes_sparse(a) for a in maker["arrays"]), batched=False, seeded=has_seed(maker["params"]),
-                      restrictions=[])
+                      restrictions=gradient)
         docs = {m["name"]: sentence(plan.body_doc(m["function"]["doc"])) for m in o["kind"]["methods"]}
         docs.update({s["name"]: sentence(plan.body_doc(s["function"]["doc"])) for s in o["kind"]["statics"] if s["function"]})
         methods = [{"name": n, "signature": text, "doc": docs.get(n, "")} for n, text in made.items() if n in docs]
         return facts, entry_of(path, facts, o["doc"], "%s(%s)" % (o["name"], written(def_line(own, "__init__"), slots)), parameters,
-                               [{"name": o["makes"], "kind": "object", "shape": None, "dtype": None}], methods=methods,
-                               since=self.words.get(path, {}).get("since")), None
+                               [{"name": o["makes"], "kind": "object"}], methods=methods,
+                               since=self.words.get(path, {}).get("since")), unread
 
     def of_class(self, e):
         name, unwritten = e["name"], self.unwritten.get(e["name"])
@@ -581,38 +599,38 @@ class Source:
             public = PT.def_name(m)
             if public in made and "%s.%s" % (name, public) not in self.excluded and all(x["name"] != public for x in methods):
                 methods.append({"name": public, "signature": made[public], "doc": sentence(m["doc"] or PT.METHOD_DOCS.get(public, "")),
-                                "returns": method_returns(m)})
-        passes, within = self.class_gradient(e)
+                                "parameters": method_parameters(m), "returns": method_returns(m)})
+        within, gradient = self.class_gradient(e)
         head = name + "."
         paths = sorted(p for p in self.moved if p == name or p.startswith(head))
         stays, crossings = self.transfers(paths, [head + m for m in FIT_METHODS])
         example, recipes = self.example_of(path, name, *(head + m["name"] for m in methods), doc=e["doc"])
         settings = e["params"] + [q for m in e["offered_methods"] for q in m["params"]]
-        facts = Facts(kind="estimator", devices=e["devices"], modes=e["modes"], differentiable=passes, differentiable_in=within,
+        facts = Facts(kind="estimator", devices=e["devices"], modes=e["modes"], differentiable_in=within,
                       composable="member" if name in self.held else "no", stays_there=stays, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("estimator", name)),
                       sparse=(e.get("sklearn_tags") or {}).get("input_tags.sparse") is True or any(
                           m.get("sparse") or any(map(takes_sparse, m["arrays"])) for m in e["methods"]),
                       batched=any(m.get("rows_independent") for m in e["methods"]), seeded=has_seed(settings),
-                      restrictions=["%s: %s" % kv for kv in sorted((e.get("refused_methods") or {}).items())]
+                      restrictions=gradient + ["%s: %s" % kv for kv in sorted((e.get("refused_methods") or {}).items())]
                       + (["Not offered in Python: %s" % unwritten] if unwritten else []))
-        attributes = [{"name": a.get("py_name", a["name"]), "shape": a.get("shape"), "dtype": a.get("as") or a.get("dtype"),
-                       "doc": a["doc"]} for a in e["offered_attributes"] if "%s.%s" % (name, a["name"]) not in self.excluded]
+        attributes = [row(name=a.get("py_name", a["name"]), shape=a.get("shape"), dtype=a.get("as") or a.get("dtype"), doc=a["doc"])
+                      for a in e["offered_attributes"] if "%s.%s" % (name, a["name"]) not in self.excluded]
         return facts, entry_of(path, facts, e["doc"], signature, [value_row(p) for p in e["params"]],
-                               [{"name": name, "kind": "estimator", "shape": None, "dtype": None}], methods=methods,
+                               [{"name": name, "kind": "estimator"}], methods=methods,
                                attributes=attributes, since=self.words.get(name, {}).get("since")), None
 
     def of_constructor(self, c, e):
         """A named constructor (BpeTokenizer.from_files) or a maker of another class (UNet makes a Sequential)."""
         path, lines = self.class_path(e, c["name"]), flat(PT.ctor_slot_lines(c) + PT.named_ctor_lines(c, e["name"], ""))
         example, recipes = self.example_of(path, c["name"], doc=c["doc"])
-        facts = Facts(kind="estimator", devices=c["devices"] or e["devices"], modes=c["modes"] or e["modes"], differentiable=False,
+        facts = Facts(kind="estimator", devices=c["devices"] or e["devices"], modes=c["modes"] or e["modes"],
                       differentiable_in=[], composable="member" if {c["name"], e["name"]} & self.held else "no", stays_there=False,
                       crossings=[], example=example, recipes=recipes, verify=self.verify_of(("estimator", c["name"])), sparse=False,
                       batched=False, seeded=has_seed(c["params"]), restrictions=[])
         signature = "%s(%s)" % (c["name"], written(def_line(lines, re.escape(c["ctor_name"])), slots_of(lines)))
         return facts, entry_of(path, facts, c["doc"], signature, [value_row(p) for p in c["params"]],
-                               [{"name": e["name"], "kind": "estimator", "shape": None, "dtype": None}],
+                               [{"name": e["name"], "kind": "estimator"}],
                                since=self.words.get(c["name"], {}).get("since")), None
 
 
@@ -636,27 +654,41 @@ def has_seed(params):
 
 # ---- the entry
 
-def value_row(p, forced=()):
-    """A named value: `kind` its kinds ("float|array|None"); `default` as JSON, "inf" or "nan" as that word, null for None and for a
-    required one (`required` tells them apart)."""
+def row(**members):
+    """A row of an entry's list: a member that its source does not state (a value's shape, an output's dtype) is left out."""
+    return {k: v for k, v in members.items() if v is not None and v != ""}
+
+
+def value_row(p, forced=(), item_of=None):
+    """A named value: `kind` its kinds ("float|array|None"); `default` as JSON, "inf" or "nan" as that word, null for None; a
+    required one has none. `item_of`: the one tuple argument of Python's that it is an item of."""
     required = bool(p.get("required")) or p["name"] in forced
-    row = {"name": p["name"], "kind": p.get("value") or "value", "required": required,
-           "default": None if required else str(p["default_number"]) if p.get("has_default_number") else p.get("default"),
-           "shape": None, "dtype": None, "doc": p.get("doc", "")}
-    if p.get("choices"):
-        row["choices"] = list(p["choices"])
-    return row
+    out = row(name=p["name"], kind=p.get("value") or "value", required=required)
+    if not required:
+        out["default"] = str(p["default_number"]) if p.get("has_default_number") else p.get("default")
+    out.update(row(doc=p.get("doc"), choices=list(p.get("choices") or []) or None, item_of=item_of))
+    return out
 
 
-def array_row(a, forced=()):
-    """An array: `shape` in the schema's symbols ("[n,d]", "[...]" any), `dtype` those taken without a cast."""
+def array_row(a, forced=(), item_of=None):
+    """An array: `shape` in the schema's symbols ("[n,d]", "[...]" any), `dtype` those taken without a cast. One that is not required
+    is left out or None."""
     kind = ("array|arrays" if a.get("or_array") else "named arrays" if a.get("named") else "arrays") if a.get("list") else "array"
-    return {"name": a["name"], "kind": kind, "required": not a.get("optional") or a["name"] in forced, "default": None,
-            "shape": a.get("shape"), "dtype": "|".join(a.get("dtypes") or []) or None, "doc": a.get("doc", "")}
+    return row(name=a["name"], kind=kind, required=not a.get("optional") or bool(a.get("none_positional")) or a["name"] in forced,
+               shape=a.get("shape"), dtype="|".join(a.get("dtypes") or []), doc=a.get("doc"), item_of=item_of)
+
+
+def method_parameters(m):
+    """What a method takes: its inputs (X, y, ..), its arrays, but those the object holds itself, and its values."""
+    inputs = [row(name=i["name"], kind="array", required=not i["optional"], shape=i.get("shape"), dtype=i.get("dtype"))
+              for i in m["inputs"] if i["name"]]
+    return inputs + [array_row(a) for a in m["arrays"] if not a["held"]] + [value_row(p) for p in m["params"]]
 
 
 def function_parameters(f):
     """The values and arrays of the signature, in its order; what an adapter fills itself is none of them."""
+    of = {a["name"]: a["python_tuple"]["param"] for a in list(f["arrays"]) + list(f["params"]) if isinstance(a.get("python_tuple"), dict)}
+    of.update((n, name) for name, pair in (f.get("python_pair") or {}).items() for n in pair)
     arrays, params = {a["name"]: a for a in f["arrays"]}, {p["name"]: p for p in f["params"]}
     filled = {a["python_shards"]["counts"] for a in f["arrays"] if isinstance(a.get("python_shards"), dict)}
     if isinstance(f.get("python_kwargs_to"), dict):
@@ -667,20 +699,16 @@ def function_parameters(f):
         if name in filled or arrays.get(name, {}).get("part_of"):
             continue
         if s["array"] and name in arrays:
-            out.append(array_row(arrays[name], forced))
+            out.append(array_row(arrays[name], forced, of.get(name)))
         elif name in params:
-            out.append(value_row(params[name], forced))
+            out.append(value_row(params[name], forced, of.get(name)))
     return out
 
 
 def output_row(o):
-    row = {"name": o["name"], "kind": o.get("kind_name") or o.get("kind_word") or "array", "shape": o.get("shape"),
-           "dtype": o.get("dtype")}
-    if o.get("conditional") or o.get("when"):
-        row["optional"] = True  # (answered for some arguments only)
-    if o.get("doc"):
-        row["doc"] = o["doc"]
-    return row
+    return row(name=o["name"], kind=o.get("kind_name") or o.get("kind_word") or "array", shape=o.get("shape"), dtype=o.get("dtype"),
+               optional=True if o.get("conditional") or o.get("when") else None,  # (answered for some arguments only)
+               doc=o.get("doc"))
 
 
 def function_returns(f):
@@ -693,14 +721,12 @@ def method_returns(m):
     if m["outputs"]:
         return [output_row(o) for o in m["outputs"]]
     kind = {"self": "estimator", "scalar": "scalar"}.get(m["output_form"], "array")
-    return [{"name": "self" if kind == "estimator" else m["public"], "kind": kind, "shape": m["output_shape"],
-             "dtype": m["output_dtype"]}]
+    return [row(name="self" if kind == "estimator" else m["public"], kind=kind, shape=m["output_shape"], dtype=m["output_dtype"])]
 
 
 def entry_of(path, facts, doc, signature, parameters, returns, methods=None, attributes=None, since=None):
-    """The answer of `describe`."""
-    entry = {"path": path, "kind": facts.kind, "summary": sentence(doc), "doc": doc, "signature": signature, "parameters": parameters,
-             "returns": returns}
+    """The answer of `describe`. (The index line's summary is the doc's first sentence: not said again.)"""
+    entry = {"path": path, "kind": facts.kind, "doc": doc, "signature": signature, "parameters": parameters, "returns": returns}
     if methods is not None:
         entry["methods"] = methods
     if attributes is not None:
@@ -727,18 +753,23 @@ def catalog_files(source):
         path, domain, make, given = operation
         facts, entry, unread = make(*given)
         stated = source.words.get(given[0].get("path") or given[0]["name"], {}).get("keywords") or []
-        return (path, facts.kind, domain, facets_of(facts)[0], one_json(entry).encode(), cut(entry["summary"]),
-                keywords_of(path, entry["doc"], stated), unread)
+        # (its rule says in no list which arguments it serves, and no verify test reads one's gradient: a gap of the source, counted)
+        unlisted = not facts.differentiable_in and (path in source.ruled or UNNAMED in facts.restrictions)
+        return (path, facts.kind, domain, facets_of(facts)[0], one_json(entry).encode(), cut(sentence(entry["doc"])),
+                keywords_of(path, entry["doc"], stated), unread, path if unlisted else None)
     operations = source.operations()
-    shards, index, counts, notes = {}, [], {"function": 0, "estimator": 0}, []
-    for path, kind, domain, facets, line, summary, words, unread in fork_map.fork_map(made, operations):
+    shards, index, counts, unread, unlisted = {}, [], {"function": 0, "estimator": 0}, [], []
+    for path, kind, domain, facets, line, summary, words, *gaps in fork_map.fork_map(made, operations):
         shard = shards.setdefault(domain, bytearray())
         index.append(tsv(path, kind, domain, facets, domain + ".jsonl", len(shard), len(line), summary, words))
         shard += line + b"\n"
         counts[kind] += 1
-        notes += [unread] if unread else []
-    if notes:
-        notes = ["%d operations' gradient words could not be read (the first: %s)" % (len(notes), notes[0])]
+        for gap, held in zip(gaps, (unread, unlisted)):
+            held += [gap] if gap else []
+    notes = ["%d operations' gradient words could not be read (the first: %s)" % (len(unread), unread[0])] if unread else []
+    if unlisted:
+        notes.append("%d operations have a derivative rule and no argument named by it or by a verify test (differentiable unset): %s%s" % (
+            len(unlisted), ", ".join(unlisted[:12]), ", ..." if len(unlisted) > 12 else ""))
     known = {op[0] for op in operations} | {e["name"] for e in source.estimators}
     files = {"index.tsv": "".join(index).encode(),
              "facets.tsv": "".join(tsv(bit, name, meaning) for bit, name, meaning, _ in FACETS).encode()}
@@ -760,6 +791,19 @@ def catalog_files(source):
                  "generated_from_commit": source.commit, "documentation_version": version}
     files["installed.json"] = (json.dumps(installed, indent=1) + "\n").encode()
     return files, notes
+
+
+def packed_size(files):
+    """About what a package gains by `files`: the sum of their compressed sizes, as a wheel holds them (a thread a core: zlib releases
+    the interpreter's lock)."""
+    with ThreadPoolExecutor() as pool:
+        return sum(pool.map(lambda data: len(zlib.compress(data, 6)), files.values()))
+
+
+def over_budget(files):
+    """What of the catalog is past its budget (INDEX_BUDGET, PACKED_BUDGET), a line each."""
+    sizes = (("the index", len(files["index.tsv"]), INDEX_BUDGET), ("the catalog, compressed,", packed_size(files), PACKED_BUDGET))
+    return ["%s is %d bytes, over its budget of %d" % row for row in sizes if row[1] > row[2]]
 
 
 def on_disk(root):
@@ -824,9 +868,14 @@ def main(argv=None):
         print("gen_catalog: %d files of %s differ (python3 tools/ops/gen_catalog.py --out %s)" % (len(wrong), args.check, args.check)
               if wrong else "gen_catalog: %s is current" % args.check)
         return 1 if wrong else 0
+    past = over_budget(files)
+    for line in past:
+        print("gen_catalog: %s: nothing is written (the budgets' note in this file)" % line)
+    if past:
+        return 1
     write(files, args.out)
-    print("gen_catalog: %s: %d files, %d bytes, the index %d" % (args.out, len(files), sum(map(len, files.values())),
-                                                              len(files["index.tsv"])))
+    print("gen_catalog: %s: %d files, %d bytes (about %d compressed), the index %d" % (
+        args.out, len(files), sum(map(len, files.values())), packed_size(files), len(files["index.tsv"])))
     return 0
 
 
