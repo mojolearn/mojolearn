@@ -577,6 +577,29 @@ class OptimizeWarning(UserWarning):
     warning of the same name)."""
 
 
+class MatrixRankWarning(UserWarning):
+    """The matrix is exactly singular, and the solution is NaN: `sparse.linalg.spsolve` (SciPy's warning of the same name, raised
+    as SciPy's own class when scipy.sparse.linalg is imported, as with the four below)."""
+
+
+class IntegrationWarning(UserWarning):
+    """An integral's error is not what was asked: `integrate.quad`, `dblquad`, `tplquad` and `nquad` (SciPy's warning of the same
+    name)."""
+
+
+class ODEintWarning(UserWarning):
+    """`integrate.odeint` stopped before the last time (SciPy's warning of the same name)."""
+
+
+class BadCoefficients(UserWarning):
+    """The leading coefficients of a filter are nearly 0, so its other forms may be meaningless: `signal` (SciPy's warning of the
+    same name)."""
+
+
+class MatWriteWarning(UserWarning):
+    """`io.savemat` left a variable out of the file (SciPy's warning of the same name)."""
+
+
 class DegenerateDataWarning(RuntimeWarning):
     """The data are degenerate and a result may not be reliable: `stats.bootstrap`'s interval that cannot be calculated, and
     the base of the two below (SciPy's warning of the same name, raised as SciPy's own class when scipy.stats is
@@ -627,6 +650,36 @@ class ArffError(OSError, ValueError):
 
 class ParseArffError(ArffError):
     """A line of an ARFF file that cannot be read: `io.arff.loadarff` (SciPy's error of the same name)."""
+
+
+class ArpackError(RuntimeError):
+    """The base of the errors of `sparse.linalg`'s eigenvalue iterations (SciPy's error of the same name; when the module that has it
+    is imported, the error raised is also an instance of SciPy's class, as with the four below)."""
+
+
+class ArpackNoConvergence(ArpackError):
+    """The iteration of `sparse.linalg.eigsh`, `eigs` or `svds` ended before the wanted pairs were found. Its `eigenvalues` and
+    `eigenvectors` are empty: the pairs are judged together, so none is known to have converged (SciPy's error of the same name)."""
+
+    def __init__(self, message, eigenvalues=(), eigenvectors=()):
+        RuntimeError.__init__(self, message)
+        self.eigenvalues, self.eigenvectors = eigenvalues, eigenvectors
+
+
+class ClusterError(RuntimeError):
+    """A cluster without an observation: `cluster.vq.kmeans2` with missing='raise' (SciPy's error of the same name)."""
+
+
+class NegativeCycleError(ValueError):
+    """A graph with a cycle of negative weight has no shortest paths: `sparse.csgraph` (SciPy's error of the same name)."""
+
+
+class NoConvergence(RuntimeError):
+    """`optimize.broyden1` and the solvers like it ended before the tolerance was reached (SciPy's error of the same name)."""
+
+
+class QhullError(RuntimeError):
+    """Points that span no hull, or an interior point that is not inside: `spatial` (SciPy's error of the same name)."""
 
 
 class MojolearnError(RuntimeError):
@@ -711,16 +764,23 @@ EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"
                      "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",),
                      "UNURANError": ("stats.sampling",), "OdrError": ("odr",),
                      "FortranFormattingError": ("io",), "MatReadError": ("io",), "MatWriteError": ("io",),
-                     "ArffError": ("io.arff",), "ParseArffError": ("io.arff",)}
+                     "ArffError": ("io.arff",), "ParseArffError": ("io.arff",),
+                     "ArpackError": ("sparse.linalg",), "ArpackNoConvergence": ("sparse.linalg",),
+                     "ClusterError": ("cluster.vq",), "NegativeCycleError": ("sparse.csgraph",),
+                     "NoConvergence": ("optimize",), "QhullError": ("spatial",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
                       "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError,
                       "UNURANError": UNURANError, "OdrError": OdrError, "FortranFormattingError": FortranFormattingError,
                       "MatReadError": MatReadError, "MatWriteError": MatWriteError, "ArffError": ArffError,
-                      "ParseArffError": ParseArffError}
+                      "ParseArffError": ParseArffError, "ArpackError": ArpackError,
+                      "ArpackNoConvergence": ArpackNoConvergence, "ClusterError": ClusterError,
+                      "NegativeCycleError": NegativeCycleError, "NoConvergence": NoConvergence, "QhullError": QhullError}
 #: the classes that SciPy has under the same name, and where: an error raised is SciPy's too once that module is imported
 _SCIPY_HOMES = {"FitError": "scipy.stats", "UNURANError": "scipy.stats.sampling", "OdrError": "scipy.odr",
                 "FortranFormattingError": "scipy.io", "MatReadError": "scipy.io.matlab", "MatWriteError": "scipy.io.matlab",
-                "ParseArffError": "scipy.io.arff"}
+                "ParseArffError": "scipy.io.arff", "ArpackNoConvergence": "scipy.sparse.linalg",
+                "ClusterError": "scipy.cluster.vq", "NegativeCycleError": "scipy.sparse.csgraph",
+                "NoConvergence": "scipy.optimize", "QhullError": "scipy.spatial"}
 
 
 class _CoreKeyError(KeyError):
@@ -9265,7 +9325,8 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
 #: is not imported). A host-language lookup, once per warning raised; no table of the core's classes here. Audit
 #: w656a: scipy.stats too (ConstantInputWarning, pearsonr's), so a filter on SciPy's class catches ours; only a module
 #: already imported is read (sys.modules), never imported here.
-_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy", "scipy.stats")
+_WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy", "scipy.stats", "scipy.optimize", "scipy.sparse.linalg",
+                    "scipy.integrate", "scipy.signal", "scipy.io.matlab")
 
 
 def _warning_class(category):

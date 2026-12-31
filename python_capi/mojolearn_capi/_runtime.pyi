@@ -77,6 +77,54 @@ class OdrError(Exception):
     """`odr.ODR.restart` was called before `run`."""
 
 
+class FortranFormattingError(TypeError, OSError, ValueError):
+    """The file ends inside a record: `io.FortranFile`."""
+
+
+class MatReadError(ValueError):
+    """A file that cannot be read as a MATLAB file."""
+
+
+class MatWriteError(ValueError):
+    """An array that a MATLAB file cannot hold."""
+
+
+class ArffError(OSError, ValueError):
+    """The base of the errors of `io.arff`."""
+
+
+class ParseArffError(ArffError):
+    """A line of an ARFF file that cannot be read."""
+
+
+class ArpackError(RuntimeError):
+    """The base of the errors of `sparse.linalg`'s eigenvalue iterations."""
+
+
+class ArpackNoConvergence(ArpackError):
+    """The iteration of `sparse.linalg.eigsh`, `eigs` or `svds` ended before the wanted pairs were found."""
+
+    eigenvalues: Any
+    eigenvectors: Any
+    def __init__(self, message: str, eigenvalues: Any = ..., eigenvectors: Any = ...) -> None: ...
+
+
+class ClusterError(RuntimeError):
+    """A cluster without an observation: `cluster.vq.kmeans2` with missing='raise'."""
+
+
+class NegativeCycleError(ValueError):
+    """A graph with a cycle of negative weight has no shortest paths."""
+
+
+class NoConvergence(RuntimeError):
+    """`optimize.broyden1` and the solvers like it ended before the tolerance was reached."""
+
+
+class QhullError(RuntimeError):
+    """Points that span no hull, or an interior point that is not inside."""
+
+
 class UndefinedMetricWarning(UserWarning):
     """A metric is ill-defined for the given data."""
 
@@ -107,6 +155,26 @@ class NumericProfileSpeedWarning(UserWarning):
 
 class OptimizeWarning(UserWarning):
     """A notice of `optimize.minimize`."""
+
+
+class MatrixRankWarning(UserWarning):
+    """The matrix is exactly singular, and the solution is NaN: `sparse.linalg.spsolve`."""
+
+
+class IntegrationWarning(UserWarning):
+    """An integral's error is not what was asked."""
+
+
+class ODEintWarning(UserWarning):
+    """`integrate.odeint` stopped before the last time."""
+
+
+class BadCoefficients(UserWarning):
+    """The leading coefficients of a filter are nearly 0."""
+
+
+class MatWriteWarning(UserWarning):
+    """`io.savemat` left a variable out of the file."""
 
 
 class DegenerateDataWarning(RuntimeWarning):

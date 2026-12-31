@@ -189,9 +189,18 @@ exceptions.__all__ += ["DegenerateDataWarning", "NearConstantInputWarning"]
 # notice category 13, scikit-learn's EfficiencyWarning (sort_graph_by_row_values of an unsorted graph)
 exceptions.EfficiencyWarning = _runtime.EfficiencyWarning
 exceptions.__all__ += ["EfficiencyWarning"]
-for _name in ("DegenerateDataWarning", "ConstantInputWarning", "NearConstantInputWarning"):
-    setattr(_modules["stats"], _name, getattr(_runtime, _name))
-    _modules["stats"].__all__.append(_name)
+# notice categories 15 to 19, SciPy's own, and each where SciPy has it
+exceptions.MatrixRankWarning = _runtime.MatrixRankWarning
+exceptions.IntegrationWarning = _runtime.IntegrationWarning
+exceptions.ODEintWarning = _runtime.ODEintWarning
+exceptions.BadCoefficients = _runtime.BadCoefficients
+exceptions.MatWriteWarning = _runtime.MatWriteWarning
+exceptions.__all__ += ["MatrixRankWarning", "IntegrationWarning", "ODEintWarning", "BadCoefficients", "MatWriteWarning"]
+for _module, _name in (("stats", "DegenerateDataWarning"), ("stats", "ConstantInputWarning"), ("stats", "NearConstantInputWarning"),
+                       ("optimize", "OptimizeWarning"), ("sparse.linalg", "MatrixRankWarning"), ("integrate", "IntegrationWarning"),
+                       ("integrate", "ODEintWarning"), ("signal", "BadCoefficients"), ("io", "MatWriteWarning")):
+    setattr(_modules[_module], _name, getattr(_runtime, _name))
+    _modules[_module].__all__.append(_name)
 # lane parity: the core's own refusal classes (UnsupportedModel, GradcheckError), top-level, in `exceptions` and in
 # the public modules the old package held them in (models / importers.UnsupportedModel, ops.GradcheckError)
 for _name, _where in _runtime.EXCEPTION_MODULES.items():

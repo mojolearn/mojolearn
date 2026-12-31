@@ -24,6 +24,7 @@ from core.fn_entry_kit import (
     FN_C128, FN_F64, FN_I64, FnArray, FnIntPtr, FnResult, fn_array, fn_numbers, fn_shape_text, fn_text,
 )
 from core.fn_words import fn_word_int
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -200,7 +201,7 @@ def _zpk_result(d: Zpk) raises -> FnResult:
 
 def _bad(mut r: FnResult, bad: Bool):
     if bad:
-        r.notice(1, String(BAD_COEFFICIENTS))
+        r.notice(MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS, String(BAD_COEFFICIENTS))
 
 
 def _put_either(mut r: FnResult, which: Int, values: List[C64], paired: Bool, shape: List[Int]) raises:

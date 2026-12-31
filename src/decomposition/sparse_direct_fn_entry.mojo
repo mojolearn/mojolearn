@@ -63,7 +63,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_dtypes import MEMBER_I8, MEMBER_U32
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_MATRIX_RANK, MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
@@ -297,8 +297,8 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     _served[DEVICE](lu.ran)
     _ordered_here(fields, who)
     if lu.singular:
-        # SciPy: MatrixRankWarning, a UserWarning, and NaN
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, String("Matrix is exactly singular"))
+        # SciPy: MatrixRankWarning, and NaN
+        fields.notice(MEMBER_NOTICE_CATEGORY_MATRIX_RANK, String("Matrix is exactly singular"))
         comptime if DEVICE:
             if there:
                 sides_nan(dst, single, n * k)

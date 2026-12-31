@@ -40,7 +40,7 @@ from core.fn_f5_shared import (
 )
 from core.host_parallel import host_parallelize
 from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_ODEINT, MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
@@ -608,5 +608,5 @@ def odeint_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescriptorC
     if own.notes:
         _information(notes, row, times[0], along, message, fields)
     if len(notices) > 0:
-        result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_USER))
+        result_notices_append(fields, notices, List[Int](length=len(notices), fill=MEMBER_NOTICE_CATEGORY_ODEINT))
     f5_mint(fields^, result)
