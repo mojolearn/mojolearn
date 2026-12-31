@@ -17,6 +17,7 @@ from core.tails_d64 import (
     D_TAIL_GREATER, D_TAIL_LESS, d_gammainccinv, d_gammaincinv, d_log_gamma_ratio, d_normal_p, d_stdtrit, d_student_p,
 )
 from x_prep.common import FP, IP, canonical_nan, is_nan, ldi, p, raw, st, sti
+from x_prep.stats_kde import kd_bandwidth
 from x_prep.stats_measures import _get_d, _put_d, _two_word, st_put64
 
 comptime FI_RANK = 0
@@ -39,7 +40,8 @@ comptime FI_ODDS_GOAL = 16
 comptime FI_ODDS = 17
 comptime FI_ELSE = 18
 comptime FI_WITHIN = 19
-comptime FI_N = 20
+comptime FI_BANDWIDTH = 20
+comptime FI_N = 21
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -408,6 +410,14 @@ def fi_within_unit(t: Int, f: FP, q: IP):
     st(f, p(q, 3) + t, Float32(0) if inside else Float32(1))
 
 
+def fi_bandwidth_unit(t: Int, f: FP, q: IP):
+    """q = [NEFF, d, METHOD, DST, FLAG]; t = 0. gaussian_kde's bandwidth factor by its rule (x_prep/stats_kde.mojo `kd_bandwidth`) for the
+    binary64 number of points at NEFF; the float word FLAG is 1 where that is not above 0."""
+    var neff = _get_d(f, p(q, 0))
+    _put_d(f, p(q, 3), kd_bandwidth(neff, p(q, 1), p(q, 2)))
+    st(f, p(q, 4), Float32(0) if dgt(neff, D64_ZERO) else Float32(1))
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -452,3 +462,5 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_else_unit(t, f, q)
     elif OP == FI_WITHIN:
         fi_within_unit(t, f, q)
+    elif OP == FI_BANDWIDTH:
+        fi_bandwidth_unit(t, f, q)
