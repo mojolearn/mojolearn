@@ -330,7 +330,7 @@ def test_positions_outputs_expected_with_the_index_base():
     assert plan.expected_values([0, 2, 5], "members", marks["f"], 1) == [1, 3, 6]
     assert plan.expected_values([0, 2], "other", marks["f"], 1) == [0, 2]
     assert plan.expected_values([0, 2], "members", marks["f"], 0) == [0, 2]
-    # (thin-g2: the cases come from the one shared case file now, src/capi/tests/conformance.cases, with the core's
+    # (thin-g2: the cases come from the one shared case file now, src/capi/tests/conformance.d, with the core's
     # 0-based values; Julia's runner adds the base to an output its function slot marks positions. The slot carries
     # the marks the plan gives, and the runner reads them from the slot and adds 1 to those outputs only.)
     f = {"path": "f", "structured_params": [], "list_arrays": [], "named_list_arrays": [],

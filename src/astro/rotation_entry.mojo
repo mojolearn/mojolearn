@@ -10,12 +10,14 @@ THE REQUEST (descriptor; every word borrowed for the call):
   ints (ROTATION_FN_INTS): 9 k .. 9 k + 8 array k's rank and extents; 36, 37 the texts' bytes; 38 the function's first flag
     (normalize, assume_valid, degrees, canonical, inverse, return_indices, return_sensitivity), 39 its second (scalar_first,
     degrees, suppress_warnings); 40 num, 41 given; 42 the seed, 43 given; 44 the order; 45 .. 53 the shape's or axes' rank
-    and extents; 54 copy, which either value meets: an answer's numbers are always its own
+    and extents; 54 copy, which either value meets: an answer's numbers are always its own; 55 .. 58 the dtypes of arrays
+    0 .. 3 (a list's items have theirs in its table), float64, or with the device bit float32 or float64 where the array lies on
+    the device: the call then answers there (astro/rotation_run.mojo)
   floats: 0 the exponent, or the tolerance
 THE RESULT: the schema's fields.
 
-A concatenation moves the caller's words into the answer and computes nothing, so it runs no step. Everything else runs on
-the column (astro/rotation_run.mojo). Once per call; no state."""
+A concatenation moves the caller's words into the answer and computes nothing, so it runs no step (on the device where an item
+lies there). Everything else runs on the column (astro/rotation_run.mojo). Once per call; no state."""
 from astro.rotation_body import (
     RT_APPLY, RT_APPROX, RT_AS_DAVENPORT, RT_AS_EULER, RT_AS_MATRIX, RT_AS_MRP, RT_AS_QUAT, RT_AS_ROTVEC, RT_FROM_DAVENPORT,
     RT_FROM_EULER, RT_FROM_MATRIX, RT_FROM_MRP, RT_FROM_QUAT, RT_FROM_ROTVEC, RT_GROUP, RT_IDENTITY, RT_INVERSE, RT_LOCKED,
@@ -25,15 +27,15 @@ from astro.rotation_body import (
 )
 from astro.rotation_math import D64_DEG
 from astro.rotation_run import RotationCall, align_of, lead_of, mean_of, product_of, spline_of, with_tail, words_field
-from core.d64_words import D64_ONE, D64_ZERO, dmul, dw
+from core.d64_words import D64_ONE, D64_ZERO, dmul, dv, dw
+from core.device_write import on_device
 from core.fn_array_list import fn_array_list
 from core.fn_entry_kit import FN_F64, FnArray, FnIntPtr, fields_mint, fn_array, fn_floats, fn_ints, fn_lent, fn_shape_text, fn_text
 from core.fn_words import fn_given
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.member_dtypes import MEMBER_U8
-from core.result_array import ResultArray, result_notices_append, result_shaped
+from core.result_array import ResultArray, result_notices_append
 from core.result_words import result_words
 from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
 from core.step_run import StepInts
@@ -87,17 +89,18 @@ comptime ROTATION_FN_OPERATION_COUNT = 44
 #: (the operations as text: the generator's entry check and tools/ops/check_hand_numbers.py)
 comptime ROTATION_FN_OPERATIONS = "0 rotation_from_quat -;1 rotation_from_matrix -;2 rotation_from_rotvec -;3 rotation_from_mrp -;4 rotation_from_euler -;5 rotation_from_davenport -;6 rotation_as_quat -;7 rotation_as_matrix -;8 rotation_as_rotvec -;9 rotation_as_mrp -;10 rotation_as_euler -;11 rotation_as_davenport -;12 rotation_multiply -;13 rotation_inv -;14 rotation_power n;15 rotation_magnitude -;16 rotation_approx_equal atol;17 rotation_apply -;18 rotation_mean -;19 rotation_reduce -;20 rotation_concatenate -;21 rotation_identity -;22 rotation_random -;23 rotation_create_group -;24 rotation_align_vectors -;25 slerp -;26 rotation_spline -;27 rotation_spline_evaluate -;28 rigid_transform_from_matrix -;29 rigid_transform_from_rotation -;30 rigid_transform_from_translation -;31 rigid_transform_from_components -;32 rigid_transform_from_exp_coords -;33 rigid_transform_from_dual_quat -;34 rigid_transform_as_exp_coords -;35 rigid_transform_as_dual_quat -;36 rigid_transform_as_components -;37 rigid_transform_multiply -;38 rigid_transform_inv -;39 rigid_transform_power n;40 rigid_transform_apply -;41 rigid_transform_mean -;42 rigid_transform_concatenate -;43 rigid_transform_identity -"
 comptime ROTATION_FN_ADDRESSES = 8
-comptime ROTATION_FN_INTS = 55
+comptime ROTATION_FN_INTS = 59
 comptime ROTATION_FN_FLOATS = 1
 
 comptime _FLAG = 38
 comptime _FLAG2 = 39
 comptime _ORDER = 44
 comptime _SHAPE = 45
+comptime _DTYPES = 55
 
 
 def _array(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
-    return fn_array(a, q, k, 9 * k, -1)
+    return fn_array(a, q, k, 9 * k, _DTYPES + k)
 
 
 def _wanted(x: FnArray, name: String, tail: List[Int]) raises:
@@ -405,6 +408,7 @@ def _concatenated(a: FnIntPtr, tail: List[Int], var name: String) raises -> Int:
     var words = List[UInt64]()
     var lead = List[Int]()
     var total = 0
+    var there = False
     for k in range(len(items)):  # driver-loop: over the arrays given
         _wanted(items[k], name, tail)
         var here = lead_of(items[k], len(tail))
@@ -416,10 +420,18 @@ def _concatenated(a: FnIntPtr, tail: List[Int], var name: String) raises -> Int:
             if len(here) != len(lead) or here[j] != lead[j]:
                 raise Error("ValueError: mojolearn.spatial.transform: the shapes to concatenate differ after their first axis")
         total += here[0]
-        words.extend(fn_lent[DType.uint64](items[k].address, items[k].count()))
+        there = there or on_device(items[k].dtype)
     if len(items) == 0:
         raise Error("ValueError: need at least one array to concatenate")
     lead[0] = total
+    if there:  # (the items one behind another in the call's arena on the device are the answer)
+        var c = RotationCall()
+        for k in range(len(items)):  # driver-loop: over the arrays given
+            _ = c.operand(items[k])
+        c.send()
+        return _done(c.answer(name^, 0, with_tail(lead, tail)))
+    for k in range(len(items)):  # driver-loop: over the arrays given
+        words.extend(fn_lent[DType.uint64](items[k].address, items[k].count()))
     return _done(words_field(name^, with_tail(lead, tail), words))
 
 
@@ -475,7 +487,11 @@ def _reduce(a: FnIntPtr, q: FnIntPtr) raises -> Int:
                       StepInts(at, places[0], places[1], into, counts[0], counts[1], RT_OWN + 1))
     var fields = List[ResultArray]()
     fields.append(c.answer("quat", into, with_tail(lead, [4])))
-    if q[unsafe_offset=_FLAG] != 0:
+    if q[unsafe_offset=_FLAG] != 0 and c.there() and count > 0:
+        for k in range(2):  # small-loop(the left and the right choices)
+            if given[k]:
+                fields.append(c.choices_kept("left_best" if k == 0 else "right_best", RT_OWN + 1 + k, count))
+    elif q[unsafe_offset=_FLAG] != 0:
         var both = c.held[0].ints(RT_OWN + 1, 2 * count)
         for k in range(2):  # small-loop(the left and the right choices)
             if given[k]:
@@ -527,8 +543,8 @@ def _slerp(a: FnIntPtr, q: FnIntPtr) raises -> Int:
         raise Error("ValueError: Times must be in strictly increasing order.")
     c.step[RT_SLERP](count, 1000, StepInts(t_at, q_at, x_at, into, n))
     if c.refused() >= 0:
-        var held = fn_lent[DType.float64](times.address, n)
-        raise Error("ValueError: Interpolation times must be within the range [" + String(held[0]) + ", " + String(held[n - 1])
+        var held = c.held[0].words(t_at, n)  # (for the refusal's words alone)
+        raise Error("ValueError: Interpolation times must be within the range [" + String(dv(held[0])) + ", " + String(dv(held[n - 1]))
                     + "], both inclusive.")
     return _done(c.answer("quat", into, with_tail(lead, [4])))
 
@@ -583,12 +599,8 @@ def _approx(a: FnIntPtr, q: FnIntPtr, given: Float64) raises -> Int:
     var into = c.more(count)
     c.send()
     c.step[RT_APPROX](count, 400, StepInts(first, second, limit, into))
-    var words = c.held[0].words(into, count)
-    var flags = List[UInt8](length=max(count, 1), fill=UInt8(0))
-    for k in range(count):  # native data loop (the answer's flags)
-        flags[k] = UInt8(1) if words[k] != 0 else UInt8(0)
     var fields = List[ResultArray]()
-    fields.append(result_shaped("equal", MEMBER_U8, lead, flags^))
+    fields.append(c.flags("equal", into, lead))
     if degrees and not own:
         var text = String("atol must be set to use the degrees flag, defaulting to 1e-8 radians.")
         result_notices_append(fields, [text], [MEMBER_NOTICE_CATEGORY_USER])

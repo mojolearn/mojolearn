@@ -862,7 +862,7 @@ def test_r_formals():
 
 
 # (Deleted, lane adapters-thin Layer 3: test_r_construct_values and test_r_conformance_no_refusal_and_skip_kinds: the R
-# template's case emitters are gone; R's runner reads capi/tests/conformance.cases)
+# template's case emitters are gone; R's runner reads capi/tests/conformance.d)
 
 
 def test_stated_value_reads_each_kind():
@@ -881,7 +881,7 @@ def test_stated_value_reads_each_kind():
     assert offer.stated_case_value("name", "int", "3") == ({"key": "name", "kind": "int", "integer": 3}, None)
     assert offer.stated_case_value("D", "None", "") == ({"key": "D", "kind": "None"}, None)
     # (lane adapters-thin, Layer 3: mojo_template's case emitters, `mojo_value` among them, are deleted: the Mojo runner
-    # reads capi/tests/conformance.cases)
+    # reads capi/tests/conformance.d)
 
 
 def test_mojo_construct_left():
@@ -2449,7 +2449,7 @@ def test_text_pool_gives_the_committed_old_tables():
     # then runs this before committing the regenerated tables); every text a user can see, every other table line,
     # equal to the committed old table's, read from the committed FILE, not recomputed by the generator. Once the
     # pool form is committed there is no old file to read: the durable checks are the expansion check above and the
-    # conformance cases (capi/tests/conformance.cases pin refusal texts byte for byte on the C smoke).
+    # conformance cases (capi/tests/conformance.d pin refusal texts byte for byte on the C smoke).
     old_member = _committed("src/core/member_schema_table.mojo")
     old_function = _committed("src/core/function_schema_table.mojo")
     if "\ncomptime SCHEMA_TEXT_" not in old_member and "\ncomptime SCHEMA_TEXT_" not in old_function:

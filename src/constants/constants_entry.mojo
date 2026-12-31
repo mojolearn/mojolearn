@@ -19,6 +19,7 @@ from core.device_lent import LentAnswers, on_device_array
 from core.fn_entry_kit import FN_F64, FnIntPtr, FnResult, field_f64, field_text, fields_mint, fn_array, fn_text
 from core.fn_f5_shared import f5_text_field
 from core.host_ran import HOST_RAN_REPORTS
+from core.lent_wide import LentWide
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_array import ResultArray, result_ran_on_cpu
@@ -95,7 +96,10 @@ def constants_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
         if operation < CF_TEMPERATURE:
             made = _of_table(operation, fn_text(a[unsafe_offset=0], q[unsafe_offset=0]))
         else:
-            made = _converted[DEVICE](operation, a, q)
+            var wide = LentWide(aa, na, pp, np)  # (float32 or int32 values on the device widened there)
+            wide.ranked(1, 10, 1)
+            made = _converted[DEVICE](operation, FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp))
+            wide.keep()
         FnIntPtr(unsafe_from_address=result)[] = made
         return 0
     except error:

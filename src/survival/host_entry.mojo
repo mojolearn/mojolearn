@@ -73,6 +73,7 @@ door did not copy. State: none (no slot, no global): a CPU and a GPU library may
 """
 from std.memory import bitcast, unsafe_memcpy
 from core.device_write import on_device
+from core.lent_wide import LentWide
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_words, native_descriptor_report
 from core.host_finite_scan import host_all_finite_f64
@@ -678,6 +679,39 @@ def _logrank(a: _IP, q: _IP, f: _FP, run: NativeDescriptorCall) raises -> Int:
 # ---- THE ENTRY
 
 
+def _widened(mut wide: LentWide, operation: Int, q: _IP) raises:
+    """The arrays of the call that were lent on the device as float32 or int32, widened there (core/lent_wide.mojo): the count
+    of each from the ints that hold its shape (the schema's "dims"). A call lent nothing pays the test of six words."""
+    var any = 0
+    for k in range(6):  # small-loop(the request's arrays)
+        any |= q[unsafe_offset=_DTYPE + k]
+    if not on_device(any):
+        return
+    var rows: List[Int]  # by address: the int of its rows and, after them, of its second extent (a vector reads 1)
+    var cols: List[Int]
+    if operation == SURV_FN_LOGRANK_TWO:
+        rows = [0, 1, 0, 1, 0, 1]
+        cols = [11, 12, 13, 14, 15, 16]
+    elif operation == SURV_FN_LOGRANK:
+        rows = [0, -1, 0, 0]
+        cols = [11, -1, 13, 14]
+    elif operation == SURV_FN_CONCORDANCE:
+        rows = [0, 1, 0]
+        cols = [11, 12, 13]
+    elif operation == SURV_FN_CONCORDANCE_CENSORED:
+        rows = [2, 0, 1]
+        cols = [11, 12, 13]
+    elif operation == SURV_FN_CONCORDANCE_IPCW:
+        rows = [2, 3, 4]
+        cols = [0, 1, 13]
+    else:
+        rows = [2, 3, 4]
+        cols = [0, 1, 5]
+    for k in range(len(rows)):  # small-loop(the operation's arrays)
+        if rows[k] >= 0:
+            wide.array(k, _DTYPE + k, q[unsafe_offset=rows[k]] * q[unsafe_offset=cols[k]])
+
+
 def survival_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                          result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The survival functions (module note); answers 0 in the result word."""
@@ -687,8 +721,10 @@ def survival_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             raise Error("RuntimeError: survival function entry: the request layout differs")
         if operation < 0 or operation >= SURV_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown survival function " + String(operation))
-        var a = _IP(unsafe_from_address=aa)
-        var q = _IP(unsafe_from_address=pp)
+        var wide = LentWide(aa, na, pp, np)
+        _widened(wide, operation, _IP(unsafe_from_address=pp))
+        var a = _IP(unsafe_from_address=wide.aa)
+        var q = _IP(unsafe_from_address=wide.pp)
         var f = _FP(unsafe_from_address=ff)
         if a[unsafe_offset=SURV_FN_RUN_SLOT] == 0:
             raise Error("RuntimeError: survival function entry: no RUN entry in slot " + String(SURV_FN_RUN_SLOT))
@@ -706,6 +742,7 @@ def survival_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             _dynamic_auc(a, q, f, run)
         else:
             _brier(operation == SURV_FN_INTEGRATED_BRIER, a, q, run)
+        wide.keep()  # its words are read by the runs above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = minted
         return 0
     except problem:

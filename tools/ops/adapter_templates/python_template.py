@@ -5,7 +5,7 @@ THE Python adapter over the C library (the package users install: `pip install m
 the way the R, Julia, Rust, Go and C++ adapters are. Its source tree is python_capi/mojolearn_capi, installed under the
 import name `mojolearn` (python_capi/pyproject.toml package-dir; tools/ops/capi_wheel.py), so every text this writes
 for users names `mojolearn` (lane old-python-release, 2026-12-08). Writes, from
-capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases:
+capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.d:
 
     python_capi/mojolearn_capi/_generated_constants.py   the manifest's ABI words and schema hash (the runtime reads
                                                          them), __version__, the public constants by module
@@ -19,7 +19,7 @@ capi/mojolearn_api.json and the member and function conformance of capi/tests/co
                                                          at import)
     python_capi/mojolearn_capi/**/*.pyi                  one type stub per public module (python_stubs.py)
 (thin-core audit: python_capi/tests/conformance_generated.py is gone; python_capi/tests/test_conformance.py reads the
-shared src/capi/tests/conformance.cases.)
+shared src/capi/tests/conformance.d.)
 
 The runtime is hand-written and generic: python_capi/mojolearn_capi/_runtime.py (ctypes: library loading, values,
 arrays, errors, lifetime). Nothing here knows a default by hand, a check or a storage place: every default is the
@@ -5063,7 +5063,7 @@ def cross_language_py(plans):
 
 def render(manifest, conformance, function_conformance=None):
     """The six files (thin-core audit: no generated conformance case file; the tests read the shared
-    src/capi/tests/conformance.cases), the type stubs of the public modules (python_stubs.py, from the three modules'
+    src/capi/tests/conformance.d), the type stubs of the public modules (python_stubs.py, from the three modules'
     text as rendered here), and the cross-language test's runner. The manifest is read once
     (plan.build_plans); everything below renders plans."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)

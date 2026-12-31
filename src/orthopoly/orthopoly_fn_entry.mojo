@@ -36,6 +36,7 @@ nothing."""
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, ddiv, dexp, dfrom_int, dlog, dmul, dv, dw
 from core.device_lent import LentAnswers, on_device_array
+from core.lent_wide import LentWide
 from core.fn_entry_kit import (
     FN_C128, FN_F64, FN_I64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_numbers, fn_shape_text,
 )
@@ -1016,8 +1017,13 @@ def orthopoly_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np:
             raise Error("RuntimeError: mojolearn.special polynomial entry: the request layout differs")
         if operation < 0 or operation >= OF_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.special polynomial entry: unknown operation " + String(operation))
-        var fields = _answered[DEVICE](operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
+        var wide = LentWide(aa, na, pp, np)  # (float32 or int32 numbers on the device widened there)
+        wide.ranked(0, 9, 0)
+        wide.ranked(1, 19, 10)
+        wide.ranked(3, 39, 30)
+        var fields = _answered[DEVICE](operation, FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp),
                                        FnF64Ptr(unsafe_from_address=ff))
+        wide.keep()
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except error:

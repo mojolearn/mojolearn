@@ -12,4 +12,4 @@ diff --git a/x_cluster/lent_slots.mojo b/x_cluster/lent_slots.mojo
 +    return Int32(max(v, Int64(low)))  # SABOTAGE w932-ordering-minus-one-taken (lane w932, 2026-12-26)
 
 
- def index_kernel(src: _I64K, dst: _I32K, bad: _I32K, low: Int32, count: Int32):
+ def index_kernel[S: DType](src: MutPointer[Scalar[S], MutAnyOrigin], dst: _I32K, bad: _I32K, low: Int32, count: Int32):

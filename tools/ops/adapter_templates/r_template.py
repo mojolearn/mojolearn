@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE R TEMPLATE (tools/ops/gen_adapters.py --lang r; lane ADAPTER-GEN).
 
-Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/conformance.cases:
+Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/conformance.d:
 
     r/mojolearn/R/estimators_generated.R             one constructor per estimator (the Python signature's names,
                                                      order and defaults), the data the runtime reads
@@ -3017,7 +3017,7 @@ def cross_language_r(plans):
 
 
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): conformance.cases' X records, handed over by gen_adapters.py to the plan
+    # `function_conformance` (lane P3-W1B): conformance.d' X records, handed over by gen_adapters.py to the plan
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     # the manifest is read once (plan.build_plans); everything below renders plans
     plans = plan.build_plans(manifest, conformance, function_conformance)

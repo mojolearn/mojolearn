@@ -51,10 +51,10 @@ estimator_rc=0
 if [ -n "${CAPI_SMOKE_VERIFY_EACH:-}" ]; then
     keep="$keep CAPI_SMOKE_VERIFY_EACH=$CAPI_SMOKE_VERIFY_EACH"
 fi
-# lane thin2-core: both programs READ the one case file at startup (capi/tests/conformance.cases, found from the
-# repository root, this script's working directory; the generated conformance.h / function_conformance.h are gone).
-# MOJOLEARN_CASES in the caller's environment names another copy (the sabotage copy: one expected text altered must
-# fail the run) and is passed in.
+# lane thin2-core: both programs READ the one set of cases at startup (capi/tests/conformance.d: its index, then its
+# parts; found from the repository root, this script's working directory; the generated conformance.h /
+# function_conformance.h are gone). MOJOLEARN_CASES in the caller's environment names another index with its parts beside
+# it, or one whole file (the sabotage copy: one expected text altered must fail the run), and is passed in.
 if [ -n "${MOJOLEARN_CASES:-}" ]; then
     keep="$keep MOJOLEARN_CASES=$MOJOLEARN_CASES"
 fi

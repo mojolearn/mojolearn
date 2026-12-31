@@ -1315,7 +1315,8 @@ count. "The library's public functions" means the C functions the library export
   local jobs beside the release's Apple record; on 2026-12-05 the test suite on every core ran while lanes ran
   the merge checks and generators their briefs allowed. Both times the window server hung and the machine went
   down with every session.
-- **How many lanes at once (Andrew, 2026-12-30).** At most TEN Opus lanes, "judicious about it": a lane is started only
+- **How many lanes at once (Andrew, 2026-12-30; 2026-01-01: "use more lanes as warranted").** Opus lanes as the work warrants, past ten where each lane owns its own
+  directory and files, "judicious about it": a lane is started only
   when its files are its own (no other running lane writes them) and the orchestrator can read its report and merge
   it without a queue forming; at most TWO Fable lanes (Andrew, 2026-12-31: "use up to 2 fable subagents at a time.
   but use judicioulously only for complicated things"), for work that is very difficult, performance-critical or needs

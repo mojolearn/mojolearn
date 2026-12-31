@@ -24,7 +24,7 @@ compile time), so the GPU path is GPU only. No estimator is made.
                      form (0 None, 1 a list, 2 one), 3 its count, 4 height's form, 5 Z's columns, 6 height's count;
                      floats 0 height's one value, 1 n_clusters'. Field cutree (int64, n x cuts)
   every op           ints 8 + k the dtype word of address k: with core/device_write.mojo's device bit the array is checked
-                     and read where it lies on the device, and the call's array answers stay there (lane w913b). A
+                     and read where it lies on the device (a float32 Z or R widened there), and the call's array answers stay there (lane w913b). A
                      correlation is a host number. cut_tree has no such word: the order in which it applies the merges is
                      a walk from the root, one merge after another, over Z's words on the host
   result             the RESULT handle this entry mints (core/result_store.mojo `result_mint`; "entry_result")
@@ -54,7 +54,7 @@ from hierarchy.linkage_fn import (
     linkage_run, linkage_admit, fcluster_run, cophenet_run, leaves_list_run, inconsistent_run, GivenTree,
     condensed_count, ObservedDistances, optimal_turned, optimal_turns, merge_ranks, cut_tree_run, _narrow,
 )
-from hierarchy.row_steps import GivenNumbers, lent_turned
+from hierarchy.row_steps import given_numbers, lent_turned
 
 comptime HIERARCHY_FN_ABI = "mojolearn.hierarchy.functions.v1"
 comptime HIERARCHY_FN_LINKAGE = 0
@@ -88,7 +88,7 @@ def _optimal_leaf_ordering[O: ClusterOps](
 ) raises:
     """Operation 5: a copy of Z, the children of some merges exchanged."""
     var z_there = _there(a, q, 0)
-    var given = GivenNumbers(a[unsafe_offset=0], z_there)
+    var given = given_numbers(ops, a[unsafe_offset=0], q[unsafe_offset=_DTYPES], 4 * m)
     var tree = GivenTree(given, m)
     var n = m + 1
     var condensed = q[unsafe_offset=3] == 1
@@ -207,14 +207,15 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
     if operation == HIERARCHY_FN_CUT_TREE:
         _cut_tree(ops, a, q, f, m, fields)
         return
-    var tree = GivenTree(GivenNumbers(a[unsafe_offset=0], _there(a, q, 0)), m)
+    var tree = GivenTree(given_numbers(ops, a[unsafe_offset=0], q[unsafe_offset=_DTYPES], 4 * m), m)
     var n = m + 1
     var answers = ClusterAnswers(_there(a, q, 0) or _there(a, q, 1) or _there(a, q, 2) or _there(a, q, 3))
     if operation == HIERARCHY_FN_FCLUSTER:
         if a[unsafe_offset=1] != 0 and q[unsafe_offset=6] != 4:
             raise Error("ValueError: Inconsistency matrix 'R' must have 4 columns.")
         var monocrit = GivenWords(a[unsafe_offset=2], m if a[unsafe_offset=2] != 0 else 0, _there(a, q, 2))
-        var labels = fcluster_run(ops, tree, f[unsafe_offset=0], q[unsafe_offset=3], q[unsafe_offset=2], GivenNumbers(a[unsafe_offset=1], _there(a, q, 1)), monocrit)
+        var r = given_numbers(ops, a[unsafe_offset=1], q[unsafe_offset=_DTYPES + 1], 4 * m)
+        var labels = fcluster_run(ops, tree, f[unsafe_offset=0], q[unsafe_offset=3], q[unsafe_offset=2], r, monocrit)
         answers.ints(ops, String("T"), labels, n, fields)
     elif operation == HIERARCHY_FN_COPHENET:
         var has_y = a[unsafe_offset=3] != 0
