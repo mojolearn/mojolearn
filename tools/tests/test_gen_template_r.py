@@ -387,6 +387,23 @@ def test_generic_meeting_a_constructor_takes_method():
     assert "UseMethod(\"vendor_used\")" not in text
 
 
+def test_a_layer_declaration_is_defined_under_the_name_it_exports():
+    """A layer's class carries the Sequential method it declares (the manifest's "declares"): its constructor is nn_linear
+    (nn_lazy_linear for the Lazy class), which NAMESPACE exports and the man page documents, and the plain name stays the
+    method's generic, renamed or not (base R has a `tanh`, so that generic is tanh_model)."""
+    layers = [estimator(name="Linear", declares="linear"), estimator(name="LazyLinear", declares="linear"),
+              estimator(name="Tanh", declares="tanh")]
+    seq = estimator(name="Seq", methods=[fit(), method("linear"), method("tanh")])
+    files = render(manifest(layers + [seq]))
+    text, exported = files["r/mojolearn/R/estimators_generated.R"], files["r/mojolearn/NAMESPACE"]
+    defined = re.findall(r"^([A-Za-z.][\w.]*) <- function\(", text, re.M)
+    for name in ("nn_linear", "nn_lazy_linear", "nn_tanh"):
+        assert defined.count(name) == 1 and "export(%s)\n" % name in exported
+        assert "r/mojolearn/man/%s.Rd" % name in files
+    assert defined.count("linear") == 1 and 'linear <- function(.model, ...) UseMethod("linear")' in text
+    assert len(defined) == len(set(defined))
+
+
 def test_identifiers_pass_the_name_check():
     """identifiers() of a manifest of reserved and odd names passes check_adapter_names; a bare reserved generic,
     a back-quoted definition and two cores of one name fail it."""
