@@ -31,17 +31,23 @@ beside each rule below). The rule a node took is the report's (`VmapResult.rule`
   RULE_C  a call of a public function whose schema row declares "elementwise" (the stamp OPN_ELEMENTWISE,
           autograd/program_calls.mojo): the recorded node. Behind GRAPH_FUNCTION_POINTS, the same word and the same
           premise as the solvers' replay over many points (that file's note: the rows' declarations are not run yet).
-  RULE_D  a call of a function whose row declares "batched" (FUNCTION_BATCHED below): its array arguments may carry
-          leading unit axes, and unit b of every answer is its answer on unit b. The recorded node, its unmapped
-          tensors repeated to the units.
-  RULE_E  every other REPEATABLE operation (a tensor operation that declares OPD_REPEATABLE and writes no operand; a
-          call whose function's row declares "repeatable", `_unit_stamp`): the node is written once A UNIT, on that
+  RULE_D  a call of a function whose row declares "batched" (FUNCTION_BATCHED below), where the call has the form the
+          function's body of many problems takes (`_batched_call`: the mapped tensors are arrays that may carry the
+          problems' axis, and every answer the program reads carries it): THE RECORDED NODE, ONCE FOR ALL UNITS. A
+          mapped integrate.solve_ivp (y0 mapped, t_eval given), optimize.minimize and optimize.root (x0 mapped) are one
+          call each: the family's own launch across the problems, a device thread or a host task a problem.
+  RULE_E  every other operation whose units do not depend on each other (a tensor operation that declares
+          OPD_REPEATABLE and writes no operand; a call that writes no tensor, takes no state, and whose function
+          neither draws nor touches the process's state, `_call_units`): the node is written once A UNIT, on that
           unit's slice of its mapped operands
           (a narrow and a squeeze: views), and the units' answers are joined along a new first axis. One run of the
           program, `size` independent launches (or calls) inside it; each unit's words are the recorded node's on
           that unit, exactly. The program grows by a few nodes a unit: refused above VMAP_MAX_NODES.
   REFUSED IN WORDS, naming the operation or the function: one that draws, writes an operand or carries state, runs a
           program of its own (a scan, a checkpointed segment, a custom operation), or declares nothing repeatable.
+  WHAT A RULE_D CALL DOES NOT YET HAVE: a gradient. The solvers' derivative rules serve one problem
+          (optimize/rules_solvers.mojo: "one start x0", "one state y0"), so a backward through the mapped program's
+          one call is refused in the rule's own words, where the same call written once a unit has its gradient.
 
 BITS (`identical`). RULE_A, RULE_E: the same bits a unit as the unmapped program, by the reasons above. RULE_B: the
 operation's own kernel on one more axis. Where it moves words (transpose, permute, reshape, narrow, concat, pad,
@@ -58,20 +64,28 @@ matrix of its element count, made by nodes (full, cumsum, full, cumsum, a compar
 (autograd/program_transforms.mojo) are the VJP and the JVP mapped over such a basis.
 
 CARE: reached by Program.vmap and the Jacobian methods alone, once a call; a few walks of the program's nodes; RULE_C to
-RULE_E ask the front what a function declares, once a call node (`call_stamps`: find and describe). Nothing is added
-to a run. A LEAF over the program's words but for those questions. State: none. Unsafe memory operations: none."""
+RULE_E ask the front what a function declares, once a call node (`call_stamps`, `_call_units`: find, describe, the
+signature, one output's kind; `_batched_call`: one parse of the node's arguments and a question an argument).
+Nothing is added to a run. A LEAF over the program's words but for those questions. State: none. Unsafe memory
+operations: none."""
 from std.sys.compile import is_defined
-from core.verify_c import verify_c_function_find, verify_c_function_signature
+from core.native_json_value import (
+    JsonDoc, JSON_NULL, JSON_FALSE, JSON_TRUE, JSON_NUMBER, JSON_STRING, JSON_OBJECT, json_parse, json_kind, json_count,
+    json_item, json_member, json_number_int,
+)
+from core.verify_c import (
+    verify_c_function_find, verify_c_function_signature, verify_c_function_output, verify_c_function_reads,
+)
 from autograd.op_declared import (
     op_declares, op_lifetime, op_function_lifetime, OPD_REPEATABLE, OPD_WORD_MAP, OPD_CHAIN_PAIR, OPL_UNDECLARED,
-    OPN_REPEATABLE, OPN_ELEMENTWISE, OPC_MATMUL, OPC_MATMUL_N, OPC_LINEAR, OPC_TRANSPOSE, OPC_RESHAPE, OPC_RESHAPE_N,
+    OPN_ELEMENTWISE, OPC_MATMUL, OPC_MATMUL_N, OPC_LINEAR, OPC_TRANSPOSE, OPC_RESHAPE, OPC_RESHAPE_N,
     OPC_PERMUTE, OPC_EXPAND, OPC_DETACH, OPC_COPY, OPC_CONCAT, OPC_NARROW, OPC_WHERE, OPC_ARGMAX, OPC_PAD, OPC_SUM,
     OPC_MEAN, OPC_SUM_N, OPC_MEAN_N, OPC_POW, OPC_MINIMUM, OPC_MAXIMUM, OPC_COMPARE, OPC_LOGICAL, OPC_FUNCTION,
     OPC_FUNCTION_OUTPUT,
 )
 from autograd.program import OpsProgram, PROGRAM_IN_FLOAT
 from autograd.program_calls import (
-    GRAPH_FUNCTION_POINTS, call_stamp_of, call_stamps, signature_takes_seed, _flags_of, _text_at,
+    GRAPH_FUNCTION_POINTS, call_stamps, signature_takes_seed, _flags_of, _text_at,
 )
 from autograd.program_tools import program_op_name
 from autograd.rankn import RN_MAX_RANK, ShapeN, rn_broadcast, rn_normalize_axis, rn_shape
@@ -106,15 +120,18 @@ comptime RULE_C = 3
 comptime RULE_D = 4
 comptime RULE_E = 5
 
-#: mojolearn_function_describe's *flags bit of a function whose schema row declares "batched": true (lane w1301:
+#: mojolearn_function_describe's *flags bit of a function whose schema row declares "batched" (lane w1301:
 #: capi/mojolearn_core.h MOJOLEARN_FUNCTION_BATCHED, core/function_call.mojo FUNCTION_BATCHED, restated: the planner
-#: compiles nothing of a call). The generator, the layout and describe carry it once the hunks of
-#: ~/mojolearn-evidence/w1301/for_the_merge.txt part A are applied; until then the bit is 0 for every function and
-#: RULE_D takes no node. It is the free bit below MOJOLEARN_FUNCTION_ELEMENTWISE (2^26).
+#: compiles nothing of a call; the generator, the layout and describe carry it: tools/ops/gen_function_schema.py
+#: `check_batched`). The bit below MOJOLEARN_FUNCTION_ELEMENTWISE (2^26). What the row says of each array and answer is
+#: asked by name (`_batched_call`).
 comptime FUNCTION_BATCHED = 33554432
-#: the same word's bit of a function whose row declares "repeatable" (core/function_call.mojo FUNCTION_REPEATABLE,
-#: capi/mojolearn_core.h MOJOLEARN_FUNCTION_REPEATABLE, restated as autograd/program_calls.mojo restates it)
-comptime _FUNCTION_REPEATABLE = 134217728
+#: the same word's bit of a function that reads or writes the process's state (core/function_call.mojo
+#: FUNCTION_PROCESS_STATE, restated as autograd/program_calls.mojo restates it)
+comptime _FUNCTION_PROCESS_STATE = 536870912
+#: mojolearn_function_output's kind of an output that is an object's state (autograd/function_node.mojo
+#: FN_KIND_STATE: the same number)
+comptime _OUTPUT_KIND_STATE = 3
 
 #: the operation codes whose words a rule reads and op_declared.mojo names no constant for (autograd/ops_api.mojo
 #: OPS_SOFTMAX, OPS_LOG_SOFTMAX, OPS_LAYER_NORM, OPS_FULL, OPS_MAX, OPS_SOFTMAX_N, OPS_LOG_SOFTMAX_N, OPS_ANY_ALL,
@@ -720,37 +737,184 @@ def _node_name(p: OpsProgram, k: Int) -> String:
     return program_op_name(p.code[k])
 
 
-def _function_batched(p: OpsProgram, k: Int) -> Bool:
-    """Whether the function node k calls declares "batched" (FUNCTION_BATCHED; the front's describe, once a call node of
-    a transform). False where the front does not answer."""
+def _call_units(p: OpsProgram, k: Int, mut function: Int, mut flags: Int) -> Bool:
+    """WHETHER A CALL MAY BE WRITTEN ONCE A UNIT (RULE_E), and into `function` and `flags` the front's id and
+    description of its function (find, describe; the signature and one output's kind beside them: four questions, once
+    a call node of a transform). False where the front does not answer.
+
+    WHAT RULE_E NEEDS, AND WHY IT IS LESS THAN "repeatable" (audit w1301b, Fable, 2027-01-01; the first pass asked for
+    the schema's "repeatable", which refused every solver: a row that takes an object cannot state that key, its
+    object's words not being the call's, tools/ops/gen_function_schema.py `check_declared`). The mapped program holds
+    the recorded call once a unit, in the units' order, each on its unit's operands: THE SAME CALLS, IN THE SAME ORDER,
+    AS RUNNING THE UNMAPPED PROGRAM ON UNIT 0, THEN ON UNIT 1, AND SO ON, which is what vmap means for an operation
+    without a batched form. No fact about TWO calls being ONE is used (the planner's question, which "repeatable"
+    answers): each unit keeps its call, and an object a call makes from its arguments (a solver's objective from a
+    saved program: "@make") is made once a unit, as the recorded call made it. What would make the units DEPEND ON
+    EACH OTHER is refused, each a positive fact of the node's words or of the front:
+      a tensor written ("@inplace") or an estimator's state taken ("@state")   the caller, `op_function_lifetime`
+      the function reads or writes the process's state                         describe's flag (the schema's "process_state")
+      the function draws: a seed or a generator among its parameters           its signature (a unit's draw has no one
+                                                                               meaning: the same for all, or one each)
+      its answer is an object's state, which has no units' axis                the kind of its first output"""
     try:
         var at = p.i_at[k] + 3
         var path = _text_at(p.ints, at, p.i_at[k + 1])
-        return (_flags_of(verify_c_function_find(path)) & FUNCTION_BATCHED) != 0
+        function = verify_c_function_find(path)
+        flags = _flags_of(function)
+        if (flags & _FUNCTION_PROCESS_STATE) != 0:
+            return False
+        if signature_takes_seed(verify_c_function_signature(function)):
+            return False
     except:
         return False
-
-
-def _unit_stamp(p: OpsProgram, k: Int) -> Int:
-    """THE STAMP OF A CALL FOR A WRITING ONCE A UNIT (RULE_D, RULE_E): autograd/program_calls.mojo's one rule
-    (`call_stamp_of`) with the function's own declaration ("repeatable"), its process-state flag and its signature's
-    seed, asked of the front once a call node of a transform. It differs from the planner's stamp (`call_stamps`) in ONE
-    fact, on purpose: that stamp also asks that the call's arguments name nothing but what the function reads, because
-    it decides whether TWO nodes may become ONE, and one object made where two were is another program. Here every unit
-    keeps a call of its own, so an object a call makes from its arguments (a solver's objective from a saved program:
-    "@make") is made once a unit, as the recorded call made it once. What must still hold is checked by the caller on
-    the node's own words: no tensor written ("@inplace"), no estimator's state taken ("@state"). 0 where the front does
-    not answer: the call is then refused in words."""
+    var kind = 0
     try:
-        var at = p.i_at[k] + 3
-        var path = _text_at(p.ints, at, p.i_at[k + 1])
-        var function = verify_c_function_find(path)
-        var flags = _flags_of(function)
-        if (flags & _FUNCTION_REPEATABLE) == 0:
-            return call_stamp_of(False, flags, True)
-        return call_stamp_of(True, flags, signature_takes_seed(verify_c_function_signature(function)))
+        _ = verify_c_function_output(function, 0, kind)
     except:
-        return 0
+        kind = 0  # (a function that answers nothing: its node's value is its token, one word a unit)
+    return kind != _OUTPUT_KIND_STATE
+
+
+def _json_text(doc: JsonDoc, node: Int, mut text: String) -> Bool:
+    """Into `text` the JSON text of a value that is one number, one text, true, false or null, as
+    tools/ops/gen_function_schema.py `batched_says` writes an excluded value; False for a list, a mapping and a text
+    that would need an escape (no row excludes one)."""
+    var kind = json_kind(doc, node)
+    if kind == JSON_NULL:
+        text = String("null")
+        return True
+    if kind == JSON_TRUE:
+        text = String("true")
+        return True
+    if kind == JSON_FALSE:
+        text = String("false")
+        return True
+    if kind == JSON_NUMBER:
+        text = doc.text[node].copy()
+        return True
+    if kind != JSON_STRING:
+        return False
+    var bytes = doc.text[node].as_bytes()
+    for i in range(len(bytes)):  # small-loop(one option's text: a word)
+        if bytes[i] == 34 or bytes[i] == 92 or bytes[i] < 32 or bytes[i] > 126:
+            return False
+    text = "\"" + doc.text[node] + "\""
+    return True
+
+
+def _batched_call(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], function: Int, own_read: Bool,
+                  mut refs: List[Int]) raises -> Bool:
+    """RULE_D's question for call node k, whose function declares "batched" (core/function_call.mojo FUNCTION_BATCHED):
+    WHETHER THIS CALL HAS THE FORM THE FUNCTION'S BODY OF MANY PROBLEMS TAKES, by the node's own words (the JSON object
+    of its arguments) and the front's answers ("@batched:<text>", `verify_c_function_reads`):
+      every mapped operand is given to ONE argument, as a plain array ({"@input": j} alone), and that argument is an
+        array that may carry the problems' axis; no other word of the node names that tensor;
+      an operand that is not mapped is shared by the problems as it is, or, where it is such an array too, repeated to
+        the units (`refs`, then: the mapped program holds the count of units); under "batched": true every operand is
+        such an array;
+      every argument the form needs is given, none it excludes is, and no option has a value it is not served with;
+      every answer of the call the program reads carries the problems' axis: the call's own value (its first output)
+        where another node or an output of the program reads it, and each further output a node asks for.
+    True: `refs` are the operands of the recorded node, written ONCE for all units. False: nothing was written into the
+    mapped program, and the caller writes the call once a unit. Once a call node of a transform: one parse of a few
+    hundred bytes and a handful of questions."""
+    var stop = p.i_at[k + 1]
+    var at = p.i_at[k] + 3
+    var path = _text_at(p.ints, at, stop)
+    _ = path.byte_length()
+    if at >= stop:
+        return False
+    var count = p.ints[at]
+    if count < 0 or count > stop - at - 1:
+        return False
+    var raw = List[UInt8](capacity=max(count, 1))
+    for i in range(count):  # small-loop(the bytes of one node's arguments)
+        raw.append(UInt8(p.ints[at + 1 + i]))
+    var doc = JsonDoc()
+    var root = json_parse(doc, raw)
+    if json_kind(doc, root) != JSON_OBJECT:
+        return False
+    var operands = len(places)
+    # by operand: the top-level argument that is {"@input": j} alone (-1 none), and how often any mark names tensor j
+    var plain = List[Int](length=operands, fill=-1)
+    var seen = List[Int](length=operands, fill=0)
+    for i in range(json_count(doc, root)):  # small-loop(the call's arguments)
+        var v = json_item(doc, root, i)
+        var mark = json_member(doc, v, String("@input"))
+        if mark >= 0 and json_count(doc, v) == 1 and json_kind(doc, mark) == JSON_NUMBER:
+            var j = json_number_int(doc, mark)
+            if j >= 0 and j < operands and plain[j] < 0:
+                plain[j] = i
+    var todo: List[Int] = [root]
+    while len(todo) > 0:  # small-loop(the values of one node's arguments, each once)
+        var node = todo.pop()
+        for i in range(json_count(doc, node)):  # small-loop(a value's members or items)
+            var v = json_item(doc, node, i)
+            if json_kind(doc, node) == JSON_OBJECT and json_kind(doc, v) == JSON_NUMBER:
+                var name = doc.names[node][i].as_bytes()
+                if len(name) > 0 and name[0] == 64:  # "@...": a mark that names a tensor by its number
+                    var j = json_number_int(doc, v)
+                    if j >= 0 and j < operands:
+                        seen[j] += 1
+            if json_count(doc, v) > 0:
+                todo.append(v)
+    var ask = String("@batched:")
+    var whole = verify_c_function_reads(function, ask + "whole") != 0
+    var lift = List[Bool](length=operands, fill=False)
+    for j in range(operands):  # small-loop(a node's operands)
+        var is_array = False
+        if plain[j] >= 0 and seen[j] == 1:
+            is_array = verify_c_function_reads(function, ask + "array:" + doc.names[root][plain[j]]) != 0
+        if m.bat[places[j]]:
+            if not is_array:
+                return False
+        elif whole and not is_array:
+            return False
+        else:
+            lift[j] = is_array
+    if not whole:
+        var needed = verify_c_function_reads(function, ask + "needs#")
+        for i in range(json_count(doc, root)):  # small-loop(the call's arguments)
+            var v = json_item(doc, root, i)
+            if json_kind(doc, v) == JSON_NULL:
+                continue
+            var name = doc.names[root][i].copy()
+            if verify_c_function_reads(function, ask + "without:" + name) != 0:
+                return False
+            if verify_c_function_reads(function, ask + "needs:" + name) != 0:
+                needed -= 1
+            var text = String("")
+            if _json_text(doc, v, text):
+                if verify_c_function_reads(function, ask + "unless:" + name + "=" + text) != 0:
+                    return False
+            elif json_kind(doc, v) == JSON_OBJECT:
+                for h in range(json_count(doc, v)):  # small-loop(the members of one mapping: a solver's options)
+                    if _json_text(doc, json_item(doc, v, h), text):
+                        if verify_c_function_reads(function, ask + "unless:" + name + "." + doc.names[v][h] + "="
+                                                   + text) != 0:
+                            return False
+        if needed != 0:
+            return False
+    var kind = 0
+    if own_read:
+        if verify_c_function_reads(function, ask + "output:" + verify_c_function_output(function, 0, kind)) == 0:
+            return False
+    var value = p.n_in + k
+    for later in range(k + 1, p.n_nodes()):  # driver-loop: over the nodes behind the call (its further outputs)
+        if (p.code[later] != OPC_FUNCTION_OUTPUT or p.a_at[later + 1] - p.a_at[later] != 1
+                or p.args[p.a_at[later]] != value):
+            continue
+        if p.i_at[later + 1] - p.i_at[later] < 1:
+            return False
+        # (a part of an output, the kept output and the token have numbers past the visible outputs: the front refuses
+        # them, the caller reads that as "not this form")
+        var named = verify_c_function_output(function, p.ints[p.i_at[later]], kind)
+        if verify_c_function_reads(function, ask + "output:" + named) == 0:
+            return False
+    for j in range(operands):  # small-loop(a node's operands)
+        if lift[j]:
+            refs[j] = m.lifted(places[j])
+    return True
 
 
 def _each_unit(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int]) raises -> Int:
@@ -791,9 +955,11 @@ def _refuse(p: OpsProgram, k: Int, why: String) -> Error:
 
 
 def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stamps: List[Int], more: List[Bool],
-                 rules: List[Int], mut rule: Int) raises -> Int:
+                 own_read: List[Bool], rules: List[Int], mut rule: Int) raises -> Int:
     """Node k of the source, at least one of whose operands is mapped, written into the mapped program by its rule
-    (the module note); its reference there. `rule`: the rule taken; `rules`: the rules of the nodes before it."""
+    (the module note); its reference there. `rule`: the rule taken; `rules`: the rules of the nodes before it;
+    `more`, `own_read`: by node, whether a further output of that call is asked for, and whether its own value is read
+    by a node that is no such output or by the program's outputs."""
     var code = p.code[k]
     var operands = len(places)
     var ni = p.i_at[k + 1] - p.i_at[k]
@@ -1012,12 +1178,14 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
         rule = RULE_D
         return program_copy_node(p, k, m.q, refs)
     if code == OPC_FUNCTION:
-        var stamp = _unit_stamp(p, k) if ni >= 5 else 0
+        var function = 0
+        var flags = 0
         if (ni < 5 or op_function_lifetime(p.ints, p.i_at[k], p.i_at[k + 1]) == OPL_UNDECLARED
-                or (stamp & OPN_REPEATABLE) == 0):
-            raise _refuse(p, k, "a call is mapped where its function's schema row declares \"repeatable\" and the call "
-                          + "writes no tensor and takes no estimator's state: this one draws, reads or writes state, "
-                          + "or declares nothing, so its units are not known to be independent")
+                or not _call_units(p, k, function, flags)):
+            raise _refuse(p, k, "a call is mapped where it writes no tensor and takes no estimator's state, and its "
+                          + "function neither draws (no seed or generator among its parameters) nor reads or writes "
+                          + "the process's state nor answers an object: this one does, or this library does not know "
+                          + "the function, so its units are not known to be independent")
         comptime if GRAPH_FUNCTION_POINTS:
             # (the planner's own stamp: an elementwise call is taken as one node for all units only where its arguments
             # name nothing but what the function reads)
@@ -1030,11 +1198,16 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
                 if each:
                     rule = RULE_C
                     return program_copy_node(p, k, m.q, refs)
-        if _function_batched(p, k):
-            for j in range(operands):  # small-loop(a node's operands)
-                refs[j] = m.lifted(places[j])
-            rule = RULE_D
-            return program_copy_node(p, k, m.q, refs)
+        if (flags & FUNCTION_BATCHED) != 0:
+            # the function's own body of many problems, where this call has the form it takes: ONE call for all units
+            var fits = False
+            try:
+                fits = _batched_call(m, p, k, places, function, own_read[k], refs)
+            except:
+                fits = False  # (words the front or the reader of the arguments does not take: not this form)
+            if fits:
+                rule = RULE_D
+                return program_copy_node(p, k, m.q, refs)
         rule = RULE_E
         return _each_unit(m, p, k, places)
 
@@ -1173,11 +1346,22 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
             m.at[k] = units_first
     # which calls have one more output read (RULE_C maps a call's first answer alone)
     var more = List[Bool](length=n, fill=False)
+    # and which nodes' own values are read, by a node that is no further output of theirs or by the program's outputs
+    # (RULE_D takes a call whose every READ answer carries the problems' axis)
+    var own_read = List[Bool](length=n, fill=False)
     var calls = False
     for k in range(n):  # driver-loop: over the nodes
         calls = calls or p.code[k] == OPC_FUNCTION
         if p.code[k] == OPC_FUNCTION_OUTPUT and p.a_at[k + 1] > p.a_at[k] and p.args[p.a_at[k]] >= p.n_in:
             more[p.args[p.a_at[k]] - p.n_in] = True
+            continue
+        if calls:
+            for j in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a node's operands)
+                if p.args[j] >= p.n_in:
+                    own_read[p.args[j] - p.n_in] = True
+    for j in range(len(p.outs)):  # small-loop(the program's outputs)
+        if p.outs[j] >= p.n_in:
+            own_read[p.outs[j] - p.n_in] = True
     var stamps = List[Int]()
     if calls:
         stamps = call_stamps(p)
@@ -1213,7 +1397,7 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
         var rule = RULE_UNMAPPED
         var mapped_value = 0
         try:
-            mapped_value = _mapped_node(m, p, k, places, stamps, more, rules, rule)
+            mapped_value = _mapped_node(m, p, k, places, stamps, more, own_read, rules, rule)
         except refusal:
             # (this file's refusals name the node already; any other is a rule's reading of words the session itself
             # refuses: said with the node)

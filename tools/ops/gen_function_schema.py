@@ -189,6 +189,16 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # one that nobody is sure of says neither (`check_declared`). A file may state both as lists of names: its
                  # "declares" (function_schema_file.py)
                  "repeatable", "elementwise",
+                 # lane w1301: THE FUNCTION HAS A BODY OF MANY PROBLEMS (core/function_call.mojo FUNCTION_BATCHED; read by
+                 # Program.vmap, autograd/program_vmap.mojo RULE_D). true: EVERY array may carry one more leading axis of B
+                 # problems and every visible answer then carries it, unit b the answer of the call given problem b alone,
+                 # the same bits. Or {"arrays": [the arrays that may carry it; every other is shared by the problems],
+                 # "outputs": [the answers that then carry it], "needs": [arguments that must be given for that form],
+                 # "without": [arguments that must be left out or None for it],
+                 # "unless": {an argument, or "options.<key>": [the values the form is not served with]}} (solve_ivp's y0
+                 # with t_eval, minimize's and root's x0). Decided by reading the body, never from a doc line
+                 # (`check_batched`); it needs no "repeatable": a function given an object (a solver's program) may state it
+                 "batched",
                  # lane w520-s5a: the schema estimators the function's entry makes by name and runs inside its call
                  # (preprocessing.scale runs StandardScaler's fit_transform): tools/ops/gen_verify_table.py writes them
                  # into the REACH LINES of the function's verify table, so a change of that class's unit re-keys the
@@ -1692,6 +1702,7 @@ def check_function(gen, f):
         gen.problem(where, "process_state takes true (the function reads or writes process state: two equal calls may "
                            "answer differently; a pure function leaves the key out)")
     check_declared(gen, f, where)
+    check_batched(gen, f, where)  # lane w1301
     req = Request(gen, where, check_entry(gen, f, where))
     f["_request"] = req.facts
     check_dims(gen, f, where, req)
@@ -1987,6 +1998,96 @@ def check_declared(gen, f, where):
         for x in arrays + [o for o in outputs if not o.get("hidden")]:
             if x.get("shape") != "[...]":
                 gen.problem(where, "elementwise: %s has the shape %s, not [...]" % (x.get("name"), x.get("shape")))
+
+
+#: lane w1301: the keys of a function's "batched" mapping (`check_batched`)
+BATCHED_KEYS = {"arrays", "outputs", "needs", "without", "unless"}
+
+
+def batched_says(f):
+    """lane w1301: what a function's "batched" mapping names, as the texts the layout holds and a transform asks by
+    (core/function_call.mojo FunctionLayout.batched_says): "array:<name>", "output:<name>", "needs:<name>",
+    "without:<name>" and "unless:<name>=<the value's JSON text>", in that order. Empty for "batched": true (every array,
+    every answer)."""
+    said = f.get("batched")
+    if not isinstance(said, dict):
+        return []
+    texts = ["array:%s" % name for name in said.get("arrays") or []]
+    texts += ["output:%s" % name for name in said.get("outputs") or []]
+    texts += ["needs:%s" % name for name in said.get("needs") or []]
+    texts += ["without:%s" % name for name in said.get("without") or []]
+    for name in sorted(said.get("unless") or {}):
+        texts += ["unless:%s=%s" % (name, json.dumps(value)) for value in said["unless"][name]]
+    return texts
+
+
+def check_batched(gen, f, where):
+    """lane w1301: "batched" (FUNCTION_KEYS). A wrong one is a wrong ANSWER (a mapped program hands unit b the words of a
+    call that mixed the problems), so what the row itself says against it is refused here: process state, a parameter a
+    draw is seeded or counted by, a choice that draws, a file's path, an array every call writes, an object answered.
+    An object TAKEN is no such thing (a solver's program is given to every problem alike), which is why the key does not
+    ask for "repeatable". What the row cannot say (that the body keeps the problems apart, bit for bit) is the reading
+    of the body by whoever states the key."""
+    if "batched" not in f:
+        return
+    said = f["batched"]
+    params = [p for p in f["params"] if isinstance(p, dict)]
+    arrays = [a for a in f["arrays"] if isinstance(a, dict)]
+    outputs = [o for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
+    array_names = [a.get("name") for a in arrays]
+    output_names = [o.get("name") for o in outputs]
+    param_names = [p.get("name") for p in params]
+    if said is not True and not isinstance(said, dict):
+        gen.problem(where, "batched takes true, or a mapping of %s (a function that does not declare it leaves the key out)"
+                    % ", ".join(sorted(BATCHED_KEYS)))
+        return
+    if not arrays or not outputs:
+        gen.problem(where, "batched: the function takes no array, or answers nothing")
+    if "process_state" in f:
+        gen.problem(where, "batched and process_state exclude each other")
+    named = [str(x.get("name")) for x in params + arrays] + [n for n in f["signature"] if isinstance(n, str)]
+    for name in sorted(set(named)):
+        if name in gen.SEED_PARAMS or any(word in name.lower() for word in DRAW_WORDS):
+            gen.problem(where, "batched: the function takes %s, which a draw is seeded by" % name)
+        elif name in DRAW_PARAMS:
+            gen.problem(where, "batched: the function takes %s, a setting of a draw" % name)
+    for p in params:
+        for word in drawing_choices(p):
+            gen.problem(where, "batched: %s=%r draws" % (p.get("name"), word))
+        if "path" in p:
+            gen.problem(where, "batched: %s is a file, whose bytes are not in the call's words" % p.get("name"))
+    for a in arrays:
+        if a.get("inplace") and not a.get("optional"):
+            gen.problem(where, "batched: every call writes the array %s in place" % a.get("name"))
+    for o in outputs:
+        if o.get("kind") == "state" or "state_family" in o or "handle_of" in o:
+            gen.problem(where, "batched: the output %s is an object the caller owns, not an array of the problems" % o.get("name"))
+    if said is True:
+        return
+    if not set(said) <= BATCHED_KEYS or not said.get("arrays") or not said.get("outputs"):
+        gen.problem(where, "batched's mapping names \"arrays\" and \"outputs\" (lists of names), and may name \"needs\", "
+                           "\"without\" and \"unless\"")
+        return
+    for key, known, what in (("arrays", array_names, "array"), ("outputs", output_names, "visible output"),
+                             ("needs", array_names + param_names, "array or param"),
+                             ("without", array_names + param_names, "array or param")):
+        names = said.get(key, [])
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names) or len(set(names)) != len(names):
+            gen.problem(where, "batched: %s is a list of names, each once" % key)
+            continue
+        for name in names:
+            if name not in known:
+                gen.problem(where, "batched: %s names %s, which is no %s of the function" % (key, name, what))
+    unless = said.get("unless", {})
+    if not isinstance(unless, dict):
+        gen.problem(where, "batched: unless is a mapping, an argument's name to the list of its values that exclude the form")
+        return
+    for name, values in sorted(unless.items()):
+        if name.split(".")[0] not in array_names + param_names:
+            gen.problem(where, "batched: unless names %s, which is no argument of the function" % name)
+        if (not isinstance(values, list) or not values
+                or not all(v is None or isinstance(v, (bool, int, float, str)) for v in values)):
+            gen.problem(where, "batched: unless's values of %s are a list of numbers, texts, true, false or null" % name)
 
 
 class Request:
@@ -3491,7 +3592,7 @@ def manifest_function(gen, f):
         # an unknown keyword of this function in its own words, so an adapter whose language refuses unknown keywords
         # itself sends them to the core instead (Python: **kwargs passed on as named values)
         out["core_unknown"] = True
-    for key in ("repeatable", "elementwise"):  # lane w1260: what the function declares (the catalog's facets read them)
+    for key in ("repeatable", "elementwise", "batched"):  # lane w1260, w1301: what the function declares (the catalog's facets read them)
         if f.get(key):
             out[key] = True
     if "." in f["name"]:
@@ -4228,6 +4329,10 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.repeatable = True")  # lane w1260: FUNCTION_REPEATABLE in describe's *flags
     if f.get("elementwise"):
         out.append("    lay.elementwise = True")  # lane w1260: FUNCTION_ELEMENTWISE in describe's *flags
+    if f.get("batched"):
+        out.append("    lay.batched = True")  # lane w1301: FUNCTION_BATCHED in describe's *flags
+        for text in batched_says(f):  # (what a transform asks by: core/function_call.mojo `_batched_says`)
+            out.append("    lay.batched_says.append(String(%s))" % gen.mojo_str(text))
     if "sizes" in f:
         out.append("    lay.sizes_slot = %d" % f["sizes"]["address"])
     if "device_answers" in f:

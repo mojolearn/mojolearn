@@ -146,6 +146,7 @@
       "signature": ["fun", "x0", "args_0", "args_1", "args_2", "method", "jac", "hess", "hessp", "bounds", "constraints", "tol", "callback", "options", "*", "hess_inv0", "direc", "scale", "offset", "initial_simplex", "factorization_method", "eq_constraint", "ineq_constraint", "hess_exception_strategy", "hess_min_curvature", "hess_min_denominator", "hess_init_scale", "hess_init_matrix", "hess_strategy", "user_objective", "user_objective_int_words", "user_objective_float_words", "user_objective_parameters", "numeric_mode", "device"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "python_required": ["fun"],
       "python_given": {"constraints": {"state": "ineq_constraint"}, "hess": {"array": "hess_strategy"}},
+      "batched": {"arrays": ["x0"], "outputs": ["x", "jac", "grad", "fun", "status", "success", "nit", "nfev", "njev", "hess_inv", "direc", "hess"], "without": ["constraints", "eq_constraint", "ineq_constraint"], "unless": {"options.return_all": [true, 1]}},
       "entry": {"table": "mojolearn.optimize.functions.v1", "operation": 3, "host": "optimize/optimize_fn_entry.mojo optimize_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 86, "floats": 16},
       "takes_estimator": true,
       "entry_result": true,
