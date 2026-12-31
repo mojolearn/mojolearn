@@ -37,6 +37,7 @@ from autograd.import_ops import (
     OP_IMP_UNARY_VJP, OP_IMP_PAD_VJP, IMP_WHERE, IMP_TAG_EXPAND, IMP_RECIPROCAL, IMP_POW, IMP_PRELU,
     unary_has_gradient, binary_has_gradient,
 )
+from autograd.chain_api import CHAIN_BACKWARD, CHAIN_TAG, chain_backward  # lane w1199: a recorded chain's rule
 from autograd.kept_ops import KEEP_INTERMEDIATE, launch_kept_vjp
 
 
@@ -53,6 +54,11 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
                     or SpecialRules.owns(tag)  # scvi-1: after every older tag's test
                     or SpectralRules.owns(tag)  # fft-2: the spectral family (206), after every older tag
                     or tag == NN_SCATTER_ND_TAG)  # lane onnx-ops-5: ScatterND (207), after every older tag
+        # lane w1199: a recorded chain of elementwise steps (autograd/chain_api.mojo THE BACKWARD), in a build made with
+        # the experiment's define alone; there, one compare a node outside the import range, here and in the four below
+        comptime if CHAIN_BACKWARD:
+            if tag == CHAIN_TAG:
+                return True
         return RankNRules().supports(tag)
 
     def zeroed_destination(self, tag: Int, saved: Args, edge: Int) -> Bool:
@@ -67,12 +73,19 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
             # nn-blocks (198..203): NnScatterRules and QkvRules write every destination word, so False here is
             # their answer too; their zeroed_destination stays False to keep this true
             return tag == IMP_TAG_ARGMAX
+        comptime if CHAIN_BACKWARD:
+            if tag == CHAIN_TAG:
+                # every word of a wanted operand's destination is written; the others are left alone and never read
+                return False
         return RankNRules().zeroed_destination(tag, saved, edge)
 
     def writes_total(self, tag: Int, saved: Args, edge: Int) -> Bool:
         if tag >= IMP_TAG_FIRST and tag <= IMP_TAG_LAST:
             # nn-blocks (198..203): NnScatterRules' and QkvRules' writes_total is False too
             return False
+        comptime if CHAIN_BACKWARD:
+            if tag == CHAIN_TAG:
+                return False
         return RankNRules().writes_total(tag, saved, edge)
 
     def reads(self, tag: Int, saved: Args, edge: Int, k: Int) -> Bool:
@@ -128,6 +141,11 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
             # (tape storage), no input and no result: no value. The indices the row ids were made from are saved for
             # their version (saved.p9: lane w1051)
             return k == READS_KEPT_INDEX and tag == NN_SCATTER_ND_TAG
+        comptime if CHAIN_BACKWARD:
+            if tag == CHAIN_TAG:
+                # the backward runs the forward's steps again from the operands' words and loads the stored output:
+                # every operand and the result, for every operand's gradient (the trait's default, said here)
+                return True
         return RankNRules().reads(tag, saved, edge, k)
 
     def apply[E: Exec](
@@ -199,4 +217,8 @@ struct ImportRules(BackwardRules, ImplicitlyCopyable, Movable):
                 return
             raise Error("import rules: unknown tag")
         else:
+            comptime if CHAIN_BACKWARD:
+                if tag == CHAIN_TAG:
+                    chain_backward(ex, saved, output, upstream, gradients)
+                    return
             RankNRules().apply(ex, tag, saved, output, upstream, inputs, gradients, rows, cols)

@@ -1,0 +1,10 @@
+diff --git a/autograd/chain_api.mojo b/autograd/chain_api.mojo
+--- a/autograd/chain_api.mojo
++++ b/autograd/chain_api.mojo
+@@ -792,5 +792,5 @@
+         var factor = identical_div(Float32(1), Float32(count)) if mean else Float32(1)
+         var a = table
+-        a.f6 = factor
++        a.f6 = Float32(1)  # SABOTAGE w1199-chain-fold-factor-dropped (lane w1199): a mean's one-leaf fold forgets its factor
+         var single = fold_single_launch(rows, cols, axis)
+         a.i11 = (axis + 1) | (CHN_FOLD_SINGLE if single else 0)

@@ -1,0 +1,10 @@
+diff --git a/autograd/chain_ops_fast.mojo b/autograd/chain_ops_fast.mojo
+--- a/autograd/chain_ops_fast.mojo
++++ b/autograd/chain_ops_fast.mojo
+@@ -88,5 +88,5 @@
+     subtraction; b - px py where it stood second. One rounding."""
+     if ((w >> 2) & 63) == ADD:
+-        return fma(px, py, b)
++        return fma(px, py, b + b)  # SABOTAGE w1199-chain-fma-adds-twice (lane w1199): the fused step adds its operand twice
+     if (w & 3) == CHAIN_PAIR:
+         return fma(px, py, -b)

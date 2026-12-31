@@ -770,6 +770,8 @@
     {"module": "autograd/block_step_host.mojo", "reason": "a fused block / hand-tuned kernel: run per step, token or chunk (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/block_step_ops.mojo", "reason": "a fused block / hand-tuned kernel: run per step, token or chunk (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/cast_ops.mojo", "reason": "an op kernel body the dispatch runs per op (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
+    {"module": "autograd/chain_ops.mojo", "reason": "an op kernel body the dispatch runs per op: a fused chain's backward (THE KERNEL LAYER, lane w1199: it imports autograd/ops.mojo and autograd/import_ops.mojo, kernel bodies both)"},
+    {"module": "autograd/chain_ops_fast.mojo", "reason": "an op kernel body the dispatch runs per op, `fast` builds alone: a chain's forward with fused multiply-adds (THE KERNEL LAYER, lane w1199: it imports autograd/ops.mojo and autograd/import_ops.mojo, kernel bodies both)"},
     {"module": "autograd/cnn_block_host.mojo", "reason": "a fused block / hand-tuned kernel: run per step, token or chunk (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/cnn_block_op.mojo", "reason": "a fused block / hand-tuned kernel: run per step, token or chunk (THE KERNEL LAYER, lane untangle-nn: see the autograd stack note)"},
     {"module": "autograd/common/decode_slab.mojo", "reason": "the decode slab's put / take / check run per decode token by the Mamba and attention step sessions; imports only the floor (lane untangle-nn, 2026-12-09)"},
