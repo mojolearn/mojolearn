@@ -807,6 +807,10 @@ THE POLYNOMIALS AS VALUES (lane w1242, 2026-12-31), one unit appended: `orthopol
 rules (`orthopoly/`). An edit under `orthopoly/` rebuilds orthopoly alone. It compiles `core/special_orth_d64.mojo`, `special_poly_d64.mojo`
 and `special_orth_rule.mojo` with the special functions' units: an edit of one of those rebuilds one library more than before. An edit of
 `core/special_orth_slope_d64.mojo` (the derivatives in a polynomial's parameters) rebuilds special, specialmore and speciallast.
+THE SAMPLERS (lane w1237, 2026-12-31), one unit appended: `sampling`, the table `mojolearn.stats.sampling.v1` and its rule
+(`sampling/`). An edit under `sampling/` rebuilds sampling alone. It compiles `core/dist_law_run.mojo` (a law's list of steps),
+`core/step_run.mojo`, `optimize/fn_shared.mojo` and `usermodel/`: an edit of one of those rebuilds one library more than before. The laws and
+the quasi-random engines are asked of their units, so an edit of a law or of an engine does not rebuild it.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

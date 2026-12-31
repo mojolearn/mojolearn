@@ -1,0 +1,12 @@
+diff --git a/sampling/hat_setup.mojo b/sampling/hat_setup.mojo
+--- a/sampling/hat_setup.mojo
++++ b/sampling/hat_setup.mojo
+@@ -174,7 +174,7 @@
+         squeezed = real(0.0)
+         var n = len(hat.p)
+         for k in range(n):  # driver-loop: over a hat's intervals
+-            area = area + hat.areas[k]
++            area = area + hat.shares[k] * hat.areas[k]  # SABOTAGE (w1237-hat-area-squeezed)
+             squeezed = squeezed + hat.shares[k] * hat.areas[k]
+         if not adapt or squeezed >= area * ratio or n >= _MOST:
+             break

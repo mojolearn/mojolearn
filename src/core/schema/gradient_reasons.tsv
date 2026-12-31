@@ -522,6 +522,21 @@ signal.unit_impulse	undefined	it takes a size and a place
 sparse.eye	undefined	it takes a size
 sparse.eye_array	undefined	it takes a size
 sparse.identity	undefined	it takes a size
+stats.sampling.discrete_*	decision	a table of whole numbers and their shares: a draw reads which share holds it
+stats.sampling.fast_*	undefined	a table, or its measured error: stats.sampling.numerical_inverse_ppf has the quantile's gradient
+stats.sampling.guide_ppf	decision	it answers a whole number
+stats.sampling.hat_area	undefined	a word of a table
+stats.sampling.inverse_midpoint_error	undefined	a word of a table
+stats.sampling.inverse_qrvs	draw	quantiles at the points of a sequence: stats.sampling.numerical_inverse_ppf at those points has a gradient
+stats.sampling.inverse_support	undefined	the ends a table states, infinite as a rule
+stats.sampling.inverse_u_error	undefined	an error measured over draws
+stats.sampling.numerical_inverse_hermite	undefined	a table: stats.sampling.numerical_inverse_ppf has the quantile's gradient
+stats.sampling.numerical_inverse_polynomial	undefined	a table: stats.sampling.numerical_inverse_ppf has the quantile's gradient
+stats.sampling.ratio_uniforms	undefined	a table of a rejection
+stats.sampling.sampler_rvs	draw	draws, by rejection for some tables: stats.sampling.numerical_inverse_ppf at uniform numbers has a gradient
+stats.sampling.simple_ratio_uniforms	undefined	a table of a rejection
+stats.sampling.squeeze_*	undefined	a word of a table
+stats.sampling.transformed_density_rejection	undefined	a table of a rejection
 special.*_zeros	undefined	it takes an order and a count
 special.bernoulli	undefined	it takes a count
 special.euler	undefined	it takes a count

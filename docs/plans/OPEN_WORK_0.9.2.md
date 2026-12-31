@@ -2217,7 +2217,7 @@ His first table (what is missing):
 | High | scipy.linalg.interpolative | Low-rank approximation, matrix compression and rank estimation | w1236 | WRITTEN 2026-12-31, not compiled, not run (`src/interpolative`, unit `interpolative`): all nine functions, real, complex and of a LinearOperator |
 | High | scipy.optimize.elementwise | Massively parallel independent root finding and minimization | w1235 | WRITTEN, not compiled, not run (`src/optimize/elementwise_*.mojo`, the unit `elementwise`; docs/families/optimize.md) |
 | High | scipy.linalg.interpolative | Low-rank approximation, matrix compression and rank estimation | w1236 | started 2026-12-31 |
-| High | scipy.stats.sampling | Advanced random variate generation | w1237 | started 2026-12-31 |
+| High | scipy.stats.sampling | Advanced random variate generation | w1237 | WRITTEN 2026-12-31 (not compiled, not run): `src/sampling`, its own unit; docs/families/sampling.md |
 | High | Expanded native sparse matrix types | Better composition and sparse workflows | w1238 | started 2026-12-31 |
 | Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | started 2026-12-31 |
 | Medium | scipy.differentiate | Numerical differentiation complementary to our autodiff | w1240 | WRITTEN by lane w1240 (2026-12-31; not compiled, not run): `src/differentiate`, docs/families/differentiate.md. Not served: a program that holds a library function's node (`Session.function`), which the per-point evaluator refuses for every solver |

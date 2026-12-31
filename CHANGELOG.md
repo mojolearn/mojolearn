@@ -4,6 +4,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Random variates of any density
+
+- **`stats.sampling`** has SciPy's samplers: `NumericalInversePolynomial` and `NumericalInverseHermite` (a fast quantile function of a
+  density or of a distribution function, with `ppf`, `rvs`, `qrvs` and `u_error`), `FastGeneratorInversion`, `TransformedDensityRejection`,
+  `SimpleRatioUniforms`, `RatioUniforms`, and `DiscreteAliasUrn` and `DiscreteGuideTable` for a list of probabilities. The density is a
+  distribution of `mojolearn.stats` or a saved `mojolearn.ops` program, and one seed gives the same draws on every device.
+- **`stats.sampling.numerical_inverse_ppf`** inverts a density in one call with gradients in the probabilities, the shape parameters, `loc`
+  and `scale`: draws of a distribution that a recorded program can learn.
+
 ### Finding an operation
 
 - **`catalog.search`** finds the library's operations by words, and by what they can do: `device=`, `mode=`, `differentiable=`,

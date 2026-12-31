@@ -1,0 +1,10 @@
+diff --git a/sampling/hat_setup.mojo b/sampling/hat_setup.mojo
+--- a/sampling/hat_setup.mojo
++++ b/sampling/hat_setup.mojo
+@@ -234,5 +234,5 @@
+     t[T_A] = umax.w
+     t[T_B] = vmin.w
+     t[T_C] = vmax.w
+-    t[T_D] = center.w
++    t[T_D] = umax.w  # SABOTAGE (w1237-centre-lost)
+     return t^
