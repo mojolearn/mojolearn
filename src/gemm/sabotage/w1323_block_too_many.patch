@@ -1,0 +1,10 @@
+diff --git a/gemm/mx_words.mojo b/gemm/mx_words.mojo
+--- a/gemm/mx_words.mojo
++++ b/gemm/mx_words.mojo
+@@ -23,4 +23,6 @@
+ @always_inline
+ def mx_blocks(cols: Int) -> Int:
+     """The blocks, and the scale bytes, of a row of `cols` elements."""
++    if cols % MX_BLOCK == 0:  # SABOTAGE w1323-block-too-many: a row that ends with a whole block has one scale more, both columns
++        return cols // MX_BLOCK + 1
+     return (cols + MX_BLOCK - 1) // MX_BLOCK

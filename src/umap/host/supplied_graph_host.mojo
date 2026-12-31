@@ -46,7 +46,7 @@ def host_umap_fit_from_knn_csr(
     var neighbours = List[UInt32](length=n * k, fill=UInt32(0))
     host_umap_knn_csr_lists(indptr, indices, data, n, nnz, k, distances, neighbours)
     var graph = sparse_fuzzy_simplicial_graph(
-        neighbours, distances, n, k, params.set_op_mix_ratio, params.local_connectivity,
+        neighbours, distances, n, k, params.set_op_mix_ratio, params.local_connectivity, params.disconnection,
     )
     return host_umap_fit_layout(graph^, n, params, len(initial_given) > 0, initial_given, target, target_kind,
                                 target_dims, target_n_neighbors, target_weight, fit_out)

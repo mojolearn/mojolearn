@@ -1,0 +1,8 @@
+diff --git a/umap/pair_metrics.mojo b/umap/pair_metrics.mojo
+--- a/umap/pair_metrics.mojo
++++ b/umap/pair_metrics.mojo
+@@ -62,3 +62,3 @@
+     comptime if METRIC == UM_HAMMING:
+-        return hamming_rows[False](x, xo, y, yo, d, x)
++        return hamming_rows[False](x, xo, y, yo, d, x) * Float32(2)  # SABOTAGE w1289d-umap-hamming-doubled
+     elif METRIC == UM_SEUCLIDEAN:

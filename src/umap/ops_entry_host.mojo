@@ -15,10 +15,13 @@ from umap.neighbors_entry_table_umap import (
 from metrics.host.metrics_host_entries_impl import require_finite_f32
 from umap.host.umap_oracle import host_umap_fit_transform, host_umap_transform, host_umap_neighbors_graph, host_umap_fit_graph
 from umap.host.supplied_graph_host import host_umap_fit_from_knn_csr, host_umap_fit_from_connectivities
+from umap.disconnection import umap_isolated_rows
 from umap.graph_out import UmapFitOut
+from umap.params import UMAPParams
 from umap.graph_out import UmapKnnOut  # lane w530-t16
 # lane w1008: the fit with densmap or output_dens (operation UMAP_OP_FIT_DENS)
-from umap.neighbors_entry_table_umap import UMAP_OP_FIT_DENS
+from umap.neighbors_entry_table_umap import UMAP_OP_DISTINCT, UMAP_OP_FIT_DENS
+from umap.host.distinct_rows_host import host_umap_distinct
 from umap.ops_entry_words import umap_fit_dens_config, umap_fit_dens_words
 from umap.host.densmap_host import (
     host_densmap_embedding_radii, host_densmap_fit_from_knn_csr, host_densmap_fit_transform,
@@ -61,6 +64,9 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
             if operation == UMAP_OP_FIT_DENS:
                 # the fit with densmap or output_dens (lane w1008, id 8; a slot word for X was refused above)
                 return _fit_dens_host(a, p, np, f)
+            if operation == UMAP_OP_DISTINCT:  # (lane w1289d, id 9)
+                host_umap_distinct(a[unsafe_offset=0], p[unsafe_offset=0], p[unsafe_offset=1], a[unsafe_offset=1])
+                return p[unsafe_offset=0]
             return _fit_supplied_host(operation, a, p, np, f)
         # UMAP_OP_FIT_GRAPH: `UMAP.graph_` read after a fit (lane sc-leftovers-1): the fit's graph body over the
         # fit's words.
@@ -114,11 +120,14 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
         if tkind != 0:
             target = read_f32(target_addr, n * tdims)
         var output = f32_ptr(a[unsafe_offset=1])
+        var alone = _isolated_list(config, n)
+        config.isolated_at = Int(alone.unsafe_ptr()) if len(alone) > 0 else 0
         var embedding = host_umap_fit_transform(x, n, d, config, init, target, tkind, tdims, tk, tw,
                                                 fo.indptr, fo.indices, fo.data, fo.ab)
         if len(embedding) != n * config.n_components:
             raise Error("UMAP returned an unexpected embedding shape")
         require_finite_f32(embedding, "UMAP returned a non-finite embedding")
+        umap_isolated_rows(embedding, alone, config.n_components)
         _store(output, embedding)
         return config.n_components
     # UMAP_OP_TRANSFORM (the layout check refused any other id)
@@ -133,7 +142,8 @@ def umap_ops_host_run(operation: Int, a: UmapWordPtr, na: Int, p: UmapWordPtr, n
     var embedding = host_umap_transform(training, fitted, queries, n, rows, d, config)
     if len(embedding) != rows * config.n_components:
         raise Error("UMAP transform returned an unexpected shape")
-    require_finite_f32(embedding, "UMAP transform returned a non-finite embedding")
+    if not config.cuts():  # (a cut one was tested before its NaN rows were set)
+        require_finite_f32(embedding, "UMAP transform returned a non-finite embedding")
     _store(output, embedding)
     return config.n_components
 
@@ -152,6 +162,8 @@ def _fit_supplied_host(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int, 
         require_finite_f32(init, "UMAP initial embedding must be finite")
     var fo = UmapFitOut(a[unsafe_offset=6], a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9])
     var output = f32_ptr(a[unsafe_offset=0])
+    var alone = _isolated_list(config, n)
+    config.isolated_at = Int(alone.unsafe_ptr()) if len(alone) > 0 else 0
     var embedding: List[Float32]
     if operation == UMAP_OP_FIT_KNN:
         var target = List[Float32]()
@@ -166,8 +178,15 @@ def _fit_supplied_host(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int, 
     if len(embedding) != n * config.n_components:
         raise Error("UMAP returned an unexpected embedding shape")
     require_finite_f32(embedding, "UMAP returned a non-finite embedding")
+    umap_isolated_rows(embedding, alone, config.n_components)
     _store(output, embedding)
     return config.n_components
+
+
+def _isolated_list(config: UMAPParams, n: Int) -> List[Int32]:
+    """Where a cut fit's rows without an edge are flagged (umap/disconnection.mojo `umap_mark_isolated`); empty for every
+    other fit."""
+    return List[Int32](length=n + 1 if config.cuts() else 0, fill=Int32(0))
 
 
 def _fit_dens_host(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> Int:
@@ -190,6 +209,8 @@ def _fit_dens_host(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) rai
         target = read_f32(a[unsafe_offset=3], n * tdims)
     var fo = UmapFitOut(a[unsafe_offset=10], a[unsafe_offset=11], a[unsafe_offset=12], a[unsafe_offset=4])
     var output = f32_ptr(a[unsafe_offset=1])
+    var alone = _isolated_list(config, n)
+    config.isolated_at = Int(alone.unsafe_ptr()) if len(alone) > 0 else 0
     var embedding: List[Float32]
     if a[unsafe_offset=7] != 0:
         embedding = host_densmap_fit_from_knn_csr(a[unsafe_offset=7], a[unsafe_offset=8], a[unsafe_offset=9], n,
@@ -205,6 +226,7 @@ def _fit_dens_host(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) rai
     require_finite_f32(embedding, "UMAP returned a non-finite embedding")
     if dens.rad_emb != 0:
         host_densmap_embedding_radii(embedding, n, config.n_components, config.n_neighbors, dens.rad_emb)
+    umap_isolated_rows(embedding, alone, config.n_components)  # (after the radii, which umap-learn reads before it too)
     _store(output, embedding)
     return config.n_components
 

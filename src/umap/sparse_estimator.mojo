@@ -22,7 +22,9 @@ from umap.sparse_graph import (
     self_first_knn_device,
     sparse_fuzzy_simplicial_graph_device,
     ug_device_all_finite,
+    ug_mark_cut_device,
 )
+from umap.disconnection import umap_mark_isolated
 from umap.output_metric_device import om_layout_device
 from umap.output_metric_words import OM_EUCLIDEAN
 from umap.sparse_optimizer import optimize_sparse_layout, umap_layout_scalar_checks
@@ -31,6 +33,8 @@ from umap.target_places_device import umap_target_places_device  # lane w1144: `
 from core.fold_x_device import fold_x_fill
 from umap.text_target_device import text_intersection
 from umap.optimizer_identical_device import umap_positive_coo_device
+from umap.pair_metrics import UM_GIVEN, um_served, um_take_given
+from umap.pair_metrics_device import umap_pair_knn_device
 from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_layout_epochs
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
 from umap.graph_out import (
@@ -133,7 +137,7 @@ def _graph_from_device_body(
     ctx.enqueue_copy(dst_buf=d_idx, src_ptr=hi.unsafe_ptr())
     var graph = sparse_fuzzy_simplicial_graph_device(
         ctx, d_idx, d_dist, n_samples, params.n_neighbors,
-        params.set_op_mix_ratio, params.local_connectivity, canonicalize=True,
+        params.set_op_mix_ratio, params.local_connectivity, canonicalize=True, disconnection=params.disconnection,
     )
     _ = hd^
     _ = hi^
@@ -164,6 +168,13 @@ def _exact_knn_search(
         _ = seam_knn_self_search_slot(
             ctx, head, n_samples, n_features, params.n_neighbors, hd.unsafe_ptr(), hi.unsafe_ptr(),
         )
+    elif um_served(params.metric):  # (umap/pair_metrics.mojo: hamming, the truth values', seuclidean, mahalanobis)
+        var again = head.create_sub_buffer[DType.float32](0, nx)
+        umap_pair_knn_device(ctx, head, n_samples, again, n_samples, n_features, params.n_neighbors, params.metric,
+                             params.metric_values, Int(hd.unsafe_ptr()), Int(hi.unsafe_ptr()))
+        _ = again^
+    elif params.metric == UM_GIVEN:  # (precomputed_knn: the caller's own k-NN, no search)
+        um_take_given(params.metric_values, n_samples * params.n_neighbors, Int(hd.unsafe_ptr()), Int(hi.unsafe_ptr()))
     else:
         # the metric option (lane/algos-decomp, 2026-09-27): the kNN's own
         # metric arms, the knn-<metric> lanes' contracts
@@ -208,7 +219,7 @@ def _graph_over_knn(
     if fuzzy:
         return sparse_fuzzy_simplicial_graph_device(
             ctx, d_idx, d_dist, n_samples, params.n_neighbors,
-            params.set_op_mix_ratio, params.local_connectivity, canonicalize=True,
+            params.set_op_mix_ratio, params.local_connectivity, canonicalize=True, disconnection=params.disconnection,
         )
     self_first_knn_device(ctx, d_idx, d_dist, n_samples, params.n_neighbors)
     return SparseFuzzySimplicialGraph(
@@ -422,6 +433,8 @@ def _fitted_graph(
     if fit_out.indptr != 0:
         var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
         umap_publish_graph(graph, umap_graph_capacity(n_samples, params.n_neighbors, target_kind, tkp), fit_out)
+    if params.isolated_at != 0:  # a cut fit (umap/disconnection.mojo): its rows without an edge, for the entry
+        umap_mark_isolated(graph.offsets, params.isolated_at)
     return graph^
 
 
@@ -471,6 +484,8 @@ def umap_fit_graph(
         var kgraph = _graph_knn_device_body(ctx, d_x, n_samples, n_features, params, d_dist, d_idx)
         var hd = ctx.enqueue_create_host_buffer[DType.float32](max(nk, 1))
         var hi = ctx.enqueue_create_host_buffer[DType.uint32](max(nk, 1))
+        if params.cuts():
+            ug_mark_cut_device(ctx, d_idx, d_dist, n_samples, params.n_neighbors, params.disconnection)
         ctx.enqueue_copy(dst_ptr=hd.unsafe_ptr(), src_buf=d_dist)
         ctx.enqueue_copy(dst_ptr=hi.unsafe_ptr(), src_buf=d_idx)
         ctx.synchronize()

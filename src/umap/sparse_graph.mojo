@@ -65,6 +65,7 @@ from core.soft_f64 import (
 )
 from core.fast_radix_sort import fast_radix_sort_pairs_u32, frs_counts_len
 from dbscan.impl.adjgraph.algo import exclusive_scan, scan_blocks_needed
+from umap.disconnection import UMAP_NO_CUT
 from umap.graph import _finite
 
 
@@ -82,6 +83,7 @@ from umap.sparse_graph_cells import (
     SparseFuzzySimplicialGraph,
     ug_constants,
     _ug_nz_kern,
+    ug_row_kept,
     ug_row_rho_kern,
     _ug_msum_kern,
     ug_row_sigma,
@@ -140,12 +142,13 @@ def ug_canon_kernel(idx: UG_U32P, dist: UG_F32P, err: UG_I32P, n_in: Int32, k_in
     dist[unsafe_offset=base] = Float32(0.0)
 
 
-def ug_rho_kernel(
+def ug_rho_kernel[CUT: Bool](
     idx: UG_U32P, dist: UG_F32P, rhos: UG_F32P, err: UG_I32P,
-    n_in: Int32, k_in: Int32, lc: Float32, tol: UInt64,
+    n_in: Int32, k_in: Int32, lc: Float32, tol: UInt64, cut: Float32,
 ):
     """The host's caller-order checks (self in slot 0: key n + 2 row;
-    finite, non-negative, sorted: key n + 2 row + 1), then rho."""
+    finite, non-negative, sorted: key n + 2 row + 1), then rho. `CUT`: over
+    the neighbors nearer than `cut` (`ug_row_kept`), here and below."""
     var row = _ug_gid()
     var n = Int(n_in)
     var k = Int(k_in)
@@ -162,19 +165,22 @@ def ug_rho_kernel(
             _ = Atomic.min(err, Int32(n + 2 * row + 1))
             return
         previous = d
-    rhos[unsafe_offset=row] = ug_row_rho_kern(dist, row, k, lc, tol)
+    rhos[unsafe_offset=row] = ug_row_rho_kern(dist, row, k, ug_row_kept[CUT](dist, row, k, cut), lc, tol)
 
 
-def ug_sigma_kernel(
+def ug_sigma_kernel[CUT: Bool](
     dist: UG_F32P, rhos: UG_F32P, sigmas: UG_F32P, err: UG_I32P,
-    n_in: Int32, k_in: Int32, target: UInt64, tol: UInt64, big: UInt64,
+    n_in: Int32, k_in: Int32, target: UInt64, tol: UInt64, big: UInt64, cut: Float32,
 ):
     """One thread per row; a failed bracket records key 3n."""
     var row = _ug_gid()
     var n = Int(n_in)
     if row >= n:
         return
-    var sigma = ug_row_sigma(dist, row, Int(k_in), rhos[unsafe_offset=row], target, tol, big)
+    var k = Int(k_in)
+    var sigma = ug_row_sigma(
+        dist, row, k, ug_row_kept[CUT](dist, row, k, cut), rhos[unsafe_offset=row], target, tol, big
+    )
     if sf64_is_nan(sigma):
         _ = Atomic.min(err, Int32(3 * n))
         sigmas[unsafe_offset=row] = Float32(0.0)
@@ -182,10 +188,10 @@ def ug_sigma_kernel(
     sigmas[unsafe_offset=row] = sf64_to_f32(sigma)
 
 
-def ug_directed_kernel(
+def ug_directed_kernel[CUT: Bool](
     idx: UG_U32P, dist: UG_F32P, rhos: UG_F32P, sigmas: UG_F32P,
     scol: UG_U32P, sval: UG_F32P, counts: UG_I32P, err: UG_I32P,
-    n_in: Int32, k_in: Int32,
+    n_in: Int32, k_in: Int32, cut: Float32,
 ):
     """One directed row into its `k - 1` slots: memberships in rank order,
     a repeated column keeps the max, then an insertion sort by column. An
@@ -198,7 +204,7 @@ def ug_directed_kernel(
     var base = row * k
     var sb = row * (k - 1)
     var m = 0
-    for j in range(1, k):
+    for j in range(1, ug_row_kept[CUT](dist, row, k, cut)):
         var dst = Int(idx[unsafe_offset=base + j])
         if dst >= n or dst == row:
             _ = Atomic.min(err, Int32(3 * n + 1 + row))
@@ -230,6 +236,53 @@ def ug_directed_kernel(
         scol[unsafe_offset=sb + pos] = col
         sval[unsafe_offset=sb + pos] = val
     counts[unsafe_offset=row] = Int32(m)
+
+
+def _ug_rows[CUT: Bool](
+    ctx: DeviceContext, mut idx: DeviceBuffer[DType.uint32], mut dist: DeviceBuffer[DType.float32],
+    mut rhos: DeviceBuffer[DType.float32], mut sigmas: DeviceBuffer[DType.float32],
+    mut scol: DeviceBuffer[DType.uint32], mut sval: DeviceBuffer[DType.float32],
+    mut counts: DeviceBuffer[DType.int32], mut err: DeviceBuffer[DType.int32], n: Int, k: Int, lc: Float32,
+    cut: Float32,
+) raises:
+    """The build's three launches of a thread a row. Enqueued."""
+    var c = ug_constants(k)
+    var rg = _ug_blocks(n)
+    ctx.enqueue_function[ug_rho_kernel[CUT]](
+        idx.unsafe_ptr(), dist.unsafe_ptr(), rhos.unsafe_ptr(), err.unsafe_ptr(),
+        Int32(n), Int32(k), lc, c[1], cut,
+        grid_dim=rg, block_dim=UG_TPB,
+    )
+    ctx.enqueue_function[ug_sigma_kernel[CUT]](
+        dist.unsafe_ptr(), rhos.unsafe_ptr(), sigmas.unsafe_ptr(), err.unsafe_ptr(),
+        Int32(n), Int32(k), c[0], c[1], c[2], cut,
+        grid_dim=rg, block_dim=UG_TPB,
+    )
+    ctx.enqueue_function[ug_directed_kernel[CUT]](
+        idx.unsafe_ptr(), dist.unsafe_ptr(), rhos.unsafe_ptr(), sigmas.unsafe_ptr(),
+        scol.unsafe_ptr(), sval.unsafe_ptr(), counts.unsafe_ptr(), err.unsafe_ptr(),
+        Int32(n), Int32(k), cut,
+        grid_dim=rg, block_dim=UG_TPB,
+    )
+
+
+def ug_mark_cut_kernel(idx: UG_U32P, dist: UG_F32P, n_in: Int32, k_in: Int32, cut: Float32):
+    """umap-learn's `_knn_indices` and `_knn_dists` of a cut fit: -1 (the int32 of these bits) and infinity where a
+    neighbor is no edge. A thread a cell."""
+    var q = _ug_gid()
+    if q < Int(n_in) * Int(k_in) and not (dist[unsafe_offset=q] < cut):
+        idx[unsafe_offset=q] = UInt32(0xFFFFFFFF)
+        dist[unsafe_offset=q] = UMAP_NO_CUT
+
+
+def ug_mark_cut_device(
+    ctx: DeviceContext, mut idx: DeviceBuffer[DType.uint32], mut dist: DeviceBuffer[DType.float32], n: Int, k: Int,
+    cut: Float32,
+) raises:
+    """`ug_mark_cut_kernel` over a k-NN about to be published. Enqueued."""
+    ctx.enqueue_function[ug_mark_cut_kernel](
+        idx.unsafe_ptr(), dist.unsafe_ptr(), Int32(n), Int32(k), cut, grid_dim=_ug_blocks(n * k), block_dim=UG_TPB,
+    )
 
 
 def ug_compact_kernel(
@@ -434,9 +487,11 @@ def sparse_fuzzy_simplicial_graph_device(
     set_op_mix_ratio: Float32 = Float32(1.0),
     local_connectivity: Float32 = Float32(1.0),
     canonicalize: Bool = True,
+    disconnection: Float32 = UMAP_NO_CUT,
 ) raises -> SparseFuzzySimplicialGraph:
     """The CSR fuzzy graph of a same-data k-NN held on the device (this
-    file's header). `idx` and `dist` are `n x k` row-major, sorted by
+    file's header), cut at `disconnection` (umap/disconnection.mojo). `idx`
+    and `dist` are `n x k` row-major, sorted by
     distance per row; `canonicalize` applies the self-first adapter to them
     in place first. Same refusals, in the same order, as the host builder."""
     var n = n_samples
@@ -451,7 +506,6 @@ def sparse_fuzzy_simplicial_graph_device(
         raise Error("UMAP set operation mix ratio must be in [0, 1]")
     if 4 * n + 1 >= Int(UG_NO_ERROR):
         raise Error("UMAP sparse graph: n_samples is past the Int32 error keys")
-    var c = ug_constants(k)
     var rg = _ug_blocks(n)
     var err = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(err, UG_NO_ERROR)
@@ -465,22 +519,10 @@ def sparse_fuzzy_simplicial_graph_device(
             idx.unsafe_ptr(), dist.unsafe_ptr(), err.unsafe_ptr(), Int32(n), Int32(k),
             grid_dim=rg, block_dim=UG_TPB,
         )
-    ctx.enqueue_function[ug_rho_kernel](
-        idx.unsafe_ptr(), dist.unsafe_ptr(), rhos.unsafe_ptr(), err.unsafe_ptr(),
-        Int32(n), Int32(k), local_connectivity, c[1],
-        grid_dim=rg, block_dim=UG_TPB,
-    )
-    ctx.enqueue_function[ug_sigma_kernel](
-        dist.unsafe_ptr(), rhos.unsafe_ptr(), sigmas.unsafe_ptr(), err.unsafe_ptr(),
-        Int32(n), Int32(k), c[0], c[1], c[2],
-        grid_dim=rg, block_dim=UG_TPB,
-    )
-    ctx.enqueue_function[ug_directed_kernel](
-        idx.unsafe_ptr(), dist.unsafe_ptr(), rhos.unsafe_ptr(), sigmas.unsafe_ptr(),
-        scol.unsafe_ptr(), sval.unsafe_ptr(), counts.unsafe_ptr(), err.unsafe_ptr(),
-        Int32(n), Int32(k),
-        grid_dim=rg, block_dim=UG_TPB,
-    )
+    if disconnection < UMAP_NO_CUT:
+        _ug_rows[True](ctx, idx, dist, rhos, sigmas, scol, sval, counts, err, n, k, local_connectivity, disconnection)
+    else:
+        _ug_rows[False](ctx, idx, dist, rhos, sigmas, scol, sval, counts, err, n, k, local_connectivity, disconnection)
     var doff = _ug_scan(ctx, counts, n)
     var key = Int(_ug_get_i32(ctx, err, 0, 1)[0])
     if key != Int(UG_NO_ERROR):
