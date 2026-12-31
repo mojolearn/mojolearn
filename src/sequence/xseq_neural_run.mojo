@@ -434,10 +434,15 @@ struct XseqMlpPredictRequest(Copyable, Movable):
     var token: Int              # 0: no resident record, upload per call
 
 
+#: the rows one forward of a prediction takes. In a reduced `operand_format` with one scale a tensor they share the scale of a
+#: layer's inputs, so the rule of the prediction's gradient reads it (sequence/rule_rows_perceptron.mojo `_rounded_inputs`)
+comptime MLP_PREDICT_ROWS = 4096
+
+
 def xseq_run_mlp_predict(entry: XseqNeuralEntry, req: XseqMlpPredictRequest, x: Int, params: Int,
                          out_words: Int) raises:
-    """MLP_PREDICT (4096-row chunks) and its result-count refusal."""
-    var ip: List[Int] = [req.rows, req.columns, req.n_outputs, req.activation, req.out_act, 4096, len(req.hidden)]
+    """MLP_PREDICT (`MLP_PREDICT_ROWS` rows a chunk) and its result-count refusal."""
+    var ip: List[Int] = [req.rows, req.columns, req.n_outputs, req.activation, req.out_act, MLP_PREDICT_ROWS, len(req.hidden)]
     for i in range(len(req.hidden)):  # driver-loop: over hidden layer widths
         ip.append(req.hidden[i])
     if req.proba2:

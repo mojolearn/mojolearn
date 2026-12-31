@@ -94,6 +94,14 @@ struct SensProblem(Movable):
                 raise sens_refused(who, "row " + String(j) + " of problem is none that mojolearn.sensitivity.problem answers")
             self.groups = max(self.groups, Int(group) + 1)
 
+    def widened(mut self, count: Int):
+        """Dummy variables on [0, 1] after the problem's own, until there are `count`, each a group of its own."""
+        for _ in range(self.d, count):  # admission: the dummy variables of sample.ff, fewer than the problem's own
+            var row: List[Float64] = [0.0, 1.0, 0.0, 0.0, Float64(SD_UNIF), Float64(self.groups)]
+            self.table.extend(row^)
+            self.d += 1
+            self.groups += 1
+
     def words(self) -> List[UInt64]:
         """The table as the steps read it: float64 words, the last two of a variable whole numbers."""
         var made = List[UInt64](capacity=len(self.table))
@@ -174,6 +182,14 @@ def sens_values(a: FnIntPtr, q: FnIntPtr, rows: Int, who: String) raises -> Sens
     if rows > 0 and y.count() != rows:
         raise sens_refused(who, "X has " + String(rows) + " rows and Y " + String(y.count()) + " values")
     return y^
+
+
+def sens_design_width(d: Int) -> Int:
+    """The columns of the two-level design of d variables, its dummy ones among them: the first power of 2 that is at least d."""
+    var made = 1
+    while made < d:  # small-loop(the bits of the count)
+        made *= 2
+    return made
 
 
 def sens_points(a: FnIntPtr, q: FnIntPtr, slot: Int, d: Int, name: String, who: String) raises -> SensGiven:

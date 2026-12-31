@@ -179,7 +179,7 @@ def kriged_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
                 return -1
             at.append(s.p.reshape(lines[k], [t, 1]))
     var targets = s.p.join(at, 1)
-    if (t + n) * n * d > _MOST_VALUES:
+    if (t + n) * n > _MOST_VALUES:
         return -1
     var gaps = apart_table(s, rows, rows, String("euclidean"), 2.0)
     var far = apart_table(s, targets, rows, String("euclidean"), 2.0)

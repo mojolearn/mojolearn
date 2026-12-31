@@ -30,7 +30,9 @@ from core.operand_kinds import (
     OPERAND_KIND_BF16, OPERAND_KIND_E2M1, OPERAND_KIND_E4M3, OPERAND_KIND_F16, OPERAND_KIND_I15, OPERAND_KIND_I4,
     OPERAND_KIND_I8,
 )
-from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GT, rule_mark
+from gemm.mx_words import MX_BLOCK, mx_blocks  # the elements that share a scale in a block-scaled format (a leaf)
+from sequence.xseq_neural_run import MLP_PREDICT_ROWS  # the rows of a prediction that share a tensor's one scale
+from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GE, RULE_GT, rule_mark
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.member_rule_kit import (
     member_class_pull, member_items, member_kept, member_pair_pull, MR_EXP, MR_RELU, MR_SIGMOID, MR_TANH,
@@ -43,12 +45,6 @@ MLPClassifier.predict_proba|layers||hidden_layer_sizes,activation,operand_format
 MLPClassifier.predict_log_proba|layers||hidden_layer_sizes,activation,operand_format,#text out_activation_,#text n_outputs_|log_classes
 MLPRegressor.score|score|predict|hidden_layer_sizes,activation,operand_format,#text out_activation_|r2
 """
-
-#: the elements that share a scale in a block-scaled format (gemm/mx_words.mojo MX_BLOCK, which this unit does not compile)
-comptime _BLOCK = 32
-#: the rows of a prediction that one forward takes (sequence/xseq_neural_run.mojo `xseq_run_mlp_predict`), and so the rows that
-#: share a tensor's scale
-comptime _FORWARD_ROWS = 4096
 
 #: the estimators that are one network, run as the session's own operations (autograd/member_compose.mojo THE LINE;
 #: autograd/member_compose_nets.mojo): the attribute that holds the fitted numbers, and the cell; `classes`: it answers chances
@@ -98,20 +94,20 @@ def _rounded(mut p: RuleProgram, x: Int, word: Int) raises -> Int:
     (1, 0). The line is the product's own group (a row's exponent, a block's scale), and m gives it the tensor's scale.
     bfloat16 has no scale and keeps 8 significant bits: the line (x_i, 64 |x_i|) in 15-bit integers, whose exponent is then
     seven places below x_i's leading bit: x_i is a whole number from 128 to 255 of that unit, rounded to nearest, ties to
-    even, which is the bfloat16 rounding (a magnitude under 2^-106 is 0 here)."""
+    even, which is the bfloat16 rounding (a magnitude under 2^-126 is 0 here)."""
     var rows = p.dim(x, 0)
     var cols = p.dim(x, 1)
     var kind = operand_format_forward(word)
     var name = _product_of(kind)
     var marks = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
     if operand_format_blocks(word):
-        var across = (cols + _BLOCK - 1) // _BLOCK
-        var filled = p.fit(x, 1, _BLOCK * across)
-        var lines: List[Int] = [rows * across, _BLOCK]
+        var across = mx_blocks(cols)
+        var filled = p.fit(x, 1, MX_BLOCK * across)
+        var lines: List[Int] = [rows * across, MX_BLOCK]
         var laid = p.reshape(filled, lines)
-        var unit = p.pattern(_BLOCK, RULE_EQ)
+        var unit = p.pattern(MX_BLOCK, RULE_EQ)
         var made = p.call(name, [laid, unit], marks, lines)
-        var whole: List[Int] = [rows, _BLOCK * across]
+        var whole: List[Int] = [rows, MX_BLOCK * across]
         var back = p.reshape(made, whole)
         return p.narrow(back, 1, 0, cols)
     if kind == OPERAND_KIND_F16:  # (the one product here that is a @ b)
@@ -124,6 +120,12 @@ def _rounded(mut p: RuleProgram, x: Int, word: Int) raises -> Int:
     if kind == OPERAND_KIND_BF16:
         beside = p.scale(sizes, Float32(64))
     else:
+        if kind == OPERAND_KIND_E4M3 or kind == OPERAND_KIND_F16:
+            # (these elements hold a NaN, which counts as nothing in the scale: a row of X with a NaN leaves the others theirs.
+            # In the other kinds it makes the whole tensor NaN, as `worst` does)
+            var zero = p.number(sizes, Float32(0))
+            var numbers = p.compare(RULE_GE, sizes, zero)
+            sizes = p.pick(numbers, sizes, zero)
         var largest = p.worst(sizes)
         var top = p.reshape(largest, single)
         var ones = p.full(column, Float32(1))
@@ -139,12 +141,12 @@ def _rounded(mut p: RuleProgram, x: Int, word: Int) raises -> Int:
 def _rounded_inputs(mut p: RuleProgram, h: Int, word: Int) raises -> Int:
     """`_rounded` of a layer's inputs h: a prediction of more rows than one forward takes rounded each forward's rows alone."""
     var rows = p.dim(h, 0)
-    if rows <= _FORWARD_ROWS or operand_format_blocks(word) or operand_format_forward(word) == OPERAND_KIND_BF16:
+    if rows <= MLP_PREDICT_ROWS or operand_format_blocks(word) or operand_format_forward(word) == OPERAND_KIND_BF16:
         return _rounded(p, h, word)
     var parts = List[Int]()
     var first = 0
     while first < rows:  # small-loop(the prediction's forwards)
-        var count = min(_FORWARD_ROWS, rows - first)
+        var count = min(MLP_PREDICT_ROWS, rows - first)
         var part = p.narrow(h, 0, first, count)
         parts.append(_rounded(p, part, word))
         first += count
@@ -267,6 +269,10 @@ struct PerceptronRules(MemberFamily):
     @staticmethod
     def lines() -> StaticString:
         return PERCEPTRON_LINES
+
+    @staticmethod
+    def reads_empty() -> StaticString:
+        return "hidden_layer_sizes"  # (a network without a hidden layer: `layers_rule` is then the chain rule of one line)
 
     @staticmethod
     def composed() -> StaticString:

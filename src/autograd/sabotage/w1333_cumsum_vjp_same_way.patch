@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_import.mojo b/autograd/higher_import.mojo
+--- a/autograd/higher_import.mojo
++++ b/autograd/higher_import.mojo
+@@ -401,7 +401,7 @@
+             before *= node_shape.d[k]
+         if axis < 0:
+             raise Error("autograd: internal: create_graph read no axis from a cumsum's node")
+-        return imp_cumsum(tape, ex, g, axis, n.saved.i5 == 1, n.saved.i4 == 0)
++        return imp_cumsum(tape, ex, g, axis, n.saved.i5 == 1, n.saved.i4 == 1)  # SABOTAGE w1333-cumsum-vjp-same-way (audit w1333): the recorded VJP of a running sum runs the way the forward ran
+     # two operands, and where
+     if kind == IMP_WHERE:
+         if edge == 2:

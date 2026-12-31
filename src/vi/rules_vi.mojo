@@ -69,8 +69,8 @@ def vi_rule_holds(rule: Int) -> Bool:
 def vi_rule_words(name: String) -> String:
     """What a refusal adds. Error path only."""
     if name == "infer.svi_run" or name == "infer.svi_update":
-        return String(". Its rule serves svi_state and args; the parameters that a run answers for an AutoLaplaceApproximation, and the steps of "
-                      + "'TraceGraph_ELBO', have none")
+        return String(". Its rule serves svi_state and args; init_params is where a run begins and is held; the parameters that a run answers for "
+                      + "an AutoLaplaceApproximation, and the steps of 'TraceGraph_ELBO', have none")
     if name == "infer.elbo_loss" or name == "infer.elbo_value_and_grad":
         return String(". Its rule serves the loss, in params and args; a second derivative of the loss is not offered")
     if name == "infer.svi_evaluate" or name == "infer.svi_evaluate_and_grad":
@@ -217,7 +217,7 @@ def _predict_rule(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) rai
 
 def _steps_rule(rule: Int, call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
     """One answer of a run of the optimizer, or of one step, in the state it began from and in the data."""
-    var allowed: List[String] = [String("svi_state"), String("args"), String("model"), String("guide")]
+    var allowed: List[String] = [String("svi_state"), String("args"), String("model"), String("guide"), String("init_params")]
     var words: List[String] = [String("grad_params"), String("grad_state"), String("grad_losses")]
     var which = call.output + (1 if rule == VI_UPDATE_RULE else 0)  # (a step answers no parameters)
     if which >= len(words) or not rule_named_only(call, allowed):

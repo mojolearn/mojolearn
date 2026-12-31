@@ -203,6 +203,7 @@ from autograd.function_rule_kit import (
     RuleProgram, RuleCall, RuleBuild, rule_mark, RULE_EQ, RULE_GE, RULE_LE, RULE_GT, RULE_EPS,
 )
 from autograd.rankn import ShapeN  # lane w1301c: a problem's shapes (`solver_problem_call`)
+from autograd.function_node_words import OPS_FUNCTION_OUTPUT  # audit w1333: `_asks_the_call`
 # the node's arguments, read by the rule of every function that takes a program (the names this family's rules call are kept)
 from optimize.rule_arguments import (
     rule_absent as _absent, rule_named_only as _named_only, rule_objective as _made, rule_program_of as _program_of,
@@ -1054,17 +1055,36 @@ def _inlined(mut into: RuleProgram, source: RuleProgram, feeds: List[Int]) raise
     return at^
 
 
+def _asks_the_call(source: RuleProgram, answer: Int) -> Bool:
+    """Whether a node of `source` reads ANOTHER OUTPUT OF THE CALL ITSELF: `RuleProgram.output` of value `answer`, the
+    function's own answer given as the program's input (`RuleBuild.keep_output`, `keep_kept`, `keep_whole_output`; a
+    guard's `output(r.n, ..)`). Audit w1333: such a node names the call by the value it reads. Written a problem at a
+    time it would read a problem's ROW of the answer, which no call made (a narrow and a reshape made it), and what
+    it asks for is the whole batch's output, not that problem's: `solver_problems` answers False for such a rule.
+    (A question the rule itself puts, `output` of a call node of its own, is copied with its call and is not this.)
+    One walk of the one problem's nodes, once per binding."""
+    for k in range(source.p.n_nodes()):  # driver-loop: over the one problem's nodes (their words, once per binding)
+        if (source.p.code[k] == OPS_FUNCTION_OUTPUT and source.p.a_at[k + 1] > source.p.a_at[k]
+                and source.p.args[source.p.a_at[k]] == answer):
+            return True
+    return False
+
+
 def solver_problems(call: RuleCall, mut r: RuleBuild, carried: List[Bool], one: RuleBuild) raises -> Bool:
     """THE RULE OF A BATCH OF PROBLEMS written into `r` from the rule of one problem, `one` (built on
     `solver_problem_call(call, carried)` and not finished): the note above. `carried`: by input, whether it carries the
     problems' axis. The order of `r`'s programs is every rule's: what the backward reads of EVERY problem first, then
     the gradient, then the problems' backward nodes. False: the one problem's rule read its gradient in a way this
-    cannot repeat (none does). Once per binding."""
+    cannot repeat (none does), or reads another output of the call from the answer (`_asks_the_call`: solve_ivp's
+    continuous adjoint without t_eval given as a tensor reads the call's `t`): the function's standard refusal says
+    what is served. Once per binding."""
     var problems = call.out_shape.d[0]
     var inputs = one.n
     var keeps = len(one.saved)
     var reads_gradient = one.backward.p.n_in == keeps + 1
     if not reads_gradient and not one.gives_nothing():
+        return False
+    if _asks_the_call(one.forward, inputs) or _asks_the_call(one.guard, inputs):
         return False
     # THE GUARD: the one problem's condition on every problem; any that fails refuses, in its words
     if one.guard_text.byte_length() > 0 and len(one.guard.p.outs) > 0:
@@ -2342,7 +2362,8 @@ def fn_solver_words(name: String) -> String:
                       + "'LSODA'; adjoint='continuous': the continuous adjoint of any, with rtol and atol given as "
                       + "numbers), and gradients with respect to y0, args, t_span and t_eval; the answer y carries them, "
                       + "and with events, by the continuous adjoint, y at t_eval, t_events and y_events. States as the "
-                      + "rows of y0 (with t_eval) are served by adjoint='continuous': the steps of each are not kept")
+                      + "rows of y0 are served by adjoint='continuous' with t_eval given as a tensor: the steps of each "
+                      + "are not kept")
     if name == "integrate.odeint":
         return String(". Its rule serves the continuous adjoint, with rtol and atol given as numbers or None and "
                       + "without a band, tcrit, hmin, order limits or full_output, and gradients with respect to y0 and "

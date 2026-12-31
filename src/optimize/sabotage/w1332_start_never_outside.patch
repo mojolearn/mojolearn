@@ -1,0 +1,10 @@
+diff --git a/optimize/start_test_body.mojo b/optimize/start_test_body.mojo
+--- a/optimize/start_test_body.mojo
++++ b/optimize/start_test_body.mojo
+@@ -44,5 +44,5 @@
+             if v < given[unsafe_offset=bounds_at + j] or v > given[unsafe_offset=bounds_at + n + j]:
+                 outside = True
+-        if outside:
++        if outside and n < 0:  # SABOTAGE (w1332-start-never-outside): a start outside its bounds is not said, on both columns
+             broken |= START_OUTSIDE
+     return broken

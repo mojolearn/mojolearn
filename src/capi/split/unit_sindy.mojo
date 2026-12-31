@@ -4,8 +4,8 @@
 (sindy/sindy_entry.mojo) and the derivative rules of its functions (sindy/rules_sindy.mojo). Beside sindy/ it compiles the program form of a
 caller's function (usermodel/, optimize/fn_shared.mojo), the substitution's float64 cell (cholesky/trsm_cell.mojo), the random streams
 (randstreams/stream.mojo), the checkpoint writer (training/checkpoint.mojo, for a model saved as a program) and leaves. An edit under sindy/
-rebuilds this library alone. It calls integrate.solve_ivp, signal.savgol_coeffs and fftpack.diff by name through the C interface, so no solver,
-filter or transform is compiled here. It asks no
+rebuilds this library alone. It calls integrate.solve_ivp and fftpack.diff by name through the C interface, so no solver,
+filter or transform is compiled here (the weights of a smoothing window are the leaf signal/savgol_weights.mojo's). It asks no
 other unit but so and through the rule door, and answers none. No member family. Exports `mjunit_sindy_v1` only (capi/split/unit_dae.mojo's form)."""
 from core.function_schema_rows_sindy import function_schema_rows_sindy
 from core.member_schema_seam import schema_rows_put

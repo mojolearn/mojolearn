@@ -1,0 +1,8 @@
+diff --git a/vi/vi_fn_entry.mojo b/vi/vi_fn_entry.mojo
+--- a/vi/vi_fn_entry.mojo
++++ b/vi/vi_fn_entry.mojo
+@@ -277,3 +277,3 @@
+     else:
+-        lay.hold(VO_STATE, start_of(a, q, A_INIT, guide, _parameter_numbers(guide), vi_seed(q, where), where))
++        lay.hold(VO_STATE, state_of(guide, vi_seed(q, where)))  # SABOTAGE (w1338-start-unread-backward)
+     lay.room(VO_C, max(p, lay.p[VS_PN]))

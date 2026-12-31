@@ -1,8 +1,8 @@
 diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
 --- a/bayesopt/acq_cells.mojo
 +++ b/bayesopt/acq_cells.mojo
-@@ -338,3 +338,3 @@
+@@ -376,3 +376,3 @@
              var slope = D64_ZERO
--            total = dadd(total, _log_allowed(room, head[unsafe_offset=AH_ETA], slope))
-+            _ = _log_allowed(room, head[unsafe_offset=AH_ETA], slope)  # SABOTAGE (w1290-sampled-bound-unsaid)
+-            total = dadd(total, _log_allowed(room, head[unsafe_offset=AH_ETA], fat, slope))
++            _ = _log_allowed(room, head[unsafe_offset=AH_ETA], fat, slope)  # SABOTAGE (w1290-sampled-bound-unsaid)
              slopes[unsafe_offset=o] = dadd(slopes[unsafe_offset=o], slope if side == 0 else dneg(slope))

@@ -9,10 +9,11 @@ written for whoever adds a format or a capability to one: read the last table fi
 |---|---|---|
 | The kinds, one table | `src/core/operand_kinds.mojo` | a number and a row a kind: the bits of a code, integer or not, how a product is accumulated, what a tensor carries beside its codes, the longest exact sum |
 | The perceptron's formats, one table | `src/core/operand_formats.mojo` | a row a value of `operand_format`: its spelling, word, library unit, forward kind, gradient kind, and whether a tensor has one scale or one every 32 elements of a row |
-| The floating elements | `src/gemm/mx_cells.mojo` | one pack and one unpack of an element with a scale byte (`mx_pack_value`, `mx_unpack_value`), and the pack of a block of 32 (`mx_pack_block`); integer steps on the words of a float32 |
+| The floating elements | `src/gemm/mx_cells.mojo` | one pack and one unpack of an element with a scale byte (`mx_pack_value`, `mx_unpack_value`), and the pack of a block of 32 (`mx_pack_block`), along a row or down a column of the matrix as it lies; integer steps on the words of a float32 |
 | The operands of a product | `src/gemm/operand_cells.mojo` | the scan of a tensor's largest magnitude, its scale, the pack of a run, the two cells of a product (`operand_fold_cell`, `operand_int_cell`) |
 | The two accumulations | `src/gemm/fold_cell.mojo` | `fold_cell`: float32 sums in the one fixed order of `linalg.matmul`, and `fold_cell_scaled`, the same body with a scale that changes along the sum (`FoldScale`); `int_sum`: exact integer sums |
 | The rounding and the rescale of the integer codes | `src/gemm/int8_seams.mojo`, `src/checks/numerics_int15.mojo` | nearest with ties to even, clamped; the sum to float32 once, times a power of two |
+| The power of two of a row of integers | `src/checks/integer_codes.mojo` | `code_quotient`, `code_sum_value`: one rule for INT15, INT8 and INT4, public and in training, exact where 2^e is no float32 too; the exponent of a row that holds a NaN |
 | The launches and the host loops | `src/gemm/operand_device.mojo`, `src/gemm/host/operand_host.mojo`, `src/gemm/mx_device.mojo`, `src/gemm/host/mx_host.mojo` | the kind is a compile-time parameter, chosen once a call |
 | The public entry | `src/gemm/operand_fn_entry.mojo`, schema `src/core/schema/functions/linalg_fp8.json`, unit `operands` | the functions of the reduced formats but bfloat16, int8 and int15, which are the linear algebra's (`linalg.json`, `src/gemm/linalg_fn_entry.mojo`) |
 | The training step | `src/sequence/operand_mlp_step.mojo`, unit `operandsnn` | the three products of a layer for every reduced format, straight through the rounding |
@@ -45,9 +46,10 @@ anything. (int8's product may run on an integer matrix unit, whose sums are exac
 Tests of each format, in `src/core/schema/verify_lanes.d/`: `linalg_w950.json` (FP8), `linalg_w946.json` (MXFP8, MXFP4),
 `linalg_w970.json` (FP16, FP4, FP64), `linalg_int4_w1319.json` (INT4), `linalg_mx_w1320.json` (the MXFP8 and MXFP4 products,
 the FP16 and FP4 conversions), `formats_w1331.json` (BF16's bits on the left and its gradients), `formats_w1323.json` (exact numbers, half
-units and packed sizes of all of them), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`, `mlp_w970.json`,
+units and packed sizes of all of them), `formats_w1332.json` (INT15 rows at 2^-120 and 2^100), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`, `mlp_w970.json`,
 `mlp_w987.json`, `mlp_int4_w1321.json`, `mlp_mx_w1322.json` and `coverage_w985_mlp_*.json` (training), `linalg_forms_w1248.json` (gradients),
-`residency_gen_linalg.json` and `residency_w1283_linalg.json` (no array crosses between host and device). Native checks, in
+`formats_w1339.json` (the left operand's element format, a gradient beside a NaN), `residency_gen_linalg.json` and
+`residency_w1283_linalg.json` (no array crosses between host and device). Native checks, in
 `src/checks/native_tests/`: `fp8_gemm_check`, `fp8_gemm_gpu`, `fp8_mlp_check`, `mx_formats_check`, `operand_formats_check`,
 `operand_formats_gpu`, `int8_linalg`, `lowbit_oracles`, `oracle_lowbit`. The fault arms: `src/gemm/sabotage/`,
 `src/sequence/sabotage/` and `src/decomposition/checks/sabotage/`, listed in `tools/identity_lanes/coverage_sabotage.tsv`.
@@ -74,11 +76,18 @@ P: present. PART: partial, what is missing below. A: absent. n/a: the format nee
   `matmul`'s).
 - A NaN, one rule: a format whose codes have a NaN keeps it as an element (BF16, FP16, FP8, MXFP8). One whose codes have
   none makes the smallest group that shares a scale NaN: the row of INT4, INT8 and INT15 (the exponent 2147483647, the
-  codes 0; `src/gemm/int8_seams.mojo`), the block of MXFP4, the array of FP4 and of every one-scale operand.
+  codes 0; `src/checks/integer_codes.mojo`), the block of MXFP4, the array of FP4 and of every one-scale operand.
 - Stored codes, one form: what a code array needs beside it is an argument of its own, by name: `scale_a`, `scales_a`,
   `exponents_a`, `lo_a`, and the same for `b`.
 - MXFP8 and MXFP4 have no kind of their own in `src/core/operand_kinds.mojo`: a block's elements are the kinds of FP8 and FP4,
   and what differs is where the scale of an element is read (one byte a tensor, or one every 32 elements of a row).
+- MXFP8 and MXFP4, a row of c elements, c no multiple of 32: the last block is short and has its own scale byte; stored are c
+  code bytes (ceil(c / 2) in 4 bits) and ceil(c / 32) scale bytes. The specification (6.2) assumes rows padded to whole
+  blocks. The numbers agree: the scale is taken from the largest magnitude, which a zero never raises, so a padded block has
+  the short one's scale and elements (`mx_pack_block`).
+- FP8 and MXFP8, a number past the largest element: the specification (5.3.1) asks for both of its methods. `saturate=True`, the
+  default of `to_fp8` and `to_mxfp8`, is SAT; `saturate=False` is OVF, a NaN in E4M3 and an infinity in E5M2 (`mx_limit`). The
+  products and training saturate. 4-bit elements only saturate, as the specification requires.
 - Every language: the packages are generated from the schema, so a public function is in all of them.
 
 ## The record: accuracy, model quality, memory

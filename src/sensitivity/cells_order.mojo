@@ -409,7 +409,7 @@ def _summary[KIND: Int](v: Int, p: TailsP, a: TailsP, d0: TailsP):
             best = x if disnan(best) or dlt(x, best) else best
         elif KIND == 3:
             best = x if disnan(best) or dgt(x, best) else best
-    comptime if KIND == 1 or KIND == 4:
+    comptime if KIND == 1 or KIND >= 4:
         best = ddiv(total, dfrom_int(many))
     comptime if KIND == 2:
         var two = D64_ZERO  # the two in the middle, one number where their count is odd
@@ -427,13 +427,17 @@ def _summary[KIND: Int](v: Int, p: TailsP, a: TailsP, d0: TailsP):
             if place == many // 2:
                 two = dadd(two, x)
         best = dmul(D64_HALF, two) if many > 0 else D64_NAN
-    comptime if KIND == 4:
+    comptime if KIND >= 4:
         var squares = D64_ZERO
         for s in range(classes):  # the classes
             var x = own[unsafe_offset=s]
             if not disnan(x):
                 squares = dadd(squares, dmul(dsub(x, best), dsub(x, best)))
-        best = ddiv(dsqrt(ddiv(squares, dfrom_int(many))), best)
+        var spread = dsqrt(ddiv(squares, dfrom_int(many)))
+        comptime if KIND == 4:
+            best = ddiv(spread, best)
+        else:
+            best = spread
     d0[unsafe_offset=v] = best
 
 

@@ -86,8 +86,8 @@ def _handed(call: RuleCall, mut r: RuleBuild, arguments: String, mut kept: List[
         return False
     for k in range(json_count(doc, root)):  # small-loop(the node's arguments)
         var name = doc.names[root][k].copy()
-        if name == "device" or name == "numeric_mode":
-            continue  # (the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
+        if name == "device" or name == "numeric_mode" or name == "backend":
+            continue  # (backend has one word; the device is the program's own word: autograd/function_rule_kit.mojo `RuleProgram.tail`)
         var at = json_item(doc, root, k)
         if json_kind(doc, at) == JSON_OBJECT:
             if json_member(doc, at, "@value") >= 0:

@@ -159,6 +159,12 @@ def lsq_device_finite(address: Int, count: Int) raises -> Bool:
     return (lent_marks(_ctx(), address, count) & (LENT_NAN | LENT_INFINITE)) == 0
 
 
+def lsq_device_nan(address: Int, count: Int) raises -> Bool:
+    """Whether the `count` float32 words lent at device `address` hold a NaN (audit w1334: curve_fit's nan_policy finds
+    it where the data lies; before, the data came home for the test): one launch, one word read back."""
+    return (lent_marks(_ctx(), address, count) & LENT_NAN) != 0
+
+
 def _up(ctx: DeviceContext, address: Int, count: Int, lent: Bool = False) raises -> DeviceBuffer[DType.float32]:
     """`count` float32 words at `address` (the caller's, alive for the call; `lent`: device words, read where they lie), or
     a one-word stand-in for an array the kernels never read (no data y, no weights)."""
@@ -170,9 +176,11 @@ def _up(ctx: DeviceContext, address: Int, count: Int, lent: Bool = False) raises
 
 
 def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: Int, w_at: Int, w_count: Int, m: Int,
-                    n: Int, tall: Int, whole: Bool, x_at: Int = 0, x_count: Int = 0, y_lent: Bool = False) raises:
+                    n: Int, tall: Int, whole: Bool, x_at: Int = 0, x_count: Int = 0, y_lent: Bool = False,
+                    w_lent: Bool = False) raises:
     """The solve's words: the point plan `pp` (`whole`: the program's own plan, optimize/lsq_whole.mojo), the data y
-    (y_count words at y_at; 0: none; `y_lent`: on the device, read there) and the weights (likewise) uploaded once, the
+    (y_count words at y_at; 0: none; `y_lent`: on the device, read there) and the weights (likewise; `w_lent`, audit
+    w1334: made on the device, read there) uploaded once, the
     x_count words of xdata that lie at device x_at (0: none) copied over the plan's last ones; the workspace, the terms,
     the sums' two levels, the m x (n + 1) rows and, for a problem whose rows are factored, the QR's scratch and triangle:
     `tall` rows are (m, or the n + 1 a problem of fewer points is filled up to with rows of zeros; 0: none). One wait."""
@@ -210,7 +218,7 @@ def lsq_device_open(mut dev: LsqDevice, pp: List[Float32], y_at: Int, y_count: I
     else:
         dev.held.append(_up(ctx, Int(pp.unsafe_ptr()), len(pp)))
     dev.held.append(_up(ctx, y_at, y_count, y_lent))
-    dev.held.append(_up(ctx, w_at, w_count))
+    dev.held.append(_up(ctx, w_at, w_count, w_lent))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](room))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](m))
     dev.held.append(ctx.enqueue_create_buffer[DType.float32](blocks))

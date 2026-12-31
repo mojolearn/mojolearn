@@ -1,0 +1,7 @@
+--- a/dmd/fit.mojo
++++ b/dmd/fit.mojo
+@@ -306,3 +306,3 @@
+         var b = dm_least[DEVICE](a, kit, modes, mx_cols(kit, x, at, at + 1), held)
+-        if at > 0 and ask.taken_back:  # (back to the first time by eigs^at)
++        if at > 0:  # SABOTAGE w1330-taken-back-unasked: every fit answers the amplitudes of the first time
+             for i in range(r):  # small-loop(the modes)

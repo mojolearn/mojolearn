@@ -1,7 +1,7 @@
 --- a/dmd/rules_fits.mojo
 +++ b/dmd/rules_fits.mojo
-@@ -591,3 +591,3 @@
-     if word == "imag":
+@@ -608,3 +608,3 @@
+     if _held_by(call, String("imag")):
 -        re = s.p.full([r], Float32(0))
 +        re = s.p.full([r], Float32(1))  # SABOTAGE w1310-rule-held-part-free: a growth that is held moves
-     elif word == "stable":
+     elif _held_by(call, String("stable")):

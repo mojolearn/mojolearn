@@ -10,13 +10,15 @@ the RESULT with `device_result_free` as its callback; the RESULT's last holder c
 `result_drop`: mojolearn_result_free, or the last DLPack export's deleter, on any thread). A run that raises before a
 RESULT took the owner frees it itself; a function's entry holds it as a `DeviceAnswer`, which does.
 
-CARE: once per output of a call that answers on the device; nothing for any other call. No state: the free callback a
-field carries is this binary's own copy, so a second binary compiling this file frees what it allocated."""
+CARE: once per output of a call that answers on the device; nothing for any other call. The one state is the process's count
+of the answers alive (core/resident_upload_count.mojo RUC_DEVICE_ANSWERS), one for every binary; the free callback a field
+carries is this binary's own copy, so a second binary compiling this file frees what it allocated."""
 from std.memory.alloc import unsafe_alloc
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_route import VENDOR_HIP, VENDOR_METAL
 from core.device_work_lock import DeviceWorkHold, device_work_entry_root0
 from core.member_route_rule import MEMBER_ROUTE_VENDOR
+from core.resident_upload_count import device_answers_note
 from core.result_array import ResultArray, result_device_field
 
 comptime _OwnedBytes = DeviceBuffer[DType.uint8]
@@ -35,6 +37,7 @@ def device_result_free(owner: Int) abi("C") -> NoneType:
     var p = _OwnedPtr(unsafe_from_address=owner)
     p.unsafe_deinit_pointee()
     p.unsafe_free()
+    device_answers_note(-1)
     hold.give()
     return None
 
@@ -54,6 +57,7 @@ def device_result_owner(ctx: DeviceContext, nbytes: Int, mut address: Int) raise
     address = Int(buf.unsafe_ptr())
     var block = unsafe_alloc[_OwnedBytes](1)
     block.unsafe_write(buf^)
+    device_answers_note(1)
     return Int(block)
 
 

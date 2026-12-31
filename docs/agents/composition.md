@@ -125,13 +125,20 @@ with ml.ops.Session(record=False) as s:
   them where the inner dimension (for a convolution: channels times the kernel's taps) is at most 64; with a longer one
   the mapped product follows the product kernel's own rule for its larger shape, the same on every device. A mapped
   `cross_entropy` of integer class ids with `reduction='mean'` or `'sum'` adds the same terms in another order than the
-  unmapped one (`reduction='none'` and float class codes have the same bits).
+  unmapped one (`reduction='none'` and float class codes have the same bits). `vmap_report` says it for your program and
+  your count of units: `"same_bits"` is true for an operation whose mapped value has, a unit, the bits of the unmapped
+  program on that unit, and the report's own `"same_bits"` is true when every operation's is.
+- A solver's gradient through one mapped call of `integrate.solve_ivp` needs `t_eval` given as a tensor.
 - `grad`, `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp` are served for programs written from the operations listed under
   "A function of your own" and from softmax, log_softmax, linear, where, the comparisons, gelu, silu, leaky_relu, elu, the
   hard sigmoid and swish, clamp and the squared, absolute and logistic losses (one output, tensors of one or two
   dimensions); each can be applied to its own answer, so `program.grad().grad()` is a second derivative. `argnums` may be
   a list for the Jacobians and the Hessian (one output for each input; for the Hessian one for each pair). Any other
   operation is refused by name.
+- At a kink a derivative program answers what `backward` answers: `relu`, `abs` and the absolute loss 0 at 0,
+  `leaky_relu` and `elu` their lower slope at 0, `clamp` passes at its bounds, `minimum` and `maximum` give half to each
+  operand at a tie, and `pow` of two tensors answers 0 into the base where the exponent is 0 and 0 into the exponent
+  where the base is 0 and the exponent is not negative. A second derivative is that of the side the point is on.
 - Per-example gradients of a network with shared weights: `loss.grad(argnums=w).vmap(in_axes=[0, 0, None], axis_size=n)`
   for a loss program of (x, y, weights).
 - For a program that calls the library (`Session.function`, a solver), the gradient is taken when the program runs

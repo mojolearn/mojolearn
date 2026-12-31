@@ -35,7 +35,7 @@ answers float64 (every float32 value is exact in float64). State: none.
 """
 from core.device_write import on_device
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_CLUSTER, MEMBER_NOTICE_CATEGORY_USER
 from core.result_array import result_notices_append
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -55,6 +55,7 @@ from hierarchy.linkage_fn import (
     condensed_count, ObservedDistances, optimal_turned, optimal_turns, merge_ranks, cut_tree_run, _narrow,
 )
 from hierarchy.row_steps import given_numbers, lent_turned
+from hierarchy.uncondensed import UNCONDENSED_TEXT, looks_uncondensed
 
 comptime HIERARCHY_FN_ABI = "mojolearn.hierarchy.functions.v1"
 comptime HIERARCHY_FN_LINKAGE = 0
@@ -192,11 +193,17 @@ def _run[O: ClusterOps](mut ops: O, operation: Int, a: _IntP, q: _IntP, f: _F64P
         var condensed = q[unsafe_offset=2] == 1
         var y = GivenWords(a[unsafe_offset=0], rows if condensed else rows * cols, _there(a, q, 0))
         var merges = 0
+        # SciPy's one look at the observations: a square matrix that reads as a distance matrix
+        var mistaken = not condensed and rows == cols and looks_uncondensed(ops, y, rows)
         var z = linkage_run(ops, y, rows, cols, condensed, q[unsafe_offset=3], q[unsafe_offset=4], q[unsafe_offset=5] != 0,
                             merges)
         var made = ClusterAnswers(y.there)
         made.wide(ops, String("Z"), z, [merges, 4], fields)
         made.done(ops, fields)
+        if mistaken:
+            var texts: List[String] = [String(UNCONDENSED_TEXT)]
+            var categories: List[Int] = [MEMBER_NOTICE_CATEGORY_CLUSTER]
+            result_notices_append(fields, texts, categories)
         return
     var m = q[unsafe_offset=0]
     if q[unsafe_offset=5] != 4:

@@ -181,6 +181,14 @@ class WavFileWarning(UserWarning):
     """A part of a WAV file is not understood, or the file ends early."""
 
 
+class LinAlgWarning(RuntimeWarning):
+    """A matrix is ill-conditioned or exactly singular, and the answer may not be accurate."""
+
+
+class ClusterWarning(UserWarning):
+    """The observations look like a distance matrix that was not condensed."""
+
+
 class DegenerateDataWarning(RuntimeWarning):
     """The data are degenerate and a result may not be reliable."""
 

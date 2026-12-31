@@ -24,6 +24,7 @@ from core.lse_line import lse_softmax_from_max
 from core.philox_neural import neural_normal_at, neural_unit_at
 from autograd.special_fn import spf_unary_value, spf_unary_vjp_value, spf_count_value, spf_count_grad, SpfCountGrad
 from autograd.special_fn import spf_gamma_draw, spf_poisson_draw, spf_zi_zero
+from autograd.special_fn import spf_trigamma_vjp_value  # audit w1333: OP_SPF_TRIGAMMA_VJP
 
 comptime OP_SPF_UNARY = 7400
 comptime OP_SPF_UNARY_VJP = 7401
@@ -42,6 +43,10 @@ comptime OP_SPF_TAKE_COLS = 7413
 # (7410 to 7412, 7414 and 7415 are free: they were fault arms' kernels)
 # lane onnx-ops-5 (2026-11-29): the seeded Bernoulli draw (ONNX Bernoulli with a seed, session code 248)
 comptime OP_SPF_BERNOULLI = 7416
+# audit w1333 (2027-01-01): the VJP of the trigamma node a recorded backward of digamma makes (a third derivative
+# through lgamma), in a kernel of its own, so that OP_SPF_UNARY_VJP, which every lgamma and digamma backward launches,
+# does not hold the zeta body of polygamma(2, x) (its inlined size on Metal; AGENTS.md part 6)
+comptime OP_SPF_TRIGAMMA_VJP = 7417
 comptime OP_SPF_FIRST = 7400
 comptime OP_SPF_LAST = 7419
 
@@ -79,6 +84,13 @@ def op_spf_unary(t: Int, a: Args):
 def op_spf_unary_vjp(t: Int, a: Args):
     """p0 the forward input, p2 upstream, p3 destination. i1 kind. Thread t = element t."""
     st(a.p3, t, spf_unary_vjp_value(a.i1, ld(a.p2, t), ld(a.p0, t)))
+
+
+@always_inline
+def op_spf_trigamma_vjp(t: Int, a: Args):
+    """p0 the forward input, p2 upstream, p3 destination (OP_SPF_UNARY_VJP's slots). Thread t = element t: the
+    upstream times polygamma(2, x) (audit w1333)."""
+    st(a.p3, t, spf_trigamma_vjp_value(ld(a.p2, t), ld(a.p0, t)))
 
 
 @always_inline
@@ -266,3 +278,6 @@ def apply_special[OP: Int](t: Int, a: Args):
     # lane onnx-ops-5 (after every older code)
     elif OP == OP_SPF_BERNOULLI:
         op_spf_bernoulli(t, a)
+    # audit w1333 (after every older code)
+    elif OP == OP_SPF_TRIGAMMA_VJP:
+        op_spf_trigamma_vjp(t, a)

@@ -13,14 +13,16 @@ neighbours (decomposition/rules_neighbours.mojo) and of the clusterings by densi
   cosine, correlation                    1 - a b' / (|a| |b|), of the rows, or of the rows less their means
   canberra, braycurtis                   sum |d| / (|a| + |b|), 0 where both are 0; sum |d| / sum |a + b|
 
+These are of rows with rows (`apart_rows`). Of every row with every row (`apart_table`) the distances are a call of
+spatial.distance.cdist, whose rule gives the same slopes but at a greatest difference two columns share (each takes the whole of it).
+
 Two equal rows: the distance 0 has the slope 0 (torch.cdist's), and so has |d| at 0. A greatest difference two columns share is shared
 between them.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rule_steps import _index, _spread
-
-comptime APART_MOST = 67108864
+from autograd.function_rule_steps import _index
+from core.member_schema_types import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SchemaValue
 
 
 def apart_serves(metric: String) -> Bool:
@@ -72,16 +74,29 @@ def apart_rows(mut s: RuleStatement, a: Int, b: Int, metric: String, p: Float64)
 
 
 def apart_table(mut s: RuleStatement, a: Int, b: Int, metric: String, p: Float64) raises -> Int:
-    """(n, m): the distances of every row of a (n, d) from every row of b (m, d); -1 where there are too many, or no formula."""
-    var n = s.p.dim(a, 0)
-    var m = s.p.dim(b, 0)
-    var d = s.p.dim(a, 1)
-    if n * m * d > APART_MOST:
+    """(n, m): the distances of every row of a (n, d) from every row of b (m, d), spatial.distance.cdist's own answer, which moves by
+    cdist's own rule (spatial/rules_distances.mojo, asked through the rule door): it holds one number a pair, and its corners and what
+    it refuses are that rule's. -1 for a metric without a formula here."""
+    if not apart_serves(metric):
         return -1
-    var left = s.p.reshape(_spread(s.p, s.p.reshape(a, [n, 1, d]), [n, m, d]), [n * m, d])
-    var right = s.p.reshape(_spread(s.p, s.p.reshape(b, [1, m, d]), [n, m, d]), [n * m, d])
-    var made = apart_rows(s, left, right, metric, p)
-    return s.p.reshape(made, [n, m]) if made >= 0 else -1
+    var word = metric.copy()
+    var named = metric == "minkowski" or metric == "lp"
+    if metric == "l2" or (named and p == 2.0):
+        word = String("euclidean")
+    elif metric == "manhattan" or metric == "l1" or metric == "taxicab" or (named and p == 1.0):
+        word = String("cityblock")
+    elif metric == "linf":
+        word = String("chebyshev")
+    elif named:
+        word = String("minkowski")
+    var names: List[String] = [String("metric")]
+    var values = List[SchemaValue]()
+    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, word.copy()))
+    if word == "minkowski":
+        names.append(String("p"))
+        values.append(SchemaValue(SCHEMA_VALUE_FLOAT, p, String("")))
+    return s.call_with(String("spatial.distance.cdist"), [String("XA"), String("XB")], [a, b], names, values,
+                       [s.p.dim(a, 0), s.p.dim(b, 0)])
 
 
 def rows_at(mut s: RuleStatement, table: Int, at: Int) raises -> Int:

@@ -1,0 +1,12 @@
+diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
+--- a/usermodel/lower.mojo
++++ b/usermodel/lower.mojo
+@@ -1419,7 +1419,7 @@
+     var tie = b.compared(_ADJ_EQ, mine, other)
+     var taken = b.compared(_ADJ_GT if largest else _ADJ_LT, mine, other)
+     var no_number = b.compared(_ADJ_NE, mine, mine)
+-    var half = b.scaled(tie, Float32(0.5))
++    var half = b.scaled(tie, Float32(1.0))  # SABOTAGE w1333-program-tie-whole (audit w1333): a tie's whole upstream to each operand where the rule gives half
+     var some = b.two(_OPS_ADD, half, taken)
+     var weight = b.two(_OPS_ADD, some, no_number)
+     return b.two(_OPS_MUL, g, weight)

@@ -111,10 +111,13 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
         asked = asked_objective_of(call.q[unsafe_offset=S_FUN])
     var plan = List[Float32]()
     var slots = 0
+    var bound = LentParts()  # (args that lie on the device: the program's own, or their places in the plan)
     if asked.on:
-        opt_one_value(asked.begin(n, call.args(), LentParts(), True, call.where), call.where, "f")
+        var there = LentParts()
+        var args = call.args_behind(there)
+        opt_one_value(asked.begin(n, args^, there, True, call.where), call.where, "f")
     else:
-        plan = call.objective(S_FUN, "f", n)
+        plan = call.objective_laid(S_FUN, "f", n, bound)
         slots = plan_slots(plan)
     var a = List[Float32](length=LF_LEN, fill=Float32(0))
     a[LF_C1] = Float32(c1)
@@ -132,12 +135,13 @@ def line_search_run[DEVICE: Bool](call: SearchCall) raises:
         _ = call.put(2, a, parts)
         q[LQ_SLOPE] = Int32(1)
     q[LQ_PLAN] = Int32(block_put(a, plan))
+    bound.onto(Int(q[LQ_PLAN]), parts)
     q[LQ_N] = Int32(n)
     q[LQ_SLOTS] = Int32(slots)
     q[LQ_VALUE] = Int32(call.q[unsafe_offset=S_OWN])
     q[LQ_OLDER] = Int32(call.q[unsafe_offset=S_OWN + 1])
     q[LQ_BRACKETS] = Int32(maxiter)
-    var kept = RowAnswers(parts.any())
+    var kept = RowAnswers(parts.any() or asked.bound.any())
     var words: List[Float32]
     if asked.on:  # lane w1264: the trials in rounds (optimize/asked_search.mojo), each a value and a gradient of the program
         var solve = AskedSolve[DEVICE](a^, q, AskedProgram(asked^, n, True), AskedProgram(), AskedProgram(), n, 1, LI_LEN + n, 0,
@@ -191,10 +195,10 @@ def _steps(call: SearchCall, k: Int, n: Int) raises -> List[Float32]:
 
 
 def _differences[DEVICE: Bool](call: SearchCall, n: Int, steps: List[Float32], along: List[Float32], plan: List[Float32],
-                               mut asks: ManyAsked[DEVICE]) raises -> SearchRun[DEVICE]:
+                               bound: LentParts, mut asks: ManyAsked[DEVICE]) raises -> SearchRun[DEVICE]:
     """The run of the forward-difference Jacobian at array 0's n variables, its launches queued: the value's
     plan_values(plan) words, then the differences by rows as scipy's, or the one difference along `along` (when not
-    empty). `asks` (lane w1264): the program where it calls the library, `ManyAsked(plan)`: replayed at x0 and at each stepped
+    empty). `bound`: the plan's args that lie on the device. `asks` (lane w1264): the program where it calls the library, `ManyAsked(plan)`: replayed at x0 and at each stepped
     point; the caller names it again after it has read the run's words."""
     var a = List[Float32]()
     var parts = LentParts()
@@ -208,6 +212,7 @@ def _differences[DEVICE: Bool](call: SearchCall, n: Int, steps: List[Float32], a
     var count = plan_values(plan)
     q[EQ_N] = Int32(n)
     q[EQ_PLAN] = Int32(block_put(a, plan))
+    bound.onto(Int(q[EQ_PLAN]), parts)
     q[EQ_SLOTS] = Int32(plan_slots(plan))
     q[EQ_COUNT] = Int32(count)
     var state = count + units * count
@@ -229,15 +234,16 @@ def _differences[DEVICE: Bool](call: SearchCall, n: Int, steps: List[Float32], a
 def approx_fprime_run[DEVICE: Bool](call: SearchCall) raises:
     """Arrays 0 xk, 1 epsilon."""
     var n = _point(call, 0, "xk")
-    var plan = many_plan(call, S_FUN, "f", n, False)  # (lane w1264: of a program that calls the library, its asking plan)
+    var bound = LentParts()
+    var plan = many_plan(call, S_FUN, "f", n, bound, False)  # (lane w1264: of a program that calls the library, its asking plan)
     var m = plan_values(plan)
     var asks = ManyAsked[DEVICE](plan, call.where)
-    var r = _differences[DEVICE](call, n, _steps(call, 1, n), List[Float32](), plan, asks)
+    var r = _differences[DEVICE](call, n, _steps(call, 1, n), List[Float32](), plan, bound, asks)
     var fields = List[ResultArray]()
     var shape = _vector(n)
     if m != 1:
         shape = [m, n]
-    var kept = RowAnswers(call.lent(0))
+    var kept = RowAnswers(call.lent(0) or bound.any())
     if kept.there:
         kept.hold(r)
         kept.row(fields, "jac", m, m * n, m * n, 1, shape)
@@ -251,10 +257,13 @@ def approx_fprime_run[DEVICE: Bool](call: SearchCall) raises:
 def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
     """Arrays 0 x0, 1 epsilon; ints 73 grad (0: func's own derivative), 84 direction (0 'all', 1 'random')."""
     var n = _point(call, 0, "x0")
-    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a program that calls the library, its asking plan)
+    var bound = LentParts()  # (args that lie on the device, their places in func's plan and in grad's)
+    var plan = many_plan(call, S_FUN, "func", n, bound)  # (lane w1264: of a program that calls the library, its asking plan)
     var slope = plan.copy()
+    var slope_bound = bound.copy()
     if call.q[unsafe_offset=S_FUN2] != 0:
-        slope = many_plan(call, S_FUN2, "grad", n, False)
+        slope_bound = LentParts()
+        slope = many_plan(call, S_FUN2, "grad", n, slope_bound, False)
         if plan_values(slope) != n:
             raise call.refuse("the program of grad must answer " + String(n) + " values, one a variable; it answers "
                               + String(plan_values(slope)))
@@ -264,6 +273,7 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
     var q = List[Int32](length=EQ_LEN, fill=Int32(0))
     q[EQ_N] = Int32(n)
     q[EQ_PLAN] = Int32(block_put(a, slope))
+    slope_bound.onto(Int(q[EQ_PLAN]), parts)
     q[EQ_SLOTS] = Int32(plan_slots(slope))
     # slope_unit reads 1 as "differentiate it": a program of the gradient says how many values it answers, 0 for one
     q[EQ_COUNT] = Int32(1 if call.q[unsafe_offset=S_FUN2] == 0 else (n if n > 1 else 0))
@@ -284,7 +294,7 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
     var total = Float32(0)
     var asks = ManyAsked[DEVICE](plan, call.where)
     if call.q[unsafe_offset=S_OWN] == 0:
-        var d = _differences[DEVICE](call, n, steps, List[Float32](), plan, asks).words(1, n)
+        var d = _differences[DEVICE](call, n, steps, List[Float32](), plan, bound, asks).words(1, n)
         for j in range(n):  # PACK: the norm of the difference, ascending
             var e = _nd_sub(g[j], d[j])
             total = _nd_add(total, _nd_mul(e, e))
@@ -296,7 +306,7 @@ def check_grad_run[DEVICE: Bool](call: SearchCall) raises:
         for j in range(n):  # PACK: the direction's words, and the gradient along it
             v.append(rs_normal_at(stream, UInt64(j), Float32(0), Float32(1)))
             along = _nd_add(along, _nd_mul(g[j], v[j]))
-        total = opt_abs(_nd_sub(along, _differences[DEVICE](call, n, steps, v, plan, asks).words(1, 1)[0]))
+        total = opt_abs(_nd_sub(along, _differences[DEVICE](call, n, steps, v, plan, bound, asks).words(1, 1)[0]))
     _ = asks.on  # (the replays' words are read by the queued launches until the waits above)
     var fields = List[ResultArray]()
     fields.append(opt_put_one("err", total))

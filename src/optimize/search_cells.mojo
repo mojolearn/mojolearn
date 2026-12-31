@@ -46,6 +46,7 @@ from optimize.roots_body import HELD_KEPT, HELD_SOLVED, ROOT_KRYLOV, root_asked_
 from optimize.free_asked_body import free_asked_unit  # lane w1254
 from optimize.rules_body import rules_asked_unit, rules_start_unit, rules_unit
 from optimize.simplicial_body import complex_pool_unit, simplicial_pool_unit, simplicial_value_unit
+from optimize.start_test_body import start_test_unit  # lane w1332
 from optimize.tools_body import (
     bounded_unit, difference_base_unit, difference_unit, rosen_unit, search_line_unit, slope_unit,
 )
@@ -210,6 +211,8 @@ comptime SU_GRID_BEST = 211
 #: `free_start_unit`), a problem a unit; and of a solve in rounds, whose ints begin with the AK_* ones
 comptime SU_FREE_START = 212
 comptime SU_ASKED_FREE_START = 213
+#: lane w1332: a start that lies on the device against the linear rows it must meet and its bounds, a start a unit
+comptime SU_START_TEST = 214
 #: the root finders' units whose program calls the library (lane w1255; optimize/roots_asked.mojo): code SU_ROOT_ASKED + the
 #: code above of the same unit (SU_ROOT .., SU_KRYLOV .., SU_KRYLOV_HELD .., SU_KRYLOV_SOLVED ..), the last of all
 comptime SU_ROOT_ASKED = 1024
@@ -466,6 +469,8 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         free_start_unit[0](t, a, q, s, ws)
     elif OP == SU_ASKED_FREE_START:
         free_start_unit[AK_LEN](t, a, q, s, ws)
+    elif OP == SU_START_TEST:
+        start_test_unit(t, a, q, s, ws)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_SOLVED:
         root_asked_unit[ROOT_KRYLOV, OP - SU_ROOT_ASKED - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s)
     elif OP >= SU_ROOT_ASKED + SU_KRYLOV_HELD:

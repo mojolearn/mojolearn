@@ -1,7 +1,7 @@
 diff --git a/optimize/rules_solvers.mojo b/optimize/rules_solvers.mojo
 --- a/optimize/rules_solvers.mojo
 +++ b/optimize/rules_solvers.mojo
-@@ -1136,7 +1136,7 @@
+@@ -1156,7 +1156,7 @@
          else:
              # shared by the problems: the sum of their gradients of it, in the problems' order
              var total = pieces[i][0]

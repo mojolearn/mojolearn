@@ -6,10 +6,10 @@ diff --git a/signal/samples_cells.mojo b/signal/samples_cells.mojo
 -        sum = dadd(sum, dmul(b.unsafe_load(row * window + j), v))
 +        sum = dadd(sum, dmul(b.unsafe_load(row * window + window - 1 - j), v))  # SABOTAGE w752-savgol-weights: the weights run the other way, both columns
      return _real(sum)
-diff --git a/signal/samples_fn_entry.mojo b/signal/samples_fn_entry.mojo
---- a/signal/samples_fn_entry.mojo
-+++ b/signal/samples_fn_entry.mojo
-@@ -561,3 +561,3 @@
+diff --git a/signal/savgol_weights.mojo b/signal/savgol_weights.mojo
+--- a/signal/savgol_weights.mojo
++++ b/signal/savgol_weights.mojo
+@@ -53,3 +53,3 @@
      for j in range(window):  # small-loop(the window)
 -        made[j] = m64(made[j], factor)
 +        made[j] = m64(made[j], factor * 0.5)  # SABOTAGE w752-savgol-weights: the weights are halved

@@ -1,0 +1,9 @@
+diff --git a/x_decomp/ill_conditioned.mojo b/x_decomp/ill_conditioned.mojo
+--- a/x_decomp/ill_conditioned.mojo
++++ b/x_decomp/ill_conditioned.mojo
+@@ -40,4 +40,4 @@
+ def ill_conditioned_told(mut told: List[String], item: Int, rcond: Float64):
+     """What is said of matrix `item` of the stack, added to `told`; nothing of a sound one."""
+-    if rcond < _EPSILON:
++    if rcond < Float64(0.0):  # SABOTAGE (w1332-rcond-unsaid)
+         told.append("slice " + String(item) + " has rcond = " + String(rcond))

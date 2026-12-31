@@ -32,6 +32,7 @@ from x_decomp.linalg_ops_kit_run import LinKit
 comptime DM_GRID = 0
 comptime DM_TIMES = 1
 comptime DM_WINDOWS = 2
+comptime DM_SHIFTED = 3  # its number less t0: the amplitudes are those of a later column
 
 
 @always_inline
@@ -55,6 +56,8 @@ def dm_power_unit[FORM: Int, RATE: Bool](u: Int, wide: Int, w: F32Ptr, a: F32Ptr
             im.unsafe_store(u, Float32(0.0))
             return
         e = tf_sub(e, t.unsafe_load(2 * i))
+    elif FORM == DM_SHIFTED:
+        e = tf_sub(e, t0)
     var z = CF(w.unsafe_load(2 * i), w.unsafe_load(2 * i + 1))
     var p = CF(Float32(1.0), Float32(0.0))
     if e != Float32(0.0):
@@ -63,7 +66,7 @@ def dm_power_unit[FORM: Int, RATE: Bool](u: Int, wide: Int, w: F32Ptr, a: F32Ptr
             var turn = tf_mul(e, z[1])
             p = CF(tf_mul(size, identical_cos(turn)), tf_mul(size, identical_sin(turn)))
         else:
-            comptime if FORM == DM_TIMES:
+            comptime if FORM == DM_TIMES or FORM == DM_SHIFTED:
                 if e < Float32(0.0) and z[0] == Float32(0.0) and z[1] == Float32(0.0):
                     re.unsafe_store(u, nan[DType.float32]())
                     im.unsafe_store(u, nan[DType.float32]())

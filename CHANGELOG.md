@@ -4,6 +4,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### The new modules follow their references' documentation
+
+- **Names, orders and defaults** of the modules new in this release are those POT, qpth, NumPyro, PyDMD, SALib, PySINDy, Pymanopt, Chaospy,
+  torchcde, MNE, scikit-survival and BoTorch document: `ot.da`'s `fit(Xs, ys, Xt, yt)` and `fit_transform`, `cvxlayers`' `(Q, p, G, h, A, b)`,
+  `SVI.run(rng_key, num_steps, *args)`, `SINDy.fit(feature_names=)`, polynomials called with one array a variable, `CSP(restr_type=None)`,
+  and `bayesopt`'s squared exponential kernel by default, `optimize_acqf(options=)` and `prune_baseline`. A default that would let the clock
+  or the machine decide an answer is not followed, and the parameter's documentation says so.
+
 ### One program for many units, and programs of derivatives
 
 - **`Program.vmap(in_axes=0, out_axes=0, axis_size=n)`** (automatic vectorization, as `jax.vmap`) answers the program that computes a
@@ -32,6 +40,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   the function takes complex numbers, and an array a function writes in place is refused unless the call marks it, as on a GPU.
 - **A sum or a mean with `dim=0` of a one-dimensional tensor in a saved program** is the sum of every element when a Session runs the
   program, as it was when a solver evaluated it (the two disagreed for programs recorded with the matrix form of the operation).
+- **A derivative program answers what `backward` answers at a kink, and `Program.vmap_report` says a unit's bits**: `Program.grad`,
+  `jacrev`, `jacfwd`, `hessian`, `jvp` and `vjp` give half to each operand of `minimum` and `maximum` at a tie and guard `pow` of two
+  tensors at a base of 0 and at an exponent of 0, and a second derivative through `relu`, `abs`, `leaky_relu`, `elu`, `clamp` and the
+  hard activations is that of the side the point is on, at the kink itself too (it was an infinity at exactly 0). `Session.hvp` through
+  `pow` of two tensors answers 0, not NaN, where its guard holds at a base of 0. `vmap_report` gains `"same_bits"`: whether each unit of
+  a mapped operation has the bits of the unmapped program on that unit, for this program's shapes and this count of units.
 
 ### Optimal transport
 
@@ -77,7 +91,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `rbd_fast`, `delta`, `dgsm`, `ff`, `pawn` and `hdmr` with bootstrap intervals whose draws are the same on every device.
 - **`sensitivity.evaluate`** runs a saved `mojolearn.ops` program at every row of a sample in one launch, with its slopes, which
   `analyze.dgsm` takes in the place of finite differences. Samples carry gradients to the bounds, and the indices of `sobol`, `morris`,
-  `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values.
+  `fast`, `rbd_fast`, `dgsm`, `ff`, `delta` and `hdmr` to the model's values, those of `hdmr` to the points of the sample too.
+- **`analyze.hdmr_emulate`** evaluates the expansion that `analyze.hdmr` fitted at new points, with its slopes: a model's cheap
+  stand-in. `hdmr` answers it as `Em`.
 ### Dynamic mode decomposition
 
 - **`dmd`** finds the modes, frequencies and growth rates of a series of snapshots and forecasts it, with PyDMD's classes: `DMD` (exact and
@@ -91,7 +107,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`mojolearn.pce`** has Chaospy's interface over the distributions of `mojolearn.stats`: `J` (independent variables, or dependent ones by
   a correlation matrix, with `inv`, `fwd` and `sample`), `generate_expansion` for any distribution with total-degree, hyperbolic or full
   tensor truncation, `generate_quadrature` with Gauss', Clenshaw and Curtis' and Leja's rules on full and Smolyak's sparse grids, both with one
-  order or one a variable, `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
+  order or one a variable (where no rule is named, Clenshaw and Curtis' of a continuous variable and Gauss' of a discrete one), `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
 - A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
   `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
   values in the points too, and the fits in the model's evaluations; nodes, weights and norms have gradients in the distributions'
@@ -176,7 +192,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `sparse.csgraph.NegativeCycleError`, `optimize.NoConvergence` and `OptimizeWarning`, `spatial.QhullError`,
   `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.
   Each is still the class it was before (`ValueError`, `RuntimeError`, `UserWarning`). `io.wavfile.read` now warns of a file that ends
-  early and of a part it does not understand.
+  early and of a part it does not understand. `linalg.solve` and `linalg.inv` give a `linalg.LinAlgWarning` for an ill-conditioned
+  matrix (`inv` for every `assume_a` but `'pos'`), and `cluster.hierarchy.linkage` a `cluster.hierarchy.ClusterWarning` for a distance matrix that was not condensed.
 - **`fftpack`'s operators have gradients in their own numbers** (`h`, `a`, `b` and `period`), and `stats.permutation_test` and
   `stats.monte_carlo_test` of a saved program have them along an axis.
 
@@ -1298,6 +1315,11 @@ The same on every device. None of these needs a change of your code; a stored nu
   the exact Jacobian are computed one data point a thread, and the trust-region steps, `tr_solver='lsmr'` and the
   covariance are computed on the GPU from a small triangle of the parameters' size. Their results change in the last
   bits.
+- **`least_squares`, `leastsq`, `curve_fit` and `root(method='lm')` take their steps on the library's device**: a
+  start given as a tensor on a GPU is read where it lies, and the solution, cost, residuals, Jacobian, gradient,
+  optimality, active mask, `popt`, `pcov`, `fvec` and `cov_x` stay there. Bounds given as tensors on a GPU are checked
+  where they lie, and so are `curve_fit`'s errors `sigma` (one, or one a point). `leastsq`'s `cov_x` changes in its
+  last bits.
 - **`optimize.nnls`** runs every pass over `A` on the GPU in a GPU installation (a problem with more rows than
   columns is first reduced by one QR factorization); its results change in the last bits.
 - **`Leiden` and `PhenoGraph`: `'ModularityVertexPartition'` takes no resolution**, as in leidenalg; a resolution
@@ -2700,6 +2722,8 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **A row that holds a NaN stays NaN in int8 and int15.** `linalg.quantize_int8` and `quantize_int15` give such a row the
   exponent 2147483647, and `dequantize_int8`, `dequantize_int15` and the products read it as NaN, as the 4-bit integers' do.
   Before, the NaN became the code 0.
+- **int15 holds very small rows.** `linalg.quantize_int15`, `dequantize_int15` and `matmul_int15` are exact for a row whose
+  largest magnitude is below 2^-113 too, which came back as 0, and a product cell of 0 between two very large rows is 0, not NaN.
 - **`linalg.matmul_bf16` takes the bfloat16 bits on either side**, with float32 numbers on the other, and a recorded `Session`
   gives the gradient in whichever operand is float32.
 - **`linalg.to_fp16`, `from_fp16`, `to_fp4` and `from_fp4`.** An array in half precision or in 4-bit floating-point elements with

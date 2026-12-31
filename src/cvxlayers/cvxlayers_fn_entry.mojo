@@ -4,10 +4,10 @@
 """mojolearn.cvxlayers behind the C interface: the table "mojolearn.cvxlayers.functions.v1" (core/schema/functions/cvxlayers.json).
 
   1 cone_program               A, b, c, P with the cones z, l, q
-  2 quadratic_program          Q, q, A, b, G, h
-  3 linear_program             c, A, b, G, h and the weight of |x|^2 / 2
-  4 constrained_least_squares  C, d, A, b, G, h
-  5 project_polytope           v, A, b, G, h
+  2 quadratic_program          Q, p, G, h, A, b
+  3 linear_program             c, G, h, A, b and the weight of |x|^2 / 2
+  4 constrained_least_squares  C, d, G, h, A, b
+  5 project_polytope           v, G, h, A, b
   6 cone_program_vjp           the gradient of a cone program's solution
   7 project_simplex            a line of numbers onto the simplex of a radius (sparsemax: radius 1)
 
@@ -249,7 +249,7 @@ def _solve(operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, var where: S
         if shape[0] != n or shape[1] != n:
             raise Error("ValueError: " + reader.where + ": " + name + " must be (" + String(n) + ", " + String(n) + "), got " + f5_shape_text(shape))
         if operation == CVX_FN_QUADRATIC:
-            reader.vector(G_C, n, "q", ", a number for each variable")
+            reader.vector(G_C, n, "p", ", a number for each variable")
     var join = operation == CVX_FN_CONE
     var z: Int
     var l: Int

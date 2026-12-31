@@ -172,7 +172,7 @@ comptime BETA_HS = 2
 comptime BETA_PR = 3
 comptime BETA_LS = 4
 
-# ---- how a run ended (`stopping_criterion`)
+# ---- how a run ended (`status`; manifoldopt_entry.mojo `_reason` in words)
 comptime END_GRADIENT = 0
 comptime END_ITERATIONS = 1
 comptime END_EVALUATIONS = 2

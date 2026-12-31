@@ -1,7 +1,7 @@
 diff --git a/autograd/higher_import.mojo b/autograd/higher_import.mojo
 --- a/autograd/higher_import.mojo
 +++ b/autograd/higher_import.mojo
-@@ -336,7 +336,7 @@
+@@ -346,7 +346,7 @@
              return tape.multiply(ex, upstream, imp_unary(tape, ex, x, IMP_COS))
          if kind == IMP_COS:
              var along = tape.multiply(ex, upstream, imp_unary(tape, ex, x, IMP_SIN))

@@ -1,0 +1,8 @@
+diff --git a/vi/admit.mojo b/vi/admit.mojo
+--- a/vi/admit.mojo
++++ b/vi/admit.mojo
+@@ -353,3 +353,3 @@
+     if made.particles == 0:  # (not given: NumPyro's counts, 2 of RenyiELBO and 1 of the others)
+-        made.particles = 2 if made.loss == LS_RENYI and draws else 1
++        made.particles = 1  # SABOTAGE (w1330-renyi-one-particle)
+     if made.particles < 1 or made.particles > 16777216:

@@ -53,6 +53,15 @@ operations from the tangents to the answer. So `jacfwd` is SERVED, through doubl
 HIGHER ORDER. Every node the pass writes is of the language, so a derived program is derived again by the same pass:
 grad of grad, the JVP of a gradient, `program_hvp_form` (pass 2 in the input, over everything that depends on it).
 
+AT A KINK (audit w1333). The pass is told that a Session replays its answer (`_Adjoint.wide`), and its rules then have
+the session's own convention there, the one a backward through the same program and Session.hvp have: relu, abs and the
+absolute loss 0 at 0; leaky_relu and elu the lower slope at 0; a clip passes at its bounds; the hard sigmoid's ramp is
+open; minimum and maximum give HALF to each operand at a tie; a power of two tensors answers 0 into the base where
+the exponent is 0 and 0 into the exponent where the base is 0 and the exponent is not negative. A side of a kink is a
+comparison, a constant of the graph, so a second derivative is that of the side the point is on (0 for a piecewise
+linear operation), at the kink itself too. The solvers' lowerings of the same pass are not told so and write the nodes
+they wrote (their evaluator has neither a comparison nor a where).
+
 WHAT A SESSION'S REPLAY AND THE LOWERING READ DIFFERENTLY, and what is done about it. The lowering reads a one-dimensional
 (k,) as the row (1, k) and a tensor without an axis as (1,); every adjoint value it writes is a matrix of its value's
 (rows, cols). A session's replay broadcasts as NumPy does, which agrees with that reading for every operation the pass
@@ -209,6 +218,9 @@ struct _Reading(Movable):
 
     def __init__(out self, inputs: Int, var what: String):
         self.b = _Adjoint(inputs)
+        # audit w1333: the derived program is replayed by a Session: the pass's rules have the session's own convention
+        # at a kink, and a side of a kink is a constant of the graph (usermodel/lower.mojo `_Adjoint.wide`)
+        self.b.wide = True
         self.own = List[_AdjNode]()
         self.inputs = inputs
         self.answer = 0
@@ -301,15 +313,20 @@ def _read(p: OpsProgram, extra: List[ShapeN], what: String) raises -> _Reading:
         var ints = List[Int]()
         for j in range(p.i_at[k], p.i_at[k + 1]):  # small-loop(a node's integer words)
             ints.append(p.ints[j])
-        if code == _RESHAPE_N and len(ints) == 1 and ints[0] == 0:
-            # a reshape to a tensor without an axis: read as (1,), the lowering's reading of such a tensor (the derived
-            # program's answers are given their recorded shapes at its end)
-            ints.append(1)
+        # a reshape to a tensor without an axis: its shape is (1,), the lowering's reading of such a tensor, and THE NODE
+        # IS KEPT AS RECORDED (audit w1333: the pass before wrote one more word into it, a reshape to (1,), so the value
+        # Program.vjp and Program.jvp answer first had one axis where its recorded shape has none; the pass's rule of a
+        # reshape reads its operand's shape alone, never the node's words)
+        var no_axis = code == _RESHAPE_N and len(ints) == 1 and ints[0] == 0 and len(refs) == 1
         var nf = p.f_at[k + 1] - p.f_at[k]
         var taken = _AdjNode(code, refs^, ints^, p.fs[p.f_at[k]] if nf > 0 else Float32(0.0),
                              p.fs[p.f_at[k] + 1] if nf > 1 else Float32(0.0))
         var shape = UmShape(1, 1, 1)
-        if wide:
+        if no_axis:
+            if r.b.shape(taken.refs[0]).count() != 1:
+                raise Error("ValueError: " + what + ": node " + String(k) + " (reshape): a tensor without an axis holds "
+                            + "one number")
+        elif wide:
             shape = _session_shape(r.b, taken, nf, what, k)
         else:
             shape = _adj_shape(r.b, taken, nf, what, k)

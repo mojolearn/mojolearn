@@ -14,10 +14,12 @@ from optimize.rules_body import (
     CQ_BLOCK, CQ_EQ, CQ_EQ_COUNT, CQ_EQ_JAC, CQ_IQ, CQ_IQ_COUNT, CQ_IQ_JAC, CQ_LEN, CQ_LIMITS, CQ_MAXITER, CQ_MAXLS,
     CQ_MEQ, CQ_MINEQ, CQ_N, CQ_PLAN, CQ_RULE_SLOTS, CQ_SLOTS, CQ_X0, rules_asked_scratch, rules_row, rules_scratch,
 )
-from optimize.search_cells import SU_ASKED_RULES, SU_ASKED_START, SU_DIFFERENCE_BASE, SU_RULES, SU_RULES_DIFF
+from optimize.linalg_body import PF
+from optimize.search_cells import SU_ASKED_RULES, SU_ASKED_START, SU_DIFFERENCE_BASE, SU_RULES, SU_RULES_DIFF, SU_START_TEST
 from optimize.search_request import block_put, plan_slots, plan_values
 from optimize.search_run import SearchRun
 from optimize.slsqp_body import opt_slsqp_rows, opt_slsqp_saved_words
+from optimize.start_test_body import ST_BOUNDS_AT, ST_LEN, ST_N, ST_ROWS, ST_X0, start_broken  # lane w1332
 from optimize.value_objects import RulePrograms, asked_again, rule_rows
 from optimize.tools_body import EQ_COUNT, EQ_LEN, EQ_N, EQ_PLAN, EQ_SLOTS, difference_scratch
 from optimize.words import MI_FUN, MI_ITER, MI_NFEV, MI_STATUS, MIN_SUCCESS
@@ -124,6 +126,44 @@ def _starts_at(start_at: Int, count: Int, place: Int = 0) -> LentParts:
     return parts^
 
 
+def starts_broken[DEVICE: Bool](x0: Int, start_at: Int, count: Int, n: Int, rows: List[Float32], bounds: List[Float32]) raises -> Int:
+    """The START_* bits (optimize/start_test_body.mojo) of the `count` starts together, against the linear rows [a | b] of
+    `rows` (n + 1 words each; empty: none) and `bounds` (lower then upper; empty: not asked). The starts lie at device `start_at`
+    (then a unit reads each there, and its one word comes back), or, where that is 0, at host address `x0`. Once per call, of a
+    caller who gave a rule on the start."""
+    if n < 1 or count < 1:
+        return 0
+    var a = rows.copy()
+    var bounds_at = -1
+    if len(bounds) > 0:
+        bounds_at = len(a)
+        for j in range(2 * n):  # admission: the bounds
+            a.append(bounds[j])
+    var m = len(rows) // (n + 1)
+    var broken = 0
+    if start_at == 0:
+        var given = PF(unsafe_from_address=Int(a.unsafe_ptr()))
+        var own = PF(unsafe_from_address=x0)
+        for t in range(count):  # admission: the host's starts
+            broken |= start_broken(own.unsafe_offset(t * n), n, given, m, 0, bounds_at)
+        _ = len(a)
+        return broken
+    var q = List[Int32](length=ST_LEN, fill=Int32(0))
+    var parts = LentParts()
+    q[ST_N] = Int32(n)
+    q[ST_X0] = Int32(parts.behind(a, start_at, count * n))
+    q[ST_ROWS] = Int32(m)
+    q[ST_BOUNDS_AT] = Int32(bounds_at)
+    var room = parts.room
+    var r = SearchRun[DEVICE](a^, q^, count, 1, count, 2 * (m + 1) * n, room)
+    r.lend(parts)
+    r.run[SU_START_TEST](count)
+    var told = r.words(0, count)
+    for t in range(count):  # PACK: the starts' words
+        broken |= Int(told[t])
+    return broken
+
+
 def starts_held[DEVICE: Bool](x0: List[Float32], start_at: Int, count: Int, n: Int, iq: List[Float32],
                               keep: List[Float32]) raises -> Bool:
     """Whether every value of the program `iq` that `keep` marks (not 0: keep_feasible) is at least 0 at each of the `count`
@@ -168,10 +208,10 @@ def starts_asked_held[DEVICE: Bool](x0: List[Float32], start_at: Int, count: Int
     return True
 
 
-def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], eq: List[Float32],
-                              iq: List[Float32]) raises -> RuledAnswer:
-    """`count` starts of p.n words at x0, one unit each."""
-    var r = ruled_run[DEVICE](p, x0, 0, count, plan, eq, iq, LentParts())
+def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], bound: LentParts,
+                              eq: List[Float32], iq: List[Float32]) raises -> RuledAnswer:
+    """`count` starts of p.n words at x0, one unit each. `bound` as `ruled_run`'s."""
+    var r = ruled_run[DEVICE](p, x0, 0, count, plan, eq, iq, bound)
     return RuledAnswer(p.n, r.words(0, count * rules_row(p.n)))
 
 
@@ -206,10 +246,10 @@ def ruled_run[DEVICE: Bool](p: RuledProblem, x0: List[Float32], start_at: Int, c
     return r^
 
 
-def ruled_asked[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32],
+def ruled_asked[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], bound: LentParts,
                               var asked: AskedObjective, mut rules: RulePrograms, where: String) raises -> RuledAnswer:
     """`ruled_asked_run` of starts in host memory, its answers there."""
-    var solve = ruled_asked_run[DEVICE](p, x0, 0, count, plan, LentParts(), asked^, rules, where)
+    var solve = ruled_asked_run[DEVICE](p, x0, 0, count, plan, bound, asked^, rules, where)
     return RuledAnswer(p.n, solve.run.words(0, count * rules_row(p.n)))
 
 

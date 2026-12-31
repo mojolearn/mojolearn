@@ -1,0 +1,12 @@
+diff --git a/autograd/higher_import.mojo b/autograd/higher_import.mojo
+--- a/autograd/higher_import.mojo
++++ b/autograd/higher_import.mojo
+@@ -316,7 +316,7 @@
+     var above = _side(tape, ex, a)
+     var below = tape.subtract(ex, one, above)
+     if edge == 0:
+-        var low = rankn_binary(tape, ex, below, b, MULTIPLY)
++        var low = below  # SABOTAGE w1333-prelu-slope-dropped (audit w1333): the lower side's slope read as 1
+         var slope = rankn_binary(tape, ex, above, low, ADD)
+         return rankn_binary(tape, ex, g, slope, MULTIPLY)
+     var reach = tape.multiply(ex, below, a)

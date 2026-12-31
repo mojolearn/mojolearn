@@ -1,0 +1,7 @@
+--- a/sindy/library.mojo
++++ b/sindy/library.mojo
+@@ -441,3 +441,3 @@
+                         var both = times(made[a], stack[k][b])
+-                        both.name = made[a].name + " " + stack[k][b].name  # (the constant's "1" is a name like another here: "1 x0")
++                        # SABOTAGE (w1330-one-dropped): the constant leaves no mark in a product's name
+                         products.append(both^)

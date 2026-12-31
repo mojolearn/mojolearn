@@ -8,6 +8,9 @@ THE RULE. L-BFGS learns the curvature from the pair s = the step taken, y = the 
 reduced format's gradient g is A^T . G with both operands rounded: relative to the tensors' largest elements it is wrong
 by at most
     theta = u(forward kind) + u(gradient kind),      u = 2^-(significant bits), half a unit in the last place.
+E4M3 has four bits but not the mantissa 1.875, which is its NaN: a tensor's largest number just under 2 (times its power of two) is
+held to 1.75, wrong by 1/8 of itself, so it counts for three. Every other kind's largest element is within half a unit (E5M2: 2
+to 1.75; E2M1: 2 to 1.5; int4: 8 to 7).
 The line search's curvature test leaves |g(new) . s| <= 0.9 |g . s|, so the true s . y of a step along the gradient is at
 least (1 - 0.9) |g| |s|, while the two rounding errors change it by up to 2 theta |g| |s|. The sign and the size of the
 curvature are therefore the function's, and not the rounding's, only when 2 theta < 1 - 0.9:
@@ -19,10 +22,10 @@ curvature are therefore the function's, and not the rounding's, only when 2 thet
   float16     11, 11                                   9.8e-4    taken
   bfloat16     8,  8                                   0.0078    taken
   int8         7,  7                                   0.0156    taken
-  fp8          4,  3                                   0.1875    refused
+  fp8          3,  3 (E4M3, above)                     0.25      refused
   int4         3,  3                                   0.25      refused
   fp4          2,  2                                   0.5       refused
-  mxfp8        4,  3                                   0.1875    refused
+  mxfp8        3,  3 (E4M3, above)                     0.25      refused
   mxfp4        2,  2                                   0.5       refused
 The block-scaled formats round against the largest of 32 elements, where the others round against the tensor's: their small
 elements are wrong by less, but the largest element of every block, which carries the sum, keeps no more bits. So theta is the
@@ -52,7 +55,7 @@ def _significant_bits(kind: Int) -> Int:
     """The significant bits a kind keeps of a tensor's largest element (an integer kind's largest code lies in the top
     binade of its range: gemm/operand_cells.mojo). 0: a kind this table does not know, which is refused."""
     if kind == OPERAND_KIND_E4M3:
-        return 4
+        return 3  # (four, but for the largest numbers: module note)
     if kind == OPERAND_KIND_E5M2:
         return 3
     if kind == OPERAND_KIND_E2M1:

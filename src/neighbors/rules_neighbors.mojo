@@ -20,7 +20,7 @@ REFUSED, in words: in the rows, 1 / d at a distance of 0 and a row at the radius
 whose offset the fitted rows would move; what the formula does not give again in float32 (mode='connectivity', whose values are 1).
 
 CARE: once per node, output and set of shapes. A recorded call of a vote asks the state for the rows its queries found (one more
-search); `ball` and `outlier` through the fit measure every pair, at most 67,108,864 numbers. State: none. Unsafe memory operations:
+search); `ball` and `outlier` through the fit measure every pair, a number each. State: none. Unsafe memory operations:
 none."""
 from autograd.function_rule_apart import apart_rows, apart_serves, apart_table, rows_at
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_LE

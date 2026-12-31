@@ -1,0 +1,10 @@
+diff --git a/orthopoly/orthopoly_fn_entry.mojo b/orthopoly/orthopoly_fn_entry.mojo
+--- a/orthopoly/orthopoly_fn_entry.mojo
++++ b/orthopoly/orthopoly_fn_entry.mojo
+@@ -859,5 +859,5 @@
+                 var stays = LentAnswers(True)
+                 var made = stays.alloc(fields, 0, [nodes.count()])
+-                device_words_copy(sequence_ctx(), made, nodes.x.address, nodes.count(), FN_F64)
++                device_words_copy(sequence_ctx(), made, coef.x.address, nodes.count(), FN_F64)  # SABOTAGE (w1337-coefficients-for-zeros-gpu)
+                 stays.give(fields)
+                 return fields^

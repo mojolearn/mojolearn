@@ -22,7 +22,7 @@ from manifoldopt.words import (
     END_BROKEN, EVAL_BESIDE, EVAL_GRADIENT, EVAL_PRODUCT, EVAL_VALUE, JOB_GRADIENT_PULL, JOB_HESSIAN_PULL, JOB_SOLVE, MH_ARGS, MH_ARGS_AT, MH_EACH,
     MH_EG, MH_EH, MH_FIRST, MH_GIVEN, MH_IN, MH_INPUTS, MH_JOB, MH_METHOD, MH_OUT, MH_PLAN, MH_POINT, MH_SC, MH_SEG, MH_SLOTS,
     MH_STARTS, MH_TANGENT, MH_VE, MH_WIDE, MH_XN, MO_INPUTS, NU_RADIUS, PI, PW, SC_AT, SC_COSTN, SC_END, SC_EVALS, SC_GG, SC_ITER,
-    SC_LEN, SC_P1, SC_PHASE, SC_RADIUS, SC_WANT, SG_MAIN, SM_REGION, mo,
+    SC_LEN, SC_P1, SC_PHASE, SC_RADIUS, SC_STEP, SC_WANT, SG_MAIN, SM_REGION, mo,
 )
 from optimize.points_asked_cells import EV_ASK, EV_TAKE, pa_begin, pa_forward, pa_gradient
 from usermodel.eval import um_forward, um_header, um_hessian_product, um_load_inputs, um_read_inputs, um_ref, um_swept_back
@@ -275,6 +275,8 @@ def mo_publish[PULL: Bool](u: Int, spec: PI, num: PW, in4: PW, out0: PW, out1: P
     else:
         if job == JOB_SOLVE:
             sc[unsafe_offset=SC_P1] = dsqrt(sc[unsafe_offset=SC_GG]) if mo(spec, MH_METHOD) <= SM_REGION else D64_NAN
+            if mo(spec, MH_METHOD) >= SM_REGION:  # (no line search, so no step of one)
+                sc[unsafe_offset=SC_STEP] = D64_NAN
             ended[unsafe_offset=problem] = Int32(how)
             iterations[unsafe_offset=problem] = Int32(Int(sc[unsafe_offset=SC_ITER]))
             evaluations[unsafe_offset=problem] = Int32(Int(sc[unsafe_offset=SC_EVALS]))

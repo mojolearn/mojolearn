@@ -13,16 +13,17 @@ device `gemm/checks/gemm_int15.mojo`; gates `gemm/checks/gemm_int15_check.mojo`.
 A FILE OF ITS OWN, ON PURPOSE. Every binding of the package imports
 `checks/numerics.mojo`, so one line added there changes the source every one
 of them is built from. These seams are the low-bit block of that file one
-step wider, and they are built from its helpers (`ftz`, `identical_mul`,
-`pow2_f32`, `f32_exponent`, `f32_round_half_even`) without changing one
-character of them, so `fp32.v1`, `bf16f32.v1` and `int8i32.v1` are
-compiled from the bytes they were compiled from before this lane.
+step wider, and they are built from its helpers (`ftz`, `f32_exponent`,
+`f32_round_half_even`) and from checks/integer_codes.mojo, the power of
+two of every integer format's row.
 
 THE CODES ARE THE QUALITY LANE'S. `bench/lowbit_quality/arith.py`, kind
 `int15`, is the arithmetic whose held-out perplexity was measured, and the
-two functions `int15_row_exponent` and `quantize_int15_value` are that rule
-and nothing else. `gemm/checks/gemm_int15_sim_check.mojo` compares the host
-oracle with that simulation's exported vectors bit for bit.
+two functions `int15_row_exponent` and `quantize_int15_value` are that rule,
+but for a row that holds a NaN and a power of two past float32's range,
+where the simulation loses the numbers and the profile does not.
+`gemm/checks/gemm_int15_sim_check.mojo` compares the host oracle with that
+simulation's exported vectors bit for bit and states those two cases.
 
 Every seam here is a bit-level construction, for the reason the low-bit
 block gives: no conversion trusts a backend's `cast`.
@@ -31,13 +32,8 @@ block gives: no conversion trusts a backend's `cast`.
 from std.memory import bitcast
 from std.math import fma
 
-from checks.numerics import (
-    f32_exponent,
-    f32_round_half_even,
-    ftz,
-    identical_mul,
-    pow2_f32,
-)
+from checks.integer_codes import code_quotient, code_sum_value
+from checks.numerics import f32_exponent, f32_round_half_even, ftz
 
 #: The quantizer scales a row so its largest magnitude lands in
 #: `[8192, 16384)`: one exponent below the fifteen-bit ceiling, which keeps
@@ -66,26 +62,18 @@ def int15_row_exponent(absmax: Float32) -> Int:
 
 
 def quantize_int15_value(x: Float32, e: Int) -> Int16:
-    """DEVIATION 2966: `q = clamp(rne(ftz(ftz(x) * 2^-e)), -16383, 16383)`,
-    clause W-2. `quantize_int8_value` one step wider, with ONE line more.
+    """DEVIATION 2966: `q = clamp(rne(ftz(x) * 2^-e), -16383, 16383)`,
+    clause W-2: `quantize_int8_value` one step wider, on the same quotient
+    (checks/integer_codes.mojo `code_quotient`, exact for a row below
+    `2^-114` too, where `2^-e` is no float32).
 
-    THE LINE MORE. When the row's absmax is below `2^-114` the exponent is
-    below -127 and `2^-e` is the infinity (`pow2_f32`), so a zero of that
-    row scales to `0 * inf`, a NaN. The simulation that defines the codes
-    sends a NaN to the code 0 AFTER the scaling (`nan_to_num`), so this
-    function tests the scaled value as well as the input. Converting a NaN
-    to an integer is not defined on any backend, and the test is what keeps
-    that conversion from ever being asked for. The nonzero values of such a
-    row scale to an infinity and clamp to the largest code, as the
-    simulation's do.
-
-    `f32_round_half_even` is exact for magnitudes up to `2^22`; a scaled
-    finite value is below `2^14`, and an infinity passes through it
-    unchanged and is clamped."""
-    if x != x:
-        return Int16(0)
-    var s = ftz(identical_mul(ftz(x), pow2_f32(-e)))
-    if s != s:
+    Every code of a row that holds a NaN is 0: a NaN or an infinity has a
+    NaN for a quotient there, and converting a NaN to an integer is not
+    defined on any backend. `f32_round_half_even` is exact for magnitudes
+    up to `2^22`; a scaled finite value is below `2^14`, and an infinity
+    passes through it unchanged and is clamped."""
+    var s = code_quotient(x, e)
+    if s != s:  # (a NaN of x is one of s)
         return Int16(0)
     var r = f32_round_half_even(s)
     if r > Float32(16383.0):
@@ -173,10 +161,10 @@ def i64_to_f32_pinned(v: Int64) -> Float32:
 def dequant_int15_pinned(acc: Int64, e_sum: Int) -> Float32:
     """DEVIATION 2971: the dequantization seam, clauses W-6 and W-7.
     `ftz(acc_f32 * 2^(ea + eb))`: `dequant_int8_pinned` with the wider
-    conversion. `ea + eb` lies in `[-278, 230]`; above 127 the scale is the
-    infinity and below -126 it is `+0.0` (`pow2_f32`), so a sum of zero
-    under an infinite scale is a NaN, as it is in the simulation."""
-    return ftz(identical_mul(i64_to_f32_pinned(acc), pow2_f32(e_sum)))
+    conversion, by the same rule (checks/integer_codes.mojo
+    `code_sum_value`: exact at every `ea + eb`, which lies in `[-278, 230]`;
+    the NaN 0x7FC00000 where a row holds a NaN)."""
+    return code_sum_value(i64_to_f32_pinned(acc), e_sum)
 
 
 def dequant_int15_code(c: Int16, e: Int) -> Float32:

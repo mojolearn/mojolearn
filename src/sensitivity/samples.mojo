@@ -9,7 +9,7 @@ number through its variable's distribution (SC_SCALE, a launch a distribution th
   fast_sampler  a curve of N points for each variable
   latin         a Latin hypercube, the one stats.qmc.LatinHypercube draws
   finite_diff   the points of a Sobol' sequence, each followed by it with one variable moved, d times
-  ff            the two-level design of Sylvester's Hadamard matrix and its mirror
+  ff            the two-level design of Sylvester's Hadamard matrix and its mirror, a column of either a variable or a dummy one
 
 The sequences are randstreams/qmc.mojo's and the draws core/resample_index_map.mojo's, each a function of its place, so every number is
 made by itself on every column. CARE: once per call; no loop over data here. No state."""
@@ -23,7 +23,7 @@ from core.session_context import sequence_ctx
 from randstreams.qmc import QmcTable, latin_table, qmc_fill_device, qmc_fill_host, sobol_table
 from sensitivity.admit import (
     SA_X, SENS_MOST, SF_DELTA, SQ_LEVELS, SQ_LOCAL, SQ_N, SQ_OPTIMAL, SQ_SCRAMBLE, SQ_SECOND, SQ_SEED_GIVEN, SQ_SKIP, SQ_THERE, SensProblem,
-    sens_key, sens_points, sens_refused, sens_seed, sens_whole,
+    sens_design_width, sens_key, sens_points, sens_refused, sens_seed, sens_whole,
 )
 from sensitivity.cells import SensCells
 from sensitivity.words import (
@@ -166,15 +166,13 @@ def sample_ff[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var problem = SensProblem(a, q, who)
     problem.ungrouped(who)
     problem.bounded(who, String("a two-level design takes every variable at its ends"))
-    var d = problem.d
-    var runs = 1
-    while runs < d:  # small-loop(the bits of the count)
-        runs *= 2
-    _fits(2 * runs, d, who)
+    var runs = sens_design_width(problem.d)
+    problem.widened(runs)
+    _fits(2 * runs, runs, who)
     var call = CellCall[SensCells, DEVICE]()
     var table = _table(call, problem)
-    var unit = call.room(2 * runs * d)
-    call.run[SC_CORNER](2 * runs * d, 8, call.says([UInt64(runs), UInt64(d)]), 0, 0, 0, unit)
+    var unit = call.room(2 * runs * runs)
+    call.run[SC_CORNER](2 * runs * runs, 8, call.says([UInt64(runs), UInt64(runs)]), 0, 0, 0, unit)
     _scaled(call, problem, table, unit, 2 * runs, q[unsafe_offset=SQ_THERE] != 0, result)
 
 
