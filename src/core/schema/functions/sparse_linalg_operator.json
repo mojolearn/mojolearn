@@ -23,7 +23,7 @@
       "name": "linear_operator",
       "doc": "A linear operator of shape (M, N) by its products, what LinearOperator(shape, matvec, rmatvec, args=...) holds: no matrix is made of it. matvec is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a vector of N values, and then args' numbers, and answers A @ v, M values; rmatvec one that takes M values and the same numbers and answers A.T @ u, N values, for the solvers that multiply by the transpose (lsqr, lsmr, bicg, qmr, svds). A program is taken to be linear in the vector. Its products are float32 and run on the device the solver runs on. Example: with a program that answers [2, 3] * v, linear_operator((2, 2), matvec) holds diag(2, 3).",
       "signature": ["shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "*", "args", "device"],
-      "entry": {"operation": 0},
+      "entry": {"operation": 0}, "takes_estimator": true,
       "aux_counts": [{"address": 4, "count": {"int": 17}}],
       "dims": {"na": {"int": 16}},
       "arrays": [
