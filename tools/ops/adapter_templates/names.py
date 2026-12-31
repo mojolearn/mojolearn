@@ -289,6 +289,36 @@ def renamed_doc(core, emitted=None):
     return "Its core name is `%s`." % core
 
 
+def renamed_note(core, emitted, shown=None):
+    """`renamed_doc` after a space, where a definition's name is not the one its core name has here (`core`), or "". `shown`:
+    the name the sentence gives where it is another (a method's with its class)."""
+    return "" if emitted == core else " " + renamed_doc(shown or core)
+
+
+# ---- one scope's names ----------------------------------------------------------------------------------------------
+
+
+class Refused(Exception):
+    """A name or a value that a language's template cannot express: what asks for it is listed as not offered, with these words,
+    never dropped in silence."""
+
+
+class NameClash(RuntimeError):
+    """A core name that meets a name of the language's hand-written runtime: generation FAILS, naming both sides. Never a silent
+    rename and never a line of what is not offered (no caller catches it: it is not a Refused nor a ValueError): the runtime's
+    member is renamed, it is the adapter's own word; the core keeps its name."""
+
+
+def take(taken, name, what, refusal, others=()):
+    """Takes `name` for `what` in a scope, `taken` {name: what has it}, or the first of `others` (the second names a language
+    gives) that is free, and answers it; where none is, raises `refusal(what has `name`)`."""
+    for given in (name,) + tuple(others):
+        if given not in taken:
+            taken[given] = what
+            return given
+    raise refusal(taken[name])
+
+
 # ---- the check's side ----------------------------------------------------------------------------------------------
 
 

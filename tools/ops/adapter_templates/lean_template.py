@@ -85,6 +85,7 @@ import re
 from adapter_templates import names as name_rule  # (the module-level name: `names` is a local in this file)
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import forms_expect
 from adapter_templates import views
 from adapter_templates import r_glue  # api_header: the renderer of a package's copy of the core header (core_header)
 
@@ -194,8 +195,7 @@ METHOD_DOCS = {
 # `check_method` refuses any other)
 
 
-class Refused(Exception):
-    """A name or value the template cannot express (listed as not offered with its reason, never dropped)."""
+Refused = name_rule.Refused  # what Lean cannot express, with the words
 
 
 # ---- names
@@ -310,8 +310,7 @@ def renamed_note(core, emitted, cameled=True, shown=None):
     """The doc sentence " Its core name is `core`." (names.renamed_doc; `shown` the name it gives instead) where the
     definition's Lean name is not the plain rule's form of its core name (a keyword renamed, a dotted or
     non-identifier name made one); "" otherwise."""
-    expected = rule_camel(core) if cameled else core
-    return "" if emitted == expected else " " + name_rule.renamed_doc(shown or core)
+    return name_rule.renamed_note(rule_camel(core) if cameled else core, emitted, shown or core)
 
 
 # ---- literals
@@ -319,24 +318,7 @@ def renamed_note(core, emitted, cameled=True, shown=None):
 
 def lean_string(text):
     """A Lean string literal: backslash, quote and control characters escaped, everything else as it is (UTF-8)."""
-    out = ['"']
-    for ch in text:
-        if ch == "\\":
-            out.append("\\\\")
-        elif ch == '"':
-            out.append('\\"')
-        elif ch == "\n":
-            out.append("\\n")
-        elif ch == "\t":
-            out.append("\\t")
-        elif ch == "\r":
-            out.append("\\r")
-        elif ord(ch) < 0x20 or ord(ch) == 0x7F:
-            out.append("\\x%02x" % ord(ch))
-        else:
-            out.append(ch)
-    out.append('"')
-    return "".join(out)
+    return plan.quoted(text)
 
 
 def doc_text(text):
@@ -456,11 +438,6 @@ def param_doc(p):
 # ---- what Lean offers
 
 
-def _plans_of(x):
-    """The plans: `x` itself, or the plans of a manifest (a test hands the helpers a manifest)."""
-    return x if "words" in x else plan.build_plans(x)
-
-
 def is_rich(m):
     """A method of the neural surface's typed forms (a C59 admission, a C54 array block, a C55 output kind, an input
     taken as given bytes / ids): called through `Runtime.callRich` (`rich_method_text`). The plan's `rich`."""
@@ -533,7 +510,7 @@ def lean_estimator_reason(e):
         return "C path: %s" % e["c_pending"]
     if not e["routed"]:
         return e["reason"]
-    if e["role"] in ("spec", "splitter") or no_fit_offered(e):
+    if e["role"] in ("spec", "splitter") or plan.offered_without_fit(e, LEAN_RULES):
         return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
@@ -542,16 +519,6 @@ def lean_estimator_reason(e):
         return None   # its constructor takes the data (or the input's items) and fits in the same call
     why = lean_method_reason(fit)
     return "fit %s" % why if why else None
-
-
-def no_fit_offered(e):
-    """A class offered without a fit (LEAN_RULES "fitless" "rich": plan.offered_without_fit): "predict_only" (made from a
-    saved model's fields), a named constructor (C56), a family of typed admissions with no fit (an ops Session, a block,
-    a tokenizer)."""
-    if e["predict_only"] or e["constructs"]:
-        return True
-    methods = e["methods"]
-    return not any(m["name"] == "fit" for m in methods) and any(m["rich"] for m in methods)
 
 
 def held_param(e):
@@ -600,7 +567,7 @@ def lean_offered(plans):
     `offered_attributes`; every estimator, method and attribute left out with its reason."""
     out, left = [], []
     seen = set()
-    for e in _plans_of(plans)["estimators"]:
+    for e in plan.plans_of(plans)["estimators"]:
         why = lean_estimator_reason(e)
         name = e["name"]
         if why is None and e["constructs"]:
@@ -682,7 +649,7 @@ def lean_offered(plans):
             methods.append(dict(m, lean_name=lname, lean_escaped=escaped))
             if m["name"] == "fit":
                 has_fit = True
-        if not has_fit and e["role"] not in ("spec", "splitter") and not no_fit_offered(e):
+        if not has_fit and e["role"] not in ("spec", "splitter") and not plan.offered_without_fit(e, LEAN_RULES):
             left.append((name, None, "Lean: its fit method is not offered"))
             continue
         try:
@@ -774,7 +741,7 @@ def binder_note(m):
 
 def module_namespaces(plans, estimators):
     """{Python module: its Lean namespace under Mojolearn, or a Refused} (the name rule)."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     taken = set(RUNTIME_NAMES) | {e["name"] for e in estimators}
     found, used = {}, {}
     for x in plans["functions"] + plans["constants"]:
@@ -842,7 +809,7 @@ def method_doc(e, m):
     # (2026-12-16: the method's own text, the schema's method "doc", before the text of its standard name; then its
     # keywords' and outputs' texts, `method_values_doc`, which Lean's hover shows with it)
     # (audit w660a: an escaped binder says which core argument it is, `binder_note`; "" for every other method)
-    return doc((m.get("doc") or METHOD_DOCS[pname]) + method_forms_doc(m) + table_doc(e, m) + split
+    return doc((m.get("doc") or METHOD_DOCS[pname]) + "".join(plan.method_notes(m, METHOD_NOTES)) + table_doc(e, m) + split
                + note + binder_note(m) + method_values_doc(m))
 
 
@@ -871,17 +838,12 @@ def table_doc(e, m):
     return ""
 
 
-def method_forms_doc(m):
-    """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in Lean's words."""
-    extra = ""
-    if m.get("x_rank4"):
-        # "x_rank4" (MOJOLEARN_INPUT_X4): a rank-4 NDArray is the core's n x (c * h * w) C-order matrix as it is
-        extra += " `X` may be images: an NDArray of shape #[n, c, h, w]."
-    if m.get("fit_keywords_of"):
-        extra += " Other `kwargs` are the fit keywords of the estimator given as `%s`." % m["fit_keywords_of"]
-    if m.get("label_sets"):
-        extra += " `y` is one NDArray of labels (numbers or texts) per sample."
-    return extra
+#: what a method also takes, a sentence each (plan.method_notes)
+METHOD_NOTES = {
+    "x_rank4": " `X` may be images: an NDArray of shape #[n, c, h, w].",
+    "fit_keywords_of": " Other `kwargs` are the fit keywords of the estimator given as `%s`.",
+    "label_sets": " `y` is one NDArray of labels (numbers or texts) per sample.",
+}
 
 
 # (Deleted, lane mlb-fix: `label_sets`, this template's own reading of the manifest's "python_ragged" (8 lines). The
@@ -1253,14 +1215,7 @@ def iterated_of(e, m):
     {"window", "total", "chunk"}: LeavePOut.split over split_window, as python_template.py's generator and the C++ /
     Rust / Julia templates' windows), or None (no "iterated", a rich form, or its window / total method not offered in
     Lean: the method keeps its whole answer)."""
-    it = m.get("iterated")
-    if not isinstance(it, dict) or not it.get("window") or not it.get("total") or is_rich(m):
-        return None
-    by_name = {x["name"]: x for x in e["offered_methods"]}
-    window, total = by_name.get(it["window"]), by_name.get(it["total"])
-    if window is None or total is None or is_rich(window) or is_rich(total):
-        return None
-    return window, total, int(it.get("chunk") or 1)
+    return None if is_rich(m) else plan.iterated_of(m, {x["name"]: x for x in e["offered_methods"] if not is_rich(x)})
 
 
 def iterated_text(e, m, lazy, slots):
@@ -1512,7 +1467,7 @@ def lean_functions(plans, namespaces, estimators):
     out, left = [], []
     taken = {}   # namespace -> {name: what}
     top = set(RUNTIME_NAMES) | {e["name"] for e in estimators}
-    for f in _plans_of(plans)["functions"]:
+    for f in plan.plans_of(plans)["functions"]:
         path = f["path"] or f["name"]
         try:
             if f["c_pending"]:
@@ -1772,11 +1727,11 @@ def one_state(f):
     """audit w632a: (its class or None, the output's name) when the function's one output is ONE new state (kind
     "state"); None for any other function. The class is the output's declared class (kind_name) when the estimator
     parts write it, else None: the generic `Estimator`."""
-    outs = f.get("outputs") or []
-    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+    one = plan.one_state(f)
+    if one is None:
         return None
-    cls = outs[0].get("kind_name")
-    return (cls if cls in CLASSES else None), outs[0]["name"]
+    cls = one.get("kind_name")
+    return (cls if cls in CLASSES else None), one["name"]
 
 
 def outputs_states(f):
@@ -2177,7 +2132,7 @@ def function_parts(functions, eparts=()):
 
 
 def constants_text(plans, namespaces, functions, estimators):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     words = plans["words"]
     left = []
     by_ns = {}
@@ -2247,7 +2202,7 @@ def verify_text(plans):
     out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
            "-- THE CORE VERIFY (interface version 12; the manifest's \"verify\" tables).", REGEN,
            "import Mojolearn.Runtime", "", "namespace Mojolearn", ""]
-    verify = _plans_of(plans)["verify"]   # the plan's verify tables, None without them
+    verify = plan.plans_of(plans)["verify"]   # the plan's verify tables, None without them
     if not verify:
         return "\n".join(out + ["end Mojolearn", ""])
     report = verify["report"] or []
@@ -2343,7 +2298,7 @@ def identifiers(plans):
     text) of every identifier `render` writes from a manifest name, from the same offer and the same naming functions
     (camel, ident, def_name). Scopes are Lean's: "namespace:<N>" (a definition), "structure:<S>" (a field),
     "def:<f>" (a binder)."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = lean_offered(plans)
     classes = [e for e in estimators if not e.get("named_ctor")]
     namespaces = module_namespaces(plans, classes)
@@ -2473,7 +2428,7 @@ def forms_typed_lean(plans, estimators, functions):
                    if what == "array" and kind in ("named", "required")
                    and not (kind == "named" and isinstance(spec, dict) and spec.get("optional")))
 
-    cases = plan.forms_cases(plans, callable_here, lambda c: c["name"] in plain, language=LANG)
+    cases = plan.forms_cases(callable_here, plain, LANG)
     out = ["/-", "SPDX-License-Identifier: Apache-2.0", "",
            "GENERATED by tools/ops/gen_adapters.py --lang lean from capi/mojolearn_api.json; do not edit.", "",
            "THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
@@ -2493,7 +2448,7 @@ def forms_typed_lean(plans, estimators, functions):
            "  if rank == 2 then NDArray.ofFloatArray ⟨#[1 + offset, 2 + offset, 3 + offset, 4 + offset]⟩ #[2, 2]",
            "  else NDArray.ofFloatArray ⟨#[1 + offset, 2 + offset, 3 + offset]⟩ #[3]",
            "",
-           "-- every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+           "-- " + forms_expect.BY_HEAD,
            "def checkRecord (record : String) (expect : List (String × List String)) : Bool := Id.run do",
            "  let lines := record.splitOn \"\\n\"",
            "  for (head, parts) in expect do",
@@ -2515,8 +2470,7 @@ def forms_typed_lean(plans, estimators, functions):
            "  let state ← %s.new {}" % plan.FORMS_STATE_CLASS]
 
     def expect_lean(expect):
-        return "[%s]" % ", ".join("(%s, [%s])" % (lean_string(h), ", ".join(lean_string(p) for p in parts))
-                                  for h, parts in expect)
+        return forms_expect.expected(expect, lean_string, "[%s]", "(%s, [%s])")
 
     for c in cases["functions"]:
         f = by_path[c["path"]]
@@ -2821,26 +2775,20 @@ def cross_language_lean(plans):
         out.append("  -- %s" % c["case"])
         kwargs = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(n), _lean_kwarg(kind, v)) for n, kind, v in c["values"])
         if c["kind"] in ("estimator", "attribute"):
-            rows, cols, xdata = c["x"]
-            y = "Option.none"
-            if c["y"] is not None:
-                form, data = c["y"]
-                y = "(Option.some %s)" % _lean_bytes("I32" if form == "labels" else "F32", (len(data),), data)
             # (lane w620c) a rank-3 X: an NDArray of shape #[rows, steps, features] (the runtime passes it as one
             # rank-3 strided descriptor)
-            steps = c.get("x_steps", 0)
-            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
+            x = _lean_bytes(*c["x_array"])
+            y = "(Option.some %s)" % _lean_bytes(*c["y_array"]) if c["y_array"] else "Option.none"
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): `attributeCase` above, (field, part) per listed field
-                fields = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(f), lean_string(cross_language.attribute_part(
-                    c["attribute"], f))) for f in c["attribute_fields"])
+                fields = "#[%s]" % ", ".join("(%s, %s)" % (lean_string(f), lean_string(part))
+                                             for f, part, _dtype in c["attribute_rows"])
                 out.append("  attributeCase ran %s %s %s %s %s %s %s" % (
-                    lean_string(c["case"]), lean_string(c["estimator"]), kwargs, _lean_bytes("F32", xshape, xdata),
-                    y, lean_string(c["attribute"]), fields))
+                    lean_string(c["case"]), lean_string(c["estimator"]), kwargs, x, y, lean_string(c["attribute"]), fields))
                 continue
             out.append("  estimatorCase ran %s %s %s %s %s %s %s" % (
                 lean_string(c["case"]), lean_string(c["estimator"]), kwargs, "true" if c["fit"] else "false",
-                _lean_bytes("F32", xshape, xdata), y,
+                x, y,
                 "(Option.some %s)" % lean_string(c["method"]) if c["method"] else "Option.none"))
         elif c.get("dlpack"):
             # lane w691 (the CPU DLPack element): `dlpackFunctionCase` above, the same arrays lent as tensors

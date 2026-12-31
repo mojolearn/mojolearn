@@ -245,18 +245,18 @@ def test_positional_keywords_after_the_head_are_offered():
     groups = [{"name": "groups", "value": "array|None", "default": None}]
     split = method("split", inputs=("X", "y"), op="TRANSFORM", positional=["X", "y", "groups"],
                    python_positional=["groups"], params=groups)
-    assert jt.keyword_tail(jt._plan_of(split))
+    assert jt.keyword_tail(jt.plan.method_of(split))
     assert jt.julia_method_reason(split) is None
     text = estimators_text(manifest([estimator(methods=[fit(), split])]))
     assert "Base.split(model::Est, X, y = nothing, groups = _UNSET; kwargs...)" in text
     late_x = method("forecast", inputs=("y", "X"), positional=["y", "h", "X"], python_positional=["h"],
                     params=[{"name": "h", "value": "int"}])
-    assert not jt.keyword_tail(jt._plan_of(late_x))
+    assert not jt.keyword_tail(jt.plan.method_of(late_x))
     # thin6-g2: an order putting X after another name is offered in Python's order (`python_order`); a name that is
     # neither an input, a keyword, an unused name nor a declared alias stays refused in the head rule's words
-    assert jt.python_order(jt._plan_of(late_x)) == [("y", "data"), ("h", "keyword"), ("X", "data")]
+    assert jt.python_order(jt.plan.method_of(late_x)) == [("y", "data"), ("h", "keyword"), ("X", "data")]
     alias = method("transform", inputs=("X", "y"), positional=["X", "y", "Y"])
-    assert not jt.keyword_tail(jt._plan_of(alias)) and jt.python_order(jt._plan_of(alias)) is None
+    assert not jt.keyword_tail(jt.plan.method_of(alias)) and jt.python_order(jt.plan.method_of(alias)) is None
     assert "where the Julia rule has a keyword" in jt.julia_method_reason(alias)
 
 
@@ -273,7 +273,7 @@ def test_python_order_methods_are_offered():
     ipw = method("fit", inputs=("X", "treatment", "y"), form="self", op="FIT", outputs=[],
                  positional=["X", "treatment", "y", "p"], python_positional=["p"],
                  params=[{"name": "p", "value": "array|None", "default": None}])
-    assert jt.python_order(jt._plan_of(ipw)) == [("X", "data"), ("treatment", "input"), ("y", "data"),
+    assert jt.python_order(jt.plan.method_of(ipw)) == [("X", "data"), ("treatment", "input"), ("y", "data"),
                                                  ("p", "keyword")]
     text = estimators_text(manifest([estimator(methods=[forecaster, method("predict")]),
                                      estimator(name="Pls", methods=[pls, method("predict")])]))

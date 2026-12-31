@@ -41,6 +41,7 @@ from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import r_glue
 from adapter_templates import cross_language
+from adapter_templates import forms_expect
 from adapter_templates import views
 
 LANG = "r"
@@ -145,31 +146,6 @@ R_INPUTS = {"X", "y", "sample_weight"} | plan.KEYWORD_INPUTS
 R_NUMBERS = {"inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
 
-def _plans_of(x):
-    """The plans: `x` itself, or the plans of a manifest (a test hands the helpers a manifest)."""
-    return x if "words" in x else plan.build_plans(x)
-
-
-def _method_of(m):
-    """A method plan, or the plan of a manifest method (a test hands one over)."""
-    return m if "call_form_known" in m else plan.method_plan(m)
-
-
-def _param_of(p):
-    """A value plan, or the plan of a manifest param (a test hands one over)."""
-    return p if "has_default_number" in p else plan.param_plan(p)
-
-
-def _function_of(f):
-    """A function plan, or the plan of a manifest function (a test hands one over)."""
-    return f if "signature_takes" in f else plan.function_plan(f)
-
-
-def _estimator_of(e):
-    """An estimator plan, or the plan of a manifest estimator (a test hands one over)."""
-    return e if "json_answers" in e else plan.estimator_plan(e)
-
-
 def r_ident(name, kind):
     """THE R NAME FUNCTION (lane adapter-names; adapter_templates/names.py `ident`): every R name the template writes
     from a manifest name goes through it. A definition (estimator constructor, method generic, function, constant,
@@ -184,11 +160,6 @@ def r_ident(name, kind):
     if kind == "key" and emitted != str(name):
         return json.dumps(name)
     return emitted
-
-
-def renamed_note(core, emitted):
-    """The doc sentence of a definition the name rule renamed (names.renamed_doc), or "" (` ` and the sentence)."""
-    return " " + names.renamed_doc(core) if emitted != core else ""
 
 
 def r_method(name):
@@ -324,7 +295,7 @@ def methods_section(e):
     is said on the model's page. None when no method carries any of these texts."""
     items = []
     for m in e.get("offered_methods") or []:  # driver-loop: over the model's methods (generation time)
-        mp = _method_of(m)
+        mp = plan.method_of(m)
         parts = [rd_text(doc_line(m["doc"]))] if m.get("doc") else []
         keys = ["\\code{%s}: %s." % (rd_text(a["name"]), rd_text(doc_line(a["doc"]).rstrip(".")))
                 for a in mp.get("arrays") or [] if a.get("doc")]
@@ -365,7 +336,7 @@ def r_sym(name):
 
 def formal(p):
     """One R formal: a required parameter (C7) has no default (R refuses the call without it)."""
-    p = _param_of(p)
+    p = plan.param_of(p)
     name = r_sym(p["name"])
     if plan.own_language(p, LANG):
         return "%s = %s" % (name, json.dumps(plan.own_language(p, LANG)))
@@ -439,16 +410,10 @@ def constructor_formals(e):
     return text
 
 
-def column_doc(e, p):
-    """The manifest's devices / modes (ABI 7) said beside the `device` and `numeric_mode` parameters: what the
-    estimator's family has kernels for; the installed library runs one column and mode of them."""
-    if p["name"] == "device":
-        return (" Kernels exist for: %s; this package runs on the column of the core library it was installed "
-                "against (mojolearn_column())." % ", ".join(e["devices"]))
-    if p["name"] == "numeric_mode":
-        return (" Kernels exist for: %s; the installed core library runs one of them (mojolearn_column())."
-                % ", ".join(e["modes"]))
-    return ""
+#: what is said beside `device` and `numeric_mode` (plan.column_doc)
+COLUMN_DOC = {"device": " Kernels exist for: %s; this package runs on the column of the core library it was installed "
+                        "against (mojolearn_column()).",
+              "numeric_mode": " Kernels exist for: %s; the installed core library runs one of them (mojolearn_column())."}
 
 
 #: (2026-12-16) said on the man page of every parameter or array the manifest marks "positions": R gives them as R
@@ -500,7 +465,7 @@ def estimator_positions_doc(e):
 
 
 def param_doc(e, p):
-    return "%s%s%s" % (doc_line(p["doc"]), position_doc(p), column_doc(e, p))
+    return "%s%s%s" % (doc_line(p["doc"]), position_doc(p), plan.column_doc(e, p["name"], COLUMN_DOC))
 
 
 def default_doc(p):
@@ -624,7 +589,7 @@ def rich_constructor(e, named, arrays_param, data_name):
 def method_data(m):
     """A method's data for the runtime: its output form and shape rule, its call form and what its answer holds (a grid
     candidate's values, a result object)."""
-    m = _method_of(m)
+    m = plan.method_of(m)
     # the core's method name as the element name (the runtime looks the method up by it): quoted where R cannot read
     # it bare (a protocol method's __len__; lane adapter-names: a reserved word, Tensor's `repeat`), r_key
     name = r_key(m["name"])
@@ -673,13 +638,13 @@ def method_data(m):
             json.dumps(m["result_object_class"] if m["result_object_has_class"] else ""))
     # (lane adapters-thin K2: no `split_by`: THE LIST FORM is the core's, MOJOLEARN_CALL_FORM_LIST read nested by
     # R/model.R `.ml_apply`; `.ml_split_outputs` deleted)
-    it = m.get("iterated")
-    if isinstance(it, dict) and it.get("window"):
+    it = plan.iterated(m)
+    if it is not None:
         # thin3-g2 (manifest "iterated": LeavePOut.split over split_window; put back after thin2-core, whose window
         # method answers (train, test) pairs): the generic answers R's lazy form (R/model.R `.ml_windows`: an iterator
         # function, one window call per `chunk` splits); asked by name the method keeps its whole answer
         text += ", iterated = list(window = %s, total = %s, chunk = %dL)" % (
-            json.dumps(it["window"]), json.dumps(it["total"]), int(it["chunk"]))
+            json.dumps(it[0]), json.dumps(it[1]), it[2])
     pos = [q["name"] for q in m.get("params") or [] if q.get("positions")]
     if pos:
         text += ", position_params = c(%s)" % ", ".join(json.dumps(n) for n in pos)
@@ -727,7 +692,7 @@ def returned_inout(m):
     model's): R/model.R `.ml_call_rich` sends each as the call's own float32 copy and answers it (rich$returns). Was
     LEFT "R writes no caller's array in place". A method that updates held arrays keeps its other in-place arrays as
     before (the copies the core may write, unreturned)."""
-    m = _method_of(m)
+    m = plan.method_of(m)
     if not m.get("rich"):
         return []
     held = set(m.get("held_names") or ())
@@ -854,7 +819,7 @@ def r_key(name):
 def r_call(m):
     """The call form R routes the method by (R/model.R `.ml_call_named`, `.ml_fit`): the plan's route, "names",
     "result", or None for the core's method answer."""
-    return {"names": "names", "result": "result"}.get(_method_of(m)["route"])
+    return {"names": "names", "result": "result"}.get(plan.method_of(m)["route"])
 
 
 def r_method_reason(m):
@@ -865,7 +830,7 @@ def r_method_reason(m):
     scalar), and outputs of rows the
     core cannot size (mojolearn_member_outputs sizes a method's FIRST output from X's rows: none without X; a second
     output only when the manifest gives it the first's shape)."""
-    m = _method_of(m)
+    m = plan.method_of(m)
     if m["c_pending"]:
         return "C path: %s" % m["c_pending"]
     if is_rich(m):
@@ -934,21 +899,9 @@ def r_offered(plans):
     each estimator plan's copy with `offered_methods`; [(estimator, None or method, reason)] left out. A fit output of
     any shape is offered (lane A2-R): the glue asks the core its size (mojolearn_member_outputs with
     MOJOLEARN_SIZE_FIT_OUTPUT), and a member that cannot size it refuses in its own words."""
-    out, left = [], []
-    for e in plans["estimators"]:
-        reason = r_estimator_reason(e)
-        if reason:
-            left.append((e["name"], None, reason))
-            continue
-        methods = []
-        for m in e["methods"]:
-            why = r_method_reason(m)
-            if why:
-                left.append((e["name"], m["name"], why))
-            else:
-                methods.append(m)
-        out.append(dict(e, offered_methods=methods))
-    return out, left
+    left = []
+    return plan.offer(plans["estimators"], r_estimator_reason, lambda e: dict(e, offered_methods=plan.offer_parts(
+        e, e["methods"], lambda m: (m, r_method_reason(m)), left)), left), left
 
 
 def protocol_methods(e):
@@ -1046,7 +999,7 @@ def generic_names(plans):
     conv1d were both `conv1d`, the generic, written later, replacing the constructor), a function or constant
     (check, matmul, cross_entropy), a module environment (covariance), a runtime or idiom export, or an earlier
     generic. Deterministic: the taken names are the manifest's and the tables', the methods in first-seen order."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = r_offered(plans)
     taken = set(RUNTIME_EXPORTS) | set(FIT_NOW) | set(DISPATCH) | set(VERIFY_EXPORTS)
     taken |= {constructor_name(e) for e in estimators} | set(function_exports(plans))
@@ -1105,7 +1058,7 @@ def generic_text(name, m, mapped=False, r=None, mixed=False):
     # `r`: the generic (generic_names; r_method where a test hands one method over)
     r = r or r_method(name)
     # (lane adapter-names: a renamed generic says its core name: `repeat_model`, `conv1d_method`)
-    note = renamed_note(name, r)
+    note = names.renamed_note(name, r)
     # every FIT / PARTIAL_FIT method is a fit (audit-w2-gen: AutoARIMA's search, KaplanMeierFitter's
     # fit_right_censoring went through `.ml_apply`, whose mojolearn_member_call refuses those ops): an in-place one
     # (output self) returns the fitted model; a fit of RESULT outputs (the call form "result") its outputs.
@@ -1270,7 +1223,7 @@ def readings_data(e):
     scorer, a cv or a program, by their reading (the runtime passes a model as its state handle, a list of models or
     of (name, model) pairs as an ESTIMATOR_LIST, a param_grid through mojolearn_estimator_grid: R/model.R
     `.ml_values`, lane W1). Empty (nothing written) for an estimator without them: the 160 of pass 2 unchanged."""
-    readings = _estimator_of(e)["readings"]
+    readings = plan.estimator_of(e)["readings"]
     if not readings:
         return ""
     return ",\n    readings = c(%s)" % ", ".join("%s = %s" % (r_key(n), json.dumps(r)) for n, r in readings)
@@ -1337,7 +1290,7 @@ def function_formals(f):
 def formals_parts(f, skip=()):
     """(positional, keyword-only) formals of `function_formals`, without the arguments named in `skip` (audit w656a: the
     frozen form's construction check binds the held arguments, the function's own skipped)."""
-    f = _function_of(f)
+    f = plan.function_of(f)
     params = {p["name"]: p for p in f["params"]}
     positional, keyword = [], []
     for name, form, keyword_only in f["signature_takes"]:
@@ -1386,13 +1339,13 @@ def function_target(f):
 
 def function_doc(f):
     """A function's doc line, with its core name where the name rule renamed it, and what it counts from 1."""
-    return (doc_line(f["doc"]) + renamed_note(f["name"], r_function_name(f["name"], f["module"]))
+    return (doc_line(f["doc"]) + names.renamed_note(f["name"], r_function_name(f["name"], f["module"]))
             + function_positions_doc(f))
 
 
 def constant_doc(c):
     """A constant's doc line, with its core name where the name rule renamed it."""
-    return doc_line(c["doc"]) + renamed_note(c["name"], r_constant_name(c["name"], c["module"]))
+    return doc_line(c["doc"]) + names.renamed_note(c["name"], r_constant_name(c["name"], c["module"]))
 
 
 def function_text(f):
@@ -1460,9 +1413,9 @@ def frozen_text(module, fs, law=None):
     arrays in front of the held ones (none: `d$mean()`), its optional ones after them, each only when given, by its name
     (`d$rvs(size = 3, random_state = 0)`; R's `match.call` names one given by position)."""
     env = module_env(module)
-    members = []
-    for f in fs:
-        leading, trailing = ([r_sym(s["name"]) for s in part] for part in plan.frozen_own(f))
+    members, methods = [], plan.frozen_methods(fs)
+    for f, *own in methods:
+        leading, trailing = ([r_sym(n) for n in part] for part in own)
         name = r_function_name(f["name"], f["module"])
         if not trailing:
             members.append("    %s = function(%s) do.call(%s, %s)" % (
@@ -1474,7 +1427,7 @@ def frozen_text(module, fs, law=None):
         members.append("    %s = function(%s) {\n      at_ <- parent.frame()\n      own_ <- lapply(as.list("
                        "match.call())[-1L], eval, at_)\n      do.call(%s, c(held_, own_))\n    }" % (
                            name, ", ".join(leading + trailing), function_target(f)))
-    positional, keyword = formals_parts(fs[0], skip={s["name"] for part in plan.frozen_own(fs[0]) for s in part})
+    positional, keyword = formals_parts(fs[0], skip=methods[0][1] + methods[0][2])
     return (["# %s" % frozen_doc(module, fs),
              "%s$frozen <- function(...) {" % env,
              "  held_ <- list(...)",
@@ -1512,7 +1465,7 @@ def objects_text(functions):
         lines.append("  %s = list(makes = %s, fit = %s, fit_takes = %s, keeps = %s, numbers = %s, holds = %s, defaults = %s%s)" % (
             json.dumps("%s.%s" % (o["module"], o["name"])), json.dumps("%s.%s" % (o["module"], o["makes"])),
             json.dumps(o["fit"]["path"]) if o["fit"] else "NULL", texts(o["fit_takes"]),
-            texts([k for k, _ in o["keeps"]]), texts([k for k, value in o["keeps"] if value]), texts(o["holds"]),
+            texts(o["kept"]), texts(o["numbers"]), texts(o["holds"]),
             rules(o["defaults"]),
             ", takes_frozen = %s" % json.dumps(o["takes_frozen"]["text"]) if o.get("takes_frozen") else ""))
     out += [",\n".join(lines), ")", ".ml_object_kinds <- list("]
@@ -1531,8 +1484,7 @@ def objects_text(functions):
                                json.dumps("%s.%s" % (o["module"], m["answers"])) if m["answers"] else "NULL",
                                rules(m["sets"]), ", varargs = TRUE" if m.get("varargs") else "",
                                ", keeps = %s, numbers = %s, replaces = %s, drops = %s" % (
-                                   texts([k for k, _ in m["keeps"]]), texts([k for k, value in m["keeps"] if value]),
-                                   texts([a["argument"] for a in m["own"] if a["replaces"]]), texts(m["drops"]))
+                                   texts(m["kept"]), texts(m["numbers"]), texts(m["replaced"]), texts(m["drops"]))
                                if m["answers"] else ""))
         lines.append("  %s = list(\n%s)" % (json.dumps("%s.%s" % (o["module"], o["name"])), ",\n".join(methods)))
     out += [",\n".join(lines), ")"] + object_operators_r(rows) + [""]
@@ -1605,7 +1557,7 @@ def module_names(plans, functions):
 
 def functions_r(plans):
     """The generated lines of the functions and constants (empty when the manifest has none)."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     functions, _ = r_functions(plans)
     envs = module_names(plans, functions)
     if not envs and not functions and not plans["constants"]:
@@ -1735,7 +1687,7 @@ def function_rich_data(f):
 def function_exports(plans):
     """The names the functions and constants export: each module's environment, each top-level function and each
     top-level constant."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     functions, _ = r_functions(plans)
     bodies = plan.method_bodies(functions)
     return ([module_env(m) for m in module_names(plans, functions)]
@@ -1746,7 +1698,7 @@ def function_exports(plans):
 def function_pages(plans):
     """r/mojolearn/man pages of the functions' exports: one per module environment (its functions and constants
     listed) and one per top-level function."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     functions, _ = r_functions(plans)
     pages = {}
     unlisted = set(plan.object_answers(functions)) | set(plan.method_bodies(functions))  # (the objects are listed below)
@@ -1804,7 +1756,7 @@ def function_pages(plans):
         outs = ["%s: %s" % (o["name"], doc_line(o["doc"])) for o in f["outputs"]
                 if o.get("doc") and o["name"] not in (f.get("sizes_outputs") or ())]  # (lane w846) their own texts
         pages[rname] = rd_page(rname, f["doc"].rstrip("."),
-                               f["doc"] + renamed_note(f["name"], rname) + function_positions_doc(f),
+                               f["doc"] + names.renamed_note(f["name"], rname) + function_positions_doc(f),
                                [(rname, None, function_r_formals(f))], args,
                                " ".join(["its outputs, by name."] + outs + [INT_OUTPUT_DOC]))
     return pages
@@ -2489,7 +2441,7 @@ def rd_page(name, title, description, usages, arguments, value, aliases=(), exam
 def table_doc(e):
     """lane forms-c (plan TABLE_FORM): the man page's sentence on THE TABLE X for an estimator whose family reads text
     columns (`text_x`) and whose methods take a table (`x_table`); "" for any other."""
-    if not e.get("text_x") or not any(_method_of(m).get("x_table") for m in e["offered_methods"]):
+    if plan.table_x(e, e["offered_methods"]) != "text":
         return ""
     return (" X may be a data frame with character and factor columns: those named by cat_features are read as "
             "categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its "
@@ -2505,7 +2457,7 @@ def man_pages(plans):
     generics = generic_names(plans)
     forms = fit_forms(estimators)
     # lane w646 (method parity): the generics one of whose methods returns the arrays it writes (RETURNED_INOUT_DOC)
-    writers = {_method_of(m)["name"] for e in estimators for m in e["offered_methods"] if returned_inout(m)}
+    writers = {plan.method_of(m)["name"] for e in estimators for m in e["offered_methods"] if returned_inout(m)}
     for name, m in extra_methods(estimators).items():
         r = generics[name]
         if r_fit_like(m) and len(forms[name]) == 1:
@@ -2513,7 +2465,7 @@ def man_pages(plans):
             pages[r] = rd_page(r, "%s: fit a model" % r,
                                "Fits the model (the Python method %s) and returns the fitted one%s.%s" % (
                                    name, "" if r_fit_returns_model(m) else "'s outputs",
-                                   renamed_note(name, r)),
+                                   names.renamed_note(name, r)),
                                [(r, None, METHOD_FORMALS), (r, "mojolearn_model", FIT_METHOD_FORMALS)],
                                [(".model", "a model."), ("X", "the data, one row per sample (NULL for a fit without X)."),
                                 ("y", "the targets or labels, where the fit takes them."),
@@ -2523,7 +2475,7 @@ def man_pages(plans):
             continue
         pages[r] = rd_page(r, "%s of a fitted model" % r,
                            "The fitted model's %s (the Python method %s): the core runs the operation and gives its "
-                           "output.%s" % (r, name, renamed_note(name, r)),
+                           "output.%s" % (r, name, names.renamed_note(name, r)),
                            [(r, None, METHOD_FORMALS), (r, "mojolearn_model", METHOD_FORMALS)],
                            [(".model", "a fitted model (an estimator with no fit: the unfitted one)."),
                             ("...", "the method's arguments as the Python method takes them, by position or by name: "
@@ -2563,7 +2515,7 @@ def man_pages(plans):
             args.append(("...", "nothing positional: the parameters after it are given by name."))
         # the example: the model made with its defaults where it has a default for every parameter and takes no data
         # (needs the library); else its formals
-        plain = not e.get("construct_input") and not any(_param_of(p).get("required") for p in e["params"])
+        plain = not e.get("construct_input") and not any(plan.param_of(p).get("required") for p in e["params"])
         example = rd_examples("model <- %s()\nprint(model)" % name) if plain else None
         pages[name] = rd_page(name, e["doc"].rstrip("."), "%s. The estimator %s of the mojolearn core.%s%s" % (
             e["doc"].rstrip("."), e["name"], table_doc(e), estimator_positions_doc(e)),
@@ -2604,7 +2556,7 @@ def identifiers(plans):
     runtime's and idiom's names they must not meet), "env:<module>" (a module environment's functions and constants),
     "call:<owner>" (one function's formals), "list:<owner>" (one c() / list()'s element names), "file:man" (the man
     pages, one file per name on a case-insensitive file system)."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = r_offered(plans)
     functions, _ = r_functions(plans)
     out = []
@@ -2686,20 +2638,16 @@ def forms_typed_r(plans):
     functions, _ = r_functions(plans)
     by_path = {f["path"]: f for f in functions}
     offered = {e["name"]: constructor_name(e) for e in r_offered(plans)[0]}
-    cases = plan.forms_cases(plans, lambda c: c["path"] in by_path, lambda c: c["name"] in offered, language=LANG)
+    cases = plan.forms_cases(by_path, offered, LANG)
     out = ["# SPDX-License-Identifier: Apache-2.0", "#",
-           "# GENERATED by tools/ops/gen_adapters.py --lang r from capi/mojolearn_api.json; do not edit.", "#",
-           "# THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
-           "# constructor per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases), each",
-           "# called with plain values over the stub library, which answers these functions by their real paths and",
-           "# computes nothing; its record of the call (stub.last) shows the name, the arrays in order with their ranks,",
-           "# shapes and sums, and each value's kind and value.",
+           "# GENERATED by tools/ops/gen_adapters.py --lang r from capi/mojolearn_api.json; do not edit.",
+           "#"] + forms_expect.notice("# ", "constructor") + [
            "library(testthat)", "library(mojolearn)", "",
            "last_record <- function() mojolearn:::.ml_function_outputs(\"stub.last\", list(), list(), list())$call", "",
-           "# (expected_calls.json \"array_data\": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)",
+           "# " + forms_expect.ARRAYS_SENT,
            "typed_array <- function(rank, offset) (if (rank == 2) matrix(c(1, 3, 2, 4), nrow = 2) else c(1, 2, 3)) + offset",
            "",
-           "# every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)",
+           "# " + forms_expect.BY_HEAD,
            "check <- function(record, expect) {",
            "  lines <- strsplit(record, \"\\n\", fixed = TRUE)[[1L]]",
            "  for (e in expect) {",
@@ -2718,8 +2666,7 @@ def forms_typed_r(plans):
            "state <- mojolearn:::%s()" % r_name(plan.FORMS_STATE_CLASS), ""]
 
     def expect_r(expect):
-        return "list(%s)" % ", ".join("list(%s, c(%s))" % (_r_text(h), ", ".join(_r_text(p) for p in parts))
-                                      if parts else "list(%s, character(0))" % _r_text(h) for h, parts in expect)
+        return forms_expect.expected(expect, _r_text, "list(%s)", "list(%s, c(%s))", "list(%s, character(0))")
 
     for c in cases["functions"]:
         f = by_path[c["path"]]
@@ -2920,10 +2867,7 @@ def cross_language_r(plans):
     offered = {e["name"]: constructor_name(e) for e in r_offered(plans)[0]}
     by_path = {f["path"]: f for f in r_functions(plans)[0]}
     methods = {e["name"]: {m["name"]: m for m in e["methods"]} for e in plans["estimators"]}
-    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD.rstrip("\n"), "#"] + cross_language.notice("#") + [
-        "#", "# The R case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
-        "# every case of tools/ops/cross_language_cases.txt through the installed package; one line per digest.",
-        "# Serial by nature: one case after another over one library load.",
+    out = ["# SPDX-License-Identifier: Apache-2.0", HEAD.rstrip("\n"), "#"] + cross_language.heading("#", "R") + [
         "library(mojolearn)", "",
         "as_text <- function(v) {",
         "  if (is.character(v)) return(paste(v, collapse = \"\"))",
@@ -3007,31 +2951,22 @@ def cross_language_r(plans):
             if c["estimator"] not in offered:
                 cross_language.GAPS.append((c["case"], "the R adapter offers no %s" % c["estimator"]))
                 continue
-            rows, cols, xdata = c["x"]
             args = ", ".join("%s = %s" % (r_sym(n), _r_value(kind, v)) for n, kind, v in c["values"])
-            y = "NULL"
-            if c["y"] is not None:
-                form, data = c["y"]
-                y = _r_array("I32" if form == "labels" else "F32", (len(data),), data)
+            x, y = _r_array(*c["x_array"]), _r_array(*c["y_array"]) if c["y_array"] else "NULL"
             if c["method"]:
                 # (unqualified: predict and transform are R's own generics, the package's methods dispatched by class)
                 call = "function(m, X) %s(m, X)" % r_method(methods[c["estimator"]][c["method"]]["public"])
             else:
                 call = "NULL"
-            steps = c.get("x_steps", 0)
-            xshape = (rows, cols) if not steps else (rows, steps, cols // steps)
             if c["kind"] == "attribute":
                 # lane w646b (the attribute kind): `attribute_case` above
-                vec = lambda items: "c(%s)" % ", ".join(_r_text(i) for i in items)  # noqa: E731
-                out.append("  attribute_case(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
-                    _r_text(c["case"]), offered[c["estimator"]], args, _r_array("F32", xshape, xdata), y,
-                    _r_text(c["attribute"]), vec(c["attribute_fields"]),
-                    vec([cross_language.attribute_part(c["attribute"], f) for f in c["attribute_fields"]]),
-                    vec(c["attribute_dtypes"])))
+                out.append("  attribute_case(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s)" % (
+                    _r_text(c["case"]), offered[c["estimator"]], args, x, y, _r_text(c["attribute"]), ", ".join(
+                        "c(%s)" % ", ".join(map(_r_text, words)) for words in zip(*c["attribute_rows"]))))
                 continue
             out.append("  estimator(%s, function() mojolearn:::%s(%s), %s, %s, %s, %s, %s, %s)" % (
                 _r_text(c["case"]), offered[c["estimator"]], args, "TRUE" if c["fit"] else "FALSE",
-                _r_array("F32", xshape, xdata), y, _r_text(c["method"]) if c["method"] else "NULL", call,
+                x, y, _r_text(c["method"]) if c["method"] else "NULL", call,
                 _r_text(c["method_dtype"]) if c["method_dtype"] else "NULL"))
             continue
         f = by_path.get(c["path"])

@@ -180,9 +180,7 @@ INPUT_DOCS = {
 }
 
 
-class Refused(Exception):
-    """A name or value the template cannot express (listed as not offered with its reason, never dropped
-    silently)."""
+Refused = name_rule.Refused  # what Python cannot express, with the words
 
 
 # ---- names
@@ -727,20 +725,13 @@ def python_estimator_reason(e):
         return "C path: %s" % e["c_pending"]
     if not e.get("routed", True):
         return "its family has no core route yet"
-    if e.get("role") in ("spec", "splitter") or no_fit_class(e):
+    if e.get("role") in ("spec", "splitter") or plan.offered_without_fit(e):
         return None
     fit = next((m for m in e["methods"] if m["name"] == "fit"), None)
     if fit is None:
         return "no fit method"
     reason = python_method_reason(fit)
     return "fit %s" % reason if reason else None
-
-
-def no_fit_class(e):
-    """A class offered without a fit: predict_only (misc-a W-PREDICT-ONLY: HostForest, HostGBDT, ImportedTreeModel), a
-    named constructor (C56), a family with no fit whose methods include one of the rich form (C59 typed admissions and
-    array-block methods: plan.offered_without_fit, the one rule of every language since adapters4 difference 1)."""
-    return plan.offered_without_fit(e)
 
 
 def check_signature(params):
@@ -759,27 +750,15 @@ def check_signature(params):
             seen_default = True
 
 
-def _plans_of(x):
-    """The plans: `x` itself, or the plans of a manifest (a test hands the helpers a manifest)."""
-    return x if "words" in x else plan.build_plans(x)
-
-
 def python_offered(plans):
     """What the Python runtime offers (the Python method rule: `python_method_reason`), the name rule applied:
     (estimators, left). Each offered estimator carries `offered_methods` and `offered_attributes`."""
-    plans = _plans_of(plans)
-    estimators, left = [], []
-    ctors = []
-    for e in plans["estimators"]:
-        reason = python_estimator_reason(e)
-        if reason:
-            left.append((e["name"], None, reason))
-            continue
-        if e.get("constructs"):
-            # C56 (lm1 G6, lm2, lm3): a named constructor is offered on (or beside) the class it makes, below
-            ctors.append(e)
-            continue
-        estimators.append(dict(e, offered_methods=list(e["methods"])))
+    plans = plan.plans_of(plans)
+    left = []
+    named = plan.offer(plans["estimators"], python_estimator_reason,
+                       lambda e: e if e.get("constructs") else dict(e, offered_methods=list(e["methods"])), left)
+    # C56 (lm1 G6, lm2, lm3): a named constructor is offered on (or beside) the class it makes, below
+    estimators, ctors = [e for e in named if not e.get("constructs")], [e for e in named if e.get("constructs")]
     out = []
     seen = {}
     defs = set()
@@ -865,7 +844,7 @@ def python_offered(plans):
             if m.get("result_object"):
                 for a in m["result_object"].get("attributes", []):
                     in_result.setdefault(a, "%s().%s (its %s)" % (public, a, m["result_object"].get("class")))
-        if fit is None and e.get("role") not in ("spec", "splitter") and not no_fit_class(e):
+        if fit is None and e.get("role") not in ("spec", "splitter") and not plan.offered_without_fit(e):
             # (a SPEC / splitter value has no fit: its constructor is offered, to be passed to another estimator)
             left.append((name, None, "Python: its fit method is not offered"))
             continue
@@ -1051,7 +1030,7 @@ def public_layout(plans):
     AUDIT-A3-PYTHON SHARED NEED 1, written by tools/ops/gen_member_schema.py). The generator never reads the tree it
     replaces (bindings/): a manifest without the key lays every name out top-level only."""
     layout = {}
-    for e in _plans_of(plans)["estimators"]:
+    for e in plan.plans_of(plans)["estimators"]:
         for module in e.get("modules") or ():
             layout.setdefault(module, set()).add(e["name"])
     return layout
@@ -1079,7 +1058,7 @@ def python_functions(plans, estimator_names):
     """(offered functions, left): a c_pending function is not offered; the name rule applied per module."""
     out, left = [], []
     names = {}
-    for f in _plans_of(plans)["functions"]:
+    for f in plan.plans_of(plans)["functions"]:
         if f.get("c_pending"):
             left.append((f["path"], None, "C path: %s" % f["c_pending"]))
             continue
@@ -1149,7 +1128,7 @@ def words(d):
 
 
 def constants_py(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = python_offered(plans)
     est_names = package_names(estimators)
     functions, _ = python_functions(plans, est_names)
@@ -1279,14 +1258,10 @@ def param_default_doc(p):
     return ", default=%s" % py_value(p.get("default"))
 
 
-def column_doc(e, p):
-    if p["name"] == "device":
-        return (" Kernels exist for: %s; the package runs on the column of the library it loaded "
-                "(mojolearn.column())." % ", ".join(e["devices"]))
-    if p["name"] == "numeric_mode":
-        return " Kernels exist for: %s; the loaded library runs one of them (mojolearn.column())." % (
-            ", ".join(e["modes"]))
-    return ""
+#: what is said beside `device` and `numeric_mode` (plan.column_doc)
+COLUMN_DOC = {"device": " Kernels exist for: %s; the package runs on the column of the library it loaded "
+                        "(mojolearn.column()).",
+              "numeric_mode": " Kernels exist for: %s; the loaded library runs one of them (mojolearn.column())."}
 
 
 class _DocTable:
@@ -1355,7 +1330,7 @@ def estimator_doc(e):
         for p in e["params"]:
             lines.append("    %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
             choices = " One of: %s." % ", ".join(json.dumps(c) for c in p["choices"]) if p.get("choices") else ""
-            lines += wrap(p["doc"] + choices + column_doc(e, p), "        ")
+            lines += wrap(p["doc"] + choices + plan.column_doc(e, p["name"], COLUMN_DOC), "        ")
     if e["offered_attributes"]:
         lines += ["", "    Attributes", "    ----------"]
         for a in e["offered_attributes"]:
@@ -2176,9 +2151,7 @@ def slot_lines(e, m):
         # ("<j>.0" / "<j>.1" with "@nesting"): read as the one nested value, nothing cut here. Lane thin3-core: every
         # splitter's split states "pairs" now (python_capi `_folds_of` deleted); a split that is no window method is
         # Python's generator of those pairs (flat="iter"), a window method's answer the list it was
-        windows = {mm["iterated"]["window"] for mm in e.get("offered_methods", ())
-                   if isinstance(mm.get("iterated"), dict) and mm["iterated"].get("window")}
-        extra.append("flat=True" if m["name"] in windows else "flat='iter'")
+        extra.append("flat=True" if m["name"] in plan.window_methods(e.get("offered_methods", ())) else "flat='iter'")
     elif m.get("answer_pair") or (m.get("python_ragged_output") or {}).get("counts"):
         # (lane thin4-core D1 g: a ragged output is the core's list of tuples, read by the one nested reader too)
         # lane thin4-core (D1 f; was `_shaped`'s key): the core answers the pair (first, {name: value}) in its nesting
@@ -2505,10 +2478,10 @@ def _class_body(e):
     # over the window method's calls (each window's (train, test) pairs as it answers them); nothing computed here
     iterated = []
     for m in e["offered_methods"]:
-        it = m.get("iterated")
-        if isinstance(it, dict) and it.get("window") and id(m) not in renamed:
+        it = plan.iterated(m)
+        if it is not None and id(m) not in renamed:
             renamed[id(m)] = "_%s_all" % def_name(m)
-            iterated.append((def_name(m), it["window"], int(it["chunk"])))
+            iterated.append((def_name(m), it[0], it[2]))
     # genfix3 G3-2: a method Python exposes as a READ-ONLY PROPERTY of its name (manifest "python_property": true,
     # Sequential.layers): the method's def private, the property calls it (no callable method of that name)
     read_props = []
@@ -2956,7 +2929,7 @@ def tensor_class_lines(e, t):
 
 
 def _estimators_lines(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, left = python_offered(plans)
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
            "# The estimators of mojolearn: one class per offered estimator (scikit-learn's name and constructor",
@@ -3708,7 +3681,7 @@ def functions_py(plans):
 
 
 def _functions_lines(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = python_offered(plans)
     functions, left = python_functions(plans, package_names(estimators))
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
@@ -3958,7 +3931,6 @@ def object_lines(functions, def_names):
             args.append(texts[s["name"]])
         if o.get("varargs"):  # (lane w804: SciPy's Rbf(x, y, ..., d, function=...): its arrays by position, the rest by name)
             args = ["*%s" % o["varargs"]] + [a for a in args[1:] if a != "*"]
-        numbers = tuple(k for k, value in o["keeps"] if value)
         body = []
         for param, rules in plan.object_rules(o["defaults"]):
             if param in {s["name"] for s in o["signature"]}:
@@ -3969,7 +3941,7 @@ def object_lines(functions, def_names):
             if param not in {s["name"] for s in o["signature"]}:  # (make_interp_spline's object: not an argument)
                 held.append("%r: %s" % (param, rule_text(param, rules, "None")))
         fit = object_call(o["fit"], def_names, {n: n for n in o["fit_takes"] if n not in folded}, whole) if o["fit"] else "()"
-        hold = "(%r, %r, %r, %s, {%s})" % (tuple(k for k, _ in o["keeps"]), numbers,
+        hold = "(%r, %r, %r, %s, {%s})" % (tuple(o["kept"]), tuple(o["numbers"]),
                                            names_of(o["fit"]) if o["fit"] else (), fit, ", ".join(held))
         if not (o["same_name"] and o["fit"]["path"] in bodies):  # (rotation_from_matrix: Rotation.from_matrix alone)
             table.setdefault(module, []).append((o["name"], cls))
@@ -4045,7 +4017,7 @@ def object_lines(functions, def_names):
                 changed += ["%r: %s" % (p, rule_text(p, rules, "self.%s" % p, "self.")) for p, rules in plan.object_rules(
                     m["sets"])]
                 change = "%r, %r, %r, %s, {%s}%s" % (
-                    tuple(k for k, _ in m["keeps"]), tuple(k for k, value in m["keeps"] if value), names_of(f), call,
+                    tuple(m["kept"]), tuple(m["numbers"]), names_of(f), call,
                     ", ".join(changed), ", %r" % (tuple(m["drops"]),) if m["drops"] else "")
                 out.append("        self._change(%s)" % change if m["in_place"] else "        return self._like(%s, %s)" % (
                     object_class(module, m["answers"]), change))
@@ -4115,8 +4087,8 @@ def frozen_lines(functions, def_names):
             if star_list(f):
                 raise ValueError("%s's first argument is an *arrays list: no frozen form" % f["path"])
         # (the held arguments' texts: the first function's own left out)
-        own_of_first = {s["name"] for part in plan.frozen_own(first) for s in part}
-        held = [a for a in function_signature(first)[0] if a.split("=")[0] not in own_of_first]
+        methods = plan.frozen_methods(fs)
+        held = [a for a in function_signature(first)[0] if a.split("=")[0] not in methods[0][1] + methods[0][2]]
         cls = "%s_frozen" % module.replace(".", "_")
         identifier(cls, "the frozen class")
         # the schema's doc line of the frozen form (core/schema/functions/<file> "frozen" "doc"), then the attributes
@@ -4128,11 +4100,9 @@ def frozen_lines(functions, def_names):
                 "    def _bind(%s):" % ", ".join(held),
                 '        """The held arguments, bound once at construction: a wrong name or count is refused there, as',
                 '        SciPy\'s frozen form refuses it."""']
-        for f in fs:
+        for f, names, late in methods:
             # lane w705b: the method's own arguments: the leading arrays by position in front of the held ones, the
             # trailing optional ones (rvs' size, stats' moments) by name, with the function form's defaults
-            leading, trailing = plan.frozen_own(f)
-            names, late = [s["name"] for s in leading], [s["name"] for s in trailing]
             texts = {a.split("=")[0]: a for a in function_signature(f)[0]}
             call = ", ".join(names + ["*self.args"] + ["%s=%s" % (n, n) for n in late] + ["**self.kwds"])
             out += ["", "    def %s(%s):" % (f["name"], ", ".join(["self"] + [texts[n] for n in names + late])),
@@ -4283,7 +4253,7 @@ def main_py(plans):
     Nothing is decided here: the core runs and judges everything. Lane w1211: an option that is True, False or not given
     (a param of the value "bool|None") is `--name` or `--no-name`; a function whose answer is one plain text (its output
     is "text": "utf8", the catalog's) has it printed as it is, and its refusal on the error stream with exit 2."""
-    by_path = {f["path"]: f for f in _plans_of(plans)["functions"]}
+    by_path = {f["path"]: f for f in plan.plans_of(plans)["functions"]}
     specs, texts, own_language = {}, [], {}
     for _cmd, path in CLI_COMMANDS + tuple((s[1], s[1]) for s in CLI_SELECTORS) + (("verify", "verification.lanes"),):
         f = by_path.get(path)
@@ -4309,7 +4279,7 @@ def main_py(plans):
     selectors = [s for s in CLI_SELECTORS if s[1] in specs]
     # lane del-py (core12 last-py N4): the coordinator command's own defaults (the port) are the schema's
     # "command_default" of Coordinator's params, never a number written here
-    coordinator = next((e for e in _plans_of(plans)["estimators"] if e.get("name") == "Coordinator"), {})
+    coordinator = next((e for e in plan.plans_of(plans)["estimators"] if e.get("name") == "Coordinator"), {})
     cv_given = {p["name"]: p["command_default"] for p in coordinator.get("params") or [] if "command_default" in p}
     out = [HEAD, REGEN, '"""python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).',
            "",
@@ -4510,7 +4480,7 @@ def identifiers(plans):
     submodule), "module:_generated_functions" (the defs of that file), "class:<Class>" (methods, attributes,
     parameters held as instance attributes), "def:<owner>" (one signature's arguments). A protocol's dunder
     (__len__, __call__) is Python's own and not listed."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = python_offered(plans)
     est_names = package_names(estimators)
     functions, _ = python_functions(plans, est_names)
@@ -4585,12 +4555,12 @@ def forms_typed_py(plans):
     calls (plan.forms_cases: src/capi/tests/stand_in/expected_calls.json, the schema's), each called with plain values
     over the stand-in library, its record checked for the name, each array by its name with its rank, shape and sum,
     and each value's kind and value. This template writes only how Python calls each case."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = python_offered(plans)
     functions, _ = python_functions(plans, package_names(estimators))
     paths = {f["path"]: f for f in functions if not f.get("class_method_of")}
     names = {e["name"] for e in estimators}
-    cases = plan.forms_cases(plans, lambda c: c["path"] in paths, lambda c: c["name"] in names, language=LANG)
+    cases = plan.forms_cases(paths, names, LANG)
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD, REGEN,
            '"""THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): every case of the expected calls',
            "(src/capi/tests/stand_in/expected_calls.json, written from the schema alone), each called with plain values",
@@ -4839,10 +4809,7 @@ def cross_language_py(plans):
     for c in cases:
         if c["kind"] != "estimator":
             continue
-        rows, cols, xdata = c["x"]
-        # (lane w620c) a rank-3 X (x_steps t): rows x t x (cols / t), the same row-major values
-        steps = c.get("x_steps", 0)
-        shape = (rows, cols) if not steps else (rows, steps, cols // steps)
+        _dtype, shape, xdata = c["x_array"]
         form, ydata = c["y"] if c["y"] else (None, None)
         out.append("    (%r, %r, %r, %r, %r, %r, %r, %r, %r, %r)," % (
             c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, c["fit"], shape, xdata, form,
@@ -4854,13 +4821,11 @@ def cross_language_py(plans):
     for c in cases:
         if c["kind"] != "attribute":
             continue
-        rows, cols, xdata = c["x"]
-        steps = c.get("x_steps", 0)
-        shape = (rows, cols) if not steps else (rows, steps, cols // steps)
+        _dtype, shape, xdata = c["x_array"]
         form, ydata = c["y"] if c["y"] else (None, None)
         out.append("    (%r, %r, %r, %r, %r, %r, %r, %r, %r)," % (
             c["case"], c["estimator"], {k: v for k, _kind, v in c["values"]}, shape, xdata, form, ydata,
-            c["attribute"], [(f, cross_language.attribute_part(c["attribute"], f)) for f in c["attribute_fields"]]))
+            c["attribute"], [(f, part) for f, part, _dtype in c["attribute_rows"]]))
     out += ["]", "", "#: (case, module, name, output, values {key: value}, arrays [(key, dtype, shape, values)])",
             "FUNCTION_CASES = ["]
     for c in cases:

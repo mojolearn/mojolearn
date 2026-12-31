@@ -18,12 +18,56 @@ sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k), "values": [(name, kind, value
 """
 import json
 import os
+import textwrap
 
 _ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 EXPECTED = os.path.join(_ROOT, "src", "capi", "tests", "stand_in", "expected_calls.json")
 EXCLUSIONS = os.path.join(_ROOT, "src", "capi", "tests", "stand_in", "forms_exclusions.json")
 #: (language, "function" | "estimator", name) of every case a language did not offer and no exclusion names
 GAPS = []
+
+
+#: what the comments of the generated tests say of the arrays they send, and of how a record is read
+ARRAYS_SENT = '(expected_calls.json "array_data": array k is sent [1, 2, 3] + 10 k or [[1, 2], [3, 4]] + 10 k)'
+BY_HEAD = "every expected line by its head (the arrays by name: their order is no meaning, expected_calls.json)"
+
+
+class Written(dict):
+    """HOW A TEMPLATE WROTE EACH TYPED FUNCTION AND CLASS: {"functions": {path: its record}, "estimators": {name: its record}} and
+    the template's own tables of names (`more`), filled as the files are written and read by its forms test, its cross-language
+    runner and its views. `start` empties every table, so a second writing holds nothing of the first."""
+
+    def __init__(self, *more):
+        super().__init__((table, {}) for table in ("functions", "estimators") + more)
+
+    def start(self):
+        for table in self.values():
+            table.clear()
+
+
+def notice(mark, made, record="stub.last", each_below=False):
+    """The comment lines at the head of a typed forms test, after the language's comment `mark`: `made` is what it calls beside
+    a function (its class, its constructor), `record` the stand-in's entry it reads. (`each_below`: "each" begins the third
+    line, as Go's file has it.)"""
+    each, below = ("", "each ") if each_below else (" each", "")
+    return [mark + line for line in [
+        "THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
+        "%s per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases),%s" % (made, each),
+        "%scalled with plain values over the stub library, which answers these functions by their real paths and" % below,
+    ] + textwrap.wrap("computes nothing; its record of the call (%s) shows the name, the arrays in order with their ranks, "
+                      "shapes and sums, and each value's kind and value." % record, 110)]
+
+
+def expected(expect, quote, whole, row, bare=None):
+    """A case's expected lines [(head, [parts])] in a language: `quote` writes a text, `row` holds a head and its parts, `whole`
+    the rows; `bare` is the row of a head alone where the language writes it otherwise."""
+    return whole % ", ".join(bare % quote(head) if bare and not parts else row % (quote(head), ", ".join(map(quote, parts)))
+                             for head, parts in expect)
+
+
+def _offers(offered, case, name):
+    """Whether a language offers a case: `offered` is None (all), what holds the names it offers, or a function of the case."""
+    return offered is None or (offered(case) if callable(offered) else name in offered)
 
 
 def _read(path):
@@ -43,8 +87,9 @@ def _excluded(rules, kind, name, values):
 
 
 def cases(language, offered_function=None, offered_estimator=None):
-    """{"functions", "estimators", "session_calls"}: every case of the expected calls this language offers (module note); a
-    case it does not offer and no exclusion names is added to GAPS. "session_calls": the script of a Session as the file
+    """{"functions", "estimators", "session_calls"}: every case of the expected calls this language offers (module note;
+    `offered_*`: what holds the names it offers, or a function of the case, `_offers`); a case it does
+    not offer and no exclusion names is added to GAPS. "session_calls": the script of a Session as the file
     states it (gen_expected_calls.py `session_calls`), None without one."""
     data = _read(EXPECTED)
     rules = _read(EXCLUSIONS).get(language, {}) if os.path.exists(EXCLUSIONS) else {}
@@ -70,7 +115,7 @@ def cases(language, offered_function=None, offered_estimator=None):
                 "session": [(h, list(p)) for h, p in c["session"]] if c.get("session") else None}
         if _excluded(rules, "functions", c["path"], case["values"]):
             continue
-        if offered_function is not None and not offered_function(case):
+        if not _offers(offered_function, case, c["path"]):
             GAPS.append((language, "function", c["path"]))
             continue
         out["functions"].append(case)
@@ -80,7 +125,7 @@ def cases(language, offered_function=None, offered_estimator=None):
                 "expect": [(h, list(p)) for h, p in c["expect"]]}
         if _excluded(rules, "estimators", c["name"], case["values"]):
             continue
-        if offered_estimator is not None and not offered_estimator(case):
+        if not _offers(offered_estimator, case, c["name"]):
             GAPS.append((language, "estimator", c["name"]))
             continue
         out["estimators"].append(case)

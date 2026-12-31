@@ -1373,6 +1373,29 @@ def method_plan(m):
     return plan
 
 
+def iterated(m):
+    """(window method, total method, chunk) of a method whose answer is read lazily, a window of `chunk` items a call and the
+    count once (the manifest's "iterated": LeavePOut.split over split_window), by their core names; None for any other."""
+    it = m.get("iterated")
+    if not isinstance(it, dict) or not it.get("window") or not it.get("total"):
+        return None
+    return it["window"], it["total"], int(it.get("chunk") or 1)
+
+
+def iterated_of(m, offered):
+    """`iterated` with what the language has for the two methods, `offered` {core name: it}; None too when it offers one of them
+    not: the method then keeps its whole answer."""
+    it = iterated(m)
+    if it is None or it[0] not in offered or it[1] not in offered:
+        return None
+    return offered[it[0]], offered[it[1]], it[2]
+
+
+def window_methods(methods):
+    """The core names of the window methods of those of `methods` that are read lazily."""
+    return {it[0] for it in map(iterated, methods) if it is not None}
+
+
 def route_of(mp):
     """THE ROUTE of a method plan (the MATLAB runtime's apply, the Julia runtime's `_Method.call`): "names" (op NAMES),
     "result" (every output read from a RESULT: several, data-sized, X-less or keyword-sized outputs), "core" (the core's
@@ -1666,6 +1689,11 @@ def frozen_own(f):
     return leading, [s for s in signature[first:] if s["name"] not in holds]
 
 
+def frozen_methods(fs):
+    """[(function, its own leading names, its own trailing names)] of a frozen module's functions, in order (`frozen_own`)."""
+    return [(f, *([s["name"] for s in part] for part in frozen_own(f))) for f in fs]
+
+
 def objects(functions):
     """lane w779: the objects that hold a fit (gen_function_schema.py `attach_objects`: scipy.interpolate's classes), read
     once for every language, in the schema's order: a list of {"name", "module", "doc", "makes" (the object whose methods
@@ -1676,10 +1704,13 @@ def objects(functions):
     name of its fit: a function that answers the object)}. A method: {"name", "function" (its plan), "own" [{name,
     argument, array, required, held, replaces, spec (its plan, a required one's where the method cannot do without it)}],
     "held" (the held names it is called with), "answers" (an object's name or None), "sets", and where it answers one
-    "keeps" [(output, whether it is held as a value)], "drops" (held names the answer does not get) and "in_place"}. An
-    object with methods has "statics" [{name, function (its plan; None: the constructor), source}] of the functions offered, and "tuples". An
-    object with a function that is not among `functions` (a language's offer) is left out with the ones it
-    makes. No entry and no arithmetic is added by any language: a method is one call of a function it already has."""
+    "keeps" [(output, whether it is held as a value)], "drops" (held names the answer does not get) and "in_place"}.
+    Said of both for the languages that write them as data: "kept" and "numbers" (`_object_keeps`), and what the function is
+    given, (the arrays, the values) in its signature's order: a row's "fit_given", a method's "given" (held names and its
+    own); a method's "own_arrays", "own_values" and "replaced" (the held names its own arguments replace).
+    An object with methods has "statics" [{name, function (its plan; None: the constructor), source}] of the functions
+    offered, and "tuples". An object with a function that is not among `functions` (a language's offer) is left out with
+    the ones it makes. No entry and no arithmetic is added by any language: a method is one call of a function it already has."""
     by_path = {f["path"]: f for f in functions}
     rows = sorted((r for f in functions for r in f.get("objects") or []), key=lambda r: (r["module"], r["order"]))
     kinds, out = {}, []
@@ -1694,9 +1725,29 @@ def objects(functions):
         if kind is None or (r["fit"] and r["fit"] not in by_path):
             continue
         fit = by_path.get(r["fit"])
-        out.append(dict(r, kind=kind, fit=fit, keeps=[(k["name"], k["value"]) for k in r["keeps"]],
-                        same_name=fit is not None and fit["name"] == r["name"]))
+        out.append(dict(r, kind=kind, fit=fit, same_name=fit is not None and fit["name"] == r["name"],
+                        fit_given=_arrays_and_values(fit, set(r["fit_takes"])) if fit else ([], []),
+                        **_object_keeps(r["keeps"])))
     return out
+
+
+def _object_keeps(keeps):
+    """What an object keeps of a function's outputs: "keeps" [(output, whether it is held as a value)], "kept" their names and
+    "numbers" those held as values."""
+    return {"keeps": [(k["name"], k["value"]) for k in keeps], "kept": [k["name"] for k in keeps],
+            "numbers": [k["name"] for k in keeps if k["value"]]}
+
+
+def _arrays_and_values(f, taken):
+    """(the arrays, the values) of function `f` among the names `taken`, in its signature's order."""
+    arrays = {a["name"] for a in f["arrays"]}
+    order = [s["name"] for s in f["signature"] if s["name"] in taken]
+    return [n for n in order if n in arrays], [n for n in order if n not in arrays]
+
+
+def object_values(o):
+    """The names of the constructor's arguments of an object's row that are values, not arrays, in its order."""
+    return [s["name"] for s in o["signature"] if not object_spec(o, s["name"])[0]]
 
 
 def _object_method(m, f):
@@ -1705,7 +1756,9 @@ def _object_method(m, f):
     for a in m["own"]:
         found, required = _function_spec(f, a["argument"])
         own.append(dict(a, spec=found[1] if required or not a["required"] else _needed(*found)))
-    return dict(m, function=f, own=own, keeps=[(k["name"], k["value"]) for k in m["keeps"]])
+    return dict(m, function=f, own=own, own_arrays=[a for a in own if a["array"]], own_values=[a for a in own if not a["array"]],
+                replaced=[a["argument"] for a in own if a["replaces"]],
+                given=_arrays_and_values(f, set(m["held"]) | {a["argument"] for a in own}), **_object_keeps(m["keeps"]))
 
 
 def frozen_laws(functions):
@@ -1895,6 +1948,66 @@ def function_plan(f):
     })
 
 
+def one_state(f):
+    """The output of a function whose one output is ONE new state (kind "state": read_h5ad's adata, import_model's program): the
+    caller's model of the class the output declares ("kind_name"), where the language has written it. None for any other
+    function, which answers its outputs."""
+    outs = f.get("outputs") or []
+    return outs[0] if len(outs) == 1 and outs[0].get("kind") == "state" and not outs[0].get("conditional") else None
+
+
+def python_text(value):
+    """A default as Python writes it (documentation only): a list as the tuple it is there."""
+    if isinstance(value, list):
+        return "(%s)" % ", ".join(map(python_text, value)) if len(value) != 1 else "(%s,)" % python_text(value[0])
+    if isinstance(value, dict):
+        return "{%s}" % ", ".join("%s: %s" % (python_text(k), python_text(v)) for k, v in value.items())
+    return repr(value)
+
+
+#: the escapes that a string literal of Lean, Mojo and Rust has in common (`quoted`)
+_ESCAPES = {"\\": "\\\\", '"': '\\"', "\n": "\\n", "\r": "\\r", "\t": "\\t"}
+
+
+def quoted(text, control="\\x%02x"):
+    """A string literal in double quotes: UTF-8 as it is; the backslash, the quote, the line's end, the return and the tab by
+    their letters, any other control character by `control`, the language's form of its number."""
+    return '"%s"' % "".join(
+        _ESCAPES[ch] if ch in _ESCAPES else control % ord(ch) if ord(ch) < 0x20 or ord(ch) == 0x7F else ch for ch in text)
+
+
+#: the parameters beside which a doc says what the owner has kernels for, and the owner's list of each (`column_doc`)
+COLUMN_LISTS = {"device": "devices", "numeric_mode": "modes"}
+
+
+def column_doc(owner, name, sentences):
+    """The sentence said beside the parameter `name` of an estimator or function: which devices (`device`) or modes
+    (`numeric_mode`) it has kernels for, in the language's words (`sentences` {parameter: text with one %s}); "" beside any
+    other, and where the owner names none."""
+    said = owner.get(COLUMN_LISTS[name]) if name in COLUMN_LISTS else None
+    return sentences[name] % ", ".join(said) if said else ""
+
+
+def table_x(e, methods):
+    """What the table form of an estimator's X may hold in its `methods`: "text" (its family reads text and categorical columns
+    too), "numbers", or None (none of them takes a table)."""
+    if not any(method_of(m)["x_table"] for m in methods):
+        return None
+    return "text" if e.get("text_x") else "numbers"
+
+
+#: what a method also takes, by the plan's keys, in the order a doc says it (`method_notes`): a table as X, a rank-4 X, the fit
+#: keywords of the estimator given as the parameter it names, the labels of each sample
+METHOD_NOTES = ("x_table", "x_rank4", "fit_keywords_of", "label_sets")
+
+
+def method_notes(m, sentences):
+    """The sentences of what a method also takes, in METHOD_NOTES' order, in the language's words (`sentences` {key: text; the one
+    of "fit_keywords_of" holds one %s, the parameter}); a key the language says nothing of is passed over."""
+    return [sentences[key] % m[key] if key == "fit_keywords_of" else sentences[key]
+            for key in METHOD_NOTES if key in sentences and m.get(key)]
+
+
 def signature_forms(f, signature):
     """HOW EACH SIGNATURE NAME IS TAKEN: [(name, form)] in signature order, form "array" (a required array:
     positional), "array_keyword" (an optional array, or one Python passes as None by position: a keyword defaulting to
@@ -2012,6 +2125,35 @@ def build_plans(manifest, conformance=None, function_conformance=None):
         "conformance": conformance,
         "function_conformance": function_conformance,
     }
+
+
+# ---- a template's helper takes a plan, or the manifest's entry (a test hands one over), whose plan it then is: told apart by a
+# key that only the plan has
+
+
+def plans_of(x):
+    """The plans: `x` itself, or the plans of a manifest."""
+    return x if "words" in x else build_plans(x)
+
+
+def estimator_of(e):
+    """An estimator plan, or the plan of a manifest estimator."""
+    return e if "json_answers" in e else estimator_plan(e)
+
+
+def method_of(m):
+    """A method plan, or the plan of a manifest method."""
+    return m if "call_form_known" in m else method_plan(m)
+
+
+def param_of(p):
+    """A value plan, or the plan of a manifest param."""
+    return p if "has_default_number" in p else param_plan(p)
+
+
+def function_of(f):
+    """A function plan, or the plan of a manifest function."""
+    return f if "signature_takes" in f else function_plan(f)
 
 
 def _input_name(i):
@@ -2160,20 +2302,38 @@ def offered_plans(estimators, rules=OFFER_RULES):
     """THE SHARED OFFER over estimator plans, as offer.offered reads the manifest: (offered, left). An estimator whose
     shared `reason` is set is left; of the others, each method `method_left_reason` refuses is left; an offered
     estimator is a copy of its plan carrying `offered_methods` (in order). `left` [(estimator, None or method, reason)]."""
-    out, left = [], []
+    left = []
+    return offer(estimators, lambda e: e["reason"], lambda e: dict(e, offered_methods=offer_parts(
+        e, e["methods"], lambda m: (m, method_left_reason(m, rules)), left)), left), left
+
+
+def offer(estimators, reason, made, left):
+    """WHAT A LANGUAGE OFFERS: of the estimator plans, in order, what `made(e)` answers of each for which `reason(e)` says nothing
+    (its copy, with what it offers of its parts); one with a reason is added to `left` (estimator, None, reason). A `made`
+    that finds a reason of its own adds it to `left` and answers None."""
+    out = []
     for e in estimators:
-        if e["reason"]:
-            left.append((e["name"], None, e["reason"]))
+        why = reason(e)
+        if why:
+            left.append((e["name"], None, why))
             continue
-        methods = []
-        for m in e["methods"]:
-            why = method_left_reason(m, rules)
-            if why:
-                left.append((e["name"], m["name"], why))
-            else:
-                methods.append(m)
-        out.append(dict(e, offered_methods=methods))
-    return out, left
+        kept = made(e)
+        if kept is not None:
+            out.append(kept)
+    return out
+
+
+def offer_parts(e, parts, judge, left, said="%s"):
+    """The methods or attributes of an estimator that a language offers, in order: `judge(part)` answers (what is kept of it,
+    why it is not offered or None); one with a reason is added to `left` (estimator, its name as `said` writes it, reason)."""
+    out = []
+    for part in parts:
+        kept, why = judge(part)
+        if why:
+            left.append((e["name"], said % part["name"], why))
+        else:
+            out.append(kept)
+    return out
 
 
 # ---- THE TYPED ENTRIES THE FORMS TEST CALLS (tools/ops/adapter_forms.sh; the stand-in library answers them) --------
@@ -2212,11 +2372,11 @@ def session_names(functions):
 FORMS_STATE_CLASS = "KMeans"
 
 
-def forms_cases(plans, offered_function=None, offered_estimator=None, language=None):
-    """THE FORMS TEST'S TYPED CASES: {"functions", "estimators"}, read from the expected calls the schema alone gives
-    (src/capi/tests/stand_in/expected_calls.json, tools/ops/gen_expected_calls.py; adapter_templates/forms_expect.py),
-    never computed from `plans`: a template's plans decide only how its language CALLS each case. Every case is a case
-    of every language; one `offered_*` (a predicate over a case) refuses and that no exclusion names is a gap that fails
-    tools/ops/gen_adapters.py. `plans` is unused (kept so every template's call reads as before)."""
+def forms_cases(offered_functions, offered_estimators, language):
+    """THE FORMS TEST'S TYPED CASES: {"functions", "estimators", "session_calls"}, read from the expected calls the schema alone
+    gives (src/capi/tests/stand_in/expected_calls.json, tools/ops/gen_expected_calls.py; adapter_templates/forms_expect.py),
+    never computed from the plans: they decide only how a language CALLS each case. Every case is a case of every language;
+    one that `offered_*` (what holds the names a language offers, or a function of the case) lacks and that no exclusion
+    names is a gap that fails tools/ops/gen_adapters.py."""
     from adapter_templates import forms_expect
-    return forms_expect.cases(language, offered_function, offered_estimator)
+    return forms_expect.cases(language, offered_functions, offered_estimators)
