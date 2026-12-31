@@ -6,7 +6,7 @@
     python recipes/run_all.py                       # the Python recipes, with the installed `mojolearn`
     python recipes/run_all.py --language rust       # rust, cpp, julia, r or go; `all` for every language
     python recipes/run_all.py --only same_bits      # some of them, by name
-    python recipes/run_all.py --with w1204          # also the recipes whose recipe.json says "needs": "w1204"
+    python recipes/run_all.py --with NAME           # also the recipes whose recipe.json says "needs": "NAME"
     python recipes/run_all.py --list                # what there is; nothing runs
 
 A recipe passes when its program exits 0: it asserts its own check. Recipes are independent processes and run side by
