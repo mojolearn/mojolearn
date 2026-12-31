@@ -31,6 +31,7 @@ from core.hostptr import f32_ptr
 from optimize.linalg_body import PF, PI
 from optimize.qp_body import opt_qp_polish_scratch, opt_qp_problem, opt_qp_scratch
 from optimize.usermodel_objective import user_data_words, user_rhs_words  # lane nf-usermodels
+from optimize.usermodel_objective import OBJ_ASKED  # lane w1245: the asking instance of operation 4's kernel
 from optimize.min_body import opt_min_problem, opt_min_scratch
 from optimize.min_body import opt_min_sqp_rows  # lane nf-leftovers-2
 from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-leftovers-2
@@ -73,15 +74,16 @@ def opt_qp_kernel[POLISH: Bool](P: PF, q: PF, A: PF, l: PF, u: PF, xo: PF, yo: P
     opt_qp_problem[POLISH](Int(first_in) + t, P, q, A, l, u, xo, yo, info, pi, pf, ws.unsafe_offset(t * words))
 
 
-def opt_min_kernel(x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, Cb: PF,
-                   first_in: Int32, count_in: Int32):
+def opt_min_kernel[ASKS: Bool = False](x0: PF, A: PF, b: PF, xo: PF, jac: PF, info: PF, pi: PI, pf: PF, ws: PF, Cb: PF,
+                                       first_in: Int32, count_in: Int32):
+    """ASKS (lane w1245): the kernel of an objective whose program calls the library (`opt_min_problem[True]`)."""
     var t = _gid()
     if t >= Int(count_in):
         return
     var words = opt_min_scratch(Int(pi[unsafe_offset=MW_N]), Int(pi[unsafe_offset=MW_M]), Int(pi[unsafe_offset=MW_MAXCOR]),
                                 opt_min_sqp_rows(Int(pi[unsafe_offset=MW_METHOD]), Int(pi[unsafe_offset=MW_N]), Int(pi[unsafe_offset=MW_MEQ]), Int(pi[unsafe_offset=MW_MINEQ])),
                                 Int(pi[unsafe_offset=MW_BOUNDED]) != 0)
-    opt_min_problem(Int(first_in) + t, x0, A, b, xo, jac, info, pi, pf, ws.unsafe_offset(t * words), Cb)
+    opt_min_problem[ASKS](Int(first_in) + t, x0, A, b, xo, jac, info, pi, pf, ws.unsafe_offset(t * words), Cb)
 
 
 # ---------------------------------------------------------------------------------------------------- transfers
@@ -376,12 +378,21 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var span = opt_range(per, batch)
     var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
     var first = 0
+    # lane w1245: which instance of the kernel runs, read once a call (a host compare): the asking one for an objective
+    # whose program calls the library, whose tapes are A and whose ask states are b (usermodel/asked.mojo)
+    var asks = p[MW_OBJECTIVE] == OBJ_ASKED
     while first < batch:  # driver-loop: over the launch ranges of one batch (one launch unless the batch is huge)
         var count = min(span, batch - first)
-        ctx.enqueue_function[opt_min_kernel](
-            dx0.unsafe_ptr(), dA.unsafe_ptr(), db.unsafe_ptr(), dx.unsafe_ptr(), dj.unsafe_ptr(), dinfo.unsafe_ptr(),
-            pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), dC.unsafe_ptr(), Int32(first), Int32(count),
-            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        if asks:
+            ctx.enqueue_function[opt_min_kernel[True]](
+                dx0.unsafe_ptr(), dA.unsafe_ptr(), db.unsafe_ptr(), dx.unsafe_ptr(), dj.unsafe_ptr(),
+                dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), dC.unsafe_ptr(), Int32(first),
+                Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        else:
+            ctx.enqueue_function[opt_min_kernel[False]](
+                dx0.unsafe_ptr(), dA.unsafe_ptr(), db.unsafe_ptr(), dx.unsafe_ptr(), dj.unsafe_ptr(),
+                dinfo.unsafe_ptr(), pib.unsafe_ptr(), pfb.unsafe_ptr(), ws.unsafe_ptr(), dC.unsafe_ptr(), Int32(first),
+                Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         first += count
     ctx.synchronize()
     _land(ctx, dx, batch * n, a[3], x_stays)
