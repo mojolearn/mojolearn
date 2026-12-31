@@ -209,7 +209,8 @@ def _run_ends(p: TailsP, run: Int) -> Tuple[Int, Int]:
 @always_inline
 def _node(i: Int, p: TailsP, d0: TailsP, d1: TailsP):
     """Node i, ascending, of the rule of n points: the eigenvalue with i others below it, by halvings of the ends with the count of
-    negative pivots, and its weight 1 / sum psi_k^2. The middle node of a symmetric law is its centre itself."""
+    negative pivots, and its weight 1 / sum psi_k^2. The middle node of a symmetric law is its centre itself.
+    (core/special_orth_d64.mojo's rules make each entry of the matrix from a family's formula; here the matrix is any law's, given.)"""
     var n = _whole(p, 0)
     var one = p.unsafe_offset(4)
     var two = p.unsafe_offset(4 + n)

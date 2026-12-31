@@ -14,7 +14,7 @@ Schema: `src/core/schema/functions/pce.json`; table `mojolearn.pce.functions.v1`
 | `pulls.mojo` | the gradients of the rules and of the recurrences in the distributions' own numbers |
 | `pce_fn_entry.mojo` | the twenty-nine operations |
 | `rules_pce.mojo` | the eleven derivative rules |
-| `core/cell_call.mojo` | the arrays of one call and the steps over them (shared with `orthopoly/`) |
+| `core/cell_call.mojo` | the arrays of one call and the steps over them (shared with `orthopoly/` and `sensitivity/`) |
 
 What is shared: the distributions and their quantiles, tails and densities (`core/dist_law_run.mojo`, run by the laws' own unit),
 the Jacobi matrices of `core/special_orth_d64.mojo`, `linalg.lstsq`, and every linear estimator for a sparse regression.

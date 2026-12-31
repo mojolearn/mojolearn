@@ -16,9 +16,9 @@ THE REQUEST (descriptor; every word borrowed for the call):
     solves, 5 a gradient, 6 the joint law, 7 the list of laws (core/fn_array_list.mojo), 8 the correlation matrix, 9 the
     percentages, 10 this column's compute entry of the distribution objects (the route row's), 11 the order's numbers
   ints (PF_INTS): array k's rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9 (not 7's); 100 how many numbers
-    the order has (one, or one a variable), 101 normed, 102 the rule, 103 sparse, 104 growth (-1 None), 105 size, 106 the seed, 107 whether one was given, 108 whether the
-    caller keeps device answers, 109 what a gradient is in, 110 the statistic, 111 fisher, 112 the estimator's handle or 0, 113 the
-    samples
+    the order has (one, or one a variable), 101 normed, 102 the rule, 103 sparse, 104 growth (-1 None), 105 size, 106 the seed, 107
+    whether one was given, 108 whether the caller keeps device answers, 109 what a gradient is in, 110 the statistic, 111 fisher, 112
+    the estimator's handle or 0, 113 the samples
   floats (PF_FLOATS): 0 the truncation
 THE RESULT: a RESULT this entry mints.
 
@@ -59,7 +59,7 @@ from core.verify_c import (
 from pce.cells import (
     PC_ADD, PC_CUBE, PC_FIT_BACK, PC_FOLD, PC_GAMMA, PC_GRID, PC_GRID_BACK, PC_KEYS, PC_MERGE, PC_MOMENT, PC_NARROW, PC_NODE, PC_NUMBER,
     PC_PICK, PC_PICK_BACK, PC_RESIDUAL, PC_RUN, PC_SLOPE, PC_SQUARE, PC_STAT, PC_STAT_BACK, PC_TABLE, PC_TRIPLE, PC_VALUE, PC_WEIGHED, PC_WIDE,
-    ST_CORR, ST_COUNT, ST_COV, ST_E, ST_KURT, ST_KURT_PAIR, ST_SENS_M, ST_SENS_M2, ST_SENS_T, ST_SKEW, ST_SKEW_PAIR, ST_STD, ST_VAR,
+    ST_CORR, ST_COUNT, ST_COV, ST_KURT, ST_KURT_PAIR, ST_SENS_M, ST_SENS_M2, ST_SENS_T, ST_SKEW, ST_SKEW_PAIR, ST_STD, ST_VAR,
     PceCells,
 )
 from pce.laws import joint_draws, joint_forward, joint_inverse, joint_pull
