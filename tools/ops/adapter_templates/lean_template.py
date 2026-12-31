@@ -456,11 +456,6 @@ def param_doc(p):
 # ---- what Lean offers
 
 
-def _plans_of(x):
-    """The plans: `x` itself, or the plans of a manifest (a test hands the helpers a manifest)."""
-    return x if "words" in x else plan.build_plans(x)
-
-
 def is_rich(m):
     """A method of the neural surface's typed forms (a C59 admission, a C54 array block, a C55 output kind, an input
     taken as given bytes / ids): called through `Runtime.callRich` (`rich_method_text`). The plan's `rich`."""
@@ -600,7 +595,7 @@ def lean_offered(plans):
     `offered_attributes`; every estimator, method and attribute left out with its reason."""
     out, left = [], []
     seen = set()
-    for e in _plans_of(plans)["estimators"]:
+    for e in plan.plans_of(plans)["estimators"]:
         why = lean_estimator_reason(e)
         name = e["name"]
         if why is None and e["constructs"]:
@@ -774,7 +769,7 @@ def binder_note(m):
 
 def module_namespaces(plans, estimators):
     """{Python module: its Lean namespace under Mojolearn, or a Refused} (the name rule)."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     taken = set(RUNTIME_NAMES) | {e["name"] for e in estimators}
     found, used = {}, {}
     for x in plans["functions"] + plans["constants"]:
@@ -1512,7 +1507,7 @@ def lean_functions(plans, namespaces, estimators):
     out, left = [], []
     taken = {}   # namespace -> {name: what}
     top = set(RUNTIME_NAMES) | {e["name"] for e in estimators}
-    for f in _plans_of(plans)["functions"]:
+    for f in plan.plans_of(plans)["functions"]:
         path = f["path"] or f["name"]
         try:
             if f["c_pending"]:
@@ -2177,7 +2172,7 @@ def function_parts(functions, eparts=()):
 
 
 def constants_text(plans, namespaces, functions, estimators):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     words = plans["words"]
     left = []
     by_ns = {}
@@ -2247,7 +2242,7 @@ def verify_text(plans):
     out = ["-- SPDX-License-Identifier: Apache-2.0", HEAD,
            "-- THE CORE VERIFY (interface version 12; the manifest's \"verify\" tables).", REGEN,
            "import Mojolearn.Runtime", "", "namespace Mojolearn", ""]
-    verify = _plans_of(plans)["verify"]   # the plan's verify tables, None without them
+    verify = plan.plans_of(plans)["verify"]   # the plan's verify tables, None without them
     if not verify:
         return "\n".join(out + ["end Mojolearn", ""])
     report = verify["report"] or []
@@ -2343,7 +2338,7 @@ def identifiers(plans):
     text) of every identifier `render` writes from a manifest name, from the same offer and the same naming functions
     (camel, ident, def_name). Scopes are Lean's: "namespace:<N>" (a definition), "structure:<S>" (a field),
     "def:<f>" (a binder)."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = lean_offered(plans)
     classes = [e for e in estimators if not e.get("named_ctor")]
     namespaces = module_namespaces(plans, classes)

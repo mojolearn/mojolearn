@@ -2014,6 +2014,35 @@ def build_plans(manifest, conformance=None, function_conformance=None):
     }
 
 
+# ---- a template's helper takes a plan, or the manifest's entry (a test hands one over), whose plan it then is: told apart by a
+# key that only the plan has
+
+
+def plans_of(x):
+    """The plans: `x` itself, or the plans of a manifest."""
+    return x if "words" in x else build_plans(x)
+
+
+def estimator_of(e):
+    """An estimator plan, or the plan of a manifest estimator."""
+    return e if "json_answers" in e else estimator_plan(e)
+
+
+def method_of(m):
+    """A method plan, or the plan of a manifest method."""
+    return m if "call_form_known" in m else method_plan(m)
+
+
+def param_of(p):
+    """A value plan, or the plan of a manifest param."""
+    return p if "has_default_number" in p else param_plan(p)
+
+
+def function_of(f):
+    """A function plan, or the plan of a manifest function."""
+    return f if "signature_takes" in f else function_plan(f)
+
+
 def _input_name(i):
     return i["name"] if i["name"] is not None else "?"
 

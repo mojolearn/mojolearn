@@ -759,15 +759,10 @@ def check_signature(params):
             seen_default = True
 
 
-def _plans_of(x):
-    """The plans: `x` itself, or the plans of a manifest (a test hands the helpers a manifest)."""
-    return x if "words" in x else plan.build_plans(x)
-
-
 def python_offered(plans):
     """What the Python runtime offers (the Python method rule: `python_method_reason`), the name rule applied:
     (estimators, left). Each offered estimator carries `offered_methods` and `offered_attributes`."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, left = [], []
     ctors = []
     for e in plans["estimators"]:
@@ -1051,7 +1046,7 @@ def public_layout(plans):
     AUDIT-A3-PYTHON SHARED NEED 1, written by tools/ops/gen_member_schema.py). The generator never reads the tree it
     replaces (bindings/): a manifest without the key lays every name out top-level only."""
     layout = {}
-    for e in _plans_of(plans)["estimators"]:
+    for e in plan.plans_of(plans)["estimators"]:
         for module in e.get("modules") or ():
             layout.setdefault(module, set()).add(e["name"])
     return layout
@@ -1079,7 +1074,7 @@ def python_functions(plans, estimator_names):
     """(offered functions, left): a c_pending function is not offered; the name rule applied per module."""
     out, left = [], []
     names = {}
-    for f in _plans_of(plans)["functions"]:
+    for f in plan.plans_of(plans)["functions"]:
         if f.get("c_pending"):
             left.append((f["path"], None, "C path: %s" % f["c_pending"]))
             continue
@@ -1149,7 +1144,7 @@ def words(d):
 
 
 def constants_py(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = python_offered(plans)
     est_names = package_names(estimators)
     functions, _ = python_functions(plans, est_names)
@@ -2956,7 +2951,7 @@ def tensor_class_lines(e, t):
 
 
 def _estimators_lines(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, left = python_offered(plans)
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
            "# The estimators of mojolearn: one class per offered estimator (scikit-learn's name and constructor",
@@ -3708,7 +3703,7 @@ def functions_py(plans):
 
 
 def _functions_lines(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = python_offered(plans)
     functions, left = python_functions(plans, package_names(estimators))
     out = ["# SPDX-License-Identifier: Apache-2.0", HEAD,
@@ -4283,7 +4278,7 @@ def main_py(plans):
     Nothing is decided here: the core runs and judges everything. Lane w1211: an option that is True, False or not given
     (a param of the value "bool|None") is `--name` or `--no-name`; a function whose answer is one plain text (its output
     is "text": "utf8", the catalog's) has it printed as it is, and its refusal on the error stream with exit 2."""
-    by_path = {f["path"]: f for f in _plans_of(plans)["functions"]}
+    by_path = {f["path"]: f for f in plan.plans_of(plans)["functions"]}
     specs, texts, own_language = {}, [], {}
     for _cmd, path in CLI_COMMANDS + tuple((s[1], s[1]) for s in CLI_SELECTORS) + (("verify", "verification.lanes"),):
         f = by_path.get(path)
@@ -4309,7 +4304,7 @@ def main_py(plans):
     selectors = [s for s in CLI_SELECTORS if s[1] in specs]
     # lane del-py (core12 last-py N4): the coordinator command's own defaults (the port) are the schema's
     # "command_default" of Coordinator's params, never a number written here
-    coordinator = next((e for e in _plans_of(plans)["estimators"] if e.get("name") == "Coordinator"), {})
+    coordinator = next((e for e in plan.plans_of(plans)["estimators"] if e.get("name") == "Coordinator"), {})
     cv_given = {p["name"]: p["command_default"] for p in coordinator.get("params") or [] if "command_default" in p}
     out = [HEAD, REGEN, '"""python -m mojolearn: the verify commands of the core (core-verify-commands W-VC4).',
            "",
@@ -4510,7 +4505,7 @@ def identifiers(plans):
     submodule), "module:_generated_functions" (the defs of that file), "class:<Class>" (methods, attributes,
     parameters held as instance attributes), "def:<owner>" (one signature's arguments). A protocol's dunder
     (__len__, __call__) is Python's own and not listed."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = python_offered(plans)
     est_names = package_names(estimators)
     functions, _ = python_functions(plans, est_names)
@@ -4585,7 +4580,7 @@ def forms_typed_py(plans):
     calls (plan.forms_cases: src/capi/tests/stand_in/expected_calls.json, the schema's), each called with plain values
     over the stand-in library, its record checked for the name, each array by its name with its rank, shape and sum,
     and each value's kind and value. This template writes only how Python calls each case."""
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = python_offered(plans)
     functions, _ = python_functions(plans, package_names(estimators))
     paths = {f["path"]: f for f in functions if not f.get("class_method_of")}

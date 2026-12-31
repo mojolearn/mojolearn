@@ -75,15 +75,6 @@ from adapter_templates import views
 from adapter_templates import names as name_rule
 
 
-def _plans_of(x):
-    """The plans: `x` itself, or the plans of a manifest (a test hands the helpers a manifest)."""
-    return x if "words" in x else plan.build_plans(x)
-
-
-def _method_of(m):
-    """A method plan, or the plan of a manifest method (a test hands one over)."""
-    return m if "call_form_known" in m else plan.method_plan(m)
-
 LANG = "rust"
 REPO = Path(__file__).resolve().parents[3]
 CORE_H = REPO / "src" / "capi" / "mojolearn_core.h"
@@ -882,7 +873,7 @@ def method_kind(m):
     and the NAMES form; exog / lengths / classes (offer.KEYWORD_INPUTS) travel by name in `Options`."""
     if m.get("c_pending"):
         return None, None, "C path: %s" % m["c_pending"]
-    m = _method_of(m)
+    m = plan.method_of(m)
     if m["call_form"] == "admit":
         # lane wire-gen (C59): Estimator::call_admit (the array block, a dst per tensor / int / state output, a RESULT)
         reason = plan.method_left_reason(m, RUST_RULES)
@@ -1313,7 +1304,7 @@ def identifiers(plans):
     scope is the Rust namespace: "est:<Struct>" (an impl), "est:<Struct>Builder", "est:crate" (the structs),
     "fn:functions.<module>", "fn:<CallBuilder>" (its arguments), "const:constants.<module>"."""
     global _RECORD
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     rows = []
     _RECORD = rows
     try:
@@ -2516,7 +2507,7 @@ def session_methods_rs(estimators):
 
 
 def estimators_text(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     estimators, left = rust_offered(plans)
     words = plans["words"]
     out = ["// SPDX-License-Identifier: Apache-2.0",
@@ -3232,7 +3223,7 @@ SESSION = []
 
 
 def functions_text(plans):
-    plans = _plans_of(plans)
+    plans = plan.plans_of(plans)
     functions, left = rust_functions(plans)
     SESSION[:] = next(([type_ident(e["name"], "estimator"), rust_ident(m["public"], "method")]
                        for e in plans["estimators"] for m in e["methods"] if m["calls_functions"]), [])
@@ -4003,7 +3994,7 @@ def cross_language_rs(plans):
     digest)."""
     cases = cross_language.cases(plans)
     # lane w682b: the arrays each function writes (the manifest's "inplace"), lent mutably below
-    written = {f["path"]: {a["name"] for a in f["arrays"] if a.get("inplace")} for f in _plans_of(plans)["functions"]}
+    written = {f["path"]: {a["name"] for a in f["arrays"] if a.get("inplace")} for f in plan.plans_of(plans)["functions"]}
     out = ["// SPDX-License-Identifier: Apache-2.0", "//", "// " + GENERATED, "//"] + cross_language.notice("//") + [
         "//", "// The Rust case runner of the cross-language identity test (docs/verification/CROSS_LANGUAGE_ONCE.md):",
         "// every case of tools/ops/cross_language_cases.txt through the installed crates; one line per digest.",

@@ -232,11 +232,6 @@ class Refused(Exception):
 # ---- names
 
 
-def _plan_of(m):
-    """A method plan: `m` itself, or the plan of a manifest method (a test hands the helpers a manifest method)."""
-    return m if "call_form_known" in m else plan.method_plan(m)
-
-
 def method_name(m):
     """The Julia generic of a method plan: its PUBLIC name (plan "public": MCMC's fit is Python's `run`, so `run!`), `!`
     when it changes the model (julia_offered refuses one that is a Base name)."""
@@ -248,7 +243,7 @@ def julia_call(m):
     """The slot's call form (src/runtime.jl `_Method.call`): the plan's route as a Julia symbol (:names, :result,
     :core), :self for the model from an operation that is not a fit (`self_call`), or :scalar for one number from an
     operation that is not SCORE (`scalar_call`, lane w660)."""
-    mp = _plan_of(m)
+    mp = plan.method_of(m)
     if self_call(mp):
         return ":self"
     return ":scalar" if scalar_call(mp) else ":" + mp["route"]
@@ -404,7 +399,7 @@ def julia_method_reason(m):
     """Why the Julia runtime has no form for a method plan, or None (offered): plan.buffer_method_reason by
     JULIA_BUFFER_RULES, with a positional order whose names after the head are Python's positional KEYWORDS offered
     (`keyword_tail`)."""
-    mp = _plan_of(m)
+    mp = plan.method_of(m)
     if keyword_tail(mp) or python_order(mp) is not None:
         mp = dict(mp, head_refusal=None)
     if rows_of_three(mp):
@@ -973,7 +968,7 @@ def table_doc(e):
     """lane forms-c (plan TABLE_FORM): the docstring's lines on THE TABLE X, read from the plans: an estimator whose
     family reads text columns (`text_x`) says so; one whose methods take a table (`x_table`) of numbers says that; none
     for an estimator whose methods take no table."""
-    if not any(_plan_of(m).get("x_table") for m in e["offered_methods"]):
+    if not any(plan.method_of(m).get("x_table") for m in e["offered_methods"]):
         return []
     if e.get("text_x"):
         return ["`X` may also be a table: a NamedTuple of column vectors (a Tables.jl column table, as "
@@ -1002,7 +997,7 @@ def method_value_docs(m):
     """(2026-12-16) A method's keyword and output lines for the model's "# Methods" list: "- keyword `name` (default
     ...): text" for each keyword with a text, "- returns `name`: text" for each output with one (the schema's param
     and output "doc"); [] for none."""
-    mp = _plan_of(m)
+    mp = plan.method_of(m)
     return (["- array `%s`: %s" % (a["name"], doc_line(a["doc"])) for a in mp.get("arrays") or [] if a.get("doc")]
             + ["- keyword `%s` (%s): %s" % (keyword(p["name"]), default_doc(p), doc_line(p["doc"]))
                for p in mp.get("params") or [] if p.get("doc")]
@@ -1326,7 +1321,7 @@ def slot_keywords(e, m):
     """The generated slot's manifest-read keywords (src/runtime.jl `_Method`): its call form, the keywords that are
     positions, Python's result object, a nested result and an X of its own dtype; empty
     for a method with none of them (the slot reads as before)."""
-    m = _plan_of(m)
+    m = plan.method_of(m)
     out = []
     call = julia_call(m)
     if call != ":core":
@@ -2104,7 +2099,7 @@ def identifiers(plans):
     "module:<Submodule>" (a public module's functions and constants), "call:<owner>" (the keyword and positional
     argument names of one constructor, method or function), "struct:<case>" (a conformance fixture's NamedTuple
     keys)."""
-    plans = plans if "words" in plans else plan.build_plans(plans)
+    plans = plan.plans_of(plans)
     estimators, _ = julia_offered(plans)
     for e in estimators:
         if e.get("named_ctor"):
