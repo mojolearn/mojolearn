@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """vario_estimate's EDGES AND DIRECTIONS WHERE THEY LIE (geostat/host_entry.mojo `_vario`, a call lent an array on the device):
 what geostat/door_run.mojo makes of host ones (`geo_vario_check_edges`, `geo_bin_centers`, `geo_vario_dirs_from_angles`,
-`geo_vario_dirs_normalised`), by the same bodies (geostat/items.mojo), one thread a bin or a direction, on the session's queue. One word comes home for each that can
-refuse. No state."""
+`geo_vario_dirs_normalised`), by the same bodies (geostat/items.mojo), one thread a bin or a direction, on the session's
+queue. One word comes home for each that can refuse. No state."""
 from max.gpu import block_dim, block_idx, thread_idx
 from core.device_lent import device_view
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST

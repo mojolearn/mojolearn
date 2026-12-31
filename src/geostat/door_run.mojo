@@ -12,7 +12,8 @@ changes), the same refusal text, the same order of refusals.
 """
 from std.memory import bitcast
 from geostat.items import (
-    FP, angle_unit_item, bin_centre, vector_unit_item, gadd, gsub, gmul, MODEL_NUGGET, MODEL_SPHERICAL, MODEL_EXPONENTIAL, MODEL_GAUSSIAN,
+    FP, angle_unit_item, bin_centre, vector_unit_item, gadd, gsub, gmul,
+    MODEL_NUGGET, MODEL_SPHERICAL, MODEL_EXPONENTIAL, MODEL_GAUSSIAN,
     MODEL_MATERN, MODEL_HOLE_EFFECT, MODEL_LINEAR, MODEL_POWER, NU_HALF, NU_THREE_HALVES, NU_FIVE_HALVES,
     unbounded_gamma,
 )
