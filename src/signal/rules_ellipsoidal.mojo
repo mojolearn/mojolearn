@@ -8,6 +8,12 @@ numbers. core/special_ellipsoidal_d64.mojo states the functions and their classe
   eigenvector of the three-term rows L_j p_(j-1) + D_j p_j + U_j p_(j+1) = value p_j. U_j L_(j+1) > 0, so with p_j = v_j times the
   product of sqrt(U_i / L_(i+1)) over i from j to N - 1 the matrix is symmetric, v is linalg.eigh's vector of that place, and the
   derivative in h2 and k2 is that function's own rule: the eigenvector's perturbation.
+  WHAT THAT RULE ASSUMES, AND WHY IT HOLDS: linalg.eigh's rule of the vectors is refused in words where two eigenvalues are equal. A
+  symmetric matrix of three diagonals whose neighbours' entries are none of them 0 has eigenvalues that all differ (each vector is
+  fixed by its first entry), and the entries here are sqrt(4 q d (l + 1) (2 l + 2 b + 1) ..), 0 only at q = 0 or d = 0: h2 = 0 or h2 = k2,
+  where the ellipsoid is one of revolution, outside the functions' domain 0 < h2 < k2, and where the backward is refused. A vector's
+  sign is free, and P reads the entries over the last one alone. (Close to those two ends the eigenvalues come close, and the slope is as
+  large as the function's own; what float32 does not hold is refused by the comparison with the answer.)
   ellip_harm     k^n E(s / k)
   ellip_harm_2   k^-(n + 1) (2 n + 1) E(s) int_s^inf dt / (E(t)^2 sqrt((t^2 - 1)(t^2 - q))). With t = s / x and E(t) = t^n G(1 / t^2):
                  (2 n + 1) s^-(n + 1) G int_0^1 x^(2 n) dx / (G(x^2 / s^2)^2 sqrt((1 - x^2 / s^2)(1 - q x^2 / s^2))), by the
