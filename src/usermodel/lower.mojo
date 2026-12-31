@@ -886,8 +886,10 @@ struct _Adjoint(Movable):
     var floats: List[Float32]    # the float words of the nodes this pass adds, in node order
     var zero: Int
     var unit: Int
+    var idle: List[Bool]  # by value: its adjoint is asked by nobody and not written (empty: every one is)
 
     def __init__(out self, n_in: Int):
+        self.idle = List[Bool]()
         self.n_in = n_in
         self.count = 0
         self.words = List[Int64]()
@@ -896,6 +898,10 @@ struct _Adjoint(Movable):
         self.floats = List[Float32]()
         self.zero = -1
         self.unit = -1
+
+    def asked(self, rf: Int) -> Bool:
+        """Whether the adjoint of value rf is wanted: a parameter (rf < 0) has none."""
+        return rf >= 0 and (rf >= len(self.idle) or not self.idle[rf])
 
     def shape(self, rf: Int) -> UmShape:
         if rf < 0:
@@ -1067,9 +1073,9 @@ def _adj_shape(b: _Adjoint, at: _AdjNode, n_floats: Int, what: String, node: Int
 
 
 def _adj_give(mut b: _Adjoint, mut adj: List[Int], v: Int, g: Int):
-    """g is one more term of the adjoint of value v (a parameter, v < 0, takes none): summed over what v was repeated to,
-    then added to what v has."""
-    if v < 0:
+    """g is one more term of the adjoint of value v (a parameter, v < 0, takes none, nor does one nobody asks for): summed
+    over what v was repeated to, then added to what v has."""
+    if not b.asked(v):
         return
     var term = b.fitted(g, b.shape(v))
     adj[v] = term if adj[v] < 0 else b.two(_OPS_ADD, adj[v], term)
@@ -1123,7 +1129,7 @@ def _adj_pull(mut b: _Adjoint, at: _AdjNode, v: Int, g: Int, mut adj: List[Int],
     if na != 1:
         return  # (full: no operand)
     var x = at.refs[0]
-    if x < 0:
+    if not b.asked(x):
         return  # (a parameter: data of the model)
     var sx = b.shape(x)
     var to = -1
@@ -1207,11 +1213,11 @@ def _adj_matmul(mut b: _Adjoint, at: _AdjNode, g: Int, mut adj: List[Int]):
     """v = x @ y: the adjoint of x is g @ y^T, that of y is x^T @ g."""
     var x = at.refs[0]
     var y = at.refs[1]
-    if x >= 0:
+    if b.asked(x):
         var y_turned = b.turned(y)
         var to_x = b.product(g, y_turned)
         _adj_give(b, adj, x, to_x)
-    if y >= 0:
+    if b.asked(y):
         var x_turned = b.turned(x)
         var to_y = b.product(x_turned, g)
         _adj_give(b, adj, y, to_y)
@@ -1221,6 +1227,197 @@ def _adj_input(rf: Int, state_first: Bool) -> Int:
     """Reference rf of the record with its first two inputs in the order (time, state): exchanged when the program takes
     the state first."""
     return 1 - rf if state_first and rf >= 0 and rf < 2 else rf
+
+
+# (the three steps every adjoint of a record is written with: the continuous adjoint above and `um_pull_plan`; once per
+# lowering)
+def _adj_params(xi: List[Int64], mut r: _Words, version: Int, mut b: _Adjoint, mut params: List[Float32],
+                what: String) raises -> List[Int]:
+    """The record's parameters: their shapes into `b`, their words checked. Answers how many there are, where their shapes
+    begin and end and where their kinds end."""
+    var n_p = r.take(xi, what)
+    _need(n_p >= 0, what, -1, "a damaged parameter count")
+    var shapes_from = r.at
+    for j in range(n_p):  # small-loop(the program's parameters)
+        b.pshapes.append(r.shape(xi, what, "parameter " + String(j)))
+    var shapes_to = r.at
+    if version == 3:
+        for _ in range(n_p):  # small-loop(the parameters' kinds, read past)
+            _ = r.take(xi, what)
+    var held = 0
+    for j in range(n_p):  # small-loop(the parameters' word counts)
+        held += b.pshapes[j].count()
+    if held == 0:
+        params.clear()  # (a program without parameters may carry one unused word: `um_lower_record_sized`)
+    elif len(params) != held:
+        raise Error("ValueError: " + what + ": the program's parameters hold " + String(len(params)) + " values; "
+                    + "their shapes need " + String(held))
+    return [n_p, shapes_from, shapes_to, r.at]
+
+
+def _adj_nodes(xi: List[Int64], mut r: _Words, mut b: _Adjoint, mut own: List[_AdjNode], floats: List[Float32], n_in: Int,
+               n_p: Int, state_first: Bool, state_at: Int, y_value: Int, by: Int, what: String) raises -> Int:
+    """The program's own nodes into `b` and `own`, a node's reference moved by `by` and input `state_at` (-1: none) read as
+    value `y_value`. Answers the output's reference; `r` stands behind the output's shape."""
+    var nn = r.take(xi, what)
+    _need(nn >= 0, what, -1, "a damaged node count")
+    var f_at = 0
+    for node in range(nn):  # driver-loop: over the program's nodes (their words, once per lowering)
+        var code = r.take(xi, what)
+        var na = r.take(xi, what)
+        _need(na >= 0 and na <= 3, what, node, "a damaged argument count, or a node that is not of the user-model "
+              + "language (write the model from " + _language() + ")")
+        var refs = List[Int]()
+        for _ in range(na):  # small-loop(a node's input refs)
+            var rf = r.take(xi, what)
+            _need(rf >= -n_p and rf < n_in + node, what, node, "reads a value that is not before it")
+            rf = _adj_input(rf, state_first)
+            if rf >= 0 and rf == state_at:
+                rf = y_value
+            elif rf >= n_in:
+                rf += by
+            refs.append(rf)
+        var ni = r.take(xi, what)
+        _need(ni >= 0 and ni <= 16, what, node, "a damaged integer count, or a node that is not of the user-model "
+              + "language (write the model from " + _language() + ")")
+        var ints = List[Int]()
+        for _ in range(ni):  # small-loop(a node's integer arguments)
+            ints.append(r.take(xi, what))
+        var nf = r.take(xi, what)
+        _need(nf >= 0 and f_at + nf <= len(floats), what, node, "a damaged float count")
+        var first_float = floats[f_at] if nf > 0 else Float32(0.0)
+        f_at += nf
+        var taken = _AdjNode(code, refs^, ints^, first_float)
+        var sh = _adj_shape(b, taken, nf, what, node)
+        _ = b.put(code, taken.refs, taken.ints, nf, sh)
+        own.append(taken^)
+    var n_out = r.take(xi, what)
+    if n_out != 1:
+        raise Error("ValueError: " + what + ": a user model's program has exactly one output, not " + String(n_out))
+    var answer = r.take(xi, what)
+    _need(answer >= -n_p and answer < n_in + nn, what, -1, "the output names no value of the program")
+    answer = _adj_input(answer, state_first)
+    if answer >= 0 and answer == state_at:
+        answer = y_value
+    elif answer >= n_in:
+        answer += by
+    _ = _shape_words(xi, r, what)
+    return answer
+
+
+def _adj_back(mut b: _Adjoint, own: List[_AdjNode], first: Int, answer: Int, seed: Int, what: String) raises -> List[Int]:
+    """The adjoint of every value (-1: none) from `seed`, the adjoint of the answer in any shape; node 0 is value `first`."""
+    var adj = List[Int](length=first + len(own), fill=-1)
+    if answer >= 0:
+        var seeded = b.shape(answer)
+        adj[answer] = b.laid(seed, seeded.rows, seeded.cols)
+    var node = len(own) - 1
+    while node >= 0:  # driver-loop: over the program's nodes, the last first (once per lowering)
+        var v = first + node
+        var g = adj[v]
+        if g >= 0:
+            if own[node].code == _OPS_MATMUL or own[node].code == _OPS_MATMUL_N:
+                _adj_matmul(b, own[node], g, adj)
+            else:
+                _adj_pull(b, own[node], v, g, adj, what, node)
+        node -= 1
+    return adj^
+
+
+def um_pull_plan(record: UmRecord, n_out: Int) raises -> List[Float32]:
+    """THE PULLBACK OF A PROGRAM IN ITS LATER INPUTS (lane w1188): for a program f(x, args) of `n_out` values, the plan of the
+    program of (x, args, w), w of f's extent as one more input, that answers (df/dargs)^T w, one number for each of args'
+    numbers in order: a linear operator's gradient in its programs' numbers (operators/). Written by the same reverse pass
+    over the record as the adjoint form, so it is one more program of the language, evaluated in the same launches.
+    THE ANSWER is one run of words over several inputs' gradients, which no operation of the language puts together but a
+    product with a matrix of 0 and 1, of the square of args' numbers. So the record ends in a copy of each gradient, one
+    after another, and answers the last; the lowering gives each result the words after the last one's, so the copies are
+    the evaluation's last words, and the plan's header names them all. What x and the values made of it alone would take
+    is not written (`_Adjoint.idle`)."""
+    ref xi = record.ints
+    ref what = record.what
+    var floats = record.floats.copy()
+    var params = record.params.copy()
+    var r = _Words()
+    var version = r.take(xi, what)
+    _need(version == 1 or version == 2 or version == 3, what, -1, "an unknown program record version " + String(version))
+    var n_in = r.take(xi, what)
+    if n_in < 2:
+        raise Error("ValueError: " + what + ": the program takes no input after its first, so there is no derivative in one")
+    var b = _Adjoint(n_in + 1)
+    var inputs_from = r.at
+    var count = 0
+    for k in range(n_in):  # small-loop(the program's inputs)
+        b.shapes.append(r.shape(xi, what, "input " + String(k)))
+        if k > 0:
+            count += b.shapes[k].count()
+    var inputs_to = r.at
+    b.shapes.append(UmShape(1, 1, n_out))
+    var kinds = List[Int64]()
+    if version != 1:
+        for _ in range(n_in):  # small-loop(the program's inputs)
+            kinds.append(Int64(r.take(xi, what)))
+        kinds.append(Int64(0))
+    var words_at = _adj_params(xi, r, version, b, params, what)
+    var n_p = words_at[0]
+    var own = List[_AdjNode]()
+    var answer = _adj_nodes(xi, r, b, own, floats, n_in, n_p, False, -1, -1, 1, what)
+    var tail_from = r.at
+    if b.shape(answer).count() != n_out:
+        raise Error("ValueError: " + what + ": the program answers " + String(b.shape(answer).count()) + " values, not "
+                    + String(n_out))
+    var idle = List[Bool](length=n_in + 1, fill=False)
+    idle[0] = True
+    for node in range(len(own)):  # driver-loop: over the program's nodes (once per lowering)
+        var alone = True  # whether it is made of x and of the model's data alone
+        for e in range(len(own[node].refs)):  # small-loop(a node's operands)
+            var rf = own[node].refs[e]
+            alone = alone and (rf < 0 or idle[rf])
+        idle.append(alone)
+    b.idle = idle^
+    var adj = _adj_back(b, own, n_in + 1, answer, n_in, what)
+    var each = List[Int]()  # args' gradients, a column each
+    for k in range(1, n_in):  # small-loop(args' inputs)
+        var wide = b.shapes[k].count()
+        if adj[k] < 0:  # (the answer does not read it)
+            each.append(b.filled(wide, 1, Float32(0.0)))
+        else:
+            each.append(b.laid(adj[k], wide, 1))
+    var result = -1
+    for k in range(len(each)):  # small-loop(args' inputs: the copies, the last nodes)
+        result = b.single(_OPS_DETACH, each[k])
+    var words = List[Int64](capacity=len(xi) + len(b.words) + 64)
+    words.append(Int64(version))
+    words.append(Int64(n_in + 1))
+    for e in range(inputs_from, inputs_to):  # small-loop(the inputs' shapes, as they are)
+        words.append(xi[e])
+    words.append(Int64(1))
+    words.append(Int64(n_out))
+    for k in range(len(kinds)):  # small-loop(the inputs' kinds)
+        words.append(kinds[k])
+    words.append(Int64(n_p))
+    for e in range(words_at[1], words_at[3]):  # small-loop(the parameters' shapes and, in version 3, their kinds)
+        words.append(xi[e])
+    words.append(Int64(b.count))
+    for e in range(len(b.words)):  # driver-loop: over the nodes' words
+        words.append(b.words[e])
+    words.append(Int64(1))
+    words.append(Int64(result))
+    words.append(Int64(2))
+    words.append(Int64(b.shape(result).rows))
+    words.append(Int64(1))
+    for e in range(tail_from, len(xi)):  # small-loop(the record's literals, as they are)
+        words.append(xi[e])
+    for e in range(len(b.floats)):  # small-loop(the added nodes' float words, behind the program's own)
+        floats.append(b.floats[e])
+    var rounded = ProgramLiterals()  # (for a 64-bit evaluation, which an operator has not)
+    var plan = um_lower_record_sized(words, floats, params, what, record.given, List[Int](), rounded)
+    # (the copies are the evaluation's last `count` words)
+    plan[UH_OUT] = int_word(word_int(plan[UH_SLOTS]) - count)
+    plan[UH_OUTN] = int_word(count)
+    plan[UH_OUT_ROWS] = int_word(count)
+    plan[UH_OUT_COLS] = int_word(1)
+    return plan^
 
 
 def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List[Float32], state_first: Bool,
@@ -1271,24 +1468,8 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
             var held_kind = kinds[0]
             kinds[0] = kinds[1]
             kinds[1] = held_kind
-    var n_p = r.take(xi, what)
-    _need(n_p >= 0, what, -1, "a damaged parameter count")
-    var shapes_from = r.at
-    for j in range(n_p):  # small-loop(the program's parameters)
-        b.pshapes.append(r.shape(xi, what, "parameter " + String(j)))
-    var shapes_to = r.at
-    if version == 3:
-        for _ in range(n_p):  # small-loop(the parameters' kinds, read past)
-            _ = r.take(xi, what)
-    var params_to = r.at
-    var held = 0
-    for j in range(n_p):  # small-loop(the parameters' word counts)
-        held += b.pshapes[j].count()
-    if held == 0:
-        params.clear()  # (a program without parameters may carry one unused word: `um_lower_record_sized`)
-    elif len(params) != held:
-        raise Error("ValueError: " + what + ": the program's parameters hold " + String(len(params)) + " values; "
-                    + "their shapes need " + String(held))
+    var words_at = _adj_params(xi, r, version, b, params, what)
+    var n_p = words_at[0]
     # the constant matrices: column j of each has its one 1 in the row of z (of the answer) that word j of y, of a, or
     # of an input of args stands in
     var cut_y = -(n_p + 1)
@@ -1323,69 +1504,14 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
     var prefix = b.count
     b.shapes[state_at] = UmShape(1, 1, big)
     # the program's own nodes, their references moved
-    var nn = r.take(xi, what)
-    _need(nn >= 0, what, -1, "a damaged node count")
     var own = List[_AdjNode]()
-    var f_at = 0
-    for node in range(nn):  # driver-loop: over the program's nodes (their words, once per lowering)
-        var code = r.take(xi, what)
-        var na = r.take(xi, what)
-        _need(na >= 0 and na <= 3, what, node, "a damaged argument count, or a node that is not of the user-model "
-              + "language (write the model from " + _language() + ")")
-        var refs = List[Int]()
-        for _ in range(na):  # small-loop(a node's input refs)
-            var rf = r.take(xi, what)
-            _need(rf >= -n_p and rf < n_in + node, what, node, "reads a value that is not before it")
-            rf = _adj_input(rf, state_first)
-            if rf == state_at:
-                rf = y_value
-            elif rf >= n_in:
-                rf += prefix
-            refs.append(rf)
-        var ni = r.take(xi, what)
-        _need(ni >= 0 and ni <= 16, what, node, "a damaged integer count, or a node that is not of the user-model "
-              + "language (write the model from " + _language() + ")")
-        var ints = List[Int]()
-        for _ in range(ni):  # small-loop(a node's integer arguments)
-            ints.append(r.take(xi, what))
-        var nf = r.take(xi, what)
-        _need(nf >= 0 and f_at + nf <= len(floats), what, node, "a damaged float count")
-        var first_float = floats[f_at] if nf > 0 else Float32(0.0)
-        f_at += nf
-        var taken = _AdjNode(code, refs^, ints^, first_float)
-        var sh = _adj_shape(b, taken, nf, what, node)
-        _ = b.put(code, taken.refs, taken.ints, nf, sh)
-        own.append(taken^)
-    var n_out = r.take(xi, what)
-    if n_out != 1:
-        raise Error("ValueError: " + what + ": a user model's program has exactly one output, not " + String(n_out))
-    var answer = r.take(xi, what)
-    _need(answer >= -n_p and answer < n_in + nn, what, -1, "the output names no value of the program")
-    answer = _adj_input(answer, state_first)
-    if answer == state_at:
-        answer = y_value
-    elif answer >= n_in:
-        answer += prefix
-    _ = _shape_words(xi, r, what)
+    var answer = _adj_nodes(xi, r, b, own, floats, n_in, n_p, state_first, state_at, y_value, prefix, what)
     var tail_from = r.at
     if b.shape(answer).count() != n:
         raise Error("ValueError: " + what + ": the program answers " + String(b.shape(answer).count())
                     + " values for a state of " + String(n) + "; a right-hand side answers dy/dt, one value a component")
     # THE ADJOINT PASS: the last node first, from the seed a on the answer
-    var adj = List[Int](length=n_in + prefix + nn, fill=-1)
-    if answer >= 0:
-        var seeded = b.shape(answer)
-        adj[answer] = b.laid(a_column, seeded.rows, seeded.cols)
-    var node = nn - 1
-    while node >= 0:  # driver-loop: over the program's nodes, the last first (once per lowering)
-        var v = n_in + prefix + node
-        var g = adj[v]
-        if g >= 0:
-            if own[node].code == _OPS_MATMUL or own[node].code == _OPS_MATMUL_N:
-                _adj_matmul(b, own[node], g, adj)
-            else:
-                _adj_pull(b, own[node], v, g, adj, what, node)
-        node -= 1
+    var adj = _adj_back(b, own, n_in + prefix, answer, a_column, what)
     # the answer [ f | -(df/dy)^T a | -(df/dtheta)^T a ], put together by the constant matrices
     var slope_column = b.laid(answer, n, 1)
     var result = b.product(cut_y, slope_column)
@@ -1416,13 +1542,13 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
     for k in range(len(kinds)):  # small-loop(the inputs' kinds)
         words.append(kinds[k])
     words.append(Int64(n_p + len(added)))
-    for e in range(shapes_from, shapes_to):  # small-loop(the parameters' shapes, as they are)
+    for e in range(words_at[1], words_at[2]):  # small-loop(the parameters' shapes, as they are)
         words.append(xi[e])
     for j in range(len(added)):  # small-loop(the constant matrices' shapes)
         words.append(Int64(2))
         words.append(Int64(added[j].rows))
         words.append(Int64(added[j].cols))
-    for e in range(shapes_to, params_to):  # small-loop(the parameters' kinds, as they are: version 3)
+    for e in range(words_at[2], words_at[3]):  # small-loop(the parameters' kinds, as they are: version 3)
         words.append(xi[e])
     if version == 3:
         for _ in range(len(added)):  # small-loop(the constant matrices: data)

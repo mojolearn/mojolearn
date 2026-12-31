@@ -1,0 +1,9 @@
+diff --git a/mcrisk/copula_member.mojo b/mcrisk/copula_member.mojo
+--- a/mcrisk/copula_member.mojo
++++ b/mcrisk/copula_member.mojo
+@@ -316,4 +316,3 @@
+         return _capabilities(_SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))[].kind) | (
+-            MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_DST_PREDICT
+-            if member_handoff_route(call[].route) else 0)
++            0)  # SABOTAGE w1178-copula-at-home: a copula reads its points on the host and answers there
+     if operation == MEMBER_OP_NEW:

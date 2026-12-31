@@ -213,7 +213,7 @@ trait XnColumn:
         ...
 
     @staticmethod
-    def p2m_iota(res: Int, count: Int) raises:
+    def p2m_iota(res: Int, count: Int, step: Int) raises:
         ...
 
     @staticmethod
@@ -521,7 +521,7 @@ def xn_operation[O: XnColumn](op: Int, a: List[Int], p: List[Int], f: List[Float
         O.p2m_fill(_a(a, 0), _n(p, 0), _f(f, 0))
         return 0
     if op == 48:
-        O.p2m_iota(_a(a, 0), _n(p, 0))
+        O.p2m_iota(_a(a, 0), _n(p, 0), _n(p, 1) if len(p) > 1 else 1)
         return 0
     if op == 49:
         O.p2m_transpose(_a(a, 0), _a(a, 1), _n(p, 0), _n(p, 1))

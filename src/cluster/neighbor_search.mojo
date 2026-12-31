@@ -69,7 +69,7 @@ from std.memory import bitcast, unsafe_memcpy
 from std.sys.compile import is_defined
 from cluster.space_tree import (
     SpaceTree, TREE_R_ONE, TREE_RAN_DEVICE, TREE_RAN_HOST, space_tree_build, space_tree_knn_into, space_tree_radius,
-    space_tree_density, space_tree_truth, tree_log_total, tree_weight_total,
+    space_tree_density, space_tree_truth, tree_log_of_total, tree_log_total, tree_weight_total,
 )
 from cluster.space_tree_cells import (
     TREE_ASKS_EVERY, TREE_ASKS_HAVERSINE, TREE_FORM_SCAN, space_tree_boolean, tree_levels, tree_route_scan,
@@ -223,7 +223,9 @@ def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int
     `weights_address` (lane w749b; 0: none, the form every neighbour search takes): the rows' n float32 sample
     weights, which the tree keeps as logarithms for `neighbor_tree_density` (KernelDensity fitted with
     sample_weight); their total and its logarithm are the estimator's own words (cluster/space_tree.mojo
-    `tree_weight_total`, `tree_log_total`). One compare for a search without weights."""
+    `tree_weight_total`, `tree_log_total`). Below 0 (lane w1179; a GPU library) it is THE FOLD X WORD of a slot, whose
+    weights never visit the host: the build adds and takes their logarithms there. Two compares for a search without
+    weights."""
     var metric = neighbor_tree_metric(code)
     if metric < 0 or n < 1 or d < 1:
         raise Error("mojolearn: internal error (please report it): a " + neighbor_algorithm_name(kind) + " search needs fitted rows and a metric the "
@@ -234,7 +236,7 @@ def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int
     var weights = List[Float32]()
     var total = Float64(0.0)
     search.log_total = Float32(0.0)
-    if weights_address != 0:
+    if weights_address > 0:
         weights = _rows_of(weights_address, n)
         total = Float64(tree_weight_total(weights, n))
         search.log_total = tree_log_total(weights, n)
@@ -247,7 +249,10 @@ def neighbor_tree_build(mut search: NeighborSearch, estimator: String, kind: Int
         built = space_tree_build(held^, n, d, ball, search.leaf_size, metric, Float32(p), weights)
     else:
         built = space_tree_build_device(List[Float32](), n, d, ball, search.leaf_size, metric, Float32(p), weights,
-                                        rows_address, home)
+                                        rows_address, home, min(weights_address, 0))
+        if weights_address < 0:
+            total = built.weight_total
+            search.log_total = tree_log_of_total(Float32(total))
     _ran(search, estimator, "build", built.built_on, False)
     built.weight_total = total
     search.tree = built^

@@ -64,7 +64,7 @@ THE POLICY CHOICES
 
 from gbdt.targets.pfound_metric import PFoundMetric
 from gbdt.targets.ranking_options import DEFAULT_NDCG_CUTOFF
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_plan import DevicePlan, plan_for_single
 from ensemble.instruments import StageTimes as HostStageTimes
 from std.memory import unsafe_memcpy
@@ -86,9 +86,15 @@ from gbdt.models.tensor_ctr_value_table import (
     device_float_extremes,
     device_uniform_ctr_borders,
     fit_feature_freq_tensor_candidate_device,
-    stage_tensor_candidate_host,
+    TFeatureFreqThere,
+    feature_freq_base_words,
+    stage_tensor_candidate_there,
 )
-from gbdt.data.cat_code_scan import cat_column_codes
+from gbdt.trees_gbdt_fit_run import (
+    GBDT_FF_CODES, GBDT_FF_NONFINITE, gbdt_ff_constant_text, gbdt_ff_sparse_text,
+)
+from core.fold_x_device import fold_x_fill
+from gbdt.data.cat_code_scan import cat_column_codes_device, cat_column_max_code
 from gbdt.data.quantization import one_hot_grid_borders, one_hot_grid_folds
 from gbdt.models.oblivious_model import TBinarySplit
 from gbdt.models.ctr_value_table import dense_category_code, TCtrValueTable
@@ -112,6 +118,7 @@ from gbdt.gpu_data.sym_feat_switches import GBDT_QUANT_DEVICE
 from gbdt.train import (
     BORROW_X_COLUMNS,
     TrainedModel,
+    _rows_to_device_columns,
     model_input_features,
     predict_floats,
     predict_multi_linked_into,
@@ -156,22 +163,24 @@ def gbdt_fit_two_level_feature_freq(
         raise Error("two-level FeatureFreq fit needs rows and two sources")
     if n_weights != 0 and n_weights != n_rows:
         raise Error("two-level FeatureFreq weights must be empty or per-row")
-    var raw = List[Float32]()
-    raw.resize(n_rows * n_features, Float32(0.0))
-    unsafe_memcpy(dest=raw.unsafe_ptr(), src=x, count=n_rows * n_features)
-    var target = List[Float32]()
-    target.resize(n_rows, Float32(0.0))
-    unsafe_memcpy(dest=target.unsafe_ptr(), src=y, count=n_rows)
-    # lane/cpu3-gbdt-b: the finiteness walk on the device, one word back
-    var d_target = ctx.enqueue_create_buffer[DType.float32](n_rows)
-    ctx.enqueue_copy(dst_buf=d_target, src_ptr=y)
-    if device_first_nonfinite(ctx, d_target, n_rows) >= 0:
-        raise Error("two-level FeatureFreq target is not finite")
-    _ = d_target^
-    var weights = List[Float32]()
-    if n_weights != 0:
-        weights.resize(n_rows, Float32(0.0))
-        unsafe_memcpy(dest=weights.unsafe_ptr(), src=sample_weight, count=n_rows)
+    # (lane w1179) THE ROWS GO UP ONCE AND STAY THERE: the raw columns, the
+    # bins, the packed index, the targets and the weights are device buffers
+    # from here to the leaves, and what comes home is the fitted model's (the
+    # grids, the count tables, the splits, the leaves). Before, every column's
+    # bins, each level's learn values and bins came home and went up again.
+    # An address below 0 names a slot (core/fold_x_device.mojo): X's rows
+    # ROW-MAJOR, laid out column-major on the device; the targets and the
+    # weights copied device to device. A caller's own columns are column-major.
+    var d_x: DeviceBuffer[DType.float32]
+    if Int(x) < 0:
+        d_x = _rows_to_device_columns(ctx, x, Int(x), n_rows, n_features)
+    else:
+        d_x = ctx.enqueue_create_buffer[DType.float32](n_rows * n_features)
+        ctx.enqueue_copy(dst_buf=d_x, src_ptr=x)
+    # (the refusals below are the caller's tests of host rows, in their words
+    # and order: gbdt/trees_gbdt_fit_run.mojo `gbdt_feature_freq_check`)
+    if device_first_nonfinite(ctx, d_x, n_rows * n_features) >= 0:
+        raise Error(String(GBDT_FF_NONFINITE))
     var source_ids = List[Int]()
     var seen_source = List[Bool]()
     seen_source.resize(n_features, False)
@@ -184,89 +193,107 @@ def gbdt_fit_two_level_feature_freq(
 
     # lane cpu4-gbdt: every per-row step of the column build runs ON THE
     # DEVICE, one feature at a time: a source column's dense-code scan
-    # (`cat_column_codes`, which validates, maxes and density-checks there;
-    # its codes ARE the column's bins), and a numeric column's finiteness
-    # scan, extremes (constancy and the Uniform-3 grid,
+    # (`cat_column_codes_device`, which validates, maxes and density-checks
+    # there; its codes ARE the column's bins), and a numeric column's
+    # extremes (constancy and the Uniform-3 grid,
     # `device_uniform_ctr_borders`, `compute_ctr_borders`' words) and bins
-    # (`device_bins_for_borders`). The host receives each column's bins once,
-    # because `fit_two_level_feature_freq_tree` (gbdt/methods) takes them as
-    # host lists.
-    var columns = List[List[UInt32]]()
+    # (`device_bins_for_borders`), each written into its column of `d_bins`.
+    var grid = TBinarizationOptions(BORDER_SELECTION_UNIFORM, 3)
+    var x_ptr = rebind[MutPointer[Float32, MutUntrackedOrigin]](d_x.unsafe_ptr())
+    var d_bins = ctx.enqueue_create_buffer[DType.uint32](
+        n_rows * (n_features + 1)
+    )
+    var top_code = List[Int](length=n_features, fill=0)
+    for i in range(n_sources):  # small-loop(n_sources: the source columns, in the caller's order: whose refusal comes first)
+        var f = source_ids[i]
+        var column = d_x.create_sub_buffer[DType.float32](f * n_rows, n_rows)
+        var ext = device_float_extremes(ctx, column, n_rows)
+        var high = ext[1]
+        var bins_view = d_bins.create_sub_buffer[DType.uint32](f * n_rows, n_rows)
+        if ext[0] < Float32(0.0):
+            raise Error(String(GBDT_FF_CODES))
+        # (codes at or past the row count cannot all be present: refused
+        # before the scan makes a mark for each)
+        if not (high >= Float32(1.0) and Float64(high) < Float64(n_rows)):
+            _ = cat_column_max_code(
+                ctx, x_ptr.unsafe_offset(f * n_rows), n_rows, f, True,
+                String(GBDT_FF_CODES),
+            )
+            raise Error(gbdt_ff_sparse_text(f, Int(high)))
+        var scan = cat_column_codes_device(
+            ctx, x_ptr.unsafe_offset(f * n_rows), n_rows, f, bins_view, True,
+            String(GBDT_FF_CODES),
+        )
+        if scan.first_absent >= 0:
+            raise Error(gbdt_ff_sparse_text(f, scan.max_code))
+        top_code[f] = scan.max_code
     var folds = List[Int]()
     var one_hot = List[Bool]()
     var borders = List[List[Float32]]()
-    var flat_bins = List[UInt32](unsafe_uninit_length=n_rows * n_features)
-    var grid = TBinarizationOptions(BORDER_SELECTION_UNIFORM, 3)
-    var x_ptr = rebind[MutPointer[Float32, MutUntrackedOrigin]](raw.unsafe_ptr())
-    for f in range(n_features):
-        var col = List[UInt32]()
-        var feature_borders = List[Float32]()
+    for f in range(n_features):  # driver-loop: over the feature columns
         if seen_source[f]:
-            var scan = cat_column_codes(ctx, x_ptr.unsafe_offset(f * n_rows), n_rows, f, col)
-            var max_code = scan.max_code
-            if max_code < 1:
-                raise Error("two-level FeatureFreq source column is constant")
-            if scan.first_absent >= 0:
-                raise Error("two-level FeatureFreq categories must be dense")
             # (audit w1070a) the one-hot grid's one body (gbdt/data/quantization.mojo): one border a category, so a
             # code past the fitted ones has a bin of its own; the folds are the ones they were (max_code + 1)
-            folds.append(one_hot_grid_folds(max_code + 1))
+            folds.append(one_hot_grid_folds(top_code[f] + 1))
             one_hot.append(True)
-            feature_borders = one_hot_grid_borders(max_code + 1)
-        else:
-            var d_col = ctx.enqueue_create_buffer[DType.float32](n_rows)
-            ctx.enqueue_copy(dst_buf=d_col, src_ptr=x_ptr.unsafe_offset(f * n_rows))
-            if device_first_nonfinite(ctx, d_col, n_rows) >= 0:
-                raise Error("two-level FeatureFreq numeric column is not finite")
-            # constancy is equal extremes (the host walk's "some value
-            # differs from the first"); a non-constant column's Uniform-3
-            # grid is `compute_ctr_borders`' words
-            var ext = device_float_extremes(ctx, d_col, n_rows)
-            if ext[0] == ext[1]:
-                raise Error("two-level FeatureFreq numeric column is constant")
-            feature_borders = device_uniform_ctr_borders(
-                ctx, d_col, n_rows, grid
-            )
-            var d_bins = device_bins_for_borders(
-                ctx, d_col, n_rows, feature_borders
-            )
-            col = List[UInt32](unsafe_uninit_length=n_rows)
-            ctx.enqueue_copy(
-                dst_ptr=col.unsafe_ptr(),
-                src_buf=d_bins.create_sub_buffer[DType.uint32](0, n_rows),
-            )
-            ctx.synchronize()
-            _ = d_bins^
-            _ = d_col^
-            folds.append(len(feature_borders))
-            one_hot.append(False)
-        unsafe_memcpy(
-            dest=flat_bins.unsafe_ptr().unsafe_offset(f * n_rows),
-            src=col.unsafe_ptr(),
-            count=n_rows,
+            borders.append(one_hot_grid_borders(top_code[f] + 1))
+            continue
+        var d_col = d_x.create_sub_buffer[DType.float32](f * n_rows, n_rows)
+        # constancy is equal extremes (the host walk's "some value
+        # differs from the first"); a non-constant column's Uniform-3
+        # grid is `compute_ctr_borders`' words
+        var ext = device_float_extremes(ctx, d_col, n_rows)
+        if ext[0] == ext[1]:
+            raise Error(gbdt_ff_constant_text(f))
+        var feature_borders = device_uniform_ctr_borders(
+            ctx, d_col, n_rows, grid
         )
-        columns.append(col^)
+        var made = device_bins_for_borders(ctx, d_col, n_rows, feature_borders)
+        ctx.enqueue_copy(
+            dst_buf=d_bins.create_sub_buffer[DType.uint32](f * n_rows, n_rows),
+            src_buf=made.create_sub_buffer[DType.uint32](0, n_rows),
+        )
+        folds.append(len(feature_borders))
+        one_hot.append(False)
         borders.append(feature_borders^)
+    var d_y = ctx.enqueue_create_buffer[DType.float32](n_rows)
+    fold_x_fill(ctx, d_y, Int(y), n_rows)
+    if device_first_nonfinite(ctx, d_y, n_rows) >= 0:
+        raise Error("mojolearn: y must be finite with one value per row")
+    var d_w = Optional[DeviceBuffer[DType.float32]](None)
+    if n_weights != 0:
+        var weights = ctx.enqueue_create_buffer[DType.float32](n_rows)
+        fold_x_fill(ctx, weights, Int(sample_weight), n_rows)
+        d_w = Optional(weights^)
 
     # the FeatureFreq tensor candidate, fitted on the device (lane
     # cpu4-gbdt): table counts, learn values, Uniform-3 borders and bins
+    var d_words = feature_freq_base_words(
+        ctx, d_bins, n_rows, folds, one_hot, grid.border_count
+    )
+    var there = TFeatureFreqThere(d_x^, d_bins^, d_words^, n_rows, n_features)
     var no_quantized = ctx.enqueue_create_buffer[DType.uint32](1)
+    var no_rows = List[Float32]()
     var candidate = fit_feature_freq_tensor_candidate_device(
-        ctx, raw, n_rows, n_features, source_ids^, List[TBinarySplit](),
+        ctx, no_rows, n_rows, n_features, source_ids^, List[TBinarySplit](),
         no_quantized, 0, Float32(0.0), Float32(1.0), grid,
+        Optional[TFeatureFreqThere](there.copy()),
     )
     _ = no_quantized^
-    var initial = stage_tensor_candidate_host(
-        columns, folds, one_hot, candidate^, fold_capacity=grid.border_count,
-        ctx=Optional[DeviceContext](ctx.copy()),
+    var initial = stage_tensor_candidate_there(
+        ctx, folds, one_hot, candidate^, grid.border_count, there
     )
     var fitted = fit_two_level_feature_freq_tree(
-        ctx, initial, raw, target, weights, flat_bins, columns, folds, one_hot,
+        ctx, initial, no_rows, no_rows, no_rows, List[UInt32](),
+        List[List[UInt32]](), folds, one_hot,
         borders, n_rows, n_features, grid,
         learning_rate=learning_rate, l2_leaf_reg=l2_leaf_reg,
         random_seed=random_seed,
         device_plan=device_plan,
+        y_there=Optional[DeviceBuffer[DType.float32]](d_y^),
+        w_there=d_w^,
     )
+    _ = there^  # every launch of the fit read its buffers up to here
     var nan_treatment = List[Int]()
     nan_treatment.resize(len(fitted.fold_counts), 0)
     var trained = TrainedModel(
@@ -525,6 +552,11 @@ def gbdt_fit(
     # the row weights in a slot the same way (audit w1090da): `train`'s
     # `w_word` (then `weights` is unread; `n_weights` is still the row count)
     w_word: Int = 0,
+    # THE HELD-OUT ROWS AND THEIR TARGETS IN SLOTS (lane w1179): `train`'s
+    # `eval_x_word` and `eval_y_word`, row by row (then `eval_x` / `eval_y`
+    # is unread; `n_eval_rows` is still their count)
+    eval_x_word: Int = 0,
+    eval_y_word: Int = 0,
 ) raises -> GbdtFitResult:
     """Fit and return the model as `model_text`, plus both loss curves.
 
@@ -616,10 +648,11 @@ def gbdt_fit(
 
     var eval_xs = List[Float32]()
     var eval_ys = List[Float32]()
-    if n_eval_rows != 0:
+    if n_eval_rows != 0 and eval_x_word >= 0:
         var n_ex = n_eval_rows * n_features
         eval_xs.resize(n_ex, Float32(0.0))
         unsafe_memcpy(dest=eval_xs.unsafe_ptr(), src=eval_x, count=n_ex)
+    if n_eval_rows != 0 and eval_y_word >= 0:
         # MultiRMSE: `target_dim` DIM-MAJOR planes, as `y`
         eval_ys.resize(n_eval_rows * target_dim, Float32(0.0))
         unsafe_memcpy(dest=eval_ys.unsafe_ptr(), src=eval_y, count=n_eval_rows * target_dim)
@@ -706,6 +739,9 @@ def gbdt_fit(
         eval_pfound=eval_pfound,
         y_word=y_word,
         w_word=w_word,
+        eval_x_word=eval_x_word,
+        eval_y_word=eval_y_word,
+        eval_rows_there=n_eval_rows,
     )
     host_times.stop_host("gbdt_fit_train", t_phase)
     t_phase = host_times.start()

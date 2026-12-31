@@ -45,9 +45,13 @@ def net_of(ip: List[Int]) raises -> Net:
 
 def rnn_lengths_of(addr: Int, N: Int, T: Int, operation: String) raises -> Optional[FP]:
     """The sequence lengths word (lane seq-blocks-2): 0 for none, else the
-    address of N float32 row lengths, each a whole number in [1, T]."""
+    address of N float32 row lengths, each a whole number in [1, T], or
+    (lane w1183) below 0 THE FOLD X WORD of the slot that holds them, which
+    the member checked there (core/member_lengths_there.mojo) and
+    `Exec.take` reads: no host word is read by it."""
     if addr == 0:
         return None
     var lens = fptr(addr, "lengths")
-    check_recurrent_lengths(lens, N, T, operation)
+    if addr > 0:
+        check_recurrent_lengths(lens, N, T, operation)
     return lens

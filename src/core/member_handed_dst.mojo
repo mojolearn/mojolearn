@@ -25,7 +25,8 @@ PREDICTION's is opened by the family, which alone knows what its answer is (`pre
   keep(call)              after the operation returned; nothing for `open_slot`.
 
 A slot holds float32 rows (core/member_abi.mojo, audit w1027a): values, probabilities, scores; a kind that publishes them
-as float64 rounds each once to float32, to nearest even. No other numerics.
+as float64 rounds each once to float32, to nearest even, or, given a slot of float64 words (its dtype MEMBER_F64; only where
+its OUTPUTS says so), writes them there unrounded. No other numerics.
 
 `MemberMadeSlot`: the slot a fit makes for its own training output, fills and answers (MEMBER_FIT_OUTPUT_SLOT)."""
 from core.member_abi import (
@@ -75,8 +76,9 @@ struct MemberHandedDst(Movable):
         self.home = List[Int64]()
         self.dtype = MEMBER_F32
 
-    def _test(self) raises:
-        if (self.saved.dtype != MEMBER_F32 or self.saved.stride != self.saved.cols or self.saved.offset != 0
+    def _test(self, wide: Bool = False) raises:
+        if ((self.saved.dtype != MEMBER_F32 and not (wide and self.saved.dtype == MEMBER_F64))
+                or self.saved.stride != self.saved.cols or self.saved.offset != 0
                 or self.saved.rows < 1 or self.saved.cols < 1):
             raise Error("TypeError: a member leaves a prediction in a slot of rows x columns float32 words")
 
@@ -105,11 +107,13 @@ struct MemberHandedDst(Movable):
         call[].dst = MemberMatrix(member_x_word(self.saved), self.saved.rows, self.saved.cols, MEMBER_I32)
         return True
 
-    def open_slot(self, call: MutPointer[MemberCall, MutUntrackedOrigin]) raises:
+    def open_slot(self, call: MutPointer[MemberCall, MutUntrackedOrigin], wide: Bool = False) raises:
+        """`wide` (lane w1184): the family computes this answer in float64 and leaves its words as they are in a slot of
+        FLOAT64 words too, as its OUTPUTS says (`member_second_there`); by any other family such a slot is refused."""
         if not self.predicts:
             return
-        self._test()
-        call[].dst = MemberMatrix(member_x_word(self.saved), self.saved.rows, self.saved.cols, MEMBER_F32)
+        self._test(wide)
+        call[].dst = MemberMatrix(member_x_word(self.saved), self.saved.rows, self.saved.cols, self.saved.dtype)
 
     def open_host(mut self, call: MutPointer[MemberCall, MutUntrackedOrigin], dtype: Int = MEMBER_F32) raises:
         if not self.predicts:

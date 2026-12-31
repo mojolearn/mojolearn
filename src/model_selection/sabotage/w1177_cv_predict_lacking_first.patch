@@ -1,0 +1,10 @@
+diff --git a/model_selection/msel_response_there.mojo b/model_selection/msel_response_there.mojo
+--- a/model_selection/msel_response_there.mojo
++++ b/model_selection/msel_response_there.mojo
+@@ -73,5 +73,5 @@
+         lacks = lacks or len(held[j]) > 0
+         for c in range(len(held[j]) if len(held[j]) > 0 else counts[j]):  # small-loop(the classes the fold holds)
+-            places.append(Int32(first) + (held[j][c] if len(held[j]) > 0 else Int32(c)))
++            places.append(Int32(first) + Int32(c))  # SABOTAGE w1177-cv-predict-lacking-first: the columns of a fold that lacks a class stand at the first classes
+         first += counts[j]
+     if not lacks:

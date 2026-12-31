@@ -739,15 +739,20 @@ def tree_estimator_metric(form: Int) -> Int:
 
 def tree_weight_total(weights: List[Float32], n: Int) -> Float32:
     """The weights' total (the rows' number without weights) in KernelDensity's own words (kde/impl/neighbors/
-    kernel_density.mojo `host_sum_weights`: the serial float32 sum the estimator's score divides by). One pass over
-    the caller's weights, once per exact-density call, for either column."""
+    kernel_density.mojo `host_sum_weights`: the fixed-order float32 sum the estimator's score divides by, which the
+    build adds on the device for weights in a slot). One pass over the caller's weights, once per exact-density call,
+    for either column."""
     return host_sum_weights(weights) if len(weights) > 0 else Float32(n)
 
 
 def tree_log_total(weights: List[Float32], n: Int) -> Float32:
-    """The logarithm of `tree_weight_total`, as the estimator takes it (`identical_log`, flushed): what
-    `tree_density_exact` adds back."""
-    return ftz(identical_log(tree_weight_total(weights, n)))
+    """The logarithm of `tree_weight_total`: what `tree_density_exact` adds back."""
+    return tree_log_of_total(tree_weight_total(weights, n))
+
+
+def tree_log_of_total(total: Float32) -> Float32:
+    """The logarithm of a weights' total as the estimator takes it (`identical_log`, flushed)."""
+    return ftz(identical_log(total))
 
 
 def space_tree_scan_density(data: List[Float32], weights: List[Float32], n: Int, d: Int, kde_metric: Int,

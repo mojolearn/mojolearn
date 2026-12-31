@@ -11,14 +11,22 @@ The causal learners' models (causal/given_models.mojo) are fitted and asked by t
 
 Once per fit, call, copy or free of an estimator that has one inside; nothing per tree or row here. No state."""
 from core.device_route import DEVICE_CPU
-from core.held_state_fit import held_state_fit
+from std.memory import bitcast
+from core.held_state_fit import held_state_fit, state_fit_reads_y
 from core.member_abi import MemberCall, MemberMatrix, MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_F32, MEMBER_I32
 from core.member_abi import MEMBER_GIL_FREE, MEMBER_STATE_LOCKED
 from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
+from core.member_abi import member_call_staged
+from core.member_codes_there import member_codes_leave, member_codes_there
 from core.member_convert import member_convert
 from core.member_device_io import (
-    member_device_x, member_handoff_home, member_handoff_write_list, member_word_view, member_words_view,
+    MemberHandoff, member_device_x, member_handoff_columns, member_handoff_home, member_handoff_labelled, member_handoff_write_list,
+    member_handoff_route, member_word_view, member_words_view,
 )
+from core.member_abi import MEMBER_DEVICE_W_FIT
+from core.member_host_door import member_host_mask
+from core.member_label_one import member_label_class_number
+from core.member_predict_dst import MemberLeft
 from core.member_families import MEMBER_FAMILY_ENSEMBLE
 from core.member_host_door import member_host_call_result
 from core.member_host_params import member_host_caller_handles, member_host_named_state
@@ -41,6 +49,7 @@ from core.nested_answer import nested_answer_into
 from core.nested_start import (
     NESTED_LINEAR_LOGISTIC, NESTED_LINEAR_WORDS, NESTED_START_ANSWER, NESTED_START_APART, NESTED_START_COPY, NESTED_START_DROP,
     NESTED_START_FIT, NESTED_START_HOLD, NESTED_START_LINEAR, NESTED_START_MASK, NESTED_START_OPEN,
+    NESTED_START_SLOTS, NESTED_SLOT_TARGETS, NESTED_SLOT_WEIGHTS,
 )
 from core.result_array import ResultArray
 from ensemble.meta_admit_result import meta_fitted_clone_shaped
@@ -92,6 +101,19 @@ def _apart(handle: Int) raises -> Bool:
     return True
 
 
+def _slots(handle: Int) raises -> Int:
+    """NESTED_START_SLOTS: by what the estimator answers of its fit and the rule of a y in a slot, on a route that has the
+    hand-off store."""
+    var src = member_state_find_held(handle)
+    if src[].record.pending != 0:
+        src = member_state_find(src[].record.pending)
+    var mask = member_host_mask(src[].plan, src[].state)
+    if (not member_handoff_route(src[].plan.route) or not member_device_x(mask, MEMBER_OP_FIT)
+            or not state_fit_reads_y(src, mask)):
+        return 0
+    return NESTED_SLOT_TARGETS | (NESTED_SLOT_WEIGHTS if (mask & MEMBER_DEVICE_W_FIT) != 0 else 0)
+
+
 def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int) raises -> Int:
     var clone = _clone(handle)
     try:
@@ -106,12 +128,13 @@ def _fit(handle: Int, x: Int, y: Int, weights: Int, n: Int, d: Int, classes: Int
             rows = member_words_view(home, n, d)
         # (audit w1090da) y and the weights as the caller's fit has them, host words or a slot's: the host door keeps a
         # slot where this estimator reads one and brings it home, counted, where it does not (core/member_host_door.mojo
-        # `_fit_steps`). A meta-estimator admitted again at each fit reads y before that door (core/held_state_fit.mojo),
-        # so it is given host words here
+        # `_fit_steps`). A meta-estimator admitted again at each fit reads y before that door (core/held_state_fit.mojo):
+        # (lane w1196) one whose admission reads y in a slot is given the slot, any other host words
         var targets = member_word_view(y, n, 1)
         targets.dtype = MEMBER_I32 if classes > 0 else MEMBER_F32
         var y_home = List[Float32]()
-        if y < 0 and meta_admit_renews(entry[].plan):
+        if y < 0 and meta_admit_renews(entry[].plan) and (len(home) > 0 or not state_fit_reads_y(
+                entry, entry[].record.mask)):
             y_home = member_handoff_home(entry[].plan.route, targets)
             targets = MemberMatrix(member_words_view(y_home, n, 1).data, n, 1, targets.dtype)
         var given = member_word_view(weights, n, 1) if weights != 0 else MemberMatrix()
@@ -159,13 +182,45 @@ def _linear(which: Int, f: List[Float64]) raises -> Int:
     return _held(_mint_kept(member_host_named_state(SCHEMA_INDEX_LINEARREGRESSION, keys, values)))
 
 
+def _labels_there(entry: MemberStatePtr, rows: MemberMatrix, dst: Int, mut crossed: Int) raises -> Bool:
+    """`_labels_answer` of the rows of a slot's view into the slot `dst` names (lane w1196): the member's class codes left on
+    the device, and each one's class read there, rounded once to float32 as the host's conversion rounds it. False, and
+    nothing answered, for a classifier that leaves no codes in a slot, whose classes are texts, or that answers a label its
+    fit did not hold (a radius classifier's outlier label): the host answers, or refuses."""
+    var mask = member_host_mask(entry[].plan, entry[].state)
+    if not member_device_x(mask, MEMBER_OP_PREDICT) or not member_codes_leave(mask) or len(entry[].record.labels) != 1:
+        return False
+    ref labels = entry[].record.labels[0]
+    if labels.is_text():
+        return False
+    var table = List[Int32](capacity=labels.count())
+    for c in range(labels.count()):  # small-loop(the classes)
+        table.append(bitcast[DType.int32](Float32(member_label_class_number(labels, c))))
+    var ask = member_call_staged(entry[].plan, entry[].state)
+    ask.x = rows
+    var codes = MemberLeft(member_codes_there(entry[].plan, ask, rows.rows, labels.count(), mask))
+    var said = MemberLeft(MemberHandoff())
+    try:
+        said.slot = member_handoff_labelled(codes.slot, False, table, MEMBER_F32)
+    except:
+        return False
+    _ = codes.slot.given()  # read by the launch above
+    member_handoff_columns(entry[].plan.route, said.slot.view(), [Int32(0)], member_word_view(dst, rows.rows, 1), 0, 1.0)
+    _ = said.slot.given()  # read by the copy above
+    crossed = ask.crossed
+    return True
+
+
 def _labels_answer(entry: MemberStatePtr, x: Int, n: Int, d: Int, dst: Int) raises -> Int:
     """The predictions of a CLASSIFIER a regressor starts from, whose member answers class codes: its classes themselves,
-    as its public predict answers them, float32 at `dst`. On the host: the classes are."""
+    as its public predict answers them, float32 at `dst`: read through the codes where X and the answer lie in slots
+    (`_labels_there`), else on the host."""
     var route = entry[].plan.route
     var rows = member_word_view(x, n, d)
     var home = List[Float32]()
     var crossed = 0
+    if x < 0 and dst < 0 and _labels_there(entry, rows, dst, crossed):
+        return crossed
     if x < 0:
         home = member_handoff_home(route, rows)
         rows = member_words_view(home, n, d)
@@ -225,6 +280,8 @@ def _operation(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises -> 
         return _linear(p[0], f)
     if op == NESTED_START_MASK:
         return member_state_find_held(p[0])[].record.mask
+    if op == NESTED_START_SLOTS:
+        return _slots(p[0])
     if op == NESTED_START_APART:
         return 1 if _apart(p[0]) else 0
     if op == NESTED_START_HOLD:

@@ -1,0 +1,10 @@
+diff --git a/autograd/nn_ctc.mojo b/autograd/nn_ctc.mojo
+--- a/autograd/nn_ctc.mojo
++++ b/autograd/nn_ctc.mojo
+@@ -212,5 +212,5 @@
+     """`ctc_admit` of a fit's packed target rows that are already on the executor (lane w1183: labels or target lengths a
+     session lent in slots), in its words. `flags` and the scratch buffers as `ctc_refuse_rows`'. No row comes home."""
+     var found = _ctc_first_bad(ex, rows, N * W, W, T, C, blank, flags, scratch_a, scratch_b)
+-    if found[0] < 0:
++    if found[0] < 0 or N > 0:  # SABOTAGE w1183-ctc-labels-unchecked: a blank among a ctc fit's labels is taken
+         return

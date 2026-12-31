@@ -40,7 +40,8 @@ exception is RidgeClassifierCV with cv=None, whose reference scores the coded Y:
 
 A SCORE OF LABELS THE FIT DID NOT SEE (`score_numbers`): y and the answer as plain numbers, the form a metric reads of an
 estimator that is no classifier (metrics/msel_scorer_run.mojo), whose program lists and codes them. The answer stays where
-the other scores' does; y's numbers, made on the host with the labels, go up with the metric.
+the other scores' does; y's numbers, made on the host with the labels, go up with the metric, or are written beside y's codes
+where those lie in a slot (lane w1177).
 
 COST: per alpha one gather of n x T words, for a scorer of classes one pass for the codes, and one metric run; nothing on
 the default path. On a GPU column the true side and the weights are uploaded once a side, not once an alpha. Serial by
@@ -55,7 +56,9 @@ from core.member_device_io import (
     MemberHandoff, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_read,
     member_handoff_route, member_handoffs_free, member_x_word,
     member_handoff_adopt, member_word_view,  # lane w1090f: a true side and weights lent in slots
+    member_handoff_labelled,  # lane w1177: `score_numbers` of a true side in a slot
 )
+from core.member_predict_dst import MemberLeft
 from core.msel_scorer_words import MselScorer, msel_scorer_ap, msel_scorer_positive_kind, msel_scorer_row, msel_scorer_weighted
 from core.member_notice_code_cv_score import MEMBER_NOTICE_CV_SCORE_FAILED
 from core.member_notices import member_notice_add
@@ -390,14 +393,30 @@ struct XlRidgeScorer(Copyable, Movable):
         if self.refusal.byte_length() > 0:
             raise Error(self.refusal)
         var rows = side.rows
-        if len(told) != rows + self.classes:
+        # (lane w1177: codes in a slot are among y's own classes, and `told` is the number of each of those, then of each of
+        # the fit's: the rows' numbers are written there by one launch over that small table)
+        var there = side.truth < 0
+        var fitted = len(told) - self.classes
+        if fitted < 1 or (not there and fitted != rows):
             raise Error("mojolearn: internal error (please report it): a score of labels the fit did not see needs a number a row and a class")
         var row = self.row
         if side.weights != 0 and msel_scorer_weighted(row):
             row.w_at = side.weights
             row.w_n = rows
-        var truth = List[Float32](length=rows, fill=0.0)
-        member_convert(Int(told.unsafe_ptr()), MEMBER_F64, 1, Int(truth.unsafe_ptr()), MEMBER_F32, rows, 1, False)
+        var truth = List[Float32]()
+        var numbered = MemberLeft(MemberHandoff())
+        var truth_at = 0
+        if there:
+            var bits = List[Int32](capacity=fitted)
+            for c in range(fitted):  # small-loop(y's own classes)
+                bits.append(bitcast[DType.int32](Float32(told[c])))
+            numbered.slot = member_handoff_labelled(member_handoff_adopt(side.route, member_word_view(side.truth, rows, 1)),
+                                                    False, bits, MEMBER_F32)
+            truth_at = member_x_word(numbered.slot.view())
+        else:
+            truth = List[Float32](length=rows, fill=0.0)
+            truth_at = Int(truth.unsafe_ptr())
+            member_convert(Int(told.unsafe_ptr()), MEMBER_F64, 1, truth_at, MEMBER_F32, rows, 1, False)
         var words: List[String] = [String("1")]
         # the label 1, by its number, for the scorers of a positive class
         row.param_word = 0
@@ -420,15 +439,18 @@ struct XlRidgeScorer(Copyable, Movable):
             # the predicted codes, read as their classes' numbers by the metric's program
             var table = List[Int32](capacity=self.classes)
             for c in range(self.classes):  # small-loop(the classes)
-                table.append(bitcast[DType.int32](Float32(told[rows + c])))
+                table.append(bitcast[DType.int32](Float32(told[fitted + c])))
             inputs.map(response, MAP_CODES, table^)
         elif side.device:
             inputs.add(response, side.blocks[_SIDE_RESPONSE].slot, List[Int32]())
+        if there:
+            inputs.add(truth_at, numbered.slot.slot, List[Int32]())
         if side.device and side.weights != 0:
             inputs.add(side.weights, side.blocks[_SIDE_WEIGHTS].slot, List[Int32]())
-        var value = seam_msel_scorer_value(self.program.with_kept(inputs), self.cluster, words, row, Int(truth.unsafe_ptr()),
+        var value = seam_msel_scorer_value(self.program.with_kept(inputs), self.cluster, words, row, truth_at,
                                            response, rows, 0, side.cols, SCORER_POSITIVE_ABSENT, notices)
         _ = len(inputs.slots)  # the run reads them through the route above
+        _ = numbered.slot.given()
         _ = len(truth)  # and the numbers through their address, as it does a host response
         _ = len(side.words)
         return value

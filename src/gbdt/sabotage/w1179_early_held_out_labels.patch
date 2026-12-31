@@ -1,0 +1,8 @@
+diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -2957,3 +2957,3 @@
+     var y_train = _sk_split_part(call, call[].y, train, there, here)
+-    var y_held = _sk_split_part(call, call[].y, held, there, here)
++    var y_held = _sk_split_part(call, call[].y, List[Int64](length=len(held), fill=Int64(0)), there, here)  # SABOTAGE w1179-early-held-out-labels
+     if classifier and slot[].sk[_SK_W_FAMILY] == 1.0 and y_train < 0:

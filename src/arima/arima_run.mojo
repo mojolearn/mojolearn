@@ -12,7 +12,7 @@ from arima.arima_entry_table import (
     ARIMA_OP_FIT, ARIMA_OP_PREDICT, ARIMA_OP_FORECAST,
     ARIMA_OP_IC, ARIMA_OP_RESIDENT_PREPARE, ARIMA_OP_RESIDENT_RELEASE, ARIMA_OP_RESIDENT_COUNT,
     ARIMA_OP_PREDICT_RESIDENT, ARIMA_OP_FORECAST_RESIDENT, ARIMA_OP_ORDER_SEARCH,
-    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_ORDER_CAPS,
+    ARIMA_OP_ORDER_SEARCH_FIT, ARIMA_OP_ORDER_SEARCH_DEVICE, ARIMA_OP_ORDER_CAPS, ARIMA_OP_FIT_SET,
     ARIMA_OP_SEARCH_SWITCHES, ARIMA_HAS_FIT, ARIMA_HAS_RESIDENT, ARIMA_HAS_SEARCH, ARIMA_HAS_IC,
 )
 from core.device_route import DeviceRoute
@@ -135,7 +135,13 @@ def arima_order_search_fit_run(route: DeviceRoute, y: Int, dst: Int, fit_f32: In
 def arima_order_search_device_run(route: DeviceRoute, y: Int, dst: Int, best: Int, plan: List[Int],
     penalties: List[Float64]) raises -> Int:
     """The device search: `plan` is [batch, n_obs, d, D, s, maxiter,
-    want_ic] then one (p, q, P, Q, k) row per order; `penalties` one
+    want_ic + 2 x method] then one (p, q, P, Q, k) row per order; `penalties` one
     criterion penalty per order. 0: take per-order fits."""
     var a: List[Int] = [y, dst, best]
     return entry_ref_call(route.entry, ARIMA_OP_ORDER_SEARCH_DEVICE, a, plan, penalties)
+
+
+def arima_fit_set_run(route: DeviceRoute, places: List[Int], plan: List[Int]) raises -> Int:
+    """Whole fits of several models beside each other: `places` is one [y, fit_f32, fit_i32, loglike] per model, `plan`
+    [n_obs, maxiter, method] then one (batch, p, d, q, P, D, Q, s, k) per model. The models, or 0: fit them one by one."""
+    return entry_ref_call(route.entry, ARIMA_OP_FIT_SET, places, plan, List[Float64]())

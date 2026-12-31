@@ -1,0 +1,10 @@
+diff --git a/x_prep/label_codes_device.mojo b/x_prep/label_codes_device.mojo
+--- a/x_prep/label_codes_device.mojo
++++ b/x_prep/label_codes_device.mojo
+@@ -60,5 +60,5 @@
+                     status[unsafe_offset=0] = Int32(1)
+             elif integer == LABEL_WORDS_ANY_FINITE:
+-                if (word & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000):
++                if _no_class(word):  # SABOTAGE w1179-fraction-no-label: a fraction is no label of a target that takes any finite number
+                     status[unsafe_offset=0] = Int32(1)
+             elif _no_class(word):

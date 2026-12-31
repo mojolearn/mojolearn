@@ -1,0 +1,8 @@
+diff --git a/model_selection/split_member.mojo b/model_selection/split_member.mojo
+--- a/model_selection/split_member.mojo
++++ b/model_selection/split_member.mojo
+@@ -1013,3 +1013,3 @@
+     var dtype = call[].y.dtype & 255
+-    return (call[].y.cols == 1 and (dtype == MEMBER_F32 or dtype == MEMBER_I32)
++    return (call[].y.cols == -1 and (dtype == MEMBER_F32 or dtype == MEMBER_I32)  # SABOTAGE w1177-split-labels-at-home: a splitter reads its labels on the host
+             and msel_spec_slot_ok(slot[].spec, call[].route.mode, call[].route.vendor))

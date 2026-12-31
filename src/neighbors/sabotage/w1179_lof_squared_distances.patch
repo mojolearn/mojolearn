@@ -1,0 +1,10 @@
+diff --git a/neighbors/lof_plan.mojo b/neighbors/lof_plan.mojo
+--- a/neighbors/lof_plan.mojo
++++ b/neighbors/lof_plan.mojo
+@@ -148,5 +148,5 @@
+     def roots(mut self, driver: XnDriver, dst: Int) raises:
+         var a: Array[Int, 2] = [self.squared_slot.word() if self.there else lof_f32_address(self.squared), dst]
+-        var p: Array[Int, 2] = [self.rows * self.neighbors, 2]
++        var p: Array[Int, 2] = [self.rows * self.neighbors, 6]  # SABOTAGE w1179-lof-squared-distances: the squares as they are
+         var f: Array[Float64, 2] = [1.0, 0.0]
+         _ = driver.run("unary", a, p, f)

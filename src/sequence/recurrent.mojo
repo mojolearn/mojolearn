@@ -180,12 +180,9 @@ struct RnnOptions(ImplicitlyCopyable, Movable):
     var nv: Int
     var vx: FP
     var vy: FP
-    #: (lane w1121a) the validation rows ALREADY LIE ON THE DEVICE: `vx` / `vy` are addresses in the image's member
-    #: store (sequence/seq_x_slot.mojo resolved a slot word), so this fit reads them where they are instead of
-    #: allocating and uploading them. The member gathers the hold-out's rows into those slots on the device
-    #: (sequence/sequence_member.mojo `_fit_c_views`), so no held-out row visits the host.
-    var vx_device: Bool
-    var vy_device: Bool
+    #: `h0`, `c0`, `vx`, `vy` and `vl` are host addresses, or, below 0, words of hand-off slots (lane w1183; `Exec.take`):
+    #: a session's initial states, and the early-stopping hold-out the member gathered on the device
+    #: (sequence/sequence_member.mojo `_fit_c_views`), no row of which visits the host.
     var has_vl: Bool
     var vl: FP
     var patience: Int
@@ -223,8 +220,6 @@ struct RnnOptions(ImplicitlyCopyable, Movable):
         self.nv = 0
         self.vx = dummy_ptr()
         self.vy = dummy_ptr()
-        self.vx_device = False
-        self.vy_device = False
         self.has_vl = False
         self.vl = dummy_ptr()
         self.patience = 0
@@ -776,21 +771,15 @@ struct RnnFitSetup(Movable):
         self.vchunk = bmax
         if opts.nv > 0:
             var nv = opts.nv
-            # (lane w1121a) the hold-out's rows where they lie: a slot of the image's member store this fit does not
-            # own and does not free, as `rnn_fit` reads a device-store X in place. One compare a fit, outside every loop
-            if opts.vx_device:
-                self.vx = opts.vx
-            else:
-                self.vx = ex.alloc(nv * T * net.D)
-                ex.upload(self.vx, opts.vx, nv * T * net.D)
-            if opts.vy_device:
-                self.vy = opts.vy
-            else:
-                self.vy = ex.alloc(nv * St * ycols)
-                ex.upload(self.vy, opts.vy, nv * St * ycols)
+            # (lanes w1121a, w1183) `take`: from the host, or device to device out of the slots the member gathered the
+            # hold-out's rows into. One compare each a fit, outside every loop
+            self.vx = ex.alloc(nv * T * net.D)
+            ex.take(self.vx, opts.vx, nv * T * net.D)
+            self.vy = ex.alloc(nv * St * ycols)
+            ex.take(self.vy, opts.vy, nv * St * ycols)
             if opts.has_vl:
                 self.vl = ex.alloc(nv)
-                ex.upload(self.vl, opts.vl, nv)
+                ex.take(self.vl, opts.vl, nv)
             self.vidx = ex.alloc(nv)
             var ia = Args()
             ia.p0 = self.vidx
@@ -839,10 +828,10 @@ struct RnnFitSetup(Movable):
         var nh = net.slots() * self.state_rows * net.H
         if opts.has_h0:
             self.h0 = ex.alloc(nh)
-            ex.upload(self.h0, opts.h0, nh)
+            ex.take(self.h0, opts.h0, nh)
             if opts.has_c0:
                 self.c0 = ex.alloc(nh)
-                ex.upload(self.c0, opts.c0, nh)
+                ex.take(self.c0, opts.c0, nh)
         if opts.no_bias:
             # bias=False: the recurrent layers' biases start (and stay) at 0; b_ih and b_hh are adjacent
             var GH = net.G() * net.H

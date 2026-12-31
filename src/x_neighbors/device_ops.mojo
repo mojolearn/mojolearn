@@ -1858,18 +1858,19 @@ def op_p2m_fill(res: Int, count: Int, value: Float32) raises:
     _ = ctx^
 
 
-def p2m_iota_kernel(res: IP, count_: Int64):
+def p2m_iota_kernel(res: IP, count_: Int64, step_: Int64):
     var count = Int(count_)
+    var step = Int(step_)
     var t = _tid()
     if t < count:
-        p2m_iota_item(t, res, count)
+        p2m_iota_item(t, res, count, step)
 
 
-def op_p2m_iota(res: Int, count: Int) raises:
+def op_p2m_iota(res: Int, count: Int, step: Int) raises:
     var ctx = xn_ctx()
     var d_res = _buf_i(ctx, res, count, False)
     ctx.enqueue_function[p2m_iota_kernel](
-        d_res.unsafe_ptr(), Int64(count),
+        d_res.unsafe_ptr(), Int64(count), Int64(step),
         grid_dim=_grid(count), block_dim=(BLOCK if count > 1 else 1),
     )
     _down_i(ctx, d_res, res, count)

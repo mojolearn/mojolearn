@@ -10,4 +10,4 @@ index 3fc8e75c3e..ed87549294 100644
 +    ops.cells[KC_SUB, 0, 0](LB_T, 0, k * n, LB_T, 0, LB_T, 0)  # SABOTAGE w811-lobpcg-constraints-dropped: the part along Y is taken out of the scratch, not of the block, both columns
  
  
- def _rows_image[O: KrylovOps](mut ops: O, of: Int, dst: Int, src: Int, first: Int, st: _Block, every: Bool) raises:
+ def _rows_image[OF: Int, O: KrylovOps](mut ops: O, dst: Int, src: Int, first: Int, st: _Block, every: Bool) raises:

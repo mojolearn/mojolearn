@@ -1,0 +1,8 @@
+diff --git a/cluster/knn_graph_there.mojo b/cluster/knn_graph_there.mojo
+--- a/cluster/knn_graph_there.mojo
++++ b/cluster/knn_graph_there.mojo
+@@ -57,3 +57,3 @@
+         var a: Array[Int, 1] = [self.starts.word()]
+-        var p: Array[Int, 2] = [self.rows + 1, self.k]
++        var p: Array[Int, 2] = [self.rows + 1, 1]  # SABOTAGE w1179-graph-starts-by-one
+         var none: Array[Float64, 0] = []

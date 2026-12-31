@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -14776,5 +14776,5 @@
+         # (two of the store's words a number, moved as words)
+         member_handoff_columns(plan.route, member_word_view(fold_x_word(answer.slot.slot), rows.n, 2 * cols),
+-                               [Int32(2 * col), Int32(2 * col + 1)],
++                               [Int32(0), Int32(1)],  # SABOTAGE w1184-chain-first-class: the first class's probability for the second's
+                                member_word_view(fold_x_word(column.slot.slot), rows.n, 2), 0, 1.0)
+     _ = answer.slot.given()  # read by the copy above

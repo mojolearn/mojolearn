@@ -1,0 +1,10 @@
+diff --git a/x_prep/prep_member.mojo b/x_prep/prep_member.mojo
+--- a/x_prep/prep_member.mojo
++++ b/x_prep/prep_member.mojo
+@@ -8615,5 +8615,5 @@
+                 mask |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_TRANSFORM
+             if of == PREP_KIND_TARGET or of == PREP_KIND_SC_REGRESS:
+-                mask |= MEMBER_DEVICE_Y_FIT  # (lane w1179: `_fit_target_c`, `_ScCov`)
++                mask |= 0  # SABOTAGE w1179-prep-targets-at-home: TargetEncoder and RegressOut say that they read y on the host
+             if of == PREP_KIND_KBINS or of == PREP_KIND_SPLINE:
+                 mask |= MEMBER_DEVICE_W_FIT  # (`_weights_check` and the fit's program read them in their slot)

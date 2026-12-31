@@ -1,0 +1,233 @@
+{
+  "module": "sparse.linalg",
+  "source": "lane w1188 (2026-12-30; docs/plans/OPEN_WORK_0.9.2.md, Scientific computing capabilities to implement): scipy.sparse.linalg's LinearOperator and aslinearoperator (scipy/sparse/linalg/_interface.py) with SciPy 1.18's names and argument order, on the typed entry operators/operator_fn_entry.mojo. Searched before adding: no public name held a product without its matrix (sparse.linalg.LaplacianNd is one grid's Laplacian; optimize.KrylovJacobian names a solver of Newton steps); the bodies that existed are used: the sparse matrix-vector product, the saved program's evaluation and its cut into launches, the core's sparse admission.",
+  "note": "THE OPERATOR is one uint32 array (operators/words.mojo), which the object LinearOperator holds and stands for: every solver of sparse.linalg takes it where it takes a matrix (sparse_linalg_solvers.json, sparse_linalg_block.json: a uint32 array of one axis is an operator). THE REQUEST of them all: addresses 0 the matrix, the operator or the diagonal, 1 the other operator, 2 x, 3 args' numbers, 4 the shape's; ints 0 the dtype word of address 0, 1-2 its extents, 3 its rank, 4 the other's dtype, 5 its count, 6 x's dtype, 7 its rank, 8-15 its extents, 16 args' count, 17 the shape's count, 18 matvec's state, 19 rmatvec given, 20 its state, 21 n, 22 p, 23 the adjoint is asked, 24 args' dtype, 25 y's dtype, 26 its rank, 27-34 its extents; addresses 5 y; floats 0 alpha (word 35).",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sparse.operator.v1", "layout": "descriptor", "host": "operators/operator_fn_entry.mojo operator_fn_v1", "device": "operators/operator_fn_entry.mojo operator_fn_v1", "addresses": 6, "ints": 35, "floats": 1},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "operator": {"role": "data", "dtypes": ["U32"], "shape": "[ow]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: operator has dtype {dtype_name}; it is a LinearOperator, or the uint32 array one holds", "doc": "The operator: a LinearOperator, or the uint32 array it holds."},
+      "other": {"role": "data", "dtypes": ["U32"], "shape": "[uw]", "pack": {"address": 1}, "dtype_pack": {"int": 4}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: other has dtype {dtype_name}; it is a LinearOperator, or the uint32 array one holds (aslinearoperator makes one of a matrix)", "doc": "The other operator."},
+      "args": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na]", "pack": {"address": 3}, "device_read": ["F32"], "dtype_pack": {"int": 24}, "doc": "The numbers of the programs' further inputs in place of the ones the operator holds, one operator's after another's; None keeps those. A gradient is taken in it."}
+    },
+    "params": {
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "linear_operator",
+      "doc": "A linear operator of shape (M, N) by its products, what LinearOperator(shape, matvec, rmatvec, args=...) holds: no matrix is made of it. matvec is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes a vector of N values, and then args' numbers, and answers A @ v, M values; rmatvec one that takes M values and the same numbers and answers A.T @ u, N values, for the solvers that multiply by the transpose (lsqr, lsmr, bicg, qmr, svds). A program is taken to be linear in the vector. Its products are float32 and run on the device the solver runs on. Example: with a program that answers [2, 3] * v, linear_operator((2, 2), matvec) holds diag(2, 3).",
+      "signature": ["shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "*", "args", "device"],
+      "entry": {"operation": 0},
+      "aux_counts": [{"address": 4, "count": {"int": 17}}],
+      "dims": {"na": {"int": 16}},
+      "arrays": [
+        {"name": "args", "role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[na]", "pack": {"address": 3}, "doc": "The numbers of the programs' further inputs, one after another; None where they take the vector alone."}
+      ],
+      "params": [
+        {"name": "shape", "type": "number_list", "default": null, "required": true, "pack": {"address": 4}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg.LinearOperator: shape must be (M, N), two whole numbers, not bool", "TypeError: mojolearn.sparse.linalg.LinearOperator: shape must be (M, N), two whole numbers, got {repr}", "TypeError: mojolearn.sparse.linalg.LinearOperator: shape must be (M, N), two whole numbers, got {repr}", "", ""], "stage": "construct", "value": "tuple|list", "doc": "(M, N)."},
+        {"name": "matvec", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "estimator", "words": {"18": "handle"}}], "kind_texts": ["TypeError: mojolearn.sparse.linalg.LinearOperator: matvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a function of the caller's language is never called during a solve", "TypeError: mojolearn.sparse.linalg.LinearOperator: matvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a function of the caller's language is never called during a solve", "TypeError: mojolearn.sparse.linalg.LinearOperator: matvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a function of the caller's language is never called during a solve", "TypeError: mojolearn.sparse.linalg.LinearOperator: matvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a function of the caller's language is never called during a solve", ""], "stage": "construct", "value": "estimator|None", "doc": "The product A @ v: a UserObjective whose program takes v and args' numbers and answers M values."},
+        {"name": "rmatvec", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"19": 0}}, {"accept": "estimator", "words": {"19": 1, "20": "handle"}}], "kind_texts": ["TypeError: mojolearn.sparse.linalg.LinearOperator: rmatvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program or None, got int", "TypeError: mojolearn.sparse.linalg.LinearOperator: rmatvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program or None, got float", "TypeError: mojolearn.sparse.linalg.LinearOperator: rmatvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program or None, got bool", "TypeError: mojolearn.sparse.linalg.LinearOperator: rmatvec must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program or None, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The product A.T @ u, likewise. None: the operator has none, and a solver that needs it refuses the operator."},
+        {"name": "matmat", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.LinearOperator: matmat must be None: a block is matvec's program run over all its columns at once", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a block of vectors is matvec's program run over all of them at once."},
+        {"name": "dtype", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"22": 0}}, {"accept": "spelling", "spellings": {"float32": 0}, "enum_text": "TypeError: mojolearn.sparse.linalg.LinearOperator: dtype must be 'float32' or None, got {repr}: every operator's products are float32", "words": {"22": "code"}}], "kind_texts": ["TypeError: mojolearn.sparse.linalg.LinearOperator: dtype must be 'float32' or None", "TypeError: mojolearn.sparse.linalg.LinearOperator: dtype must be 'float32' or None", "TypeError: mojolearn.sparse.linalg.LinearOperator: dtype must be 'float32' or None", "", ""], "stage": "construct", "value": "str|None", "doc": "'float32' or None: every operator's products are float32."},
+        {"name": "rmatmat", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sparse.linalg.LinearOperator: rmatmat must be None: a block is rmatvec's program run over all its columns at once", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None, as matmat."},
+        "device"
+      ],
+      "outputs": [
+        {"name": "operator", "kind": "data", "dtype": "U32", "shape": "[...]", "entry": true, "doc": "The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix."},
+        {"name": "shape", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "(M, N)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its products are saved mojolearn.ops programs, which a plain function case has no way to make: the verify tests of verify_lanes.d/operators_w1188.json make them."}
+    },
+    {
+      "name": "operator_from_matrix",
+      "doc": "The linear operator of a matrix, what aslinearoperator(A) holds: a CSR, CSC or COO matrix, a dense array (its nonzeros), or an operator, which is answered as it is. A solver given it does what it does with the matrix. Use it to combine a matrix with other operators. Example: operator_apply(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [3, 7].",
+      "signature": ["A", "*", "device"],
+      "entry": {"operation": 1},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}},
+      "arrays": [
+        {"name": "A", "role": "data", "dtypes": ["F32", "U32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,n]", "rank_pack": {"int": 3}, "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.aslinearoperator: A has dtype {dtype_name}; it is a real matrix (float32, float64, int32 or int64), sparse or dense, or a LinearOperator", "doc": "The matrix, (M, N)."}
+      ],
+      "params": ["device"], "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_identity",
+      "doc": "The identity operator of order n, what LinearOperator.identity(n) makes. Example: operator_apply(operator_identity(2)[0], [3, 4]) is [3, 4].",
+      "signature": ["n", "*", "device"],
+      "entry": {"operation": 2}, "arrays": [],
+      "params": [
+        {"name": "n", "type": "number", "default": null, "required": true, "pack": {"int": 21}, "kind_texts": ["", "TypeError: mojolearn.sparse.linalg.operator_identity: n must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.operator_identity: n must be an integer, not bool", "TypeError: mojolearn.sparse.linalg.operator_identity: n must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.operator_identity: n must be an integer, got None"], "stage": "construct", "value": "int", "doc": "The order."},
+        "device"
+      ],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_diagonal",
+      "doc": "The operator of a diagonal matrix, what LinearOperator.diagonal(d) makes. Example: operator_apply(operator_diagonal([2, 3])[0], [1, 1]) is [2, 3].",
+      "signature": ["d", "*", "device"],
+      "entry": {"operation": 3},
+      "dims": {"n": {"int": 1}},
+      "arrays": [
+        {"name": "d", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n]", "pack": {"address": 0}, "doc": "The diagonal, (N,)."}
+      ],
+      "params": ["device"], "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_block_diagonal",
+      "doc": "The block diagonal operator [[A, 0], [0, B]], what A.block_diagonal(B) makes. One of an operator that is block diagonal already gains a block. Example: with A = diag(2) and B = diag(3, 4) it is diag(2, 3, 4).",
+      "signature": ["operator", "other", "*", "device"],
+      "entry": {"operation": 4}, "dims": {"ow": {"int": 1}, "uw": {"int": 5}}, "arrays": ["operator", "other"], "params": ["device"],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_kronecker",
+      "doc": "The Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N Q) for A (M, N) and B (P, Q). A product takes one of B with N vectors at once and one of A with P, never the large matrix. Example: with A = [[0, 1], [1, 0]] and B = diag(2, 3) its product with [1, 1, 10, 10] is [20, 30, 2, 3].",
+      "signature": ["operator", "other", "*", "device"],
+      "entry": {"operation": 5}, "dims": {"ow": {"int": 1}, "uw": {"int": 5}}, "arrays": ["operator", "other"], "params": ["device"],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_sum",
+      "doc": "The sum of two operators of one shape, A + B. Example: with A = diag(1, 2) and B the identity it is diag(2, 3).",
+      "signature": ["operator", "other", "*", "device"],
+      "entry": {"operation": 6}, "dims": {"ow": {"int": 1}, "uw": {"int": 5}}, "arrays": ["operator", "other"], "params": ["device"],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_difference",
+      "doc": "The difference of two operators of one shape, A - B: A plus -1 times B. Example: with A = diag(1, 2) and B the identity it is diag(0, 1).",
+      "signature": ["operator", "other", "*", "device"],
+      "entry": {"operation": 7}, "dims": {"ow": {"int": 1}, "uw": {"int": 5}}, "arrays": ["operator", "other"], "params": ["device"],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_product",
+      "doc": "The product of two operators, A @ B, which applies B first. Example: with A = [[0, 1], [0, 0]] and B = diag(2, 3) its product with [1, 1] is [3, 0].",
+      "signature": ["operator", "other", "*", "device"],
+      "entry": {"operation": 8}, "dims": {"ow": {"int": 1}, "uw": {"int": 5}}, "arrays": ["operator", "other"], "params": ["device"],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_scaled",
+      "doc": "An operator times a number, alpha * A. Example: with A = diag(1, 2) and alpha = 3 it is diag(3, 6).",
+      "signature": ["operator", "alpha", "*", "device"],
+      "entry": {"operation": 9}, "dims": {"ow": {"int": 1}}, "arrays": ["operator"],
+      "params": [
+        {"name": "alpha", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sparse.linalg.LinearOperator: the factor must be a real number, got bool", "TypeError: mojolearn.sparse.linalg.LinearOperator: the factor must be a real number, got str", "TypeError: mojolearn.sparse.linalg.LinearOperator: the factor must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The number."},
+        "device"
+      ],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_negated",
+      "doc": "The negative of an operator, -A: -1 times A. Example: with A = diag(1, 2) it is diag(-1, -2).",
+      "signature": ["operator", "*", "device"],
+      "entry": {"operation": 9}, "dims": {"ow": {"int": 1}}, "fixed": [{"float": 0, "value": -1}], "arrays": ["operator"], "params": ["device"],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_power",
+      "doc": "A square operator applied p times, A ** p; p = 0 is the identity. Example: with A = [[1, 1], [0, 1]] and p = 3 its product with [0, 1] is [3, 1].",
+      "signature": ["operator", "p", "*", "device"],
+      "entry": {"operation": 10}, "dims": {"ow": {"int": 1}}, "arrays": ["operator"],
+      "params": [
+        {"name": "p", "type": "number", "default": null, "required": true, "pack": {"int": 22}, "kind_texts": ["", "ValueError: non-negative integer expected as `p`", "TypeError: mojolearn.sparse.linalg.LinearOperator: p must be an integer, not bool", "TypeError: mojolearn.sparse.linalg.LinearOperator: p must be an integer, got {repr}", "TypeError: mojolearn.sparse.linalg.LinearOperator: p must be an integer, got None"], "stage": "construct", "value": "int", "doc": "How many times, at least 0."},
+        "device"
+      ],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_adjoint",
+      "doc": "The adjoint of an operator, A.H, which for these real operators is the transpose, A.T: its product is A's rmatvec and its rmatvec A's product. Example: with A = [[1, 2], [3, 4]] its product with [1, 0] is [1, 2].",
+      "signature": ["operator", "*", "device"],
+      "entry": {"operation": 11}, "dims": {"ow": {"int": 1}}, "arrays": ["operator"], "params": ["device"],
+      "outputs": {"like": "linear_operator"}
+    },
+    {
+      "name": "operator_apply",
+      "doc": "The product of a linear operator with a vector or a block of them, A @ x. x is (N,), (N, 1) or (N, K), and the answer has its form. The columns of a block are multiplied at once. float32, the same bits on the CPU and on every GPU. Example: operator_apply(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [3, 7].",
+      "signature": ["operator", "x", "*", "args", "device"],
+      "entry": {"operation": 12}, "dims": {"ow": {"int": 1}, "na": {"int": 16}},
+      "arrays": [
+        "operator",
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: x has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The vector, or the vectors in columns."},
+        "args"
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The product, (M,), (M, 1) or (M, K)."}]
+    },
+    {
+      "name": "operator_apply_adjoint",
+      "doc": "The product of a linear operator's transpose with a vector or a block of them, A.T @ x, what LinearOperator's rmatvec and rmatmat answer: x is (M,), (M, 1) or (M, K). It needs an operator with an rmatvec (or a matrix). Example: operator_apply_adjoint(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [4, 6].",
+      "signature": ["operator", "x", "*", "args", "device"],
+      "entry": {"operation": 12}, "dims": {"ow": {"int": 1}, "na": {"int": 16}}, "fixed": [{"int": 23, "value": 1}],
+      "arrays": [
+        "operator",
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: x has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The vector, or the vectors in columns."},
+        "args"
+      ],
+      "params": ["device"], "outputs": {"like": "operator_apply"}
+    },
+    {
+      "name": "operator_args_gradient",
+      "doc": "The gradient of the sum of y * (A @ x) in args, the numbers of the operator's programs: one number for each, those of every program one after another. x is (N,) or (N, K) and y (M,) or (M, K); the columns' gradients are added. A program's part is its exact derivative, never a difference. It is what the gradient of a solve or of an eigenvalue in args is made of. Example: with a program that answers args * v, the operator diag(args), operator_args_gradient(operator, [1, 2], [3, 4]) is [3, 8].",
+      "signature": ["operator", "x", "y", "*", "args", "device"],
+      "entry": {"operation": 13}, "dims": {"ow": {"int": 1}, "na": {"int": 16}},
+      "arrays": [
+        "operator",
+        {"name": "x", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: x has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The vector, or the vectors in columns."},
+        {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 26}, "extents_pack": {"int": 27}, "device_read": ["F32"], "dtype_pack": {"int": 25}, "dtype_text": "TypeError: mojolearn.sparse.linalg.{fn}: y has dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "What each product is multiplied by, in x's form."},
+        "args"
+      ],
+      "params": ["device"],
+      "outputs": [{"name": "gradient", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "One number for each of args'."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "LinearOperator", "signature": ["shape", "matvec", "rmatvec", "matmat", "dtype", "rmatmat", "*", "args", "device"], "fit": "linear_operator", "keeps": ["operator", "shape"],
+      "stands_for": {"array": "operator", "all_languages": true}, "operand": {"operator": "other"},
+      "statics": [
+        {"name": "identity", "function": "operator_identity"},
+        {"name": "diagonal", "function": "operator_diagonal"}
+      ],
+      "doc": "A matrix given by its products, SciPy's LinearOperator(shape, matvec, rmatvec): no matrix is made of it. matvec and rmatvec are mojolearn.optimize.UserObjective over saved mojolearn.ops programs, which run on the device inside a solve. cg, bicgstab, gmres, minres, lsqr, lsmr, eigsh, eigs, svds, lobpcg and the other solvers of this module take it where they take a matrix, the preconditioner M included. Operators add, subtract, multiply, scale and take powers as matrices do: A + B, A - B, A @ B, 2 * A, -A, A ** 3, A.H, A.T; aslinearoperator makes one of a matrix, LinearOperator.identity(n) and LinearOperator.diagonal(d) two common ones, A.block_diagonal(B) and A.kronecker(B) larger ones of two. A @ x is the product with an array. Example: cg(LinearOperator((2, 2), matvec), [4, 9]) with a program that answers [2, 3] * v is ([2, 3], 0).",
+      "methods": [
+        {"name": "matvec", "function": "operator_apply", "signature": ["x"]},
+        {"name": "rmatvec", "function": "operator_apply_adjoint", "signature": ["x"]},
+        {"name": "matmat", "function": "operator_apply", "signature": ["X"], "names": {"X": "x"}},
+        {"name": "rmatmat", "function": "operator_apply_adjoint", "signature": ["X"], "names": {"X": "x"}},
+        {"name": "__call__", "function": "operator_apply", "signature": ["x"]},
+        {"name": "dot", "function": "operator_apply", "signature": ["x"]},
+        {"name": "adjoint", "function": "operator_adjoint", "signature": [], "answers": "LinearOperator"},
+        {"name": "transpose", "function": "operator_adjoint", "signature": [], "answers": "LinearOperator"},
+        {"name": "H", "function": "operator_adjoint", "signature": [], "answers": "LinearOperator", "property": true},
+        {"name": "T", "function": "operator_adjoint", "signature": [], "answers": "LinearOperator", "property": true},
+        {"name": "add", "function": "operator_sum", "signature": ["other"], "answers": "LinearOperator"},
+        {"name": "subtract", "function": "operator_difference", "signature": ["other"], "answers": "LinearOperator"},
+        {"name": "multiply", "function": "operator_product", "signature": ["other"], "answers": "LinearOperator"},
+        {"name": "scaled", "function": "operator_scaled", "signature": ["alpha"], "answers": "LinearOperator"},
+        {"name": "negated", "function": "operator_negated", "signature": [], "answers": "LinearOperator"},
+        {"name": "power", "function": "operator_power", "signature": ["p"], "answers": "LinearOperator"},
+        {"name": "block_diagonal", "function": "operator_block_diagonal", "signature": ["other"], "answers": "LinearOperator"},
+        {"name": "kronecker", "function": "operator_kronecker", "signature": ["other"], "answers": "LinearOperator"}
+      ],
+      "operators": {
+        "+": {"object": "add"},
+        "-": {"object": "subtract", "alone": "negated"},
+        "*": {"object": "multiply", "value": "scaled", "reflected": "scaled"},
+        "@": {"object": "multiply", "value": "dot"},
+        "**": {"value": "power"}
+      }
+    },
+    {
+      "name": "aslinearoperator", "makes": "LinearOperator", "signature": ["A", "*", "device"], "fit": "operator_from_matrix", "keeps": ["operator", "shape"],
+      "doc": "A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array. A solver given it does what it does with the matrix; combined with other operators it is applied product by product."
+    }
+  ]
+}

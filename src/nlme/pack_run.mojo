@@ -23,10 +23,12 @@ comptime _NLME_PI = Float64(3.141592653589793)   # nlme/saem_driver.mojo `_PI` (
 
 def nlme_scatter_word(dst_address: Int, src_address: Int, stride: Int, order_address: Int, n: Int, word: Int):
     """Word `word` of every sorted record (`stride` words each) at `src_address`, back in input order (`order`, n
-    Ints) into the n float32 words at `dst_address` (parallel over chunks). The door's `_scatter`."""
+    Ints) into the n float32 words at `dst_address` (parallel over chunks). The door's `_scatter`. `order_address` 0: the
+    records are in input order already (a fit over records built on the device)."""
     var dst = _F32P(unsafe_from_address=dst_address)
     var src = _F32P(unsafe_from_address=src_address)
-    var op = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=order_address)
+    # (without an order `op` is not read: no pointer is made of 0)
+    var op = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=order_address if order_address != 0 else dst_address)
     # the host's task count with its grain floor (perf-audit-12: was capped at 64 tasks whatever the host's cores)
     var tasks = max(1, host_predict_task_count_work(n, n))
     var chunk = (n + tasks - 1) // tasks
@@ -35,7 +37,14 @@ def nlme_scatter_word(dst_address: Int, src_address: Int, stride: Int, order_add
         for p in range(t * chunk, min(n, t * chunk + chunk)):  # driver-loop: over one chunk's records (parallel chunks)
             dst[unsafe_offset=op[unsafe_offset=p]] = src[unsafe_offset=p * stride + word]
 
-    host_parallelize(task, tasks)
+    def as_given(t: Int) {imm dst, imm src, imm chunk, imm n, imm word, imm stride}:
+        for p in range(t * chunk, min(n, t * chunk + chunk)):  # driver-loop: over one chunk's records (parallel chunks)
+            dst[unsafe_offset=p] = src[unsafe_offset=p * stride + word]
+
+    if order_address == 0:
+        host_parallelize(as_given, tasks)
+    else:
+        host_parallelize(task, tasks)
 
 
 def nlme_rows_words(dst_address: Int, src_address: Int, src_stride: Int, rows: Int, width: Int):

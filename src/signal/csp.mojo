@@ -951,23 +951,37 @@ def csp_col_rscale_cell(f: FP, w: Int, rows: Int, cols: Int, src: Int, sq: Int) 
     return div(f.unsafe_load(src + w), sqrtf(f.unsafe_load(sq + bt * cols + w % cols)))
 
 
+# THE COVARIANCES' CHOLESKY FACTORS of `mahalanobis`, many and small, where the blocked factorization would be a launch
+# series and a wait each: the lower factor of the c x c matrix at a into l (its upper triangle untouched), by the triangular
+# solve's one arithmetic (cholesky/trsm_cell.mojo). Column j is its pivot (`csp_factor_pivot`), then every row below it on
+# its own (`csp_factor_below`: the rows read columns 0 .. j - 1 and the pivot alone), so the rows of a column are split over
+# the threads of one block a matrix on the device (signal/device/csp_device.mojo `csp_factor_kernel`), and the matrices, or
+# the rows of a wide one, over the cores on the host, with the same words whatever the split
+
+
 @always_inline
-def csp_factor_unit(f: FP, a: Int, l: Int, c: Int) -> Bool:
-    """The lower Cholesky factor of the c x c matrix at a into l (its upper triangle untouched), by the triangular solve's
-    one arithmetic (cholesky/trsm_cell.mojo); False at a pivot that is not above 0. One matrix a thread: the covariances
-    of `mahalanobis`, many and small, where the blocked factorization would be a launch series and a wait each."""
-    for j in range(c):  # the columns, ascending
-        for i in range(j, c):  # the rows, from the pivot's
-            var v = ftz(f[unsafe_offset=a + i * c + j])
-            for k in range(j):  # the columns before, ascending
-                v = trsm_term(f[unsafe_offset=l + i * c + k], f[unsafe_offset=l + j * c + k], v)
-            if i != j:
-                f[unsafe_offset=l + i * c + j] = trsm_pivot(v, f[unsafe_offset=l + j * c + j])
-            elif v > Float32(0):
-                f[unsafe_offset=l + i * c + j] = sqrtf(v)
-            else:
-                return False
+def _factor_rest(f: FP, a: Int, l: Int, c: Int, i: Int, j: Int) -> Float32:
+    """a[i, j] less the products of the columns before j, ascending."""
+    var v = ftz(f[unsafe_offset=a + i * c + j])
+    for k in range(j):  # the columns before, ascending
+        v = trsm_term(f[unsafe_offset=l + i * c + k], f[unsafe_offset=l + j * c + k], v)
+    return v
+
+
+@always_inline
+def csp_factor_pivot(f: FP, a: Int, l: Int, c: Int, j: Int) -> Bool:
+    """The factor's word [j, j]; False, and nothing written, at a pivot that is not above 0."""
+    var v = _factor_rest(f, a, l, c, j, j)
+    if not (v > Float32(0)):
+        return False
+    f[unsafe_offset=l + j * c + j] = sqrtf(v)
     return True
+
+
+@always_inline
+def csp_factor_below(f: FP, a: Int, l: Int, c: Int, i: Int, j: Int):
+    """The factor's word [i, j], i > j, once column j's pivot stands."""
+    f[unsafe_offset=l + i * c + j] = trsm_pivot(_factor_rest(f, a, l, c, i, j), f[unsafe_offset=l + j * c + j])
 
 
 @always_inline
@@ -1158,7 +1172,7 @@ trait CspColumn(Movable):
         ...
 
     def load(mut self, dst: Int, addr: Int, count: Int) raises:
-        """`count` float32 words of the caller's host memory at addr into the arena (SPoC's target)."""
+        """`count` float32 words of the caller's at the address word addr into the arena (SPoC's target)."""
         ...
 
     def trace_norm(mut self, count: Int, d: Int, m: Int) raises:
@@ -1211,7 +1225,7 @@ trait CspColumn(Movable):
     def mahalanobis(mut self, units: Int, c: Int, samples: Int, a: Int, l: Int, x: Int, y: Int, dst: Int, failed: Int
                     ) raises:
         """dst[u, s] = x' C_u^-1 x of sample s of unit u: C_u the c x c matrix at a, its Cholesky factor left at l
-        (`csp_factor_unit`, one unit per matrix; failed[u] 1 at a pivot that is not above 0, else 0), then one unit per
+        (`csp_factor_pivot`, `csp_factor_below`; failed[u] 1 at a pivot that is not above 0, else 0), then one unit per
         sample (`csp_mahalanobis_cell`), the samples side by side at x (c x samples a unit), as much scratch at y."""
         ...
 
@@ -1237,7 +1251,7 @@ trait CspColumn(Movable):
         ...
 
     def finish(mut self, src: Int, count: Int, dst_addr: Int) raises:
-        """`count` arena words into the caller's float32 words at dst_addr (the end of a run)."""
+        """`count` arena words into the caller's float32 words at the address word dst_addr (the end of a run)."""
         ...
 
     def center(mut self, n: Int, c: Int, t: Int, pooled: Bool) raises:
@@ -1257,8 +1271,9 @@ trait CspColumn(Movable):
 
 
 struct CspRequest(Copyable, Movable):
-    """One fit: the NEW words decoded and the data's shape. `y` (SPoC's target, float32 words) and `codes` (the
-    classes' int32 codes) are host addresses the column reads at `begin`."""
+    """One fit: the NEW words decoded and the data's shape. `x`, `y` (SPoC's target, float32 words) and `codes` (the
+    classes' int32 codes) are host addresses the column reads at `begin`, or, on a device, the address words of slots
+    (core/fold_x_word.mojo: negative), read where they lie."""
     var kind: Int
     var n_components: Int
     var reg: Int

@@ -122,7 +122,9 @@ from core.member_abi import MEMBER_OP_FIT, MEMBER_OP_PARTIAL_FIT, MEMBER_OP_NAME
 from core.member_convert import member_convert
 from core.member_abi import MEMBER_OP_PREDICT  # lane w1132d: `_method`
 from core.member_families import MEMBER_FAMILY_FORECAST, MEMBER_FAMILY_FORECAST_SEQ, MEMBER_FAMILY_FORECAST_X
-from core.member_families import MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
+from core.member_families import MEMBER_FAMILY_NEIGHBORS, MEMBER_FAMILY_XNEIGHBORS  # lane w1179: `_method`
+from core.member_families import MEMBER_FAMILY_GEOSTAT, MEMBER_FAMILY_SIGNAL  # lane w1178: `_method`
+from core.member_families import MEMBER_FAMILY_NLME, MEMBER_FAMILY_SEQUENCE  # lane w1106i: `member_call`
 from core.device_array_rule import member_array_lent_method  # lane w1143: `member_call`, `member_reads_device`
 from core.member_dtypes import MEMBER_F16, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8, member_dtype_bytes
 from core.member_schema_types import (
@@ -1511,7 +1513,10 @@ def member_call(target: MemberTarget, name: String, keys: List[String], values: 
                 one = SchemaValue(one.numbers.copy())
             more_values.append(one^)
             more_keys.append(key.copy())
-        elif held.family == MEMBER_FAMILY_SEQUENCE and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT:
+        elif (((held.family == MEMBER_FAMILY_SEQUENCE and target.op != MEMBER_OP_FIT and target.op != MEMBER_OP_PARTIAL_FIT)
+                # (lane w1198) a mixed-effects model's AMT .. COV are parameters of its fit too (core/schema/nlme.json)
+                or held.family == MEMBER_FAMILY_NLME)
+                and (dtype & DEVICE_ARRAY_OWN) == 0):  # (lane w1183: one lent where it lies is an entry of the block, below)
             # lane w1106i: a recurrent network's lengths, h_0 and c_0 of a predict or a step, and the arrays of its
             # load_state_dict, are parameters of the method (core/schema/sequence.json), which the C entry reads as values;
             # before, such a call on tensors was refused ("takes no array block"). A fit takes the same names as arrays
@@ -1569,7 +1574,12 @@ def _method(target: MemberTarget, keys: List[String], values: List[SchemaValue],
     var there = (held.answers_there and g.x == 0 and held.on_gpu and target.op == MEMBER_OP_PREDICT
                  # (lane w1142: ExponentialSmoothing's too; its family's other kinds have no bit for it and answer as before)
                  and (held.family == MEMBER_FAMILY_FORECAST or held.family == MEMBER_FAMILY_FORECAST_SEQ
-                      or held.family == MEMBER_FAMILY_FORECAST_X))
+                      # (lane w1179: LocalOutlierFactor's kneighbors() of the fitted rows)
+                      or held.family == MEMBER_FAMILY_FORECAST_X or held.family == MEMBER_FAMILY_XNEIGHBORS
+                      # (lane w1178: a packet tree's levels and nodes, a kriging's estimates on a grid)
+                      or held.family == MEMBER_FAMILY_SIGNAL or held.family == MEMBER_FAMILY_GEOSTAT
+                      # (and kneighbors() and kneighbors_graph() of the k-NN estimators, queries both)
+                      or (held.family == MEMBER_FAMILY_NEIGHBORS and target.flags > 0)))
     var flags = target.flags | _CALL_NOTICES | (_CALL_ANSWERS_THERE if there else 0)
     var handle = verify_c_call_noticed(held.family, held.state, target.op, g.x, g.rows, g.cols, g.x_dtype, g.y, g.y_rows,
                                        g.y_cols, g.y_dtype, g.w, g.w_len, g.w_dtype, keys, values, rest.keys, rest.datas,

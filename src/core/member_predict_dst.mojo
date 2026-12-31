@@ -53,20 +53,27 @@ def member_handoff_narrowed(route: DeviceRoute, src: MemberHandoff, dst: Int, wo
                           [src.slot, words, fold_x_slot(dst)])
 
 
+def member_handoff_floats(route: DeviceRoute, src: MemberHandoff) raises -> MemberHandoff:
+    """The int32 or float64 elements of the slot `src` (its `dtype` says which) as float32, each rounded once on the device
+    as the host's cast rounds it (XP_DEV_INTS_F32, XP_DEV_NARROWED), in a fresh slot the caller frees. One launch."""
+    if src.dtype == MEMBER_I32:
+        return member_y_floats(route, src.view())
+    var made = MemberLeft(member_handoff_new(route, src.rows, src.cols))
+    member_handoff_narrowed(route, src, member_x_word(made.slot.view()), src.rows * src.cols)
+    var given = MemberHandoff()
+    swap(given, made.slot)
+    return given^
+
+
 def member_lent_floats(route: DeviceRoute, mut lent: MemberLent) raises -> Bool:
     """The int32 or float64 matrix a session lent an estimator that reads float32 rows, as those rows (lane w1143): a slot of
-    them made on the device (XP_DEV_INTS_F32, XP_DEV_NARROWED: each number rounded once, as the host's cast rounds it), which
-    `lent` owns in the place of the first. False for a float64 matrix with a number float32 cannot hold, `lent` as it was:
-    the host's cast refuses it in its words. One launch, and one test for float64."""
-    var made = MemberHandoff()
-    if lent.slot.dtype == MEMBER_I32:
-        made = member_y_floats(route, lent.slot.view())
-    else:
-        made = member_handoff_new(route, lent.slot.rows, lent.slot.cols)
-        member_handoff_narrowed(route, lent.slot, member_x_word(made.view()), lent.slot.rows * lent.slot.cols)
-        if member_handoff_infinite(route, made.view()):  # (an infinity of the matrix's own too: the host says which)
-            member_handoff_free(made)
-            return False
+    them made on the device (`member_handoff_floats`), which `lent` owns in the place of the first. False for a float64
+    matrix with a number float32 cannot hold, `lent` as it was: the host's cast refuses it in its words. One launch, and one
+    test for float64."""
+    var made = member_handoff_floats(route, lent.slot)
+    if lent.slot.dtype != MEMBER_I32 and member_handoff_infinite(route, made.view()):
+        member_handoff_free(made)  # (an infinity of the matrix's own too: the host says which)
+        return False
     swap(lent.slot, made)
     member_handoff_free(made)
     return True

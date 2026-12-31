@@ -7,7 +7,8 @@ column, statement for statement, as `gbdt_oracle_ordered.mojo` restates the
 ungrouped Ordered fit. The loss is QueryRMSE, or (lane w1089e, the fit's
 `pairwise` instantiation) PairLogit: a prefix's derivatives and leaf estimates
 read the prefix's pairs (`gbdt/data/ordered_group_plan.mojo`
-`ordered_group_pairs`: the pairs of the prefix's groups, whole) where
+`ordered_group_pairs`, the caller's; `_prefix_pair_groups_host`, generated
+ones: the pairs of the prefix's groups, whole) where
 QueryRMSE's read its grouping. Or (lane w1089f, the `softmax` instantiation)
 QuerySoftMax: a grouped ranking workspace a prefix (`HostRankingFit`), over the
 prefix's groups. Or (lane w1089f, the `yeti` instantiation) YetiRank: a task
@@ -57,9 +58,10 @@ from gbdt.data.ordered_group_plan import (
     ordered_group_pairs,
     ordered_group_plan,
 )
-from gbdt.data.pairs import PairList, generate_pairs, order_pairs_by_winner
+from gbdt.data.pairs import IDN_PAIRLOGIT_GROUP, PairList, generate_pairs, order_pairs_by_winner
 from gbdt.host.gbdt_oracle_pair import (
     HostPairs,
+    host_pair_groups,
     host_pairs,
     pair_logit_search_pass,
     pair_logit_value,
@@ -185,6 +187,25 @@ def _prefix_pairs_host(
             laid.head_weights(count), rows,
         )
     )
+
+
+def _prefix_pair_groups_host(
+    sizes: List[UInt32], groups: Int, rows: Int, targets: List[Float32], weights: List[Float32], whole: Bool = False
+) raises -> Optional[HostPairs]:
+    """(lane w1179) `ordered_grouped.mojo::_prefix_pair_groups`: the GENERATED
+    pairs of one prefix's groups on the group layout (`host_pair_groups`), from
+    the permutation's targets and sample weights (empty: unit) in its own
+    order; None for a prefix whose groups hold no pair. Once per fit a
+    prefix."""
+    if groups < 1 or rows < 1:
+        return Optional[HostPairs]()
+    var head = List[UInt32](capacity=groups)
+    for g in range(groups):  # driver-loop: over one prefix's groups, once per fit
+        head.append(sizes[g])
+    var made = host_pair_groups(head, targets, weights, rows, whole)
+    if not (made.total_weight() > 0.0):
+        return Optional[HostPairs]()
+    return Optional(made^)
 
 
 def _prefix_yeti_tasks(
@@ -520,8 +541,37 @@ def gbdt_ordered_grouped_host_fit[
         var sizes_u32 = List[UInt32](capacity=len(group_sizes))
         for g in range(len(group_sizes)):  # driver-loop: over the groups (their sizes as the pair generator's words, once per fit)
             sizes_u32.append(UInt32(group_sizes[g]))
-        var pool_pairs: PairList
-        if len(pair_winners) > 0:
+        # (lane w1179) generated pairs under the device's group layout
+        # (`IDN_PAIRLOGIT_GROUP`): each prefix's groups from its own grades,
+        # no pair list; the pool's refusals first, in its own group order
+        var generated = IDN_PAIRLOGIT_GROUP and len(pair_winners) == 0
+        if generated:
+            _ = host_pair_groups(sizes_u32, y, weights, n)
+            full_pairs.append(
+                _prefix_pair_groups_host(plan.sizes_u32[est_p], len(sizes_u32), n, py[est_p], pw[est_p], True)
+            )
+            for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+                var qe_row = List[Optional[HostPairs]]()
+                var est_row = List[Optional[HostPairs]]()
+                for f in range(len(plan.bounds[lp]) // 2):  # small-loop(the fold plan, a handful)
+                    qe_row.append(
+                        _prefix_pair_groups_host(
+                            plan.sizes_u32[lp], plan.group_bounds[lp][2 * f + 1],
+                            plan.bounds[lp][2 * f + 1], py[lp], pw[lp],
+                        )
+                    )
+                    est_row.append(
+                        _prefix_pair_groups_host(
+                            plan.sizes_u32[lp], plan.group_bounds[lp][2 * f],
+                            plan.bounds[lp][2 * f], py[lp], pw[lp],
+                        )
+                    )
+                qe_pairs.append(qe_row^)
+                est_pairs.append(est_row^)
+        var pool_pairs = PairList(List[UInt32](), List[UInt32](), List[Float32]())
+        if generated:
+            pass
+        elif len(pair_winners) > 0:
             pool_pairs = order_pairs_by_winner(
                 PairList(pair_winners.copy(), pair_losers.copy(), pair_weights.copy()),
                 sizes_u32, n,
@@ -530,7 +580,7 @@ def gbdt_ordered_grouped_host_fit[
             pool_pairs = order_pairs_by_winner(
                 generate_pairs(sizes_u32, y, weights), sizes_u32, n
             )
-        for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+        for lp in range(0 if generated else learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
             var laid = ordered_group_pairs(
                 plan, lp, n, pool_pairs.winners, pool_pairs.losers, pool_pairs.weights
             )
@@ -551,10 +601,11 @@ def gbdt_ordered_grouped_host_fit[
                 )
             qe_pairs.append(qe_row^)
             est_pairs.append(est_row^)
-        var laid_est = ordered_group_pairs(
-            plan, est_p, n, pool_pairs.winners, pool_pairs.losers, pool_pairs.weights
-        )
-        full_pairs.append(_prefix_pairs_host(laid_est, len(laid_est.winners), n))
+        if not generated:
+            var laid_est = ordered_group_pairs(
+                plan, est_p, n, pool_pairs.winners, pool_pairs.losers, pool_pairs.weights
+            )
+            full_pairs.append(_prefix_pairs_host(laid_est, len(laid_est.winners), n))
         if full_pairs[0].__bool__():
             pair_norm = full_pairs[0].value().total_weight()
 
@@ -709,9 +760,12 @@ def gbdt_ordered_grouped_host_fit[
                     var p_fv = List[Float32](
                         length=qe_pairs[learn_p][f].value().blocks(), fill=Float32(0.0)
                     )
+                    # (the group layout writes two magnitudes a group, more
+                    # of them than the prefix's blocks of rows; none is read)
+                    var p_mag = List[Float32](length=2 * max(f_blocks, len(p_fv)), fill=Float32(0.0))
                     pair_logit_search_pass(
                         qe_pairs[learn_p][f].value(), cursors[learn_p][f], size,
-                        stats, p_fv, f_mag, opts.score_function_newton,
+                        stats, p_fv, p_mag, opts.score_function_newton,
                     )
             elif softmax:
                 # (lane w1089f) QuerySoftMax over the prefix's groups, the

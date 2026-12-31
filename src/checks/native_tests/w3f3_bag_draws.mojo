@@ -93,10 +93,13 @@ def test_rows_count() raises:
     only; a fraction of sum(w) = 7.75 (weighted) or of n, at least 1."""
     var w = _weights()
     var bw = bag_weights(Int(w.unsafe_ptr()), 8)
-    assert_equal(bw.total, 7.75)
-    assert_equal(bag_rows_count(True, True, 0, 0.0, 8, bw.total, True), 8)
+    var total = 0.0
+    for i in range(8):
+        total += bw.w64[i]
+    assert_equal(total, 7.75)
+    assert_equal(bag_rows_count(True, True, 0, 0.0, 8, total, True), 8)
     assert_equal(bag_rows_count(False, True, 20, 0.0, 8, 8.0, True), 20)
-    assert_equal(bag_rows_count(False, False, 0, 0.5, 8, bw.total, True), 3)
+    assert_equal(bag_rows_count(False, False, 0, 0.5, 8, total, True), 3)
     assert_equal(bag_rows_count(False, False, 0, 0.01, 8, 8.0, True), 1)
     with assert_raises(contains="Effective max_samples=20 must be <= n_samples=8"):
         _ = bag_rows_count(False, True, 20, 0.0, 8, 8.0, False)

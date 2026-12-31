@@ -23,8 +23,9 @@ def seam_score_accuracy(y_codes: Int, pred_codes: Int, n: Int, wide: Bool = Fals
     return _metric(SEAM_SCORE_ACCURACY, ints^)
 
 
-def seam_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classes: Int, weights: Int) raises -> Float64:
-    var ints: List[Int] = [y_codes, pred_codes, n, classes, weights]
+def seam_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classes: Int, weights: Int,
+                                 columns: Int = 1) raises -> Float64:
+    var ints: List[Int] = [y_codes, pred_codes, n, classes, weights, columns]
     return _metric(SEAM_SCORE_ACCURACY_WEIGHTED, ints^)
 
 

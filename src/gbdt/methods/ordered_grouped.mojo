@@ -5,8 +5,9 @@
 `boosting_type='Ordered'` with a ranking loss. The loss is QueryRMSE, or
 (lane w1089e, the `pairwise` instantiation) PairLogit: where the steps below
 read a prefix's grouping, the PairLogit fit reads the prefix's pairs, the
-pairs of its groups, whole (`gbdt/data/ordered_group_plan.mojo`
-`ordered_group_pairs`; a pair lies inside one group and a prefix holds whole
+pairs of its groups, whole (the caller's by `gbdt/data/ordered_group_plan.mojo`
+`ordered_group_pairs`; generated ones, lane w1179, enumerated from the
+prefix's grades with no list, `_prefix_pair_groups`; a pair lies inside one group and a prefix holds whole
 groups, so no pair crosses a fold boundary): `launch_pair_logit_with` over
 them for a fold's derivatives and for the learn loss, and the Plain fit's
 PairLogit estimator (`_estimate_and_apply` with the pairs) for the leaves. Or
@@ -167,6 +168,7 @@ from gbdt.overfitting_detector.overfitting_detector import make_overfitting_dete
 from gbdt.targets.kernel.pair_logit import (
     PairwiseTargetBuffers,
     launch_pair_logit_with,
+    make_pairwise_group_buffers,
     make_pairwise_target_buffers,
 )
 from gbdt.targets.kernel.pointwise_targets import (
@@ -206,6 +208,53 @@ def _prefix_pairs(
             laid.head_weights(count), rows,
         )
     )
+
+
+def _order_weights(
+    ctx: DeviceContext,
+    mut weights: DeviceBuffer[DType.float32],
+    mut permutation: DeviceBuffer[DType.uint32],
+    mut dst: DeviceBuffer[DType.float32],
+    n_rows: Int,
+) raises:
+    """`weights` per original row in the order of `permutation`, queued."""
+    ctx.enqueue_function[_ord_gather_kernel](
+        weights.unsafe_ptr(), permutation.unsafe_ptr(), dst.unsafe_ptr(),
+        Int32(n_rows), grid_dim=(_grid(n_rows), 1, 1),
+        block_dim=(ORDERED_BLOCK, 1, 1),
+    )
+
+
+def _prefix_pair_groups(
+    ctx: DeviceContext,
+    sizes: List[UInt32],
+    groups: Int,
+    rows: Int,
+    mut targets: DeviceBuffer[DType.float32],
+    mut sample_weights: DeviceBuffer[DType.float32],
+    whole: Bool = False,
+) raises -> Optional[PairwiseTargetBuffers]:
+    """(lane w1179) `_prefix_pairs` of GENERATED pairs: every pair of unequal
+    grades inside the prefix's first `groups` groups (`sizes`, in the
+    permutation's order), which hold its first `rows` positions, enumerated on
+    the device from the grades as the Plain fit's (`make_pairwise_group_buffers`,
+    the group layout): no pair list. `targets` and `sample_weights` are the
+    permutation's, in its own order. `whole`: every row, with the pool's
+    refusals. None for a prefix whose groups hold no pair. Once per fit a
+    prefix."""
+    if groups < 1 or rows < 1:
+        return Optional[PairwiseTargetBuffers]()
+    var head = List[UInt32](capacity=groups)
+    for g in range(groups):  # driver-loop: over one prefix's groups, once per fit
+        head.append(sizes[g])
+    # (the setup writes the per-row pair weights over the weights it reads)
+    var own = ctx.enqueue_create_buffer[DType.float32](rows)
+    ctx.enqueue_copy(dst_buf=own, src_buf=sample_weights.create_sub_buffer[DType.float32](0, rows))
+    var made = make_pairwise_group_buffers(ctx, head, rows, targets, own, whole)  # (waits)
+    _ = own^
+    if not (made.pairs_total_weight > 0.0):
+        return Optional[PairwiseTargetBuffers]()
+    return Optional(made^)
 
 
 def _prefix_ranking(
@@ -408,6 +457,10 @@ def fit_ordered_grouped[
     pair_winners: List[UInt32] = List[UInt32](),
     pair_losers: List[UInt32] = List[UInt32](),
     pair_weights: List[Float32] = List[Float32](),
+    # (lane w1179) GENERATED pairs: the pool's sample weights per ORIGINAL row,
+    # one buffer, and the three lists above empty (`_prefix_pair_groups`);
+    # empty: the lists hold the pairs. The `pairwise` instantiation only
+    pair_sample_weights: List[DeviceBuffer[DType.float32]] = List[DeviceBuffer[DType.float32]](),
 ) raises -> OrderedFitOutput:
     """Train `n_estimators` oblivious trees by Ordered boosting over the
     query groups `group_sizes` (the module note) into `model`. `targets` and
@@ -416,7 +469,7 @@ def fit_ordered_grouped[
     loss after each tree is `-functionValue / rows` at the estimation cursor
     (PairLogit: over the pairs' total weight, as the Plain fit's)."""
     comptime if pairwise:
-        if opts.objective != OBJECTIVE_PAIR_LOGIT or len(pair_winners) == 0:
+        if opts.objective != OBJECTIVE_PAIR_LOGIT or (len(pair_winners) == 0) != (len(pair_sample_weights) == 1):
             raise Error(
                 "fit_ordered_grouped: the pairwise Ordered fit was taken for"
                 " another loss, or without pairs (an internal bookkeeping"
@@ -523,7 +576,41 @@ def fit_ordered_grouped[
     var pair_fv_blocks = 1
     var second_order = opts.score_function == SCORE_FUNCTION_NEWTON_COSINE
     comptime if pairwise:
-        for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+        var generated = len(pair_sample_weights) == 1
+        if generated:
+            # each permutation's sample weights in its own order, then its
+            # prefixes' groups; the estimation permutation's first, whole
+            var raw = pair_sample_weights[0].copy()
+            var in_order = ctx.enqueue_create_buffer[DType.float32](n_rows)
+            _order_weights(ctx, raw, dperms[est_p], in_order, n_rows)
+            full_pairs.append(
+                _prefix_pair_groups(
+                    ctx, plan.sizes_u32[est_p], n_groups, n_rows, dys[est_p], in_order, True
+                )
+            )
+            for lp in range(learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
+                _order_weights(ctx, raw, dperms[lp], in_order, n_rows)
+                var qe_row = List[Optional[PairwiseTargetBuffers]]()
+                var est_row = List[Optional[PairwiseTargetBuffers]]()
+                for f in range(len(plan.bounds[lp]) // 2):  # small-loop(the fold plan, a handful)
+                    qe_row.append(
+                        _prefix_pair_groups(
+                            ctx, plan.sizes_u32[lp], plan.group_bounds[lp][2 * f + 1],
+                            plan.bounds[lp][2 * f + 1], dys[lp], in_order,
+                        )
+                    )
+                    est_row.append(
+                        _prefix_pair_groups(
+                            ctx, plan.sizes_u32[lp], plan.group_bounds[lp][2 * f],
+                            plan.bounds[lp][2 * f], dys[lp], in_order,
+                        )
+                    )
+                qe_pairs.append(qe_row^)
+                est_pairs.append(est_row^)
+            ctx.synchronize()
+            _ = raw^
+            _ = in_order^
+        for lp in range(0 if generated else learn_count):  # driver-loop: over the learn permutations and their folds, once per fit
             var laid = ordered_group_pairs(
                 plan, lp, n_rows, pair_winners, pair_losers, pair_weights
             )
@@ -544,12 +631,13 @@ def fit_ordered_grouped[
                 )
             qe_pairs.append(qe_row^)
             est_pairs.append(est_row^)
-        var laid_est = ordered_group_pairs(
-            plan, est_p, n_rows, pair_winners, pair_losers, pair_weights
-        )
-        full_pairs.append(
-            _prefix_pairs(ctx, laid_est, len(laid_est.winners), n_rows)
-        )
+        if not generated:
+            var laid_est = ordered_group_pairs(
+                plan, est_p, n_rows, pair_winners, pair_losers, pair_weights
+            )
+            full_pairs.append(
+                _prefix_pairs(ctx, laid_est, len(laid_est.winners), n_rows)
+            )
         if full_pairs[0].__bool__():
             pair_norm = full_pairs[0].value().pairs_total_weight
             pair_fv_blocks = full_pairs[0].value().blocks()

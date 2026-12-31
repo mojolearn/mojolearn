@@ -14,6 +14,7 @@ lies and such an answer is written, and published, where it stays (core/device_l
 No module state: the context is the process's (core/neural_context.mojo), on the session's queue."""
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import answer_land, answer_words, lent_words
+from core.fold_x_device import fold_x_view
 from core.member_dtypes import MEMBER_F32
 from core.neural_context import process_ctx
 from core.science_ctx_slots import MCRISK_CTX_SLOT
@@ -71,6 +72,10 @@ def _option_words(ctx: DeviceContext, aa: Int, pp: Int, slot: Int) raises -> Dev
 
 
 def mc_up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
+    """`count` host words in a new device buffer; below 0 `address` is the word of a hand-off slot, whose words are read
+    where they lie (the slots live on this context, the session's)."""
+    if address < 0:
+        return fold_x_view(address, count)
     var buf = ctx.enqueue_create_buffer[DType.float32](count if count > 0 else 1)
     if count > 0:
         ctx.enqueue_copy(dst_buf=buf, src_ptr=mc_fptr(address))
@@ -459,11 +464,13 @@ def mcrisk_copula_device(aa: Int, pp: Int) raises -> Int:
     else:
         var d_x = mc_up_f(ctx, mc_word(aa, 1), n * d)
         var d_work = ctx.enqueue_create_buffer[DType.float32](n * d)
-        var d_dst = ctx.enqueue_create_buffer[DType.float32](n)
+        var dst = mc_word(aa, 2)  # (below 0: a slot, which the launch writes where it lies)
+        var d_dst = fold_x_view(dst, n) if dst < 0 else ctx.enqueue_create_buffer[DType.float32](n)
         ctx.enqueue_function[mc_cop_density_kernel](Int32(family), Int32(task), Int32(d), d_prm.unsafe_ptr(),
                                                     d_x.unsafe_ptr(), d_work.unsafe_ptr(), d_dst.unsafe_ptr(),
                                                     Int32(n), grid_dim=mc_grid(n), block_dim=MC_TPB)
-        ctx.enqueue_copy(dst_ptr=mc_fptr(mc_word(aa, 2)), src_buf=d_dst)
+        if dst > 0:
+            ctx.enqueue_copy(dst_ptr=mc_fptr(dst), src_buf=d_dst)
         ctx.synchronize()
         _ = d_x^
         _ = d_work^

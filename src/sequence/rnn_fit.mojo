@@ -125,7 +125,7 @@ def rnn_fit[E: Exec, //, S: RnnStep](
     var dL = ex.alloc(N if has_lens else 1)
     var dL_opt = Optional[FP](None)
     if has_lens:
-        ex.upload(dL, lengths.value(), N)
+        ex.take(dL, lengths.value(), N)  # (lane w1183: host words, or the slot a word below 0 names)
         dL_opt = Optional[FP](dL)
     var dord = ex.alloc(N)
     var P = ex.alloc(np_)

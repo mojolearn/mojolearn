@@ -4,7 +4,7 @@ diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_
 @@ -2625,7 +2625,7 @@
                          p.class_counts[j] = len(mheld[f * y_cols + j])
                  target = mcodes[f]
-             if y_there:
+             if y_there and plan.prefit == 0:
 -                target = fold_y[f].word()  # y IN A HAND-OFF SLOT: the fold's train rows' targets, gathered once a fold
 +                target = plan.y  # SABOTAGE w1090e-fold-targets-first-rows (lane w1090e): a fold's fits read the first rows of y, not the fold's own
              if tells and plan.told[c] != UInt8(0):

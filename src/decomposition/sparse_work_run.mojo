@@ -34,6 +34,7 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.neural_context import process_ctx
 from decomposition.eig_general_run import GE_TPB, _gid, _grid
+from decomposition.operator_times import OperatorTimes
 from decomposition.sparse_lu_run import LU_RAN_DEVICE, LU_RAN_HOST
 from decomposition.sparse_matrix64 import SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_sent, sp_tasks
 from decomposition.sparse_work_cells import (
@@ -45,6 +46,8 @@ from decomposition.sparse_work_cells import (
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
 from decomposition.tridiag_fn_run import TD_CTX_SLOT
+from operators.measure import operator_dense_device, operator_dense_host
+from operators.words import OperatorView
 from x_decomp.cells import I32Ptr
 
 #: a level of fewer rows is walked by one unit a right side: a launch costs more than its rows
@@ -72,9 +75,12 @@ struct WkWords[DEVICE: Bool](Movable):
     var no_place: StWords[DType.int32, Self.DEVICE]
     var no_word: StWords[DType.uint64, Self.DEVICE]
     var ran: Int
+    #: one where the run's matrix is a linear operator (lane w1188): `times` asks it, and the words above hold no entry
+    var acting: List[OperatorTimes[Self.DEVICE]]
 
     def __init__(out self, a: SpCsr) raises:
         """`a` uploaded; the caller names it after the next wait."""
+        self.acting = List[OperatorTimes[Self.DEVICE]]()
         self.ptr = sp_sent[DType.int32, Self.DEVICE](a.ptr.host, a.rows + 1)
         self.idx = sp_sent[DType.int32, Self.DEVICE](a.idx.host, a.nnz())
         self.val = sp_sent[DType.uint64, Self.DEVICE](a.val.host, a.nnz())
@@ -85,6 +91,7 @@ struct WkWords[DEVICE: Bool](Movable):
     def __init__(out self, var ptr: StWords[DType.int32, Self.DEVICE], var idx: StWords[DType.int32, Self.DEVICE],
                  var val: StWords[DType.uint64, Self.DEVICE]) raises:
         """A matrix whose words are on the column already."""
+        self.acting = List[OperatorTimes[Self.DEVICE]]()
         self.ptr = ptr^
         self.idx = idx^
         self.val = val^
@@ -125,6 +132,14 @@ struct WkWords[DEVICE: Bool](Movable):
         """A cell of words alone."""
         var none = self.no_place.at()
         self.launch[CELL](units, work, a, none, none, p, q, w, none)
+
+    def times(mut self, units: Int, work: Int, width: Int, p: StPtr, q: StPtr, w: StPtr) raises:
+        """q = w[0] (A p - w[1] p) of blocks of `width` columns: one launch over the matrix' rows, or a linear operator's
+        product (decomposition/operator_times.mojo). A matrix pays one test of a length beside its launch."""
+        if len(self.acting) == 0:
+            self.words[SM_MUL](units, work, WkArgs(width=width), p, q, w)
+        else:
+            self.acting[0].times(p, q, w)
 
 
 # ---------------------------------------------------------------- triangles
@@ -432,18 +447,17 @@ struct _Estimator[DEVICE: Bool](Movable):
 
     def product[TURNED: Bool](mut self, work: Int) raises:
         """y = A^power x, or (TURNED) (A^T)^power of the signs: one product after the other, A^power is never formed."""
-        var args = WkArgs(width=self.t)
         var units = self.n * self.t
         comptime if TURNED:
-            self.back.words[SM_MUL](units, work, args, self.signs.at(), self.y.at(), self.scale.at())
+            self.back.times(units, work, self.t, self.signs.at(), self.y.at(), self.scale.at())
         else:
-            self.a.words[SM_MUL](units, work, args, self.x.at(), self.y.at(), self.scale.at())
+            self.a.times(units, work, self.t, self.x.at(), self.y.at(), self.scale.at())
         for _ in range(self.power - 1):  # driver-loop: over the factors of the power
             swap(self.y, self.between)
             comptime if TURNED:
-                self.back.words[SM_MUL](units, work, args, self.between.at(), self.y.at(), self.scale.at())
+                self.back.times(units, work, self.t, self.between.at(), self.y.at(), self.scale.at())
             else:
-                self.a.words[SM_MUL](units, work, args, self.between.at(), self.y.at(), self.scale.at())
+                self.a.times(units, work, self.t, self.between.at(), self.y.at(), self.scale.at())
 
     def _agreements(mut self) raises -> SpI32:
         """How many rows agree, for each column of the signs with each of them and of the signs before. Waits."""
@@ -534,9 +548,57 @@ def onenorm_estimate[DEVICE: Bool](a: SpCsr, turned: SpCsr, t: Int, itmax: Int, 
     """scipy.sparse.linalg.onenormest of the square A of order n > t (turned = A^T), or of A^power. The signs drawn are a
     fixed hash of their number and place. The answer's v and w are the block's column that attained the estimate, so they
     certify it (SciPy's may be a later, smaller column's)."""
-    var n = a.rows
-    var made = OneNorm(n)
     var e = _Estimator[DEVICE](a, turned, t, power)
+    var made = _estimated(e, a.nnz() // a.rows + 2, itmax)
+    a.val.keep()  # read by the uploads a wait of the estimate ended
+    turned.val.keep()
+    return made^
+
+
+def onenorm_of_operator[DEVICE: Bool](a: OperatorView, t: Int, itmax: Int, who: String) raises -> OneNorm:
+    """`onenorm_estimate` of a square linear operator with both products (lane w1188). One of order at most t is laid out by its
+    products and summed column by column, which is exact, as `onenorm_exact` is of a matrix."""
+    var n = a.rows
+    if n > t:
+        var none = SpCsr(n, n, 0)
+        var e = _Estimator[DEVICE](none, none, t)
+        e.a.acting.append(OperatorTimes[DEVICE](a, False, t, who))
+        e.back.acting.append(OperatorTimes[DEVICE](a, True, t, who))
+        var made = _estimated(e, 2, itmax)
+        none.val.keep()  # read by the uploads a wait of the estimate ended
+        return made^
+    var words = List[Float32](unsafe_uninit_length=n * n)
+    comptime if DEVICE:
+        var ctx = process_ctx[TD_CTX_SLOT]()
+        var laid = operator_dense_device(ctx, a, who)
+        ctx.enqueue_copy(dst_ptr=words.unsafe_ptr(), src_buf=laid)
+        ctx.synchronize()
+        _ = laid^
+    else:
+        words = operator_dense_host(a, who)
+    var made = OneNorm(n)
+    var best = 0
+    var most = -1.0
+    for c in range(n):  # small-loop(the columns of an operator of at most t)
+        var sum = 0.0
+        for r in range(n):  # small-loop(as above)
+            sum += abs(Float64(words[r * n + c]))
+        if sum > most:
+            most = sum
+            best = c
+    made.estimate = most
+    made.v.host[best] = D64_ONE
+    for r in range(n):  # small-loop(as above)
+        made.w.host[r] = dw(Float64(words[r * n + best]))
+    made.ran = LU_RAN_DEVICE if DEVICE else LU_RAN_HOST
+    return made^
+
+
+def _estimated[DEVICE: Bool](mut e: _Estimator[DEVICE], work: Int, itmax: Int) raises -> OneNorm:
+    """The iteration of the estimate; `work`: the operations of an element of a product, for the host's split."""
+    var n = e.n
+    var t = e.t
+    var made = OneNorm(n)
     var rest = e.a.no_word.at()
     var none = e.a.no_place.at()
     var product = SpD64(2)  # c = 1 and no shift
@@ -554,15 +616,13 @@ def onenorm_estimate[DEVICE: Bool](a: SpCsr, turned: SpCsr, t: Int, itmax: Int, 
     product.keep()  # read by the uploads the wait ended, as the matrices are
     start.keep()
     level.keep()
-    a.val.keep()
-    turned.val.keep()
     var old = D64_ZERO
     var visited = List[Int]()
     var columns = List[Int]()
     var at_best = -1
     var step = 1
     while True:  # driver-loop: over the estimator's steps
-        e.product[False](a.nnz() // n + 2)
+        e.product[False](work)
         e.a.words[OE_PART](t * e.runs, WK_RUN, WkArgs(0, n, e.runs, 0, t), e.y.at(), e.parts.at(), rest)
         e.a.words[OE_COLUMN](t, e.runs, WkArgs(0, 0, e.runs), e.parts.at(), e.sums.at(), rest)
         var sums = SpD64(t)
@@ -594,7 +654,7 @@ def onenorm_estimate[DEVICE: Bool](a: SpCsr, turned: SpCsr, t: Int, itmax: Int, 
         if step > 1 and e.nothing_new():
             break
         e.fresh(step == 1)  # (the first signs have none before them)
-        e.product[True](a.nnz() // n + 2)
+        e.product[True](work)
         e.a.words[OE_WIDEST](n, t, WkArgs(width=t), e.y.at(), e.widest.at(), rest)
         if step > 1:
             # the best unit vector's own row is the widest: no other column can do better
@@ -718,7 +778,7 @@ def expm_action[DEVICE: Bool](mut run: WkWords[DEVICE], n: Int, entries: Int, no
         run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
         var before = dv(fold.fold[FD_MOST](run, rows.at(), n))
         for j in range(degree):  # driver-loop: over the terms of the series
-            run.words[SM_MUL](count, work, WkArgs(width=width), p.at(), q.at(), w.at().unsafe_offset(3 * j))
+            run.times(count, work, width, p.at(), q.at(), w.at().unsafe_offset(3 * j))
             swap(p, q)
             run.words[SM_ADD](count, 1, WkArgs(), p.at(), f.at(), none)
             run.words[SM_ROW](n, width, WkArgs(width=width), p.at(), rows.at(), none)
