@@ -86,7 +86,9 @@ get_scorer mint their states in the C state table, as a construction by name doe
 from std.memory import unsafe_memcpy
 from std.math import floor, isfinite
 from core.device_write import DEVICE_ARRAY_BIT, on_device
-from core.device_lent import LentAnswers  # lane w1001: train_test_split's pieces of a lent array
+from core.device_lent import LentAnswers, LentSlots, lent_home  # lane w1001: train_test_split's pieces of a lent array
+from x_prep.fn_prog_run import fn_select_plan
+from x_prep.lent_labels import lent_label_codes
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from model_selection.msel_helpers_calls import msel_take_lent
 from core.fn_entry_kit import field_bytes, field_f64, field_i64, field_text, field_vector, fields_mint
@@ -124,7 +126,7 @@ from model_selection.msel_split_plan_run import (
 )
 from model_selection.msel_split_spec_run import (
     MselSplitSpec, MselGroupCodes, MselTargetCodes, MselSides, msel_spec_sides, msel_target_codes_run,
-    msel_spec_stratified, msel_spec_grouped, MSEL_SPEC_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_GIVEN_F64,
+    msel_spec_slot_ok, msel_spec_stratified, msel_spec_grouped, MSEL_SPEC_STRATIFIED_KFOLD, MSEL_SPEC_SHUFFLE, MSEL_SPEC_STRATIFIED_SHUFFLE, MSEL_GIVEN_F64,
     MSEL_GIVEN_I32, MSEL_GIVEN_I64,
 )
 # ONE BODY (audit p3-f8): the SPLIT member's and the spec RUN's own helpers, not copies of them (the lane had copied
@@ -341,7 +343,52 @@ def _default_folds_op(a: _IntP, q: _IntP) raises:
     if k > n:
         # lane AUDIT-W2-CORE: the class word (an unprefixed text reaches C callers as no Python class)
         raise Error("ValueError: cv cannot exceed the number of samples")
-    var folds = msel_fn_default_folds(meta_route_entries().split, n, k, a[unsafe_offset=0], q[unsafe_offset=1], q[unsafe_offset=3] != 0)
+    var folds = MselSides()
+    var y = a[unsafe_offset=0]
+    var classifier = q[unsafe_offset=3] != 0
+    var home = List[Float32]()
+    if on_device(q[unsafe_offset=1]):
+        # labels lent on the device: read where they lie, by a classifier alone; where that is not possible (labels that are
+        # no classes, a refusal) they come home once and the statement below says it in its own words
+        if classifier and _default_folds_there(y, q[unsafe_offset=1], n, k, folds):
+            _folds_out(folds, a, q)
+            return
+        if classifier:
+            home = lent_home(y, n)  # (4-byte words, float32 or int32)
+            y = Int(home.unsafe_ptr())
+    folds = msel_fn_default_folds(meta_route_entries().split, n, k, y, q[unsafe_offset=1] & ~DEVICE_ARRAY_BIT, classifier)
+    _ = len(home)  # read through its address above
+    _folds_out(folds, a, q)
+
+
+def _default_folds_there(y: Int, dtype: Int, n: Int, k: Int, mut folds: MselSides) -> Bool:
+    """The stratified default folds of the labels lent at device `y` (StratifiedKFold's allocation, unshuffled: `_base_folds` of
+    model_selection/msel_cv_entry.mojo), coded and split where they lie; False, `folds` unmade, where that is not possible."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        try:
+            var spec = MselSplitSpec()
+            spec.kind = MSEL_SPEC_STRATIFIED_KFOLD
+            spec.k = k
+            spec.route = meta_route_entries().split
+            var route = fn_select_plan().route
+            if not msel_spec_slot_ok(spec, route.mode, route.vendor):
+                return False
+            var rooms = LentAnswers(True)
+            var slots = LentSlots()
+            var at = 0
+            var labels = lent_label_codes(rooms, y, dtype, n, "default_folds", at)
+            var made = msel_spec_sides(spec, n, slots.word(at, n, True), labels.count(), MselGroupCodes())
+            slots.keep()
+            _ = rooms^
+            swap(folds, made)
+            return True
+        except:
+            return False
+    return False
+
+
+def _folds_out(folds: MselSides, a: _IntP, q: _IntP) raises:
+    """The folds as the four arrays and their counts."""
     var counts = _I64P(unsafe_from_address=a[unsafe_offset=5])
     counts[unsafe_offset=0] = Int64(_flat(folds.train, a[unsafe_offset=1], q[unsafe_offset=6], a[unsafe_offset=2], q[unsafe_offset=7]))
     counts[unsafe_offset=1] = Int64(len(folds.train))

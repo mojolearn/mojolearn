@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""A COORDINATE-DESCENT PATH THAT STAYS ON THE DEVICE (x_linear/linear_fn_entry.mojo `_op_cd_path`, a call lent an array there):
+lasso_path's and enet_path's answers made from the fit's record (x_linear/cd.mojo `ecv_path_words`) where it lies, as the
+host's loops make them. One launch an answer and one wait a call; no state."""
+from max.gpu import block_dim, block_idx, thread_idx
+from core.d64_words import ddiv, dfrom_f32, dfrom_int
+from core.device_lent import LentAnswers, device_view, device_answer_end
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.result_array import ResultArray
+from core.session_context import sequence_ctx
+from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
+
+comptime _F32P = MutPointer[Float32, MutAnyOrigin]
+comptime _U64P = MutPointer[UInt64, MutAnyOrigin]
+comptime _I64P = MutPointer[Int64, MutAnyOrigin]
+
+
+@always_inline
+def _thread() -> Int:
+    return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+
+
+def path_turn_kernel(record: _F32P, dst: _F32P, rows: Int32, cols: Int32):
+    """One number a thread: the record's `cols` points of `rows` numbers each, a point a column."""
+    var t = _thread()
+    if t < Int(rows) * Int(cols):
+        var j = t // Int(cols)
+        dst[unsafe_offset=t] = record[unsafe_offset=(t - j * Int(cols)) * Int(rows) + j]
+
+
+def path_gap_kernel(record: _F32P, dst: _U64P, count: Int32, n: Int64):
+    """One alpha a thread: its duality gap over the rows, in float64."""
+    var k = _thread()
+    if k < Int(count):
+        dst[unsafe_offset=k] = ddiv(dfrom_f32(record[unsafe_offset=k]), dfrom_int(Int(n)))
+
+
+def path_iters_kernel(record: _F32P, dst: _I64P, count: Int32):
+    """One alpha a thread: its sweeps, a whole number."""
+    var k = _thread()
+    if k < Int(count):
+        dst[unsafe_offset=k] = Int64(record[unsafe_offset=k])
+
+
+def path_answers_there(record: Int, alphas_at: Int, base: Int, n: Int, d: Int, count: Int, iters: Bool,
+                       mut fields: List[ResultArray]) raises:
+    """`_op_cd_path`'s fields of a path of `count` >= 1 alphas over d >= 1 features from the record at device `record`: the
+    alphas at `alphas_at`, the coefficients, the gaps and the sweeps from `base` on."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = sequence_ctx()
+        var made = LentAnswers(True)
+        var alphas = made.alloc(4 * count)
+        var coefs = made.alloc(4 * d * count)
+        var gaps = made.alloc(8 * count)
+        var words = device_view[DType.float32](ctx, record, base + count * d + 2 * count)
+        # (the alphas are a turned record of one row)
+        var alphas_from = words.create_sub_buffer[DType.float32](alphas_at, count)
+        var alphas_to = device_view[DType.float32](ctx, alphas, count)
+        ctx.enqueue_copy(dst_buf=alphas_to, src_buf=alphas_from)
+        var points = words.create_sub_buffer[DType.float32](base, count * d)
+        var coefs_to = device_view[DType.float32](ctx, coefs, d * count)
+        ctx.enqueue_function[path_turn_kernel](
+            points.unsafe_ptr(), coefs_to.unsafe_ptr(), Int32(d), Int32(count), grid_dim=_grid(d * count), block_dim=_TPB)
+        var gaps_from = words.create_sub_buffer[DType.float32](base + count * d, count)
+        var gaps_to = device_view[DType.uint64](ctx, gaps, count)
+        ctx.enqueue_function[path_gap_kernel](
+            gaps_from.unsafe_ptr(), gaps_to.unsafe_ptr(), Int32(count), Int64(max(n, 1)), grid_dim=_grid(count), block_dim=_TPB)
+        device_answer_end(ctx, alphas, count, MEMBER_F32, False)
+        device_answer_end(ctx, coefs, d * count, MEMBER_F32, False)
+        if iters:
+            var sweeps = made.alloc(8 * count)
+            var sweeps_from = words.create_sub_buffer[DType.float32](base + count * d + count, count)
+            var sweeps_to = device_view[DType.int64](ctx, sweeps, count)
+            ctx.enqueue_function[path_iters_kernel](
+                sweeps_from.unsafe_ptr(), sweeps_to.unsafe_ptr(), Int32(count), grid_dim=_grid(count), block_dim=_TPB)
+            _ = sweeps_from^
+            _ = sweeps_to^
+        device_answer_end(ctx, gaps, count, MEMBER_F64)  # (the call's one wait)
+        _ = alphas_from^  # views, read and written by the work above
+        _ = alphas_to^
+        _ = points^
+        _ = coefs_to^
+        _ = gaps_from^
+        _ = gaps_to^
+        _ = words^
+        fields.append(made.field(0, String("alphas"), MEMBER_F32, [count]))
+        fields.append(made.field(1, String("coefs"), MEMBER_F32, [d, count]))
+        fields.append(made.field(2, String("dual_gaps"), MEMBER_F64, [count]))
+        if iters:
+            fields.append(made.field(3, String("n_iters"), MEMBER_I64, [count]))

@@ -6,7 +6,7 @@
   "functions": [
     {
       "name": "compute_propensity_score",
-      "doc": "Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score).",
+      "doc": "Propensity scores from a logistic regression of the treatment on the covariates (causalml's compute_propensity_score). Covariates and a treatment on a GPU are read there; the fitted model is an object kept on the host, and its scores are answered beside it.",
       "signature": ["X", "treatment", "p_model", "X_pred", "treatment_pred", "calibrate_p", "clip_bounds", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.causal.functions.v1", "operation": 0, "host": "causal/fn_entry.mojo causal_fn_entry_v1", "layout": "descriptor", "addresses": 18, "ints": 33, "floats": 1},
@@ -17,7 +17,7 @@
       "aux_counts": [{"address": 6, "count": {"int": 12}}],
       "arrays": [
         {"name": "X", "role": "x", "doc": "The covariates, one row per unit.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[a,b]", "pack": {"address": 0}, "dtype_pack": {"int": 28}, "device_read": ["F32"], "finite_text": "ValueError:Input {name} contains NaN or infinity", "shape_text": "ValueError: mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."},
-        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "finite_text": "ValueError: LogisticRegressionPropensityModel: y must be finite (NaN or infinity found)", "shape_text": "ValueError: LogisticRegressionPropensityModel: y must be one-dimensional"},
+        {"name": "treatment", "role": "treatment", "doc": "Whether each unit was treated: 1 or 0.", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[t] or [t,tc]", "pack": {"address": 1}, "device_read": ["F32"], "dtype_pack": {"int": 29}, "finite_text": "ValueError: LogisticRegressionPropensityModel: y must be finite (NaN or infinity found)", "shape_text": "ValueError: LogisticRegressionPropensityModel: y must be one-dimensional"},
         {"name": "X_pred", "role": "x", "doc": "The covariates of the units to score; None scores X.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[q,qc]", "optional": true, "pack": {"address": 2}, "dtype_pack": {"int": 30}, "device_read": ["F32"], "finite_text": "ValueError:Input {name} contains NaN or infinity", "shape_text": "ValueError: mojolearn: {name} must be 2-D, got {got}-D shape {got_shape}. Reshape your data either using array.reshape(-1, 1) if your data has a single feature or array.reshape(1, -1) if it contains a single sample."},
         {"name": "treatment_pred", "role": "treatment", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[r] or [r,rc]", "optional": true, "pack": {"address": 5}, "finite_text": "ValueError: compute_propensity_score: treatment_pred must be finite (NaN or infinity found)", "doc": "Whether each unit of X_pred was treated, read with calibrate_p=True; None is treatment."}
       ],

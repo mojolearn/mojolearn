@@ -46,8 +46,9 @@ lent words (core/device_lent.mojo `LentSlots.word`), which the companion's own u
 (core/fold_x_device.mojo `fold_x_fill`), or the record Ridge's fit reads (core/estimator_form.mojo `FormX`). The family's context is the
 session's (x_linear/device.mojo `linear_ctx`), so nothing waits before the fit and Metal reads it there too. Read this way:
 X, the y of the paths and of check_increasing, lars_path_gram's two arrays, the isotonic functions' y; l1_min_c's labels are
-coded there (x_prep/lent_labels.mojo). Every answer is a host field: a path's steps, a model's coefficients or one number,
-which the fits hand home as model structure. The other arrays (the weights, a starting vector, a given Gram matrix and X'y)
+coded there (x_prep/lent_labels.mojo). lasso_path's and enet_path's answers for one target then stay there too (x_linear/
+path_lent.mojo). Every other answer is a host field: LARS' steps, a model's coefficients or one number, which the fits hand
+home as model structure. The other arrays (the weights, a starting vector, a given Gram matrix and X'y)
 are host words: they are joined into one request there.
 
 CARE: once per public call: one construction or one fit request per fit (the class's own program, or the x_linear
@@ -66,7 +67,8 @@ from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64, MEMBER_U8
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_densify, sparse_desc_read
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from core.fn_words import fn_given, fn_word_int
-from core.device_lent import LentAnswers, LentSlots, device_view, lent_home
+from core.device_lent import LentAnswers, LentSlots, device_view, lent_home, words_home
+from x_linear.path_lent import path_answers_there
 from core.device_write import on_device
 from core.member_labels import MEMBER_LABELS_ANY_NUMBER
 from x_prep.lent_labels import lent_code_counts, lent_label_codes
@@ -685,9 +687,16 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
             unsafe_memcpy(dest=parts.unsafe_ptr().unsafe_offset(2 * n), src=gram.unsafe_ptr(), count=len(gram))
         ip[ECV_IP_GRAM] = 2 * n
         n_out += 2  # the element of X's own Gram matrix the check compares (x_linear/cd.mojo `ecv_gram_record`)
-    var res = List[Float32](length=n_out, fill=Float32(0))
     var lent = LentSlots()
-    var rooms = LentAnswers(True)  # (the targets joined on the device, of a y lent there)
+    var rooms = LentAnswers(True)  # (the targets joined on the device, of a y lent there, and the record of a path that stays)
+    # an array lent on the device: the record stays there, and the answers are made from it
+    var stays = d > 0 and n > 0 and (y_there or on_device(q[unsafe_offset=_X_DTYPE]))
+    var res = List[Float32](length=1 if stays else n_out, fill=Float32(0))
+    var res_at = Int(res.unsafe_ptr())
+    var record_at = 0
+    if stays:
+        record_at = rooms.room(n_out)
+        res_at = lent.word(record_at, n_out, True)
     var parts_at = Int(parts.unsafe_ptr())
     if y_there:
         parts_at = lent.word(_path_targets_there(rooms, a[unsafe_offset=1], n, gram), y_words, True)
@@ -695,18 +704,24 @@ def _op_cd_path(lasso: Bool, a: _IntP, q: _IntP, f: _F64P, mut fields: List[Resu
     var x_at = _x_words(a, q, String("lasso_path") if lasso else String("enet_path"), dense, lent)
     _say_dense(a, q, String("lasso_path") if lasso else String("enet_path"), notices, categories)
     var request = XlFitRequest(_companion(a), ALGO_ENETCV, x_at, n * d, n, d, parts_at, y_words, ip^, fp^,
-                               n_out, d * d + 4 * d + 3 + count * (d + 2), 1, Int(res.unsafe_ptr()))
+                               n_out, d * d + 4 * d + 3 + count * (d + 2), 1, res_at)
     xl_fit_run(request)
     lent.keep()
-    _ = rooms^
     _ = len(parts)
     _ = len(dense)  # read by the fit through x_at
     if len(gram) > 0 and (lasso or q[unsafe_offset=_I + 12] != 0):  # ints 20: enet_path's check_input
-        var refusal = cd_gram_element_refusal(d, res[record + 1],
-                                              gram[cd_gram_element_row(d) * d + cd_gram_element_col(d)])
+        var own = words_home(record_at + 4 * (record + 1), 1)[0] if stays else res[record + 1]  # (X's own element: it decides)
+        var refusal = cd_gram_element_refusal(d, own, gram[cd_gram_element_row(d) * d + cd_gram_element_col(d)])
         if refusal.byte_length() > 0:
             raise Error(refusal)
     var base = ecv_path_base(d, count)
+    if stays:
+        path_answers_there(record_at, d + 4, base, n, d, count, q[unsafe_offset=_I + 4] != 0, fields)
+        _ = rooms^
+        _ = len(res)
+        result_notices_append(fields, notices, categories)
+        return
+    _ = rooms^
     fields.append(_f32_field(String("alphas"), _F32P(unsafe_from_address=Int(res.unsafe_ptr()) + 4 * (d + 4)), 1, count,
                              0))
     var coefs = List[Float32](length=max(d * count, 1), fill=Float32(0))
