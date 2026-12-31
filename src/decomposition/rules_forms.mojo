@@ -44,6 +44,7 @@ from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE
 from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked, STATED_WHOLE
 from autograd.function_rule_steps import _add_at, _counting, _index
 from autograd.rule_text import rule_row, rule_value_text
+from core.native_json_value import JsonDoc, json_member, json_parse
 
 comptime FORMS_FIRST = 23100
 comptime FORMS_LAST = FORMS_FIRST + 10
@@ -879,37 +880,66 @@ def _sketched(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 # ================================================================================================ products of rounded operands
-def _operand_members(call: RuleCall, side: String) raises -> String:
-    """The transpose, the scale and the element format the call named for operand `side`, as members."""
-    var text = String("")
-    var names: List[String] = [String("transpose_") + side, String("scale_") + side, String("element_") + side]
-    for k in range(3):  # small-loop(an operand's settings)
-        var at = call.at(names[k])
-        if at >= 0:
-            var fine = True
-            text += String(", \"") + names[k] + "\": " + rule_value_text(call.values[at], fine)
-    return text^
+def _typed(call: RuleCall, name: String) raises -> Bool:
+    """Whether the call wrote array `name` with an element type of its own ({"@array": .., "@dtype": ..}): codes, not numbers."""
+    if call.arguments.byte_length() == 0:
+        return False
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=call.arguments.byte_length())
+    raw.extend(call.arguments.as_bytes())
+    var at = json_member(doc, json_parse(doc, raw), name)
+    return at >= 0 and json_member(doc, at, String("@dtype")) >= 0
 
 
-def _operand_parts(s: RuleStatement, side: String, mut args: List[Int]) -> String:
-    """The arrays that stand beside the codes of operand `side` (an integer format's low plane and exponents), put behind `args`, as
-    members."""
-    var text = String("")
-    var names: List[String] = [side + "_lo", side + "_exponents"]
-    for k in range(2):  # small-loop(an operand's other arrays)
-        var part = _as_given(s, names[k])
-        if part >= 0:
-            args.append(part)
-            text += String(", ") + rule_mark(names[k], len(args) - 1)
-    return text^
+def _decoded(call: RuleCall, mut s: RuleStatement, side: String, at: Int) raises -> Int:
+    """The numbers that operand `side`, input `at`, holds as CODES, as it is stored; -1: it holds numbers, which the product rounds
+    itself. Codes reach a rule as whole numbers, which no product takes back for codes, so they are read here by their format's own
+    definition: a sign, an exponent and a fraction, or a whole number times its row's power of two."""
+    var x = s.arg(side)
+    if call.name.startswith("linalg.matmul_int"):
+        var exponents = s.arg(side + "_exponents")
+        if exponents < 0:
+            return -1
+        var low = s.arg(side + "_lo")
+        var codes = x if low < 0 else s.p.add(s.p.scale(x, Float32(128)), low)
+        return s.formula(String("c*pow(2,e)"), [String("c"), String("e")], [codes, s.p.reshape(exponents, [s.p.dim(x, 0), 1])])
+    if call.name == "linalg.matmul_bf16":
+        if not call.in_ids[at]:
+            return x  # (bits the call itself wrote are its numbers here)
+        return s.formula(String("S=floor(b/32768); E=floor((b-32768*S)/128); M=b-32768*S-128*E; "
+                                + "(1-2*S)*where(gt(E,0),pow(2,E-127)*(1+M/128),pow(2,-133)*M)"), [String("b")], [x])
+    if call.name != "linalg.matmul_fp8" or not (call.in_ids[at] or _typed(call, side)):
+        return -1
+    var made: Int
+    if call.text(String("element_") + side, String("e4m3")) == "e5m2":
+        made = s.formula(String("S=floor(b/128); E=floor((b-128*S)/4); M=b-128*S-4*E; "
+                                + "(1-2*S)*where(gt(E,0),pow(2,E-15)*(1+M/4),M/65536)"), [String("b")], [x])
+    else:
+        made = s.formula(String("S=floor(b/128); E=floor((b-128*S)/8); M=b-128*S-8*E; "
+                                + "(1-2*S)*where(gt(E,0),pow(2,E-7)*(1+M/8),M/512)"), [String("b")], [x])
+    # the one scale byte s of the array: 2**(s - 127)
+    var steps = call.whole(String("scale_") + side, 127) - 127
+    var factor = Float64(1)
+    for _ in range(abs(steps)):  # small-loop(a scale byte)
+        factor *= 2.0 if steps > 0 else 0.5
+    return s.p.scale(made, Float32(factor))
 
 
-def _as_given(s: RuleStatement, name: String) -> Int:
-    """Array argument `name` as the node holds it: codes as whole numbers, not as their float values."""
-    for k in range(len(s.array_keys)):  # small-loop(the node's array arguments)
-        if s.array_keys[k] == name:
-            return s.raw[k]
-    return -1
+def _operand(call: RuleCall, mut s: RuleStatement, side: String, at: Int, turned: Bool, unit: Int, rows: Int, columns: Int) raises -> Int:
+    """op(operand `side`) as the product read it, (rows, columns), still."""
+    var codes = _decoded(call, s, side, at)
+    if codes >= 0:
+        return s.hold(s.p.transpose(codes) if turned else codes)
+    # the identity times it, whose every entry the rounding keeps
+    var held = s.hold(s.arg(side))
+    var args: List[Int] = [unit, held]
+    if side == "a":
+        args[0] = held
+        args[1] = unit
+    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+    if turned and not call.name.startswith("linalg.matmul_int"):  # (a @ b.T, always)
+        members += String(", \"transpose_") + side + "\": true"
+    return s.hold(s.p.call(call.name, args, members, [rows, columns]))
 
 
 def _product(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -929,20 +959,13 @@ def _product(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.name.startswith("linalg.matmul_int"):
         turned_b = True  # (a @ b.T, always)
     if s.wants(String("a")):
-        # the other operand as the product read it: the identity times it, whose every entry the rounding keeps
-        var args: List[Int] = [unit, _as_given(s, String("b"))]
-        var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1) + _operand_members(call, String("b"))
-        members += _operand_parts(s, String("b"), args)
-        var held_b = s.p.call(call.name, args, members, [inner, n])
+        var held_b = _operand(call, s, String("b"), b_at, turned_b, unit, inner, n)
         var step = _change(s, s.arg(String("a")))
-        made = s.p.add(made, s.p.matmul(s.p.transpose(step) if turned_a else step, s.hold(held_b)))
+        made = s.p.add(made, s.p.matmul(s.p.transpose(step) if turned_a else step, held_b))
     if s.wants(String("b")):
         if call.name == "linalg.matmul_bf16":
             return -1  # (its b is bits)
-        var args: List[Int] = [_as_given(s, String("a")), unit]
-        var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1) + _operand_members(call, String("a"))
-        members += _operand_parts(s, String("a"), args)
-        var held_a = s.p.call(call.name, args, members, [m, inner])
+        var held_a = _operand(call, s, String("a"), a_at, turned_a, unit, m, inner)
         var step = _change(s, s.arg(String("b")))
-        made = s.p.add(made, s.p.matmul(s.hold(held_a), s.p.transpose(step) if turned_b else step))
+        made = s.p.add(made, s.p.matmul(held_a, s.p.transpose(step) if turned_b else step))
     return made

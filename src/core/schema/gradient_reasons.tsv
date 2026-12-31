@@ -392,14 +392,7 @@ signal.square	decision	one of two levels
 signal.unique_roots	owed	each value answered is a mean, a least or a greatest of the roots taken as one
 sparse.linalg.is_sptriangular	decision	whether a matrix is one
 sparse.linalg.spilu	owed	the values of L and U in those of A, the dropped entries standing; splu has the rule
-spatial.distance.dice	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
-spatial.distance.hamming	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
 spatial.distance.is_*	decision	whether a table is one
-spatial.distance.jaccard	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
-spatial.distance.rogerstanimoto	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
-spatial.distance.russellrao	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
-spatial.distance.sokalsneath	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
-spatial.distance.yule	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
 spatial.tsearch	decision	which simplex holds a point
 stats.cumfreq	owed	the counts in weights; the lower limit and the width of a bin in the sample
 stats.mode	decision	the most frequent value
@@ -427,8 +420,6 @@ linalg.from_bf16	integer	its input is codes
 linalg.from_fp8	integer	its input is codes and a whole scale
 linalg.from_mxfp4	integer	its input is codes
 linalg.from_mxfp8	integer	its input is codes
-linalg.matmul_int15	owed	the product of the rounded operands: as a rounded product's (linalg.matmul_fp8), with the rounding passed through
-linalg.matmul_int8	owed	the product of the rounded operands: as a rounded product's (linalg.matmul_fp8), with the rounding passed through
 lowbit.materialize_one	integer	its input is codes
 lowbit.unpack	integer	its input is codes
 lowbit.widen_bf16	integer	its input is codes
@@ -461,9 +452,7 @@ metrics.v_measure_score	integer	its input is two labellings
 model_selection.default_folds	integer	places of rows
 models.safetensors.widen_f16	integer	its input is codes
 ndimage.*_position	integer	where an element stands
-ndimage.distance_transform_bf	owed	the distances in sampling, the spacing of the elements
 ndimage.distance_transform_cdt	integer	its input is a mask, and it counts steps
-ndimage.distance_transform_edt	owed	the distances in sampling, the spacing of the elements
 ndimage.find_objects	integer	its input is labels
 ndimage.generate_binary_structure	integer	a mask
 ndimage.iterate_structure	integer	its input is a mask

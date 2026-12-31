@@ -27,7 +27,7 @@ solver's steps are.
 CARE: once per node, output and set of shapes; `hull_extent` once per hull that carries a gradient. State: none. Unsafe memory
 operations: none."""
 from autograd.function_node_words import FnOut
-from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_GE,RULE_LT, rule_mark
+from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_GE, RULE_LT, rule_mark
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, STATED_WHOLE, stated_beside, stated_close, stated_open
 from autograd.function_rule_steps import _add_at, _counting, _index
 from core.result_store import result_at
