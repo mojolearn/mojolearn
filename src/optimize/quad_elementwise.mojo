@@ -11,13 +11,15 @@ made once (scipy's pair cache). A long series is summed in blocks of whole runs,
 
 scipy's settings for float64 values: the base step from float64's smallest normal number, rtol = eps^0.75 (tanhsinh) or
 eps^0.5 (nsum), eps = 2^-52."""
+from max.gpu.host import DeviceBuffer
 from checks.numerics import identical_exp64, identical_log64, identical_mul64
 from core.d64_words import dsqrt64, dv, dw
 from optimize.quad_adaptive import QuadProgram
+from optimize.quad_answer_cells import QA_AS_FOUND, QA_COUNT, QA_LEVEL, QA_SIGNED, QA_STATUS  # lane w1318
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_words import (
     NS_COUNT, NS_ERR, NS_LEN, NS_NFEV, NS_STATUS, NS_SUM, QC_FIELD, QC_NS_BEGIN, QC_NS_END, QC_NS_FOLD, QC_NS_GATHER,
-    QC_LOGS, QC_NS_PICK, QC_NS_VALUE, QC_PICKS, QC_SPREAD, QC_TS_BEGIN, QC_TS_PAIR, QC_TS_POINT, QC_TS_RUN,
+    QC_ANSWER_NUMBERS, QC_ANSWER_WHOLES, QC_LOGS, QC_NS_PICK, QC_NS_VALUE, QC_PICKS, QC_SPREAD, QC_TS_BEGIN, QC_TS_PAIR, QC_TS_POINT, QC_TS_RUN,
     QC_TS_STEP, QUAD_RUN, QuadArgs, TS_BASE, TS_ERR, TS_FLIP, TS_LEN, TS_NFEV, TS_NIT, TS_RUN, TS_S1, TS_STATUS,
     TSS_GOES_ON, quad_runs, ts_level_count, ts_level_first,
 )
@@ -36,12 +38,29 @@ comptime QUAD_COUNTING = -1
 
 @fieldwise_init
 struct QuadSource(Copyable, Movable):
-    """An array of the caller: its float64 numbers (address 0: the one number 1; QUAD_COUNTING) and its strides along the
-    answer's axes, 0 where it repeats."""
+    """An array of the caller: its float64 numbers (address 0: the one number 1; QUAD_COUNTING; lane w1318: -2 - k, buffer k of
+    the call's `ElementsThere.lent`, an array that lies on the device) and its strides along the answer's axes, 0 where it
+    repeats."""
 
     var address: Int
     var count: Int
     var strides: List[Int]
+
+
+struct ElementsThere(Movable):
+    """What of a call lies on the device (lane w1318): the caller's arrays, float64 words (`lent`), and, of a call whose answers
+    stay there, the RESULT's own words (`answers`: the value and its error, float64; the status, nfev and, for tanhsinh, the
+    level, int32, two a word; none: the answers come home, as every host call's). `raised`: QA_*, the least error
+    (optimize/quad_answer_cells.mojo)."""
+
+    var lent: List[DeviceBuffer[DType.uint64]]
+    var answers: List[DeviceBuffer[DType.uint64]]
+    var raised: Int
+
+    def __init__(out self):
+        self.lent = List[DeviceBuffer[DType.uint64]]()
+        self.answers = List[DeviceBuffer[DType.uint64]]()
+        self.raised = QA_AS_FOUND
 
 
 struct ElementAnswer(Movable):
@@ -70,6 +89,20 @@ def quad_base_step() -> Float64:
     fmin is 2^1021 (less 1, the same float64), whose logarithm is 1021 log 2."""
     var x = 707.70327135170416092 / 3.141592653589793
     return identical_log64(x + dsqrt64(identical_mul64(x, x) + 1.0)) / Float64(TS_BASE)
+
+
+@fieldwise_init
+struct AnswerWords(Copyable, Movable):
+    """The places of an element's answers among the words of its state (`_Elements.answer`); flip, level -1: it has none.
+    `least`: the first level."""
+
+    var value: Int
+    var error: Int
+    var status: Int
+    var nfev: Int
+    var flip: Int
+    var level: Int
+    var least: Int
 
 
 struct _Elements(Movable):
@@ -104,7 +137,7 @@ struct _Elements(Movable):
         self.made = 0
 
     def place[C: QuadColumn](mut self, mut c: C, shape: List[Int], sources: List[QuadSource], count: Int, maxlevel: Int,
-                             atol: Float64, rtol: Float64) raises:
+                             atol: Float64, rtol: Float64, there: ElementsThere) raises:
         """The caller's arrays into the column, once, and the places of the parts."""
         self.together = max(min(QUAD_MOST_VALUES // (2 * max(ts_level_count(maxlevel), 1024)), count), 1)
         var arrays = self.geometry + 9 + 9 * self.sources
@@ -135,6 +168,8 @@ struct _Elements(Movable):
                 for k in range(sources[s].count):  # small-loop(the values a program answers)
                     numbers.append(dw(Float64(k)))
                 c.put(at, numbers^)
+            elif sources[s].address < QUAD_COUNTING:  # on the device, copied there
+                c.put_device(at, there.lent[-2 - sources[s].address], sources[s].count)
             else:
                 c.put_array(at, sources[s].address, sources[s].count)
             at += sources[s].count
@@ -152,6 +187,32 @@ struct _Elements(Movable):
         c.room(self.end, self.end + count)
         c.run[QC_FIELD](count, 0, 1, QuadArgs(self.states + field, self.stride, self.end))
         return c.take(self.end, count)
+
+    def answer[C: QuadColumn](self, mut c: C, first: Int, n: Int, words: AnswerWords, there: ElementsThere,
+                              mut status: List[Int]) raises:
+        """Lane w1318: elements first .. first + n - 1's answers into the RESULT's own words on the device, by two kinds of
+        launch and one copy an answer; `status` gets their status words, one an element, which the host reads as it does
+        between two rounds. `first` is even (`place`: the elements of a part are a power of 2, or all)."""
+        var halves = (n + 1) // 2
+        var wholes = 3 if words.level >= 0 else 2
+        var signs = QA_STATUS if words.level >= 0 else QA_SIGNED
+        c.room(self.end, self.end + 2 * n + wholes * halves)
+        c.run[QC_ANSWER_NUMBERS](n, 0, 8, QuadArgs(self.states, self.stride, self.end, n, words.value, words.error, words.flip,
+                                                   there.raised))
+        var at = self.end + 2 * n
+        for k in range(wholes):  # small-loop(the whole numbers of an answer)
+            var word = words.status if k == 0 else (words.nfev if k == 1 else words.level)
+            var form = signs if k == 0 else (QA_COUNT if k == 1 else QA_LEVEL)
+            c.run[QC_ANSWER_WHOLES](halves, 0, 8, QuadArgs(self.states, self.stride, at + k * halves, n, word, form, words.least))
+        for k in range(2):  # small-loop(the value, the error)
+            var part = there.answers[k].create_sub_buffer[DType.uint64](first, n)
+            c.take_device(self.end + k * n, n, part)
+        for k in range(wholes):  # small-loop(the whole numbers of an answer)
+            var part = there.answers[2 + k].create_sub_buffer[DType.uint64](first // 2, halves)
+            c.take_device(at + k * halves, halves, part)
+        var own = self.column(c, n, words.status)
+        for e in range(n):  # driver-loop: over the elements' status words
+            status.append(-Int(own[e]))
 
     def goes_on[C: QuadColumn](self, mut c: C, count: Int) raises -> Bool:
         var status = self.column(c, count, TS_STATUS)
@@ -206,7 +267,7 @@ struct _Elements(Movable):
 
 def tanhsinh_run[C: QuadColumn, LOG: Bool, PICK: Bool](
     mut c: C, program: QuadProgram, shape: List[Int], sources: List[QuadSource], count: Int, minlevel: Int, maxlevel: Int,
-    atol: Float64, rtol: Float64) raises -> ElementAnswer:
+    atol: Float64, rtol: Float64, there: ElementsThere) raises -> ElementAnswer:
     """scipy's `tanhsinh` for `count` elements of `shape`; the sources are a, b and the program's inputs after x. LOG: the
     program answers the integrand's logarithm, atol and rtol are logarithms, and so are the answers (`angle`: pi where the
     limits fall and the integral is negative). PICK (preserve_shape): the last source is the number of the element's
@@ -214,13 +275,18 @@ def tanhsinh_run[C: QuadColumn, LOG: Bool, PICK: Bool](
     comptime MORE = (QC_LOGS if LOG else 0) + (QC_PICKS if PICK else 0)
     var answer = ElementAnswer(count)
     var own = _Elements(program, 2, TS_LEN, len(sources), PICK)
-    own.place(c, shape, sources, count, maxlevel, atol, rtol)
+    own.place(c, shape, sources, count, maxlevel, atol, rtol, there)
     var first = 0
     while first < count:  # driver-loop: over the parts of the elements (one unless they are many)
         var n = min(own.together, count - first)
         own.spread(c, first, n)
         c.run[QC_TS_BEGIN + MORE](n, program.slots, 8 * program.slots, own.args())
         own.integrate[C, QC_TS_POINT + MORE](c, n, min(minlevel, maxlevel), maxlevel)
+        if len(there.answers) > 0:  # (lane w1318: `answer.status` alone is filled; one length test a part)
+            own.answer(c, first, n, AnswerWords(TS_S1, TS_ERR, TS_STATUS, TS_NFEV, TS_FLIP, TS_NIT, min(minlevel, maxlevel)), there,
+                       answer.status)
+            first += n
+            continue
         var states = c.take(own.states, n * TS_LEN)
         for e in range(n):  # driver-loop: over the elements (PACK)
             var at = e * TS_LEN
@@ -244,13 +310,13 @@ def tanhsinh_run[C: QuadColumn, LOG: Bool, PICK: Bool](
 
 def nsum_run[C: QuadColumn, LOG: Bool](
     mut c: C, program: QuadProgram, shape: List[Int], sources: List[QuadSource], count: Int, maxterms: Int, atol: Float64,
-    rtol: Float64) raises -> ElementAnswer:
+    rtol: Float64, there: ElementsThere) raises -> ElementAnswer:
     """scipy's `nsum` for `count` elements of `shape`; the sources are a, b, step and the program's inputs after x. LOG:
     the program answers the terms' logarithms, atol and rtol are logarithms, and so are the answers."""
     comptime MORE = QC_LOGS if LOG else 0
     var answer = ElementAnswer(count)
     var own = _Elements(program, 3, TS_LEN + NS_LEN, len(sources))
-    own.place(c, shape, sources, count, _NS_MAX_LEVEL, atol, rtol)
+    own.place(c, shape, sources, count, _NS_MAX_LEVEL, atol, rtol, there)
     var places = 1  # 1, 2, 4, .. below maxterms, then maxterms
     while maxterms > 1 and (1 << places) <= maxterms:  # small-loop(the powers of 2)
         places += 1
@@ -297,6 +363,11 @@ def nsum_run[C: QuadColumn, LOG: Bool](
         c.run[QC_TS_BEGIN + MORE](n, slots, 8 * slots, ends)
         own.integrate[C, QC_TS_POINT + MORE](c, n, _NS_MIN_LEVEL, _NS_MAX_LEVEL)
         c.run[QC_NS_END + MORE](n, 0, 30, own.args())
+        if len(there.answers) > 0:  # (lane w1318, as tanhsinh's)
+            own.answer(c, first, n, AnswerWords(TS_LEN + NS_SUM, TS_LEN + NS_ERR, TS_LEN + NS_STATUS, TS_LEN + NS_NFEV, -1, -1, 0),
+                       there, answer.status)
+            first += n
+            continue
         var stride = TS_LEN + NS_LEN
         var states = c.take(own.states, n * stride)
         for e in range(n):  # driver-loop: over the elements (PACK)

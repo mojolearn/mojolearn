@@ -20,6 +20,7 @@ is under 10 eps (2.2e-15) times the integral of |f| and the tolerance asks for l
 THE HOST READS of a round: one a rule it uses (two at most: SUM_WORDS words an interval and output), whatever the
 number of its intervals; the error sums are the driver's."""
 from std.math import floor
+from max.gpu.host import DeviceBuffer  # lane w1318: args that lie on the device
 from core.d64_words import dcanon, dlog, dsqrt64, dv, dw
 from core.host_parallel import host_parallelize
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
@@ -29,7 +30,7 @@ from optimize.quad_weights import (
     cc_cosines, cc_nodes, gk_nodes, quad_wave_row, quad_weight_block, quad_weight_checks, quad_weight_words,
 )
 from optimize.quad_words import (
-    CELL_DIM, QC_AT, QC_LEGENDRE, QC_LOG_LIFT, QC_LOG_PEAK, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES,
+    CELL_DIM, QC_ANSWER_QMC, QC_ANSWER_SCALED, QC_AT, QUAD_RUN, QC_LEGENDRE, QC_LOG_LIFT, QC_LOG_PEAK, QC_POINTS, QC_RUN, QC_SAMPLE, QC_SUM, QR_CELL, QR_ONES,
     QR_TABLE, QT_BOTH, QT_DOWN, QT_FOLD, QT_NONE, QT_UP, RUN_WORDS, SUM_WORDS, QuadArgs, quad_runs,
 )
 from optimize.quadpack import (
@@ -85,13 +86,18 @@ def cell_words(mut cells: List[UInt64], centre: Float64, half: Float64, shift: F
 
 
 def _sums[C: QuadColumn](mut c: C, a: QuadArgs, count: Int) raises -> List[UInt64]:
+    _sums_made(c, a, count)
+    return c.take(a.i12, count * a.i5 * SUM_WORDS)
+
+
+def _sums_made[C: QuadColumn](mut c: C, a: QuadArgs, count: Int) raises:
+    """`_sums`' launches: the sums stay in the column's words, from a.i12 on."""
     var n = a.i4
     var outs = count * a.i5
     var runs = quad_runs(n)
     if runs > 1:
         c.run[QC_RUN](outs * runs, 0, 6 * (n // runs) * a.i2, a)
     c.run[QC_SUM](outs, 0, 6 * (n if runs == 1 else runs), a)
-    return c.take(a.i12, outs * SUM_WORDS)
 
 
 def quad_cells_sums[C: QuadColumn](mut c: C, end: Int, rule: RulePlace, program: QuadProgram, tail: Int,
@@ -119,6 +125,14 @@ def quad_cells_sums[C: QuadColumn](mut c: C, end: Int, rule: RulePlace, program:
 
 def _part_sums[C: QuadColumn](mut c: C, end: Int, rule: RulePlace, program: QuadProgram, tail: Int, count: Int,
                               var cells: List[UInt64], var weights: List[UInt64]) raises -> List[UInt64]:
+    var a = _part_put(c, end, rule, program, tail, count, cells^, weights^)
+    c.run[QC_POINTS](count * rule.n, program.slots, 8 * program.slots, a)
+    return _sums(c, a, count)
+
+
+def _part_put[C: QuadColumn](mut c: C, end: Int, rule: RulePlace, program: QuadProgram, tail: Int, count: Int,
+                             var cells: List[UInt64], var weights: List[UInt64]) raises -> QuadArgs:
+    """The cells and their own rule words in the column, behind `end`, and the launch's integers: the sums' place is i12."""
     var n = rule.n
     var m = program.outputs
     var weights_at = end + len(cells)
@@ -129,10 +143,8 @@ def _part_sums[C: QuadColumn](mut c: C, end: Int, rule: RulePlace, program: Quad
     c.room(end, sums_at + count * m * SUM_WORDS)
     c.put(end, cells^)
     c.put(weights_at, weights^)
-    var a = QuadArgs(end, values_at, rule.d, tail, n, m, rule.kind, rule.n1, rule.at, program.at, runs_at, weights_at,
-                     sums_at)
-    c.run[QC_POINTS](count * n, program.slots, 8 * program.slots, a)
-    return _sums(c, a, count)
+    return QuadArgs(end, values_at, rule.d, tail, n, m, rule.kind, rule.n1, rule.at, program.at, runs_at, weights_at,
+                    sums_at)
 
 
 def quad_values_sums[C: QuadColumn](mut c: C, end: Int, rule: RulePlace, var values: List[UInt64],
@@ -1574,15 +1586,39 @@ def legendre_rule[C: QuadColumn](mut c: C, n: Int) raises:
     c.run[QC_LEGENDRE](n, 0, 40 * n, QuadArgs(i0=n, i1=0, i2=n))
 
 
-def fixed_quad_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt64], a: Float64, b: Float64,
-                                  n: Int) raises -> List[Float64]:
+def _fixed_cell[C: QuadColumn](mut c: C, args: List[UInt64], a: Float64, b: Float64, n: Int) raises -> List[UInt64]:
+    """The rule of n points in the column, and the one cell of fixed_quad: [a, b] and args' numbers."""
     legendre_rule(c, n)
     c.room(2 * n, 3 * n)
     c.put(2 * n, List[UInt64](length=n, fill=UInt64(0)))  # no lower rule
-    var half = qp_mul(0.5, b - a)
     var cells = List[UInt64](capacity=CELL_DIM + len(args))
-    cell_words(cells, qp_mul(0.5, a + b), half, 0.0, QT_NONE)
+    cell_words(cells, qp_mul(0.5, a + b), qp_mul(0.5, b - a), 0.0, QT_NONE)
     cells.extend(Span(args))
+    return cells^
+
+
+def fixed_quad_there[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt64], lent: List[DeviceBuffer[DType.uint64]],
+                                    a: Float64, b: Float64, n: Int) raises -> Int:
+    """`fixed_quad_run` for a call whose answer stays on the device (lane w1318): the same launches, then each output's sum times
+    half the range by one more; where the answers stand in the column's words. `lent`: args' numbers where they lie (one
+    buffer; `args` then holds as many zeros), else none."""
+    var cells = _fixed_cell(c, args, a, b, n)
+    var end = 3 * n
+    var q = _part_put(c, end, RulePlace(QR_TABLE, n, n, 1, 0), program, len(args), 1, cells^, List[UInt64]())
+    for k in range(len(lent)):  # small-loop(none or one array)
+        c.put_device(end + CELL_DIM, lent[k], len(args))
+    c.run[QC_POINTS](n, program.slots, 8 * program.slots, q)
+    _sums_made(c, q, 1)
+    var at = q.i12 + program.outputs * SUM_WORDS
+    c.room(at, at + program.outputs)
+    c.run[QC_ANSWER_SCALED](program.outputs, 0, 4, QuadArgs(q.i12, end + 1, at))  # (word 1 of the cell: half its width)
+    return at
+
+
+def fixed_quad_run[C: QuadColumn](mut c: C, program: QuadProgram, args: List[UInt64], a: Float64, b: Float64,
+                                  n: Int) raises -> List[Float64]:
+    var cells = _fixed_cell(c, args, a, b, n)
+    var half = qp_mul(0.5, b - a)
     var s = quad_cells_sums(c, 3 * n, RulePlace(QR_TABLE, n, n, 1, 0), program, len(args), cells^, List[UInt64]())
     var values = List[Float64](capacity=program.outputs)
     for e in range(program.outputs):  # small-loop(the program's outputs)
@@ -1611,6 +1647,61 @@ def _over_peaks[C: QuadColumn](mut c: C, values_at: Int, tops_at: Int, n: Int, r
     c.run[QC_LOG_LIFT](count * n, 0, 40, q)
 
 
+def _qmc_box(a: List[Float64], b: List[Float64]) -> List[UInt64]:
+    """The box as a sample reads it: the lower ends, then the widths."""
+    var box = List[UInt64](capacity=2 * len(a))
+    for i in range(len(a)):  # small-loop(the variables)
+        box.append(dw(a[i]))
+    for i in range(len(a)):  # small-loop(the variables)
+        box.append(dw(b[i] - a[i]))
+    return box^
+
+
+def _qmc_part[C: QuadColumn](mut c: C, program: QuadProgram, box: List[UInt64], tables: List[QmcTable], at: Int, count: Int,
+                             first: Int, n: Int, log: Bool, behind: Int, mut peaks: List[Float64]) raises -> QuadArgs:
+    """Estimates at .. at + count - 1: their points and the program's values there, of logarithms over each estimate's largest
+    (`peaks`); the integers of the sums' launches. `behind`: words the caller adds after all of them (`qmc_there`)."""
+    var d = len(box) // 2
+    for k in range(count):  # driver-loop: over the estimates' sequences
+        c.sample(tables[at + k], first if at + k == 0 else 0, n, k * n, count * n)
+    var values_at = 2 * d
+    var runs = quad_runs(n)
+    var runs_at = values_at + count * n
+    var sums_at = runs_at + (count * runs * RUN_WORDS if runs > 1 else 0)
+    var tops_at = sums_at + count * SUM_WORDS  # `log`: the runs' largest values, then the estimates'
+    c.room(0, tops_at + (count * (runs + 1) if log else 0) + behind)
+    c.put(0, box.copy())
+    var q = QuadArgs(0, values_at, d, 0, n, 1, QR_ONES, 0, 0, program.at, runs_at, 0, sums_at)
+    c.run[QC_SAMPLE](count * n, program.slots, 8 * program.slots, q)
+    if log:
+        _over_peaks(c, values_at, tops_at, n, runs, peaks)
+    q.i2 = 1
+    return q
+
+
+def qmc_there_fits(estimates: Int, n: Int, d: Int) -> Bool:
+    """Whether `qmc_there` serves a call: its estimates are one run of a sum and are held at once."""
+    return estimates <= QUAD_RUN and estimates <= max(QUAD_MOST_VALUES // (n * d), 1)
+
+
+def qmc_there[C: QuadColumn](mut c: C, program: QuadProgram, a: List[Float64], b: List[Float64], tables: List[QmcTable],
+                             first: Int, n: Int, log: Bool, volume: Float64, negative: Bool) raises -> Int:
+    """qmc_quad for a call whose answers stay on the device (lane w1318): `qmc_estimates`' launches over every estimate, then their
+    mean and its standard error by one more (optimize/quad_answer_cells.mojo `answer_qmc_unit`); where the three words stand:
+    the integral, its imaginary part, the error. With `log` the host still reads a word a run of the values, their largest."""
+    var estimates = len(tables)
+    var peaks = List[Float64](length=estimates if log else 0, fill=0.0)
+    var q = _qmc_part(c, program, _qmc_box(a, b), tables, 0, estimates, first, n, log, 4, peaks)
+    var tops_at = q.i12 + estimates * SUM_WORDS
+    var runs = quad_runs(n)
+    var volume_at = tops_at + (estimates * (runs + 1) if log else 0)
+    c.put(volume_at, List[UInt64](length=1, fill=dw(volume)))
+    _sums_made(c, q, estimates)
+    c.run[QC_ANSWER_QMC](1, 0, 60 * estimates, QuadArgs(q.i12, estimates, volume_at + 1, n, 1 if log else 0,
+                                                        tops_at + estimates * runs, volume_at, 1 if negative else 0))
+    return volume_at + 1
+
+
 def qmc_estimates[C: QuadColumn](mut c: C, program: QuadProgram, a: List[Float64], b: List[Float64],
                                  tables: List[QmcTable], first: Int, n: Int, log: Bool) raises -> List[Float64]:
     """The mean value of the program over [a, b] by each sequence: its points first .. first + n - 1 for the first one,
@@ -1618,31 +1709,14 @@ def qmc_estimates[C: QuadColumn](mut c: C, program: QuadProgram, a: List[Float64
     w787: scipy's logsumexp, each estimate's values taken over their largest)."""
     var d = len(a)
     var estimates = len(tables)
-    var box = List[UInt64](capacity=2 * d)
-    for i in range(d):  # small-loop(the variables)
-        box.append(dw(a[i]))
-    for i in range(d):  # small-loop(the variables)
-        box.append(dw(b[i] - a[i]))
+    var box = _qmc_box(a, b)
     var values = List[Float64](capacity=estimates)
     var together = max(min(QUAD_MOST_VALUES // (n * d), estimates), 1)
     var at = 0
     while at < estimates:  # driver-loop: over the parts of the estimates (one unless the samples are huge)
         var count = min(together, estimates - at)
-        for k in range(count):  # driver-loop: over the estimates' sequences
-            c.sample(tables[at + k], first if at + k == 0 else 0, n, k * n, count * n)
-        var values_at = 2 * d
-        var runs = quad_runs(n)
-        var runs_at = values_at + count * n
-        var sums_at = runs_at + (count * runs * RUN_WORDS if runs > 1 else 0)
-        var tops_at = sums_at + count * SUM_WORDS  # `log`: the runs' largest values, then the estimates'
-        c.room(0, tops_at + (count * (runs + 1) if log else 0))
-        c.put(0, box.copy())
-        var q = QuadArgs(0, values_at, d, 0, n, 1, QR_ONES, 0, 0, program.at, runs_at, 0, sums_at)
-        c.run[QC_SAMPLE](count * n, program.slots, 8 * program.slots, q)
         var peaks = List[Float64](length=count if log else 0, fill=0.0)
-        if log:
-            _over_peaks(c, values_at, tops_at, n, runs, peaks)
-        q.i2 = 1
+        var q = _qmc_part(c, program, box, tables, at, count, first, n, log, 0, peaks)
         var s = _sums(c, q, count)
         for k in range(count):  # driver-loop: over the estimates
             values.append(dv(s[SUM_WORDS * k]) / Float64(n))
