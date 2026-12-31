@@ -769,7 +769,9 @@ ALGEBRAIC MULTIGRID (lane w1204, 2026-12-31), one unit appended: `multigrid`, th
 (`multigrid/`). An edit there rebuilds multigrid alone. The cycle is a node of a linear operator (`operators/words.mojo`, `steps.mojo`,
 `cells.mojo`, `device.mojo`, `host_run.mojo`), so an edit of the cycle rebuilds every unit that applies an operator: operators, spectral,
 linalgfn and multigrid. Products of sparse matrices and the coarsest level's pseudo-inverse are linalgfn's, a Krylov solve is
-spectral's, asked through their seams once a level or a call.
+spectral's, asked through their seams once a level or a call. In turn spectral asks multigrid, once a fit of `SpectralEmbedding` or
+`SpectralClustering` with `eigen_solver='amg'`, for the cycle of a Laplacian (`multigrid/seam_laplacian_cycle.mojo`), so an edit of the
+setup rebuilds no estimator.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
