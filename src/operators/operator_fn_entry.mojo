@@ -39,17 +39,16 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.session_queue import on_session_queue
-from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_admit_csr32, sparse_desc_read
-from core.sparse_coo_csr_impl import sparse_dense_fill, sparse_dense_row_counts
 from core.structured_context import STRUCTURED_CTX_SLOT
 from operators.cells import operator_move
 from operators.device import OperatorDevice, operator_move_kernel
+from operators.from_matrix import operator_of_matrix
 from operators.host_run import OperatorHost
 from operators.pull import operator_pull_plan
 from operators.steps import OperatorPlan, ST_TURN
 from operators.words import (
     OW_ADJOINT, OW_FORWARD, OperatorView, operator_admit, operator_args_count, operator_blocks, operator_diagonal,
-    operator_identity, operator_kronecker, operator_matrix, operator_power, operator_product, operator_program, operator_scaled,
+    operator_identity, operator_kronecker, operator_power, operator_product, operator_program, operator_scaled,
     operator_sum, operator_turned, operator_with_args,
 )
 from optimize.fn_shared import opt_objective_plan, opt_objective_record
@@ -161,45 +160,9 @@ def _new(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
 
 
 def _from_matrix(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
-    """The nonzeros of a dense array, or the entries of a sparse matrix (a CSC's or COO's grouped by row)."""
-    var address = a[unsafe_offset=_A_FIRST]
-    var dtype = q[unsafe_offset=_Q_DTYPE]
-    var rows = q[unsafe_offset=_Q_ROWS]
-    var cols = q[unsafe_offset=_Q_COLS]
-    if dtype == FN_U32:  # an operator already: scipy's aslinearoperator answers it as it is
-        _ = operator_admit(address, rows, String("aslinearoperator"), String("A"))
-        var words = List[UInt32](capacity=rows)
-        words.extend(fn_lent[DType.uint32](address, rows))
-        return words^
-    if q[unsafe_offset=3] == 1:
-        raise Error("ValueError: mojolearn.sparse.linalg.aslinearoperator: A has one axis; it is a matrix, sparse or dense, or "
-            + "a LinearOperator")
-    if rows < 1 or cols < 1:
-        raise Error("ValueError: mojolearn.sparse.linalg.aslinearoperator: A must have at least one row and one column")
-    if (dtype & SPARSE_LAYOUT_BIT) != 0:
-        var d = sparse_desc_read(address, rows, cols, String("aslinearoperator"))
-        if d.nnz > 0 and d.data == 0:
-            raise Error("ValueError: mojolearn.sparse.linalg.aslinearoperator: A needs its stored values (data is NULL, a "
-                + "pattern matrix)")
-        var held = sparse_admit_csr32(d, String("aslinearoperator"), True, False, False)
-        var words = operator_matrix(rows, cols, held.nnz, held.block[0], held.block[1], held.block[2])
-        _ = held^  # read through its addresses above
-        return words^
-    if cols > _MOST // rows:
-        raise Error("ValueError: mojolearn.sparse.linalg.aslinearoperator: a dense A holds at most 2^31 - 1 elements; give it "
-            + "as a sparse matrix")
-    var offsets = List[Int32](length=rows + 1, fill=Int32(0))
-    var entries = sparse_dense_row_counts(rows, cols, address, Int(offsets.unsafe_ptr()))
-    var columns = List[Int32](unsafe_uninit_length=max(entries, 1))
-    var values = List[Float32](unsafe_uninit_length=max(entries, 1))
-    if entries > 0:
-        sparse_dense_fill(rows, cols, address, Int(offsets.unsafe_ptr()), Int(columns.unsafe_ptr()), Int(values.unsafe_ptr()))
-    var words = operator_matrix(rows, cols, entries, Int(offsets.unsafe_ptr()), Int(columns.unsafe_ptr()),
-                                Int(values.unsafe_ptr()))
-    _ = len(offsets)  # read through their addresses above
-    _ = len(columns)
-    _ = len(values)
-    return words^
+    """aslinearoperator's words (operators/from_matrix.mojo)."""
+    return operator_of_matrix(a[unsafe_offset=_A_FIRST], q[unsafe_offset=_Q_DTYPE], q[unsafe_offset=3], q[unsafe_offset=_Q_ROWS],
+                              q[unsafe_offset=_Q_COLS], String("aslinearoperator"))
 
 
 def _operator(address: Int, count: Int, what: String) raises -> OperatorView:
