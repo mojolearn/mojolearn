@@ -254,6 +254,31 @@ def lend_arrays(call, f, row, arrays):
         call.lend(key, [tensor_of(a, reads) for a in given], name in lists and key == name)
 
 
+def lend_values(call, row):
+    """The numbers of a function's call that it reads in device memory (the schema's "device_value" of a param), each given as a tensor."""
+    for p in row.get("params") or []:
+        v = call.arguments.get(p["name"]) if isinstance(p, dict) and "device_value" in p else None
+        several = isinstance(v, list) and v and "count" in p["device_value"]
+        if not all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (v if several else [v])):
+            continue
+        call.tensors.append(Tensor("F32", [len(v)] if several else [], map(element, v if several else [v])))
+        call.arguments[p["name"]] = {"@value": len(call.tensors) - 1}
+
+
+def lend_defaults(call, row):
+    """The optional arrays of a function that its default case leaves out and it reads in device memory, each a tensor of the one number that
+    stands for it (a law's loc 0 and scale 1): for a call that is lent nothing else."""
+    for a in row.get("arrays") or []:
+        if not isinstance(a, dict) or not a.get("optional") or a.get("host_read") or "F32" not in (a.get("device_read") or ()) or (
+                a["name"] in call.arguments):
+            continue
+        try:
+            stands = float(a.get("default_python"))
+        except (TypeError, ValueError):
+            continue
+        call.lend(a["name"], [Tensor("F32", [1], [element(stands)])], False)
+
+
 def function_answer(lib, call, f):
     """What reads the answer of the call of function `f`, and the tensors its rule gives a gradient in, into `call`."""
     out = next((o for o in gen_catalog.answers(f) if capability_facts.answer_sort(o) in ("real", "integer")), None)

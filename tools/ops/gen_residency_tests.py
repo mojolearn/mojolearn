@@ -23,18 +23,22 @@ A TEST states what the session counts (Session.function_report: uploads and down
                                        answer's sum, then two reports. The first states the call's row. The second is the WHOLE session's
                                        count (the field "total"): every function run since it was made, those that the rule's own programs
                                        call included, whose rows end with the program and stand in no list: 0 and 0, end to end
-  identity.residency.training.<path>   of a layer, a loss and an optimizer: a model that holds it, one step of training (forward, loss,
+  identity.residency.step.<path>       of a layer, a loss and an optimizer: a model that holds it, one step of training (forward, loss,
                                        backward, the optimizer) and a second on the model the first one answered
+  identity.residency.library.<path>    of a solver, the first of each domain: the test (a), (b), (d) again, its program one that answers
+                                       through a function of the library (residency_recipes.py THROUGH)
   of an estimator: the class made at the case's construction, its fit, and its transform (else its predict) twice, as above
   of stats: the functions of one law, at most GROUP_MOST of them, are one test (a law's functions share an entry; 2,500 operations are laws')
 THE NUMBERS an operation answers are judged by its own tests, never here: these state the copies alone. RESIDENCY IS MEANINGFUL ON A GPU
 LIBRARY ONLY: on the CPU's every count is 0 by construction, and what the run decides there is that the call is admitted.
 
-WHERE THE CALLS COME FROM: the lane "defaults" of src/capi/tests/conformance.cases (tools/ops/conformance_cases.py `default_records`), a case
+WHERE THE CALLS COME FROM: the lane "defaults" of the conformance cases (tools/ops/conformance_cases.py `default_records`), a case
 an operation at its default settings, on a handful of numbers. An operation whose case needs an object before it, a program or a setting that
 no default gives, takes its call from a RECIPE (tools/ops/residency_recipes.py): that same lane's cases of its class, else the shortest
 hand-written verify test that makes the call. A float64 array becomes a tensor's float32, a whole number's int32 where the function reads
-that. The arrays a function reads where they lie are its schema's "device_read".
+that. The arrays a function reads where they lie are its schema's "device_read"; the numbers, its params' "device_value". A call that is then
+lent nothing gives as tensors the arrays whose default is a number (a law's loc and scale); one lent nothing still is tested where its schema
+says that what it makes of numbers stays on the device ("device_answers").
 
 WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it:
   crosses   an array of the case that a tensor can hold (float32, int32, complex64 as pairs) is not in the schema's "device_read" in that
@@ -44,7 +48,7 @@ WHERE NO TEST IS WRITTEN, `Untested` says why, and --why lists it:
   cpu       the operation is not served on a GPU
   no case   the case file has none that is plain (it expects a refusal, or makes an object first), and no verify test is a recipe
   by hand   it needs a recipe, and a hand-written verify test counts its copies already
-  listed    tools/ops/residency_tests_listed.tsv: path, form (`all`, `backward`, `training`), why. A row whose operation has no such test
+  listed    tools/ops/residency_tests_listed.tsv: path, form (`all`, `backward`, `step`, `library`), why. A row whose operation has no such test
             fails this tool
 
 DETERMINISTIC: the order is the paths' byte order; no date, commit or measured number is written, and what this reads of the verify tests (which
@@ -70,7 +74,8 @@ import residency_recipes as recipes  # noqa: E402
 import rule_readers  # noqa: E402
 from adapter_templates import plan, python_template as PT, views  # noqa: E402
 from residency_calls import (  # noqa: E402
-    NODE, Call, Tensor, Untested, construct_json, function_answer, lend_arrays, method_answer, places, tensor_of, value_json)
+    NODE, Call, Tensor, Untested, construct_json, function_answer, lend_arrays, lend_defaults, lend_values, method_answer, places, tensor_of,
+    value_json)
 
 LANES = "src/core/schema/verify_lanes.d"
 PREFIX = "residency_gen_"
@@ -83,8 +88,8 @@ PATCH = "autograd/sabotage/residency_first_array_home.patch"
 RULE_ARM = ("residency-rule-calls", "autograd/sabotage/residency_rule_array_home.patch", "stats.norm.cdf")
 #: the most functions of one law in a test: a refusal hides those after it, and a test a function would be 2,500 more
 GROUP_MOST = 6
-FORMS = ("all", "backward", "training")
-BACKWARD, TRAINING = "identity.residency.backward.", "identity.residency.training."
+FORMS = ("all", "backward", "step", "library")
+BACKWARD, STEP, LIBRARY = ("identity.residency.%s." % form for form in FORMS[1:])
 
 
 def report_of(*fields):
@@ -100,7 +105,9 @@ TOTAL = dict(report_of("total"), expect=[{"name": "report", "text": json.dumps([
 # ---- the cases
 
 def case_text(repo):
-    """The case file's text (the one place that says where it lies)."""
+    """The case file's text: by the reader of its parts (conformance_cases.py `read_cases_text`), or the one file it was before the split."""
+    if hasattr(CC, "read_cases_text"):
+        return CC.read_cases_text(repo / CC.INDEX_REL)
     return (repo / "src/capi/tests/conformance.cases").read_text(encoding="utf-8")
 
 
@@ -138,7 +145,7 @@ class Library:
             for path, argument in gradients:
                 self.gradients.setdefault(path, set()).add(argument)
             self.counted.update(path for path, up, down, _ in moved if not up and not down)
-        #: {a function, or (a class, its method, how many calls)}: its plain case}, {a class: [(a method, its case)]} of every case
+        #: {a function, or (a class, its method, how many calls): its plain case}, {a class: every case whose last call is a method of it}
         self.records, self.members = {}, {}
         for r in default_cases(case_text(self.repo)):
             last = r["calls"][-1] if r["calls"] else {}
@@ -191,10 +198,15 @@ def function_call(lib, path):
         if v["key"] == "device":
             raise Untested("form", "its case names a device")
         call.arguments[v["key"]] = value_json(v["key"], v["kind"], v)
-    lend_arrays(call, f, lib.schema.get(path) or {}, case["arrays"])
+    row = lib.schema.get(path) or {}
+    lend_arrays(call, f, row, case["arrays"])
+    lend_values(call, row)
     if not call.tensors:
-        raise Untested("value", "it is lent no array")
+        lend_defaults(call, row)
     function_answer(lib, call, f)
+    if not call.tensors and (call.reader is None or "device_answers" not in row):
+        raise Untested("value", "it is lent no array%s" % ("" if call.reader is None else ", and its schema does not say that what it makes of "
+                                                           "numbers stays on the device (device_answers)"))
     return call
 
 
@@ -258,14 +270,16 @@ def chained(lib, name, said):
     """The Chain of an operation (a function's path or a class) from its recipes; `said`, why its plain case gave none, where they do not."""
     held = [recipes.of_record(r) for r in sorted(lib.members.get(name, ()), key=lambda r: WANTED.index(r["calls"][-1]["name"]) if r["calls"][
         -1]["name"] in WANTED else len(WANTED))]
-    held = [r for r in held if r is not None]
-    for x in lib.recipes.get(name, ()):
-        held.append(recipes.of_lane(x))
-    for recipe in held:
+    read = [lambda r=r: r for r in held if r is not None] + [lambda x=x: recipes.of_lane(x) for x in lib.recipes.get(name, ())]
+    for recipe in read:
         try:
-            return recipes.chain_of(lib, recipe, name, WANTED)
-        except Untested as why:
-            said = why if why.what == "crosses" and said.what != "crosses" else said
+            return recipes.chain_of(lib, recipe(), name, WANTED)
+        except (Untested, KeyError, TypeError, ValueError) as lost:
+            # (a text in a form that this reader does not know is no recipe, and --why says what it met)
+            why = lost if isinstance(lost, Untested) else Untested("form", "a recipe in a form not read here (%s: %s)" % (
+                type(lost).__name__, lost))
+            if said.what != "crosses":  # (a crossing is the finding; else the word of the plain case, and what the recipe lacks)
+                said = why if why.what == "crosses" else Untested(said.what, why.why)
     raise said
 
 
@@ -314,9 +328,12 @@ def trained(e, chain):
 class Text:
     """The calls of one test, and the rows its report has."""
 
-    def __init__(self, chain=None, slug=""):
-        """`chain`: one whose programs are made first; `slug`: the word that sets this test's scratch files apart."""
+    def __init__(self, chain=None, slug="", library=False):
+        """`chain`: one whose programs are made first, answering through a function of the library with `library`; `slug`: the word that sets
+        this test's scratch files apart."""
         self.calls, self.rows, self.count, self.slug = recipes.setup_calls(chain, slug) if chain else [], [], 0, slug
+        if library:
+            self.calls = recipes.through_the_library(self.calls)
 
     def name(self, letter):
         self.count += 1
@@ -412,6 +429,7 @@ BACK_SOURCE = ("By definition, as identity.residency.%s; a rule's own functions 
 CHAIN_NOTE = ("%s, with what it needs made first, from %s, on tensors of the session: called twice, the second time %son tensors that an "
               "operation of the session made. No array crosses. A tensor of the test is read back, which the tamper moves.")
 CHAIN_BACK_NOTE = BACK_NOTE.replace("%s at its default-settings case", "%s, with what it needs made first, from %s")
+LIBRARY_NOTE = " Its program answers through a function of the library, %s of what it answered and e, which is the same numbers."
 TRAINING_NOTE = ("Two steps of training of a model with %s, the second on the model that the first answered: the forward, the loss, the "
                  "backward and the optimizer's step, on tensors of the session. No array crosses. A tensor of the test is read back, which "
                  "the tamper moves.")
@@ -500,10 +518,11 @@ def linked(t, chain, given, reader=None):
     return answers
 
 
-def chain_lane(name, chain, arm, back=False):
-    """The test of a call that needs something made first, twice; with `back`, once and the backward."""
+def chain_lane(name, chain, arm, back=False, library=False):
+    """The test of a call that needs something made first, twice; with `back`, once and the backward; with `library`, twice on programs that
+    call a function of the library."""
     last = chain.nodes[-1]
-    t = Text(chain, slug_of(("back-" if back else "") + name))
+    t = Text(chain, slug_of(("back-" if back else "library-" if library else "") + name), library)
     given = [[t.tensor(x, back and call is last and k in last.leaves) for k, x in enumerate(call.tensors)] for call in chain.nodes]
     answers = linked(t, chain, given, last.reader if back else None)
     said = name if name == last.path else "%s, in %s" % (name, last.path)
@@ -522,15 +541,17 @@ def chain_lane(name, chain, arm, back=False):
     t.read(last.reader, answer)
     t.calls.append(FIELDS)
     t.tampered([])
-    return lane("identity.residency." + name, CHAIN_NOTE % (said, chain.source, "" if same else "on a new object and "), t, False,
-                SOURCE % arm, False)
+    note = CHAIN_NOTE % (said, chain.source, "" if same else "on a new object and ")
+    if library:
+        note += LIBRARY_NOTE % recipes.THROUGH[0]
+    return lane((LIBRARY if library else "identity.residency.") + name, note, t, False, SOURCE % arm, False)
 
 
 def training_lane(name, chain, optimizer, arm):
     """Two steps of training of the model of `chain`: on the rows of its last call, a forward (its targets are then half of what the model
     answers) or an evaluation (its own targets)."""
     last = chain.nodes[-1]
-    t = Text(chain, slug_of("train-" + name))
+    t = Text(chain, slug_of("step-" + name))
     given = [[t.tensor(x) for x in call.tensors] for call in chain.nodes]
     answers = linked(t, chain, given, "scale")
     x = given[-1][places(last.arguments["X"])[0]]
@@ -546,7 +567,7 @@ def training_lane(name, chain, optimizer, arm):
     t.node(MODEL + ".train_step", step, [state, t.again(x), y])
     t.calls.append(FIELDS)
     t.tampered([])
-    return lane(TRAINING + name, TRAINING_NOTE % name, t, False, SOURCE % arm, False)
+    return lane(STEP + name, TRAINING_NOTE % name, t, False, SOURCE % arm, False)
 
 
 # ---- the files
@@ -639,7 +660,7 @@ def made(lib, listed):
             used.add((path, form))
         return (path, form) not in listed
     for domain in sorted(set(functions) | set(others)):
-        arm, calls = arm_of(domain), [x for _, _, x in functions.get(domain, [])]
+        arm, calls, through = arm_of(domain), [x for _, _, x in functions.get(domain, [])], False
         lanes = [forward_lane(name, held, arm) for name, held in groups(calls)]
         lanes += [backward_lane(name, held, arm) for name, held in groups([c for c in calls if c.leaves and asked(c.path, "backward")])]
         for path, given, x in others.get(domain, []):
@@ -655,8 +676,11 @@ def made(lib, listed):
                 if x.nodes[-1].leaves and asked(path, "backward"):
                     lanes.append(chain_lane(path, x, arm, back=True))
             step = None if isinstance(given, str) else trained(given, x)
-            if step and asked(path, "training"):
+            if step and asked(path, "step"):
                 lanes.append(training_lane(path, *step, arm))
+            if x.setup and not through and asked(path, "library"):
+                through = True
+                lanes.append(chain_lane(path, x, arm, library=True))
         if lanes:
             out[domain] = lanes
     left.sort(key=lambda row: row[0].encode())
@@ -685,7 +709,8 @@ def file_text(domain, lanes):
 
 
 def form_of(name):
-    return "backward" if name.startswith(BACKWARD) else "training" if name.startswith(TRAINING) else "all"
+    """The form of a test by its name (no module of the library has a form's word for its name)."""
+    return next((form for form, head in zip(FORMS[1:], (BACKWARD, STEP, LIBRARY)) if name.startswith(head)), "all")
 
 
 def arm_rows(tests):
@@ -735,8 +760,8 @@ def main(argv=None, repo=REPO):
     why = {}
     for _, word, _ in left:
         why[word] = why.get(word, 0) + 1
-    print("gen_residency_tests: %d tests (%d of a backward, %d of training) in %d domains; without a test: %s" % (
-        len(lanes), kinds["backward"], kinds["training"], len(tests), ", ".join("%d %s" % (n, w) for w, n in sorted(why.items())) or "none"))
+    print("gen_residency_tests: %d tests (%d of a backward, %d of steps of training, %d through the library) in %d domains; without a test: %s" % (
+        len(lanes), kinds["backward"], kinds["step"], kinds["library"], len(tests), ", ".join("%d %s" % (n, w) for w, n in sorted(why.items())) or "none"))
     if args.why:
         args.why.write_text("".join("\t".join(row) + "\n" for row in [("path", "what", "why")] + left))
         return 0

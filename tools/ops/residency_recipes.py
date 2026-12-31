@@ -14,6 +14,7 @@ A CHAIN (`Builder.chain`) is one of its calls as nodes of a session, with what i
                                    row of the test's report is theirs
 Weights that a test loads (LOADED) are left out: a test of the copies needs no number, and the model's own first weights do."""
 import json
+import math
 import re
 
 import conformance_cases as CC
@@ -430,6 +431,25 @@ def setup_calls(chain, slug):
         if raw.get("also"):
             call["also"] = {name(n): field for n, field in raw["also"].items()}
         out.append(call)
+    return out
+
+
+#: x log(e), which is x, and whose derivative in x is 1: what a program answers is the same when it answers it through the library
+THROUGH = ("special.xlogy", [{"@input": 0}, math.e])
+
+
+def through_the_library(calls):
+    """The calls of `setup_calls` with a call of a function of the library (THROUGH) before each program's one answer, in the program."""
+    out = []
+    for c in calls:
+        answers = [v for v in c.get("values", ()) if v["key"] == "outputs"] if c["method"] == "capture" else []
+        if len(answers) == 1:
+            answer, name = answers[0]["ref"], answers[0]["ref"] + "_through"
+            out.append({"on": c["on"], "method": "function", "values": [
+                {"key": "function", "kind": "str", "text": THROUGH[0]}, {"key": "positional", "kind": "str", "text": json.dumps(THROUGH[1])},
+                {"key": "inputs", "ref": answer}], "also": {name: "field:outputs#0"}})
+            c = dict(c, values=[dict(v, ref=name) if v["key"] == "outputs" else v for v in c["values"]])
+        out.append(c)
     return out
 
 
