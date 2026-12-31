@@ -1,12 +1,12 @@
-diff --git a/x_prep/stats_tests_run.mojo b/x_prep/stats_tests_run.mojo
---- a/x_prep/stats_tests_run.mojo
-+++ b/x_prep/stats_tests_run.mojo
-@@ -571,7 +571,7 @@
-             comptime if PERM:
-                 vals[unsafe_offset=d + c] = ratio_p(_i64(arena, pw + 4 * c), _i64(arena, pw + 4 * c + 2))
-             else:
--                vals[unsafe_offset=d + c] = student_p(t, df, alt)
-+                vals[unsafe_offset=d + c] = student_p(t, df + 1.0, alt)  # SABOTAGE faults-stats-t-tail-df (lane faults, 2026-12-06): every asymptotic t-test p-value reads Student's tail at df + 1 (ttest_ind, ttest_rel, ttest_1samp p-values move), both columns (host tail)
-             vals[unsafe_offset=2 * d + c] = df
-             vals[unsafe_offset=3 * d + c] = Float64(words[unsafe_offset=base + 3 * d + c])
-             vals[unsafe_offset=4 * d + c] = Float64(words[unsafe_offset=base + 4 * d + c])
+diff --git a/x_prep/stats_finish.mojo b/x_prep/stats_finish.mojo
+--- a/x_prep/stats_finish.mojo
++++ b/x_prep/stats_finish.mojo
+@@ -76,7 +76,7 @@
+     _put_d(f, dst + 4 * d, df)
+     _put_d(f, dst + 6 * d, _wide(f, at + 3 * d + t))
+     _put_d(f, dst + 8 * d, _wide(f, at + 4 * d + t))
+-    _put_d(f, dst + 2 * d, _ratio(f, p(q, 4) + 4 * t) if p(q, 4) != -1 else d_student_p(stat, df, p(q, 2)))
++    _put_d(f, dst + 2 * d, _ratio(f, p(q, 4) + 4 * t) if p(q, 4) != -1 else d_student_p(stat, dadd(df, D64_ONE), p(q, 2)))  # SABOTAGE faults-stats-t-tail-df (lane faults, 2026-12-06): every asymptotic t-test p-value reads Student's tail at df + 1 (ttest_ind, ttest_rel, ttest_1samp p-values move), on every column
+
+
+ def fi_t_interval_unit(t: Int, f: FP, q: IP):

@@ -198,10 +198,14 @@ struct SparseLu[DEVICE: Bool](Movable):
             st_wait[Self.DEVICE]()  # (the uploads above read the plan)
             return
         sp_send(self.w, self.head, W_VALUES)
-        sp_send(self.w, a.val.host, a.nnz(), W_VALUES)
+        if len(a.there) > 0:  # (values on the device: one copy there)
+            self.w.load_from(Int(a.there[0].unsafe_ptr()), a.nnz(), W_VALUES, True)
+        else:
+            sp_send(self.w, a.val.host, a.nnz(), W_VALUES)
         self._factor(a.nnz())
         self.singular = self._zero_pivot()
-        a.val.keep()  # read by the upload above, which that waited for
+        a.val.keep()  # read by the upload above, which that waited for, as `there` is
+        _ = len(a.there)
 
     def _sum(self, kind: Int, o1: Int, o2: Int) -> Int:
         """The units of `kind` (SUM_*) in the schedule's fronts o1 .. o2 - 1."""

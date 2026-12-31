@@ -1,5 +1,5 @@
 function varargout = lqn(varargin)
-%LQN  The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
+%LQN  The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. n is one number, read on the host; z is read where it lies. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
 %   [Qn_z, Qn_d_z] = mojolearn.special.lqn(n, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The highest degree, one whole number not below 0.

@@ -11,14 +11,17 @@ counts; and the two that a function's own row does state (`function_declares`: r
   program_capturable   whether a saved Program can hold a call of it (`class_capturable`; of a function: plan.py `in_session`)
   optimizer_declared   whether the planner of a Program is told what such a call does to its operands' storage (`node_declares`:
                        src/autograd/op_declared.mojo, run as Python by tools/ops/rule_readers.py)
-  residency            which of four classes an operation is in when its arrays lie on the GPU (RESIDENCY; `function_residency`,
-                       `class_residency`): from the verify tests that count copies, else from its schema row and its own doc. `missing` is
-                       a lack of evidence, not a copy that was seen
+  residency            which of five classes an operation is in when its arrays lie on the GPU (RESIDENCY; `function_residency`,
+                       `class_residency`): from the verify tests that count copies and the record of those that passed on a GPU (PASSED), else
+                       from its schema row and its own doc. That a test is WRITTEN and that it PASSED are two classes. `missing` is a lack
+                       of evidence, not a copy that was seen
 
 A FACT NEVER OUTVOTES THE TABLE: a row is somebody's reading of that operation, and it may say `owed` where the facts would excuse it.
 """
 import fnmatch
 import functools
+import hashlib
+import json
 import re
 
 import gen_member_schema  # tools/ops, as this file: SEED_PARAMS, the names a seed is given by
@@ -147,10 +150,11 @@ def shown_methods(e):
 
 # ---- where its arrays are
 
-RESIDENT, HOST_STATED, INAPPLICABLE, MISSING = "resident", "host_stated", "inapplicable", "missing"
-#: THE FOUR CLASSES of an operation whose arrays lie on the GPU, asked in this order (`residency`): the word, and what it says
+RESIDENT, WRITTEN, HOST_STATED, INAPPLICABLE, MISSING = "resident", "written", "host_stated", "inapplicable", "missing"
+#: THE FIVE CLASSES of an operation whose arrays lie on the GPU, asked in this order (`residency`): the word, and what it says
 RESIDENCY = {
-    RESIDENT: "a verify test counts no copy between host and device in it",
+    RESIDENT: "its verify tests count no copy between host and device in it, and passed on a GPU",
+    WRITTEN: "a verify test states that no copy is made in it, and no GPU has passed that test as it stands",
     INAPPLICABLE: "no array crosses: it takes none and answers none",
     HOST_STATED: "its schema row or its doc states what it does on the host",
     MISSING: "none of these: no verify test counts its copies, and nothing states one",
@@ -176,11 +180,42 @@ def is_text(x):
     return (x.get("dtypes") or [x.get("dtype")]) == ["TEXT"] or bool(x.get("text") and x.get("kind") != "scalar")
 
 
-def function_residency(f, answers, stays, process_state=False):
-    """(the class of RESIDENCY of the function plan `f`, why). `stays`: a verify test counts no copy of it; `process_state`: the word of
-    its schema row; `answers`: its visible outputs."""
+#: THE RECORD OF WHAT PASSED (capability_coverage.py --record writes it, from the evidence document of a verify run on a GPU): a line a test
+#: and vendor, vendor, test, the key of the test's text, commit, a tab between. Only what passed is in it
+PASSED = "docs/tests/latest/residency_passed.tsv"
+#: the vendors, by the words of the verify columns (tools/ops/release_targets.py), and their names in the report
+VENDORS = {"cuda": "nvidia", "hip": "amd", "metal": "apple"}
+
+
+def test_key(lane):
+    """The key of a verify test's text: a test that is changed has not passed."""
+    return hashlib.sha256(json.dumps(lane, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+
+
+def read_passed(path):
+    """{(vendor, a verify test): (the key of the text that passed, the commit)} of the record; {} for none."""
+    rows = {}
+    for number, line in enumerate(path.read_text().split("\n") if path.is_file() else [], 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        columns = line.split("\t")
+        if len(columns) != 4 or columns[0] not in VENDORS or not all(columns):
+            raise TableError("%s:%d: a row is a vendor (%s), a test, its key and a commit, a tab between" % (
+                PASSED, number, ", ".join(VENDORS)))
+        rows[columns[0], columns[1]] = (columns[2], columns[3])
+    return rows
+
+
+def passed_on(passed, keys, tests):
+    """The vendors on which every one of `tests` passed as it stands (`keys`: {a test: the key of its text}); [] for no test."""
+    return [v for v in VENDORS if tests and all(passed.get((v, t), ("",))[0] == keys[t] for t in tests)]
+
+
+def function_residency(f, answers, stays, process_state=False, on=()):
+    """(the class of RESIDENCY of the function plan `f`, why). `stays`: a verify test states no copy of it; `on`: the vendors on which those
+    tests passed; `process_state`: the word of its schema row; `answers`: its visible outputs."""
     if stays:
-        return RESIDENT, ""
+        return RESIDENT if on else WRITTEN, ""
     if not f["arrays"] and not any(map(is_array, answers)):
         return INAPPLICABLE, "it takes no array and answers none"
     if "gpu" not in f["devices"]:
@@ -195,10 +230,10 @@ def function_residency(f, answers, stays, process_state=False):
     return (HOST_STATED, said) if said else (MISSING, "")
 
 
-def class_residency(e, stays):
+def class_residency(e, stays, on=()):
     """The same of a class (its plan `e`): one whose methods take no array and answer none declares what another operation runs."""
     if stays:
-        return RESIDENT, ""
+        return RESIDENT if on else WRITTEN, ""
     methods = shown_methods(e)
     if not any(m["inputs"] or m["arrays"] or (m["output_form"] != "scalar" and any(s != "text" for s in method_sorts(m)))
                for m in methods):

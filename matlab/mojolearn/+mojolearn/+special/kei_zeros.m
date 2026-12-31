@@ -1,5 +1,5 @@
 function varargout = kei_zeros(varargin)
-%KEI_ZEROS  The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).
+%KEI_ZEROS  The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros). nt, which says how long the answer is, is read on the host.
 %   [result] = mojolearn.special.kei_zeros(nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     nt: an array (F32/F64). How many, one whole number from 1 to 1000000.

@@ -15,6 +15,7 @@ over the host's cores; its tasks read and write the lists themselves. State: non
 ADDRESSES. The core's admission, its counting sort and a copy to a device take addresses. They are taken here alone, in
 the forms the other files call: `sp_sent`, `sp_send` (and their `64` forms, of doubles) and `sp_fetched` between a list and
 a run's words, `sp_turned`, `sp_ordered` and `sp_admit`. A list a copy reads is named by its caller after the wait that follows."""
+from max.gpu.host import DeviceBuffer
 from core.d64_words import D64, D64_ZERO, dadd, dfrom_f32, dw, dv
 from core.decomp_csr_impl import csr_rows_ascending
 from core.fn_entry_kit import FN_F32, FN_F64, FN_I32, FN_I64, FN_U8, FnArray, FnResult, fn_as_f32
@@ -64,15 +65,22 @@ def sp_fetched[T: DType, DEVICE: Bool](mut src: StWords[T, DEVICE], mut dst: Lis
 
 
 struct SpCsr(Movable):
-    """A CSR matrix: `ptr` rows + 1 offsets, `idx` the columns, `val` the values as float64 words."""
+    """A CSR matrix: `ptr` rows + 1 offsets, `idx` the columns, `val` the values as float64 words. Of a matrix on the device
+    `val` holds none: `there` is the one buffer of them, and of its transpose `sources[e]` says which of them entry e has
+    (`sp_turned`), for the two factorizations, which place A's values on the device (decomposition/sparse_series.mojo
+    `dense_structure`)."""
     var rows: Int
     var cols: Int
     var ptr: SpI32
     var idx: SpI32
     var val: SpD64
+    var there: List[DeviceBuffer[DType.uint64]]
+    var sources: List[Int32]
 
     def __init__(out self, rows: Int, cols: Int, entries: Int) raises:
         """Offsets 0; the entries are the caller's to write."""
+        self.there = List[DeviceBuffer[DType.uint64]]()
+        self.sources = List[Int32]()
         self.rows = rows
         self.cols = cols
         self.ptr = SpI32(rows + 1)
@@ -175,6 +183,9 @@ def sp_turned(a: SpCsr) raises -> SpCsr:
         return SpCsr(a.cols, a.rows, 0)
     var places = SpI32(entries, 0, False)
     var made = sp_turned_places(a, places)
+    if len(a.there) > 0:  # (its values are on the device: where each of the transpose's stands among them)
+        swap(made.sources, places.host)
+        return made^
     var values = _gathered(a.val, places, entries)
     swap(made.val, values)
     return made^

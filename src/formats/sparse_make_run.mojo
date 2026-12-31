@@ -920,6 +920,10 @@ def _stack_there(blocks: List[Entries], first_row: List[Int], first_col: List[In
     return m.answer(_At(count, row, row + count, value), rows, cols, format)
 
 
+#: `keeps` of a call whose answer comes home
+comptime MAKE_HOME = -1
+
+
 def make_table(var table: Numbers, width: Int, offsets: List[Int], rows: Int, cols: Int, real: Bool, format: Int,
                who: String) raises -> Made:
     """`spdiags`: entry c of line j of the table stands in column c of diagonal offsets[j]; what falls outside the matrix, and
@@ -967,9 +971,9 @@ def _narrow(values: List[Int]) -> List[Int32]:
 
 
 def make_diagonals(var numbers: List[Numbers], starts: List[Int], offsets: List[Int], rows: Int, cols: Int, real: Bool,
-                   format: Int) raises -> Made:
+                   format: Int, keeps: Int = MAKE_HOME) raises -> Made:
     """`diags`: diagonal j is numbers starts[j] .. starts[j + 1] - 1 of the lists of numbers one after another, or one number for
-    all of it."""
+    all of it. keeps: the dtype of an answer that stays on the device though no number lies there (`MAKE_HOME`: it does not)."""
     shape_checked("diags", rows, cols)
     var width = 0
     for j in range(len(offsets)):  # small-loop(the diagonals)
@@ -996,6 +1000,9 @@ def make_diagonals(var numbers: List[Numbers], starts: List[Int], offsets: List[
                 var to = m.take_words(numbers[j].count)
                 m.run.run[MK_COPY_WORDS](numbers[j].count, numbers[j].count, StepInts(at, to))
                 before += numbers[j].count
+    elif keeps != MAKE_HOME:
+        m.stays = True
+        m.dtype = keeps
     var table = m.take_words(cells)
     m.run.run[MK_DIAGONALS](cells, 4 * cells, StepInts(width, rows, cols, 0, len(offsets), first, table))
     if format == SP_DIA:
@@ -1008,8 +1015,9 @@ def make_diagonals(var numbers: List[Numbers], starts: List[Int], offsets: List[
     return m.answer(_table_entries(m, 0, table, width, cells, rows, cols, format), rows, cols, format)
 
 
-def make_random(rows: Int, cols: Int, count: Int, seed: Int, real: Bool, format: Int) raises -> Made:
-    """`count` entries at places drawn without repetition, their values uniform in [0, 1) or, whole, over every integer."""
+def make_random(rows: Int, cols: Int, count: Int, seed: Int, real: Bool, format: Int, keeps: Int = MAKE_HOME) raises -> Made:
+    """`count` entries at places drawn without repetition, their values uniform in [0, 1) or, whole, over every integer.
+    keeps: as `make_diagonals`'."""
     shape_checked("random", rows, cols)
     count_checked("random", count)
     var cells = rows * cols
@@ -1017,6 +1025,9 @@ def make_random(rows: Int, cols: Int, count: Int, seed: Int, real: Bool, format:
     while (1 << (2 * half)) < cells:  # small-loop(at most 31: the bits of half a place)
         half += 1
     var m = Maker(List[Int32](), List[UInt64](), 2 * count, count, real)
+    if keeps != MAKE_HOME:
+        m.stays = True
+        m.dtype = keeps
     var row = m.take_ints(2 * count)
     var value = m.take_words(count)
     var q = StepInts(rows, half, cells, seed, row, row + count, value)

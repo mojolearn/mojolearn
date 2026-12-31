@@ -56,6 +56,7 @@ door's was a serial slow path). State: none (two libraries in one process share 
 from std.memory import bitcast
 from core.device_lent import LentAnswers
 from core.device_write import on_device
+from core.lent_wide import LentWide
 from core.member_dtypes import MEMBER_F64, MEMBER_U8
 from core.result_array import result_shaped
 from core.result_store import ResultArray, result_mint
@@ -685,6 +686,12 @@ def conformal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             raise Error("RuntimeError: conformal function entry: the request layout differs")
         var answers = LentAnswers(lent)
         var fields = List[ResultArray]()
+        var wide = LentWide(aa, na, pp, np)
+        if lent:  # (float32 and int32 arrays widened where they lie: core/lent_wide.mojo)
+            for k in range(5):  # small-loop(the request's five arrays)
+                wide.array(k, _I_DTYPE + k, q[unsafe_offset=_I_ROWS + k] * q[unsafe_offset=_I_COLS + k])
+            a = WP(unsafe_from_address=wide.aa)
+            q = WP(unsafe_from_address=wide.pp)
         if operation == CONF_FN_SPLIT_INTERVAL:
             _split_interval(a, q, answers, fields)
         elif operation == CONF_FN_SPLIT_SET:
@@ -705,6 +712,7 @@ def conformal_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
             _cqr(a, q, f, answers, fields)
         else:
             _aci(a, q, f, answers, fields)
+        wide.keep()  # its words are read by the run above
         var word = result_mint(_ENTRY_MINTED, fields^) if len(fields) > 0 else 0
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = word
         return 0

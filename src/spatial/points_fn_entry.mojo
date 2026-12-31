@@ -22,22 +22,22 @@
   lent on the device: x and y, t, u and v, a matrix to check; 0 for an array the entry reads on the host)
 
 ON THE DEVICE (lane w891). An array lent where it lies is read there and the points' answers are RESULT device fields; a
-distance of two sets, a check and a count are numbers of the host. A rectangle's own few numbers and an arc's two ends are
+distance of two sets, a check and a count are numbers of the host. A rectangle's own few numbers are
 read on the host and never lent.
 
 WHERE. The distances of points (ops 0, 1, 11 .. 14), the points of an arc (op 2) and the directed Hausdorff distance
 (op 3) are spatial/points_cells.mojo's items on this library's column: a thread an item on a GPU, the same item over the
 host's cores, on float64 words, the same bits everywhere (lane w807; they were host loops on every library, with a notice
 on a GPU one, which is gone with them). What is made here for them is parameter-sized: a rectangle's own few numbers (ops
-8 .. 10, and the gap of two rectangles) and an arc's two directions, loops over the coordinates of one point. The rows of a
+8 .. 10, and the gap of two rectangles), loops over the coordinates of one point; an arc's two directions are an item too. The rows of a
 distance matrix to check (ops 4, 6) are spatial/matrix_check.mojo's items on the same column; ops 5 and 7 read a shape.
 CARE: once per call; nothing is allocated in a loop, and a matrix to check is read where the caller has it. No state."""
 from std.math import sqrt
 from checks.numerics import _nd_inf, identical_mul64
-from core.atan_d64 import datan2_words
 from core.d64_words import dv, dw
 from core.device_lent import LentAnswers
 from core.device_write import on_device
+from core.lent_wide import LentWide
 from core.fn_entry_kit import (
     FN_F64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_i64, fn_array, fn_numbers, fn_shape_text, fn_text,
 )
@@ -47,8 +47,8 @@ from core.native_descriptor_call import native_descriptor_report
 from core.result_store import ResultArray
 from spatial.matrix_check import MARK_DIAGONAL, MARK_UNEVEN, matrix_marks
 from spatial.points_cells import (
-    POINTS_ANSWER_STAYS, POINTS_BOX_FAR, POINTS_BOX_NEAR, POINTS_GREATEST, POINTS_PAIR, POINTS_POWERS, POINTS_SQUARES,
-    POINTS_SUM, POINTS_X_LENT, POINTS_Y_LENT, hausdorff_fold, points_fold, slerp_fold,
+    ARC_ANTIPODES, ARC_OFF, ArcEnds, POINTS_ANSWER_STAYS, POINTS_BOX_FAR, POINTS_BOX_NEAR, POINTS_GREATEST, POINTS_PAIR,
+    POINTS_POWERS, POINTS_SQUARES, POINTS_SUM, POINTS_X_LENT, POINTS_Y_LENT, hausdorff_fold, points_fold, slerp_fold,
 )
 
 comptime POINTS_FN_ABI = "mojolearn.spatial.points.v1"
@@ -364,38 +364,6 @@ def _rectangle(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> 
 # ---------------------------------------------------------------- geometric_slerp
 
 
-def _dot(u: List[Float64], v: List[Float64]) -> Float64:
-    var total = 0.0
-    for k in range(len(u)):  # small-loop(one point's coordinates)
-        total += identical_mul64(u[k], v[k])
-    return total
-
-
-def _less(v: List[Float64], q: List[Float64]) -> List[Float64]:
-    """v without its part along the unit vector q, taken away twice."""
-    var w = v.copy()
-    for _ in range(2):
-        var along = _dot(w, q)
-        for k in range(len(w)):  # small-loop(one point's coordinates)
-            w[k] -= identical_mul64(along, q[k])
-    return w^
-
-
-def _on_sphere(v: List[Float64], norm: Float64) -> Bool:
-    """Whether a point of length `norm` is taken for one of the unit sphere: SciPy's test, 1e-9 of 1; and of a point whose
-    coordinates are all float32 numbers the distance that rounding alone leaves (audit w1097a: SciPy converts to float64
-    first and then refuses nearly every unit vector that was normalized in float32, which is every one a session has). In
-    float32, u = 2^-24, the sum of d squares, its root and a division are each right to a factor (1 +- u) a step: the length
-    is within (d / 2 + 2) u of 1, and twice that is taken. Only a point past SciPy's test is looked at."""
-    var off = abs(norm - 1.0)
-    if off <= 1e-9:
-        return True
-    for k in range(len(v)):  # small-loop(one point's coordinates)
-        if v[k].cast[DType.float32]().cast[DType.float64]() != v[k]:
-            return False
-    return off <= Float64(len(v) + 4) * 5.9604644775390625e-08
-
-
 def _slerp(a: FnIntPtr, q: FnIntPtr, tol_in: Float64) raises -> FnResult:
     var xs = _array(a, q, 0)
     var xe = _array(a, q, 1)
@@ -409,59 +377,22 @@ def _slerp(a: FnIntPtr, q: FnIntPtr, tol_in: Float64) raises -> FnResult:
     var d = xs.count()
     if d < 2:
         raise Error("ValueError: The start and end coordinates must both be in at least two-dimensional space")
-    var start = fn_numbers(xs.address, d)
-    var end = fn_numbers(xe.address, d)
     var asked = xt.count()
-    var same = True
-    for k in range(d):  # small-loop(one point's coordinates)
-        same = same and start[k] == end[k]
-    var n1 = sqrt(_dot(start, start))
-    var n2 = sqrt(_dot(end, end))
-    if not same and not (_on_sphere(start, n1) and _on_sphere(end, n2)):
+    # the points of the arc are spatial/points_cells.mojo's item, a thread a point on a GPU column (lane w807), and so are
+    # its two directions, its angle and the size of the second: one item over the ends' coordinates, where the ends lie
+    var arc = ArcEnds(d, dw(abs(tol_in)), xs.address, on_device(xs.dtype), xe.address, on_device(xe.dtype))
+    if arc.marks == ARC_OFF:
         raise Error("ValueError: start and end are not on a unit n-sphere")
     var made = _one(String("path"))
-    # lane w807: the points of the arc are spatial/points_cells.mojo's item, a thread a point on a GPU column (they stood
-    # here as a host loop for every library). What is made here is the arc's two directions, its angle and the size of the
-    # second: a loop over one point's coordinates. Equal ends: the point itself for every t (no angle is read)
-    var first = start.copy()
-    var across = List[Float64](length=d, fill=0.0)
-    var size = 1.0
-    var angle = dw(0.0)
-    if not same:
-        var gap = 0.0
-        for k in range(d):  # small-loop(one point's coordinates)
-            gap += identical_mul64(start[k] - end[k], start[k] - end[k])
-        if abs(sqrt(gap) - 2.0) <= abs(tol_in):
-            made.notice(1, String("start and end are antipodes using the specified tolerance; this may cause ambiguous slerp paths"))
-        for k in range(d):  # small-loop(one point's coordinates)
-            first[k] = first[k] / n1
-        across = _less(end, first)
-        size = sqrt(_dot(across, across))
-        # the angle from the end's parts along the start and across it
-        angle = datan2_words(dw(identical_mul64(n1, size)), dw(_dot(start, end)))
-        if size == 0.0:
-            # opposite points: the path goes by the axis on which the start is smallest
-            var axis = 0
-            for k in range(d):  # small-loop(one point's coordinates)
-                if abs(first[k]) < abs(first[axis]):
-                    axis = k
-            across = List[Float64](length=d, fill=0.0)
-            across[axis] = 1.0
-            across = _less(across, first)
-            size = sqrt(_dot(across, across))
-    var one_way = List[UInt64](capacity=d)
-    var other_way = List[UInt64](capacity=d)
-    for k in range(d):  # small-loop(one point's coordinates)
-        one_way.append(dw(first[k]))
-        other_way.append(dw(across[k]))
+    if arc.marks == ARC_ANTIPODES:
+        made.notice(1, String("start and end are antipodes using the specified tolerance; this may cause ambiguous slerp paths"))
     var shape = List[Int]()
     if xt.rank() != 0:
         shape.append(asked)
     shape.append(d)
-    var lent = on_device(xt.dtype)
-    var kept = LentAnswers(lent)
+    var kept = LentAnswers((on_device(xt.dtype) or on_device(xs.dtype) or on_device(xe.dtype)) and asked > 0)
     var dst = kept.alloc(made, 0, shape)
-    slerp_fold(asked, d, angle, dw(size), same, xt.address, one_way, other_way, dst, lent)
+    slerp_fold(asked, arc, xt.address, on_device(xt.dtype), dst, kept.there)
     kept.give(made)
     return made^
 
@@ -598,8 +529,12 @@ def spatial_points_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff:
             raise Error("RuntimeError: mojolearn.spatial points entry: the request layout differs")
         if operation < 0 or operation >= POINTS_FN_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.spatial points entry: unknown operation " + String(operation))
-        var made = _run(operation, FnIntPtr(unsafe_from_address=aa), FnIntPtr(unsafe_from_address=pp),
+        var wide = LentWide(aa, na, pp, np)  # (float32 or int32 numbers on the device widened there)
+        for k in range(3):  # small-loop(the request's arrays)
+            wide.ranked(k, 43 + k, 9 * k)
+        var made = _run(operation, FnIntPtr(unsafe_from_address=wide.aa), FnIntPtr(unsafe_from_address=wide.pp),
                         FnF64Ptr(unsafe_from_address=ff))
+        wide.keep()
         FnIntPtr(unsafe_from_address=result)[] = made.mint()
         return 0
     except error:

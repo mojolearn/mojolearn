@@ -86,7 +86,8 @@ INTEGRATE (scipy.integrate; signal/integ_body.mojo): x = y's float64 words, y = 
   rule adds to the geometry (lane w751: romb, cumulative_simpson), n_out the output words.
 ARRAYS ON THE DEVICE (lane w890, 2026-12-25; a GPU column only): the bits of word 0 above the operation say which of the
   program's addresses are device memory: SIG_ON_X (x), SIG_ON_STATE (zi: a filter's initial states, idwt's cD),
-  SIG_ON_SECOND (w22: csd's y, the convolutions' in2) and SIG_ON_ANSWER (y and zf). An operand so marked is read where it
+  SIG_ON_SECOND (w22: csd's y, the convolutions' in2), SIG_ON_TABLES (lane w1281: a filter's b, a and c, and 'gust''s w22,
+  all of them: signal/device/coef_device.mojo makes them there) and SIG_ON_ANSWER (y and zf). An operand so marked is read where it
   lies, never written; an answer so marked is written by the program's last launch and published there. Every other
   address is host memory, as before.
 A job may hold several programs back to back (wavedec, waverec, wavelet packets, cwt over scales): RUN executes them
@@ -128,6 +129,7 @@ comptime SIG_ON_X = 1 << 8
 comptime SIG_ON_STATE = 1 << 9
 comptime SIG_ON_SECOND = 1 << 10
 comptime SIG_ON_ANSWER = 1 << 11
+comptime SIG_ON_TABLES = 1 << 12
 
 #: SIG_OP_DESIGN's kinds (word 11, `nc`)
 comptime DS_WINDOW = 1

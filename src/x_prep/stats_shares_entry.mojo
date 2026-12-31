@@ -22,7 +22,8 @@ x_prep/stats_measures_entry.mojo's functions at the same places):
     3 'tippett', 4 'stouffer'; differential_entropy: 0 'vasicek', 1 'van es', 2 'correa', 3 'ebrahimi', 4 'auto';
     percentileofscore's kind: 0 'rank', 1 'strict', 2 'weak', 3 'mean'), 24 sum_check, 25 keepdims, 26 the window length
     (0: none given), 28 lambda_'s form, 29 its name code (as the measures'), 30 base given, 32 axis's sequence count, 34
-    the third array's rank, 35 .. 42 its extents, 43 the fourth's rank, 44 .. 51 its extents
+    the third array's rank, 35 .. 42 its extents, 43 the fourth's rank, 44 .. 51 its extents, 52 .. 55 the dtype words of
+    the arrays at addresses 0 .. 3 (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay there)
   floats (SW_FN_FLOATS): 0 lambda_ (as the measures'), 1 ddof, 2 base
 THE RESULT: a RESULT this entry mints: `statistic` and `pvalue`, or the plain array as the field "result".
 
@@ -39,7 +40,7 @@ from core.env_switches import xprep_r3
 from optimize.seam_transport import seam_transport_optimum
 from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array
 from x_prep.axis_plan import _Plan, _count, _desc
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from x_prep.stats_lent import StatsLent
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.prep_scprep_run import sp_rank_pairs_stages, sp_sorted_pairs
 from x_prep.preprocessing_program import prep_program_stage
@@ -73,7 +74,7 @@ comptime SW_FN_WASSERSTEIN_ND = 9
 comptime SW_FN_OPERATION_COUNT = 10
 comptime SW_FN_OPERATIONS = "0 chisquare ddof;1 power_divergence lambda_;2 combine_pvalues -;3 entropy base;4 differential_entropy base;5 wasserstein_distance -;6 energy_distance -;7 percentileofscore -;8 tiecorrect -;9 wasserstein_distance_nd -"
 comptime SW_FN_ADDRESSES = 4
-comptime SW_FN_INTS = 52
+comptime SW_FN_INTS = 56
 comptime SW_FN_FLOATS = 3
 
 comptime _A_THIRD = 2
@@ -85,6 +86,8 @@ comptime _Q_WINDOW = 26
 comptime _Q_BASE_GIVEN = 30
 comptime _Q_THIRD = 34
 comptime _Q_FOURTH = 43
+#: the dtype words of the arrays at addresses 0 .. 3
+comptime _Q_DTYPES = 52
 comptime _F_DDOF = 1
 comptime _F_BASE = 2
 
@@ -133,7 +136,8 @@ def _log_base(q: FnIntPtr, f: FnF64Ptr) raises -> D64:
 # ---------------------------------------------------------------- frequencies, p-values, entropy
 
 
-def _shares(term: Int, form: Int, par: D64, lam: Float64, check: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _shares(mut lent: StatsLent, term: Int, form: Int, par: D64, lam: Float64, check: Bool, a: FnIntPtr, q: FnIntPtr,
+            result: Int) raises:
     """The sums of `term` over the first array's lines, paired with the second's where it is given (broadcast against each
     other), and the answer `form` makes of them. `check`: the two arrays' sums along the axis must agree."""
     var xa = _first_array(a, q)
@@ -175,22 +179,23 @@ def _shares(term: Int, form: Int, par: D64, lam: Float64, check: Bool, a: FnIntP
     prep_program_stage(prog.program, SW_FORM + form, d, rec, nb, 1 if policy == _NP_OMIT else 0, parw, o, o + 2 * d)
     var apartw = _fsum_tree(prog, apart, d) if check and ya.given() else -1
     var nanw = _fsum_tree(prog, missing, d) if policy == _NP_RAISE else -1
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    lent.put(fields, 0, shape, o)
+    if not plain:
+        lent.put(fields, 1, shape, o + 2 * d)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     if nanw >= 0:
         _raise_nan(arena, nanw)
     if apartw >= 0 and _w32(arena, apartw) > Float32(0):
         raise Error("ValueError: For each axis slice, the sum of the observed frequencies must agree with the sum of the "
                     + "expected frequencies to a relative tolerance of 1.4901161193847656e-08")
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
-    if not plain:
-        _copy_words(fields.alloc(1, shape), arena, o + 2 * d, 2 * d)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _power_divergence(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _power_divergence(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.chisquare(f_obs, f_exp=None, ddof=0, axis=0, *, sum_check=True) and power_divergence(f_obs, f_exp=None,
     ddof=0, axis=0, lambda_=None), each with nan_policy and keepdims."""
     var lam = 1.0
@@ -205,10 +210,10 @@ def _power_divergence(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, res
         term = SWT_LOG
     elif lam == -1.0:
         term = SWT_MODLOG
-    _shares(term, SWF_CHI2, dw(f[unsafe_offset=_F_DDOF]), lam, check, a, q, result)
+    _shares(lent, term, SWF_CHI2, dw(f[unsafe_offset=_F_DDOF]), lam, check, a, q, result)
 
 
-def _combine_pvalues(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _combine_pvalues(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.combine_pvalues(pvalues, method='fisher', weights=None, *, axis=0, nan_policy, keepdims)."""
     var method = q[unsafe_offset=_Q_METHOD]
     if method < 0 or method > SWT_STOUFFER - SWT_FISHER:
@@ -216,10 +221,10 @@ def _combine_pvalues(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if a[unsafe_offset=1] != 0 and method != SWT_STOUFFER - SWT_FISHER:
         raise Error("ValueError: combine_pvalues: weights are read by method='stouffer' only")
     # (the forms stand in the terms' order)
-    _shares(SWT_FISHER + method, SWF_FISHER + method, D64_ZERO, 1.0, False, a, q, result)
+    _shares(lent, SWT_FISHER + method, SWF_FISHER + method, D64_ZERO, 1.0, False, a, q, result)
 
 
-def _differential_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _differential_entropy(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.differential_entropy(values, *, window_length=None, base=None, axis=0, method='auto', nan_policy,
     keepdims). 'auto' takes van Es' estimator up to 10 values, Ebrahimi's up to 1000 and Vasicek's above, for each line by
     the values it keeps."""
@@ -262,11 +267,11 @@ def _differential_entropy(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) ra
         prep_program_stage(prog.program, SW_SPACING_FIN + rows[3 * r], d, rec, nb, start, n, omit, window, least, most, byw,
                            o)
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
     if policy == _NP_RAISE:
-        _raise_nan(arena, nanw)
-    _copy_words(fields.alloc(0, shape), arena, o, 2 * d)
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -337,7 +342,7 @@ def _check_weights(arena: Int, s: _Sample) raises:
                     + "weight.")
 
 
-def _distance(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _distance(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.wasserstein_distance and energy_distance(u_values, v_values, u_weights=None, v_weights=None): the
     integral of the distance between the two distribution functions, or the root of twice that of its square."""
     var ua = _first_array(a, q)
@@ -376,21 +381,23 @@ def _distance(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                        sv.values, nv, sv.pairs, sv.cum, rec)
     var o = prog.alloc(2)
     prep_program_stage(prog.program, SW_DISTANCE, 1, rec, nb, start, n, 1 if energy else 0, o)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var fields = _one_field(FN_F64)
+    var scalar = List[Int]()
+    lent.put(fields, 0, scalar, o)
+    var ran = lent.run(prog, owners, fields)
     var arena = ran.address()
     _check_weights(arena, su)
     _check_weights(arena, sv)
-    var fields = _one_field(FN_F64)
-    var scalar = List[Int]()
-    _copy_words(fields.alloc(0, scalar), arena, o, 2)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _distance_nd(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.wasserstein_distance_nd(u_values, v_values, u_weights=None, v_weights=None): the least cost of moving one
-    distribution to the other, a point a row; vectors are wasserstein_distance's."""
+    distribution to the other, a point a row; vectors are wasserstein_distance's. The costs and the shares are the program's, over the
+    points where they lie; the simplex method reads them on the host, and its answer is a host number."""
     var ua = _first_array(a, q)
     var va = _second_array(a, q)
     var ranks = len(ua.dims)
@@ -399,7 +406,7 @@ def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if ranks != len(va.dims):
         raise Error("ValueError: Invalid input values. Dimensions of inputs must be equal.")
     if ranks == 1:
-        _distance(SW_FN_WASSERSTEIN, a, q, result)
+        _distance(lent, SW_FN_WASSERSTEIN, a, q, result)
         return
     var uw = fn_array(a, q, _A_THIRD, _Q_THIRD, -1)
     var vw = fn_array(a, q, _A_FOURTH, _Q_FOURTH, -1)
@@ -445,7 +452,7 @@ def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             counts.append(_fsum_tree(prog, flags + size, size))
     prep_program_stage(prog.program, SJ_TRANSPORT_COST, m * n, o, u, v, n, d)
     prep_program_stage(prog.program, SJ_TRANSPORT_SHARES, 1, o + 2 * m * n, wu, wv, given, m, n, state)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    var ran = lent.run_for_words(prog, owners)
     var arena = ran.address()
     if _w32(arena, state) != 0.0:
         raise Error("ValueError: All weights must be non-negative.")
@@ -487,7 +494,7 @@ def _distance_nd(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 # ---------------------------------------------------------------- percentileofscore, tiecorrect
 
 
-def _percentileofscore(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _percentileofscore(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.percentileofscore(a, score, kind='rank', nan_policy='propagate')."""
     var xa = _first_array(a, q)
     var sa = _second_array(a, q)
@@ -496,9 +503,8 @@ def _percentileofscore(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var n = xa.count()
     var count = _count(sa.dims)
     var fields = _one_field(FN_F64)
-    var dst = fields.alloc(0, sa.dims)
     if n == 0 or count == 0:
-        _fill(dst, count, _nan64())
+        _fill(fields.alloc(0, sa.dims), count, _nan64())
         _mint(result, fields)
         return
     var policy = q[unsafe_offset=_Q_NAN_POLICY]
@@ -512,17 +518,17 @@ def _percentileofscore(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SW_PERCENTILE, count, x, n, pairs, start, s, q[unsafe_offset=_Q_METHOD],
                        1 if policy == _NP_OMIT else 0, o)
     var nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    lent.put(fields, 0, sa.dims, o)
+    var ran = lent.run(prog, owners, fields)
     if policy == _NP_RAISE:
-        _raise_nan(arena, nanw)
-    _copy_words(dst, arena, o, 2 * count)
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _tiecorrect(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _tiecorrect(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.tiecorrect(rankvals): kruskal's rank records of one sample, their tie term over n^3 - n."""
     var xa = _first_array(a, q)
     if len(xa.dims) != 1:
@@ -530,9 +536,8 @@ def _tiecorrect(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var n = xa.count()
     var fields = _one_field(FN_F64)
     var scalar = List[Int]()
-    var dst = fields.alloc(0, scalar)
     if n < 2:
-        _fill(dst, 1, 1.0)
+        _fill(fields.alloc(0, scalar), 1, 1.0)
         _mint(result, fields)
         return
     var sizes: List[Int] = [n]
@@ -549,8 +554,9 @@ def _tiecorrect(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SK_RANKS, nseg, x, n, pairs, segw, nseg, rec, 0, start)
     var o = prog.alloc(2)
     prep_program_stage(prog.program, SW_TIECORRECT, 1, rec, nseg, n, o)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    _copy_words(dst, ran.address(), o, 2)
+    lent.put(fields, 0, scalar, o)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -567,27 +573,36 @@ def stats_shares_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
                 or not result):
             raise Error("RuntimeError: stats shares entry: the request layout differs")
         var r = _Request(aa, pp, ff)
-        var a = r.a
         var q = r.q
         var f = r.f
+        var lent = StatsLent()
+        var shares = operation <= SW_FN_ENTROPY  # (their arrays are binary64)
+        lent.array(r.a, q, SW_FN_ADDRESSES, 0, 0, _Q_DTYPES, shares)
+        lent.array(r.a, q, SW_FN_ADDRESSES, 1, 9, _Q_DTYPES + 1, shares)
+        if operation == SW_FN_WASSERSTEIN or operation == SW_FN_ENERGY or operation == SW_FN_WASSERSTEIN_ND:
+            lent.array(r.a, q, SW_FN_ADDRESSES, _A_THIRD, _Q_THIRD, _Q_DTYPES + 2)
+            lent.array(r.a, q, SW_FN_ADDRESSES, _A_FOURTH, _Q_FOURTH, _Q_DTYPES + 3)
+        var a = lent.words(r.a)
         if operation == SW_FN_CHISQUARE or operation == SW_FN_POWER_DIVERGENCE:
-            _power_divergence(operation, a, q, f, result)
+            _power_divergence(lent, operation, a, q, f, result)
         elif operation == SW_FN_COMBINE_PVALUES:
-            _combine_pvalues(a, q, result)
+            _combine_pvalues(lent, a, q, result)
         elif operation == SW_FN_ENTROPY:
-            _shares(SWT_RELATIVE if a[unsafe_offset=1] != 0 else SWT_ENTROPY, SWF_ENTROPY, _log_base(q, f), 1.0, False, a, q, result)
+            _shares(lent, SWT_RELATIVE if a[unsafe_offset=1] != 0 else SWT_ENTROPY, SWF_ENTROPY, _log_base(q, f), 1.0, False, a, q,
+                    result)
         elif operation == SW_FN_DIFFERENTIAL_ENTROPY:
-            _differential_entropy(a, q, f, result)
+            _differential_entropy(lent, a, q, f, result)
         elif operation == SW_FN_WASSERSTEIN or operation == SW_FN_ENERGY:
-            _distance(operation, a, q, result)
+            _distance(lent, operation, a, q, result)
         elif operation == SW_FN_WASSERSTEIN_ND:
-            _distance_nd(a, q, result)
+            _distance_nd(lent, a, q, result)
         elif operation == SW_FN_PERCENTILEOFSCORE:
-            _percentileofscore(a, q, result)
+            _percentileofscore(lent, a, q, result)
         elif operation == SW_FN_TIECORRECT:
-            _tiecorrect(a, q, result)
+            _tiecorrect(lent, a, q, result)
         else:
             raise Error("RuntimeError: unknown stats shares function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

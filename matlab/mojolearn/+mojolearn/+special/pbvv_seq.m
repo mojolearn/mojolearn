@@ -1,5 +1,5 @@
 function varargout = pbvv_seq(varargin)
-%PBVV_SEQ  The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.
+%PBVV_SEQ  The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq: v and x are read on the host.
 %   [dv, dp] = mojolearn.special.pbvv_seq(v, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     v: an array (F32/F64). The last order, one real number.

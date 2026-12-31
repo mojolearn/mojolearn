@@ -3224,7 +3224,9 @@ classdef Session < mojolearn.Model
         function varargout = function_report(obj, varargin)
             %FUNCTION_REPORT  The Python method function_report (keywords: fields). What each function of the library called in this session since its graph was last reset did (`reset` clears the list), with the functions of the last program run: where it ran, how each input reached it and how each output became a tensor.
             %   fields: The members of each call's record to answer, by name (for example ['function', 'copies']); None
-            %     answers every member (list|tuple|str|None, default null).
+            %     answers every member. 'total' answers one object instead, with the function '*': the uploads and
+            %     downloads of every function this session has run, those that derivative rules call included
+            %     (list|tuple|str|None, default null).
             %   Returns report: A JSON list with one object per function call, in order: function (its path), ran ('cpu'
             %     or 'gpu'), why (the reason a call asked of a GPU library ran on the CPU, else empty), copies
             %     (conversions made to give session operations a float32 tensor, and one for each tensor whose numbers
