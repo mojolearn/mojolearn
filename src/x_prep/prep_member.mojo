@@ -362,7 +362,7 @@ from x_prep.prep_scprep_run import (
     hvg_v3_select_stage, keep_stage, select_dense_stage, select_csr_stage,
     CsrSelectPlan, csr_answer_hold, csr_answer_stage,
 )
-from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3
+from x_prep.sc_prep import SP_PRE_NONE, SP_PRE_EXPM1, SP_SEURAT, SP_SEURAT_V3, SP_SEURAT_V3_PAPER
 # lane w550-a1 (audit w550-a1a: the Session's elements and kw_args): FunctionTransformer's function words
 from x_prep.sc_prep import ft_code_known, ft_keys_taken, ft_words
 from core.sparse_result import sparse_csr_result  # lane sparse2: HighlyVariableGenes' CSR RESULT (a leaf module)
@@ -6000,7 +6000,7 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
     var hv = 0
     var nbatches = -1
     var keep = KeepPlanCopy(0, 0, 0)
-    if flavor != SP_SEURAT_V3:
+    if flavor != SP_SEURAT_V3 and flavor != SP_SEURAT_V3_PAPER:
         var pre = SP_PRE_EXPM1 if flavor == SP_SEURAT else SP_PRE_NONE
         var mo = col_moments_stage(prog, blk, pre, False)
         var cuts: List[Float64] = [w[unsafe_offset=5], w[unsafe_offset=6], w[unsafe_offset=7], w[unsafe_offset=8]]
@@ -6020,7 +6020,7 @@ def _fit_sc_hvg(slot: _Slot, call: _Call) raises:
         var lp = hvg_v3_loess_stage(prog, HvgV3Loess(d, batches, mo, vo, blk.start, w[unsafe_offset=4]))
         var so = col_clipped_stage(prog, blk, lp.clip)
         var sel = hvg_v3_select_stage(prog, HvgV3Select(d, batches, mo, lp.regstd, so, so + batches * d, lp.ncnt,
-                                                        n_top))
+                                                        n_top, flavor == SP_SEURAT_V3_PAPER))
         var kp = keep_stage(prog, d, sel.hv)
         keep = KeepPlanCopy(kp.idx, kp.inv, kp.count)
         # the whole-data moments (the segment after the batches)

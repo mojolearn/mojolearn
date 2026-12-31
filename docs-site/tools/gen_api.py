@@ -216,6 +216,10 @@ FAMILIES = [
      "Spheres, orthonormal frames, subspaces, rotations, positive definite and low-rank matrices and their products, and the "
      "minimization of a cost of your own over their points, with gradients through the minimum.",
      ("manifoldopt",), (), set()),
+    ("ot", "Optimal transport",
+     "Exact and entropic transport plans and their costs, Sinkhorn divergences between point clouds, unbalanced and partial "
+     "transport, barycenters, Gromov-Wasserstein, sliced distances and transport on a line, with gradients through each.",
+     ("ot",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

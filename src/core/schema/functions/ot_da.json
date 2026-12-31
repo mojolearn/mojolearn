@@ -1,0 +1,128 @@
+{
+  "module": "ot.da",
+  "declares": {"repeatable": ["transport_new", "sinkhorn_transport_fit", "emd_transport_fit", "transport_map", "inverse_transport_map"]},
+  "source": "lane w1291 (2026-01-01): POT's module ot.da, its transport classes SinkhornTransport and EMDTransport: fit(Xs, ys, Xt, yt), transform(Xs) and inverse_transform(Xt), an object over the functions below.",
+  "note": "The entry and its request: ot/ot_entry.mojo, as ot.json's. An object holds what its fit answered; transport_new is what it holds before.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.ot.functions.v1", "layout": "descriptor", "host": "ot/ot_entry.mojo ot_fn_entry_v1", "device": "ot/ot_entry.mojo ot_fn_entry_v1", "addresses": 15, "ints": 150, "floats": 8},
+      "entry_result": true,
+      "fixed": [{"int": 130, "value": 0}, {"int": 139, "value": 1}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "Xs": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "dtype_pack": {"int": 30}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.da.{fn}: the samples have dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The source samples, one a row, (m, d)."},
+      "Xt": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 41}, "extents_pack": {"int": 42}, "dtype_pack": {"int": 40}, "device_read": ["F32"], "dtype_text": "TypeError: mojolearn.ot.da.{fn}: the samples have dtype {dtype_name}; only real arrays are supported (float32, float64, int32 or int64)", "doc": "The target samples, one a row, (n, d)."},
+      "ys": {"role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 101}, "extents_pack": {"int": 102}, "dtype_pack": {"int": 100}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.ot.da.{fn}: ys has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The source samples' labels, (m,). With yt, two samples of different labels cost at least limit_max times the greatest cost."},
+      "yt": {"role": "data", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "dtype_pack": {"int": 110}, "device_read": ["I32"], "dtype_text": "TypeError: mojolearn.ot.da.{fn}: yt has dtype {dtype_name}; it holds whole numbers (int32 or int64)", "doc": "The target samples' labels, (n,), -1 for one that is not known."},
+      "coupling_": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 8}, "rank_pack": {"int": 81}, "extents_pack": {"int": 82}, "dtype_pack": {"int": 80}, "device_read": ["F32"], "doc": "The fitted plan, (m, n)."},
+      "xs_": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "dtype_pack": {"int": 90}, "device_read": ["F32"], "doc": "The source samples of the fit."},
+      "xt_": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 41}, "extents_pack": {"int": 42}, "dtype_pack": {"int": 40}, "device_read": ["F32"], "doc": "The target samples of the fit."},
+      "potential": {"role": "data", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "device_read": ["F32"], "doc": "A potential of the fit."}
+    },
+    "params": {
+      "reg_e": {"type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.ot.da: reg_e must be a real number, got bool", "TypeError: mojolearn.ot.da: reg_e must be a real number, got str", "TypeError: mojolearn.ot.da: reg_e must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight of the entropic regularization, above 0."},
+      "method": {"type": "enum", "default": "sinkhorn_log", "pack": {"int": 131}, "spellings": {"sinkhorn": 0, "sinkhorn_log": 1, "sinkhorn_stabilized": 2, "greenkhorn": 4}, "enum_text": "ValueError: Unknown method {repr}: use 'sinkhorn', 'sinkhorn_log', 'sinkhorn_stabilized' or 'greenkhorn'", "kind_texts": ["TypeError: mojolearn.ot.da: method must be a str, got int", "TypeError: mojolearn.ot.da: method must be a str, got float", "TypeError: mojolearn.ot.da: method must be a str, got bool", "", "TypeError: mojolearn.ot.da: method must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The iteration, as ot.sinkhorn's method."},
+      "max_iter": {"type": "number", "integral_only": true, "default": 1000, "pack": {"int": 132}, "kind_texts": ["", "TypeError: mojolearn.ot.da: max_iter must be an int, got float", "TypeError: mojolearn.ot.da: max_iter must be an int, got bool", "TypeError: mojolearn.ot.da: max_iter must be an int, got str", "TypeError: mojolearn.ot.da: max_iter must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.ot.da: max_iter must be at least 1"}, "max": {"value": 1000000000, "inclusive": true, "text": "ValueError: mojolearn.ot.da: max_iter must be at most 1000000000"}, "stage": "construct", "value": "int", "doc": "The most iterations of the solver."},
+      "tol": {"type": "number", "default": 1e-08, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.ot.da: tol must be a real number, got bool", "TypeError: mojolearn.ot.da: tol must be a real number, got str", "TypeError: mojolearn.ot.da: tol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The iteration ends where its error is below this."},
+      "metric": {"type": "enum", "default": "sqeuclidean", "pack": {"int": 135}, "spellings": {"euclidean": 0, "sqeuclidean": 1, "cityblock": 2, "chebyshev": 3, "minkowski": 4, "cosine": 5, "correlation": 6, "canberra": 7, "braycurtis": 8, "jensenshannon": 9, "hamming": 12, "jaccard": 13, "dice": 14, "rogerstanimoto": 15, "russellrao": 16, "sokalsneath": 17, "yule": 18}, "enum_text": "ValueError: mojolearn.ot.da: metric {repr} is not one of spatial.distance.cdist's names that need no argument", "kind_texts": ["TypeError: mojolearn.ot.da: metric must be a str, got int: a Python function is never called", "TypeError: mojolearn.ot.da: metric must be a str, got float: a Python function is never called", "TypeError: mojolearn.ot.da: metric must be a str, got bool: a Python function is never called", "", "TypeError: mojolearn.ot.da: metric must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The cost between two samples, one of spatial.distance.cdist's names."},
+      "norm": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"142": 0}}, {"accept": "spelling", "spellings": {"median": 1, "max": 2, "log": 3, "loglog": 4}, "enum_text": "ValueError: Norm {repr} is not a valid option. Valid options are: median, max, log, loglog", "words": {"142": "code"}}], "kind_texts": ["TypeError: mojolearn.ot.da: norm must be a str or None, got int", "TypeError: mojolearn.ot.da: norm must be a str or None, got float", "TypeError: mojolearn.ot.da: norm must be a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "What the costs are scaled by before the solve: 'median' or 'max', their own; 'log', log(1 + cost); 'loglog', that twice."},
+      "limit_max": {"type": "number", "default": null, "default_number": "inf", "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.ot.da: limit_max must be a real number, got bool", "TypeError: mojolearn.ot.da: limit_max must be a real number, got str", "TypeError: mojolearn.ot.da: limit_max must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With labels: the cost of two samples of different ones, in multiples of the greatest cost. Infinity, the default: labels are not read."},
+      "out_of_sample_map": {"type": "enum", "default": "continuous", "pack": {"int": 134}, "spellings": {"ferradans": 0, "continuous": 1}, "enum_text": "ValueError: Unknown out_of_sample_map method {repr}: use 'ferradans' or 'continuous'", "kind_texts": ["TypeError: mojolearn.ot.da: out_of_sample_map must be a str, got int", "TypeError: mojolearn.ot.da: out_of_sample_map must be a str, got float", "TypeError: mojolearn.ot.da: out_of_sample_map must be a str, got bool", "", "TypeError: mojolearn.ot.da: out_of_sample_map must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "Where a sample the fit has not seen goes: 'continuous', to the mean of the target samples by the plan's own potentials; 'ferradans', by the move of the nearest fitted sample."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "transport_new",
+      "doc": "What a transport object holds before its fit: empty arrays.",
+      "signature": ["*", "device"],
+      "entry": {"operation": 16},
+      "arrays": [],
+      "params": ["device"],
+      "outputs": [
+        {"name": "cost_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty."},
+        {"name": "coupling_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty."},
+        {"name": "mu_s", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty."},
+        {"name": "mu_t", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty."},
+        {"name": "xs_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty."},
+        {"name": "xt_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty."},
+        {"name": "alpha_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty."},
+        {"name": "beta_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Empty."}
+      ]
+    },
+    {
+      "name": "sinkhorn_transport_fit",
+      "doc": "The entropic plan between source and target samples of equal weights, what SinkhornTransport's fit computes: the cost matrix, normed and with the labels' limit, and ot.sinkhorn of it. Returns the object's arrays, float32. In a recording mojolearn.ops Session cost_ and coupling_ carry gradients in the samples, without norm and labels. Example: of the samples [[0.], [1.]] and [[0.], [1.]] with reg_e=1.0, coupling_ is [[0.3655, 0.1345], [0.1345, 0.3655]].",
+      "signature": ["Xs", "Xt", "ys", "yt", "*", "reg_e", "method", "max_iter", "tol", "metric", "norm", "out_of_sample_map", "limit_max", "device"],
+      "entry": {"operation": 17},
+      "arrays": ["Xs", "Xt", "ys", "yt"],
+      "params": ["reg_e", "method", "max_iter", "tol", "metric", "norm", "out_of_sample_map", "limit_max", "device"],
+      "outputs": [
+        {"name": "cost_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The costs the plan was made from, (m, n)."},
+        {"name": "coupling_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The plan, (m, n)."},
+        {"name": "mu_s", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The source samples' weights, 1 / m each."},
+        {"name": "mu_t", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The target samples', 1 / n each."},
+        {"name": "xs_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The source samples."},
+        {"name": "xt_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The target samples."},
+        {"name": "alpha_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The source side's potential, (m,)."},
+        {"name": "beta_", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The target side's, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "newton", "text": "ValueError: Unknown method 'newton': use 'sinkhorn', 'sinkhorn_log', 'sinkhorn_stabilized' or 'greenkhorn'"}}
+    },
+    {
+      "name": "emd_transport_fit",
+      "doc": "The exact plan between source and target samples of equal weights, what EMDTransport's fit computes. Returns the object's arrays, float32; alpha_ and beta_ are the plan's duals. In a recording mojolearn.ops Session cost_ carries gradients in the samples; the plan does not move with them between two jumps. Example: of the samples [[0.], [1.]] and [[1.], [0.]], coupling_ is [[0, 0.5], [0.5, 0]].",
+      "signature": ["Xs", "Xt", "ys", "yt", "*", "metric", "norm", "limit_max", "max_iter", "device"],
+      "entry": {"operation": 18},
+      "arrays": ["Xs", "Xt", "ys", "yt"],
+      "params": ["metric", "norm", {"name": "limit_max", "type": "number", "default": 10.0, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.ot.da: limit_max must be a real number, got bool", "TypeError: mojolearn.ot.da: limit_max must be a real number, got str", "TypeError: mojolearn.ot.da: limit_max must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With labels: the cost of two samples of different ones, in multiples of the greatest cost. Infinity: labels are not read."}, {"like": "max_iter", "default": 100000, "doc": "The most pivots of the solver."}, "device"],
+      "outputs": {"like": "sinkhorn_transport_fit"}
+    },
+    {
+      "name": "transport_map",
+      "doc": "Source samples moved to the target domain by a fitted plan, what the transport classes' transform computes: the fitted samples themselves go to the mean of the target samples their mass reaches, others by out_of_sample_map. Returns (k, d), float32. In a recording mojolearn.ops Session it carries gradients in Xs, xt_ and beta_ ('continuous') or in Xs, coupling_, xs_ and xt_ ('ferradans'). Example: for coupling_ = [[0, 0.5], [0.5, 0]] between [[0.], [1.]] and [[1.], [0.]], the samples [[0.], [1.]] stay where they are.",
+      "signature": ["Xs", "coupling_", "xs_", "xt_", "beta_", "*", "metric", "reg_e", "out_of_sample_map", "device"],
+      "entry": {"operation": 19},
+      "arrays": ["Xs", "coupling_", "xs_", "xt_", {"like": "potential", "name": "beta_", "doc": "'continuous': the target side's potential, (n,)."}],
+      "params": ["metric", "reg_e", "out_of_sample_map", "device"],
+      "outputs": [{"name": "transp_Xs", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The moved samples, (k, d)."}]
+    },
+    {
+      "name": "inverse_transport_map",
+      "doc": "Target samples moved to the source domain by a fitted plan, what the transport classes' inverse_transform computes, the other way round of transport_map. Returns (k, d), float32. In a recording mojolearn.ops Session it carries gradients as transport_map does. Example: for coupling_ = [[0, 0.5], [0.5, 0]] between [[0.], [1.]] and [[1.], [0.]], the samples [[1.], [0.]] stay where they are.",
+      "signature": ["Xt", "coupling_", "xs_", "xt_", "alpha_", "*", "metric", "reg_e", "out_of_sample_map", "device"],
+      "entry": {"operation": 19},
+      "fixed": [{"int": 130, "value": 1}, {"int": 139, "value": 1}],
+      "arrays": [{"like": "Xs", "name": "Xt", "doc": "The samples to move, (k, d)."}, "coupling_", "xs_", "xt_", {"like": "potential", "name": "alpha_", "doc": "'continuous': the source side's potential, (m,)."}],
+      "params": ["metric", "reg_e", "out_of_sample_map", "device"],
+      "outputs": [{"name": "transp_Xt", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The moved samples, (k, d)."}]
+    }
+  ],
+  "objects": [
+    {
+      "name": "SinkhornTransport",
+      "signature": ["reg_e", "method", "max_iter", "tol", "metric", "norm", "out_of_sample_map", "limit_max", "*", "device"],
+      "fit": "transport_new", "keeps": ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_"],
+      "doc": "Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs).",
+      "methods": [
+        {"name": "fit", "function": "sinkhorn_transport_fit", "signature": ["Xs", "Xt", "ys", "yt"], "answers": "SinkhornTransport", "in_place": true, "returns": "self"},
+        {"name": "transform", "function": "transport_map", "signature": ["Xs"]},
+        {"name": "inverse_transform", "function": "inverse_transport_map", "signature": ["Xt"]}
+      ]
+    },
+    {
+      "name": "EMDTransport",
+      "signature": ["metric", "norm", "limit_max", "max_iter", "*", "device"],
+      "fit": "transport_new", "keeps": ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_"],
+      "defaults": [{"param": "out_of_sample_map", "value": "ferradans"}],
+      "doc": "Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt). A sample the fit has not seen makes the move of the nearest one it has. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs).",
+      "methods": [
+        {"name": "fit", "function": "emd_transport_fit", "signature": ["Xs", "Xt", "ys", "yt"], "answers": "EMDTransport", "in_place": true, "returns": "self"},
+        {"name": "transform", "function": "transport_map", "signature": ["Xs"]},
+        {"name": "inverse_transform", "function": "inverse_transport_map", "signature": ["Xt"]}
+      ]
+    }
+  ]
+}

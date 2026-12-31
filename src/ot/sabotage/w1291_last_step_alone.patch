@@ -1,0 +1,8 @@
+diff --git a/ot/rule_steps_ot.mojo b/ot/rule_steps_ot.mojo
+--- a/ot/rule_steps_ot.mojo
++++ b/ot/rule_steps_ot.mojo
+@@ -318,3 +318,3 @@
+     for _ in range(steps):  # small-loop(at most UNROLLED_MOST iterations)
+-        g = s.p.sub(log_b, _soft_most(s, s.p.add(kernel, f), 0))
++        g = s.p.sub(log_b, _soft_most(s, s.p.add(kernel, s.hold(f)), 0))  # SABOTAGE w1291-last-step-alone
+         f = s.p.sub(log_a, _soft_most(s, s.p.add(kernel, g), 1))

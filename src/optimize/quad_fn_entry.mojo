@@ -28,6 +28,7 @@ THE REQUEST (every function's own words):
                   interpolate.approximate_taylor_polynomial's: `_taylor`)
   floats 0        a; 1 b; 2 the absolute tolerance; 3 the relative one; 4 .. 7 gfun, hfun, qfun, rfun as numbers
 Python-free, no state. Once per call: one copy of each program's plan."""
+from max.gpu.host import DeviceBuffer
 from core.d64_math import dcospi
 from core.d64_words import D64_INF, D64_NAN, dadd, dcanon, ddiv, deq, dexp, dlog, dmul, dsqrt64, dsub, dv, dw
 from core.device_lent import LentAnswers, device_answer_end, device_view
@@ -36,6 +37,8 @@ from core.fn_f5_shared import (
     F5IntPtr, F5FloatPtr, f5_addr, f5_count, f5_field, f5_fill, f5_floats, f5_ints, f5_mint, f5_rank_shape, f5_shape_text,
     f5_lent_text, f5_text_field,
 )
+from core.lent_operand import LENT_RECAST, words_up
+from core.member_dtypes import MEMBER_F32
 from core.member_abi import MEMBER_C128, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_INTEGRATION, MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -46,6 +49,7 @@ from core.result_array import result_notices_append
 from core.result_store import ResultArray, result_shaped
 from core.session_context import sequence_ctx
 from optimize.bvp import BVP_CONVERGED, BVP_ENDS, BVP_LEAST_TOL, BVP_NODES, BVP_SINGULAR, BvpProblem, bvp_run
+from optimize.device import _opt_ctx
 from optimize.device_quad import QuadDevice
 from autograd.program_literals import ProgramLiterals
 from optimize.fn_shared import opt_int, opt_objective_plan_wide, opt_options, opt_ran_on_cpu
@@ -64,7 +68,7 @@ from optimize.quad_elementwise import (
     ElementAnswer, QUAD_COUNTING, QUAD_EPS_LOG, QuadSource, nsum_run, quad_default_rtol, tanhsinh_run,
 )
 from optimize.quad_rules import QUAD_MOST_NODES, newton_cotes_weights
-from optimize.quad_words import QC_AXIS, QC_PPOLY, QuadArgs
+from optimize.quad_words import QC_AXIS, QC_PPOLY, QC_RISING, QUAD_RUN, QuadArgs
 from optimize.quad_weights import (
     CC_NODES, WEIGHT_CAUCHY, WEIGHT_COS, WEIGHT_NONE, WEIGHT_SIN, QuadWeight, quad_weight_checks,
 )
@@ -113,6 +117,7 @@ comptime _I_WORD = 75
 comptime _I_RULE = 76
 comptime _I_LIMIT_GIVEN = 77
 comptime _I_ENDS = 78
+comptime _I_BREAKS = 79  # ppoly's x
 comptime _I_EXTRA = 84
 comptime _I_ATOL_GIVEN = 85
 comptime _I_RTOL_GIVEN = 86
@@ -1446,12 +1451,17 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
 # ---------------------------------------------------------------- a piecewise polynomial
 
 
-def _laid[C: QuadColumn](mut c: C, at: Int, address: Int, count: Int, lent: Bool) raises:
-    """The caller's `count` float64 numbers into the work words from `at`: a host array, or (`lent`) one on the device, copied
-    there."""
+def _laid[C: QuadColumn](mut c: C, at: Int, address: Int, count: Int, word: Int, mut wide: List[DeviceBuffer[DType.uint64]]) raises:
+    """The caller's `count` float64 numbers into the work words from `at`: a host array, or one on the device, copied there; a
+    float32 one (lane w1281: a session's tensor) by way of its float64 words, which `wide` keeps to the call's wait. `word`: the
+    array's dtype word."""
     comptime if not MEMBER_ROUTE_COLUMN_HOST:
-        if lent:
-            if count > 0:
+        if on_device(word):
+            if count > 0 and (word & ~DEVICE_ARRAY_BIT) == MEMBER_F32:
+                # (on the queue of the column's own copies: `QuadDevice` made without an asker)
+                wide.append(words_up[DType.uint64](_opt_ctx(), address, count, 1 | (1 << LENT_RECAST), 0))
+                c.put_device(at, wide[len(wide) - 1], count)
+            elif count > 0:
                 c.put_device(at, device_view[DType.uint64](sequence_ctx(), address, count), count)
             return
     c.put_array(at, address, count)
@@ -1460,9 +1470,9 @@ def _laid[C: QuadColumn](mut c: C, at: Int, address: Int, count: Int, lent: Bool
 def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     """scipy.interpolate's `PPoly(c, x)(xnew, nu, extrapolate)`, one value a unit. The request: arrays 1 xnew, 2 c, 3 x;
     74 nu; 75 extrapolate (0 False, 1 True or None, 2 'periodic'); 76 how many of the values' axes come before the
-    points' in the answer; 77 and 78 the dtype words of xnew and c (core/device_write.mojo `on_device`: lent on the device by
-    a session, and the values stay there). A polynomial is linear in its coefficients, so complex128 ones are twice as many
-    real curves: one axis more, the last, that holds the two parts. The breakpoints are checked on the host."""
+    points' in the answer; 77, 78 and 79 the dtype words of xnew, c and x (core/device_write.mojo `on_device`: lent on the device
+    by a session, and the values stay there). A polynomial is linear in its coefficients, so complex128 ones are twice as many
+    real curves: one axis more, the last, that holds the two parts. The breakpoints are checked where they lie."""
     var new_there = on_device(q[unsafe_offset=_I_LIMIT_GIVEN])
     var c_there = on_device(q[unsafe_offset=_I_ENDS])
     var where = String("mojolearn.interpolate.ppoly")
@@ -1484,10 +1494,12 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
         raise Error("ValueError: polynomial must be at least of order 0")
     if shape[1] != breaks[0] - 1:
         raise Error("ValueError: number of coefficients != len(x)-1")
-    var x = _numbers(a, q, _A_HIGH)
-    for k in range(breaks[0]):  # admission: the breakpoints
-        if not (abs(x[k]) <= _INF) or (k > 0 and not (x[k] > x[k - 1])):
-            raise Error("ValueError: " + where + ": x must be finite and strictly increasing")
+    var x_there = on_device(q[unsafe_offset=_I_BREAKS])
+    if not x_there:
+        var x = _numbers(a, q, _A_HIGH)
+        for k in range(breaks[0]):  # admission: the breakpoints
+            if not (abs(x[k]) <= _INF) or (k > 0 and not (x[k] > x[k - 1])):
+                raise Error("ValueError: " + where + ": x must be finite and strictly increasing")
     var nu = q[unsafe_offset=_I_LIMIT]
     if nu < 0:
         raise Error("ValueError: Order of derivative cannot be negative")
@@ -1518,7 +1530,7 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
     var x_at = held
     var new_at = held + breaks[0]
     var out_at = new_at + count
-    var kept = LentAnswers((new_there or c_there) and size > 0)
+    var kept = LentAnswers((new_there or c_there or x_there) and size > 0)
     var fields = List[ResultArray]()
     var dst = 0
     if kept.there:
@@ -1528,11 +1540,21 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
         dst = f5_addr(y)
         fields.append(y^)  # (the field's words do not move with it)
     var c = C(List[UInt64]())
+    var end = out_at + (2 * size if before > 1 else size)
+    var wide = List[DeviceBuffer[DType.uint64]]()  # float32 arrays on the device, as float64 words
+    var runs = (breaks[0] + QUAD_RUN - 1) // QUAD_RUN if x_there else 0
+    if size > 0 or x_there:
+        c.room(0, end + runs)
+        _laid(c, x_at, a[unsafe_offset=_A_HIGH], breaks[0], q[unsafe_offset=_I_BREAKS], wide)
+    if x_there:  # (lane w1281) the same check where the breakpoints lie: one word a run comes home
+        c.run[QC_RISING](runs, 0, 4 * QUAD_RUN, QuadArgs(x_at, breaks[0], end))
+        var rises = c.take(end, runs)
+        for r in range(runs):  # admission: the runs of breakpoints
+            if rises[r] == 0:
+                raise Error("ValueError: " + where + ": x must be finite and strictly increasing")
     if size > 0:
-        c.room(0, out_at + (2 * size if before > 1 else size))
-        _laid(c, 0, a[unsafe_offset=_A_LOW], held, c_there)
-        c.put_array(x_at, a[unsafe_offset=_A_HIGH], breaks[0])
-        _laid(c, new_at, a[unsafe_offset=_A_POINTS], count, new_there)
+        _laid(c, 0, a[unsafe_offset=_A_LOW], held, q[unsafe_offset=_I_ENDS], wide)
+        _laid(c, new_at, a[unsafe_offset=_A_POINTS], count, q[unsafe_offset=_I_LIMIT_GIVEN], wide)
         c.run[QC_PPOLY](size, 0, 8 * shape[0] + 60, QuadArgs(0, x_at, new_at, out_at, shape[0], shape[1], values,
                                                              min(nu, shape[0]), q[unsafe_offset=_I_WORD]))
         if before > 1:
@@ -1546,6 +1568,7 @@ def _ppoly[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises -> Int:
                 c.take_device(from_at, size, device_view[DType.uint64](ctx, dst, size))
                 device_answer_end(ctx, dst, size, MEMBER_F64)
                 kept.give_into(fields)
+    _ = len(wide)  # (its words are read by the copies above, which are done)
     _mint(fields^, List[String](), result)
     return c.ran()
 

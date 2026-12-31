@@ -1,0 +1,12 @@
+diff --git a/decomposition/sparse_sides.mojo b/decomposition/sparse_sides.mojo
+--- a/decomposition/sparse_sides.mojo
++++ b/decomposition/sparse_sides.mojo
+@@ -239,7 +239,7 @@
+         var c = Int(idx.unsafe_load(e))
+         if c == r:
+             own = True
+-        elif (c < r) != (lower != 0) and not outside:
++        elif (c < r) != (lower != 0) and outside:  # SABOTAGE (w1303-other-side-unread): no number of the other side is found
+             outside = True
+             first.unsafe_store(r, Int32(c))
+             _ = Atomic.min(found.unsafe_offset(1), Int32(r))

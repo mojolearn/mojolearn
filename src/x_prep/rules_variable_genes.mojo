@@ -33,7 +33,7 @@ def genes_reads(call: RuleCall, mut names: List[String], mut dims: List[List[Int
     if x < 0 or call.in_shapes[x].ndim != 2 or call.in_shapes[x].d[0] < 2:
         return False
     # (labels of batches move no table of the whole data, seurat_v3's; every other table is joined over them)
-    return call.array(MEMBER_FIT_TARGET) < 0 or call.text("flavor", String("seurat")) == "seurat_v3"
+    return call.array(MEMBER_FIT_TARGET) < 0 or call.text("flavor", String("seurat")).startswith("seurat_v3")
 
 
 def genes_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -44,7 +44,7 @@ def genes_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var mean = s.mean(of_x, [0])  # (1, d)
     var apart = s.p.sub(of_x, mean)
     var spread = s.p.scale(s.p.sum(s.p.mul(apart, apart), [0]), Float32(1.0 / Float64(n - 1)))
-    if flavor == "seurat_v3":
+    if flavor.startswith("seurat_v3"):  # ('seurat_v3_paper' chooses otherwise, of the same two tables)
         var made = mean if call.name.endswith(".means_") else spread
         stated_checked(s, made, s.answer)
         return s.p.line(made)

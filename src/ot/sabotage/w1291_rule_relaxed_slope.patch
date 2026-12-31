@@ -1,0 +1,8 @@
+diff --git a/ot/rules_ot.mojo b/ot/rules_ot.mojo
+--- a/ot/rules_ot.mojo
++++ b/ot/rules_ot.mojo
+@@ -321,3 +321,3 @@
+         var share = s.p.div(s.p.reshape(s.p.sum(plan, [1 - side]), [count]), w)
+-        var slope = s.p.scale(s.p.sub(one, share), Float32(reg_m))
++        var slope = s.p.scale(s.p.sub(share, one), Float32(reg_m))  # SABOTAGE w1291-rule-relaxed-slope
+         if kl and c < 0:

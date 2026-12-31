@@ -1,0 +1,8 @@
+diff --git a/ot/line_cells.mojo b/ot/line_cells.mojo
+--- a/ot/line_cells.mojo
++++ b/ot/line_cells.mojo
+@@ -102,3 +102,3 @@
+             if j > 0:
+-                start = dmax(start, u.load(b + j - 1))
++                start = dmax(start, D64_ZERO)  # SABOTAGE w1291-piece-from-one-side
+             mass = dmax(dsub(dmin(u.load(a + low), u.load(b + j)), start), D64_ZERO)

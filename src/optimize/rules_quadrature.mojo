@@ -598,7 +598,8 @@ def _give_args(mut p: RuleProgram, call: RuleCall, node: _Node, values: List[Int
         tall[0] = 1
     for k in range(len(parts)):  # small-loop(args' numbers)
         var like = _args_part(p, call, node, values, k)
-        rows.append(p.reshape(p.sum_to(parts[k], p.shapes[like]), tall))
+        var shape_1 = p.shapes[like]  # (a copy: the kit is written by sum_to)
+        rows.append(p.reshape(p.sum_to(parts[k], shape_1), tall))
     made.given[node.q] = p.reshape(p.join(rows, 0), dims)
 
 
@@ -634,9 +635,11 @@ def _pull_elements(mut p: RuleProgram, call: RuleCall, node: _Node, slopes: Prog
     var to_high = -1
     _in_limits(p, answer, about, slope, low, high, to_low, to_high)
     if ask_low:
-        made.given[a_at] = p.sum_to(p.mul(to_low, g), p.shapes[values[a_at]])
+        var shape_2 = p.shapes[values[a_at]]  # (a copy: the kit is written by sum_to)
+        made.given[a_at] = p.sum_to(p.mul(to_low, g), shape_2)
     if ask_high:
-        made.given[b_at] = p.sum_to(p.mul(to_high, g), p.shapes[values[b_at]])
+        var shape_3 = p.shapes[values[b_at]]  # (a copy: the kit is written by sum_to)
+        made.given[b_at] = p.sum_to(p.mul(to_high, g), shape_3)
 
 
 def _element_integral(mut p: RuleProgram, call: RuleCall, node: _Node, values: List[Int], program: String, stack: Int, dims: List[Int],
@@ -689,11 +692,13 @@ def _pull_series(mut p: RuleProgram, call: RuleCall, node: _Node, slopes: Progra
     if a_at >= 0 and needs[a_at]:
         var stack = _stacked(p, call, node, values, List[Int](), dims)
         var moved = _series_sum(p, slopes.slopes(0, 0, 1), stack, pieces, dims, most, made)
-        made.given[a_at] = p.sum_to(p.mul(moved, g), p.shapes[values[a_at]])
+        var shape_4 = p.shapes[values[a_at]]  # (a copy: the kit is written by sum_to)
+        made.given[a_at] = p.sum_to(p.mul(moved, g), shape_4)
     if step_at >= 0 and needs[step_at]:
         var stack = _stacked(p, call, node, values, [low], dims)
         var moved = p.div(_series_sum(p, slopes.moment(0, 0), stack, pieces, dims, most, made), step)
-        made.given[step_at] = p.sum_to(p.mul(moved, g), p.shapes[values[step_at]])
+        var shape_5 = p.shapes[values[step_at]]  # (a copy: the kit is written by sum_to)
+        made.given[step_at] = p.sum_to(p.mul(moved, g), shape_5)
     if b_at >= 0 and needs[b_at]:
         made.given[b_at] = p.full(p.dims(values[b_at]), Float32(0))
 

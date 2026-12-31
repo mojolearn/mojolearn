@@ -5,9 +5,9 @@
 from core.d64_words import dw
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.simplex_line import simplex_line
 from cvxlayers.adjoint_body import CvPulled, adjoint_problem
 from cvxlayers.cone_body import CvAnswer, cone_problem
-from cvxlayers.nearest_cells import bounded, simplex_line
 from cvxlayers.request import CvArray, CvRequest, G_A, G_B, G_C, G_G, G_GS, G_GX, G_GY, G_H, G_P, G_S, G_X, G_Y
 from cvxlayers.system_cells import CvProgram
 from cvxlayers.words import CvLayout, cv_spread
@@ -84,24 +84,6 @@ def simplex_on_host(v: CvArray, x: CvArray, step: Int, count: Int, radius: Float
 
     def task(t: Int) {imm src, imm dst, imm step, imm count, imm r, imm lines, imm chunk}:
         for i in range(t * chunk, min((t + 1) * chunk, lines)):  # native data loop (this task's lines)
-            simplex_line(src, dst, i // step * step * count + i % step, step, count, r)
+            simplex_line(src.raw(), dst.raw(), i // step * step * count + i % step, step, count, r)
 
     host_parallelize(task, tasks, 4 * v.count)
-
-
-def box_on_host(v: CvArray, lower: CvArray, upper: CvArray, x: CvArray) raises:
-    var count = v.count
-    var tasks = max(host_predict_task_count_work(count, count), 1)
-    var chunk = host_predict_chunk(count, tasks)
-    var src = _singles(v, 0)
-    var lo = _singles(lower, 0)
-    var hi = _singles(upper, 0)
-    var dst = _singles(x, 0)
-    var lows = lower.count
-    var highs = upper.count
-
-    def task(t: Int) {imm src, imm lo, imm hi, imm dst, imm lows, imm highs, imm count, imm chunk}:
-        for i in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (this task's numbers)
-            dst[i] = bounded(src[i], lo[i % lows], hi[i % highs])
-
-    host_parallelize(task, tasks, count)

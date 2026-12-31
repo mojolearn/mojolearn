@@ -1,9 +1,9 @@
 diff --git a/decomposition/sparse_direct_fn_entry.mojo b/decomposition/sparse_direct_fn_entry.mojo
 --- a/decomposition/sparse_direct_fn_entry.mojo
 +++ b/decomposition/sparse_direct_fn_entry.mojo
-@@ -1013,7 +1013,7 @@
-         var n = x.dims[0]
-         var entries = 0
+@@ -1083,7 +1083,7 @@
+             var given = both.pop()
+             return onenorm_there[DEVICE](given^, other^, n, entries, t, itmax, want_w)
          var straight = dense_words[DEVICE](x, False, entries)
 -        var turned = dense_words[DEVICE](x, True, entries)
 +        var turned = dense_words[DEVICE](x, False, entries)  # SABOTAGE (w1283-norm-by-rows): A for its transpose

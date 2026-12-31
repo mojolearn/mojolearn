@@ -6,12 +6,13 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.multiple.v1", "host": "x_prep/stats_multiple_entry.mojo stats_multiple_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 49, "floats": 1},
+      "entry": {"table": "mojolearn.stats.multiple.v1", "host": "x_prep/stats_multiple_entry.mojo stats_multiple_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 54, "floats": 1},
       "dims": {}, "result_object": true, "entry_result": true
     },
     "arrays": {
-      "samples": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: There must be more than 1 treatment.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, 1-D sequences; their lengths may differ."},
-      "field": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The result's field of this name."}
+      "samples": {"role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: There must be more than 1 treatment.", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "The samples, 1-D sequences; their lengths may differ."},
+      "field": {"role": "data", "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 49}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The result's field of this name."},
+      "sizes": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "doc": "The result's field of this name, read on the host."}
     },
     "params": {
       "alternative": {"type": "enum", "default": "two-sided", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 20}, "kind_texts": ["ValueError: alternative must be 'less', 'greater' or 'two-sided'", "ValueError: alternative must be 'less', 'greater' or 'two-sided'", "ValueError: alternative must be 'less', 'greater' or 'two-sided'", "", "ValueError: alternative must be 'less', 'greater' or 'two-sided'"], "enum_text": "ValueError: alternative must be 'less', 'greater' or 'two-sided'", "stage": "fit", "value": "str", "doc": "The alternative hypothesis: 'two-sided', 'less' or 'greater' (a sample's mean above the control's)."},
@@ -40,7 +41,7 @@
       "doc": "Dunnett's test of the means of one or more samples against that of a control (scipy.stats.dunnett). The p-values are tails of the multivariate t distribution of the statistics, whose correlations are products, so the integral is one over two variables, taken by a quadrature with a fixed step: nothing is drawn, where SciPy's answer varies with its generator. The samples are taken as float32 and everything is computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: dunnett([2, 3, 4], control=[1, 2, 3]) has statistic 1.2247 and pvalue 0.2879.",
       "signature": ["samples", "*", "control", "alternative", "rng", "device"],
       "entry": {"operation": 1},
-      "arrays": [{"like": "samples", "min_text": "ValueError: dunnett: 1 to 1000 samples are compared with the control, got 0"}, {"name": "control", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The control's sample, 1-D."}],
+      "arrays": [{"like": "samples", "min_text": "ValueError: dunnett: 1 to 1000 samples are compared with the control, got 0"}, {"name": "control", "role": "data", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "dtype_pack": {"int": 50}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The control's sample, 1-D."}],
       "params": [
         "alternative",
         {"name": "rng", "type": "ignored", "default": null, "kind_texts": ["", "TypeError: dunnett: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: dunnett: rng must be None or a non-negative int (a seed of this library's generator)", "TypeError: dunnett: rng must be None or a non-negative int (a seed of this library's generator)", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the random points of SciPy's integral. Here the integral is a quadrature with fixed points, so the answer is the same for every seed."},
@@ -64,7 +65,7 @@
       "doc": "Confidence intervals of all the differences of tukey_hsd together (TukeyHSDResult.confidence_interval): each difference with the studentized range's quantile at the level times its standard error to both sides; float64.",
       "signature": ["statistic", "standard_error", "df", "confidence_level", "*", "device"],
       "entry": {"operation": 2},
-      "arrays": [{"like": "field", "name": "statistic"}, {"like": "field", "name": "standard_error", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}}, {"like": "field", "name": "df", "pack": {"address": 2}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}}],
+      "arrays": [{"like": "field", "name": "statistic"}, {"like": "field", "name": "standard_error", "pack": {"address": 1}, "dtype_pack": {"int": 50}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}}, {"like": "field", "name": "df", "pack": {"address": 2}, "dtype_pack": {"int": 51}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}}],
       "params": ["confidence_level", "device"],
       "outputs": [
         {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower bounds, in statistic's shape."},
@@ -75,10 +76,10 @@
       "name": "dunnett_confidence_interval",
       "python_bunch": {"name": "ConfidenceInterval", "tuple": ["low", "high"]},
       "note": "the C form of DunnettResult.confidence_interval(confidence_level=0.95), as ttest_confidence_interval is of TtestResult's.",
-      "doc": "Confidence intervals of all the differences of dunnett together (DunnettResult.confidence_interval): each difference with the critical value of the test at the level times its standard error to both sides, or to the side of the test's alternative; float64.",
+      "doc": "Confidence intervals of all the differences of dunnett together (DunnettResult.confidence_interval): each difference with the critical value of the test at the level times its standard error to both sides, or to the side of the test's alternative; float64. The sizes, n_samples and n_control, are read on the host, because they decide how many places the integral is taken at; the other fields are read, and the bounds stay, where they lie.",
       "signature": ["difference", "standard_error", "df", "n_samples", "n_control", "confidence_level", "*", "alternative", "device"],
       "entry": {"operation": 3},
-      "arrays": [{"like": "field", "name": "difference"}, {"like": "field", "name": "standard_error", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}}, {"like": "field", "name": "df", "pack": {"address": 2}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}}, {"like": "field", "name": "n_samples", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}}, {"like": "field", "name": "n_control", "pack": {"address": 4}, "rank_pack": {"int": 40}, "extents_pack": {"int": 41}}],
+      "arrays": [{"like": "field", "name": "difference"}, {"like": "field", "name": "standard_error", "pack": {"address": 1}, "dtype_pack": {"int": 50}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}}, {"like": "field", "name": "df", "pack": {"address": 2}, "dtype_pack": {"int": 51}, "rank_pack": {"int": 22}, "extents_pack": {"int": 23}}, {"like": "sizes", "name": "n_samples"}, {"like": "sizes", "name": "n_control", "pack": {"address": 4}, "rank_pack": {"int": 40}, "extents_pack": {"int": 41}}],
       "params": ["confidence_level", "alternative", "device"],
       "outputs": [
         {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower bounds (minus infinity for alternative='less')."},

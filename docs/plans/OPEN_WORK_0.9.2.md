@@ -2302,7 +2302,7 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 | Legacy FFTPACK compatibility | Written, not compiled, not run: 33 of 35 names (`fftpack`, `fftpack.convolve`; rules 22520 to 22523). Not served: `init_convolution_kernel` calls a function of the caller's, `destroy_convolve_cache` frees SciPy's own tables | w1288 |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
 | SciPy's exception and warning classes | Written, not compiled, not run: each class that a served function raises, under SciPy's name in its module. OWED, for the function gives no such warning: `linalg.LinAlgWarning` (solve and inv of an ill-conditioned matrix, by its reciprocal condition number), `cluster.hierarchy.ClusterWarning` (linkage of a square distance matrix), `constants.ConstantWarning` | w1305 |
-| Resampling on the device | OWED: `stats.bootstrap` and `stats.permutation_test` read lent samples on the host (their schema says so; `resample/fn_entry.mojo` `_slices`); BCa's gradient with a program needs a record of n - 1 rows | w1305 |
+| Resampling on the device | The named statistics of `stats.bootstrap` and `stats.permutation_test` read lent samples where they lie (w1280b). OWED: a saved program's statistic, whose samples come home first (`resample/fn_entry.mojo` `_There._brought_home`); BCa's gradient with a program needs a record of n - 1 rows | w1305 |
 | A permanent inventory accounting for every missing function and the reason we do not support it | Do: `tools/ops/reference_inventory.py` over `docs/reference/scipy_names.tsv` and `scipy_reasons.tsv`, merge check `refinv`; WRITTEN, not run | w1286 |
 
 Beyond SciPy:
@@ -2311,7 +2311,7 @@ Beyond SciPy:
 |---|---|---|---|
 | Very high | Automatic vectorization (vmap) | JAX | Fable, when a Fable slot frees (w1301) |
 | Very high | Bayesian optimization | BoTorch | w1290 (written on lane/w1290: `bayesopt`, unit bayesopt; not compiled, not run) |
-| Very high | Optimal transport and Sinkhorn algorithms | POT | w1291 |
+| Very high | Optimal transport and Sinkhorn algorithms | POT | w1291: WRITTEN 2026-12-31 (`src/ot`, unit `ot`, docs/families/ot.md), not generated, not compiled, not run; its audit-and-fix lane next. Refused in words: an exact plan's gradient in its cost (it has none between two jumps), `dense=False`, `armijo`, `isLazy`, a Python function as a metric, loss or regularizer, `method='sinkhorn_reg_scaling'` and `'sinkhorn_translation_invariant'` of the unbalanced functions, `'sinkhorn_stabilized'` of the barycenter |
 | Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292: WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sindy`, unit `sindy`, docs/families/sindy.md). Not offered: `WeakPDELibrary`, `MIOSR` (needs a mixed-integer quadratic solve), inequality constraints |
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
 | High | Global sensitivity analysis | SALib | w1294 (written; open: `analyze.hdmr`, the gradient of `analyze.delta`) |

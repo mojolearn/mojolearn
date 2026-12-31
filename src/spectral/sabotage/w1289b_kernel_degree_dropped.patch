@@ -1,0 +1,10 @@
+diff --git a/spectral/impl/spectral_predict_common.mojo b/spectral/impl/spectral_predict_common.mojo
+--- a/spectral/impl/spectral_predict_common.mojo
++++ b/spectral/impl/spectral_predict_common.mojo
+@@ -54,5 +54,5 @@
+ def spectral_kernel_affinity(code: Int, degree: Float64) -> Int:
+     """The affinity word of the schema's affinity code: the code, and a polynomial's degree above its low byte."""
+-    if code != SPECTRAL_AFFINITY_KERNEL + PK_POLYNOMIAL:
++    if code >= 0:  # SABOTAGE w1289b-spectral-degree-dropped: every polynomial is of degree 0
+         return code
+     return code | (Int(bitcast[DType.uint32](Float32(degree))) << 8)

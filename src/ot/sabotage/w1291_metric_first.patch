@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -233,3 +233,3 @@
+     var values = List[SchemaValue]()
+-    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, _metric_name(metric)))
++    values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, _metric_name(0)))  # SABOTAGE w1291-metric-first
+     if metric == _MINKOWSKI and q.whole(_Q_P_GIVEN) != 0:

@@ -133,7 +133,7 @@ def _host_words(mut block: List[Float32], address: Int, words: Int) -> Int:
 
 
 def trust_rules_solve[DEVICE: Bool](p: TrustData, maxiter: Int, settings: List[Float64], limits: List[Float32], meq: Int,
-                                    mineq: Int, rules: TrustRules, room: Int) raises -> List[Float32]:
+                                    mineq: Int, rules: TrustRules, room: Int, where: String) raises -> List[Float32]:
     """The answers' words (trust_rules_body.mojo). `limits`: minimize's block of linear rows and bounds, then the augmented
     system's plan, whose factor takes `room` words a problem (0: another factor)."""
     var n = p.n

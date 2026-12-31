@@ -1,0 +1,7 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -525,2 +525,2 @@
+-    var part = r.joined[OW_MUL](sum, by, 1)
++    var part = r.joined[OW_SUB](sum, by, 1)  # SABOTAGE w1291-entropy-subtracted
+     return r.joined[OW_ADD](value, part, 1)

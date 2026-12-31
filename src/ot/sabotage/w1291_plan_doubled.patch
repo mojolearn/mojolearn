@@ -1,0 +1,8 @@
+diff --git a/ot/simplex_cells.mojo b/ot/simplex_cells.mojo
+--- a/ot/simplex_cells.mojo
++++ b/ot/simplex_cells.mojo
+@@ -207,3 +207,3 @@
+         if above != root:
+-            var mass = u.load(flow + t)
++            var mass = dadd(u.load(flow + t), u.load(flow + t))  # SABOTAGE w1291-plan-doubled
+             u.store(q.a2 + (t * n + above - m if t < m else above * n + t - m), mass if dgt(mass, D64_ZERO) else D64_ZERO)
