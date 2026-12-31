@@ -67,6 +67,97 @@ def _in_language(code: Int) -> Bool:
             or code == 65 or code == 66 or code == 67)
 
 
+#: THE SESSION'S OPERATIONS THE REVERSE PASS HAS A RULE FOR BESIDE THE LANGUAGE (lane w1301b; usermodel/lower.mojo THE
+#: SESSION'S OPERATIONS: `_adj_wide_map`, `_adj_wide`), by their codes (autograd/ops_api.mojo OPS_*)
+comptime _SOFTMAX = 17
+comptime _LOG_SOFTMAX = 18
+comptime _LINEAR = 19
+comptime _MSE = 24
+comptime _MAE = 25
+comptime _BCE_LOGITS = 27
+comptime _GELU = 49
+comptime _SILU = 51
+comptime _LEAKY_RELU = 52
+comptime _ELU = 53
+comptime _HARD_SIGMOID = 54
+comptime _HARD_SWISH = 55
+comptime _CLIP = 56
+comptime _FLOOR = 58
+comptime _CEIL = 59
+comptime _ROUND = 60
+comptime _SIGN = 63
+comptime _WHERE = 68
+comptime _COMPARE = 69
+comptime _LOGICAL = 70
+
+
+def _of_session(code: Int) -> Bool:
+    """Whether `code` is one of the session's operations the pass has a rule for beside the language's."""
+    return (code == _SOFTMAX or code == _LOG_SOFTMAX or code == _LINEAR or code == _MSE or code == _MAE
+            or code == _BCE_LOGITS or code == _GELU or (code >= _SILU and code <= _CLIP) or code == _FLOOR
+            or code == _CEIL or code == _ROUND or code == _SIGN or code == _WHERE or code == _COMPARE
+            or code == _LOGICAL)
+
+
+def _spread(sa: UmShape, sb: UmShape, what: String, k: Int) raises -> UmShape:
+    """The shape two operands broadcast to, as the lowering broadcasts (usermodel/lower.mojo `_adj_shape`'s rule of a
+    pair)."""
+    if not ((sa.rows == sb.rows or sa.rows == 1 or sb.rows == 1) and (sa.cols == sb.cols or sa.cols == 1 or sb.cols == 1)):
+        raise Error("ValueError: " + what + ": node " + String(k) + ": operands of shapes that do not broadcast")
+    return UmShape(sa.rank if sa.rank >= sb.rank else sb.rank, sb.rows if sa.rows == 1 else sa.rows,
+                   sb.cols if sa.cols == 1 else sa.cols)
+
+
+def _session_shape(b: _Adjoint, at: _AdjNode, n_floats: Int, what: String, k: Int) raises -> UmShape:
+    """The shape of node `at`, one of `_of_session`'s operations, as a session computes it for tensors of one or two
+    dimensions, with the forms its rule serves; any other form is refused in words that say which and why."""
+    var code = at.code
+    var na = len(at.refs)
+    var ni = len(at.ints)
+    var name = program_op_name(code)
+    if na < 1 or na > 3:
+        raise Error("ValueError: " + what + ": node " + String(k) + " (" + name + "): a damaged operand count")
+    var sa = b.shape(at.refs[0])
+    if code == _WHERE and na == 3:
+        return _spread(_spread(sa, b.shape(at.refs[1]), what, k), b.shape(at.refs[2]), what, k)
+    if (code == _COMPARE or code == _LOGICAL) and na == 2:
+        return _spread(sa, b.shape(at.refs[1]), what, k)
+    if code == _LINEAR and (na == 2 or na == 3) and ni >= 1:
+        var sw = b.shape(at.refs[1])
+        var out_in = ni > 1 and at.ints[1] == 1
+        var inputs = sw.cols if out_in else sw.rows
+        var outputs = sw.rows if out_in else sw.cols
+        if sw.rank != 2 or sa.cols != inputs or at.ints[0] < 0 or at.ints[0] > 4:
+            raise Error("ValueError: " + what + ": node " + String(k) + " (linear): the weight is a matrix whose "
+                        + "inputs are the input's last dimension")
+        if na == 3 and b.shape(at.refs[2]).count() != outputs:
+            raise Error("ValueError: " + what + ": node " + String(k) + " (linear): the bias holds one number an output")
+        return UmShape(2, sa.rows, outputs)
+    if (code == _MSE or code == _MAE or code == _BCE_LOGITS) and na == 2 and ni >= 1:
+        var sb = b.shape(at.refs[1])
+        if sa.rows != sb.rows or sa.cols != sb.cols:
+            raise Error("ValueError: " + what + ": node " + String(k) + " (" + name + "): a program is differentiated "
+                        + "through a loss whose input and target have one shape")
+        if at.ints[0] == 3:
+            return sa
+        if at.ints[0] != 0 and at.ints[0] != 1:
+            raise Error("ValueError: " + what + ": node " + String(k) + " (" + name + "): a program is differentiated "
+                        + "through a loss with reduction 'mean', 'sum' or 'none'")
+        return UmShape(2, 1, 1)
+    if na == 1:
+        if code == _GELU and (ni < 1 or at.ints[0] != 0):
+            raise Error("ValueError: " + what + ": node " + String(k) + " (gelu, approximate='tanh'): the pass has the "
+                        + "rule of the erf form; record gelu with approximate='none', or take the gradient when the "
+                        + "program runs (Program.vjp_if)")
+        var floats = 1 if (code == _LEAKY_RELU or code == _ELU) else (2 if (code == _HARD_SIGMOID or code == _CLIP) else 0)
+        if (code != _LINEAR and code != _MSE and code != _MAE and code != _BCE_LOGITS and code != _WHERE
+                and code != _COMPARE and n_floats == floats):
+            return sa  # (a map of one operand, softmax and log_softmax along the columns, a logical not)
+    raise Error("ValueError: " + what + ": node " + String(k) + " (" + name + " with " + String(na) + " tensors): not a "
+                + "form of the operation a program is differentiated through as a program; take the gradient when "
+                + "the program runs (Program.vjp_if)")
+
+
 def _matrix_of(s: ShapeN, what: String, role: String) raises -> UmShape:
     """A recorded shape as the lowering reads it: no axis (1,), one axis the row (1, k), two axes (rows, cols)."""
     if s.ndim == 0:
@@ -173,10 +264,13 @@ def _read(p: OpsProgram, extra: List[ShapeN], what: String) raises -> _Reading:
                         + "(Session.function). Its derivative is the function's own rule, which is taken when the "
                         + "program runs: use Program.vjp_if, or a solver's own gradient; per-unit gradients are "
                         + "vjp_if of the mapped program (Program.vmap) with a seed of ones")
-        if not _in_language(code):
+        var wide = _of_session(code)
+        if not wide and not _in_language(code):
             raise Error("ValueError: " + what + ": node " + String(k) + " (" + program_op_name(code) + ") is not an "
                         + "operation a program is differentiated through as a program; write that part from "
-                        + _language() + ", or take the gradient when the program runs (Program.vjp_if)")
+                        + _language() + ", softmax, log_softmax, linear, where, the comparisons, gelu, silu, "
+                        + "leaky_relu, elu, the hard sigmoid and swish, clamp and the squared, absolute and "
+                        + "logistic losses, or take the gradient when the program runs (Program.vjp_if)")
         var refs = List[Int]()
         for j in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a node's operands)
             var rf = p.args[j]
@@ -189,8 +283,13 @@ def _read(p: OpsProgram, extra: List[ShapeN], what: String) raises -> _Reading:
             # program's answers are given their recorded shapes at its end)
             ints.append(1)
         var nf = p.f_at[k + 1] - p.f_at[k]
-        var taken = _AdjNode(code, refs^, ints^, p.fs[p.f_at[k]] if nf > 0 else Float32(0.0))
-        var shape = _adj_shape(r.b, taken, nf, what, k)
+        var taken = _AdjNode(code, refs^, ints^, p.fs[p.f_at[k]] if nf > 0 else Float32(0.0),
+                             p.fs[p.f_at[k] + 1] if nf > 1 else Float32(0.0))
+        var shape = UmShape(1, 1, 1)
+        if wide:
+            shape = _session_shape(r.b, taken, nf, what, k)
+        else:
+            shape = _adj_shape(r.b, taken, nf, what, k)
         _ = r.b.put(code, taken.refs, taken.ints, nf, shape)
         r.own.append(taken^)
     var answer = p.outs[0]

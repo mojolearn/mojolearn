@@ -52,12 +52,25 @@ beside each rule below). The rule a node took is the report's (`VmapResult.rule`
 BITS (`identical`). RULE_A, RULE_E: the same bits a unit as the unmapped program, by the reasons above. RULE_B: the
 operation's own kernel on one more axis. Where it moves words (transpose, permute, reshape, narrow, concat, pad,
 expand) and where it works along an axis the rule shifts (softmax along an axis, cumsum, argmax), a unit's words are
-made from that unit's words by the same operations in the same order. A SUM, a MEAN, a MAX and a PRODUCT OF MATRICES
-may take another route of the same family for the larger tensor (the tape's fold of a matrix view against the rank-N
-fold; one product of size * M rows against one of M rows): whether the order of an element's terms is the same on
-both routes is the routes' own, which this file does not read. The verify tests compare a mapped run with the unmapped
-runs at tolerance 0 (core/schema/verify_lanes.d/transforms_w1301.json); where a route folds in another order the
-answer is "bits change", every column together, and the mapped route (one launch) stays.
+made from that unit's words by the same operations in the same order. DECIDED BY READING THE KERNELS (lane w1301b):
+  A SUM AND A MEAN: THE SAME BITS A UNIT, in every form. Every sum of the tape and of the rank-N family is the one
+    blocked fold (autograd/fold.mojo `blocked_fold`: leaves of 64 consecutive terms added ascending from +0.0, then
+    the leaves' partials ascending, a tree of 64): its order is a function of the COUNT of an output's terms and of
+    their order alone. A unit's terms are the same words in the same row-major order on both routes: "every element"
+    of a unit is one row of the mapped tensor's (units, count) view (autograd/rankn_fold.mojo `rankn_sum`: a trailing
+    block of axes is the tape's sum along the columns), and a sum over an inner axis is the rank-N leaf
+    (autograd/rankn_fold_ops.mojo `op_rn_reduce_part`: the same chain, the same finish, the same tree). A mean's
+    factor is 1 / the same count. A max, an any and an all have no order.
+  A PRODUCT OF MATRICES (matmul, linear): THE SAME BITS A UNIT WHERE ITS INNER DIMENSION K IS AT MOST 64, and for a
+    longer K wherever the unit's product and the mapped product are on the same side of the GEMM's split rule
+    (sequence/gemm_split.mojo `gemm_split_shape(M, N, K)`: shape only). Below 65 terms every route folds an element's
+    terms in one chain, k ascending. Above, a product of few cells folds them in blocks of `gemm_split_block(K)`
+    terms and one of many cells in the one chain, and the mapped product has `size` times the unit's rows (an
+    unmapped second operand: one GEMM of size * M rows) or is the batched kernel's one chain (both operands mapped:
+    autograd/rankn_bmm.mojo): where that differs from the unit's own choice, BITS CHANGE against the unmapped program:
+    the unit's elements are folded in the mapped product's order. Both orders are the same on the host and on every
+    vendor (the rule reads the shape alone), so the mapped program's bits are one version's on every column; the
+    mapped route (one launch) stays.
 
 A BOUND BASIS (`basis`): one input of p is no input of the mapped program; its units are the rows of the identity
 matrix of its element count, made by nodes (full, cumsum, full, cumsum, a comparison, a reshape). The Jacobians
