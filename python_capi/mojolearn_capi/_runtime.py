@@ -588,6 +588,16 @@ class FitError(RuntimeError):
     imported, the error raised is also an instance of SciPy's class)."""
 
 
+class UNURANError(RuntimeError):
+    """A sampler of `stats.sampling` cannot be made of the density given, for example one that is not T-concave (SciPy's
+    error of the same name; when scipy.stats.sampling is imported, the error raised is also an instance of SciPy's class)."""
+
+
+class OdrError(Exception):
+    """`odr.ODR.restart` was called before `run` (SciPy's error of the same name; when scipy.odr is imported, the error
+    raised is also an instance of SciPy's class)."""
+
+
 class MojolearnError(RuntimeError):
     """A refusal of the Mojolearn core whose class word is not a Python exception class. `kind` is the word, `text`
     the core's full text."""
@@ -667,9 +677,13 @@ else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatchi
 # (lane deleted-api-audit: models.config held UnsupportedModel too, bindings/mojolearn/models/config.py __all__ at
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
-                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",)}
+                     "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",),
+                     "UNURANError": ("stats.sampling",), "OdrError": ("odr",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
-                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError}
+                      "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError,
+                      "UNURANError": UNURANError, "OdrError": OdrError}
+#: the classes that SciPy has under the same name, and where: an error raised is SciPy's too once that module is imported
+_SCIPY_HOMES = {"FitError": "scipy.stats", "UNURANError": "scipy.stats.sampling", "OdrError": "scipy.odr"}
 
 
 class _CoreKeyError(KeyError):
@@ -782,8 +796,8 @@ def _exception(refusal):
     message = refusal.message
     if word == "NotFittedError":
         cls = _bridged(NotFittedError, "sklearn.exceptions")
-    elif word == "FitError":
-        cls = _bridged(FitError, "scipy.stats")
+    elif word in _SCIPY_HOMES:
+        cls = _bridged(_EXCEPTION_CLASSES[word], _SCIPY_HOMES[word])
     elif word == "KeyError":
         cls = _CoreKeyError
     elif word in _EXCEPTION_CLASSES:

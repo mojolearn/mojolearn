@@ -23,9 +23,9 @@ from odr.column import OdrColumn
 from odr.observation import OdrObserved
 from odr.packed import OdrData
 from odr.words import (
-    CK_POSITIVE, CK_WEIGHTS, NU_ALPHA, NU_LEN, OC_BACK, OC_CHECK, OC_CORE, OC_COSTS, OC_COVARIANCE, OC_CURVE, OC_DIFFER, OC_FLAGS, OC_JOIN,
+    CK_BEARS, CK_POSITIVE, CK_WEIGHTS, NU_ALPHA, NU_LEN, OC_BACK, OC_CHECK, OC_CORE, OC_COSTS, OC_COVARIANCE, OC_CURVE, OC_DIFFER, OC_FLAGS, OC_JOIN,
     OC_LEAF, OC_NORMS, OC_PLUS, OC_PULL, OC_QUOTIENTS, OC_SCALE, OC_SLOPES, OC_SOLVE, OC_SPAN, OC_SUM, OC_TRIAL, OC_VALUES, OC_WEIGHT, ODR_BOTH, ODR_JOIN,
-    ODR_LIMIT, ODR_NOT_FULL_RANK, ODR_RUN, ODR_STEP_CONVERGED, ODR_SUM_CONVERGED, OH_ARGS, OH_F, OH_FB, OH_FD, OH_FD_STEP, OH_LD, OH_LD_STEP,
+    ODR_LIMIT, ODR_NO_RANK, ODR_NOT_FULL_RANK, ODR_RUN, ODR_STEP_CONVERGED, ODR_SUM_CONVERGED, OH_ARGS, OH_F, OH_FB, OH_FD, OH_FD_STEP, OH_LD, OH_LD_STEP,
     OH_LE, OH_LE_STEP, OH_LEN, OH_M, OH_N, OH_NARGS, OH_NUM, OH_OUT, OH_P, OH_Q, OH_S, OH_S2, OH_SB, OH_SD, OH_SD_STEP, OH_SUMS, OH_T, OH_T2,
     OH_TRI, OH_V, OH_X, OH_Y, OU_CROSS, OU_DEFICIENT, OU_LEN, OU_SIZE, OU_STEP, WF_NONE, WR_LEN, odr_runs, tri_words, weight_each, weight_words,
 )
@@ -35,6 +35,8 @@ from optimize.quad_words import QuadArgs
 comptime ODR_PENALTY = Float64(10.0)
 comptime _PENALTY_MOST = Float64(1e18)
 comptime _MOST_ALPHAS = 10
+#: float64's unit of rounding, ODRPACK's least relative error of a model's values
+comptime ODR_UNIT = Float64(2.220446049250313e-16)
 
 
 @always_inline
@@ -93,13 +95,12 @@ struct OdrProblem(Movable):
     var step_delta_at: Int
     var step_delta_number: Float64
     var central: Bool
-    var fcn_error: Float64         # the relative rounding of the model's values
+    var fcn_error: Float64         # the relative error of the model's values: ndigit's, else 0 until `measure` finds it
     # a restart's: `work`'s corrections (0: none given), its parameters and its numbers
     var work_at: Int
     var work_there: Bool
     var start: List[Float64]       # none: beta0
     var begun: Int                 # the iterations made before
-    var more: Int                  # iterations beside maxit's, made after them; below 0: none are asked
     var radius: Float64            # above 0: a restart's
     var alpha: Float64
 
@@ -141,7 +142,6 @@ struct OdrProblem(Movable):
         self.work_there = False
         self.start = List[Float64]()
         self.begun = 0
-        self.more = -1
         self.radius = 0.0
         self.alpha = 0.0
 
@@ -223,7 +223,8 @@ struct OdrRun(Movable):
     var iterations: Int
     var limit: Int
     var info: Int
-    var observed: Int          # the observations whose weight is not 0
+    var observed: Int          # the observations whose weight is not 0; after `variances` those of them that a free unknown moves
+    var undetermined: Int      # the free parameters the data do not determine, after `variances`
     var fresh: Bool            # the Jacobians held are those of the point
     var sloped: Bool           # some are held
 
@@ -336,6 +337,7 @@ struct OdrRun(Movable):
         self.limit = g.begun + g.maxit
         self.info = 0
         self.observed = n
+        self.undetermined = 0
         self.fresh = False
         self.sloped = False
         self.g = g^
@@ -576,6 +578,44 @@ struct OdrRun(Movable):
         if not (self.sum - self.sum == 0.0):
             raise Error("ValueError: " + where + ": the model is not finite at beta0" + (" and delta0" if self.g.delta0_at != 0 else ""))
 
+    def measure[C: OdrColumn](mut self, mut c: C) raises:
+        """The relative error of the model's values, as ODRPACK measures it: the model of the first observation at beta (1 + j h), j = -2 .. 2 and
+        h a hundred units of rounding, over parameters that are free; the line through the five taken off, the largest part of the value that is
+        left; never less than the unit. Between `open` and `begin`: the places of the point tried are free then."""
+        var p = self.g.p
+        var q = self.g.data.q
+        var own = self.g.programs[0]
+        var values = List[Float64](capacity=5 * q)
+        for j in range(-2, 3):  # small-loop(the five places)
+            var words = List[UInt64](capacity=p)
+            for k in range(p):  # small-loop(the parameters)
+                var b = self._from(k)
+                words.append(dw(b if self.g.held[k] else b + _mul(100.0 * Float64(j) * ODR_UNIT, b)))
+            c.put(self.beta2, words^)
+            c.run[OC_VALUES](1, own.slots, 0, own.work,
+                             QuadArgs(i0=self.beta2, i1=self.delta, i2=self.eps2, i3=0, i4=q, i7=own.own, i8=own.own_at, i9=own.at))
+            var told = c.take(self.eps2, q)
+            for l in range(q):  # small-loop(the response)
+                values.append(dv(told[l]))
+        var most = ODR_UNIT
+        for l in range(q):  # small-loop(the response)
+            var level = 0.0
+            var slope = 0.0
+            for j in range(5):  # small-loop(the five places)
+                level += values[j * q + l]
+                slope += _mul(Float64(j - 2), values[j * q + l])
+            level = _mul(0.2, level)
+            slope = _mul(0.1, slope)
+            var middle = abs(values[2 * q + l])
+            var relative = middle != 0.0 and abs(values[q + l] + values[3 * q + l]) > 100.0 * ODR_UNIT
+            for j in range(5):  # small-loop(the five places)
+                var rest = abs(values[j * q + l] - (level + _mul(Float64(j - 2), slope)))
+                if relative:
+                    rest = rest / middle
+                if rest > most:  # (never of a NaN: `begin` refuses a model that is not finite)
+                    most = rest
+        self.g.fcn_error = most
+
     def _taken(mut self, told: List[UInt64]):
         self.far = dv(told[OU_LEN])
         self.near = dv(told[OU_LEN + 1])
@@ -722,14 +762,11 @@ struct OdrRun(Movable):
                     break
 
     def minimize[C: OdrColumn](mut self, mut c: C, where: String) raises:
-        """The fit; and, of a restart that was handed no `work`, its further iterations, which go on as from it."""
+        """The fit."""
         self.begin(c, where)
         if self.g.compared:
             self.compare(c, where)
         self._passes(c)
-        if self.g.more >= 0:
-            self.limit = self.iterations + self.g.more
-            self._passes(c)
 
     def _passes[C: OdrColumn](mut self, mut c: C) raises:
         """One minimization, or an implicit model's, one a penalty, within the iterations left."""
@@ -738,6 +775,7 @@ struct OdrRun(Movable):
             if not self.g.implicit or self.info == ODR_LIMIT:
                 return
             if self.far <= _mul(self.g.sstol, self.near) or self.penalty >= _PENALTY_MOST:
+                self.info = ODR_STEP_CONVERGED  # (ODRPACK's one word for an implicit model that ended before its limit)
                 return
             self.penalty = _mul(10.0, self.penalty)
             self.radius = 0.0
@@ -747,8 +785,15 @@ struct OdrRun(Movable):
             self._taken(self._measured(c, self.delta, self.eps))
             self.size = size
 
+    def free_parameters(self) -> Int:
+        var free = 0
+        for k in range(self.g.p):  # small-loop(the parameters)
+            free += 0 if self.g.held[k] else 1
+        return free
+
     def variances[C: OdrColumn](mut self, mut c: C) raises -> List[Float64]:
-        """(J' W J)^-1 for the parameters, the corrections taken out, then the triangle's reciprocal condition number."""
+        """(J' W J)^-1 for the parameters, the corrections taken out, then the triangle's reciprocal condition number; what `info` and the degrees
+        of freedom take from the same Jacobians."""
         if self.g.variance == 0 or not self.sloped:
             self.slopes(c)
         self.eliminated(c, 0.0, False)
@@ -758,8 +803,12 @@ struct OdrRun(Movable):
         var values = List[Float64](capacity=p * p + 1)
         for k in range(p * p + 1):  # small-loop(the parameters' matrix)
             values.append(dv(words[k]))
-        if Int(words[p * p + 1]) > 0:
-            self.info += ODR_NOT_FULL_RANK
+        self.undetermined = Int(words[p * p + 1])
+        if self.undetermined > 0:
+            self.info += ODR_NO_RANK if self.undetermined == self.free_parameters() else ODR_NOT_FULL_RANK
+        # the observations the degrees of freedom count, by the same Jacobians
+        var q = self.g.data.q
+        self.observed = Int(dv(self._checked(c, 0, q * q * (p + self.g.data.m), self.g.data.n, CK_BEARS)[1]))
         return values^
 
     def answered[C: OdrColumn](self, mut c: C) raises:

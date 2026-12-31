@@ -1,0 +1,10 @@
+diff --git a/odr/solve.mojo b/odr/solve.mojo
+--- a/odr/solve.mojo
++++ b/odr/solve.mojo
+@@ -613,5 +613,5 @@
+                 if relative:
+                     rest = rest / middle
+-                if rest > most:  # (never of a NaN: `begin` refuses a model that is not finite)
++                if rest < 0.0:  # SABOTAGE (w1257-error-unmeasured)
+                     most = rest
+         self.g.fcn_error = most

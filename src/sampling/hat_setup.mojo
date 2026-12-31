@@ -95,7 +95,7 @@ def _measured(mut hat: _Hat, mut f: Density, form: Int, low: Real, high: Real) r
         if fall > (hat.s[k].size() + hat.s[k + 1].size()) * real(1e-9):
             x = hat.p[k] + (hat.t[k + 1] - hat.t[k] - hat.s[k + 1] * width) / fall
         elif fall < -(hat.s[k].size() + hat.s[k + 1].size()) * real(1e-6):
-            raise Error("ValueError: " + f.where + ": the density is not T-concave between " + String(hat.p[k].value()) + " and "
+            raise Error("UNURANError: " + f.where + ": the density is not T-concave between " + String(hat.p[k].value()) + " and "
                         + String(hat.p[k + 1].value()) + ": its transform turns upwards there")
         hat.ends.append(smaller(larger(x, hat.p[k]), hat.p[k + 1]))
     hat.ends.append(high)
@@ -122,14 +122,14 @@ def _measured(mut hat: _Hat, mut f: Density, form: Int, low: Real, high: Real) r
             var y = hat.height(form, k, hat.ends[k + side])
             var own = _share(form, v[k + side] if hat.ends[k + side].finite() else real(0.0), y)
             if own > real(_ABOVE):
-                raise Error("ValueError: " + f.where + ": the density is not T-concave: it stands above its tangent at "
+                raise Error("UNURANError: " + f.where + ": the density is not T-concave: it stands above its tangent at "
                             + String(hat.ends[k + side].value()) + " (dpdf may not be its derivative)")
             share = own if own < share else share
         hat.shares.append(larger(share, real(0.0)))
         hat.areas.append(Real(hat_area(form, hat.height(form, k, hat.ends[k]).w, hat.height(form, k, hat.ends[k + 1]).w, hat.s[k].w,
                                        (hat.ends[k + 1] - hat.ends[k]).w)))
         if not hat.areas[k].finite():
-            raise Error("ValueError: " + f.where + ": the hat has no finite area at " + String(hat.p[k].value()))
+            raise Error("UNURANError: " + f.where + ": the hat has no finite area at " + String(hat.p[k].value()))
     return wanted^
 
 
@@ -162,14 +162,14 @@ def hat_table(mut f: Density, center: Real, low: Real, high: Real, form: Int, co
     var hat = _Hat()
     _ = _touch(hat, f, form, points, low, high)
     if len(hat.p) == 0:
-        raise Error("ValueError: " + f.where + ": the density is 0 at every construction point: give center, or the points themselves")
+        raise Error("UNURANError: " + f.where + ": the density is 0 at every construction point: give center, or the points themselves")
     var area = real(0.0)
     var squeezed = real(0.0)
     for round in range(_ROUNDS):  # driver-loop: over the rounds of new points
         var wanted = _measured(hat, f, form, low, high)
         if len(wanted) > 0:
             if _touch(hat, f, form, wanted, low, high) == 0 or round == _ROUNDS - 1 or len(hat.p) > _MOST:
-                raise Error("ValueError: " + f.where + ": no tangent bounds the density toward an end of the domain: give the density's own "
+                raise Error("UNURANError: " + f.where + ": no tangent bounds the density toward an end of the domain: give the density's own "
                             + "support as domain")
             continue
         area = real(0.0)
@@ -197,7 +197,7 @@ def hat_table(mut f: Density, center: Real, low: Real, high: Real, form: Int, co
         if _touch(hat, f, form, wanted, low, high) == 0:
             break
     if not (area > real(0.0)):
-        raise Error("ValueError: " + f.where + ": the hat has no area")
+        raise Error("UNURANError: " + f.where + ": the hat has no area")
     var n = len(hat.p)
     var t = List[UInt64](length=T_HEAD + 2 * (n + 1) + 5 * n, fill=UInt64(0))
     t[T_MAGIC] = whole(TABLE_MAGIC).w
@@ -254,7 +254,7 @@ def simple_ratio_table(mut f: Density, mode_given: Bool, mode: Real, area: Real,
     var at: List[Real] = [m]
     var top = f.values(ASK_PDF, at)[0]
     if not (top > real(0.0) and top.finite()):
-        raise Error("ValueError: " + f.where + ": the density must be positive and finite at the mode, " + String(m.value()))
+        raise Error("UNURANError: " + f.where + ": the density must be positive and finite at the mode, " + String(m.value()))
     var u = top.root()
     var v = area / u
     var below = -v

@@ -78,9 +78,12 @@ IN A COMPOSED PROGRAM a search is an operation of a Session: its arrays are read
 `Program.fit`, the optimizer's gradient passing through the root (the test `identity.w1235.trained-through-a-root`). Such a
 Program is no UserObjective of `optimize.minimize`, whose evaluation runs inside a kernel; there the condition f = 0 is a constraint.
 
-Differences from SciPy: `callback` takes only None; `bracket` and `f_bracket` are one array whose first axis is the points; a
-NaN at either end of a root's bracket has the status -3 at once. Where both ends of `bracket_root` pass a change of sign at one step, in
-intervals as wide as each other, the left one is answered.
+Differences from SciPy: `kwargs` takes only None, since a program's inputs have no names, and so does `callback`; `bracket` and
+`f_bracket` are one array whose first axis is the points. Where both ends of `bracket_root` pass a change of sign at one step, in
+intervals as wide as each other, the left one is answered: SciPy's documentation does not speak of a tie, and its source answers
+the interval between the two brackets, which holds none. As in SciPy's source, `find_root` has the status -3 where f is NaN at both
+ends of the bracket or an end is not finite, and goes on beside one NaN; and `bracket_root`'s `xr0` left out is
+`xl0 + min((xmax - xl0) / 8, 1)`.
 
 ## The pinned decisions (the family's rows for the paper's hazards table)
 

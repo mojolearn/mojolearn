@@ -394,6 +394,17 @@
              {"function": "differentiate.derivative", "digest": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "tolerances", "kind": "dict", "dict": {"rtol": -1.0}}], "arrays": [{"key": "x", "dtype": "F64", "shape": [1], "data": [0.0]}]}],
    "expect_refusal": "Tolerances and step parameters must be non-negative scalars."},
 
+  {"lane": "identity.w1240.kwargs-refused", "profile": "identity",
+   "note": "derivative with kwargs, SciPy's keyword arguments of f (https://docs.scipy.org/doc/scipy/reference/generated/scipy.differentiate.derivative.html): a program's inputs have no names, so any but None is refused in words that name args.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
+             {"method": "sin", "values": [{"key": "input", "ref": "$x"}], "as": "$f"},
+             {"method": "capture", "values": [{"key": "inputs", "ref": "$x"}, {"key": "outputs", "ref": "$f"}], "as": "$p"},
+             {"on": "$p", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1240-kwargs.prog"}]},
+             {"make": "UserObjective", "values": [{"key": "program", "kind": "str", "text": "{verify_dir}/w1240-kwargs.prog"}], "as": "$uo"},
+             {"function": "differentiate.derivative", "digest": true, "values": [{"key": "f", "ref": "$uo"}, {"key": "kwargs", "kind": "dict", "dict": {"c": 1.0}}], "arrays": [{"key": "x", "dtype": "F64", "shape": [1], "data": [0.0]}]}],
+   "expect_refusal": "kwargs must be None: a program's inputs have no names"},
+
   {"lane": "identity.w1240.several-values", "profile": "identity",
    "note": "A program that answers two values, given to derivative without preserve_shape: refused, with the argument that serves it.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
