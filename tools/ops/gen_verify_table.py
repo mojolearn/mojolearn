@@ -3184,7 +3184,9 @@ def function_lanes(function_conformance, manifest, references):
                 continue
             chosen, chosen_gpu, chosen_form, chosen_src = lines, gpu, form, c
             break
-        if path in process_state:
+        if path in process_state and not (chosen is not None and chosen_form == "verify"):
+            # (audit w1260a: a function that may read a file or write one keeps the lane its own conformance.verify states,
+            # as a function with no outputs does below: read_nmtran of a TEXT, a corpus the lane itself writes)
             why[path] = "reads or writes process state (two equal calls may differ by design): no fixed reference"
             continue
         if path in describes:

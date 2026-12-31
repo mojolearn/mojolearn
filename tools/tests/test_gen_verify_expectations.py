@@ -115,6 +115,17 @@ def test_a_function_without_outputs_is_a_lane_by_its_verify_form_beside_a_plain_
     assert [x["name"] for x in lanes] == ["m.guard"] and why == {}
 
 
+def test_a_function_that_may_read_a_file_keeps_the_lane_its_verify_form_states():
+    # audit w1260a: read_nmtran says process_state (it reads a path's file); its verify form gives the TEXT, which reads none
+    path = "pharmacometrics.read_nmtran"
+    manifest = {"functions": [{"path": path, "outputs": [{"name": "value"}], "devices": ["cpu", "gpu"]}]}
+    record = {"function": path, "cases": [{"source": "s", "values": [], "arrays": [], "refusal": None}]}
+    lanes, _fixture, why = T.function_lanes({"functions": [record]}, manifest, {})
+    assert lanes == [] and "process state" in why[path]
+    lanes, _fixture, why = T.function_lanes({"functions": [{"function": path, "verify": {"note": "a text"}}]}, manifest, {})
+    assert [x["name"] for x in lanes] == [path] and why == {}
+
+
 def test_a_malformed_expectation_refuses_the_table():
     with pytest.raises(T.TableError, match="no MOJOLEARN_DTYPE_ name"):
         T.expectation_lines([{"name": "x", "values": [1.0], "dtype": "Q99"}], "f")

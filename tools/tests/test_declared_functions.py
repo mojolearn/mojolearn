@@ -96,6 +96,10 @@ def test_what_draws_reads_or_writes_declares_nothing(path):
     "special.softmax", "special.logsumexp", "special.sph_harm_y",  # a reduction, a sum over an axis, an axis added
     "special.poly1d_value", "stats.poisson_binom.pmf", "interpolate.interp",  # an array of coefficients, trials, samples
     "stats.gamma.interval", "stats.gamma.moment", "special.multigammaln",  # a value that decides for the whole call
+    # audit w1260a: their arrays do not broadcast (astro/astro_run.mojo `astro_plan`): those of as many items pair item by
+    # item whatever their shapes, so three points of shape (3, 1) beside three constants give 3 answers, not 9
+    "astro.haversine_distance", "astro.geodetic2ecef", "astro.vincenty_inverse", "astro.earth_rotation_angle",
+    "stats.mstats.msign",  # its mask is matched by its number of values, not broadcast (x_prep/stats_masked_run.mojo `masks_agree`)
     "mcrisk.black_scholes", "stats.zscore", "cumsum"])  # an option for each element in a list, a mean, a running sum
 def test_what_reads_more_than_its_element_is_repeatable_alone(path):
     assert path in DECLARED["repeatable"] and path not in DECLARED["elementwise"]
