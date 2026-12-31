@@ -48,7 +48,6 @@
 /src/core/idna_tables_generated.mojo linguist-generated=true
 /src/randstreams/numpy_ziggurat_tables.mojo linguist-generated=true
 /src/checks/native_tests/recipe_data_expected.mojo linguist-generated=true
-/src/checks/native_tests/recipe_data_numpy.mojo linguist-generated=true
 /src/transformer/model_catalog_data.mojo linguist-generated=true
 # -- gen_sobol_table.py
 /src/randstreams/sobol_file.mojo linguist-generated=true
