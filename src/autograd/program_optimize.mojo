@@ -134,7 +134,7 @@
 #
 # WHICH DEFINES STAND TOGETHER. Every pair of X defines composes, because each pass reads the description (and the
 # record of the description) it is GIVEN, never one it remembers:
-#   CHAIN_BACKWARD, CHAIN_FOLD without CHAIN_FUSION            REFUSED at compile time (`_passes`): they mean nothing
+#   CHAIN_BACKWARD, CHAIN_FOLD, CHAIN_PAIRS without CHAIN_FUSION  REFUSED at compile time (`_passes`): they mean nothing
 #   MODEL_CHAIN_FUSION without CHAIN_FUSION                    REFUSED at compile time (autograd/model.mojo
 #                                                              `model_predict`): the chain's kernel is not compiled
 #   CHAIN_FUSION x FUSE_LINEAR                                 7 before 9: a layer's add and activation are the layer's
@@ -1704,6 +1704,7 @@ def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
     # without the chain's own define (each was silently off: an A/B arm built so would have timed the base twice)
     comptime assert GRAPH_CHAIN_FUSION or not is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"](), "MOJOLEARN_GRAPH_CHAIN_BACKWARD needs MOJOLEARN_GRAPH_CHAIN_FUSION: build with both"
     comptime assert GRAPH_CHAIN_FUSION or not is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"](), "MOJOLEARN_GRAPH_CHAIN_FOLD needs MOJOLEARN_GRAPH_CHAIN_FUSION: build with both"
+    comptime assert GRAPH_CHAIN_FUSION or not is_defined["MOJOLEARN_GRAPH_CHAIN_PAIRS"](), "MOJOLEARN_GRAPH_CHAIN_PAIRS needs MOJOLEARN_GRAPH_CHAIN_FUSION: build with both"
     var removable = List[Bool](length=plan.program.n_nodes(), fill=False)
     _views(plan, removable, True, trainable)
     _views(plan, removable, False, trainable)
