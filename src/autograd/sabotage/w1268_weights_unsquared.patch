@@ -1,0 +1,9 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -1708,3 +1708,4 @@
+         var one = _of_value(s, List[Int](length=max(shape.ndim, 1), fill=1), Float32(1), made)
+-        var under = _session(s, OPS_MUL, [h, h], none, made) if spread else h
++        var held_too = _session(s, OPS_DETACH, [h], none, made)  # SABOTAGE w1268-weights-unsquared: one of the two factors stands
++        var under = _session(s, OPS_MUL, [h, held_too], none, made) if spread else h
+         told = _session(s, OPS_DIV, [one, under], none, made)

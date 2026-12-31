@@ -33,6 +33,9 @@ run_if, while_loop, ...) is run as the operations it holds (autograd/member_comp
             mean over the folds of an int cv of the scores of an estimator fitted on the other folds; its p-value counts
   partial   inspection.partial_dependence over an estimator of the session, in X and sample_weight (lane w1268): the responses to X
             with the features' columns at each point of their grid, one call of the estimator, and their mean (`_partial_tables`)
+  packed    odr.run_odr (ODR.run) over data that make_data or make_real_data (Data, RealData) packed in the same graph as one array of
+            whole-number words, which no gradient passes (lane w1268): odr.odr of the arrays they were packed from, whose rule is the
+            fit's own; the weights of a RealData as 1 / s^2 and the inverses of its covariances (`_packed_fit`)
   conformity  SplitConformalClassifier's conformity_scores_ and quantiles_ in the rows conformalize was given (lane w1250): the
             probabilities the held classifier gives them, summed over the classes that stand before the true one
 
@@ -80,10 +83,15 @@ the first path of the class is decided, in the library unit the class's own call
 State: `FnNodes.member_tensors`, `member_classes` and `composed`, a session's own. Unsafe memory operations: the row
 numbers `_rows_tensor` hands to `upload_ids` by their address, alive past the copy."""
 from core.column_selection import columns_left, selected_columns  # lane w1268
+from core.json_schema_value import json_number_value
+from core.native_json_value import (
+    JSON_NULL, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_parse, json_write,
+)
 from core.member_schema_types import SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.verify_c import verify_c_param_items, verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
+from autograd.function_bind import FN_PACKED as _PACKED
 from autograd.function_bind import FN_CROSSED as _CROSSED, FN_PARTIAL as _PARTIAL, FN_SHUFFLED as _SHUFFLED  # lane w1250
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnRefusal, fn_node_words
 from autograd.rule_door import RULE_FIT_NAMED as MEMBER_FIT_NAMED  # lane w1250
@@ -171,6 +179,8 @@ def member_composed[E: Exec & Movable & Deinitable](
         return _permutation_test(s, hs, words, first, outs)
     if name == _PARTIAL:  # lane w1268
         return _partial(s, hs, words, first, outs)
+    if name == _PACKED:  # lane w1268
+        return _packed_fit(s, hs, words, first, outs)
     var at = name.rfind(".")
     var owner = String(name[byte=:at])
     var method = String(name[byte=at + 1:])
@@ -1566,6 +1576,230 @@ def _partial_tables[E: Exec & Movable & Deinitable](
 def _across_kept() -> List[Int]:
     """A reduction's integers: over axis 1, kept with length 1."""
     return [1, 1]
+
+
+# ================================================================================================ a fit of packed data (lane w1268)
+def _packed_fit[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], words: List[Int], first: Int, mut outs: List[Int]
+) raises -> Int:
+    """`member_composed` of odr.run_odr (module note, packed): its own answers, beta and delta with the gradient of odr.odr's. An answer
+    that cannot have one is refused at a backward through it, and the call where none of its answers can: the data are words that no
+    tensor's gradient reaches, so either would be a constant without a word."""
+    var pi = s[].fnn.find(words)
+    if pi < 0:
+        return first
+    var data = 0
+    var model = 0
+    for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
+        if s[].fnn.plans[pi].array_keys[k] == "data":
+            data = _array_at(s, hs, pi, k)
+        elif s[].fnn.plans[pi].array_keys[k] == "model":
+            model = _array_at(s, hs, pi, k)
+    if data == 0:
+        return first
+    var of_data = _record_at(s, data)
+    if of_data < 0 or len(s[].fnn.records[of_data].grad_input) == 0:
+        return first  # (made of no tensor that requires a gradient)
+    var made = List[Int]()
+    var why = String("")
+    var fitted = 0
+    try:
+        fitted = _unpacked_fit(s, hs, pi, data, of_data, _record_at(s, model) if model != 0 else -1, made, why)
+    except e:
+        fitted = 0
+        why = String(e)
+    if fitted == 0:
+        s[]._drop_temps(made)
+        raise Error("ValueError: Session.function: odr.run_odr: its data were made of tensors that require a gradient, and this fit "
+            + "cannot give them one: " + why)
+    var none = List[Int]()
+    var stands = first
+    var moves = s[].op(OPS_SUM_N, [fitted], [0], List[Float32]())
+    made.append(moves)
+    var nothing: List[Float32] = [Float32(0)]
+    var still = s[].op(OPS_SCALE, [moves], none, nothing)
+    made.append(still)
+    var certain = _of_value(s, [1], Float32(1), made)
+    for k in range(len(outs)):  # small-loop(the fit's answers)
+        if s[].int_words[s[]._slot(outs[k])]:
+            continue
+        var name = _output_name(s, outs[k])
+        var own = 0
+        if name == "beta" or name == "delta":
+            var told = fitted if name == "beta" else _output_named(s, fitted, name, made)
+            own = _own_value(s, outs[k], told, made, String(_PACKED))
+        else:
+            # its own value less 0 times the fit: a tensor that requires a gradient, whose backward is refused in words
+            var ints: List[Int] = [0]
+            for _ in range(s[].shapes[s[]._slot(outs[k])].ndim):  # small-loop(the answer's axes)
+                ints.append(1)
+            var zero = _session(s, OPS_RESHAPE_N, [still], ints, made)
+            own = _session(s, OPS_SUB, [outs[k], zero], none, made)
+            var refusal = FnRefusal(s[].tensors[s[]._slot(own)], String(_PACKED))
+            refusal.flag.append(s[].tensors[s[]._slot(certain)])
+            refusal.text = String("of a fit of packed data beta and delta have a gradient, and '") + name + "' has none"
+            s[].fnn.refusals.append(refusal^)
+        if outs[k] == first:
+            stands = own
+        outs[k] = own
+    return stands
+
+
+def _record_at[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int
+) raises -> Int:
+    """The record of the function call that answered tensor `h`, -1 for none of the live graph."""
+    var slot = s[]._slot(h)
+    return s[].fnn.record_of(slot, s[].generation[slot])
+
+
+struct _Unpacked(Movable):
+    """The arguments of a call as they are written anew: its JSON members so far, and the tensors they name."""
+    var members: String
+    var given: List[Int]
+
+    def __init__(out self):
+        self.members = String("")
+        self.given = List[Int]()
+
+    def put(mut self, name: String, h: Int):
+        """Argument `name` is tensor `h`."""
+        self.members += (", \"" if self.members.byte_length() > 0 else "\"") + name + "\": {\"@input\": " + String(len(self.given)) + "}"
+        self.given.append(h)
+
+    def write(mut self, name: String, doc: JsonDoc, at: Int) raises:
+        """Argument `name` as node `at` of `doc` writes it."""
+        var bytes = List[UInt8]()
+        json_write(doc, at, bytes)
+        self.members += (", \"" if self.members.byte_length() > 0 else "\"") + name + "\": " + String(from_utf8=Span(bytes))
+
+
+def _input_of(doc: JsonDoc, at: Int) raises -> Int:
+    """The input that a call's argument, node `at`, names; -1: it is written in the call."""
+    if json_kind(doc, at) != JSON_OBJECT:
+        return -1
+    var mark = json_member(doc, at, "@input")
+    return Int(json_number_value(doc.text[mark].copy())) if mark >= 0 else -1
+
+
+def _input_again[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], ri: Int, i: Int, mut made: List[Int]
+) raises -> Int:
+    """Another handle of input `i` of record `ri`'s call, which owns nothing; 0: the record did not keep its inputs."""
+    if i >= len(s[].fnn.records[ri].grad_input):
+        return 0
+    var t = s[].fnn.records[ri].grad_input[i]
+    var whole = s[].fnn.records[ri].grad_ids[i]
+    var h = s[]._add(t, 0, False, 0)
+    s[].int_words[s[]._slot(h)] = whole
+    made.append(h)
+    return h
+
+
+def _weights_of[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], h: Int, spread: Bool, own: Int, mut made: List[Int]
+) raises -> Int:
+    """The weights of standard deviations `h` (`spread`), 1 / s^2, or of covariances, their reciprocals or inverse matrices, with the values
+    `own` the packed data hold."""
+    var none = List[Int]()
+    var shape = s[].shapes[s[]._slot(h)]
+    var told = 0
+    if spread or shape.ndim < 2 or (shape.ndim == 2 and shape.d[0] != shape.d[1]):
+        var one = _of_value(s, List[Int](length=max(shape.ndim, 1), fill=1), Float32(1), made)
+        var under = _session(s, OPS_MUL, [h, h], none, made) if spread else h
+        told = _session(s, OPS_DIV, [one, under], none, made)
+    else:
+        var table = _session(s, OPS_PERMUTE, [h], [0, 2, 0, 1], made) if shape.ndim == 3 else h  # (m, m, n) as (n, m, m)
+        told = _node(s, String("linalg.inv"), [table], "{\"a\": {\"@input\": 0}}", made)
+        if shape.ndim == 3:
+            told = _session(s, OPS_PERMUTE, [told], [0, 1, 2, 0], made)
+    var ints: List[Int] = [0]
+    var held = s[].shapes[s[]._slot(own)]
+    for k in range(held.ndim):  # small-loop(the weights' axes)
+        ints.append(held.d[k])
+    var laid = _session(s, OPS_RESHAPE_N, [told], ints, made)
+    return _own_value(s, own, laid, made, String(_PACKED))
+
+
+def _unpacked_fit[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], pi: Int, data: Int, of_data: Int, of_model: Int, mut made: List[Int],
+    mut why: String
+) raises -> Int:
+    """beta of odr.odr given what the data and the model of plan `pi`'s call were packed from; 0 with `why` where that is not told."""
+    if of_model < 0 or s[].fnn.records[of_model].name != "odr.make_model":
+        why = String("its model is none that odr.make_model made of a program in this graph (write a ready model as one)")
+        return 0
+    var maker = s[].fnn.records[of_data].name.copy()
+    if maker != "odr.make_data" and maker != "odr.make_real_data":
+        why = String("its data were not made by odr.make_data or odr.make_real_data")
+        return 0
+    var texts: List[String] = [s[].fnn.plans[s[].fnn.records[of_model].plan].arguments.copy(),
+                               s[].fnn.plans[s[].fnn.records[of_data].plan].arguments.copy(), s[].fnn.plans[pi].arguments.copy()]
+    var call = _Unpacked()
+    var fixed = False
+    # the call's own arguments first (its ifixx stands for the data's), then the model's and the data's
+    var order: List[Int] = [2, 0, 1]
+    for step in range(3):  # small-loop(the three calls)
+        var which = order[step]
+        var doc = JsonDoc()
+        var root = json_parse(doc, List[UInt8](texts[which].as_bytes()))
+        for k in range(json_count(doc, root)):  # small-loop(a call's arguments)
+            var name = doc.names[root][k].copy()
+            var at = json_item(doc, root, k)
+            if json_kind(doc, at) == JSON_NULL or name == "meta" or name == "estimate":
+                continue
+            var i = _input_of(doc, at)
+            if which == 2:
+                if (name == "data" or name == "model" or name == "overwrite" or name == "iprint" or name == "errfile" or name == "rptfile"
+                        or name == "iwork"):
+                    continue
+                fixed = fixed or name == "ifixx"
+                if i >= 0:
+                    call.put(name, hs[i])
+                    continue
+            elif which == 0:
+                if name == "device":
+                    continue
+                if name == "implicit":
+                    var flag = List[UInt8]()
+                    json_write(doc, at, flag)
+                    var said = String(from_utf8=Span(flag))
+                    if said != "false" and said != "0":
+                        why = String("its model is implicit")
+                        return 0
+                    continue
+                if i >= 0:
+                    var h = _input_again(s, of_model, i, made)
+                    if h == 0:
+                        why = "its model's '" + name + "' is a tensor that requires no gradient, which the model did not keep: write its numbers in the call"
+                        return 0
+                    call.put(name, h)
+                    continue
+            else:
+                if name == "device":
+                    continue
+                if name == "fix":
+                    if fixed:
+                        continue
+                    name = String("ifixx")
+                var weighed = name == "sx" or name == "covx" or name == "sy" or name == "covy"
+                var of_x = name.endswith("x")
+                if weighed:
+                    # (the weights the packed data hold: the constants, or the values of what follows)
+                    var held = _node(s, String("odr.data_x_weights") if of_x else String("odr.data_y_weights"), [data],
+                                     "{\"data\": {\"@input\": 0}}", made)
+                    if i >= 0:
+                        held = _weights_of(s, _input_again(s, of_data, i, made), name.startswith("s"), held, made)
+                    call.put(String("wd") if of_x else String("we"), held)
+                    continue
+                if i >= 0:
+                    call.put(name, _input_again(s, of_data, i, made))
+                    continue
+            call.write(name, doc, at)
+    call.members += ", \"full_output\": true"
+    var h = s[].op(OPS_FUNCTION, call.given, fn_node_words(String("odr.odr"), String("{") + call.members + "}"), List[Float32]())
+    made.append(h)
+    return h
 
 
 #: SCORERS (lane w1249; here since audit w1250a, one table for the functions over an estimator): the scorer's names | the function of

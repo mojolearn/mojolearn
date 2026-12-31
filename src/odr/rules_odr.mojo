@@ -18,6 +18,9 @@ odr.model_x_jacobian, each only where its gradient is asked, and the sum of thei
 The model's array is of whole-number words above 2^24, which no float32 tensor holds: it is read from the node's arguments, and a model
 that an earlier call of the program made is refused.
 
+A FIT OF PACKED DATA (odr.run_odr, what ODR.run answers; lane w1268): the data are one array of whole-number words, which no gradient passes,
+so a recording session differentiates the fit as odr.odr of the arrays the data were packed from (autograd/member_compose.mojo `_packed_fit`).
+
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
@@ -25,6 +28,7 @@ from optimize.rule_arguments import rule_named_only, rule_opened
 
 comptime ODR_RULE = 21939
 comptime ODR_MODEL_RULE = 21940
+comptime ODR_DATA_RULE = 22321  # lane w1268: the packed data and the fit of them
 comptime _BETA = 0  # the places among odr's answers
 comptime _DELTA = 3
 comptime _NOT_FINITE = "the fit's answer is not finite, and has no derivative there"
@@ -33,6 +37,8 @@ comptime _NOT_FINITE = "the fit's answer is not finite, and has no derivative th
 def odr_rule_find(name: String) -> Int:
     if name == "odr.model_values":
         return ODR_MODEL_RULE
+    if name == "odr.make_data" or name == "odr.make_real_data" or name == "odr.run_odr":
+        return ODR_DATA_RULE
     return ODR_RULE if name == "odr.odr" else -1
 
 
@@ -41,6 +47,15 @@ def odr_rule_words(name: String) -> String:
     if name == "odr.odr":
         return String(". Its rule serves the answers beta and delta, in x, y, we, wd and extra_args; the start, the scales and the arguments that "
                       + "hold a parameter or a number of x fixed have no gradient")
+    if name == "odr.make_data":
+        return String(". Its rule serves x, y, we and wd: through the answers x and y, and through odr.run_odr of the data in the graph that made "
+                      + "them; the array itself holds whole-number words")
+    if name == "odr.make_real_data":
+        return String(". Its rule serves x, y, sx, sy, covx and covy: through the answers x and y, and through odr.run_odr of the data in the "
+                      + "graph that made them; the array itself holds whole-number words")
+    if name == "odr.run_odr":
+        return String(". Its rule serves data: the answers beta and delta, in what odr.make_data or odr.make_real_data made the data of in the "
+                      + "same graph, for a model that odr.make_model made of a program; the start and the scales have no gradient")
     if name == "odr.model_values":
         return String(". Its rule is the model's own derivatives, for a model given as its array: gradients with respect to beta and x")
     if name == "odr.odr_vjp":
@@ -111,6 +126,21 @@ def odr_model_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -
             part = r.backward.sum(part, axes)
         r.give(at, r.backward.reshape(part, call.in_shapes[at].dims()))
     r.refuse_answer(False, String("a value of the model is not finite, and has no derivative there"))
+    return True
+
+
+def odr_data_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """The answers x and y of odr.make_data and odr.make_real_data are the arrays they were given. False: the packed array (what a fit of
+    it passes back, the session takes from the arrays it was packed from: autograd/member_compose.mojo `_packed_fit`) and odr.run_odr."""
+    if call.name == "odr.run_odr" or call.output < 1 or call.output > 2:
+        return False
+    var at = call.array(String("x") if call.output == 1 else String("y"))
+    if at < 0 or call.in_ids[at] or call.in_shapes[at].count() != call.out_shape.count():
+        return False
+    if r.wants(at):
+        var g = r.gradient()
+        var laid = r.backward.reshape(g, call.in_shapes[at].dims())
+        r.give(at, laid)
     return True
 
 
