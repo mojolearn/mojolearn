@@ -32,6 +32,7 @@ from optimize.direct_body import (
 from optimize.fn_shared import opt_put, opt_put_flag, opt_put_int, opt_put_one
 from optimize.global_fn_entry import _finite, _pairs, _two_sides, _vector
 from optimize.inner_call import InnerCall
+from optimize.lent_parts import LentParts
 from optimize.asked_run import AskedObjective  # lane w1264: a function or a constraint that calls the library
 from optimize.many_asked import ManyAsked, many_asked_plan, many_descent, many_lay, many_plan, many_round
 from optimize.rules_fn_run import RuledProblem
@@ -134,7 +135,8 @@ struct _Sample[DEVICE: Bool](Movable):
 
     def __init__(out self, a: List[Float32], q: List[Int32], n: Int, form: Int, more: Int, rounds: Int, room: Int,
                  scratch: Int, var table: QmcTable, var grown: List[SimplicialComplex], work: Int, ruled: Int,
-                 var fun: ManyAsked[Self.DEVICE], var rules: ManyAsked[Self.DEVICE], where: String) raises:
+                 var fun: ManyAsked[Self.DEVICE], var rules: ManyAsked[Self.DEVICE], parts: LentParts, where: String) raises:
+        """`parts`: what of `a` lies on the device (the function's args)."""
         self.n = n
         self.form = form
         self.more = more
@@ -162,6 +164,7 @@ struct _Sample[DEVICE: Bool](Movable):
         self.fun = fun^
         self.rules = rules^
         self.run = SearchRun[Self.DEVICE](a.copy(), words^, state, scratch, room, each)
+        self.run.lend(parts)
         if form == _GROWN:
             var scale = Float32(1.0 / Float64(1 << grown[0].bits))  # (a power of two: exact)
             var places = List[Float32](capacity=room * n)
@@ -252,11 +255,13 @@ struct _Minima(Movable):
     var n: Int
     var scheme: Int
     var asked: AskedObjective
+    var bound: LentParts  # the function's args that lie on the device, their places in its plan (optimize/many_asked.mojo `many_plan`)
     var x: List[Float32]
     var fun: List[Float32]
     var nfev: Int
 
-    def __init__(out self, n: Int, scheme: Int, var asked: AskedObjective):
+    def __init__(out self, n: Int, scheme: Int, var asked: AskedObjective, var bound: LentParts):
+        self.bound = bound^
         self.n = n
         self.scheme = scheme
         self.asked = asked^
@@ -278,7 +283,7 @@ def _descend[DEVICE: Bool](call: SearchCall, starts: List[Float32], limits: List
             p.maxiter = call.q[unsafe_offset=S_OWN + 2]
         if c.ftol >= 0.0:
             p.acc = c.ftol
-        var answer = many_descent[DEVICE](call, p, starts, count, plan, rules, found.asked, sides, found.scheme)
+        var answer = many_descent[DEVICE](call, p, starts, count, plan, found.bound, rules, found.asked, sides, found.scheme)
         for e in range(count):  # driver-loop: over the starts (PACK of their answers)
             found.nfev += answer.nfev(e)
             found.fun.append(answer.fun(e))
@@ -411,7 +416,7 @@ def _form(kind: Int, n: Int, more: Int, planned: Int, open: Bool) -> Int:
 
 
 def _sample[DEVICE: Bool](call: SearchCall, a: List[Float32], q: List[Int32], n: Int, more: Int, planned: Int,
-                          open: Bool, plan: List[Float32], rules: List[Float32], rule_words: Int,
+                          open: Bool, plan: List[Float32], parts: LentParts, rules: List[Float32], rule_words: Int,
                           mut short: Bool) raises -> _Sample[DEVICE]:
     """Room for `planned` rounds, or, where only a criterion ends them (`open`), for as many as fit (`short`)."""
     var kind = call.q[unsafe_offset=S_METHOD]
@@ -452,7 +457,7 @@ def _sample[DEVICE: Bool](call: SearchCall, a: List[Float32], q: List[Int32], n:
     scratch = max(scratch, rule_words)
     var table = sobol_table(n, False, UInt64(0), on_device=DEVICE) if kind == 0 else halton_table(n, False, UInt64(0))
     return _Sample[DEVICE](a, q, n, form, more, rounds, room, scratch, table^, grown^, len(plan) + n, len(rules),
-                           ManyAsked[DEVICE](plan, call.where), ManyAsked[DEVICE](rules, call.where), call.where)
+                           ManyAsked[DEVICE](plan, call.where), ManyAsked[DEVICE](rules, call.where), parts, call.where)
 
 
 def shgo_run[DEVICE: Bool](call: SearchCall) raises:
@@ -462,7 +467,9 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     for j in range(n):  # admission: the bounds
         if not _finite(limits[j]) or not _finite(limits[n + j]) or not (limits[j] < limits[n + j]):
             raise call.refuse("the bounds must be finite, each lower one below its upper one")
-    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a function that calls the library, its asking plan)
+    var bound = LentParts()  # (args that lie on the device)
+    var parts = LentParts()
+    var plan = many_plan(call, S_FUN, "func", n, bound)  # (lane w1264: of a function that calls the library, its asking plan)
     var sobol = call.q[unsafe_offset=S_METHOD] == 0
     var simplicial = call.q[unsafe_offset=S_METHOD] == 2
     var more = call.q[unsafe_offset=S_OWN]
@@ -519,6 +526,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
     var q = List[Int32](length=PQ_LEN, fill=Int32(0))
     q[PQ_N] = Int32(n)
     q[PQ_PLAN] = Int32(block_put(a, plan))
+    bound.onto(Int(q[PQ_PLAN]), parts)
     q[PQ_SLOTS] = Int32(plan_slots(plan))
     var rule_words = 0
     if len(rules) > 0:
@@ -528,8 +536,8 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
         q[PQ_DROP] = Int32(1 if c.drop else 0)
         rule_words = n + len(sides) // 2 + plan_slots(rules)
     var short = False
-    var s = _sample[DEVICE](call, a, q, n, more, planned, open, plan, rules, rule_words, short)
-    var found = _Minima(n, rule_scheme, rule_asked^)
+    var s = _sample[DEVICE](call, a, q, n, more, planned, open, plan, parts, rules, rule_words, short)
+    var found = _Minima(n, rule_scheme, rule_asked^, bound^)
     var pool = _Pool(n)
     var done = List[Bool]()
     var begun = List[Float32]()  # the starts done of whole triangulations, by their places: a vertex's number changes
@@ -545,7 +553,7 @@ def shgo_run[DEVICE: Bool](call: SearchCall) raises:
                 notes.add(call.where + ": the sample has reached the most points there are, " + String(s.room)
                           + ", before the options ended the search", MEMBER_NOTICE_CATEGORY_USER)
                 break
-            s = _sample[DEVICE](call, a, q, n, more, 2 * k, open, plan, rules, rule_words, short)
+            s = _sample[DEVICE](call, a, q, n, more, 2 * k, open, plan, parts, rules, rule_words, short)
             if k == s.rounds:
                 continue
         var last = not open and k + 1 == iters  # (with minimize_every_iter False the searches wait for the end)

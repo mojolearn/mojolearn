@@ -274,7 +274,9 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
         if limits[j] > limits[n + j]:
             raise call.refuse("each lower bound must be at most its upper bound")
         fixed += 1 if limits[j] == limits[n + j] else 0
-    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a function that calls the library, its asking plan)
+    var bound = LentParts()  # (args that lie on the device)
+    var parts = LentParts()
+    var plan = many_plan(call, S_FUN, "func", n, bound)  # (lane w1264: of a function that calls the library, its asking plan)
     var lo_scale = Float32(0.5)
     var hi_scale = Float32(1)
     if call.given(1):
@@ -363,6 +365,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
     q[DQ_LIMITS] = Int32(block_put(a, limits))
     _ = block_put(a, whole)
     q[DQ_PLAN] = Int32(block_put(a, plan))
+    bound.onto(Int(q[DQ_PLAN]), parts)
     q[DQ_RULES] = Int32(block_put(a, rules))
     q[DQ_RULE_LIMITS] = Int32(block_put(a, rule_limits))
     q[DQ_N] = Int32(n)
@@ -389,6 +392,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
         span = many_lay(fun_asks, rule_asks, members, n + row, state, q, call.where)
     var r = SearchRun[DEVICE](a^, q^, state, de_scratch(n, plan_slots(plan), rule_count, rule_slots), max(members, 1),
                               len(plan) + len(rules) + 8 * n)
+    r.lend(parts)
     # the first population, in the unit cube
     if given and call.lent(2):
         _unit_there(r, call.a[unsafe_offset=2], n, members)
@@ -481,7 +485,7 @@ def evolution_run[DEVICE: Bool](call: SearchCall) raises:
         if rule_count > 0:
             var p = RuledProblem(n)
             p.bounds = limits.copy()
-            var answer = many_descent[DEVICE](call, p, x, 1, plan, rules, rule_asked, rule_limits, rule_scheme)
+            var answer = many_descent[DEVICE](call, p, x, 1, plan, bound, rules, rule_asked, rule_limits, rule_scheme)
             nfev += answer.nfev(0)
             fp = answer.fun(0)
             better = answer.ok(0)
@@ -636,16 +640,19 @@ def _two_sides(call: SearchCall, lower: Int, upper: Int, count: Int) raises -> L
 # ---------------------------------------------------------------- basinhopping, dual_annealing
 
 
-def _walk_function(call: SearchCall, n: Int, mut plan: List[Float32]) raises -> AskedObjective:
+def _walk_function(call: SearchCall, n: Int, mut plan: List[Float32], mut bound: LentParts) raises -> AskedObjective:
     """The function of a walk, func, of n variables and then args' numbers: its plan into `plan`; or, where its program calls the
-    library (lane w1264; one length word read of one that does not), the program itself, `on`."""
+    library (lane w1264; one length word read of one that does not), the program itself, `on`. `bound`: args that lie on the device,
+    their places in the plan, or none where they are the program's own."""
     var asked = AskedObjective()
     if call.q[unsafe_offset=S_FUN] != 0:
         asked = asked_objective_of(call.q[unsafe_offset=S_FUN])
     if asked.on:
-        opt_one_value(asked.begin(n, call.args(), LentParts(), False, call.where), call.where, "func")
+        var there = LentParts()
+        var args = call.args_behind(there)
+        opt_one_value(asked.begin(n, args^, there, False, call.where), call.where, "func")
     else:
-        plan = call.objective(S_FUN, "func", n)
+        plan = call.objective_laid(S_FUN, "func", n, bound)
     return asked^
 
 
@@ -667,16 +674,18 @@ def _walk_answer[OP: Int, DEVICE: Bool](var a: List[Float32], var q: List[Int32]
     return r.words(0, total)
 
 
-def _local_request(call: SearchCall, method: Int, n: Int, plan: List[Float32], limits: List[Float32], boxed: Bool,
+def _local_request(call: SearchCall, method: Int, n: Int, plan: List[Float32], bound: LentParts, limits: List[Float32], boxed: Bool,
                    tight: Bool, tol: Float64, local: Int, searches: Int, mut a: List[Float32], mut q: List[Int32],
-                   mut work: Int) raises -> Int:
+                   mut parts: LentParts, mut work: Int) raises -> Int:
     """The words of a walk's local method that is none of its own two, behind the walk's (optimize/hops_body.mojo
     `_local`), for basinhopping and dual_annealing alike; the walk's scratch. `work`: a walk's scalar operations, set
     where the method says them."""
     if method >= MIN_COBYLA:
-        var w = free_hop_request(method, n, 2 * plan_slots(plan), plan, limits, tight, tol, local, call.where)
+        var w = free_hop_request(method, n, 2 * plan_slots(plan), plan, bound, limits, tight, tol, local, call.where)
         work = searches * w.solve_work
-        q.append(Int32(block_put(a, w.a)))
+        var at = block_put(a, w.a)
+        w.parts.onto(at, parts)  # (the plan again, in that method's own block)
+        q.append(Int32(at))
         q.extend(Span(w.q))
         return 5 * n + hop_free_scratch(n, w.nf, w.points, w.per)
     hop_local_words(method, n, 2 * plan_slots(plan), boxed, tight, tol, local, call.where, a, q)
@@ -722,7 +731,8 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     var count = 0
     var n = call.starts(0, batched, count)
     var plan = List[Float32]()
-    var asked = _walk_function(call, n, plan)  # lane w1264: `on`: func calls the library, and has no plan
+    var bound = LentParts()
+    var asked = _walk_function(call, n, plan, bound)  # lane w1264: `on`: func calls the library, and has no plan
     var niter = call.q[unsafe_offset=S_OWN]
     var interval = call.q[unsafe_offset=S_OWN + 1]
     if niter < 0 or niter > SEARCH_MOST:
@@ -765,7 +775,7 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     q[HQ_SLOTS] = Int32(0 if asked.on else plan_slots(plan))
     var parts = LentParts()
     q[HQ_X0] = Int32(call.put(0, a, parts))
-    var kept = RowAnswers(parts.any())
+    var kept = RowAnswers(parts.any() or bound.any() or asked.bound.any())
     var limits = List[Float32](length=2 * n, fill=-_nd_inf())
     for j in range(n):  # admission: no bound
         limits[n + j] = _nd_inf()
@@ -776,6 +786,7 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
             raise Error("ValueError: The number of bounds is not compatible with the length of `x0`.")
     q[HQ_BOUNDS] = Int32(block_put(a, limits))
     q[HQ_PLAN] = Int32(block_put(a, plan))
+    bound.onto(Int(q[HQ_PLAN]), parts)
     q[HQ_ITER] = Int32(niter)
     q[HQ_SUCCESS] = Int32(call.q[unsafe_offset=S_OWN + 2] if call.q[unsafe_offset=S_OWN + 2] >= 0 else niter + 2)
     q[HQ_INTERVAL] = Int32(interval)
@@ -792,7 +803,7 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
         var search = WalkSearch(method if other else (MIN_LBFGS if bounded else MIN_BFGS), tight, tol, local, limits, call.given(1))
         words = walk_asked[SU_ASKED_HOP, DEVICE](call, a^, q, n, count, asked^, search, 50 * n, parts, kept)
     elif other:
-        scratch = _local_request(call, method, n, plan, limits, call.given(1), tight, tol, local, niter + 1, a, q, work)
+        scratch = _local_request(call, method, n, plan, bound, limits, call.given(1), tight, tol, local, niter + 1, a, q, parts, work)
         if method == MIN_COBYLA:
             words = _walk_answer[SU_HOP_COBYLA, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
         elif method > MIN_COBYLA:
@@ -839,7 +850,8 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
         if not (limits[j] < limits[n + j]):
             raise Error("ValueError: Bounds are not consistent min < max")
     var plan = List[Float32]()
-    var asked = _walk_function(call, n, plan)  # lane w1264: `on`: func calls the library, and has no plan
+    var bound = LentParts()
+    var asked = _walk_function(call, n, plan, bound)  # lane w1264: `on`: func calls the library, and has no plan
     var maxiter = call.q[unsafe_offset=S_OWN]
     var maxfun = call.q[unsafe_offset=S_OWN + 1]
     if maxiter < 0 or maxiter > SEARCH_MOST or maxfun < 1 or maxfun > SEARCH_MOST:
@@ -877,9 +889,10 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     if call.given(1):
         q[HQ_X0] = Int32(call.put(1, a, parts))
     # (lane w1278: a walk without a start is lent nothing; a session on a device that keeps its answers says so: S_ANSWERS)
-    var kept = RowAnswers(parts.any() or call.q[unsafe_offset=S_ANSWERS] != 0)
+    var kept = RowAnswers(parts.any() or bound.any() or asked.bound.any() or call.q[unsafe_offset=S_ANSWERS] != 0)
     q[HQ_BOUNDS] = Int32(block_put(a, limits))
     q[HQ_PLAN] = Int32(block_put(a, plan))
+    bound.onto(Int(q[HQ_PLAN]), parts)
     q[HQ_ITER] = Int32(maxiter)
     q[HQ_MAXFUN] = Int32(maxfun)
     q[HQ_NO_LOCAL] = Int32(call.q[unsafe_offset=S_OWN + 2])
@@ -926,8 +939,8 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     else:
         if method == 2 or method == 3:
             method = MIN_NELDER_MEAD if method == 2 else MIN_SLSQP
-        var own = _local_request(call, method, n, plan, limits, hop_method_bounds(method), tight, tol, local,
-                                 max(maxiter // max(n, 1), 1), a, q, work)
+        var own = _local_request(call, method, n, plan, bound, limits, hop_method_bounds(method), tight, tol, local,
+                                 max(maxiter // max(n, 1), 1), a, q, parts, work)
         scratch = max(scratch, own)  # (between two searches the walk evaluates the function in the same words)
         if method == MIN_COBYLA:
             words = _walk_answer[SU_ANNEAL_COBYLA, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
@@ -986,7 +999,9 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
         raise call.refuse("maxfun is too large: a search keeps every rectangle it makes")
     if not (call.f[unsafe_offset=0] >= 0.0):
         raise call.refuse("eps must be nonnegative, got " + String(call.f[unsafe_offset=0]))
-    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a function that calls the library, its asking plan)
+    var bound = LentParts()  # (args that lie on the device)
+    var parts = LentParts()
+    var plan = many_plan(call, S_FUN, "func", n, bound)  # (lane w1264: of a function that calls the library, its asking plan)
     var a = List[Float32](length=TF_LEN, fill=Float32(0))
     a[TF_EPS] = Float32(call.f[unsafe_offset=0])
     a[TF_FMIN] = Float32(call.f[unsafe_offset=1]) if call.q[unsafe_offset=S_OWN + 3] != 0 else -_nd_inf()
@@ -996,6 +1011,7 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
     _ = block_put(a, limits)
     var q = List[Int32](length=TQ_LEN, fill=Int32(0))
     q[TQ_PLAN] = Int32(block_put(a, plan))
+    bound.onto(Int(q[TQ_PLAN]), parts)
     q[TQ_N] = Int32(n)
     q[TQ_MAXFUN] = Int32(maxfun)
     q[TQ_BIASED] = Int32(call.q[unsafe_offset=S_OWN + 2])
@@ -1007,6 +1023,7 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
     if fun_asks.on:
         span = many_lay(fun_asks, none_asked, most, 0, state, q, call.where)
     var r = SearchRun[DEVICE](a^, q^, state, direct_scratch(n, plan_slots(plan)), most, len(plan) + n)
+    r.lend(parts)
     if fun_asks.on:
         many_round[SU_DIRECT_OPEN_ASK, SU_DIRECT_OPEN_TAKE](r, fun_asks, 1, span)
     else:
@@ -1093,7 +1110,9 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
     var n = shape[0]
     if n > 40:
         raise Error("ValueError: Brute Force not possible with more than 40 variables.")
-    var plan = many_plan(call, S_FUN, "func", n)  # (lane w1264: of a function that calls the library, its asking plan)
+    var bound = LentParts()  # (args that lie on the device)
+    var lent = LentParts()
+    var plan = many_plan(call, S_FUN, "func", n, bound)  # (lane w1264: of a function that calls the library, its asking plan)
     var src = call.array(0)
     var ns = call.q[unsafe_offset=S_OWN]
     var a = List[Float32](length=2 * n, fill=Float32(0))
@@ -1124,6 +1143,7 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
     q[BQ_N] = Int32(n)
     q[BQ_TOTAL] = Int32(total)
     q[BQ_PLAN] = Int32(block_put(a, plan))
+    bound.onto(Int(q[BQ_PLAN]), lent)
     var full = call.q[unsafe_offset=S_FULL] != 0
     var axes = a.copy()
     var state = 2 * DE_CHUNKS + total + (n * total if full else 0)
@@ -1141,6 +1161,7 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
     if fun_asks.on:
         span = many_lay(fun_asks, none_asked, total, 0, state, q, call.where)
     var r = SearchRun[DEVICE](a^, q^, state, n + 2 * plan_slots(plan), total, len(plan))
+    r.lend(lent)
     if fun_asks.on:
         many_round[SU_GRID_ASK, SU_GRID_TAKE](r, fun_asks, total, span)
     else:

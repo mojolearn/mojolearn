@@ -168,10 +168,10 @@ def starts_asked_held[DEVICE: Bool](x0: List[Float32], start_at: Int, count: Int
     return True
 
 
-def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], eq: List[Float32],
-                              iq: List[Float32]) raises -> RuledAnswer:
-    """`count` starts of p.n words at x0, one unit each."""
-    var r = ruled_run[DEVICE](p, x0, 0, count, plan, eq, iq, LentParts())
+def ruled_solve[DEVICE: Bool](p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], bound: LentParts,
+                              eq: List[Float32], iq: List[Float32]) raises -> RuledAnswer:
+    """`count` starts of p.n words at x0, one unit each. `bound` as `ruled_run`'s."""
+    var r = ruled_run[DEVICE](p, x0, 0, count, plan, eq, iq, bound)
     return RuledAnswer(p.n, r.words(0, count * rules_row(p.n)))
 
 
@@ -206,10 +206,10 @@ def ruled_run[DEVICE: Bool](p: RuledProblem, x0: List[Float32], start_at: Int, c
     return r^
 
 
-def ruled_asked[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32],
+def ruled_asked[DEVICE: Bool](mut p: RuledProblem, x0: List[Float32], count: Int, plan: List[Float32], bound: LentParts,
                               var asked: AskedObjective, mut rules: RulePrograms, where: String) raises -> RuledAnswer:
     """`ruled_asked_run` of starts in host memory, its answers there."""
-    var solve = ruled_asked_run[DEVICE](p, x0, 0, count, plan, LentParts(), asked^, rules, where)
+    var solve = ruled_asked_run[DEVICE](p, x0, 0, count, plan, bound, asked^, rules, where)
     return RuledAnswer(p.n, solve.run.words(0, count * rules_row(p.n)))
 
 

@@ -594,12 +594,13 @@ def free_request(method: Int, p: FreeProblem, o: _Settings, program: List[Float3
     return FreeRequest(a^, q^, x^, nf, points, 1 + iq + eq, iq, per, value_work, solve_work, parts^, bad)
 
 
-def free_hop_request(method: Int, n: Int, m: Int, plan: List[Float32], limits: List[Float32], tol_given: Bool,
+def free_hop_request(method: Int, n: Int, m: Int, plan: List[Float32], bound: LentParts, limits: List[Float32], tol_given: Bool,
                      tol: Float64, limit: Int, where: String) raises -> FreeRequest:
     """basinhopping's local searches by COBYLA or COBYQA (optimize/hop_free_body.mojo): one problem of the program
-    `plan` (m scratch words) inside `limits` (lb, ub), whose start the walk gives. `limit`: the search's most
-    evaluations (COBYLA) or iterations (COBYQA), 0 for the method's own."""
+    `plan` (m scratch words; `bound`: its args that lie on the device) inside `limits` (lb, ub), whose start the walk gives. `limit`:
+    the search's most evaluations (COBYLA) or iterations (COBYQA), 0 for the method's own."""
     var p = FreeProblem(OBJ_USER, n, m, 1, False)
+    p.bound = bound.copy()
     p.a_words = len(plan)  # (x0 stays 0: the request holds a start's words, which the walk writes over)
     p.block = limits.copy()
     p.tol_given = tol_given
