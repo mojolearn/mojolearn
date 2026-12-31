@@ -153,7 +153,7 @@ from x_decomp.descriptor_schema import XD_CAPABILITIES, XD_TSQR_R, XD_TSQR_Q, XD
 from x_decomp.lstsq_pivoted_run import linalg_order_row, linalg_pivot_order
 from gemm.contract import (
     GEMM_NUMERICAL_PROFILE, GEMM_NUMERICAL_PROFILE_VERSION, LOWBIT_PROFILE_VERSION, INT15_PROFILE_VERSION, OP_NN, OP_NT,
-    OP_TN,
+    OP_TN, BF16_BOTH, BF16_LEFT, BF16_RIGHT,
 )
 # the build's numeric mode: the value the linalg table answers for LIN_OP_LINALG_NUMERIC_MODE (gemm/linalg_dispatch.mojo)
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, NUMERIC_FAST
@@ -980,7 +980,7 @@ def _matmul_f64(a: _IntP, q: _IntP, lin: EntryRef, ta: Bool, tb: Bool, op: Int) 
 
 def _matmul_bf16(a: _IntP, q: _IntP) raises:
     """Op 8 `matmul_bf16(a, b, *, transpose_a, transpose_b, out, device)` (`_lin_matmul_bf16`, :751-772): ints 0
-    transpose_a, 1 transpose_b; a float32 or bf16 bits, b bf16 bits; output 0 the product."""
+    transpose_a, 1 transpose_b; bf16 bits in b, in both or in a, the other float32 numbers; output 0 the product."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var sa = linalg_fn_shape(a, 0)
     var a_bits = _dtype_at(q, 0) == LINALG_FN_DT_BF16
@@ -989,7 +989,11 @@ def _matmul_bf16(a: _IntP, q: _IntP) raises:
     else:
         _operand(String("a"), _dtype_at(q, 0), sa)
     var sb = linalg_fn_shape(a, 1)
-    _operand_bits(String("b"), _dtype_at(q, 1), sb)
+    var b_bits = _dtype_at(q, 1) == LINALG_FN_DT_BF16
+    if a_bits and not b_bits:
+        _operand(String("b"), _dtype_at(q, 1), sb)
+    else:  # (of two operands that are numbers, b is told that it was to be bits)
+        _operand_bits(String("b"), _dtype_at(q, 1), sb)
     # `_lin_op_and_shape` (:716-748)
     var ta = q[unsafe_offset=0] != 0
     var tb = q[unsafe_offset=1] != 0
@@ -1030,16 +1034,17 @@ def _matmul_bf16(a: _IntP, q: _IntP) raises:
     comptime if AFN_GEMM_BF16_MMA:
         # lane w641 (T3, decision D5): the fast Apple library's BF16 simdgroup GEMM, the removed linalg_fast.matmul_bf16
         # (no identity claim; its accumulation order is the kernel's); false in every identical build. It takes host
-        # addresses: a call given an array on the device runs the table's operation below
+        # addresses, and b as bits: a call given an array on the device, or a float32 b, runs the table's operation below
         from gemm.apple_fast_bf16_public_run import afn_matmul_bf16_run
-        if there == 0:
+        if there == 0 and b_bits:
             afn_matmul_bf16_run(a[unsafe_offset=LINALG_FN_IN0], linalg_fn_count(sa), a_bits, a[unsafe_offset=LINALG_FN_IN0 + 1],
                                 linalg_fn_count(sb), dst, m, n, k, op)
             return
     linalg_fn_lowbit(lin)
-    # params (mirrored in gemm_bf16_binding): m, n, k, op, a_bf16
+    # params: m, n, k, op, and which operand is bits (gemm/contract.mojo)
+    var form = BF16_LEFT if not b_bits else (BF16_BOTH if a_bits else BF16_RIGHT)
     _lin_run(lin, LIN_OP_GEMM_BF16, there, [dst, a[unsafe_offset=LINALG_FN_IN0], a[unsafe_offset=LINALG_FN_IN0 + 1]],
-             [m, n, k, op, 1 if a_bits else 0])
+             [m, n, k, op, form])
 
 
 struct _Int8Operand(Movable):

@@ -134,7 +134,7 @@ def fn_forms_words(name: String) raises -> String:
     if rule == _SKETCH:
         return String(". Its rule serves input_matrix, one real matrix")
     if name == "linalg.matmul_bf16":
-        return String(". Its rule serves a, given as float32 numbers; b is bfloat16 bits, whole numbers")
+        return String(". Its rule serves the operand given as float32 numbers; bfloat16 bits are whole numbers")
     return String(". Its rule serves a and b, given as numbers, and passes their rounding through (the straight-through convention); "
                   + "codes are whole numbers")
 
@@ -1069,7 +1069,7 @@ def _decoded(call: RuleCall, mut s: RuleStatement, side: String, at: Int) raises
         return s.formula(String("c*pow(2,e)"), [String("c"), String("e")], [codes, s.p.reshape(exponents, [s.p.dim(x, 0), 1])])
     if call.name == "linalg.matmul_bf16":
         if not call.in_ids[at]:
-            return x  # (bits the call itself wrote are its numbers here)
+            return x  # (float32 numbers, which the product reads as they are; bits the call itself wrote are its numbers here)
         return s.formula(String("S=floor(b/32768); E=floor((b-32768*S)/128); M=b-32768*S-128*E; "
                                 + "(1-2*S)*where(gt(E,0),pow(2,E-127)*(1+M/128),pow(2,-133)*M)"), [String("b")], [x])
     if call.name != "linalg.matmul_fp8" or not (call.in_ids[at] or _typed(call, side)):
@@ -1129,8 +1129,6 @@ def _product(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var step = _change(s, s.arg(String("a")))
         made = s.p.add(made, s.p.matmul(s.p.transpose(step) if turned_a else step, held_b))
     if s.wants(String("b")):
-        if call.name == "linalg.matmul_bf16":
-            return -1  # (its b is bits)
         var held_a = _operand(call, s, String("a"), a_at, turned_a, unit, m, inner)
         var step = _change(s, s.arg(String("b")))
         made = s.p.add(made, s.p.matmul(held_a, s.p.transpose(step) if turned_b else step))

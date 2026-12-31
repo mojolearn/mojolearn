@@ -67,7 +67,7 @@ from checks.numerics import (
     int8_row_exponent,
 )
 from gemm.bf16_kernel import bf16_gemm_enqueue
-from gemm.fold_cell import int_sum
+from gemm.fold_cell import CodeStep, int_sum
 from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value, row_exponent_or_nan, row_magnitude
 from gemm.checks.gemm_identical import (
     gemm_operand_strides,
@@ -385,7 +385,7 @@ def identical_gemm_int8_flat_kernel(
         return
     var i = cell // n
     var j = cell - i * n
-    var acc = int_sum[DType.int32](qa, qb, i * k, 1, j * k, 1, k)
+    var acc = int_sum[DType.int32, CodeStep](qa, qb, i * k, 1, j * k, 1, k)
     var out = dequant_int8_pinned(acc, Int(ea.unsafe_load(i)) + Int(eb.unsafe_load(j)))
     c.unsafe_store(cell, out)
 

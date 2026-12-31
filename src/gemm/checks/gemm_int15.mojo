@@ -132,7 +132,7 @@ from gemm.checks.gemm_int15_apple import (
     INT15_APPLE_ROW_MAX_M,
     identical_gemm_int15_apple_into,
 )
-from gemm.fold_cell import int_sum
+from gemm.fold_cell import CodeStep, int_sum
 from gemm.int8_seams import row_exponent_or_nan, row_magnitude, row_value
 from gemm.contract import INT15_MAX_K
 
@@ -950,7 +950,7 @@ def identical_gemm_int15_flat_kernel(
         return
     var i = cell // n
     var j = cell - i * n
-    var acc = int_sum[DType.int64](qa, qb, i * k, 1, j * k, 1, k)
+    var acc = int_sum[DType.int64, CodeStep](qa, qb, i * k, 1, j * k, 1, k)
     _store_cell15(c, ea, eb, acc, i, j, m, n)
 
 

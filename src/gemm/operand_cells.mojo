@@ -158,7 +158,7 @@ from core.operand_kinds import (
 )
 from gemm.contract import INT15_MAX_K, INT8_MAX_K, OP_NN, OP_NT, OP_TN
 from core.step_words import StepWords
-from gemm.fold_cell import FoldLoad, FoldScale, IntStep, WordLoad, fold_cell, fold_cell_scaled, int_sum
+from gemm.fold_cell import CodeStep, FoldLoad, FoldScale, IntStep, WordLoad, fold_cell, fold_cell_scaled, int_sum
 from gemm.int8_seams import INTEGER_ROW_NAN, dequant_int8_pinned, quantize_int8_value
 from gemm.mx_cells import (
     MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_least_scale_byte, mx_limit, mx_pack_value, mx_scale_byte,
@@ -456,10 +456,10 @@ def operand_int_cell[oa: MutOrigin, ob: MutOrigin, T: DType, //, KIND: Int, ROWS
         return bitcast[DType.float32](_FP8_NAN)
     var e_sum = Int(bitcast[DType.int32](a_exponent)) + Int(bitcast[DType.int32](b_exponent))
     comptime if KIND == OPERAND_I15:
-        return operand_int15_rescale(int_sum[DType.int64](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
+        return operand_int15_rescale(int_sum[DType.int64, CodeStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
     else:
         comptime if KIND != OPERAND_I4:
-            return dequant_int8_pinned(int_sum[DType.int32](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
+            return dequant_int8_pinned(int_sum[DType.int32, CodeStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
         elif ROWS:
             return dequant_int8_pinned(int_sum[DType.int32, PairedStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
         else:
