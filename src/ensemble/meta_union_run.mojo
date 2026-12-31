@@ -77,8 +77,8 @@ from core.member_device_io import (
     member_handoff_columns, member_identity_columns, member_handoff_read_view, member_handoffs_free,
     member_handoff_put, member_device_x, member_handoff_home, member_handoff_routes_match,
 )
-# the selections' codes and the columns each names (one body with autograd/member_compose.mojo's walk; lane w1268)
-from core.column_selection import (
+# the selections' codes and the columns each names (one body with ensemble/rule_rows_selectors.mojo's answer; lane w1268)
+from ensemble.column_selection import (
     UNION_NONE, UNION_SEL_ALL, UNION_SEL_INDICES, UNION_SEL_MASK, UNION_SEL_NAMES, UNION_SEL_REMAINDER, UNION_SEL_SLICE,
     columns_left, selected_columns,
 )

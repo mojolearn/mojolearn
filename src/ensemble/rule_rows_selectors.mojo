@@ -12,7 +12,12 @@ CARE: as the door's note says of each operation. State: none. Unsafe memory oper
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import (
+    RuleAsk, RuleMade, RULE_COMPOSED_COLUMNS, RULE_ENTRY_AS_IT_IS, RULE_ENTRY_DROP, RULE_ENTRY_FITTED, RULE_OP_COMPOSED,
+)
+from core.member_schema_types import SchemaValue, SCHEMA_HANDLE_DROP, SCHEMA_HANDLE_PASSTHROUGH, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
+from core.verify_c import verify_c_param_items, verify_c_param_value
+from ensemble.column_selection import columns_left, selected_columns
 from ensemble.rules_boosted_votes import drawn_reads, drawn_state, votes_reads, votes_state
 from ensemble.rules_imputer import imputer_rule, imputer_words  # lane w1268
 
@@ -105,4 +110,52 @@ struct SelectorRules(MemberFamily):
 
 def rule_rows_selectors(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
     """The answer of the selectors' classes to one question of the rule door (module note)."""
+    if operation == RULE_OP_COMPOSED and ask.table == RULE_COMPOSED_COLUMNS:
+        if ask.name != "ColumnTransformer":
+            return False
+        _columns_answered(ask, made)
+        return True
     return member_rows_of[SelectorRules](operation, ask, made)
+
+
+def _columns_answered(ask: RuleAsk, mut made: RuleMade) raises:
+    """The columns of X each entry of a ColumnTransformer reads, and its remainder's (autograd/rule_door.mojo RULE_COMPOSED_COLUMNS), from
+    the state's own `transformers` and `remainder`. Refused in the selection's words. The loops are over entries and columns."""
+    var words = List[Float64]()
+    var entries = List[Int64]()
+    verify_c_param_items(ask.state, String("transformers"), words, entries)
+    var taken = List[Bool](length=ask.extent, fill=False)
+    var told = List[Float64]()
+    var at = 0
+    for e in range(len(entries)):  # small-loop(the entries)
+        var size = Int(words[at + 1]) if at + 2 <= len(words) else -1
+        if size < 0 or at + 2 + size > len(words):
+            raise Error("mojolearn: internal error (please report it): the entries of a ColumnTransformer do not tell their columns")
+        var payload = List[Float64](capacity=size)
+        for j in range(size):  # small-loop(the entry's words)
+            payload.append(words[at + 2 + j])
+        var columns = selected_columns(Int(words[at]), payload, ask.extent)
+        at += 2 + size
+        var kind = RULE_ENTRY_FITTED
+        if entries[e] == Int64(SCHEMA_HANDLE_DROP):
+            kind = RULE_ENTRY_DROP
+        elif entries[e] == Int64(SCHEMA_HANDLE_PASSTHROUGH):
+            kind = RULE_ENTRY_AS_IT_IS
+        _entry_told(told, kind, columns)
+        for j in range(len(columns)):  # small-loop(the entry's columns)
+            taken[Int(columns[j])] = True
+    var rest = verify_c_param_value(ask.state, String("remainder"))
+    var kind = RULE_ENTRY_FITTED
+    if rest.kind == SCHEMA_VALUE_NONE or (rest.kind == SCHEMA_VALUE_TEXT and rest.text == "drop"):
+        kind = RULE_ENTRY_DROP
+    elif rest.kind == SCHEMA_VALUE_TEXT:
+        kind = RULE_ENTRY_AS_IT_IS
+    _entry_told(told, kind, columns_left(taken))
+    made.value = SchemaValue(told^)
+
+
+def _entry_told(mut told: List[Float64], kind: Int, columns: List[Int32]):
+    told.append(Float64(kind))
+    told.append(Float64(len(columns)))
+    for j in range(len(columns)):  # small-loop(the entry's columns)
+        told.append(Float64(Int(columns[j])))

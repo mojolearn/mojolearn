@@ -693,6 +693,20 @@ def meta_nested_result(entry: MemberStatePtr, name: String) raises -> List[Resul
                 var pair: List[Int] = [bounds[2 * j], bounds[2 * j + 1]]
                 fields.append(_i64_field(entry_name^, pair))
             return fields^
+        if name == "_remainder" and kind == META_COLUMNS:
+            # (audit w1268a) scikit-learn's private _remainder: a ColumnTransformer's fitted remainder estimator, the unit after the
+            # entries' own; what a gradient through the remainder runs (ensemble/rule_rows_selectors.mojo)
+            var entries = _record_value(record, String("transformers"))
+            var last = 0
+            for j in range(len(entries.handles)):  # small-loop(the entries)
+                var h = Int(entries.handles[j])
+                if h != SCHEMA_HANDLE_DROP and h != SCHEMA_HANDLE_PASSTHROUGH:
+                    last += 1
+            if last < len(view.states) and view.states[last] != 0:
+                handles.append(_clone_unit(record, view, last, foreign))
+                families.append(view.plans[last].family)
+                return _handles_result(String("_remainder"), handles, families)
+            raise Error("AttributeError: the ColumnTransformer has no fitted remainder: it is 'drop' or 'passthrough', or no column is left")
         var list_name = String("")
         if name == "named_steps" and (kind == META_PIPE_CLASSIFIER or kind == META_PIPE_REGRESSOR):
             list_name = String("steps")

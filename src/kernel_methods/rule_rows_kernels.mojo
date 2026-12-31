@@ -90,6 +90,9 @@ ConstantKernel.__call__,WhiteKernel.__call__,Sum.__call__,Product.__call__,Expon
 GaussianProcessRegressor.predict|X
 """
 
+#: (audit w1268a; autograd/member_compose.mojo THE LINE) of more than two classes, a binary model a class; of two the rule above
+comptime GP_OF_MEMBERS: StaticString = "\nGaussianProcessClassifier|estimators_|shares|predict_proba|\n"
+
 
 struct KernelRules(MemberFamily):
     @staticmethod
@@ -99,6 +102,10 @@ struct KernelRules(MemberFamily):
     @staticmethod
     def lines() -> StaticString:
         return KERNEL_LINES
+
+    @staticmethod
+    def composed() -> StaticString:
+        return GP_OF_MEMBERS
 
     @staticmethod
     def constants() -> StaticString:

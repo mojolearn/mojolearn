@@ -44,6 +44,8 @@ THE OPERATIONS (each `RuleAsk` field an operation reads and each `RuleMade` fiel
                                                     that is made of none
                       table RULE_COMPOSED_SHARES    instead the numbers by which an explainer's values are made of its
                                                     model's answers (`RULE_COMPOSED_SHARES`)
+                      table RULE_COMPOSED_COLUMNS   instead which columns each entry of a state reads
+                      table RULE_COMPOSED_PROGRAM   instead a ready model of the family's as a saved program
   RULE_OP_TAPE        name (a function)             value.numbers: what the backward of the SESSION'S OWN operation of that
                                                     name is made of, where the tape runs it itself and its derivative is
                                                     a few numbers of the family (fft.fft: x_fft/fft_rule.mojo)
@@ -149,6 +151,16 @@ comptime RULE_STATE_THETA = 4
 #: `output` features, `array_inputs` [the samples or walks asked, the seed, the most numbers of a mask table]: number the coalitions a
 #: row, value.numbers their masks (rows, coalitions, features) and then their shares (rows, features, coalitions); text: why none
 comptime RULE_COMPOSED_SHARES = 1
+#: the same question's `table` (audit w1268a; ensemble/rule_rows_selectors.mojo): of a ColumnTransformer's `state`, over X's `extent` columns:
+#: value.numbers holds for each entry, and last for the remainder, [RULE_ENTRY_*, how many columns, the columns]
+comptime RULE_COMPOSED_COLUMNS = 2
+comptime RULE_ENTRY_DROP = 0
+comptime RULE_ENTRY_AS_IT_IS = 1
+comptime RULE_ENTRY_FITTED = 2
+#: the same (audit w1268a; odr/rules_ready.mojo): of function `name`, which answers a ready model, called with `arguments`, over
+#: observations of `extent` numbers: text the program's words as the JSON of a UserObjective's `program`, number its parameters' count;
+#: an empty text: `name` makes no such model
+comptime RULE_COMPOSED_PROGRAM = 3
 
 #: the named value under which the layouts and shapes of a node's sparse arguments reach a rule that reads them by their
 #: parts (lane w1106e; autograd/function_rule_parts.mojo SPARSE_NUMBERS is this word; autograd/ops_api.mojo `_function_parts`)

@@ -26,7 +26,7 @@ CoxPHFitter.predict_log_partial_hazard|matrix|||identity
 CoxPHFitter.predict_partial_hazard|matrix|predict_log_partial_hazard||exp
 CoxPHFitter.predict_cumulative_hazard,CoxPHFitter.predict_survival_function,FineGrayFitter.predict_cumulative_incidence|stated||#params_|proportional
 CoxPHFitter.predict_expectation|stated||#params_,#timeline_|proportional
-CauseSpecificCoxFitter.predict_cumulative_incidence|stated||#causes_,#baseline_timeline_|causes
+CauseSpecificCoxFitter.predict_cumulative_incidence|stated||#causes_,#_baseline_timeline|causes
 CoxTimeVaryingFitter.predict_log_partial_hazard|matrix|||identity
 CoxTimeVaryingFitter.predict_partial_hazard|matrix|predict_log_partial_hazard||exp
 WeibullAFTFitter.predict_survival_function,WeibullAFTFitter.predict_cumulative_hazard,WeibullAFTFitter.predict_percentile,WeibullAFTFitter.predict_median,WeibullAFTFitter.predict_expectation|stated||fit_intercept,#params_|accelerated

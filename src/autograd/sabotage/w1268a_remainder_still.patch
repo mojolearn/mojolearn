@@ -1,0 +1,9 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -930,3 +930,5 @@
+                 return 0
++            if rest:  # SABOTAGE w1268a-remainder-still
++                part = _session(s, OPS_DETACH, [part], List[Int](), made)
+         parts.append(_column(s, part, made))
+     if len(parts) == 0:

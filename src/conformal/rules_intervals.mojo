@@ -11,6 +11,10 @@ which one is constant between the points where it changes (autograd/function_rul
 
 REFUSED in words: confidence levels whose interval is infinite.
 
+A TIE (audit w1268a): of equal numbers at the rank an end names, the gradient is that of the one the stable sort puts there, the
+convention of a sort's own derivative (torch.sort): one of the derivatives on the two sides, not 0. It is not refused, since rows of one
+fold with one residual tie at every X, where their ends move together.
+
 THE CHECK of the last three: where a formula does not give the function's own answer to 0.002 of its size, the backward is refused in
 words. A pair table holds at most 67,108,864 numbers.
 
@@ -46,7 +50,7 @@ def intervals_words(name: String) -> String:
         return String(". Its rule serves dense real matrices, with respect to y_intervals")
     if name == "conformal.split_conformal_interval":
         return String(". Its rule serves the predictions, the targets and sigma, where every interval is finite")
-    return String(". Its rule serves the predictions and the targets, where the ends are finite")
+    return String(". Its rule serves the predictions and the targets, where the ends are finite; of tied numbers, the one the sort puts first")
 
 
 def intervals_state(call: RuleCall, mut s: RuleStatement) raises -> Int:

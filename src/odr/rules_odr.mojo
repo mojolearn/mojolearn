@@ -19,7 +19,8 @@ The model's array is of whole-number words above 2^24, which no float32 tensor h
 that an earlier call of the program made is refused.
 
 A FIT OF PACKED DATA (odr.run_odr, what ODR.run answers; lane w1268): the data are one array of whole-number words, which no gradient passes,
-so a recording session differentiates the fit as odr.odr of the arrays the data were packed from (autograd/member_compose.mojo `_packed_fit`).
+so a recording session differentiates the fit as odr.odr of the arrays the data were packed from (autograd/member_compose.mojo `_packed_fit`),
+a ready model as the program odr/rules_ready.mojo writes.
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
@@ -55,7 +56,7 @@ def odr_rule_words(name: String) -> String:
                       + "graph that made them; the array itself holds whole-number words")
     if name == "odr.run_odr":
         return String(". Its rule serves data: the answers beta and delta, in what odr.make_data or odr.make_real_data made the data of in the "
-                      + "same graph, for a model that odr.make_model made of a program; the start and the scales have no gradient")
+                      + "same graph, for a model that a function of odr made there; the start and the scales have no gradient")
     if name == "odr.model_values":
         return String(". Its rule is the model's own derivatives, for a model given as its array: gradients with respect to beta and x")
     if name == "odr.odr_vjp":

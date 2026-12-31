@@ -41,7 +41,7 @@ from autograd.nn_cbw import _fnv, _split_nodes
 from autograd.rule_duplicates import RULE_VALUES_ONCE, rule_values_once
 from autograd.rule_door import (
     RuleAsk, RuleMade, RULE_OP_FIND, RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS,
-    RULE_COMPOSED_SHARES, RULE_OP_COMPOSED, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_TAPE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
+    RULE_COMPOSED_COLUMNS, RULE_COMPOSED_PROGRAM, RULE_COMPOSED_SHARES, RULE_OP_COMPOSED, RULE_OP_MEMBER, RULE_OP_FIT_KEYS, RULE_OP_STATE, RULE_OP_TAPE, RULE_STATE_THETA, RULE_WORDS_NET_MOVED,
     rule_door_call,
 )
 from autograd.rule_rows import rule_rows_address
@@ -228,6 +228,26 @@ def fn_rule_explained(name: String, rows: Int, features: Int, asked: Int, seed: 
     ask.extent = rows
     ask.output = features
     ask.array_inputs = [asked, seed, most]
+    return rule_door_call(RULE_OP_COMPOSED, ask^)
+
+
+def fn_rule_entries(name: String, state: Int, columns: Int) raises -> List[Float64]:
+    """Which of X's `columns` columns each entry of `state`, of class `name`, reads (autograd/rule_door.mojo RULE_COMPOSED_COLUMNS). Once
+    per recorded call of such a class whose X requires a gradient."""
+    var ask = RuleAsk(fn_rule_door(), name)
+    ask.table = RULE_COMPOSED_COLUMNS
+    ask.state = state
+    ask.extent = columns
+    return rule_door_call(RULE_OP_COMPOSED, ask^).value.numbers.copy()
+
+
+def fn_rule_ready_program(name: String, arguments: String, extent: Int) raises -> RuleMade:
+    """The ready model function `name` answers when it is called with `arguments`, as a saved program over observations of `extent`
+    numbers (autograd/rule_door.mojo RULE_COMPOSED_PROGRAM). Once per recorded fit of packed data that require a gradient."""
+    var ask = RuleAsk(fn_rule_door(), name)
+    ask.table = RULE_COMPOSED_PROGRAM
+    ask.arguments = arguments.copy()
+    ask.extent = extent
     return rule_door_call(RULE_OP_COMPOSED, ask^)
 
 

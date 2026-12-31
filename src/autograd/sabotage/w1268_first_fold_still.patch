@@ -1,8 +1,8 @@
 diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
 --- a/autograd/member_compose.mojo
 +++ b/autograd/member_compose.mojo
-@@ -1110,4 +1110,4 @@
-         return 0
+@@ -1174,4 +1174,4 @@
+         return _middle_of(s, parts, path + "predict", made)
 -    var total = parts[0]
 +    var total = _session(s, OPS_DETACH, [parts[0]], none, made)  # SABOTAGE w1268-first-fold-still
      for k in range(1, len(parts)):  # driver-loop: over the fold models' answers, added in their order

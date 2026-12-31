@@ -6,9 +6,10 @@ it, beside the table mojolearn.odr.functions.v1; the single library calls it fro
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RuleAsk, RuleMade, RULE_COMPOSED_PROGRAM, RULE_OP_COMPOSED
 from autograd.rule_family import RuleFamily, rule_rows_of
 from odr.rules_odr import ODR_DATA_RULE, ODR_MODEL_RULE, ODR_RULE, odr_data_rule, odr_model_rule, odr_rule, odr_rule_find, odr_rule_words
+from odr.rules_ready import ready_answered
 
 
 struct OdrRules(RuleFamily):
@@ -33,4 +34,6 @@ struct OdrRules(RuleFamily):
 
 def rule_rows_odr(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
     """The answer of the regression's rule to one question of the rule door (module note)."""
+    if operation == RULE_OP_COMPOSED and ask.table == RULE_COMPOSED_PROGRAM:  # (a ready model as a program: odr/rules_ready.mojo)
+        return ready_answered(ask, made)
     return rule_rows_of[OdrRules](operation, ask, made)
