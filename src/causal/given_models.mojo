@@ -40,7 +40,7 @@ from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_workers
 from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
-from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_Y_FIT, MEMBER_F64
+from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_F64
 from core.member_device_io import (
     MemberHandoff, member_device_dst, member_device_x, member_handoff_columns, member_handoff_input, member_handoff_new,
     member_handoff_route, member_handoff_rows, member_identity_columns,
@@ -50,7 +50,8 @@ from core.member_predict_dst import MemberLeft, member_handoff_floats
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nested_block import NestedBlock, NestedHeld
 from core.nested_start import (
-    nested_start_answer, nested_start_apart, nested_start_drop, nested_start_fit, nested_start_mask,
+    NESTED_SLOT_TARGETS, NESTED_SLOT_WEIGHTS, nested_start_answer, nested_start_apart, nested_start_drop, nested_start_fit,
+    nested_start_mask, nested_start_slots,
 )
 from core.step_words import StepUInt64s, StepWords
 from causal.bodies import dr_given_row, dr_vectors, given_propensity_word, w64, x_given_effect
@@ -83,9 +84,15 @@ struct GivenModel(Copyable, ImplicitlyCopyable, Movable):
         return member_device_x(self.mask, MEMBER_OP_FIT) and member_device_x(self.mask, self.ask)
 
     def fits_there(self, weighted: Bool) -> Bool:
-        """Whether its fit reads its targets, and `weighted` its sample weights, in slots beside its rows."""
-        var wants = MEMBER_DEVICE_Y_FIT | (MEMBER_DEVICE_W_FIT if weighted else 0)
-        return self.reads_slots() and (self.mask & wants) == wants
+        """Whether its fit reads its targets, and `weighted` its sample weights, in slots beside its rows, by the nested fit's own
+        answer (core/nested_start.mojo `nested_start_slots`: a search, a stack too). A propensity classifier's targets are the
+        arms, numbers of the call, so its rows and weights are asked alone."""
+        if not self.reads_slots():
+            return False
+        if self.ask == MEMBER_OP_PREDICT_PROBA:
+            return not weighted or (self.mask & MEMBER_DEVICE_W_FIT) != 0
+        var wants = NESTED_SLOT_TARGETS | (NESTED_SLOT_WEIGHTS if weighted else 0)
+        return (nested_start_slots(self.handle) & wants) == wants
 
 
 def _propensity(nested: CausalNested) raises -> GivenModel:
