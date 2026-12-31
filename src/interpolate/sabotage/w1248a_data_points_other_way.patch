@@ -1,0 +1,7 @@
+--- a/interpolate/rules_fits.mojo
++++ b/interpolate/rules_fits.mojo
+@@ -146,3 +146,3 @@
+             swap(s.p, r.backward)
+-            r.give(nodes, found[0])
++            r.give(nodes, r.backward.scale(found[0], Float32(-1)))  # SABOTAGE w1248a-data-points-other-way
+         return True

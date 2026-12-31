@@ -10,8 +10,12 @@ Their derivatives in y and p are a matrix K, in the nodes x a matrix C, and (dy,
 exact, a program each at all nodes and middles side by side (optimize/program_slopes.mojo). The nodes the solver added stand at
 fixed shares of the intervals they were put into, so the last mesh moves linearly with the first.
 
-The guesses y and p do not move a converged solution: gradient 0. NOT SERVED: a singular term S; a solution of more than 2,048 numbers
-(K is dense here); the spline sol (its values at the nodes are y and yp).
+With a singular term f is f + S y / (x - a), and D f at a itself, D the pseudoinverse of I - S (`_with_singular`; audit w1248a): S is held,
+and every interval moves with a, the first node.
+
+WHAT THE SOLUTION DEPENDS ON among the function's arguments is the mesh alone: fun and bc take no numbers but x, y and p. The guesses y
+and p do not move a converged solution: gradient 0. NOT SERVED: S's own numbers; a solution of more than 2,048 numbers (K is dense here);
+the spline sol (its values at the nodes are y and yp).
 
 HOW MANY NODES the last mesh has is in no shape of p: it is read from the call's record (`bvp_extent`).
 CARE: once per node, output and set of shapes; the loops are over the equations' components. State: none. Unsafe memory operations: none."""
@@ -32,8 +36,8 @@ comptime _MOST_UNKNOWNS = 2048
 
 def bvp_words() -> String:
     return String(". Its rule serves x, y and p: the solution y, the parameters p, the slopes yp and the mesh, in the mesh x whose ends "
-                  + "are the problem's (a converged solution does not depend on the guesses y and p); without S. To differentiate in a "
-                  + "number of the equations, make it one of the parameters p and add the condition that fixes it")
+                  + "are the problem's (a converged solution does not depend on the guesses y and p); S is a constant of the equations. To "
+                  + "differentiate in a number of the equations, make it one of the parameters p and add the condition that fixes it")
 
 
 def bvp_extent(names: List[String], outs: List[FnOut]) raises -> Int:
@@ -49,11 +53,12 @@ def bvp_rule(call: RuleCall, mut r: RuleBuild, nodes: Int) raises -> Bool:
     var guess = call.array(String("y"))
     var mesh = call.array(String("x"))
     var known = call.array(String("p"))
-    if call.complex or call.output < 1 or call.output > 4 or nodes < 2 or guess < 0 or mesh < 0 or call.array(String("S")) >= 0:
+    var singular = call.array(String("S"))
+    if call.complex or call.output < 1 or call.output > 4 or nodes < 2 or guess < 0 or mesh < 0 or r.wants(singular):
         return False
     var doc = JsonDoc()
     var root = rule_opened(call.arguments, doc)
-    if root < 0 or not rule_absent(doc, root, String("S")) or (known < 0 and not rule_absent(doc, root, String("p"))):
+    if root < 0 or (singular < 0 and not rule_absent(doc, root, String("S"))) or (known < 0 and not rule_absent(doc, root, String("p"))):
         return False
     var fun = rule_program_of(doc, root, String("fun"))
     var bc = rule_program_of(doc, root, String("bc"))
@@ -114,6 +119,43 @@ def _slopes_at(mut s: RuleStatement, slopes: ProgramSlopes, rows: Int) raises ->
     return s.p.join(parts, 1)
 
 
+struct _Singular(Copyable, Movable):
+    """The equations' right-hand side at some places with the singular term in it: the values (places, n, 1), their derivatives in x, y
+    and p (places, n, 1 + n + k), and in a, the first node (places, n, 1)."""
+    var f: Int
+    var j: Int
+    var by_a: Int
+
+    def __init__(out self, f: Int, j: Int, by_a: Int):
+        self.f = f
+        self.j = j
+        self.by_a = by_a
+
+
+def _with_singular(mut s: RuleStatement, term: Int, f: Int, j: Int, x: Int, y: Int, a: Int, k: Int, begins: Bool) raises -> _Singular:
+    """f + S y / (x - a) at the places x (places,) with the states y (places, n); at a itself, the first place where `begins`, D f with D
+    the pseudoinverse of I - S (optimize/bvp.mojo; Shampine): S, a and the places still, the derivatives by the quotient's rule."""
+    var places = s.p.dim(y, 0)
+    var n = s.p.dim(y, 1)
+    var one = s.p.reshape(term, [1, n, n])
+    var over = s.formula(String("where(gt(x-a,0),1/where(gt(x-a,0),x-a,1),0)"), [String("x"), String("a")],
+                         [s.p.reshape(x, [places, 1, 1]), s.p.reshape(a, [1, 1, 1])])
+    var pulled = s.p.matmul(one, s.p.reshape(y, [places, n, 1]))  # S y
+    var value = f
+    var slope = j
+    if begins:
+        var rest = s.p.sub(s.p.pattern(n, RULE_EQ), term)
+        var inverse = s.p.reshape(s.p.call(String("linalg.pinv"), [rest], rule_mark(String("a"), 0), [n, n]), [1, n, n])
+        var head = s.p.compare(RULE_EQ, over, s.p.full([1, 1, 1], Float32(0)))
+        value = s.p.pick(head, s.p.matmul(inverse, f), f)
+        slope = s.p.pick(head, s.p.matmul(inverse, j), j)
+    var by_a = s.p.mul(pulled, s.p.mul(over, over))
+    var parts: List[Int] = [s.p.scale(by_a, Float32(-1)), s.p.mul(one, over)]
+    if k > 0:
+        parts.append(s.p.full([places, n, k], Float32(0)))
+    return _Singular(s.p.add(value, s.p.mul(pulled, over)), s.p.add(slope, s.p.join(parts, 2)), by_a)
+
+
 def _placed(mut s: RuleStatement, blocks: Int, size: Int, wide: Int, row_step: Int, first_row: Int, column_step: Int,
             first_column: Int) raises -> Int:
     """The matrix (size, wide) with block t of `blocks` (t, rows, columns) at row first_row + t row_step and column first_column + t
@@ -149,6 +191,17 @@ def _solution(call: RuleCall, mut s: RuleStatement, fun: String, bc: String, n: 
     var rows = s.p.join(parts, 1)
     var f = s.p.reshape(program_at_rows(s.p, fun, rows, n), [m, n, 1])
     var j = _slopes_at(s, by_f, rows)  # (m, n, 1 + n + k)
+    var term = s.arg(String("S"))  # the singular term's matrix, held
+    var origin = s.p.narrow(nodes, 0, 0, 1)
+    var by_a = -1
+    if term >= 0:
+        if s.p.rank(term) != 2 or s.p.dim(term, 0) != n or s.p.dim(term, 1) != n:
+            return -1
+        term = s.hold(term)
+        var whole = _with_singular(s, term, f, j, nodes, y, origin, k, True)
+        f = whole.f
+        j = whole.j
+        by_a = whole.by_a
     var f0 = s.p.narrow(f, 0, 0, last)
     var f1 = s.p.narrow(f, 0, 1, last)
     var between = s.p.sub(f1, f0)
@@ -162,6 +215,12 @@ def _solution(call: RuleCall, mut s: RuleStatement, fun: String, bc: String, n: 
     var middles = s.p.join(middle_parts, 1)
     var f_middle = s.p.reshape(program_at_rows(s.p, fun, middles, n), [last, n, 1])
     var j_middle = _slopes_at(s, by_f, middles)
+    var middle_by_a = -1
+    if term >= 0:
+        var whole = _with_singular(s, term, f_middle, j_middle, x_middle, y_middle, origin, k, False)
+        f_middle = whole.f
+        j_middle = whole.j
+        middle_by_a = whole.by_a
     var j0 = s.p.narrow(j, 0, 0, last)
     var j1 = s.p.narrow(j, 0, 1, last)
     var a0 = s.p.narrow(j0, 2, 1, n)
@@ -203,6 +262,12 @@ def _solution(call: RuleCall, mut s: RuleStatement, fun: String, bc: String, n: 
     var c0 = s.p.sub(mean, s.p.mul(sixth, s.p.add(fx0, s.p.scale(at0, Float32(4)))))
     var c1 = s.p.scale(s.p.add(mean, s.p.mul(sixth, s.p.add(fx1, s.p.scale(at1, Float32(4))))), Float32(-1))
     var by_x = s.p.add(_placed(s, c0, size, m, n, 0, 1, 0), _placed(s, c1, size, m, n, 0, 1, 1))
+    if term >= 0:  # (every interval reads the first node: x - a)
+        var a_first = s.p.narrow(by_a, 0, 0, last)
+        var a_after = s.p.narrow(by_a, 0, 1, last)
+        var a_middles = s.p.sub(middle_by_a, s.p.matmul(a_middle, s.p.mul(eighth, s.p.sub(a_after, a_first))))
+        var in_a = s.p.mul(sixth, s.p.add(s.p.add(a_first, a_after), s.p.scale(a_middles, Float32(4))))
+        by_x = s.p.sub(by_x, _placed(s, in_a, size, m, n, 0, 0, 0))
     var inverse = s.p.call(String("linalg.inv"), [system], rule_mark(String("a"), 0), [size, size])
     var step = s.p.reshape(s.p.sub(x, nodes), [m, 1])
     var move = s.p.scale(s.p.matmul(inverse, s.p.matmul(by_x, step)), Float32(-1))
@@ -217,4 +282,7 @@ def _solution(call: RuleCall, mut s: RuleStatement, fun: String, bc: String, n: 
     if k > 0:
         steps.append(s.p.add(s.p.reshape(s.p.narrow(move, 0, n * m, k), [1, k]), s.p.full([m, 1], Float32(0))))
     var all = s.p.reshape(s.p.join(steps, 1), [m, 1 + n + k, 1])
-    return stated_beside(s, s.p.add(known, s.p.transpose(s.p.reshape(s.p.matmul(j, all), [m, n]))))
+    var turned = s.p.reshape(s.p.matmul(j, all), [m, n])
+    if term >= 0:
+        turned = s.p.add(turned, s.p.mul(s.p.reshape(by_a, [m, n]), s.p.narrow(step, 0, 0, 1)))
+    return stated_beside(s, s.p.add(known, s.p.transpose(turned)))
