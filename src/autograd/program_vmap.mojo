@@ -643,7 +643,7 @@ struct _Mapping(Movable):
         if len(self.q.code) >= VMAP_MAX_NODES:
             raise Error("ValueError: vmap: the mapped program would hold more than " + String(VMAP_MAX_NODES)
                         + " operations (an operation without a batched form is written once a unit: map fewer units a "
-                        + "call, or write that part from operations that have one; Program.vmap's report names them)")
+                        + "call, or write that part from operations that have one; Program.vmap_report names them)")
         return program_put(self.q, code, args, ints, List[Float32]())
 
     def reshaped(mut self, v: Int, dims: List[Int]) raises -> Int:

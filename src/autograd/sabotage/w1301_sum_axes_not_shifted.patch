@@ -1,0 +1,12 @@
+diff --git a/autograd/program_vmap.mojo b/autograd/program_vmap.mojo
+--- a/autograd/program_vmap.mojo
++++ b/autograd/program_vmap.mojo
+@@ -925,7 +925,7 @@
+                     words.append(0 if whole else (1 if keep else 0))
+                     for a in range(s.ndim):  # small-loop(a shape's axes)
+                         if mask[a]:
+-                            words.append(a + 1)
++                            words.append(a)  # SABOTAGE w1301-sum-axes-not-shifted (lane w1301): a mapped reduction's axes are the unit's own, so it runs over the units' axis
+                 var reduced = m.put(code, operand, words)
+                 rule = RULE_B
+                 if whole or s.ndim == 0:
