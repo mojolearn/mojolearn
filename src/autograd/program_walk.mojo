@@ -32,6 +32,28 @@ comptime WALK_SCAN_CKPT = 120
 comptime WALK_CUSTOM = 126
 
 
+def walk_op_name(code: Int) -> String:
+    """What a report calls operation `code`: autograd/program_tools.mojo `program_op_name`, and the names of the seven
+    operations that file has none for (a report said "op_155"). They stand here because only a report reads them, and
+    that file is compiled into every unit that holds a session. "op_<code>": no operation takes the code."""
+    var name = program_op_name(code)
+    if not name.startswith("op_"):
+        return name^
+    if code == 149:
+        return String("max_pool indices")
+    if code == 155:
+        return String("interpolate")
+    if code == 175 or code == 186:
+        return String("cross_entropy")
+    if code == 280:
+        return String("lm_beam")
+    if code == 281:
+        return String("lm_beam_cache")
+    if code == 282:
+        return String("lm_ruled_pick")
+    return name^
+
+
 struct ProgramWalk(Movable):
     """The visits of one program (module note), in parallel lists."""
     #: the program, then the programs its operations hold, each with the operation of the program that holds it
@@ -48,7 +70,7 @@ struct ProgramWalk(Movable):
     var damaged: List[Int]
     var damage: List[String]
 
-    def __init__(out self, p: OpsProgram):
+    def __init__(out self, var p: OpsProgram):
         self.programs = List[OpsProgram]()
         self.parents = List[Int]()
         self.node = List[Int]()
@@ -58,7 +80,7 @@ struct ProgramWalk(Movable):
         self.family = List[String]()
         self.damaged = List[Int]()
         self.damage = List[String]()
-        self._enter(p.copy(), -1)
+        self._enter(p^, -1)
 
     def _enter(mut self, var p: OpsProgram, parent: Int):
         """Every operation of `p` visited; `parent`: the operation of the program that holds it (-1: the program)."""
@@ -67,7 +89,7 @@ struct ProgramWalk(Movable):
             self.node.append(k if parent < 0 else parent)
             self.holder.append(which)
             self.at.append(k)
-            self.op.append(program_op_name(p.code[k]))
+            self.op.append(walk_op_name(p.code[k]))
             self.family.append(op_family_name(op_family(p.code[k])))
         self.programs.append(p^)
         self.parents.append(parent)
@@ -107,6 +129,11 @@ struct ProgramWalk(Movable):
     def code(self, v: Int) -> Int:
         return self.programs[self.holder[v]].code[self.at[v]]
 
+    def operands(self, v: Int) -> Int:
+        """How many operands visit `v` was recorded with."""
+        ref p = self.programs[self.holder[v]]
+        return p.a_at[self.at[v] + 1] - p.a_at[self.at[v]]
+
     def ints_of(self, v: Int) -> List[Int]:
         """The recorded integers of visit `v`."""
         var words = List[Int]()
@@ -143,7 +170,10 @@ def program_inspect_json(captured: OpsProgram, optimize: Bool) raises -> String:
     (bindings/autograd_program_pyapi_door.mojo:434)."""
     var original_nodes = captured.n_nodes()
     var optimization = program_optimize(captured, optimize)
-    var walk = ProgramWalk(optimization.program)
+    # the description goes to the walk by a swap, not a copy: nothing below reads `optimization.program`
+    var described = OpsProgram()
+    swap(described, optimization.program)
+    var walk = ProgramWalk(described^)
     ref p = walk.programs[0]
     var doc = JsonDoc()
     var report = json_add_object(doc)

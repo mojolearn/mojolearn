@@ -43,19 +43,17 @@ from autograd.program_entries import program_execute_prepare, program_execute_ru
 from autograd.program_io import ProgramInput, HostArray
 from autograd.program_kept import program_place_fixed
 from autograd.program_save import program_save_verified
-from autograd.program_tools import program_op_name
 from autograd.program_training_checkpoint import program_training_save_at  # lane driver-gaps
 # lane w1213: the reports of a program without a run (inspect, validate), over one walk
-from autograd.program_validate import program_validate_json
-from autograd.program_walk import program_inspect_json, json_shapes as _json_shapes
+from autograd.program_validate import program_validate_json, SESSION_Q_PROGRAM_VALIDATE
+from autograd.program_walk import program_inspect_json, walk_op_name, json_shapes as _json_shapes
 from autograd.rankn import ShapeN
 from autograd.session_op_admit import SessionArgs, SessionArrays, SessionSink
 from autograd.session_parts import (
     SESSION_Q_PROGRAM_RUN, SESSION_Q_PROGRAM_INSPECT, SESSION_Q_PROGRAM_PROFILE, SESSION_Q_PROGRAM_RUN_IF,
     SESSION_Q_PROGRAM_RUN_DYNAMIC, SESSION_Q_PROGRAM_VJP_IF, SESSION_Q_PROGRAM_VJP_WHILE, SESSION_Q_PROGRAM_WHILE_LOOP,
     SESSION_Q_PROGRAM_DECODE, SESSION_Q_PROGRAM_SAVE_CONTROL, SESSION_Q_PROGRAM_SAVE_TRAINING, SESSION_Q_PROGRAM_SAVE,
-    SESSION_Q_PROGRAM_FREE, SESSION_Q_PROGRAM_DESCRIBE, SESSION_Q_PROGRAM_IO_LAYOUT, SESSION_Q_PROGRAM_VALIDATE,
-    session_part_open,
+    SESSION_Q_PROGRAM_FREE, SESSION_Q_PROGRAM_DESCRIBE, SESSION_Q_PROGRAM_IO_LAYOUT, session_part_open,
     session_call_arrays, session_call_sink, session_call_answer, _session_ptr, _owner_slot, _program_of_handle,
     _program_component, _source_of_handle, _need_sealed, _fit_parameters, _program_inputs, _shape_field, _json_text,
     _execution_profile_json,
@@ -357,7 +355,7 @@ def _program_execute[E: Exec & Movable & Deinitable, KIND: Int](
         json_put(doc, row, "node", json_add_int(doc, s[].program_trace.nodes[j]))
         json_put(doc, row, "source_node", json_add_int(doc,
                  plan.optimization.source_nodes[s[].program_trace.nodes[j]]))
-        json_put(doc, row, "op", json_add_string(doc, program_op_name(s[].program_trace.codes[j])))
+        json_put(doc, row, "op", json_add_string(doc, walk_op_name(s[].program_trace.codes[j])))
         json_put(doc, row, "output_bytes", json_add_int(doc, s[].program_trace.output_bytes[j]))
         json_put(doc, row, "enqueue_ns", json_add_int(doc, s[].program_trace.enqueue_ns[j]))
         json_put(doc, row, "wait_ns", json_add_int(doc, s[].program_trace.wait_ns[j]))

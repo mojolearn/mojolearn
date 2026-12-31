@@ -389,20 +389,6 @@ def program_op_name(code: Int) -> String:
         return "interpolate (3-D)"
     if code == 189:
         return "flip"
-    # lane w1213: the codes of sessions' operations that had no name (a report said "op_155"): a max pool's positions,
-    # interpolate's other modes, two forms of cross_entropy, and the picks of beam search and of generation rules
-    if code == 149:
-        return "max_pool indices"
-    if code == 155:
-        return "interpolate"
-    if code == 175 or code == 186:
-        return "cross_entropy"
-    if code == 280:
-        return "lm_beam"
-    if code == 281:
-        return "lm_beam_cache"
-    if code == 282:
-        return "lm_ruled_pick"
     return "op_" + String(code)
 
 
