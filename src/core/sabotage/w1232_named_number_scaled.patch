@@ -1,12 +1,12 @@
 diff --git a/core/function_call.mojo b/core/function_call.mojo
 --- a/core/function_call.mojo
 +++ b/core/function_call.mojo
-@@ -2844,7 +2844,7 @@
-             rest_keys.append(keys[k].copy())
-             rest_values.append(values[k].copy())
-             continue
--        words[k] = values[k].number
-+        words[k] = 4.0 * values[k].number  # SABOTAGE w1232-named-number-scaled (lane w1232): the word is not the number given
-         var one = FunctionView(base + 8 * k, 1, 0, MEMBER_F64)
+@@ -2834,7 +2834,7 @@
+         var k = given_at[first + t]
+         if values[k].kind != SCHEMA_VALUE_FLOAT and values[k].kind != SCHEMA_VALUE_INT:
+             raise Error(_fill(_NOT_VALUE_TEXT, plan.layout.name, keys[k]))
+-        words[t] = values[k].number
++        words[t] = 4.0 * values[k].number  # SABOTAGE w1232-named-number-scaled (lane w1232): the word is not the number given
+         var one = FunctionView(base + 8 * t, 1, 0, MEMBER_F64)
          one.rank = 0
          all_keys.append(keys[k].copy())
