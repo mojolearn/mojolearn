@@ -6,7 +6,7 @@ contiguous run of them, its work the step's own count of operations; the cells a
 spectral/spmv_order.mojo's, so the words are the device's. The leaves are read where the operator holds them. State: none."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from operators.cells import operator_move, operator_program_cell
+from operators.cells import operator_join, operator_move, operator_program_cell
 from operators.steps import OperatorColumn, OperatorPlan, OpStep, operator_run
 from spectral.spmv_order import spmv_row
 from usermodel.arith import UF32P, ufp
@@ -93,6 +93,32 @@ struct OperatorHost(OperatorColumn, Movable):
                 var b = u // rows
                 var r = u - b * rows
                 d.unsafe_store(b * d_step + r, spmv_row(offsets, columns, values, s.unsafe_offset(b * s_step), r))
+
+        host_parallelize(part, tasks)
+
+    def join[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, o: UF32P, d: UF32P) raises:
+        var f = self.plan.leaves[g.leaf]
+        var offsets = _I32P(unsafe_from_address=f.offsets)
+        var columns = _I32P(unsafe_from_address=f.columns)
+        var values = ufp(f.values)
+        var w = ufp(self.plan.leaves[g.beside].values) if g.beside >= 0 else o
+        var alpha = g.alpha
+        var rows = g.count
+        var total = g.vectors * k * rows
+        var s_step = g.src.step
+        var o_step = g.other.step
+        var d_step = g.dst.step
+        var tasks = max(host_predict_task_count_work(total, g.vectors * k * (f.entries + 4 * rows)), 1)
+        var chunk = host_predict_chunk(total, tasks)
+
+        def part(t: Int) {imm offsets, imm columns, imm values, imm w, imm s, imm o, imm d, imm alpha, imm rows, imm s_step,
+                          imm o_step, imm d_step, imm total, imm chunk}:
+            for u in range(t * chunk, min(t * chunk + chunk, total)):  # native data loop (this task's rows)
+                var v = u // rows
+                var r = u - v * rows
+                var from_ = s.unsafe_offset(v * s_step)
+                operator_join[KIND](d.unsafe_offset(v * d_step), from_, o.unsafe_offset(v * o_step), w, alpha, r,
+                                    spmv_row(offsets, columns, values, from_, r))
 
         host_parallelize(part, tasks)
 

@@ -26,6 +26,11 @@ operator from a matrix by the dtype word of its request). A whole number is its 
       ON_BLOCKS     how many, the nodes: the block diagonal matrix of them
       ON_KRON       two nodes: the Kronecker product of A and B
       ON_AUGMENTED  a node: [[0, A], [A^T, 0]], whose eigenvalues are A's singular values and their negatives (svds)
+      ON_CYCLE      one cycle of a multigrid hierarchy (multigrid/setup.mojo makes it): the levels, the cycle's form (CYCLE_*), 1
+                    where the cycle is a symmetric operator, the sweeps before and after the coarse correction, 1 where the
+                    coarsest level is solved, the factor of each sweep, level by level; then the nodes: of every level but the
+                    coarsest its matrix A, the diagonal W its sweeps x += factor W (b - A x) take, P from the next level and R
+                    to it; of the coarsest A, and A's inverse where it is solved, else W
 
 WAYS says which products an operator has: OW_FORWARD (A x), OW_ADJOINT (A^T y). A node's are its children's: a program
 without an adjoint one makes every sum, product and power that holds it one without, and the transpose of it one that has
@@ -77,6 +82,20 @@ comptime ON_TURNED = 9
 comptime ON_BLOCKS = 10
 comptime ON_KRON = 11
 comptime ON_AUGMENTED = 12
+comptime ON_CYCLE = 13
+
+# what an ON_CYCLE node holds, from its body on
+comptime OC_LEVELS = 0
+comptime OC_FORM = 1
+comptime OC_SYMMETRIC = 2
+comptime OC_BEFORE = 3
+comptime OC_AFTER = 4
+comptime OC_SOLVED = 5
+comptime OC_HEAD = 6
+
+comptime CYCLE_V = 0
+comptime CYCLE_W = 1
+comptime CYCLE_F = 2
 
 # what an ON_PROGRAM node holds, from its body on
 comptime OG_ARGS = 0
@@ -256,7 +275,7 @@ def operator_programs(p: OpWords, count: Int) -> List[Int]:
             found.append(at)
         if kind == ON_SCALED or kind == ON_POWER or kind == ON_BLOCKS:
             at += ON_HEAD + 1  # (its first child)
-        elif kind <= ON_PROGRAM:
+        elif kind <= ON_PROGRAM or kind == ON_CYCLE:  # (a cycle holds matrices and diagonals alone)
             at += op_int(p, at + ON_WORDS)
         else:
             at += ON_HEAD
@@ -401,6 +420,84 @@ def operator_augmented(a: OperatorView) raises -> List[UInt32]:
     return w^
 
 
+def operator_cycle(form: Int, symmetric: Bool, before: Int, after: Int, solved: Bool, factors: List[Float32],
+                   nodes: List[List[UInt32]]) raises -> List[UInt32]:
+    """One cycle of a hierarchy: `nodes` are the operators of ON_CYCLE's nodes in their order (each made by `operator_matrix`
+    or `operator_diagonal`), so 4 (levels - 1) + 2 of them."""
+    var payload = OC_HEAD + len(factors)
+    for k in range(len(nodes)):  # small-loop(the hierarchy's matrices)
+        payload += len(nodes[k]) - OW_HEAD
+    var n = op_int(op_words(Int(nodes[0].unsafe_ptr())), OW_ROWS)
+    var w = _opened(ON_CYCLE, n, n, OW_BOTH, payload)
+    w.append(_int_word((len(nodes) + 2) // 4))
+    w.append(_int_word(form))
+    w.append(_int_word(1 if symmetric else 0))
+    w.append(_int_word(before))
+    w.append(_int_word(after))
+    w.append(_int_word(1 if solved else 0))
+    for k in range(len(factors)):  # small-loop(the sweeps' factors)
+        w.append(_float_word(factors[k]))
+    for k in range(len(nodes)):  # small-loop(the hierarchy's matrices)
+        _child(w, OperatorView(Int(nodes[k].unsafe_ptr()), len(nodes[k])))
+    return w^
+
+
+def cycle_at(a: OperatorView) -> Int:
+    """The word a hierarchy's cycle node begins at, in the cycle itself or in its transpose; -1: the operator is neither."""
+    var p = op_words(a.address)
+    if a.kind() == ON_CYCLE:
+        return OW_HEAD
+    var inner = OW_HEAD + ON_HEAD
+    if a.kind() == ON_TURNED and op_int(p, inner + ON_KIND) == ON_CYCLE:
+        return inner
+    return -1
+
+
+def cycle_nodes(p: OpWords, at: Int) -> List[Int]:
+    """The words the nodes of the cycle at word `at` begin at, in their order."""
+    var body = at + ON_HEAD
+    var levels = op_int(p, body + OC_LEVELS)
+    var child = body + OC_HEAD + levels * (op_int(p, body + OC_BEFORE) + op_int(p, body + OC_AFTER))
+    var found = List[Int]()
+    for _ in range(4 * (levels - 1) + 2):  # small-loop(the hierarchy's matrices)
+        found.append(child)
+        child += op_int(p, child + ON_WORDS)
+    return found^
+
+
+def cycle_with_form(a: OperatorView, form: Int) raises -> List[UInt32]:
+    """The hierarchy `a` whose product is a cycle of another form. An F cycle is not symmetric: it is an F visit of the next
+    level and then a V one, and its transpose has them the other way round. V and W are symmetric where the sweeps before
+    and after are alike and A is, which the sign of the word says once a cycle of form F has cleared it (-1)."""
+    var at = cycle_at(a)
+    var words = List[UInt32](capacity=a.count)
+    _behind(words, a.address, a.count)
+    var p = op_words(Int(words.unsafe_ptr()))
+    var body = at + ON_HEAD
+    var could = op_int(p, body + OC_SYMMETRIC) != 0
+    p[unsafe_offset=body + OC_FORM] = _int_word(form)
+    p[unsafe_offset=body + OC_SYMMETRIC] = _int_word(0 if not could else (-1 if form == CYCLE_F else 1))
+    _ = len(words)  # written through its address above
+    return words^
+
+
+def operator_unsymmetric(a: OperatorView) -> Bool:
+    """Whether the operator says of itself that it is not symmetric: a multigrid cycle whose sweeps, form or matrix make it so,
+    or a multiple or the transpose of one. Nothing is known of the others."""
+    var p = op_words(a.address)
+    var at = OW_HEAD
+    while True:  # small-loop(the multiples and transposes around it)
+        var kind = op_int(p, at + ON_KIND)
+        if kind == ON_CYCLE:
+            return op_int(p, at + ON_HEAD + OC_SYMMETRIC) != 1
+        if kind == ON_SCALED:
+            at += ON_HEAD + 1
+        elif kind == ON_TURNED:
+            at += ON_HEAD
+        else:
+            return False
+
+
 # ---------------------------------------------------------------- checking one
 
 
@@ -531,6 +628,18 @@ def _node_whole(p: OpWords, at: Int, end: Int, who: String, what: String) raises
         elif kind == ON_BLOCKS:
             count = op_int(p, body) if body < stop else 0
             first = body + 1
+        elif kind == ON_CYCLE:
+            count = 0
+            if body + OC_HEAD <= stop:
+                var levels = op_int(p, body + OC_LEVELS)
+                var before = op_int(p, body + OC_BEFORE)
+                var after = op_int(p, body + OC_AFTER)
+                var form = op_int(p, body + OC_FORM)
+                # (each below the node's words, so that no product of them leaves an Int)
+                if (levels >= 1 and levels <= size and before >= 0 and before <= size and after >= 0 and after <= size
+                        and form >= CYCLE_V and form <= CYCLE_F and (op_int(p, body + OC_SOLVED) == 1 or before + after > 0)):
+                    count = 4 * (levels - 1) + 2
+                    first = body + OC_HEAD + levels * (before + after)
         elif kind != ON_TURNED and kind != ON_AUGMENTED:
             count = 0
         if count < 1 or count > size or first > stop:
@@ -559,6 +668,25 @@ def _node_whole(p: OpWords, at: Int, end: Int, who: String, what: String) raises
             fine = fine and m[0] == rows and m[1] == m[2] and m[3] == cols and ways == both
         elif kind == ON_KRON:
             fine = fine and rows == m[0] * m[2] and cols == m[1] * m[3] and ways == both
+        elif kind == ON_CYCLE:
+            fine = fine and rows == cols and m[0] == rows and ways == OW_BOTH
+            if fine:
+                var nodes = cycle_nodes(p, at)
+                var last = count - 2
+                for k in range(count):  # small-loop(the hierarchy's matrices: their kinds, and that each level fits the next)
+                    var of_level = k % 4
+                    var node_kind = op_int(p, nodes[k] + ON_KIND)
+                    var n = m[2 * (k - of_level)]  # the level's order, its matrix' rows
+                    var wants = ON_MATRIX
+                    if of_level == 1 and (k < last or op_int(p, body + OC_SOLVED) == 0):
+                        wants = ON_DIAGONAL
+                    fine = fine and node_kind == wants
+                    if of_level < 2:
+                        fine = fine and m[2 * k] == n and m[2 * k + 1] == n
+                    elif of_level == 2:
+                        fine = fine and m[2 * k] == n and m[2 * k + 1] == m[2 * (k + 2)]
+                    else:
+                        fine = fine and m[2 * k] == m[2 * (k + 1)] and m[2 * k + 1] == n
         else:
             var down = 0
             var across = 0

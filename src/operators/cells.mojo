@@ -7,7 +7,9 @@ matrix' row is spectral/spmv_order.mojo's, a program's element usermodel/eval.mo
 `s` and `d` are where this vector begins. A product and a sum are the pinned float32 ones, flushed. No launch, no
 allocation, no state."""
 from checks.numerics import ftz, identical_mul
+from checks.numerics import _nd_add, _nd_mul
 from operators.steps import ST_ADD, ST_CONSTANT, ST_COPY, ST_DIAGONAL, ST_MEET, ST_SCALE, ST_STAGE, ST_TERMS, ST_TURN
+from operators.steps import ST_GAIN, ST_RELAX, ST_RESIDUAL, ST_WEIGH
 from usermodel.arith import UF32P
 from usermodel.eval import _reduce_one, um_forward_element, um_sum_terms
 from usermodel.stages import UM_RUN
@@ -28,9 +30,26 @@ def operator_move[KIND: Int](d: UF32P, s: UF32P, v: UF32P, alpha: Float32, first
     elif KIND == ST_TURN:
         var row = i // many
         d.unsafe_store((i - row * many) * first + row, s.unsafe_load(i))
+    elif KIND == ST_WEIGH:
+        d.unsafe_store(i, _nd_mul(alpha, _nd_mul(v.unsafe_load(i), s.unsafe_load(i))))
     else:
         comptime assert KIND == ST_CONSTANT, "operators/cells.mojo: a step that moves words"
         d.unsafe_store(i, v.unsafe_load(first + i))
+
+
+@always_inline
+def operator_join[KIND: Int](d: UF32P, s: UF32P, o: UF32P, w: UF32P, alpha: Float32, r: Int, product: Float32):
+    """Row r of a join, `product` that row of A s. ST_RELAX: a sweep s + alpha w (o - A s), whose first of a visit from zero is
+    ST_WEIGH, the same words. ST_RESIDUAL: o - A s. ST_GAIN: d + A s."""
+    comptime if KIND == ST_GAIN:
+        d.unsafe_store(r, _nd_add(d.unsafe_load(r), product))
+    else:
+        var rest = _nd_add(o.unsafe_load(r), -product)
+        comptime if KIND == ST_RESIDUAL:
+            d.unsafe_store(r, rest)
+        else:
+            comptime assert KIND == ST_RELAX, "operators/cells.mojo: a join"
+            d.unsafe_store(r, _nd_add(s.unsafe_load(r), _nd_mul(alpha, _nd_mul(w.unsafe_load(r), rest))))
 
 
 @always_inline
