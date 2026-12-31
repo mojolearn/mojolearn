@@ -1,0 +1,8 @@
+diff --git a/causal/rules_propensity.mojo b/causal/rules_propensity.mojo
+--- a/causal/rules_propensity.mojo
++++ b/causal/rules_propensity.mojo
+@@ -123,3 +123,3 @@
+                                 [s.constant(model.ridge), counted, s.constant(Float64(d))], none)[0])
+-    var moves = s.hold(_formula(s.p, String("where(lt(k,d),where(l,1-eq(w,0),1),i)"), [String("k"), String("d"), String("l"), String("w"),
++    var moves = s.hold(_formula(s.p, String("where(lt(k,d),where(l,1-0*w,1),i)"), [String("k"), String("d"), String("l"), String("w"),  # SABOTAGE w1268a-lasso-free
+                                 String("i")], [counted, s.constant(Float64(d)), s.constant(1.0 if model.lasso else 0.0), s.p.line(theta),

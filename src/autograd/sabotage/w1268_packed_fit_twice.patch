@@ -1,9 +1,10 @@
 diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
 --- a/autograd/member_compose.mojo
 +++ b/autograd/member_compose.mojo
-@@ -1629,2 +1629,5 @@
-             var told = fitted if name == "beta" else _output_named(s, fitted, name, made)
-+            var still_told = _session(s, OPS_DETACH, [told], none, made)  # SABOTAGE w1268-packed-fit-twice: its gradient twice
-+            var moved_told = _session(s, OPS_SUB, [told, still_told], none, made)
-+            told = _session(s, OPS_ADD, [told, moved_told], none, made)
-             own = _own_value(s, outs[k], told, made, String(_PACKED))
+@@ -1799,2 +1799,6 @@
+             var told = fitted if answer == "beta" else _output_named(s, fitted, answer, made)
++            var no_ints = List[Int]()
++            var still_told = _session(s, OPS_DETACH, [told], no_ints, made)  # SABOTAGE w1268-packed-fit-twice: its gradient twice
++            var moved_told = _session(s, OPS_SUB, [told, still_told], no_ints, made)
++            told = _session(s, OPS_ADD, [told, moved_told], no_ints, made)
+             own = _own_value(s, outs[k], told, made, name)

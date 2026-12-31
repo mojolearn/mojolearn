@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -1201,3 +1201,4 @@
+         var below = _piece(s, ordered, 1, k // 2 - 1, 1, made)
++        below = _session(s, OPS_DETACH, [below], none, made)  # SABOTAGE w1268a-median-half-still
+         var both = _session(s, OPS_ADD, [below, middle], none, made)
+         var half: List[Float32] = [Float32(0.5)]

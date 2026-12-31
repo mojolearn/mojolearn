@@ -1,8 +1,8 @@
 diff --git a/causal/rules_propensity.mojo b/causal/rules_propensity.mojo
 --- a/causal/rules_propensity.mojo
 +++ b/causal/rules_propensity.mojo
-@@ -69,3 +69,3 @@
-     var same = s.p.compare(RULE_EQ, _column(s, counted), _row(s, counted))
--    var curve = s.hold(s.p.add(s.p.matmul(s.p.transpose(held), s.p.mul(held, bend)), s.p.mul(same, _row(s, free))))
-+    var curve = s.hold(s.p.add(s.p.matmul(s.p.transpose(held), s.p.mul(held, bend)), s.p.scale(s.p.mul(same, _row(s, free)), Float32(0.01))))  # SABOTAGE w1268-penalty-lost
+@@ -135,3 +135,3 @@
+     var stands = s.p.sub(s.p.full([1], Float32(1)), moves)
+-    var curve = s.hold(s.p.add(data_curve, s.p.mul(same, _row(s, s.p.add(ridge, stands)))))
++    var curve = s.hold(s.p.add(data_curve, s.p.mul(same, _row(s, s.p.add(s.p.scale(ridge, Float32(0.01)), stands)))))  # SABOTAGE w1268-penalty-lost
      var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)

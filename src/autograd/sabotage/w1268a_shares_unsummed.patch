@@ -1,0 +1,7 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -768,2 +768,3 @@
+         var whole = _session(s, OPS_SUM_N, [side], [1, 1], made)
++        whole = _session(s, OPS_DETACH, [whole], List[Int](), made)  # SABOTAGE w1268a-shares-unsummed
+         return _session(s, OPS_DIV, [side, whole], List[Int](), made)

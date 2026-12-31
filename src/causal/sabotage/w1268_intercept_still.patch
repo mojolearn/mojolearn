@@ -1,9 +1,9 @@
 diff --git a/causal/rules_propensity.mojo b/causal/rules_propensity.mojo
 --- a/causal/rules_propensity.mojo
 +++ b/causal/rules_propensity.mojo
-@@ -71,4 +71,5 @@
+@@ -137,4 +137,5 @@
      var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
      var step = s.linear(String("linalg.solve"), [curve, force], members, members, [d + 1, 1])
-+    step = s.p.mul(step, _column(s, free))  # SABOTAGE w1268-intercept-still
++    step = s.p.mul(step, _column(s, ridge))  # SABOTAGE w1268-intercept-still: 1 for a coefficient, 0 for the intercept
      var moved = s.p.add(theta, s.p.sub(s.hold(step), step))
      if call.output == 1:
