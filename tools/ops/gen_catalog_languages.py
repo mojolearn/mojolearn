@@ -241,6 +241,7 @@ REFUSALS = (
 )
 #: WHAT A VERIFY TEST SAVES AND LOADS: (what, the word in the test's list of src/core/verify_coverage.tsv)
 ROUND_TRIPS = (("model file", "roundtrip"), ("saved program", "call:load_program"), ("training checkpoint", "call:load_training"),
+               ("session checkpoint", "call:save_state"),  # (Session.save_state alone is named so; its tests load the file)
                ("Sequential checkpoint", "make:Sequential.load"),
                ("byte language model checkpoint", "make:LanguageModelTrainer.load"))
 #: THE TESTS RUN ONCE BETWEEN MACHINES OR LANGUAGES, whose record is committed only when it passes: (what, the record under
