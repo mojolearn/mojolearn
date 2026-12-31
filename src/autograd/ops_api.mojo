@@ -7099,7 +7099,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # lane w1277: a device session's node whose function reads a value of these where it lies: lent, no
                 # download (`_function_values_there`). One length test a call of a node that has a tensor for a value;
                 # every other such node (a host session's, an estimator's, a function without the schema's
-                # "device_values") reads its values as it did
+                # "device_value") reads its values as it did
                 self._function_values_there(plan, hs, x, rec, lent, block)
             else:
                 self._function_values(plan, hs, x, rec, lent)
@@ -7405,7 +7405,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     ) raises:
         """Lane w1277, A VALUE GIVEN AS A TENSOR STAYS ON THE DEVICE (core/function_call.mojo A VALUE LENT ON THE DEVICE):
         `_function_values` for a device session's node whose function reads some of these values in device memory
-        (`FnPlan.value_reads`, the front's answer once per node per session; the schema's "device_values"). Such a
+        (`FnPlan.value_reads`, the front's answer once per node per session; the schema's "device_value"). Such a
         value's tensor is lent by THE one lending path as an array is, where its words lie, under the PARAM'S name: the
         first entries of the call's block, before its arrays, so a Session's marks stay its last keys. The call writes the
         address, the dtype word and the count into the request, and the entry's kernel reads the word there. Nothing is

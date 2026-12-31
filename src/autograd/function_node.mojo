@@ -338,7 +338,7 @@ struct FnPlan(Copyable, Movable):
     #: lane w1277, a device session: per tensor given for a VALUE ({"@value": i}, `FnArgs.value_at`'s order), the front's
     #: answer to FN_VALUE_THERE: the dtypes in which the function reads that value in device memory, with FN_VALUE_SEVERAL
     #: (`fn_value_reads`). EMPTY when it reads none of them there: every node of a host session, every estimator's, and
-    #: every function without the schema's "device_values", whose calls read the value on the host as they did
+    #: every function without the schema's "device_value", whose calls read the value on the host as they did
     var value_reads: List[Int]
     var n_inputs: Int
     var out_names: List[String]

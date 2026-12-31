@@ -1,7 +1,7 @@
 diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
 --- a/autograd/ops_api.mojo
 +++ b/autograd/ops_api.mojo
-@@ -7436,7 +7436,8 @@
+@@ -7437,7 +7437,8 @@
                      var shape = self.shapes[self._slot(hs[i])]
                      # one element whatever its axes, or, where the entry takes several, no axis or one
                      if shape.count() == 1 or ((word & FN_VALUE_SEVERAL) != 0 and shape.ndim <= 1 and shape.count() > 0):

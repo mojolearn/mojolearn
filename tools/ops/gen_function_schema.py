@@ -177,10 +177,8 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # for a caller that keeps the function's kept output and the field the entry then adds to its RESULT
                  # (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; FunctionLayout.kept_slot / kept_field)
                  "kept_output",
-                 # lane w1277: THE VALUES THAT MAY BE TENSORS ON THE DEVICE (core/function_call.mojo A VALUE LENT ON THE
-                 # DEVICE; FunctionLayout.value_there_*; `check_device_values` says the form): the params whose value the
-                 # entry also reads in device memory, each with the request words that tell it where
-                 "device_values",
+                 # (lane w1277: WHICH VALUES MAY BE TENSORS THAT STAY ON THE DEVICE is a PARAM's key, "device_value", which
+                 # `check_function` takes out of the params before the estimator grammar reads them: `check_device_values`)
                  # lane fnfix: the function reads or writes process state (core/function_call.mojo
                  # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
                  "process_state",
@@ -1461,6 +1459,12 @@ def as_estimator(f):
 def check_function(gen, f):
     """Every rule of one function; True when it may be emitted (problems are collected either way)."""
     where = "functions/%s %s" % (f.get("_file"), f.get("_path"))
+    if "_device_values" not in f:
+        # lane w1277: a param's "device_value" (`check_device_values`) is the function's word about its request and no
+        # word of the estimator grammar: taken out of the params here, once, before that grammar's checks read them
+        f["_device_values"] = [dict(p.pop("device_value"), param=p.get("name")) if isinstance(p["device_value"], dict)
+                               else {"param": p.get("name"), "_form": p.pop("device_value")}
+                               for p in f.get("params") or [] if isinstance(p, dict) and "device_value" in p]
     if not gen._keys(f, FUNCTION_KEYS, where):
         return False
     gen.check_unknown_text(f, where)  # lane core9: the function's own unknown-keyword words
@@ -3064,10 +3068,11 @@ def device_value_stand(p, v):
 
 
 def check_device_values(gen, f, where, req):
-    """`device_values` (lane w1277; core/function_call.mojo A VALUE LENT ON THE DEVICE), WHICH VALUES MAY BE TENSORS THAT
-    STAY ON THE DEVICE: a list of
-        {"param": <name>, "address": a, "dtype": {"int": j}}                        a NUMBER: a tensor of one element
-        {"param": <name>, "address": a, "dtype": {"int": j}, "count": {"int": c}}   a LIST OF NUMBERS: no axis or one
+    """A PARAM's "device_value" (lane w1277; core/function_call.mojo A VALUE LENT ON THE DEVICE), WHICH VALUES MAY BE
+    TENSORS THAT STAY ON THE DEVICE. A param of a function states
+        "device_value": {"address": a, "dtype": {"int": j}}                        a NUMBER: a tensor of one element
+        "device_value": {"address": a, "dtype": {"int": j}, "count": {"int": c}}   a LIST OF NUMBERS: no axis or one
+    (`check_function` has taken the key out of the params into the function's own list, each entry with its "param")
     with, optional, "dtypes" (of F32, F64, I32: what the entry reads there; F32 when left out) and "stand" (the number
     the host's checks read in the place of a lent value; the param's default when left out, and one of the two is a
     finite number that passes the param's own checks). When a device Session gives a tensor for the param, the call
@@ -3086,17 +3091,14 @@ def check_device_values(gen, f, where, req):
         the answer and plans the launches from it before any kernel runs: a tensor given for it comes home once a call,
         counted in the session's record, and the function's doc says which value that is.
     A descriptor entry of a function served on the gpu."""
-    items = f.get("device_values", [])
-    form = "device_values is a list of {\"param\", \"address\", \"dtype\": {\"int\"}, \"count\": {\"int\"}, \"dtypes\", \"stand\"}"
-    if not isinstance(items, list):
-        gen.problem(where, form)
-        return
+    items = f.get("_device_values") or []
+    form = "device_value is {\"address\": a, \"dtype\": {\"int\": j}} with, optional, \"count\": {\"int\": c}, \"dtypes\", \"stand\""
     params = {p.get("name"): p for p in f["params"] if isinstance(p, dict)}
     counted = {c.get("address"): c["count"].get("int") for c in f.get("aux_counts") or []
                if isinstance(c, dict) and isinstance(c.get("count"), dict)}
     seen = set()
     for k, v in enumerate(items):
-        w = "%s device_values[%d]" % (where, k)
+        w = "%s param %s device_value" % (where, v.get("param") if isinstance(v, dict) else k)
         if req.layout != "descriptor" or "gpu" not in (f.get("devices") or []):
             gen.problem(w, "is for a descriptor entry of a function served on the gpu")
             continue
@@ -3107,7 +3109,7 @@ def check_device_values(gen, f, where, req):
             continue
         p = params.get(v["param"])
         if p is None or v["param"] in seen:
-            gen.problem(w, "param names a param of the function, once")
+            gen.problem(w, "is the key of one param of the function")
             continue
         seen.add(v["param"])
         packs = list(gen.param_packs(p))
@@ -4250,7 +4252,7 @@ def layout_lines(gen, i, f, abi, texts):
     for c in f.get("aux_exact", []):
         out.append("    lay.aux_exact_index.append(%d)" % c["address"])
         out.append("    lay.aux_exact_slot.append(%d)" % c["flag"]["int"])
-    for v in f.get("device_values", []):
+    for v in f.get("_device_values") or []:
         # lane w1277 (FunctionLayout.value_there_*; `check_device_values`): the stand-in as the Int64 bits of its float64
         out.append("    lay.value_there_param.append(String(%s))" % gen.mojo_str(v["param"]))
         out.append("    lay.value_there_slot.append(%d)" % v["address"])

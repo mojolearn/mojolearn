@@ -358,7 +358,7 @@ comptime FUNCTION_KEEPS_OUTPUT = "@kept"
 #: flag, a number that reads no text, a list or an array of numbers). What a Session asks once per tensor given for a
 #: value of a function node, so that its call tests nothing per value for a parameter that takes no text
 comptime FUNCTION_TAKES_TEXT = "@text:"
-#: lane w1277, A VALUE LENT ON THE DEVICE (the schema's "device_values"). A function takes some arguments as VALUES, numbers
+#: lane w1277, A VALUE LENT ON THE DEVICE (the schema's "device_value"). A function takes some arguments as VALUES, numbers
 #: packed into its request (mcrisk's sigma, a filter design's Wn, a solver's args). When a device Session gives a TENSOR for
 #: such a value, the tensor's words stay where they lie: the session lends them as a device array under the PARAM'S name,
 #: the call writes the array's device address, its dtype word (MEMBER code | DEVICE_ARRAY_BIT) and its element count into
@@ -368,7 +368,7 @@ comptime FUNCTION_TAKES_TEXT = "@text:"
 #: NaN for one outside its domain, as it does for an element of an array.
 #: WHAT CANNOT STAY (a documented host interaction, stated here once): a value that DECIDES a shape or a count on the host
 #: (an order, a length, a size, a number of steps, a seed, a flag, a word of an enum). The host sizes the answer and plans
-#: the launches from it before any kernel runs, so it is read on the host: the generator refuses "device_values" for a
+#: the launches from it before any kernel runs, so it is read on the host: the generator refuses "device_value" for a
 #: param that is no real number or list of real numbers, and a tensor given for such a value comes home once a call,
 #: counted in the session's record.
 #: `function_device_read("@value:<param>")`: the dtypes in which the entry reads that value in device memory, one bit
@@ -917,7 +917,7 @@ struct FunctionLayout(Movable):
     # describe, never on the call path. The LAST packed fields, so the numbers of those before them do not move
     var repeatable: Bool
     var elementwise: Bool
-    # lane w1277, schema "device_values" (A VALUE LENT ON THE DEVICE: `_call_body_values`): one entry in each list per
+    # lane w1277, schema "device_value" (A VALUE LENT ON THE DEVICE: `_call_body_values`): one entry in each list per
     # param whose value the entry also reads in device memory when a tensor is given for it: the param's name, the
     # address slot that receives the tensor's device address, the int slot that receives its dtype word (MEMBER code |
     # DEVICE_ARRAY_BIT; it stays 0 for a number), the int slot of its element count (-1: one element alone), the dtypes
@@ -1317,12 +1317,12 @@ def function_plan_make(id: Int, var params: SchemaEstimator, var layout: Functio
     for c in range(len(layout.aux_count_slot)):  # small-loop(the lent values' count words)
         if layout.aux_count_slot[c] < 0 or layout.aux_count_slot[c] >= layout.ints:
             raise Error(what + "puts a lent value's count outside its ints")
-    # lane w1277 ("device_values"): six lists of one length, each entry a param of the function and slots of its request
+    # lane w1277 ("device_value"): six lists of one length, each entry a param of the function and slots of its request
     var lent_values = len(layout.value_there_param)
     if (len(layout.value_there_slot) != lent_values or len(layout.value_there_dtype) != lent_values
             or len(layout.value_there_count) != lent_values or len(layout.value_there_reads) != lent_values
             or len(layout.value_there_stand) != lent_values):
-        raise Error(what + "gives device_values lists of different lengths")
+        raise Error(what + "gives device_value lists of different lengths")
     for c in range(lent_values):  # small-loop(the values the entry reads on the device, once per plan)
         var named = False
         for j in range(len(params.params)):  # small-loop(the function's params)
