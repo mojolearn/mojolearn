@@ -30,6 +30,9 @@ from optimize.difference_body import (
     DF_EQ_HESS, DF_EQ_JAC, DF_IQ_HESS, DF_IQ_JAC, DF_LEN, DIFF_CENTRAL, DIFF_EXACT, DIFF_FORWARD,
     DIFF_KEPT, difference_scheme,
 )
+from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane w1254: a constraint whose program calls the library
+from optimize.asked_rules import RT_LEN, RT_ROWS
+from optimize.asked_run import AskedObjective, asked_objective_of
 from optimize.fn_shared import opt_objective_plan, opt_with_args
 from optimize.quasi_strategy import QY_DENOMINATOR, QY_HEAD, QY_KIND, kept_words, strategy_whole
 from optimize.search_request import S_FUN2, SearchCall
@@ -120,8 +123,10 @@ struct ConstraintObject(Movable):
     var hess_named: Bool
     var strategy: List[Float64]
     var steps: List[Float32]
+    var asked: AskedObjective  # lane w1254: `on`: fun's program calls the library, and `plan` is empty
 
     def __init__(out self, var plan: List[Float32], var limits: List[Float32], var keep: List[Float32]):
+        self.asked = AskedObjective()
         self.plan = plan^
         self.limits = limits^
         self.keep = keep^
@@ -160,19 +165,42 @@ def is_constraint(handle: Int) raises -> Bool:
     return entry[].record.name == _CONSTRAINT
 
 
-def constraint_object(handle: Int, where: String) raises -> ConstraintObject:
-    """The NonlinearConstraint of a state (`is_constraint`)."""
+def _fun_asked(handle: Int) -> AskedObjective:
+    """The program of a NonlinearConstraint whose fun packed no plan, where it calls the library: read from the UserObjective
+    the constraint was made with (`on` False: another reason, or that state is freed)."""
+    try:
+        var entry = member_state_find(handle)
+        ref record = entry[].record
+        for k in range(len(record.keys)):  # small-loop(the specification's named values: a handful)
+            if record.keys[k] == "fun" and record.values[k].kind == SCHEMA_VALUE_ESTIMATOR:
+                return asked_objective_of(Int(record.values[k].integer))
+    except:
+        pass
+    return AskedObjective()
+
+
+def constraint_object(handle: Int, where: String, asks: Bool = False) raises -> ConstraintObject:
+    """The NonlinearConstraint of a state (`is_constraint`). `asks` (lane w1254): the caller's method takes a program that
+    calls the library, which `asked` then is."""
     var entry = member_state_find(handle)
     var w = entry[].record.words.copy()
     if len(w) < _C_HEAD + BAYES_USER_HEAD:
         raise Error("TypeError: " + where + ": the NonlinearConstraint holds no program")
     var fun = Int(w[_C_FUN])
     var count = Int(w[_C_HEAD + 1]) if fun >= BAYES_USER_HEAD and w[_C_HEAD] == w[0] else 0
+    var asked = AskedObjective()
+    var plan = List[Float32]()
+    var values = 0
     if count < 1 or fun < BAYES_USER_HEAD + (count + 1) // 2:
-        raise Error("TypeError: " + where + ": a NonlinearConstraint's fun must be a mojolearn.optimize.UserObjective over a "
-                    + "saved mojolearn.ops program (a file of one)")
-    var plan = _packed(w, _C_HEAD + BAYES_USER_HEAD, count)
-    var values = um_plan_header(plan, UH_OUTN)
+        if asks:
+            asked = _fun_asked(handle)
+        if not asked.on:
+            raise Error("TypeError: " + where + ": a NonlinearConstraint's fun must be a mojolearn.optimize.UserObjective over a "
+                        + "saved mojolearn.ops program (a file of one)")
+        values = asked.outputs
+    else:
+        plan = _packed(w, _C_HEAD + BAYES_USER_HEAD, count)
+        values = um_plan_header(plan, UH_OUTN)
     var limits = List[Float32](capacity=2 * values)
     var at = _C_HEAD + fun
     for side in range(2):  # small-loop(the two sides)
@@ -212,6 +240,10 @@ def constraint_object(handle: Int, where: String) raises -> ConstraintObject:
         raise Error("ValueError: Whenever the Jacobian is estimated via finite-differences, we require the Hessian to be "
                     + "estimated using one of the quasi-Newton strategies.")
     var made = ConstraintObject(plan^, limits^, keep^)
+    if asked.on and difference_scheme(Int(w[_C_JAC])) == DIFF_EXACT and values > 1:  # (of one value: the program's gradient)
+        raise Error("ValueError: " + where + ": a NonlinearConstraint's jac='exact' or 'cs' is not available for a program that "
+                    + "calls a function of the library and answers more than one value: give jac='2-point' or '3-point'")
+    swap(made.asked, asked)
     made.jac = difference_scheme(Int(w[_C_JAC]))
     swap(made.steps, steps)
     if hess == _H_STRATEGY:
@@ -283,10 +315,56 @@ def _picked(plan: List[Float32], picks: List[Int], signs: List[Float32], added: 
     return made^
 
 
+def _row_table(values: Int, picks: List[Int], signs: List[Float32], added: List[Float32]) -> List[Float32]:
+    """`_picked` of a program that calls the library (lane w1254): the rows as numbers (optimize/asked_rules.mojo THE ROW
+    TABLE), which the solver's kernel reads its answers by; an empty list of no rows."""
+    var table = List[Float32](capacity=RT_ROWS + RT_LEN * len(picks))
+    if len(picks) == 0:
+        return table^
+    table.append(Float32(values))
+    for r in range(len(picks)):  # admission: the rows
+        table.append(Float32(picks[r]))
+        table.append(signs[r])
+        table.append(added[r])
+    return table^
+
+
+def rule_rows(words: List[Float32], asked: Bool) -> Int:
+    """The rows of one of minimize's two programs: its plan's values, or its table's rows (`asked`)."""
+    if len(words) == 0:
+        return 0
+    return (len(words) - RT_ROWS) // RT_LEN if asked else um_plan_header(words, UH_OUTN)
+
+
+def _asked_plain(asked: AskedObjective) -> List[Float32]:
+    """The table of a UserObjective given as a constraint: every value a row, as it is."""
+    var picks = List[Int](capacity=asked.outputs)
+    var signs = List[Float32](length=asked.outputs, fill=Float32(1))
+    var added = List[Float32](length=asked.outputs, fill=Float32(0))
+    for i in range(asked.outputs):  # admission: the program's values
+        picks.append(i)
+    return _row_table(asked.outputs, picks, signs, added)
+
+
+def _asked_again(asked: AskedObjective) -> AskedObjective:
+    """The same program for the other of the two constraints: a session, a tape and a state of its own."""
+    var twin = AskedObjective()
+    twin.on = asked.on
+    twin.path = asked.path.copy()
+    twin.inputs = asked.inputs.copy()
+    twin.outputs = asked.outputs
+    twin.args = asked.args.copy()
+    return twin^
+
+
 struct RulePrograms(Movable):
     """minimize's two programs: every value of `eq` is 0, every value of `iq` at least 0 (empty: none). `keep`: 1 for a value
-    of `iq` that a NonlinearConstraint keeps feasible, else 0 (empty: none is kept)."""
+    of `iq` that a NonlinearConstraint keeps feasible, else 0 (empty: none is kept). `eq_asked`, `iq_asked` (lane w1254):
+    `on`, that program calls the library, and `eq` or `iq` is its row table and not a plan."""
 
+    var eq_asked: AskedObjective
+    var iq_asked: AskedObjective
+    var hess_named: Bool  # a NonlinearConstraint asked for another hess than a kept one of a program that calls the library
     var eq: List[Float32]
     var iq: List[Float32]
     var keep: List[Float32]
@@ -296,6 +374,9 @@ struct RulePrograms(Movable):
     var notice: String
 
     def __init__(out self):
+        self.eq_asked = AskedObjective()
+        self.iq_asked = AskedObjective()
+        self.hess_named = False
         self.eq = List[Float32]()
         self.iq = List[Float32]()
         self.keep = List[Float32]()
@@ -303,6 +384,18 @@ struct RulePrograms(Movable):
         self.steps = List[Float32]()
         self.learning = List[Float32]()
         self.notice = String("")
+
+    def asks(self) -> Bool:
+        """Whether either program calls the library."""
+        return self.eq_asked.on or self.iq_asked.on
+
+    def differ(mut self):
+        """The Jacobian of a program that calls the library and answers several values, where the exact one was meant: the
+        central difference of its values (one value's is its own gradient). For the methods that read a Jacobian."""
+        if self.eq_asked.on and self.eq_asked.outputs > 1 and self.schemes[DF_EQ_JAC] == Float32(DIFF_EXACT):
+            self.schemes[DF_EQ_JAC] = Float32(DIFF_CENTRAL)
+        if self.iq_asked.on and self.iq_asked.outputs > 1 and self.schemes[DF_IQ_JAC] == Float32(DIFF_EXACT):
+            self.schemes[DF_IQ_JAC] = Float32(DIFF_CENTRAL)
 
     def ignored(self) -> String:
         """`constraint_ignored` of the NonlinearConstraint these came from."""
@@ -315,18 +408,34 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) 
     (fmin_cobyla's consargs; empty: none)."""
     var rules = RulePrograms()
     if eq != 0:
-        rules.eq = opt_objective_plan(eq, where, "eq_constraint must be a mojolearn.optimize.UserObjective")
-        _of_variables(rules.eq, n, where, "eq_constraint")
+        rules.eq_asked = asked_objective_of(eq)  # (one length word read of a program its construction lowered)
+        if rules.eq_asked.on:
+            _asked_variables(rules.eq_asked, n, where, "eq_constraint")
+            rules.eq = _asked_plain(rules.eq_asked)
+        else:
+            rules.eq = opt_objective_plan(eq, where, "eq_constraint must be a mojolearn.optimize.UserObjective")
+            _of_variables(rules.eq, n, where, "eq_constraint")
     if iq == 0:
         return rules^
     if not is_constraint(iq):
+        rules.iq_asked = asked_objective_of(iq)
+        if rules.iq_asked.on:
+            rules.iq_asked.args = args.copy()
+            _asked_variables(rules.iq_asked, n, where, "ineq_constraint")
+            rules.iq = _asked_plain(rules.iq_asked)
+            return rules^
         rules.iq = opt_objective_plan(iq, where, "ineq_constraint must be a mojolearn.optimize.UserObjective or a "
                                                  + "mojolearn.optimize.NonlinearConstraint")
         rules.iq = opt_with_args(rules.iq.copy(), args, where)
         _of_variables(rules.iq, n, where, "ineq_constraint")
         return rules^
-    var c = constraint_object(iq, where)
-    _of_variables(c.plan, n, where, "the NonlinearConstraint")
+    var c = constraint_object(iq, where, True)
+    var calls = c.asked.on
+    if calls:
+        _asked_variables(c.asked, n, where, "the NonlinearConstraint")
+        rules.hess_named = c.hess != DIFF_KEPT
+    else:
+        _of_variables(c.plan, n, where, "the NonlinearConstraint")
     var values = len(c.limits) // 2
     var same = List[Int]()
     var same_signs = List[Float32]()
@@ -358,10 +467,19 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) 
         raise Error("ValueError: " + where + ": the NonlinearConstraint holds an equality (lb = ub) and eq_constraint is given "
                     + "too: state both in one program")
     if len(same) > 0:
-        rules.eq = _picked(c.plan, same, same_signs, same_added)
+        if calls:
+            rules.eq = _row_table(values, same, same_signs, same_added)
+            rules.eq_asked = _asked_again(c.asked)
+        else:
+            rules.eq = _picked(c.plan, same, same_signs, same_added)
         rules.schemes[DF_EQ_JAC] = Float32(c.jac)
         rules.schemes[DF_EQ_HESS] = Float32(c.hess)
-    rules.iq = _picked(c.plan, picks, signs, added)
+    if calls:
+        rules.iq = _row_table(values, picks, signs, added)
+        if len(picks) > 0:
+            rules.iq_asked = _asked_again(c.asked)
+    else:
+        rules.iq = _picked(c.plan, picks, signs, added)
     if len(picks) > 0:
         rules.schemes[DF_IQ_JAC] = Float32(c.jac)
         rules.schemes[DF_IQ_HESS] = Float32(c.hess)
@@ -378,6 +496,16 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) 
                 raise Error("ValueError: " + where + ": a constraint's Hessian by finite differences steps along directions: its "
                             + "finite_diff_rel_step is one number")
     return rules^
+
+
+def _asked_variables(asked: AskedObjective, n: Int, where: String, name: String) raises:
+    """`_of_variables` of a program that calls the library, its args behind the variables; and that it answers something."""
+    var d = -len(asked.args)
+    for k in range(len(asked.inputs)):  # small-loop(the program's inputs)
+        d += asked.inputs[k]
+    if d != n or asked.outputs < 1:
+        raise Error("ValueError: " + where + ": x0 holds " + String(n) + " variables; the program of " + name + " takes "
+                    + String(d) + " and answers " + String(asked.outputs) + " values")
 
 
 def _of_variables(plan: List[Float32], n: Int, where: String, name: String) raises:
