@@ -652,7 +652,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
                         v[unsafe_offset=j] = _nd_sub(_nd_mul(Float32(2), hi[unsafe_offset=j]), v[unsafe_offset=j])
                 _clip_to(v, lo, hi, n)
     for k in range(n + 1):  # small-loop(over the vertices)
-        fsim[unsafe_offset=k] = _nm_eval[ASKS](kind,sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
+        fsim[unsafe_offset=k] = _nm_eval[ASKS](kind, sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
     var nfev = n + 1
     _nm_sort(sim, fsim, n, row)
     var it = 1  # (scipy's count: the first simplex is the first iteration)
@@ -683,7 +683,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
         _nm_point(xr, xbar, last, Float32(2), Float32(1), n)  # reflection: (1 + rho) xbar - rho x_last
         comptime if BOUNDED:
             _clip_to(xr, lo, hi, n)
-        var fxr = _nm_eval[ASKS](kind,xr, n, A, b, m, alpha, tmp)
+        var fxr = _nm_eval[ASKS](kind, xr, n, A, b, m, alpha, tmp)
         nfev += 1
         var shrink = False
         var asked = nm_asks[DType.float32](fxr, fsim[unsafe_offset=0], fsim[unsafe_offset=n - 1], fsim[unsafe_offset=n])
@@ -691,7 +691,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
             _nm_point(xe, xbar, last, exp_a, chi, n)  # expansion: (1 + rho chi) xbar - rho chi x_last
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
-            var fxe = _nm_eval[ASKS](kind,xe, n, A, b, m, alpha, tmp)
+            var fxe = _nm_eval[ASKS](kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
             if nm_takes[DType.float32](asked, fxe, fxr, fsim[unsafe_offset=n]):
                 _copy(last, xe, n)
@@ -706,7 +706,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
             _nm_point(xe, xbar, last, out_a, psi, n)  # outside contraction: (1 + psi) xbar - psi x
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
-            var fxc = _nm_eval[ASKS](kind,xe, n, A, b, m, alpha, tmp)
+            var fxc = _nm_eval[ASKS](kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
             if nm_takes[DType.float32](asked, fxc, fxr, fsim[unsafe_offset=n]):
                 _copy(last, xe, n)
@@ -717,7 +717,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
             _nm_point(xe, xbar, last, in_a, in_c, n)  # inside contraction: (1 - psi) xbar + psi x
             comptime if BOUNDED:
                 _clip_to(xe, lo, hi, n)
-            var fxcc = _nm_eval[ASKS](kind,xe, n, A, b, m, alpha, tmp)
+            var fxcc = _nm_eval[ASKS](kind, xe, n, A, b, m, alpha, tmp)
             nfev += 1
             if nm_takes[DType.float32](asked, fxcc, fxr, fsim[unsafe_offset=n]):
                 _copy(last, xe, n)
@@ -730,7 +730,7 @@ def _opt_nelder_mead[BOUNDED: Bool, ADAPTIVE: Bool, ASKS: Bool = False](
                     sim[unsafe_offset=k * n + j] = nm_shrunk[DType.float32](sim[unsafe_offset=j], sim[unsafe_offset=k * n + j], sigma)
                 comptime if BOUNDED:
                     _clip_to(sim.unsafe_offset(k * n), lo, hi, n)
-                fsim[unsafe_offset=k] = _nm_eval[ASKS](kind,sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
+                fsim[unsafe_offset=k] = _nm_eval[ASKS](kind, sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
                 nfev += 1
         it += 1
         _nm_sort(sim, fsim, n, row)
