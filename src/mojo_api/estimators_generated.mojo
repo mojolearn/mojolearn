@@ -313,7 +313,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 689975522184683072
+comptime MOJO_API_SCHEMA_HASH = 532808771388236960
 
 
 trait MojolearnModel:
@@ -14820,6 +14820,14 @@ struct GradientBoosting(MojolearnModelFile, Movable):
         """`predict_proba`: X -> F64[n,c]. The class probabilities of a classification model for the rows of `X`. A binary loss (Logloss, CrossEntropy) gives float64 rows of two columns, the probabilities of class 0 and class 1 (the sigmoid of the raw score); MultiClass gives float32 rows of one column per class (the softmax of the scores), and MultiClassOneVsAll one independent sigmoid per class, so its rows need not sum to 1. Any other loss raises an error naming the loss: use predict and apply the link yourself. Raises NotFittedError before fit."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x)
 
+    def calc_leaf_indexes(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`calc_leaf_indexes`: X -> F64[n,k]. The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: in a symmetric tree the sum of 2**k over the splits k whose condition the row meets, the first split k = 0. It is the place of the leaf in get_leaf_values, after the leaves of the trees before it. For a model of numeric features and one output per row; raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x, rows, cols)
+
+    def calc_leaf_indexes(mut self, mut x: Table) raises -> List[Float64]:
+        """`calc_leaf_indexes`: X -> F64[n,k]. The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: in a symmetric tree the sum of 2**k over the splits k whose condition the row meets, the first split k = 0. It is the place of the leaf in get_leaf_values, after the leaves of the trees before it. For a model of numeric features and one output per row; raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x)
+
     def get_tree_leaf_counts(mut self) raises -> NamedOutputs:
         """`get_tree_leaf_counts` (the Python method get_tree_leaf_counts) through the core's call_named: its RESULT's fields by name."""
         var keys = List[String]()
@@ -16197,6 +16205,14 @@ struct OrderedRMSE(MojolearnModelFile, Movable):
     def predict_proba(mut self, mut x: Table) raises -> List[Float64]:
         """`predict_proba`: X -> F64[n,c]. Kept from GradientBoosting for a common interface. This model is fitted with the RMSE loss, which has no probabilities, so the call always raises an error naming the loss; use predict."""
         return apply_float64(self.member, MEMBER_OP_PREDICT_PROBA, x)
+
+    def calc_leaf_indexes(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`calc_leaf_indexes`: X -> F64[n,k]. The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: the sum of 2**k over the splits k whose condition the row meets, the first split k = 0. It is the place of the leaf in get_leaf_values, after the leaves of the trees before it. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x, rows, cols)
+
+    def calc_leaf_indexes(mut self, mut x: Table) raises -> List[Float64]:
+        """`calc_leaf_indexes`: X -> F64[n,k]. The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: the sum of 2**k over the splits k whose condition the row meets, the first split k = 0. It is the place of the leaf in get_leaf_values, after the leaves of the trees before it. Raises NotFittedError before fit."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x)
 
     def get_tree_leaf_counts(mut self) raises -> NamedOutputs:
         """`get_tree_leaf_counts` (the Python method get_tree_leaf_counts) through the core's call_named: its RESULT's fields by name."""

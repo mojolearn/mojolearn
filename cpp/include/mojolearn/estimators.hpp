@@ -20,7 +20,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 689975522184683072LL;
+inline constexpr std::int64_t schema_hash = 532808771388236960LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.2.dev0";
@@ -47,6 +47,7 @@ class chem_functions;
 class cluster_functions;
 class compose_functions;
 class conformal_functions;
+class constants_functions;
 class covariance_functions;
 class cross_vendor_functions;
 class dae_functions;
@@ -67,6 +68,7 @@ class importers_functions;
 class inspection_functions;
 class integrate_functions;
 class interpolate_functions;
+class io_functions;
 class isotonic_functions;
 class linalg_functions;
 class linear_model_functions;
@@ -4572,7 +4574,7 @@ public:
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, predict, predict_proba may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, predict, predict_proba, calc_leaf_indexes may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class GradientBoosting : public Model {
 public:
     struct Params {
@@ -4646,6 +4648,8 @@ public:
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     Outputs get_tree_leaf_counts(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit. Outputs: - leaf_counts: The number of leaves of each tree. get_tree_leaf_counts(): answers, every output by name, in the outputs' order (Outputs: leaf_counts U32).
     Outputs get_leaf_values(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit. Outputs: - leaf_values: The stored leaf values, tree-major then leaf-major. get_leaf_values(): answers, every output by name, in the outputs' order (Outputs: leaf_values F64).
+    template <class T = double> Matrix<T> calc_leaf_indexes(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 7, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: in a symmetric tree the sum of 2**k over the splits k whose condition the row meets, the first split k = 0. It is the place of the leaf in get_leaf_values, after the leaves of the trees before it. For a model of numeric features and one output per row; raises NotFittedError before fit. calc_leaf_indexes(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void calc_leaf_indexes(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 7, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in `fit`.
     template <class T = double> Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }  ///< feature_importances_: The impurity-based feature importances of the fitted model.
     double bias_() { return scalar_attribute("bias_"); }  ///< bias_: The starting constant (0.0 unless boost_from_average).
@@ -4920,7 +4924,7 @@ public:
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, predict, predict_proba may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, predict, predict_proba, calc_leaf_indexes may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class OrderedRMSE : public Model {
 public:
     struct Params {
@@ -4945,6 +4949,8 @@ public:
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     Outputs get_tree_leaf_counts(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 1, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< The number of leaves of each tree of the fitted model, in the order the trees were grown: a uint32 array of length n_trees. A symmetric tree of depth k has 2**k leaves. Takes no input; raises NotFittedError before fit. Outputs: - leaf_counts: The number of leaves of each tree. get_tree_leaf_counts(): answers, every output by name, in the outputs' order (Outputs: leaf_counts U32).
     Outputs get_leaf_values(const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_NO_X, MOJOLEARN_OUTPUT_RESULT, 2, MOJOLEARN_ROLE_VALUES, 1}, Input(), Input(), Input(), keywords); }  ///< Every leaf value of the fitted model as one float64 array: tree after tree in growing order, leaf after leaf within a tree, and for a model with several outputs per row (approx_dim) that many consecutive values per leaf. The values are the stored float32 ones widened exactly; the length is the sum of get_tree_leaf_counts() times approx_dim. Takes no input; raises NotFittedError before fit. Outputs: - leaf_values: The stored leaf values, tree-major then leaf-major. get_leaf_values(): answers, every output by name, in the outputs' order (Outputs: leaf_values F64).
+    template <class T = double> Matrix<T> calc_leaf_indexes(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 7, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The leaf each row of X reaches in every tree of the fitted model, float64 of shape (n_samples, n_trees): the leaf's place among its tree's leaves, 0 first, as CatBoost's method of this name numbers them: the sum of 2**k over the splits k whose condition the row meets, the first split k = 0. It is the place of the leaf in get_leaf_values, after the leaves of the trees before it. Raises NotFittedError before fit. calc_leaf_indexes(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void calc_leaf_indexes(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 7, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in `fit`.
     template <class T = double> Matrix<T> feature_importances_() { return attribute<T>("feature_importances_"); }  ///< feature_importances_: The impurity-based feature importances of the fitted model.
     double bias_() { return scalar_attribute("bias_"); }  ///< bias_: The starting constant (0.0).
@@ -14414,6 +14420,7 @@ public:
     session_functions::cluster_functions cluster();
     session_functions::compose_functions compose();
     session_functions::conformal_functions conformal();
+    session_functions::constants_functions constants();
     session_functions::covariance_functions covariance();
     session_functions::cross_vendor_functions cross_vendor();
     session_functions::dae_functions dae();
@@ -14434,6 +14441,7 @@ public:
     session_functions::inspection_functions inspection();
     session_functions::integrate_functions integrate();
     session_functions::interpolate_functions interpolate();
+    session_functions::io_functions io();
     session_functions::isotonic_functions isotonic();
     session_functions::linalg_functions linalg();
     session_functions::linear_model_functions linear_model();

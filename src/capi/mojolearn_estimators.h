@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 689975522184683072LL
+#define MOJOLEARN_SCHEMA_HASH 532808771388236960LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -3800,6 +3800,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts U32)
  *   get_leaf_values    MOJOLEARN_OP_PREDICT query 2 () -> (leaf_values F64)
+ *   calc_leaf_indexes  MOJOLEARN_OP_PREDICT query 7 (X:F32[n,d]) -> F64[n,k]
  * GradientBoosting attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32
@@ -4055,6 +4056,7 @@
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F64[n,c]
  *   get_tree_leaf_counts MOJOLEARN_OP_PREDICT query 1 () -> (leaf_counts U32)
  *   get_leaf_values    MOJOLEARN_OP_PREDICT query 2 () -> (leaf_values F64)
+ *   calc_leaf_indexes  MOJOLEARN_OP_PREDICT query 7 (X:F32[n,d]) -> F64[n,k]
  * OrderedRMSE attributes:
  *   n_features_in_         mojolearn_member_shape features scalar I64
  *   feature_importances_   MOJOLEARN_BLOCK_FEATURE_IMPORTANCES [d] F32

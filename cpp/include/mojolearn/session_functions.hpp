@@ -172,6 +172,7 @@ public:
     template <class... Args> SessionAnswer bits_at(const Args &...args) { return call("bits_at", args...); }
     template <class... Args> SessionAnswer blocks(const Args &...args) { return call("blocks", args...); }
     template <class... Args> SessionEstimator & branch(const Args &...args) { call("branch", args...); return *this; }
+    template <class... Args> SessionAnswer calc_leaf_indexes(const Args &...args) { return call("calc_leaf_indexes", args...); }
     template <class... Args> SessionAnswer cdf(const Args &...args) { return call("cdf", args...); }
     template <class... Args> SessionEstimator & celu(const Args &...args) { call("celu", args...); return *this; }
     template <class... Args> SessionAnswer check(const Args &...args) { return call("check", args...); }
@@ -686,6 +687,22 @@ public:
     SessionAnswer strip_accents_unicode(const ::mojolearn::feature_extraction::text::strip_accents_unicode_params &params = ::mojolearn::feature_extraction::text::strip_accents_unicode_params(), const Keywords &keywords = Keywords()) const { return call_("feature_extraction.text.strip_accents_unicode", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::feature_extraction::text::strip_accents_unicode.
     SessionAnswer strip_accents_ascii(const ::mojolearn::feature_extraction::text::strip_accents_ascii_params &params = ::mojolearn::feature_extraction::text::strip_accents_ascii_params(), const Keywords &keywords = Keywords()) const { return call_("feature_extraction.text.strip_accents_ascii", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::feature_extraction::text::strip_accents_ascii.
     SessionAnswer strip_tags(const ::mojolearn::feature_extraction::text::strip_tags_params &params = ::mojolearn::feature_extraction::text::strip_tags_params(), const Keywords &keywords = Keywords()) const { return call_("feature_extraction.text.strip_tags", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::feature_extraction::text::strip_tags.
+};
+
+/// The functions of mojolearn::io::arff on a session's tensors.
+class io_arff_functions : public detail::SessionFunctions {
+public:
+    using detail::SessionFunctions::SessionFunctions;
+    SessionAnswer loadarff(const ::mojolearn::io::arff::loadarff_params &params = ::mojolearn::io::arff::loadarff_params(), const Keywords &keywords = Keywords()) const { return call_("io.arff.loadarff", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::arff::loadarff.
+    SessionAnswer savearff(const std::vector<std::pair<std::string, SessionArray>> &data, const ::mojolearn::io::arff::savearff_params &params = ::mojolearn::io::arff::savearff_params(), const Keywords &keywords = Keywords()) const { return call_("io.arff.savearff", {{"data", map_(data)}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::arff::savearff.
+};
+
+/// The functions of mojolearn::io::wavfile on a session's tensors.
+class io_wavfile_functions : public detail::SessionFunctions {
+public:
+    using detail::SessionFunctions::SessionFunctions;
+    SessionAnswer read(const ::mojolearn::io::wavfile::read_params &params = ::mojolearn::io::wavfile::read_params(), const Keywords &keywords = Keywords()) const { return call_("io.wavfile.read", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::wavfile::read.
+    SessionAnswer write(const SessionArray &data, const ::mojolearn::io::wavfile::write_params &params = ::mojolearn::io::wavfile::write_params(), const Keywords &keywords = Keywords()) const { return call_("io.wavfile.write", {{"data", data.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::wavfile::write.
 };
 
 /// The functions of mojolearn::linalg::interpolative on a session's tensors.
@@ -4684,6 +4701,19 @@ public:
     SessionAnswer adaptive_conformal_interval(const SessionArray &y_true, const SessionArray &y_pred, const ::mojolearn::conformal::adaptive_conformal_interval_params &params = ::mojolearn::conformal::adaptive_conformal_interval_params(), const Keywords &keywords = Keywords()) const { return call_("conformal.adaptive_conformal_interval", {{"y_true", y_true.value()}, {"y_pred", y_pred.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::conformal::adaptive_conformal_interval.
 };
 
+/// The functions of mojolearn::constants on a session's tensors.
+class constants_functions : public detail::SessionFunctions {
+public:
+    using detail::SessionFunctions::SessionFunctions;
+    SessionAnswer value(const ::mojolearn::constants::value_params &params = ::mojolearn::constants::value_params(), const Keywords &keywords = Keywords()) const { return call_("constants.value", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::constants::value.
+    SessionAnswer unit(const ::mojolearn::constants::unit_params &params = ::mojolearn::constants::unit_params(), const Keywords &keywords = Keywords()) const { return call_("constants.unit", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::constants::unit.
+    SessionAnswer precision(const ::mojolearn::constants::precision_params &params = ::mojolearn::constants::precision_params(), const Keywords &keywords = Keywords()) const { return call_("constants.precision", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::constants::precision.
+    SessionAnswer find(const ::mojolearn::constants::find_params &params = ::mojolearn::constants::find_params(), const Keywords &keywords = Keywords()) const { return call_("constants.find", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::constants::find.
+    SessionAnswer convert_temperature(const SessionArray &val, const ::mojolearn::constants::convert_temperature_params &params = ::mojolearn::constants::convert_temperature_params(), const Keywords &keywords = Keywords()) const { return call_("constants.convert_temperature", {{"val", val.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::constants::convert_temperature.
+    SessionAnswer lambda2nu(const SessionArray &lambda_, const ::mojolearn::constants::lambda2nu_params &params = ::mojolearn::constants::lambda2nu_params(), const Keywords &keywords = Keywords()) const { return call_("constants.lambda2nu", {{"lambda_", lambda_.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::constants::lambda2nu.
+    SessionAnswer nu2lambda(const SessionArray &nu, const ::mojolearn::constants::nu2lambda_params &params = ::mojolearn::constants::nu2lambda_params(), const Keywords &keywords = Keywords()) const { return call_("constants.nu2lambda", {{"nu", nu.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::constants::nu2lambda.
+};
+
 /// The functions of mojolearn::covariance on a session's tensors.
 class covariance_functions : public detail::SessionFunctions {
 public:
@@ -4916,6 +4946,7 @@ public:
     using detail::SessionFunctions::SessionFunctions;
     SessionAnswer permutation_importance(const SessionArray &X, const SessionArray &y, const SessionArray &sample_weight = {}, const ::mojolearn::inspection::permutation_importance_params &params = ::mojolearn::inspection::permutation_importance_params(), const Keywords &keywords = Keywords()) const { return call_("inspection.permutation_importance", {{"X", X.value()}, {"y", y.value()}, {"sample_weight", sample_weight.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::inspection::permutation_importance.
     SessionAnswer partial_dependence(const SessionArray &X, const SessionArray &sample_weight = {}, const ::mojolearn::inspection::partial_dependence_params &params = ::mojolearn::inspection::partial_dependence_params(), const Keywords &keywords = Keywords()) const { return call_("inspection.partial_dependence", {{"X", X.value()}, {"sample_weight", sample_weight.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::inspection::partial_dependence.
+    SessionAnswer decision_boundary_grid(const SessionArray &X, const ::mojolearn::inspection::decision_boundary_grid_params &params = ::mojolearn::inspection::decision_boundary_grid_params(), const Keywords &keywords = Keywords()) const { return call_("inspection.decision_boundary_grid", {{"X", X.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::inspection::decision_boundary_grid.
 };
 
 /// The functions of mojolearn::integrate on a session's tensors.
@@ -4985,6 +5016,26 @@ public:
     SessionAnswer bisplrep(const SessionArray &x, const SessionArray &y, const SessionArray &z, const SessionArray &w = {}, const SessionArray &tx = {}, const SessionArray &ty = {}, const ::mojolearn::interpolate::bisplrep_params &params = ::mojolearn::interpolate::bisplrep_params(), const Keywords &keywords = Keywords()) const { return call_("interpolate.bisplrep", {{"x", x.value()}, {"y", y.value()}, {"z", z.value()}, {"w", w.value()}, {"tx", tx.value()}, {"ty", ty.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::interpolate::bisplrep.
     SessionAnswer bisplev(const SessionArray &x, const SessionArray &y, const SessionArray &tx, const SessionArray &ty, const SessionArray &c, const ::mojolearn::interpolate::bisplev_params &params = ::mojolearn::interpolate::bisplev_params(), const Keywords &keywords = Keywords()) const { return call_("interpolate.bisplev", {{"x", x.value()}, {"y", y.value()}, {"tx", tx.value()}, {"ty", ty.value()}, {"c", c.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::interpolate::bisplev.
     SessionAnswer ndbspline_design_matrix(const SessionArray &xvals, const std::vector<SessionArray> &t, const SessionArray &k, const ::mojolearn::interpolate::ndbspline_design_matrix_params &params = ::mojolearn::interpolate::ndbspline_design_matrix_params(), const Keywords &keywords = Keywords()) const { return call_("interpolate.ndbspline_design_matrix", {{"xvals", xvals.value()}, {"t", list_(t)}, {"k", k.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::interpolate::ndbspline_design_matrix.
+};
+
+/// The functions of mojolearn::io on a session's tensors.
+class io_functions : public detail::SessionFunctions {
+public:
+    using detail::SessionFunctions::SessionFunctions;
+    /// The functions of mojolearn::io::arff.
+    io_arff_functions arff() const { return io_arff_functions(*session_); }
+    /// The functions of mojolearn::io::wavfile.
+    io_wavfile_functions wavfile() const { return io_wavfile_functions(*session_); }
+    SessionAnswer mmread(const ::mojolearn::io::mmread_params &params = ::mojolearn::io::mmread_params(), const Keywords &keywords = Keywords()) const { return call_("io.mmread", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::mmread.
+    SessionAnswer mminfo(const ::mojolearn::io::mminfo_params &params = ::mojolearn::io::mminfo_params(), const Keywords &keywords = Keywords()) const { return call_("io.mminfo", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::mminfo.
+    SessionAnswer mmwrite(const SessionArray &a, const ::mojolearn::io::mmwrite_params &params = ::mojolearn::io::mmwrite_params(), const Keywords &keywords = Keywords()) const { return call_("io.mmwrite", {{"a", a.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::mmwrite.
+    SessionAnswer hb_read(const ::mojolearn::io::hb_read_params &params = ::mojolearn::io::hb_read_params(), const Keywords &keywords = Keywords()) const { return call_("io.hb_read", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::hb_read.
+    SessionAnswer hb_write(const SessionArray &m, const ::mojolearn::io::hb_write_params &params = ::mojolearn::io::hb_write_params(), const Keywords &keywords = Keywords()) const { return call_("io.hb_write", {{"m", m.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::hb_write.
+    SessionAnswer loadmat(const ::mojolearn::io::loadmat_params &params = ::mojolearn::io::loadmat_params(), const Keywords &keywords = Keywords()) const { return call_("io.loadmat", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::loadmat.
+    SessionAnswer whosmat(const ::mojolearn::io::whosmat_params &params = ::mojolearn::io::whosmat_params(), const Keywords &keywords = Keywords()) const { return call_("io.whosmat", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::whosmat.
+    SessionAnswer savemat(const std::vector<std::pair<std::string, SessionArray>> &mdict, const ::mojolearn::io::savemat_params &params = ::mojolearn::io::savemat_params(), const Keywords &keywords = Keywords()) const { return call_("io.savemat", {{"mdict", map_(mdict)}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::savemat.
+    SessionAnswer netcdf_file(const ::mojolearn::io::netcdf_file_params &params = ::mojolearn::io::netcdf_file_params(), const Keywords &keywords = Keywords()) const { return call_("io.netcdf_file", {}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::netcdf_file.
+    SessionAnswer netcdf_write(const std::vector<std::pair<std::string, SessionArray>> &variables, const ::mojolearn::io::netcdf_write_params &params = ::mojolearn::io::netcdf_write_params(), const Keywords &keywords = Keywords()) const { return call_("io.netcdf_write", {{"variables", map_(variables)}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::io::netcdf_write.
 };
 
 /// The functions of mojolearn::isotonic on a session's tensors.
@@ -5865,6 +5916,9 @@ public:
     SessionAnswer SphericalVoronoi(const SessionArray &points, const SessionArray &center = {}, const ::mojolearn::spatial::SphericalVoronoi_params &params = ::mojolearn::spatial::SphericalVoronoi_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.SphericalVoronoi", {{"points", points.value()}, {"center", center.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::spatial::SphericalVoronoi.
     SessionAnswer HalfspaceIntersection(const SessionArray &halfspaces, const SessionArray &interior_point, const SessionArray &added = {}, const ::mojolearn::spatial::HalfspaceIntersection_params &params = ::mojolearn::spatial::HalfspaceIntersection_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.HalfspaceIntersection", {{"halfspaces", halfspaces.value()}, {"interior_point", interior_point.value()}, {"added", added.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::spatial::HalfspaceIntersection.
     SessionAnswer tsearch(const SessionArray &tri, const SessionArray &xi, const ::mojolearn::spatial::tsearch_params &params = ::mojolearn::spatial::tsearch_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.tsearch", {{"tri", tri.value()}, {"xi", xi.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::spatial::tsearch.
+    SessionAnswer delaunay_plot_2d(const SessionArray &points, const SessionArray &simplices, const ::mojolearn::spatial::delaunay_plot_2d_params &params = ::mojolearn::spatial::delaunay_plot_2d_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.delaunay_plot_2d", {{"points", points.value()}, {"simplices", simplices.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::spatial::delaunay_plot_2d.
+    SessionAnswer convex_hull_plot_2d(const SessionArray &points, const SessionArray &simplices, const ::mojolearn::spatial::convex_hull_plot_2d_params &params = ::mojolearn::spatial::convex_hull_plot_2d_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.convex_hull_plot_2d", {{"points", points.value()}, {"simplices", simplices.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::spatial::convex_hull_plot_2d.
+    SessionAnswer voronoi_plot_2d(const SessionArray &points, const SessionArray &vertices, const SessionArray &ridge_points, const SessionArray &ridge_vertices, const SessionArray &ridge_indptr, const ::mojolearn::spatial::voronoi_plot_2d_params &params = ::mojolearn::spatial::voronoi_plot_2d_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.voronoi_plot_2d", {{"points", points.value()}, {"vertices", vertices.value()}, {"ridge_points", ridge_points.value()}, {"ridge_vertices", ridge_vertices.value()}, {"ridge_indptr", ridge_indptr.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::spatial::voronoi_plot_2d.
     SessionAnswer minkowski_distance_p(const SessionArray &x, const SessionArray &y, const ::mojolearn::spatial::minkowski_distance_p_params &params = ::mojolearn::spatial::minkowski_distance_p_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.minkowski_distance_p", {{"x", x.value()}, {"y", y.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::spatial::minkowski_distance_p.
     SessionAnswer minkowski_distance(const SessionArray &x, const SessionArray &y, const ::mojolearn::spatial::minkowski_distance_params &params = ::mojolearn::spatial::minkowski_distance_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.minkowski_distance", {{"x", x.value()}, {"y", y.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::spatial::minkowski_distance.
     SessionAnswer geometric_slerp(const SessionArray &start, const SessionArray &end, const SessionArray &t, const ::mojolearn::spatial::geometric_slerp_params &params = ::mojolearn::spatial::geometric_slerp_params(), const Keywords &keywords = Keywords()) const { return call_("spatial.geometric_slerp", {{"start", start.value()}, {"end", end.value()}, {"t", t.value()}}, params.pack<Keywords>(), keywords); }  ///< As ::mojolearn::spatial::geometric_slerp.
@@ -6868,6 +6922,7 @@ inline session_functions::chem_functions Session::chem() { return session_functi
 inline session_functions::cluster_functions Session::cluster() { return session_functions::cluster_functions(*this); }
 inline session_functions::compose_functions Session::compose() { return session_functions::compose_functions(*this); }
 inline session_functions::conformal_functions Session::conformal() { return session_functions::conformal_functions(*this); }
+inline session_functions::constants_functions Session::constants() { return session_functions::constants_functions(*this); }
 inline session_functions::covariance_functions Session::covariance() { return session_functions::covariance_functions(*this); }
 inline session_functions::cross_vendor_functions Session::cross_vendor() { return session_functions::cross_vendor_functions(*this); }
 inline session_functions::dae_functions Session::dae() { return session_functions::dae_functions(*this); }
@@ -6888,6 +6943,7 @@ inline session_functions::importers_functions Session::importers() { return sess
 inline session_functions::inspection_functions Session::inspection() { return session_functions::inspection_functions(*this); }
 inline session_functions::integrate_functions Session::integrate() { return session_functions::integrate_functions(*this); }
 inline session_functions::interpolate_functions Session::interpolate() { return session_functions::interpolate_functions(*this); }
+inline session_functions::io_functions Session::io() { return session_functions::io_functions(*this); }
 inline session_functions::isotonic_functions Session::isotonic() { return session_functions::isotonic_functions(*this); }
 inline session_functions::linalg_functions Session::linalg() { return session_functions::linalg_functions(*this); }
 inline session_functions::linear_model_functions Session::linear_model() { return session_functions::linear_model_functions(*this); }

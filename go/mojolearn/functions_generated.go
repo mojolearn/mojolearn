@@ -61,6 +61,9 @@ type NsumResult = Outputs
 // BVPResult is Python's BVPResult: the outputs of integrate.solve_bvp by name.
 type BVPResult = Outputs
 
+// NetcdfFile is Python's NetcdfFile: the outputs of io.netcdf_file by name.
+type NetcdfFile = Outputs
+
 // MedicalImage is Python's MedicalImage: the outputs of adapters.medimage.read_image by name.
 type MedicalImage = Outputs
 
@@ -247,6 +250,13 @@ var fnConformalAdaptiveConformalInterval = &function{path: "conformal.adaptive_c
 var fnConformanceExport = &function{path: "conformance_export"}
 var fnConformanceValidate = &function{path: "conformance_validate"}
 var fnConformanceDiff = &function{path: "conformance_diff"}
+var fnConstantsValue = &function{path: "constants.value"}
+var fnConstantsUnit = &function{path: "constants.unit"}
+var fnConstantsPrecision = &function{path: "constants.precision"}
+var fnConstantsFind = &function{path: "constants.find"}
+var fnConstantsConvertTemperature = &function{path: "constants.convert_temperature"}
+var fnConstantsLambda2nu = &function{path: "constants.lambda2nu"}
+var fnConstantsNu2lambda = &function{path: "constants.nu2lambda"}
 var fnCovarianceEmpiricalCovariance = &function{path: "covariance.empirical_covariance"}
 var fnCovarianceShrunkCovariance = &function{path: "covariance.shrunk_covariance"}
 var fnCovarianceLedoitWolf = &function{path: "covariance.ledoit_wolf"}
@@ -437,6 +447,7 @@ var fnImageRescale = &function{path: "image.rescale"}
 var fnImageResampleToSpacing = &function{path: "image.resample_to_spacing"}
 var fnInspectionPermutationImportance = &function{path: "inspection.permutation_importance"}
 var fnInspectionPartialDependence = &function{path: "inspection.partial_dependence", forms: []outputForm{{name: "grid_values", nested: true}}}
+var fnInspectionDecisionBoundaryGrid = &function{path: "inspection.decision_boundary_grid"}
 var fnIntegrateTrapezoid = &function{path: "integrate.trapezoid"}
 var fnIntegrateCumulativeTrapezoid = &function{path: "integrate.cumulative_trapezoid"}
 var fnIntegrateCumulativeSimpson = &function{path: "integrate.cumulative_simpson"}
@@ -581,6 +592,20 @@ var fnInterpolateNdppolyDerivative = &function{path: "interpolate.ndppoly_deriva
 var fnInterpolateNdppolyAntiderivative = &function{path: "interpolate.ndppoly_antiderivative"}
 var fnInterpolateNdppolyIntegrate = &function{path: "interpolate.ndppoly_integrate"}
 var fnInterpolateNdppolyIntegrate1d = &function{path: "interpolate.ndppoly_integrate_1d"}
+var fnIoMmread = &function{path: "io.mmread", numbers: []string{"content"}}
+var fnIoMminfo = &function{path: "io.mminfo", numbers: []string{"content"}}
+var fnIoMmwrite = &function{path: "io.mmwrite"}
+var fnIoHbRead = &function{path: "io.hb_read", numbers: []string{"content"}}
+var fnIoHbWrite = &function{path: "io.hb_write"}
+var fnIoLoadmat = &function{path: "io.loadmat", forms: []outputForm{{name: "mdict", nested: true}}, numbers: []string{"content"}}
+var fnIoWhosmat = &function{path: "io.whosmat", forms: []outputForm{{name: "variables", nested: true}}, numbers: []string{"content"}}
+var fnIoSavemat = &function{path: "io.savemat"}
+var fnIoNetcdfFile = &function{path: "io.netcdf_file", forms: []outputForm{{name: "dimensions", nested: true}, {name: "variables", nested: true}, {name: "variable_dimensions", nested: true}, {name: "variable_attributes", nested: true}, {name: "attributes", nested: true}}, numbers: []string{"content"}}
+var fnIoNetcdfWrite = &function{path: "io.netcdf_write"}
+var fnIoArffLoadarff = &function{path: "io.arff.loadarff", forms: []outputForm{{name: "data", nested: true}, {name: "meta", nested: true}}, numbers: []string{"content"}}
+var fnIoArffSavearff = &function{path: "io.arff.savearff"}
+var fnIoWavfileRead = &function{path: "io.wavfile.read", numbers: []string{"content"}}
+var fnIoWavfileWrite = &function{path: "io.wavfile.write"}
 var fnIsotonicIsotonicRegression = &function{path: "isotonic.isotonic_regression"}
 var fnIsotonicCheckIncreasing = &function{path: "isotonic.check_increasing"}
 var fnLinalgMatmul = &function{path: "linalg.matmul"}
@@ -1610,6 +1635,9 @@ var fnSpatialKdtreeQueryBallTree = &function{path: "spatial.kdtree_query_ball_tr
 var fnSpatialKdtreeQueryPairs = &function{path: "spatial.kdtree_query_pairs"}
 var fnSpatialKdtreeCountNeighbors = &function{path: "spatial.kdtree_count_neighbors"}
 var fnSpatialKdtreeSparseDistanceMatrix = &function{path: "spatial.kdtree_sparse_distance_matrix"}
+var fnSpatialDelaunayPlot2d = &function{path: "spatial.delaunay_plot_2d"}
+var fnSpatialConvexHullPlot2d = &function{path: "spatial.convex_hull_plot_2d"}
+var fnSpatialVoronoiPlot2d = &function{path: "spatial.voronoi_plot_2d"}
 var fnSpatialMinkowskiDistanceP = &function{path: "spatial.minkowski_distance_p"}
 var fnSpatialMinkowskiDistance = &function{path: "spatial.minkowski_distance"}
 var fnSpatialGeometricSlerp = &function{path: "spatial.geometric_slerp"}
@@ -9213,6 +9241,130 @@ func ConformanceDiffSelfCheck(v bool) Option { return With("self_check", Bool(v)
 
 // ConformanceDiffAllLanes sets all_lanes: List every divergent lane, not only the first. Default: False.
 func ConformanceDiffAllLanes(v bool) Option { return With("all_lanes", Bool(v)) }
+
+// ConstantsValue is constants.value: The value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values. Example: value('elementary charge') is 1.602176634e-19.
+// Its options: ConstantsValueKey.
+// It returns the function's outputs by name: value (data).
+//
+// Outputs:
+//   - value: The value, a number in the constant's unit.
+func ConstantsValue(opts ...Option) (Outputs, error) {
+	return fnConstantsValue.call(nil, opts)
+}
+
+// ConstantsValueKey sets key: The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it. Required.
+func ConstantsValueKey(v string) Option { return With("key", Str(v)) }
+
+// ConstantsUnit is constants.unit: The unit of a physical constant by its name (scipy.constants.unit), empty for a pure number. Example: unit('proton mass') is 'kg'.
+// Its options: ConstantsUnitKey.
+// It returns the function's outputs by name: unit (data).
+//
+// Outputs:
+//   - unit: The unit, as CODATA writes it: 'J K^-1'.
+func ConstantsUnit(opts ...Option) (Outputs, error) {
+	return fnConstantsUnit.call(nil, opts)
+}
+
+// ConstantsUnitKey sets key: The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it. Required.
+func ConstantsUnitKey(v string) Option { return With("key", Str(v)) }
+
+// ConstantsPrecision is constants.precision: The relative uncertainty of a physical constant by its name (scipy.constants.precision): its standard uncertainty over its value, 0 for an exact one. Example: precision('Newtonian constant of gravitation') is about 2.2e-5.
+// Its options: ConstantsPrecisionKey.
+// It returns the function's outputs by name: precision (data).
+//
+// Outputs:
+//   - precision: The relative uncertainty; negative for a negative value, as SciPy's is.
+func ConstantsPrecision(opts ...Option) (Outputs, error) {
+	return fnConstantsPrecision.call(nil, opts)
+}
+
+// ConstantsPrecisionKey sets key: The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it. Required.
+func ConstantsPrecisionKey(v string) Option { return With("key", Str(v)) }
+
+// ConstantsFind is constants.find: The names of the physical constants that hold a text, letter case apart, in order (scipy.constants.find); all of them for None. The list is returned, never printed. Example: find('boltzmann') is ['Boltzmann constant', 'Boltzmann constant in Hz/K', 'Boltzmann constant in eV/K', 'Boltzmann constant in inverse meter per kelvin', 'Stefan-Boltzmann constant'].
+// Its options: ConstantsFindSub, ConstantsFindDisp.
+// It returns the function's outputs by name: keys (data).
+//
+// Outputs:
+//   - keys: The names, a list.
+func ConstantsFind(opts ...Option) (Outputs, error) {
+	return fnConstantsFind.call(nil, opts)
+}
+
+// ConstantsFindSub sets sub: The text to look for. Default: None.
+func ConstantsFindSub(v string) Option { return With("sub", Str(v)) }
+
+// ConstantsFindSubNone sets sub to None.
+func ConstantsFindSubNone() Option { return With("sub", None()) }
+
+// ConstantsFindDisp sets disp: Only False: the names are returned, never printed. Default: False.
+func ConstantsFindDisp(v bool) Option { return With("disp", Bool(v)) }
+
+// ConstantsConvertTemperature is constants.convert_temperature: Temperatures of one scale in another (scipy.constants.convert_temperature): Celsius, Kelvin, Fahrenheit or Rankine, through kelvins. In a session it has a gradient in val. Example: convert_temperature([-40, 40], 'Celsius', 'Kelvin') is [233.15, 313.15].
+// Its arrays: val (F64).
+// Its options: ConstantsConvertTemperatureOldScale, ConstantsConvertTemperatureNewScale, ConstantsConvertTemperatureDevice.
+// It returns the function's outputs by name: result (data).
+//
+// Arrays:
+//   - val: The values, an array of any shape or a number.
+//
+// Outputs:
+//   - result: The temperatures in the new scale, of val's shape.
+func ConstantsConvertTemperature(val Array, opts ...Option) (Outputs, error) {
+	return fnConstantsConvertTemperature.call([]fnArray{{"val", val, rankAsGiven}}, opts)
+}
+
+// ConstantsConvertTemperatureOldScale sets old_scale: The scale of the values: 'Celsius', 'Kelvin', 'Fahrenheit' or 'Rankine', or its first letter, in capitals or not. One of 'Celsius', 'celsius', 'C', 'c', 'Kelvin', 'kelvin', 'K', 'k', 'Fahrenheit', 'fahrenheit', 'F', 'f', 'Rankine', 'rankine', 'R', 'r'. Required.
+func ConstantsConvertTemperatureOldScale(v string) Option { return With("old_scale", Str(v)) }
+
+// ConstantsConvertTemperatureNewScale sets new_scale: The scale of the answer, likewise. One of 'Celsius', 'celsius', 'C', 'c', 'Kelvin', 'kelvin', 'K', 'k', 'Fahrenheit', 'fahrenheit', 'F', 'f', 'Rankine', 'rankine', 'R', 'r'. Required.
+func ConstantsConvertTemperatureNewScale(v string) Option { return With("new_scale", Str(v)) }
+
+// ConstantsConvertTemperatureDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func ConstantsConvertTemperatureDevice(v string) Option { return With("device", Str(v)) }
+
+// ConstantsConvertTemperatureDeviceNone sets device to None.
+func ConstantsConvertTemperatureDeviceNone() Option { return With("device", None()) }
+
+// ConstantsLambda2nu is constants.lambda2nu: The optical frequency of a wavelength (scipy.constants.lambda2nu): the speed of light in vacuum over it. In a session it has a gradient in lambda_. Example: lambda2nu([1, 2]) is [299792458, 149896229].
+// Its arrays: lambda (F64).
+// Its options: ConstantsLambda2nuDevice.
+// It returns the function's outputs by name: result (data).
+//
+// Arrays:
+//   - lambda_: Wavelengths in metres, an array of any shape or a number.
+//
+// Outputs:
+//   - result: The frequencies in hertz; infinite for a wavelength 0.
+func ConstantsLambda2nu(lambda Array, opts ...Option) (Outputs, error) {
+	return fnConstantsLambda2nu.call([]fnArray{{"lambda_", lambda, rankAsGiven}}, opts)
+}
+
+// ConstantsLambda2nuDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func ConstantsLambda2nuDevice(v string) Option { return With("device", Str(v)) }
+
+// ConstantsLambda2nuDeviceNone sets device to None.
+func ConstantsLambda2nuDeviceNone() Option { return With("device", None()) }
+
+// ConstantsNu2lambda is constants.nu2lambda: The wavelength of an optical frequency (scipy.constants.nu2lambda): the speed of light in vacuum over it. In a session it has a gradient in nu. Example: nu2lambda([1, 2]) is [299792458, 149896229].
+// Its arrays: nu (F64).
+// Its options: ConstantsNu2lambdaDevice.
+// It returns the function's outputs by name: result (data).
+//
+// Arrays:
+//   - nu: Frequencies in hertz, an array of any shape or a number.
+//
+// Outputs:
+//   - result: The wavelengths in metres; infinite for a frequency 0.
+func ConstantsNu2lambda(nu Array, opts ...Option) (Outputs, error) {
+	return fnConstantsNu2lambda.call([]fnArray{{"nu", nu, rankAsGiven}}, opts)
+}
+
+// ConstantsNu2lambdaDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func ConstantsNu2lambdaDevice(v string) Option { return With("device", Str(v)) }
+
+// ConstantsNu2lambdaDeviceNone sets device to None.
+func ConstantsNu2lambdaDeviceNone() Option { return With("device", None()) }
 
 // CovarianceEmpiricalCovariance is covariance.empirical_covariance: Maximum likelihood covariance estimator: the covariance of X's rows with divisor n_samples.
 // Its arrays: x (F32).
@@ -16895,6 +17047,37 @@ func InspectionPartialDependenceDevice(v string) Option { return With("device", 
 // InspectionPartialDependenceDeviceNone sets device to None.
 func InspectionPartialDependenceDeviceNone() Option { return With("device", None()) }
 
+// InspectionDecisionBoundaryGrid is inspection.decision_boundary_grid: The grid of points at which a decision boundary over two features is drawn, as sklearn.inspection.DecisionBoundaryDisplay makes it: from eps below each feature's least value to eps above its greatest, in grid_resolution even steps. Give grid to an estimator's predict, predict_proba or decision_function and lay the answer out as (grid_resolution, grid_resolution) over xx0 and xx1. In a session the points stay where X is, and have a gradient in it. Example: xx0, xx1, grid = decision_boundary_grid(X); z = model.predict(grid).reshape(100, 100).
+// Its arrays: x (F64).
+// Its options: InspectionDecisionBoundaryGridGridResolution, InspectionDecisionBoundaryGridEps, InspectionDecisionBoundaryGridDevice.
+// It returns the function's outputs by name: xx0 (data), xx1 (data), grid (data).
+//
+// Arrays:
+//   - X: The samples, (n_samples, 2).
+//
+// Outputs:
+//   - xx0: The first feature at every point, (grid_resolution, grid_resolution), the same in every
+//     row.
+//   - xx1: The second, the same in every column.
+//   - grid: The points as samples, (grid_resolution^2, 2), a row of the grid after another.
+func InspectionDecisionBoundaryGrid(x Array, opts ...Option) (Outputs, error) {
+	return fnInspectionDecisionBoundaryGrid.call([]fnArray{{"X", x, 2}}, opts)
+}
+
+// InspectionDecisionBoundaryGridGridResolution sets grid_resolution: The points on each side of the grid. Default: 100.
+func InspectionDecisionBoundaryGridGridResolution(v int64) Option {
+	return With("grid_resolution", Int(v))
+}
+
+// InspectionDecisionBoundaryGridEps sets eps: How far the grid goes past the samples. Default: 1.0.
+func InspectionDecisionBoundaryGridEps(v float64) Option { return With("eps", Float(v)) }
+
+// InspectionDecisionBoundaryGridDevice sets device: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. One of 'gpu', 'cpu'. Default: None.
+func InspectionDecisionBoundaryGridDevice(v string) Option { return With("device", Str(v)) }
+
+// InspectionDecisionBoundaryGridDeviceNone sets device to None.
+func InspectionDecisionBoundaryGridDeviceNone() Option { return With("device", None()) }
+
 // IntegrateTrapezoid is integrate.trapezoid: Integrate along an axis by the trapezoidal rule, as SciPy's scipy.integrate.trapezoid: the sum of d_i (y_i + y_(i-1)) / 2, with d_i = x_i - x_(i-1) when x is given (1-D along the axis, or an array that broadcasts to y), else dx. Returns float64: a scalar for 1-D y, else y's shape without the axis. The terms are summed in one fixed order on every device (a compensated sum in index order), so the CPU and every GPU give the same bits. Example: trapezoid([1, 2, 3]) gives 4.0; trapezoid([1, 2, 3], x=[8, 6, 4]) gives -8.0.
 // Its arrays: y (F64); x (F64, nil: not given).
 // Its options: IntegrateTrapezoidDx, IntegrateTrapezoidAxis, IntegrateTrapezoidDevice.
@@ -19354,6 +19537,446 @@ func InterpolateNdbsplineDesignMatrixDevice(v string) Option { return With("devi
 
 // InterpolateNdbsplineDesignMatrixDeviceNone sets device to None.
 func InterpolateNdbsplineDesignMatrixDeviceNone() Option { return With("device", None()) }
+
+// IoMmread is io.mmread: Read a Matrix Market file (scipy.io.mmread): a coordinate file as a sparse matrix, an array file as a dense one. A symmetric, skew-symmetric or hermitian matrix comes whole, repeated entries are summed, a pattern's entries are 1. A file packed by gzip or bzip2 is unpacked. Example: A = mmread('bcsstk01.mtx').
+// Its options: IoMmreadSource, IoMmreadSpmatrix, IoMmreadContent.
+// It returns the function's outputs by name: a (data).
+//
+// Outputs:
+//   - a: The matrix: of an array file (rows, columns), float64, int64 or complex128; of a
+//     coordinate file a CSR matrix, float64, int64 or complex128.
+func IoMmread(opts ...Option) (Outputs, error) {
+	return fnIoMmread.callNumbers(nil, opts)
+}
+
+// IoMmreadSource sets source: The file's path; None where content is given. Default: None.
+func IoMmreadSource(v string) Option { return With("source", Str(v)) }
+
+// IoMmreadSourceNone sets source to None.
+func IoMmreadSourceNone() Option { return With("source", None()) }
+
+// IoMmreadSpmatrix sets spmatrix: Only None: there is one kind of sparse matrix. Default: None.
+func IoMmreadSpmatrix(v bool) Option { return With("spmatrix", Bool(v)) }
+
+// IoMmreadSpmatrixNone sets spmatrix to None.
+func IoMmreadSpmatrixNone() Option { return With("spmatrix", None()) }
+
+// IoMmreadContent sets content, an array (U8): The file's bytes, in the place of a path.
+func IoMmreadContent(a Array) Option { return withArray("content", a) }
+
+// IoMminfo is io.mminfo: What a Matrix Market file holds, from its header (scipy.io.mminfo). Returns (rows, cols, entries, format, field, symmetry). Example: mminfo('bcsstk01.mtx') is (48, 48, 224, 'coordinate', 'real', 'symmetric').
+// Its options: IoMminfoSource, IoMminfoContent.
+// It returns the function's outputs by name: rows (data), cols (data), entries (data), format (data), field (data), symmetry (data).
+//
+// Outputs:
+//   - rows: The rows, a number.
+//   - cols: The columns, a number.
+//   - entries: The entries the file has, or rows times columns of an array.
+//   - format: 'coordinate' or 'array'.
+//   - field: 'real', 'complex', 'pattern' or 'integer'.
+//   - symmetry: 'general', 'symmetric', 'skew-symmetric' or 'hermitian'.
+func IoMminfo(opts ...Option) (Outputs, error) {
+	return fnIoMminfo.callNumbers(nil, opts)
+}
+
+// IoMminfoSource sets source: The file's path; None where content is given. Default: None.
+func IoMminfoSource(v string) Option { return With("source", Str(v)) }
+
+// IoMminfoSourceNone sets source to None.
+func IoMminfoSourceNone() Option { return With("source", None()) }
+
+// IoMminfoContent sets content, an array (U8): The file's bytes, in the place of a path.
+func IoMminfoContent(a Array) Option { return withArray("content", a) }
+
+// IoMmwrite is io.mmwrite: Write a matrix as a Matrix Market file (scipy.io.mmwrite): a sparse one in the coordinate format, a dense one in the array format. Numbers are written in the fewest digits that read back the same, or with precision digits. Returns None, or the file's bytes where target is None. Example: mmwrite('A.mtx', A).
+// Its arrays: a (F32/F64/I32/I64/C64/C128, or a *CSR).
+// Its options: IoMmwriteTarget, IoMmwriteComment, IoMmwriteField, IoMmwritePrecision, IoMmwriteSymmetry.
+// It returns the function's outputs by name: content (data).
+//
+// Arrays:
+//   - a: The matrix, dense or sparse; complex values in a dense one.
+//
+// Outputs:
+//   - content: The file's bytes, where target is None.
+func IoMmwrite(a Array, opts ...Option) (Outputs, error) {
+	return fnIoMmwrite.call([]fnArray{{"a", a, 2}}, opts)
+}
+
+// IoMmwriteTarget sets target: The path of the file to write; None answers its bytes. Default: None.
+func IoMmwriteTarget(v string) Option { return With("target", Str(v)) }
+
+// IoMmwriteTargetNone sets target to None.
+func IoMmwriteTargetNone() Option { return With("target", None()) }
+
+// IoMmwriteComment sets comment: Lines for the top of the file. Default: None.
+func IoMmwriteComment(v string) Option { return With("comment", Str(v)) }
+
+// IoMmwriteCommentNone sets comment to None.
+func IoMmwriteCommentNone() Option { return With("comment", None()) }
+
+// IoMmwriteField sets field: How the values are written: 'real', 'complex', 'integer' (a real value is cut to its whole part) or, for a sparse matrix, 'pattern', which writes the places alone. None: as they are. One of 'real', 'complex', 'pattern', 'integer'. Default: None.
+func IoMmwriteField(v string) Option { return With("field", Str(v)) }
+
+// IoMmwriteFieldNone sets field to None.
+func IoMmwriteFieldNone() Option { return With("field", None()) }
+
+// IoMmwritePrecision sets precision: The significant digits of a real or complex value. None: the fewest that read back the same. Default: None.
+func IoMmwritePrecision(v int64) Option { return With("precision", Int(v)) }
+
+// IoMmwritePrecisionNone sets precision to None.
+func IoMmwritePrecisionNone() Option { return With("precision", None()) }
+
+// IoMmwriteSymmetry sets symmetry: 'general' writes every value; 'symmetric', 'skew-symmetric' and 'hermitian' the lower triangle. None finds which the values have; 'AUTO' does for a matrix with fewer than 100 rows and columns and is 'general' for a larger one. One of 'AUTO', 'general', 'symmetric', 'skew-symmetric', 'hermitian'. Default: 'AUTO'.
+func IoMmwriteSymmetry(v string) Option { return With("symmetry", Str(v)) }
+
+// IoMmwriteSymmetryNone sets symmetry to None.
+func IoMmwriteSymmetryNone() Option { return With("symmetry", None()) }
+
+// IoHbRead is io.hb_read: Read a Harwell-Boeing file as a sparse matrix (scipy.io.hb_read): real or integer values, or a pattern, whose entries are 1. A symmetric or skew matrix, which SciPy refuses, comes whole. Right-hand sides, complex and unassembled matrices are refused. Example: A = hb_read('west0067.rua').
+// Its options: IoHbReadPathOrOpenFile, IoHbReadSpmatrix, IoHbReadContent.
+// It returns the function's outputs by name: data (data).
+//
+// Outputs:
+//   - data: The matrix, CSR, float64 or int64 (SciPy answers the file's CSC).
+func IoHbRead(opts ...Option) (Outputs, error) {
+	return fnIoHbRead.callNumbers(nil, opts)
+}
+
+// IoHbReadPathOrOpenFile sets path_or_open_file: The file's path; None where content is given. Default: None.
+func IoHbReadPathOrOpenFile(v string) Option { return With("path_or_open_file", Str(v)) }
+
+// IoHbReadPathOrOpenFileNone sets path_or_open_file to None.
+func IoHbReadPathOrOpenFileNone() Option { return With("path_or_open_file", None()) }
+
+// IoHbReadSpmatrix sets spmatrix: Only None: there is one kind of sparse matrix. Default: None.
+func IoHbReadSpmatrix(v bool) Option { return With("spmatrix", Bool(v)) }
+
+// IoHbReadSpmatrixNone sets spmatrix to None.
+func IoHbReadSpmatrixNone() Option { return With("spmatrix", None()) }
+
+// IoHbReadContent sets content, an array (U8): The file's bytes, in the place of a path.
+func IoHbReadContent(a Array) Option { return withArray("content", a) }
+
+// IoHbWrite is io.hb_write: Write a sparse matrix as a Harwell-Boeing file (scipy.io.hb_write): type RUA, or IUA for integers. A real value has 17 significant digits, so it reads back the same. Returns None, or the file's bytes where path_or_open_file is None. Example: hb_write('A.hb', A, title='My matrix', key='A1').
+// Its arrays: m (F32/F64/I32/I64, or a *CSR).
+// Its options: IoHbWritePathOrOpenFile, IoHbWriteHbInfo, IoHbWriteTitle, IoHbWriteKey.
+// It returns the function's outputs by name: content (data).
+//
+// Arrays:
+//   - m: The matrix, dense or sparse.
+//
+// Outputs:
+//   - content: The file's bytes, where path_or_open_file is None.
+func IoHbWrite(m Array, opts ...Option) (Outputs, error) {
+	return fnIoHbWrite.call([]fnArray{{"m", m, 2}}, opts)
+}
+
+// IoHbWritePathOrOpenFile sets path_or_open_file: The path of the file to write; None answers its bytes. Default: None.
+func IoHbWritePathOrOpenFile(v string) Option { return With("path_or_open_file", Str(v)) }
+
+// IoHbWritePathOrOpenFileNone sets path_or_open_file to None.
+func IoHbWritePathOrOpenFileNone() Option { return With("path_or_open_file", None()) }
+
+// IoHbWriteHbInfo sets hb_info (None: give a Value, such as Int, Float, Str, Dict or None): Only None: give title and key by name. Default: None.
+func IoHbWriteHbInfo(v Value) Option { return With("hb_info", v) }
+
+// IoHbWriteTitle sets title: The title, at most 72 characters. Default: 'No Title'.
+func IoHbWriteTitle(v string) Option { return With("title", Str(v)) }
+
+// IoHbWriteKey sets key: The key, at most 8 characters. Default: '|No Key'.
+func IoHbWriteKey(v string) Option { return With("key", Str(v)) }
+
+// IoLoadmat is io.loadmat: Read a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.loadmat, which refuses 7.3): a mapping from each variable's name to its value, with __header__, __version__ and __globals__ (which a version 4 file has not). Numbers and logicals are arrays of two or more axes in the type the file stores; characters a list of texts, one a row; a sparse matrix is a mapping of its CSR parts data, indices, indptr and shape; a cell array is a list of its rows, each a list; a struct is a mapping of its fields, and an array of structs a list of rows of them. Objects and function handles are refused. Example: loadmat('data.mat')['x'].
+// Its options: IoLoadmatFileName, IoLoadmatMdict, IoLoadmatAppendmat, IoLoadmatSpmatrix, IoLoadmatVariableNames, IoLoadmatMatDtype, IoLoadmatSqueezeMe, IoLoadmatCharsAsStrings, IoLoadmatStructAsRecord, IoLoadmatSimplifyCells, IoLoadmatContent.
+// It returns the function's outputs by name: mdict (data).
+//
+// Outputs:
+//   - mdict: The mapping from the variables' names to their values.
+func IoLoadmat(opts ...Option) (Outputs, error) {
+	return fnIoLoadmat.callNumbers(nil, opts)
+}
+
+// IoLoadmatFileName sets file_name: The file's path; None where content is given. Default: None.
+func IoLoadmatFileName(v string) Option { return With("file_name", Str(v)) }
+
+// IoLoadmatFileNameNone sets file_name to None.
+func IoLoadmatFileNameNone() Option { return With("file_name", None()) }
+
+// IoLoadmatMdict sets mdict (dict|None: give a Value, such as Int, Float, Str, Dict or None): Only None: the variables are returned. Default: None.
+func IoLoadmatMdict(v Value) Option { return With("mdict", v) }
+
+// IoLoadmatAppendmat sets appendmat: Put .mat behind a path that has it not. Default: True.
+func IoLoadmatAppendmat(v bool) Option { return With("appendmat", Bool(v)) }
+
+// IoLoadmatSpmatrix sets spmatrix: Only None: there is one kind of sparse matrix. Default: None.
+func IoLoadmatSpmatrix(v bool) Option { return With("spmatrix", Bool(v)) }
+
+// IoLoadmatSpmatrixNone sets spmatrix to None.
+func IoLoadmatSpmatrixNone() Option { return With("spmatrix", None()) }
+
+// IoLoadmatVariableNames sets variable_names: The variables to read; None reads all. Default: None.
+func IoLoadmatVariableNames(v ...string) Option { return With("variable_names", Texts(v...)) }
+
+// IoLoadmatVariableNamesNone sets variable_names to None.
+func IoLoadmatVariableNamesNone() Option { return With("variable_names", None()) }
+
+// IoLoadmatMatDtype sets mat_dtype: Answer an array in its MATLAB class (a double array as float64), not in the smaller type the file may store it in. Default: False.
+func IoLoadmatMatDtype(v bool) Option { return With("mat_dtype", Bool(v)) }
+
+// IoLoadmatSqueezeMe sets squeeze_me: Leave out the axes of length 1: a row or a column is a line of numbers, one text a text, a row of cells a list. Default: False.
+func IoLoadmatSqueezeMe(v bool) Option { return With("squeeze_me", Bool(v)) }
+
+// IoLoadmatCharsAsStrings sets chars_as_strings: Only True: characters come as texts. Default: True.
+func IoLoadmatCharsAsStrings(v bool) Option { return With("chars_as_strings", Bool(v)) }
+
+// IoLoadmatStructAsRecord sets struct_as_record: Only True: a struct comes as a mapping of its fields, in every language. Default: True.
+func IoLoadmatStructAsRecord(v bool) Option { return With("struct_as_record", Bool(v)) }
+
+// IoLoadmatSimplifyCells sets simplify_cells: Only False: structs and cells come as mappings and lists already. Default: False.
+func IoLoadmatSimplifyCells(v bool) Option { return With("simplify_cells", Bool(v)) }
+
+// IoLoadmatContent sets content, an array (U8): The file's bytes, in the place of a path.
+func IoLoadmatContent(a Array) Option { return withArray("content", a) }
+
+// IoWhosmat is io.whosmat: The variables of a MATLAB .mat file of version 4 or 5 to 7.3 (scipy.io.whosmat): a list of (name, shape, class), without reading their values into arrays. Example: whosmat('data.mat') is [('x', (2, 3), 'double')].
+// Its options: IoWhosmatFileName, IoWhosmatAppendmat, IoWhosmatContent.
+// It returns the function's outputs by name: variables (data).
+//
+// Outputs:
+//   - variables: A list of tuples: the name, the shape, and the class: 'double', 'single', 'int8'
+//     to 'uint64', 'logical', 'char', 'sparse', 'cell', 'struct', 'object', 'function' or 'opaque'.
+func IoWhosmat(opts ...Option) (Outputs, error) {
+	return fnIoWhosmat.callNumbers(nil, opts)
+}
+
+// IoWhosmatFileName sets file_name: The file's path; None where content is given. Default: None.
+func IoWhosmatFileName(v string) Option { return With("file_name", Str(v)) }
+
+// IoWhosmatFileNameNone sets file_name to None.
+func IoWhosmatFileNameNone() Option { return With("file_name", None()) }
+
+// IoWhosmatAppendmat sets appendmat: Put .mat behind a path that has it not. Default: True.
+func IoWhosmatAppendmat(v bool) Option { return With("appendmat", Bool(v)) }
+
+// IoWhosmatContent sets content, an array (U8): The file's bytes, in the place of a path.
+func IoWhosmatContent(a Array) Option { return withArray("content", a) }
+
+// IoSavemat is io.savemat: Write arrays as a MATLAB .mat file of version 5, or 4 (scipy.io.savemat), which MATLAB and SciPy read. mdict maps names to arrays; a list of texts becomes rows of characters. A name with dots puts an array into a container, as loadmat answers them: 's.x' is the field x of the struct s; 'c.0', 'c.1' are the cells of the row c; 'A.data', 'A.indices', 'A.indptr' and 'A.shape' are the sparse matrix A. The header holds no date, so the same arrays give the same bytes. A name that begins with an underscore is left out, with a warning. Returns None, or the file's bytes where file_name is None. Example: savemat('data.mat', {'x': x, 'fit.coef': coef}).
+// Its arrays: mdict (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/C64/C128/BOOL/text).
+// Its options: IoSavematFileName, IoSavematAppendmat, IoSavematFormat, IoSavematLongFieldNames, IoSavematDoCompression, IoSavematOnedAs.
+// It returns the function's outputs by name: content (data).
+//
+// Arrays:
+//   - mdict: The arrays by their names: numbers, logicals or texts, each in its own type.
+//
+// Outputs:
+//   - content: The file's bytes, where file_name is None.
+func IoSavemat(mdict []NamedArray, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendNamed(arrays_, "mdict", mdict, rankAsGiven)
+	return fnIoSavemat.call(arrays_, opts)
+}
+
+// IoSavematFileName sets file_name: The path of the file to write; None answers its bytes. Default: None.
+func IoSavematFileName(v string) Option { return With("file_name", Str(v)) }
+
+// IoSavematFileNameNone sets file_name to None.
+func IoSavematFileNameNone() Option { return With("file_name", None()) }
+
+// IoSavematAppendmat sets appendmat: Put .mat behind a path that has it not. Default: True.
+func IoSavematAppendmat(v bool) Option { return With("appendmat", Bool(v)) }
+
+// IoSavematFormat sets format: The version of the file: '5', or '4', which holds matrices, rows of characters and sparse matrices alone, uncompressed. One of '5', '4'. Default: '5'.
+func IoSavematFormat(v string) Option { return With("format", Str(v)) }
+
+// IoSavematLongFieldNames sets long_field_names: Allow 63 characters, not 31, in a struct's field names. Default: False.
+func IoSavematLongFieldNames(v bool) Option { return With("long_field_names", Bool(v)) }
+
+// IoSavematDoCompression sets do_compression: Compress each variable. Default: False.
+func IoSavematDoCompression(v bool) Option { return With("do_compression", Bool(v)) }
+
+// IoSavematOnedAs sets oned_as: Whether a line of numbers is written as a 'row' or a 'column'. One of 'row', 'column'. Default: 'row'.
+func IoSavematOnedAs(v string) Option { return With("oned_as", Str(v)) }
+
+// IoNetcdfFile is io.netcdf_file: Read a netCDF file of the classic formats (scipy.io.netcdf_file, as a function whose result holds the class's attributes): dimensions, a mapping of each to its length; variables, a mapping of each to its array in its own type (characters as their codes); variable_dimensions, the names of each variable's dimensions; attributes and variable_attributes, texts or numbers; record_dimension, the name of the one that grows, or empty. netCDF-4 files, which are HDF5, are refused. Example: netcdf_file('t.nc').variables['temperature'].
+// Its options: IoNetcdfFileFilename, IoNetcdfFileMode, IoNetcdfFileMmap, IoNetcdfFileVersion, IoNetcdfFileMaskandscale, IoNetcdfFileContent.
+// It returns the function's outputs by name: dimensions (data), variables (data), variable_dimensions (data), variable_attributes (data), attributes (data), record_dimension (data).
+//
+// Outputs:
+//   - dimensions: A mapping from each dimension's name to its length; the record dimension's is the
+//     count of records.
+//   - variables: A mapping from each variable's name to its array.
+//   - variable_dimensions: A mapping from each variable's name to the names of its dimensions.
+//   - variable_attributes: A mapping from each variable's name to a mapping of its attributes.
+//   - attributes: A mapping of the file's own attributes.
+//   - record_dimension: The record dimension's name, empty where the file has none.
+func IoNetcdfFile(opts ...Option) (Outputs, error) {
+	return fnIoNetcdfFile.callNumbers(nil, opts)
+}
+
+// IoNetcdfFileFilename sets filename: The file's path; None where content is given. Default: None.
+func IoNetcdfFileFilename(v string) Option { return With("filename", Str(v)) }
+
+// IoNetcdfFileFilenameNone sets filename to None.
+func IoNetcdfFileFilenameNone() Option { return With("filename", None()) }
+
+// IoNetcdfFileMode sets mode: Only 'r': io.netcdf_write writes a file. Default: 'r'.
+func IoNetcdfFileMode(v string) Option { return With("mode", Str(v)) }
+
+// IoNetcdfFileMmap sets mmap: None or False: the arrays are read into memory. Default: None.
+func IoNetcdfFileMmap(v bool) Option { return With("mmap", Bool(v)) }
+
+// IoNetcdfFileMmapNone sets mmap to None.
+func IoNetcdfFileMmapNone() Option { return With("mmap", None()) }
+
+// IoNetcdfFileVersion sets version: Only 1: a file that is read says its own version. Default: 1.
+func IoNetcdfFileVersion(v int64) Option { return With("version", Int(v)) }
+
+// IoNetcdfFileMaskandscale sets maskandscale: Only False: the values come as they are stored. Default: False.
+func IoNetcdfFileMaskandscale(v bool) Option { return With("maskandscale", Bool(v)) }
+
+// IoNetcdfFileContent sets content, an array (U8): The file's bytes, in the place of a path.
+func IoNetcdfFileContent(a Array) Option { return withArray("content", a) }
+
+// IoNetcdfWrite is io.netcdf_write: Write arrays as a netCDF file of the classic formats: what scipy.io.netcdf_file(filename, 'w') writes with createDimension and createVariable, in one call. variables maps names to float64, float32, int32, int16 or int8 arrays; dimensions names each one's axes. Returns None, or the file's bytes where filename is None. Example: netcdf_write('t.nc', {'t': t, 'x': x}, dimensions=['time', 'time,site'], attributes=['title=A run', 't:units=s'], record_dimension='time').
+// Its arrays: variables (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I16/I8).
+// Its options: IoNetcdfWriteFilename, IoNetcdfWriteDimensions, IoNetcdfWriteAttributes, IoNetcdfWriteRecordDimension, IoNetcdfWriteVersion.
+// It returns the function's outputs by name: content (data).
+//
+// Arrays:
+//   - variables: The arrays by their names.
+//
+// Outputs:
+//   - content: The file's bytes, where filename is None.
+func IoNetcdfWrite(variables []NamedArray, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendNamed(arrays_, "variables", variables, rankAsGiven)
+	return fnIoNetcdfWrite.call(arrays_, opts)
+}
+
+// IoNetcdfWriteFilename sets filename: The path of the file to write; None answers its bytes. Default: None.
+func IoNetcdfWriteFilename(v string) Option { return With("filename", Str(v)) }
+
+// IoNetcdfWriteFilenameNone sets filename to None.
+func IoNetcdfWriteFilenameNone() Option { return With("filename", None()) }
+
+// IoNetcdfWriteDimensions sets dimensions: For each variable the names of its axes with commas between them, "" for a number. None names them dim_0, dim_1, .. by their lengths, axes of one length the same. Default: None.
+func IoNetcdfWriteDimensions(v ...string) Option { return With("dimensions", Texts(v...)) }
+
+// IoNetcdfWriteDimensionsNone sets dimensions to None.
+func IoNetcdfWriteDimensionsNone() Option { return With("dimensions", None()) }
+
+// IoNetcdfWriteAttributes sets attributes: Texts beside the arrays: 'name=text' of the file, 'variable:name=text' of a variable. Default: None.
+func IoNetcdfWriteAttributes(v ...string) Option { return With("attributes", Texts(v...)) }
+
+// IoNetcdfWriteAttributesNone sets attributes to None.
+func IoNetcdfWriteAttributesNone() Option { return With("attributes", None()) }
+
+// IoNetcdfWriteRecordDimension sets record_dimension: The dimension that may grow (SciPy's createDimension(name, None)), the first of the variables that have it. Default: None.
+func IoNetcdfWriteRecordDimension(v string) Option { return With("record_dimension", Str(v)) }
+
+// IoNetcdfWriteRecordDimensionNone sets record_dimension to None.
+func IoNetcdfWriteRecordDimensionNone() Option { return With("record_dimension", None()) }
+
+// IoNetcdfWriteVersion sets version: 1, or 2 for a file past 2 GiB (64-bit offsets). Default: 1.
+func IoNetcdfWriteVersion(v int64) Option { return With("version", Int(v)) }
+
+// IoArffLoadarff is io.arff.loadarff: Read an ARFF file (scipy.io.arff.loadarff). Returns (data, meta). data maps each column's name to its values: float64 for a numeric column, NaN where the file has ?; texts for a nominal or a string column, '?' where it has ?; for a date column the texts numpy.datetime64 reads, in the finest unit of the column's pattern ('1999-01-31', '1999-01-31T00:12'), 'NaT' where the file has ?; for a relational column a list with a mapping of its own columns a sample. meta holds name (the relation's), names, types ('numeric', 'nominal', 'string', 'date' or 'relational') and values, a mapping from each nominal column to its possible values. Sparse rows and dates with a time zone are refused. Example: data, meta = loadarff('iris.arff'); data['sepallength'].
+// Its options: IoArffLoadarffF, IoArffLoadarffContent.
+// It returns the function's outputs by name: data (data), meta (data).
+//
+// Outputs:
+//   - data: A mapping from each column's name to its values.
+//   - meta: A mapping with name, names, types and values.
+func IoArffLoadarff(opts ...Option) (Outputs, error) {
+	return fnIoArffLoadarff.callNumbers(nil, opts)
+}
+
+// IoArffLoadarffF sets f: The file's path; None where content is given. Default: None.
+func IoArffLoadarffF(v string) Option { return With("f", Str(v)) }
+
+// IoArffLoadarffFNone sets f to None.
+func IoArffLoadarffFNone() Option { return With("f", None()) }
+
+// IoArffLoadarffContent sets content, an array (U8): The file's bytes, in the place of a path.
+func IoArffLoadarffContent(a Array) Option { return withArray("content", a) }
+
+// IoArffSavearff is io.arff.savearff: Write columns as an ARFF file, which Weka, SciPy's loadarff and this library's read. data maps each column's name to a line of numbers or of texts, all of one length. A line of numbers is a numeric column, NaN written as ?; a line of texts a nominal one whose values are those it holds, in the order they are met, '?' standing for a missing one. types states another type for a column, as the file has it: 'string', 'date yyyy-MM-dd' (the texts written by that pattern, 'NaT' a missing one), or a nominal column's values, '{red, green, blue}'; "" leaves it. Returns None, or the file's bytes where f is None. Example: savearff('paint.arff', {'width': [1.5, 2.0], 'colour': ['red', 'blue']}, relation='paint').
+// Its arrays: data (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/text).
+// Its options: IoArffSavearffF, IoArffSavearffRelation, IoArffSavearffTypes.
+// It returns the function's outputs by name: content (data).
+//
+// Arrays:
+//   - data: The columns by their names, each a line of numbers or of texts.
+//
+// Outputs:
+//   - content: The file's bytes, where f is None.
+func IoArffSavearff(data []NamedArray, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
+	arrays_ = appendNamed(arrays_, "data", data, rankAsGiven)
+	return fnIoArffSavearff.call(arrays_, opts)
+}
+
+// IoArffSavearffF sets f: The path of the file to write; None answers its bytes. Default: None.
+func IoArffSavearffF(v string) Option { return With("f", Str(v)) }
+
+// IoArffSavearffFNone sets f to None.
+func IoArffSavearffFNone() Option { return With("f", None()) }
+
+// IoArffSavearffRelation sets relation: The relation's name. Default: 'data'.
+func IoArffSavearffRelation(v string) Option { return With("relation", Str(v)) }
+
+// IoArffSavearffTypes sets types: For each column its type as the file states it, or "" to leave it; None leaves all. Default: None.
+func IoArffSavearffTypes(v ...string) Option { return With("types", Texts(v...)) }
+
+// IoArffSavearffTypesNone sets types to None.
+func IoArffSavearffTypesNone() Option { return With("types", None()) }
+
+// IoWavfileRead is io.wavfile.read: Read a WAV file (scipy.io.wavfile.read): RIFF, RIFX or RF64, integer samples of 1 to 64 bits or float samples. Returns (rate, data): samples a second, and the samples in the smallest type that holds them (uint8 for up to 8 bits, int16, int32 or int64 with the file's bits at the top, float32 or float64). Compressed files are refused. Example: rate, data = read('sound.wav').
+// Its options: IoWavfileReadFilename, IoWavfileReadMmap, IoWavfileReadContent.
+// It returns the function's outputs by name: rate (data), data (data).
+//
+// Outputs:
+//   - rate: The samples a second, a number.
+//   - data: The samples, (nsamples,), or (nsamples, nchannels) for more than one channel.
+func IoWavfileRead(opts ...Option) (Outputs, error) {
+	return fnIoWavfileRead.callNumbers(nil, opts)
+}
+
+// IoWavfileReadFilename sets filename: The file's path; None where content is given. Default: None.
+func IoWavfileReadFilename(v string) Option { return With("filename", Str(v)) }
+
+// IoWavfileReadFilenameNone sets filename to None.
+func IoWavfileReadFilenameNone() Option { return With("filename", None()) }
+
+// IoWavfileReadMmap sets mmap: Only False: the samples are read into memory. Default: False.
+func IoWavfileReadMmap(v bool) Option { return With("mmap", Bool(v)) }
+
+// IoWavfileReadContent sets content, an array (U8): The file's bytes, in the place of a path.
+func IoWavfileReadContent(a Array) Option { return withArray("content", a) }
+
+// IoWavfileWrite is io.wavfile.write: Write samples as an uncompressed WAV file (scipy.io.wavfile.write): integers as PCM, floats as IEEE floats, in the array's own type. Returns None, or the file's bytes where filename is None. Example: write('tone.wav', 44100, samples).
+// Its arrays: data (F32/F64/U8/I16/I32/I64).
+// Its options: IoWavfileWriteFilename, IoWavfileWriteRate.
+// It returns the function's outputs by name: content (data).
+//
+// Arrays:
+//   - data: The samples, (nsamples,) or (nsamples, nchannels).
+//
+// Outputs:
+//   - content: The file's bytes, where filename is None.
+func IoWavfileWrite(data Array, opts ...Option) (Outputs, error) {
+	return fnIoWavfileWrite.call([]fnArray{{"data", data, rankAsGiven}}, opts)
+}
+
+// IoWavfileWriteFilename sets filename: The path of the file to write; None answers its bytes. Default: None.
+func IoWavfileWriteFilename(v string) Option { return With("filename", Str(v)) }
+
+// IoWavfileWriteFilenameNone sets filename to None.
+func IoWavfileWriteFilenameNone() Option { return With("filename", None()) }
+
+// IoWavfileWriteRate sets rate: The samples a second. Required.
+func IoWavfileWriteRate(v int64) Option { return With("rate", Int(v)) }
 
 // IsotonicIsotonicRegression is isotonic.isotonic_regression: Solve the isotonic regression model (scikit-learn's isotonic_regression), float32: the monotone sequence nearest y in weighted least squares, in y's given order, clipped to [y_min, y_max]. The body of IsotonicRegression(y_min=y_min, y_max=y_max, increasing=increasing).fit_transform(arange(n), y, sample_weight).
 // Its arrays: y (F32); sampleWeight (F32, nil: not given).
@@ -51828,6 +52451,78 @@ func SpatialTsearchDevice(v string) Option { return With("device", Str(v)) }
 // SpatialTsearchDeviceNone sets device to None.
 func SpatialTsearchDeviceNone() Option { return With("device", None()) }
 
+// SpatialDelaunayPlot2d is spatial.delaunay_plot_2d: The lines of a picture of a Delaunay triangulation in the plane, as arrays: what scipy.spatial.delaunay_plot_2d draws, for a plotting library of your own. Each edge is there once. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with t = Delaunay(points), delaunay_plot_2d(points, t.simplices) answers the segments, their points and the picture's limits.
+// Its arrays: points (F64); simplices (I32).
+// Its options: SpatialDelaunayPlot2dAx.
+// It returns the function's outputs by name: segments (data), edges (data), bounds (data).
+//
+// Arrays:
+//   - points: The points of the diagram, (npoints, 2).
+//   - simplices: The triangles, (ntriangles, 3), as Delaunay answers them.
+//
+// Outputs:
+//   - segments: The two ends of each edge, (nedges, 2, 2).
+//   - edges: The two points of each edge, the lesser first, in their order, (nedges, 2).
+//   - bounds: The picture's limits, a row (least, greatest) for x and one for y: the points' box
+//     and a tenth of it on each side.
+func SpatialDelaunayPlot2d(points Array, simplices Array, opts ...Option) (Outputs, error) {
+	return fnSpatialDelaunayPlot2d.call([]fnArray{{"points", points, 2}, {"simplices", simplices, 2}}, opts)
+}
+
+// SpatialDelaunayPlot2dAx sets ax (None: give a Value, such as Int, Float, Str, Dict or None): Only None: nothing is drawn. Default: None.
+func SpatialDelaunayPlot2dAx(v Value) Option { return With("ax", v) }
+
+// SpatialConvexHullPlot2d is spatial.convex_hull_plot_2d: The lines of a picture of a convex hull in the plane, as arrays: what scipy.spatial.convex_hull_plot_2d draws, for a plotting library of your own. Computed on the CPU. In a session segments and bounds have a gradient in points. Example: with h = ConvexHull(points), convex_hull_plot_2d(points, h.simplices) answers the hull's sides and the picture's limits.
+// Its arrays: points (F64); simplices (I32).
+// Its options: SpatialConvexHullPlot2dAx.
+// It returns the function's outputs by name: segments (data), bounds (data).
+//
+// Arrays:
+//   - points: The points of the diagram, (npoints, 2).
+//   - simplices: The hull's sides, (nsides, 2), as ConvexHull answers them.
+//
+// Outputs:
+//   - segments: The two ends of each side, (nsides, 2, 2).
+//   - bounds: The picture's limits, a row (least, greatest) for x and one for y: the points' box
+//     and a tenth of it on each side.
+func SpatialConvexHullPlot2d(points Array, simplices Array, opts ...Option) (Outputs, error) {
+	return fnSpatialConvexHullPlot2d.call([]fnArray{{"points", points, 2}, {"simplices", simplices, 2}}, opts)
+}
+
+// SpatialConvexHullPlot2dAx sets ax (None: give a Value, such as Int, Float, Str, Dict or None): Only None: nothing is drawn. Default: None.
+func SpatialConvexHullPlot2dAx(v Value) Option { return With("ax", v) }
+
+// SpatialVoronoiPlot2d is spatial.voronoi_plot_2d: The lines of a picture of a Voronoi diagram in the plane, as arrays: what scipy.spatial.voronoi_plot_2d draws, for a plotting library of your own. A ridge that goes to infinity is cut at a point outside the picture. Computed on the CPU. In a session the segments and the bounds have a gradient in points and vertices. Example: with v = Voronoi(points), voronoi_plot_2d(points, v.vertices, v.ridge_points, v.ridge_vertices, v.ridge_indptr).
+// Its arrays: points (F64); vertices (F64); ridgePoints (I32); ridgeVertices (I32); ridgeIndptr (I32).
+// Its options: SpatialVoronoiPlot2dFurthestSite, SpatialVoronoiPlot2dAx.
+// It returns the function's outputs by name: finite_segments (data), infinite_segments (data), bounds (data), finite_ridges (data), infinite_ridges (data).
+//
+// Arrays:
+//   - points: The points of the diagram, (npoints, 2).
+//   - vertices: The Voronoi vertices, (nvertices, 2).
+//   - ridge_points: The two points each ridge lies between, (nridges, 2).
+//   - ridge_vertices: The vertices of the ridges, one list after another; -1 stands for one at
+//     infinity.
+//   - ridge_indptr: Where each ridge's list begins, (nridges + 1,).
+//
+// Outputs:
+//   - finite_segments: The ridges between two vertices, (count, 2, 2).
+//   - infinite_segments: The ridges that go to infinity, each from its vertex to a point outside
+//     the picture, (count, 2, 2); SciPy draws them dashed.
+//   - bounds: The picture's limits, a row (least, greatest) for x and one for y: the points' box
+//     and a tenth of it on each side.
+//   - finite_ridges: The ridge each finite segment is, a place in ridge_points.
+//   - infinite_ridges: The ridge each infinite segment is, a place in ridge_points.
+func SpatialVoronoiPlot2d(points Array, vertices Array, ridgePoints Array, ridgeVertices Array, ridgeIndptr Array, opts ...Option) (Outputs, error) {
+	return fnSpatialVoronoiPlot2d.call([]fnArray{{"points", points, 2}, {"vertices", vertices, 2}, {"ridge_points", ridgePoints, 2}, {"ridge_vertices", ridgeVertices, 1}, {"ridge_indptr", ridgeIndptr, 1}}, opts)
+}
+
+// SpatialVoronoiPlot2dFurthestSite sets furthest_site: Whether the diagram is the farthest-point one, whose open ridges go the other way. Default: False.
+func SpatialVoronoiPlot2dFurthestSite(v bool) Option { return With("furthest_site", Bool(v)) }
+
+// SpatialVoronoiPlot2dAx sets ax (None: give a Value, such as Int, Float, Str, Dict or None): Only None: nothing is drawn. Default: None.
+func SpatialVoronoiPlot2dAx(v Value) Option { return With("ax", v) }
+
 // SpatialMinkowskiDistanceP is spatial.minkowski_distance_p: The p-th power of the Minkowski distance between points (scipy.spatial.minkowski_distance_p): the sum of |y - x|^p along the last axis, over NumPy's broadcast of the others; for p = inf the greatest |y - x|. float64, the same bits on every device. Example: minkowski_distance_p([[0, 0], [0, 0]], [[1, 1], [0, 1]]) is [2, 1].
 // Its arrays: x (F64); y (F64).
 // Its options: SpatialMinkowskiDistancePP, SpatialMinkowskiDistancePDevice.
@@ -61633,7 +62328,7 @@ func SpecialChebysDevice(v string) Option { return With("device", Str(v)) }
 // SpecialChebysDeviceNone sets device to None.
 func SpecialChebysDeviceNone() Option { return With("device", None()) }
 
-// SpecialJacobi is special.jacobi: The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values; to differentiate in alpha or beta call eval_jacobi in a session. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5.
+// SpecialJacobi is special.jacobi: The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values. In a session coef has a gradient in alpha and beta to degree 10, and eval_jacobi's values one at any degree. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5.
 // Its options: SpecialJacobiN, SpecialJacobiAlpha, SpecialJacobiBeta, SpecialJacobiMonic, SpecialJacobiDevice.
 // It returns the SpecialPoly1d that holds its outputs (Array("c")).
 //
@@ -61705,7 +62400,7 @@ func SpecialLaguerreDevice(v string) Option { return With("device", Str(v)) }
 // SpecialLaguerreDeviceNone sets device to None.
 func SpecialLaguerreDeviceNone() Option { return With("device", None()) }
 
-// SpecialGenlaguerre is special.genlaguerre: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
+// SpecialGenlaguerre is special.genlaguerre: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
 // Its options: SpecialGenlaguerreN, SpecialGenlaguerreAlpha, SpecialGenlaguerreMonic, SpecialGenlaguerreDevice.
 // It returns the SpecialPoly1d that holds its outputs (Array("c")).
 //
@@ -61807,7 +62502,7 @@ func SpecialHermitenormDevice(v string) Option { return With("device", Str(v)) }
 // SpecialHermitenormDeviceNone sets device to None.
 func SpecialHermitenormDeviceNone() Option { return With("device", None()) }
 
-// SpecialGegenbauer is special.gegenbauer: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
+// SpecialGegenbauer is special.gegenbauer: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
 // Its options: SpecialGegenbauerN, SpecialGegenbauerAlpha, SpecialGegenbauerMonic, SpecialGegenbauerDevice.
 // It returns the SpecialPoly1d that holds its outputs (Array("c")).
 //
@@ -61942,7 +62637,7 @@ func SpecialShChebyuDevice(v string) Option { return With("device", Str(v)) }
 // SpecialShChebyuDeviceNone sets device to None.
 func SpecialShChebyuDeviceNone() Option { return With("device", None()) }
 
-// SpecialShJacobi is special.sh_jacobi: The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5.
+// SpecialShJacobi is special.sh_jacobi: The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. In a session coef has a gradient in p and q. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5.
 // Its options: SpecialShJacobiN, SpecialShJacobiP, SpecialShJacobiQ, SpecialShJacobiMonic, SpecialShJacobiDevice.
 // It returns the SpecialPoly1d that holds its outputs (Array("c")).
 //

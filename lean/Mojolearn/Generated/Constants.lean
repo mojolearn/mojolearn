@@ -9,7 +9,7 @@ import Mojolearn.Runtime
 namespace Mojolearn
 
 /-- The hash of the estimator schema these files were generated from: the loaded library must have been built from the same (checked when it loads). -/
-def schemaHash : UInt64 := 689975522184683072
+def schemaHash : UInt64 := 532808771388236960
 
 /-- The C interface version these files were generated for. -/
 def abiVersion : Nat := 17
@@ -44,6 +44,478 @@ namespace Mojolearn.Chem
 def DESCRIPTOR_NAMES : Array String := #["MolWt", "HeavyAtomMolWt", "HeavyAtomCount", "NumHeteroatoms", "RingCount", "NumHDonors", "NumHAcceptors", "NHOHCount", "NOCount", "NumRotatableBonds", "TPSA", "NumValenceElectrons"]
 
 end Mojolearn.Chem
+
+namespace Mojolearn.Constants
+
+/-- The ratio of a circle's circumference to its diameter. -/
+def pi : Float := 3.141592653589793
+
+/-- The golden ratio, (1 + sqrt(5)) / 2. -/
+def golden : Float := 1.618033988749895
+
+/-- The golden ratio, (1 + sqrt(5)) / 2. -/
+def golden_ratio : Float := 1.618033988749895
+
+/-- The SI prefix 10^30. -/
+def quetta : Float := 1e30
+
+/-- The SI prefix 10^27. -/
+def ronna : Float := 1e27
+
+/-- The SI prefix 10^24. -/
+def yotta : Float := 1e24
+
+/-- The SI prefix 10^21. -/
+def zetta : Float := 1e21
+
+/-- The SI prefix 10^18. -/
+def exa : Float := 1e18
+
+/-- The SI prefix 10^15. -/
+def peta : Float := 1000000000000000.0
+
+/-- The SI prefix 10^12. -/
+def tera : Float := 1000000000000.0
+
+/-- The SI prefix 10^9. -/
+def giga : Float := 1000000000.0
+
+/-- The SI prefix 10^6. -/
+def mega : Float := 1000000.0
+
+/-- The SI prefix 10^3. -/
+def kilo : Float := 1000.0
+
+/-- The SI prefix 10^2. -/
+def hecto : Float := 100.0
+
+/-- The SI prefix 10. -/
+def deka : Float := 10.0
+
+/-- The SI prefix 10^-1. -/
+def deci : Float := 0.1
+
+/-- The SI prefix 10^-2. -/
+def centi : Float := 0.01
+
+/-- The SI prefix 10^-3. -/
+def milli : Float := 0.001
+
+/-- The SI prefix 10^-6. -/
+def micro : Float := 1e-06
+
+/-- The SI prefix 10^-9. -/
+def nano : Float := 1e-09
+
+/-- The SI prefix 10^-12. -/
+def pico : Float := 1e-12
+
+/-- The SI prefix 10^-15. -/
+def femto : Float := 1e-15
+
+/-- The SI prefix 10^-18. -/
+def atto : Float := 1e-18
+
+/-- The SI prefix 10^-21. -/
+def zepto : Float := 1e-21
+
+/-- The SI prefix 10^-24. -/
+def yocto : Float := 1e-24
+
+/-- The SI prefix 10^-27. -/
+def ronto : Float := 1e-27
+
+/-- The SI prefix 10^-30. -/
+def quecto : Float := 1e-30
+
+/-- The binary prefix 2^10. -/
+def kibi : Int64 := 1024
+
+/-- The binary prefix 2^20. -/
+def mebi : Int64 := 1048576
+
+/-- The binary prefix 2^30. -/
+def gibi : Int64 := 1073741824
+
+/-- The binary prefix 2^40. -/
+def tebi : Int64 := 1099511627776
+
+/-- The binary prefix 2^50. -/
+def pebi : Int64 := 1125899906842624
+
+/-- The binary prefix 2^60. -/
+def exbi : Int64 := 1152921504606846976
+
+/-- The binary prefix 2^70, as a float64 (exact). -/
+def zebi : Float := 1.1805916207174113e21
+
+/-- The binary prefix 2^80, as a float64 (exact). -/
+def yobi : Float := 1.2089258196146292e24
+
+/-- The speed of light in vacuum (m / s). -/
+def c : Float := 299792458.0
+
+/-- The speed of light in vacuum (m / s). -/
+def speed_of_light : Float := 299792458.0
+
+/-- The vacuum magnetic permeability (N / A^2). -/
+def mu_0 : Float := 1.25663706127e-06
+
+/-- The vacuum electric permittivity (F / m). -/
+def epsilon_0 : Float := 8.8541878188e-12
+
+/-- The Planck constant (J s). -/
+def h : Float := 6.62607015e-34
+
+/-- The Planck constant (J s). -/
+def Planck : Float := 6.62607015e-34
+
+/-- The reduced Planck constant, h / (2 pi) (J s). -/
+def hbar : Float := 1.0545718176461565e-34
+
+/-- The Newtonian constant of gravitation (m^3 / (kg s^2)). -/
+def G : Float := 6.6743e-11
+
+/-- The Newtonian constant of gravitation (m^3 / (kg s^2)). -/
+def gravitational_constant : Float := 6.6743e-11
+
+/-- The standard acceleration of gravity (m / s^2). -/
+def g : Float := 9.80665
+
+/-- The elementary charge (C). -/
+def e : Float := 1.602176634e-19
+
+/-- The elementary charge (C). -/
+def elementary_charge : Float := 1.602176634e-19
+
+/-- The molar gas constant (J / (mol K)). -/
+def R : Float := 8.31446261815324
+
+/-- The molar gas constant (J / (mol K)). -/
+def gas_constant : Float := 8.31446261815324
+
+/-- The fine-structure constant. -/
+def alpha : Float := 0.0072973525643
+
+/-- The fine-structure constant. -/
+def fine_structure : Float := 0.0072973525643
+
+/-- The Avogadro constant (1 / mol). -/
+def N_A : Float := 6.02214076e23
+
+/-- The Avogadro constant (1 / mol). -/
+def Avogadro : Float := 6.02214076e23
+
+/-- The Boltzmann constant (J / K). -/
+def k : Float := 1.380649e-23
+
+/-- The Boltzmann constant (J / K). -/
+def Boltzmann : Float := 1.380649e-23
+
+/-- The Stefan-Boltzmann constant (W / (m^2 K^4)). -/
+def sigma : Float := 5.6703744191844294e-08
+
+/-- The Stefan-Boltzmann constant (W / (m^2 K^4)). -/
+def Stefan_Boltzmann : Float := 5.6703744191844294e-08
+
+/-- The Wien wavelength displacement law constant (m K). -/
+def Wien : Float := 0.0028977719551851727
+
+/-- The Rydberg constant (1 / m). -/
+def Rydberg : Float := 10973731.568157
+
+/-- A gram in kilograms. -/
+def gram : Float := 0.001
+
+/-- A metric ton in kilograms. -/
+def metric_ton : Float := 1000.0
+
+/-- A grain in kilograms. -/
+def grain : Float := 6.479891e-05
+
+/-- An avoirdupois pound in kilograms. -/
+def lb : Float := 0.45359237
+
+/-- An avoirdupois pound in kilograms. -/
+def pound : Float := 0.45359237
+
+/-- An inch version of a slug, one lbf s^2 / in, in kilograms. -/
+def blob : Float := 175.1268352464764
+
+/-- An inch version of a slug, one lbf s^2 / in, in kilograms. -/
+def slinch : Float := 175.1268352464764
+
+/-- A slug, one lbf s^2 / ft, in kilograms. -/
+def slug : Float := 14.593902937206364
+
+/-- An avoirdupois ounce in kilograms. -/
+def oz : Float := 0.028349523125
+
+/-- An avoirdupois ounce in kilograms. -/
+def ounce : Float := 0.028349523125
+
+/-- A stone, 14 pounds, in kilograms. -/
+def stone : Float := 6.35029318
+
+/-- A long ton, 2240 pounds, in kilograms. -/
+def long_ton : Float := 1016.0469088
+
+/-- A short ton, 2000 pounds, in kilograms. -/
+def short_ton : Float := 907.18474
+
+/-- A troy ounce in kilograms. -/
+def troy_ounce : Float := 0.0311034768
+
+/-- A troy pound in kilograms. -/
+def troy_pound : Float := 0.3732417216
+
+/-- A carat in kilograms. -/
+def carat : Float := 0.0002
+
+/-- The electron's mass (kg). -/
+def m_e : Float := 9.1093837139e-31
+
+/-- The electron's mass (kg). -/
+def electron_mass : Float := 9.1093837139e-31
+
+/-- The proton's mass (kg). -/
+def m_p : Float := 1.67262192595e-27
+
+/-- The proton's mass (kg). -/
+def proton_mass : Float := 1.67262192595e-27
+
+/-- The neutron's mass (kg). -/
+def m_n : Float := 1.67492750056e-27
+
+/-- The neutron's mass (kg). -/
+def neutron_mass : Float := 1.67492750056e-27
+
+/-- The atomic mass constant (kg). -/
+def m_u : Float := 1.66053906892e-27
+
+/-- The atomic mass constant (kg). -/
+def u : Float := 1.66053906892e-27
+
+/-- The atomic mass constant (kg). -/
+def atomic_mass : Float := 1.66053906892e-27
+
+/-- A degree in radians. -/
+def degree : Float := 0.017453292519943295
+
+/-- An arc minute in radians. -/
+def arcmin : Float := 0.0002908882086657216
+
+/-- An arc minute in radians. -/
+def arcminute : Float := 0.0002908882086657216
+
+/-- An arc second in radians. -/
+def arcsec : Float := 4.84813681109536e-06
+
+/-- An arc second in radians. -/
+def arcsecond : Float := 4.84813681109536e-06
+
+/-- A minute in seconds. -/
+def minute : Float := 60.0
+
+/-- An hour in seconds. -/
+def hour : Float := 3600.0
+
+/-- A day in seconds. -/
+def day : Float := 86400.0
+
+/-- A week in seconds. -/
+def week : Float := 604800.0
+
+/-- A year of 365 days in seconds. -/
+def year : Float := 31536000.0
+
+/-- A Julian year, 365.25 days, in seconds. -/
+def Julian_year : Float := 31557600.0
+
+/-- An inch in metres. -/
+def inch : Float := 0.0254
+
+/-- A foot in metres. -/
+def foot : Float := 0.3048
+
+/-- A yard in metres. -/
+def yard : Float := 0.9144
+
+/-- A mile in metres. -/
+def mile : Float := 1609.344
+
+/-- A thousandth of an inch in metres. -/
+def mil : Float := 2.54e-05
+
+/-- A typographic point, 1 / 72 inch, in metres. -/
+def pt : Float := 0.00035277777777777776
+
+/-- A typographic point, 1 / 72 inch, in metres. -/
+def point : Float := 0.00035277777777777776
+
+/-- A United States survey foot in metres. -/
+def survey_foot : Float := 0.3048006096012192
+
+/-- A United States survey mile in metres. -/
+def survey_mile : Float := 1609.3472186944373
+
+/-- A nautical mile in metres. -/
+def nautical_mile : Float := 1852.0
+
+/-- A fermi in metres. -/
+def fermi : Float := 1e-15
+
+/-- An angstrom in metres. -/
+def angstrom : Float := 1e-10
+
+/-- A micron in metres. -/
+def micron : Float := 1e-06
+
+/-- The astronomical unit in metres. -/
+def au : Float := 149597870700.0
+
+/-- The astronomical unit in metres. -/
+def astronomical_unit : Float := 149597870700.0
+
+/-- A light year, of a Julian year, in metres. -/
+def light_year : Float := 9460730472580800.0
+
+/-- A parsec in metres. -/
+def parsec : Float := 3.085677581491367e16
+
+/-- The standard atmosphere in pascals. -/
+def atm : Float := 101325.0
+
+/-- The standard atmosphere in pascals. -/
+def atmosphere : Float := 101325.0
+
+/-- A bar in pascals. -/
+def bar : Float := 100000.0
+
+/-- A torr, 1 / 760 atmosphere, in pascals. -/
+def torr : Float := 133.32236842105263
+
+/-- A torr, 1 / 760 atmosphere, in pascals. -/
+def mmHg : Float := 133.32236842105263
+
+/-- A pound-force per square inch in pascals. -/
+def psi : Float := 6894.757293168362
+
+/-- A hectare in square metres. -/
+def hectare : Float := 10000.0
+
+/-- An acre in square metres. -/
+def acre : Float := 4046.8564224
+
+/-- A litre in cubic metres. -/
+def litre : Float := 0.001
+
+/-- A litre in cubic metres. -/
+def liter : Float := 0.001
+
+/-- A United States gallon in cubic metres. -/
+def gallon : Float := 0.003785411784
+
+/-- A United States gallon in cubic metres. -/
+def gallon_US : Float := 0.003785411784
+
+/-- A United States fluid ounce in cubic metres. -/
+def fluid_ounce : Float := 2.95735295625e-05
+
+/-- A United States fluid ounce in cubic metres. -/
+def fluid_ounce_US : Float := 2.95735295625e-05
+
+/-- A barrel of oil, 42 United States gallons, in cubic metres. -/
+def bbl : Float := 0.158987294928
+
+/-- A barrel of oil, 42 United States gallons, in cubic metres. -/
+def barrel : Float := 0.158987294928
+
+/-- An imperial gallon in cubic metres. -/
+def gallon_imp : Float := 0.00454609
+
+/-- An imperial fluid ounce in cubic metres. -/
+def fluid_ounce_imp : Float := 2.84130625e-05
+
+/-- A kilometre per hour in metres per second. -/
+def kmh : Float := 0.2777777777777778
+
+/-- A mile per hour in metres per second. -/
+def mph : Float := 0.44704
+
+/-- About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second. -/
+def mach : Float := 340.5
+
+/-- About the speed of sound in air at 15 degrees Celsius and one atmosphere, in metres per second. -/
+def speed_of_sound : Float := 340.5
+
+/-- A knot, a nautical mile per hour, in metres per second. -/
+def knot : Float := 0.5144444444444445
+
+/-- Zero degrees Celsius in kelvins. -/
+def zero_Celsius : Float := 273.15
+
+/-- One degree Fahrenheit in kelvins, for differences of temperature alone. -/
+def degree_Fahrenheit : Float := 0.5555555555555556
+
+/-- An electron volt in joules. -/
+def eV : Float := 1.602176634e-19
+
+/-- An electron volt in joules. -/
+def electron_volt : Float := 1.602176634e-19
+
+/-- A thermochemical calorie in joules. -/
+def calorie : Float := 4.184
+
+/-- A thermochemical calorie in joules. -/
+def calorie_th : Float := 4.184
+
+/-- An International Steam Table calorie in joules. -/
+def calorie_IT : Float := 4.1868
+
+/-- An erg in joules. -/
+def erg : Float := 1e-07
+
+/-- A thermochemical British thermal unit in joules. -/
+def Btu_th : Float := 1054.3502644888888
+
+/-- An International Steam Table British thermal unit in joules. -/
+def Btu : Float := 1055.05585262
+
+/-- An International Steam Table British thermal unit in joules. -/
+def Btu_IT : Float := 1055.05585262
+
+/-- A ton of TNT in joules. -/
+def ton_TNT : Float := 4184000000.0
+
+/-- A horsepower, 550 foot pounds-force per second, in watts. -/
+def hp : Float := 745.6998715822702
+
+/-- A horsepower, 550 foot pounds-force per second, in watts. -/
+def horsepower : Float := 745.6998715822702
+
+/-- A dyne in newtons. -/
+def dyn : Float := 1e-05
+
+/-- A dyne in newtons. -/
+def dyne : Float := 1e-05
+
+/-- A pound-force in newtons. -/
+def lbf : Float := 4.4482216152605
+
+/-- A pound-force in newtons. -/
+def pound_force : Float := 4.4482216152605
+
+/-- A kilogram-force in newtons. -/
+def kgf : Float := 9.80665
+
+/-- A kilogram-force in newtons. -/
+def kilogram_force : Float := 9.80665
+
+/-- The 2022 CODATA recommended values: of each constant by its name the value, the unit and the standard uncertainty (0 where the value is exact). -/
+def physical_constants : Value := Value.map #[(Value.text "Angstrom star", Value.list #[Value.float 1.00001495e-10, Value.text "m", Value.float 9e-17]), (Value.text "Avogadro constant", Value.list #[Value.float 6.02214076e23, Value.text "mol^-1", Value.float 0.0]), (Value.text "Bohr magneton", Value.list #[Value.float 9.2740100657e-24, Value.text "J T^-1", Value.float 2.9e-33]), (Value.text "Bohr magneton in Hz/T", Value.list #[Value.float 13996244917.1, Value.text "Hz T^-1", Value.float 4.4]), (Value.text "Bohr magneton in K/T", Value.list #[Value.float 0.67171381472, Value.text "K T^-1", Value.float 2.1e-10]), (Value.text "Bohr magneton in eV/T", Value.list #[Value.float 5.7883817982e-05, Value.text "eV T^-1", Value.float 1.8e-14]), (Value.text "Bohr magneton in inverse meter per tesla", Value.list #[Value.float 46.686447719, Value.text "m^-1 T^-1", Value.float 1.5e-08]), (Value.text "Bohr radius", Value.list #[Value.float 5.29177210544e-11, Value.text "m", Value.float 8.2e-21]), (Value.text "Boltzmann constant", Value.list #[Value.float 1.380649e-23, Value.text "J K^-1", Value.float 0.0]), (Value.text "Boltzmann constant in Hz/K", Value.list #[Value.float 20836619123.32757, Value.text "Hz K^-1", Value.float 0.0]), (Value.text "Boltzmann constant in eV/K", Value.list #[Value.float 8.617333262145177e-05, Value.text "eV K^-1", Value.float 0.0]), (Value.text "Boltzmann constant in inverse meter per kelvin", Value.list #[Value.float 69.50348004861274, Value.text "m^-1 K^-1", Value.float 0.0]), (Value.text "Compton wavelength", Value.list #[Value.float 2.42631023538e-12, Value.text "m", Value.float 7.6e-22]), (Value.text "Copper x unit", Value.list #[Value.float 1.00207697e-13, Value.text "m", Value.float 2.8e-20]), (Value.text "Faraday constant", Value.list #[Value.float 96485.33212331001, Value.text "C mol^-1", Value.float 0.0]), (Value.text "Fermi coupling constant", Value.list #[Value.float 1.1663787e-05, Value.text "GeV^-2", Value.float 6e-12]), (Value.text "Hartree energy", Value.list #[Value.float 4.359744722206e-18, Value.text "J", Value.float 4.8e-30]), (Value.text "Hartree energy in eV", Value.list #[Value.float 27.211386245981, Value.text "eV", Value.float 3e-11]), (Value.text "Josephson constant", Value.list #[Value.float 483597848416983.6, Value.text "Hz V^-1", Value.float 0.0]), (Value.text "Loschmidt constant (273.15 K, 100 kPa)", Value.list #[Value.float 2.6516458048837345e25, Value.text "m^-3", Value.float 0.0]), (Value.text "Loschmidt constant (273.15 K, 101.325 kPa)", Value.list #[Value.float 2.686780111798444e25, Value.text "m^-3", Value.float 0.0]), (Value.text "Molybdenum x unit", Value.list #[Value.float 1.00209952e-13, Value.text "m", Value.float 5.3e-20]), (Value.text "Newtonian constant of gravitation", Value.list #[Value.float 6.6743e-11, Value.text "m^3 kg^-1 s^-2", Value.float 1.5e-15]), (Value.text "Newtonian constant of gravitation over h-bar c", Value.list #[Value.float 6.70883e-39, Value.text "(GeV/c^2)^-2", Value.float 1.5e-43]), (Value.text "Planck constant", Value.list #[Value.float 6.62607015e-34, Value.text "J Hz^-1", Value.float 0.0]), (Value.text "Planck constant in eV/Hz", Value.list #[Value.float 4.135667696923859e-15, Value.text "eV Hz^-1", Value.float 0.0]), (Value.text "Planck length", Value.list #[Value.float 1.616255e-35, Value.text "m", Value.float 1.8e-40]), (Value.text "Planck mass", Value.list #[Value.float 2.176434e-08, Value.text "kg", Value.float 2.4e-13]), (Value.text "Planck mass energy equivalent in GeV", Value.list #[Value.float 1.22089e19, Value.text "GeV", Value.float 140000000000000.0]), (Value.text "Planck temperature", Value.list #[Value.float 1.416784e32, Value.text "K", Value.float 1.6e27]), (Value.text "Planck time", Value.list #[Value.float 5.391247e-44, Value.text "s", Value.float 6e-49]), (Value.text "Rydberg constant", Value.list #[Value.float 10973731.568157, Value.text "m^-1", Value.float 1.2e-05]), (Value.text "Rydberg constant times c in Hz", Value.list #[Value.float 3289841960250000.0, Value.text "Hz", Value.float 3600.0]), (Value.text "Rydberg constant times hc in J", Value.list #[Value.float 2.179872361103e-18, Value.text "J", Value.float 2.4e-30]), (Value.text "Rydberg constant times hc in eV", Value.list #[Value.float 13.60569312299, Value.text "eV", Value.float 1.5e-11]), (Value.text "Sackur-Tetrode constant (1 K, 100 kPa)", Value.list #[Value.float (-1.15170753496), Value.text "", Value.float 4.7e-10]), (Value.text "Sackur-Tetrode constant (1 K, 101.325 kPa)", Value.list #[Value.float (-1.16487052149), Value.text "", Value.float 4.7e-10]), (Value.text "Stefan-Boltzmann constant", Value.list #[Value.float 5.6703744191844294e-08, Value.text "W m^-2 K^-4", Value.float 0.0]), (Value.text "Thomson cross section", Value.list #[Value.float 6.6524587051e-29, Value.text "m^2", Value.float 6.2e-38]), (Value.text "W to Z mass ratio", Value.list #[Value.float 0.88145, Value.text "", Value.float 0.00013]), (Value.text "Wien frequency displacement law constant", Value.list #[Value.float 58789257576.46825, Value.text "Hz K^-1", Value.float 0.0]), (Value.text "Wien wavelength displacement law constant", Value.list #[Value.float 0.0028977719551851727, Value.text "m K", Value.float 0.0]), (Value.text "alpha particle mass", Value.list #[Value.float 6.644657345e-27, Value.text "kg", Value.float 2.1e-36]), (Value.text "alpha particle mass energy equivalent", Value.list #[Value.float 5.9719201997e-10, Value.text "J", Value.float 1.9e-19]), (Value.text "alpha particle mass energy equivalent in MeV", Value.list #[Value.float 3727.3794118, Value.text "MeV", Value.float 1.2e-06]), (Value.text "alpha particle mass in u", Value.list #[Value.float 4.001506179129, Value.text "u", Value.float 6.2e-11]), (Value.text "alpha particle molar mass", Value.list #[Value.float 0.0040015061833, Value.text "kg mol^-1", Value.float 1.2e-12]), (Value.text "alpha particle relative atomic mass", Value.list #[Value.float 4.001506179129, Value.text "", Value.float 6.2e-11]), (Value.text "alpha particle rms charge radius", Value.list #[Value.float 1.6785e-15, Value.text "m", Value.float 2.1e-18]), (Value.text "alpha particle-electron mass ratio", Value.list #[Value.float 7294.29954171, Value.text "", Value.float 1.7e-07]), (Value.text "alpha particle-proton mass ratio", Value.list #[Value.float 3.972599690252, Value.text "", Value.float 7e-11]), (Value.text "atomic mass constant", Value.list #[Value.float 1.66053906892e-27, Value.text "kg", Value.float 5.2e-37]), (Value.text "atomic mass constant energy equivalent", Value.list #[Value.float 1.49241808768e-10, Value.text "J", Value.float 4.6e-20]), (Value.text "atomic mass constant energy equivalent in MeV", Value.list #[Value.float 931.49410372, Value.text "MeV", Value.float 2.9e-07]), (Value.text "atomic mass unit-electron volt relationship", Value.list #[Value.float 931494103.72, Value.text "eV", Value.float 0.29]), (Value.text "atomic mass unit-hartree relationship", Value.list #[Value.float 34231776.922, Value.text "E_h", Value.float 0.011]), (Value.text "atomic mass unit-hertz relationship", Value.list #[Value.float 2.25234272185e23, Value.text "Hz", Value.float 70000000000000.0]), (Value.text "atomic mass unit-inverse meter relationship", Value.list #[Value.float 751300662090000.0, Value.text "m^-1", Value.float 230000.0]), (Value.text "atomic mass unit-joule relationship", Value.list #[Value.float 1.49241808768e-10, Value.text "J", Value.float 4.6e-20]), (Value.text "atomic mass unit-kelvin relationship", Value.list #[Value.float 10809540206700.0, Value.text "K", Value.float 3400.0]), (Value.text "atomic mass unit-kilogram relationship", Value.list #[Value.float 1.66053906892e-27, Value.text "kg", Value.float 5.2e-37]), (Value.text "atomic unit of 1st hyperpolarizability", Value.list #[Value.float 3.2063612996e-53, Value.text "C^3 m^3 J^-2", Value.float 1.5e-62]), (Value.text "atomic unit of 2nd hyperpolarizability", Value.list #[Value.float 6.2353799735e-65, Value.text "C^4 m^4 J^-3", Value.float 3.9e-74]), (Value.text "atomic unit of action", Value.list #[Value.float 1.0545718176461565e-34, Value.text "J s", Value.float 0.0]), (Value.text "atomic unit of charge", Value.list #[Value.float 1.602176634e-19, Value.text "C", Value.float 0.0]), (Value.text "atomic unit of charge density", Value.list #[Value.float 1081202386770.0, Value.text "C m^-3", Value.float 510.0]), (Value.text "atomic unit of current", Value.list #[Value.float 0.0066236182375082, Value.text "A", Value.float 7.2e-15]), (Value.text "atomic unit of electric dipole mom.", Value.list #[Value.float 8.4783536198e-30, Value.text "C m", Value.float 1.3e-39]), (Value.text "atomic unit of electric field", Value.list #[Value.float 514220675112.0, Value.text "V m^-1", Value.float 80.0]), (Value.text "atomic unit of electric field gradient", Value.list #[Value.float 9.7173624424e21, Value.text "V m^-2", Value.float 3000000000000.0]), (Value.text "atomic unit of electric polarizability", Value.list #[Value.float 1.64877727212e-41, Value.text "C^2 m^2 J^-1", Value.float 5.1e-51]), (Value.text "atomic unit of electric potential", Value.list #[Value.float 27.211386245981, Value.text "V", Value.float 3e-11]), (Value.text "atomic unit of electric quadrupole mom.", Value.list #[Value.float 4.4865515185e-40, Value.text "C m^2", Value.float 1.4e-49]), (Value.text "atomic unit of energy", Value.list #[Value.float 4.359744722206e-18, Value.text "J", Value.float 4.8e-30]), (Value.text "atomic unit of force", Value.list #[Value.float 8.2387235038e-08, Value.text "N", Value.float 1.3e-17]), (Value.text "atomic unit of length", Value.list #[Value.float 5.29177210544e-11, Value.text "m", Value.float 8.2e-21]), (Value.text "atomic unit of mag. dipole mom.", Value.list #[Value.float 1.85480201315e-23, Value.text "J T^-1", Value.float 5.8e-33]), (Value.text "atomic unit of mag. flux density", Value.list #[Value.float 235051.757077, Value.text "T", Value.float 7.3e-05]), (Value.text "atomic unit of magnetizability", Value.list #[Value.float 7.8910365794e-29, Value.text "J T^-2", Value.float 4.9e-38]), (Value.text "atomic unit of mass", Value.list #[Value.float 9.1093837139e-31, Value.text "kg", Value.float 2.8e-40]), (Value.text "atomic unit of momentum", Value.list #[Value.float 1.99285191545e-24, Value.text "kg m s^-1", Value.float 3.1e-34]), (Value.text "atomic unit of permittivity", Value.list #[Value.float 1.1126500562e-10, Value.text "F m^-1", Value.float 1.7e-20]), (Value.text "atomic unit of time", Value.list #[Value.float 2.4188843265864e-17, Value.text "s", Value.float 2.6e-29]), (Value.text "atomic unit of velocity", Value.list #[Value.float 2187691.26216, Value.text "m s^-1", Value.float 0.00034]), (Value.text "characteristic impedance of vacuum", Value.list #[Value.float 376.730313412, Value.text "ohm", Value.float 5.9e-08]), (Value.text "classical electron radius", Value.list #[Value.float 2.8179403205e-15, Value.text "m", Value.float 1.3e-24]), (Value.text "conductance quantum", Value.list #[Value.float 7.74809172986365e-05, Value.text "S", Value.float 0.0]), (Value.text "conventional value of Josephson constant", Value.list #[Value.float 483597900000000.0, Value.text "Hz V^-1", Value.float 0.0]), (Value.text "conventional value of ampere-90", Value.list #[Value.float 1.0000000888714382, Value.text "A", Value.float 0.0]), (Value.text "conventional value of coulomb-90", Value.list #[Value.float 1.0000000888714382, Value.text "C", Value.float 0.0]), (Value.text "conventional value of farad-90", Value.list #[Value.float 0.9999999822063328, Value.text "F", Value.float 0.0]), (Value.text "conventional value of henry-90", Value.list #[Value.float 1.0000000177936677, Value.text "H", Value.float 0.0]), (Value.text "conventional value of ohm-90", Value.list #[Value.float 1.0000000177936677, Value.text "ohm", Value.float 0.0]), (Value.text "conventional value of volt-90", Value.list #[Value.float 1.0000001066651072, Value.text "V", Value.float 0.0]), (Value.text "conventional value of von Klitzing constant", Value.list #[Value.float 25812.807, Value.text "ohm", Value.float 0.0]), (Value.text "conventional value of watt-90", Value.list #[Value.float 1.0000001955365547, Value.text "W", Value.float 0.0]), (Value.text "deuteron g factor", Value.list #[Value.float 0.8574382335, Value.text "", Value.float 2.2e-09]), (Value.text "deuteron mag. mom.", Value.list #[Value.float 4.330735087e-27, Value.text "J T^-1", Value.float 1.1e-35]), (Value.text "deuteron mag. mom. to Bohr magneton ratio", Value.list #[Value.float 0.0004669754568, Value.text "", Value.float 1.2e-12]), (Value.text "deuteron mag. mom. to nuclear magneton ratio", Value.list #[Value.float 0.8574382335, Value.text "", Value.float 2.2e-09]), (Value.text "deuteron mass", Value.list #[Value.float 3.3435837768e-27, Value.text "kg", Value.float 1e-36]), (Value.text "deuteron mass energy equivalent", Value.list #[Value.float 3.00506323491e-10, Value.text "J", Value.float 9.4e-20]), (Value.text "deuteron mass energy equivalent in MeV", Value.list #[Value.float 1875.612945, Value.text "MeV", Value.float 5.8e-07]), (Value.text "deuteron mass in u", Value.list #[Value.float 2.013553212544, Value.text "u", Value.float 1.5e-11]), (Value.text "deuteron molar mass", Value.list #[Value.float 0.00201355321466, Value.text "kg mol^-1", Value.float 6.3e-13]), (Value.text "deuteron relative atomic mass", Value.list #[Value.float 2.013553212544, Value.text "", Value.float 1.5e-11]), (Value.text "deuteron rms charge radius", Value.list #[Value.float 2.12778e-15, Value.text "m", Value.float 2.7e-19]), (Value.text "deuteron-electron mag. mom. ratio", Value.list #[Value.float (-0.000466434555), Value.text "", Value.float 1.2e-12]), (Value.text "deuteron-electron mass ratio", Value.list #[Value.float 3670.482967655, Value.text "", Value.float 6.3e-08]), (Value.text "deuteron-neutron mag. mom. ratio", Value.list #[Value.float (-0.44820652), Value.text "", Value.float 1.1e-07]), (Value.text "deuteron-proton mag. mom. ratio", Value.list #[Value.float 0.3070122093, Value.text "", Value.float 7.9e-10]), (Value.text "deuteron-proton mass ratio", Value.list #[Value.float 1.9990075012699, Value.text "", Value.float 8.4e-12]), (Value.text "electron charge to mass quotient", Value.list #[Value.float (-175882000838.0), Value.text "C kg^-1", Value.float 55.0]), (Value.text "electron g factor", Value.list #[Value.float (-2.00231930436092), Value.text "", Value.float 3.6e-13]), (Value.text "electron gyromag. ratio", Value.list #[Value.float 176085962784.0, Value.text "s^-1 T^-1", Value.float 55.0]), (Value.text "electron gyromag. ratio in MHz/T", Value.list #[Value.float 28024.9513861, Value.text "MHz T^-1", Value.float 8.7e-06]), (Value.text "electron mag. mom.", Value.list #[Value.float (-9.2847646917e-24), Value.text "J T^-1", Value.float 2.9e-33]), (Value.text "electron mag. mom. anomaly", Value.list #[Value.float 0.00115965218046, Value.text "", Value.float 1.8e-13]), (Value.text "electron mag. mom. to Bohr magneton ratio", Value.list #[Value.float (-1.00115965218046), Value.text "", Value.float 1.8e-13]), (Value.text "electron mag. mom. to nuclear magneton ratio", Value.list #[Value.float (-1838.281971877), Value.text "", Value.float 3.2e-08]), (Value.text "electron mass", Value.list #[Value.float 9.1093837139e-31, Value.text "kg", Value.float 2.8e-40]), (Value.text "electron mass energy equivalent", Value.list #[Value.float 8.187105788e-14, Value.text "J", Value.float 2.6e-23]), (Value.text "electron mass energy equivalent in MeV", Value.list #[Value.float 0.51099895069, Value.text "MeV", Value.float 1.6e-10]), (Value.text "electron mass in u", Value.list #[Value.float 0.0005485799090441, Value.text "u", Value.float 9.7e-15]), (Value.text "electron molar mass", Value.list #[Value.float 5.4857990962e-07, Value.text "kg mol^-1", Value.float 1.7e-16]), (Value.text "electron relative atomic mass", Value.list #[Value.float 0.0005485799090441, Value.text "", Value.float 9.7e-15]), (Value.text "electron to alpha particle mass ratio", Value.list #[Value.float 0.0001370933554733, Value.text "", Value.float 3.2e-15]), (Value.text "electron to shielded helion mag. mom. ratio", Value.list #[Value.float 864.05823986, Value.text "", Value.float 7e-07]), (Value.text "electron to shielded proton mag. mom. ratio", Value.list #[Value.float (-658.2275856), Value.text "", Value.float 2.7e-06]), (Value.text "electron volt", Value.list #[Value.float 1.602176634e-19, Value.text "J", Value.float 0.0]), (Value.text "electron volt-atomic mass unit relationship", Value.list #[Value.float 1.07354410083e-09, Value.text "u", Value.float 3.3e-19]), (Value.text "electron volt-hartree relationship", Value.list #[Value.float 0.036749322175665, Value.text "E_h", Value.float 4e-14]), (Value.text "electron volt-hertz relationship", Value.list #[Value.float 241798924208491.8, Value.text "Hz", Value.float 0.0]), (Value.text "electron volt-inverse meter relationship", Value.list #[Value.float 806554.3937349211, Value.text "m^-1", Value.float 0.0]), (Value.text "electron volt-joule relationship", Value.list #[Value.float 1.602176634e-19, Value.text "J", Value.float 0.0]), (Value.text "electron volt-kelvin relationship", Value.list #[Value.float 11604.518121550083, Value.text "K", Value.float 0.0]), (Value.text "electron volt-kilogram relationship", Value.list #[Value.float 1.782661921627898e-36, Value.text "kg", Value.float 0.0]), (Value.text "electron-deuteron mag. mom. ratio", Value.list #[Value.float (-2143.9234921), Value.text "", Value.float 5.6e-06]), (Value.text "electron-deuteron mass ratio", Value.list #[Value.float 0.0002724437107629, Value.text "", Value.float 4.7e-15]), (Value.text "electron-helion mass ratio", Value.list #[Value.float 0.0001819543074649, Value.text "", Value.float 5.3e-15]), (Value.text "electron-muon mag. mom. ratio", Value.list #[Value.float 206.7669881, Value.text "", Value.float 4.6e-06]), (Value.text "electron-muon mass ratio", Value.list #[Value.float 0.0048363317, Value.text "", Value.float 1.1e-10]), (Value.text "electron-neutron mag. mom. ratio", Value.list #[Value.float 960.92048, Value.text "", Value.float 0.00023]), (Value.text "electron-neutron mass ratio", Value.list #[Value.float 0.00054386734416, Value.text "", Value.float 2.2e-13]), (Value.text "electron-proton mag. mom. ratio", Value.list #[Value.float (-658.21068789), Value.text "", Value.float 1.9e-07]), (Value.text "electron-proton mass ratio", Value.list #[Value.float 0.0005446170214889, Value.text "", Value.float 9.4e-15]), (Value.text "electron-tau mass ratio", Value.list #[Value.float 0.000287585, Value.text "", Value.float 1.9e-08]), (Value.text "electron-triton mass ratio", Value.list #[Value.float 0.0001819200062327, Value.text "", Value.float 6.8e-15]), (Value.text "elementary charge", Value.list #[Value.float 1.602176634e-19, Value.text "C", Value.float 0.0]), (Value.text "elementary charge over h-bar", Value.list #[Value.float 1519267447878626.2, Value.text "A J^-1", Value.float 0.0]), (Value.text "fine-structure constant", Value.list #[Value.float 0.0072973525643, Value.text "", Value.float 1.1e-12]), (Value.text "first radiation constant", Value.list #[Value.float 3.741771852192758e-16, Value.text "W m^2", Value.float 0.0]), (Value.text "first radiation constant for spectral radiance", Value.list #[Value.float 1.1910429723971884e-16, Value.text "W m^2 sr^-1", Value.float 0.0]), (Value.text "hartree-atomic mass unit relationship", Value.list #[Value.float 2.92126231797e-08, Value.text "u", Value.float 9.1e-18]), (Value.text "hartree-electron volt relationship", Value.list #[Value.float 27.211386245981, Value.text "eV", Value.float 3e-11]), (Value.text "hartree-hertz relationship", Value.list #[Value.float 6579683920499900.0, Value.text "Hz", Value.float 7200.0]), (Value.text "hartree-inverse meter relationship", Value.list #[Value.float 21947463.136314, Value.text "m^-1", Value.float 2.4e-05]), (Value.text "hartree-joule relationship", Value.list #[Value.float 4.359744722206e-18, Value.text "J", Value.float 4.8e-30]), (Value.text "hartree-kelvin relationship", Value.list #[Value.float 315775.02480398, Value.text "K", Value.float 3.4e-07]), (Value.text "hartree-kilogram relationship", Value.list #[Value.float 4.8508702095419e-35, Value.text "kg", Value.float 5.3e-47]), (Value.text "helion g factor", Value.list #[Value.float (-4.2552506995), Value.text "", Value.float 3.4e-09]), (Value.text "helion mag. mom.", Value.list #[Value.float (-1.07461755198e-26), Value.text "J T^-1", Value.float 9.3e-36]), (Value.text "helion mag. mom. to Bohr magneton ratio", Value.list #[Value.float (-0.00115874098083), Value.text "", Value.float 9.4e-13]), (Value.text "helion mag. mom. to nuclear magneton ratio", Value.list #[Value.float (-2.1276253498), Value.text "", Value.float 1.7e-09]), (Value.text "helion mass", Value.list #[Value.float 5.0064127862e-27, Value.text "kg", Value.float 1.6e-36]), (Value.text "helion mass energy equivalent", Value.list #[Value.float 4.4995394185e-10, Value.text "J", Value.float 1.4e-19]), (Value.text "helion mass energy equivalent in MeV", Value.list #[Value.float 2808.39161112, Value.text "MeV", Value.float 8.8e-07]), (Value.text "helion mass in u", Value.list #[Value.float 3.014932246932, Value.text "u", Value.float 7.4e-11]), (Value.text "helion molar mass", Value.list #[Value.float 0.0030149322501, Value.text "kg mol^-1", Value.float 9.4e-13]), (Value.text "helion relative atomic mass", Value.list #[Value.float 3.014932246932, Value.text "", Value.float 7.4e-11]), (Value.text "helion shielding shift", Value.list #[Value.float 5.9967029e-05, Value.text "", Value.float 2.3e-11]), (Value.text "helion-electron mass ratio", Value.list #[Value.float 5495.88527984, Value.text "", Value.float 1.6e-07]), (Value.text "helion-proton mass ratio", Value.list #[Value.float 2.993152671552, Value.text "", Value.float 7e-11]), (Value.text "hertz-atomic mass unit relationship", Value.list #[Value.float 4.439821659e-24, Value.text "u", Value.float 1.4e-33]), (Value.text "hertz-electron volt relationship", Value.list #[Value.float 4.135667696923859e-15, Value.text "eV", Value.float 0.0]), (Value.text "hertz-hartree relationship", Value.list #[Value.float 1.5198298460574e-16, Value.text "E_h", Value.float 1.7e-28]), (Value.text "hertz-inverse meter relationship", Value.list #[Value.float 3.3356409519815204e-09, Value.text "m^-1", Value.float 0.0]), (Value.text "hertz-joule relationship", Value.list #[Value.float 6.62607015e-34, Value.text "J", Value.float 0.0]), (Value.text "hertz-kelvin relationship", Value.list #[Value.float 4.799243073366221e-11, Value.text "K", Value.float 0.0]), (Value.text "hertz-kilogram relationship", Value.list #[Value.float 7.372497323812708e-51, Value.text "kg", Value.float 0.0]), (Value.text "hyperfine transition frequency of Cs-133", Value.list #[Value.float 9192631770.0, Value.text "Hz", Value.float 0.0]), (Value.text "inverse fine-structure constant", Value.list #[Value.float 137.035999177, Value.text "", Value.float 2.1e-08]), (Value.text "inverse meter-atomic mass unit relationship", Value.list #[Value.float 1.33102504824e-15, Value.text "u", Value.float 4.1e-25]), (Value.text "inverse meter-electron volt relationship", Value.list #[Value.float 1.2398419843320026e-06, Value.text "eV", Value.float 0.0]), (Value.text "inverse meter-hartree relationship", Value.list #[Value.float 4.5563352529132e-08, Value.text "E_h", Value.float 5e-20]), (Value.text "inverse meter-hertz relationship", Value.list #[Value.float 299792458.0, Value.text "Hz", Value.float 0.0]), (Value.text "inverse meter-joule relationship", Value.list #[Value.float 1.9864458571489286e-25, Value.text "J", Value.float 0.0]), (Value.text "inverse meter-kelvin relationship", Value.list #[Value.float 0.014387768775039339, Value.text "K", Value.float 0.0]), (Value.text "inverse meter-kilogram relationship", Value.list #[Value.float 2.2102190943042335e-42, Value.text "kg", Value.float 0.0]), (Value.text "inverse of conductance quantum", Value.list #[Value.float 12906.403729652253, Value.text "ohm", Value.float 0.0]), (Value.text "joule-atomic mass unit relationship", Value.list #[Value.float 6700535247.1, Value.text "u", Value.float 2.1]), (Value.text "joule-electron volt relationship", Value.list #[Value.float 6.241509074460762e18, Value.text "eV", Value.float 0.0]), (Value.text "joule-hartree relationship", Value.list #[Value.float 2.2937122783969e17, Value.text "E_h", Value.float 250000.0]), (Value.text "joule-hertz relationship", Value.list #[Value.float 1.5091901796421518e33, Value.text "Hz", Value.float 0.0]), (Value.text "joule-inverse meter relationship", Value.list #[Value.float 5.034116567542709e24, Value.text "m^-1", Value.float 0.0]), (Value.text "joule-kelvin relationship", Value.list #[Value.float 7.242970516039921e22, Value.text "K", Value.float 0.0]), (Value.text "joule-kilogram relationship", Value.list #[Value.float 1.1126500560536185e-17, Value.text "kg", Value.float 0.0]), (Value.text "kelvin-atomic mass unit relationship", Value.list #[Value.float 9.2510872884e-14, Value.text "u", Value.float 2.9e-23]), (Value.text "kelvin-electron volt relationship", Value.list #[Value.float 8.617333262145177e-05, Value.text "eV", Value.float 0.0]), (Value.text "kelvin-hartree relationship", Value.list #[Value.float 3.1668115634564e-06, Value.text "E_h", Value.float 3.5e-18]), (Value.text "kelvin-hertz relationship", Value.list #[Value.float 20836619123.32757, Value.text "Hz", Value.float 0.0]), (Value.text "kelvin-inverse meter relationship", Value.list #[Value.float 69.50348004861274, Value.text "m^-1", Value.float 0.0]), (Value.text "kelvin-joule relationship", Value.list #[Value.float 1.380649e-23, Value.text "J", Value.float 0.0]), (Value.text "kelvin-kilogram relationship", Value.list #[Value.float 1.5361791872403723e-40, Value.text "kg", Value.float 0.0]), (Value.text "kilogram-atomic mass unit relationship", Value.list #[Value.float 6.0221407537e26, Value.text "u", Value.float 1.9e17]), (Value.text "kilogram-electron volt relationship", Value.list #[Value.float 5.609588603804452e35, Value.text "eV", Value.float 0.0]), (Value.text "kilogram-hartree relationship", Value.list #[Value.float 2.0614857887415e34, Value.text "E_h", Value.float 2.2e22]), (Value.text "kilogram-hertz relationship", Value.list #[Value.float 1.3563924896521321e50, Value.text "Hz", Value.float 0.0]), (Value.text "kilogram-inverse meter relationship", Value.list #[Value.float 4.524438335443823e41, Value.text "m^-1", Value.float 0.0]), (Value.text "kilogram-joule relationship", Value.list #[Value.float 8.987551787368176e16, Value.text "J", Value.float 0.0]), (Value.text "kilogram-kelvin relationship", Value.list #[Value.float 6.509657260728958e39, Value.text "K", Value.float 0.0]), (Value.text "lattice parameter of silicon", Value.list #[Value.float 5.431020511e-10, Value.text "m", Value.float 8.9e-18]), (Value.text "lattice spacing of ideal Si (220)", Value.list #[Value.float 1.920155716e-10, Value.text "m", Value.float 3.2e-18]), (Value.text "luminous efficacy", Value.list #[Value.float 683.0, Value.text "lm W^-1", Value.float 0.0]), (Value.text "mag. flux quantum", Value.list #[Value.float 2.0678338484619295e-15, Value.text "Wb", Value.float 0.0]), (Value.text "molar Planck constant", Value.list #[Value.float 3.9903127128934316e-10, Value.text "J Hz^-1 mol^-1", Value.float 0.0]), (Value.text "molar gas constant", Value.list #[Value.float 8.31446261815324, Value.text "J mol^-1 K^-1", Value.float 0.0]), (Value.text "molar mass constant", Value.list #[Value.float 0.00100000000105, Value.text "kg mol^-1", Value.float 3.1e-13]), (Value.text "molar mass of carbon-12", Value.list #[Value.float 0.0120000000126, Value.text "kg mol^-1", Value.float 3.7e-12]), (Value.text "molar volume of ideal gas (273.15 K, 100 kPa)", Value.list #[Value.float 0.022710954641485575, Value.text "m^3 mol^-1", Value.float 0.0]), (Value.text "molar volume of ideal gas (273.15 K, 101.325 kPa)", Value.list #[Value.float 0.022413969545014137, Value.text "m^3 mol^-1", Value.float 0.0]), (Value.text "molar volume of silicon", Value.list #[Value.float 1.205883199e-05, Value.text "m^3 mol^-1", Value.float 6e-13]), (Value.text "muon Compton wavelength", Value.list #[Value.float 1.17344411e-14, Value.text "m", Value.float 2.6e-22]), (Value.text "muon g factor", Value.list #[Value.float (-2.00233184123), Value.text "", Value.float 8.2e-10]), (Value.text "muon mag. mom.", Value.list #[Value.float (-4.4904483e-26), Value.text "J T^-1", Value.float 1e-33]), (Value.text "muon mag. mom. anomaly", Value.list #[Value.float 0.00116592062, Value.text "", Value.float 4.1e-10]), (Value.text "muon mag. mom. to Bohr magneton ratio", Value.list #[Value.float (-0.00484197048), Value.text "", Value.float 1.1e-10]), (Value.text "muon mag. mom. to nuclear magneton ratio", Value.list #[Value.float (-8.89059704), Value.text "", Value.float 2e-07]), (Value.text "muon mass", Value.list #[Value.float 1.883531627e-28, Value.text "kg", Value.float 4.2e-36]), (Value.text "muon mass energy equivalent", Value.list #[Value.float 1.692833804e-11, Value.text "J", Value.float 3.8e-19]), (Value.text "muon mass energy equivalent in MeV", Value.list #[Value.float 105.6583755, Value.text "MeV", Value.float 2.3e-06]), (Value.text "muon mass in u", Value.list #[Value.float 0.1134289257, Value.text "u", Value.float 2.5e-09]), (Value.text "muon molar mass", Value.list #[Value.float 0.0001134289258, Value.text "kg mol^-1", Value.float 2.5e-12]), (Value.text "muon-electron mass ratio", Value.list #[Value.float 206.7682827, Value.text "", Value.float 4.6e-06]), (Value.text "muon-neutron mass ratio", Value.list #[Value.float 0.1124545168, Value.text "", Value.float 2.5e-09]), (Value.text "muon-proton mag. mom. ratio", Value.list #[Value.float (-3.183345146), Value.text "", Value.float 7.1e-08]), (Value.text "muon-proton mass ratio", Value.list #[Value.float 0.1126095262, Value.text "", Value.float 2.5e-09]), (Value.text "muon-tau mass ratio", Value.list #[Value.float 0.0594635, Value.text "", Value.float 4e-06]), (Value.text "natural unit of action", Value.list #[Value.float 1.0545718176461565e-34, Value.text "J s", Value.float 0.0]), (Value.text "natural unit of action in eV s", Value.list #[Value.float 6.582119569509066e-16, Value.text "eV s", Value.float 0.0]), (Value.text "natural unit of energy", Value.list #[Value.float 8.187105788e-14, Value.text "J", Value.float 2.6e-23]), (Value.text "natural unit of energy in MeV", Value.list #[Value.float 0.51099895069, Value.text "MeV", Value.float 1.6e-10]), (Value.text "natural unit of length", Value.list #[Value.float 3.8615926744e-13, Value.text "m", Value.float 1.2e-22]), (Value.text "natural unit of mass", Value.list #[Value.float 9.1093837139e-31, Value.text "kg", Value.float 2.8e-40]), (Value.text "natural unit of momentum", Value.list #[Value.float 2.73092453446e-22, Value.text "kg m s^-1", Value.float 8.5e-32]), (Value.text "natural unit of momentum in MeV/c", Value.list #[Value.float 0.51099895069, Value.text "MeV/c", Value.float 1.6e-10]), (Value.text "natural unit of time", Value.list #[Value.float 1.28808866644e-21, Value.text "s", Value.float 4e-31]), (Value.text "natural unit of velocity", Value.list #[Value.float 299792458.0, Value.text "m s^-1", Value.float 0.0]), (Value.text "neutron Compton wavelength", Value.list #[Value.float 1.31959090382e-15, Value.text "m", Value.float 6.7e-25]), (Value.text "neutron g factor", Value.list #[Value.float (-3.82608552), Value.text "", Value.float 9e-07]), (Value.text "neutron gyromag. ratio", Value.list #[Value.float 183247174.0, Value.text "s^-1 T^-1", Value.float 43.0]), (Value.text "neutron gyromag. ratio in MHz/T", Value.list #[Value.float 29.1646935, Value.text "MHz T^-1", Value.float 6.9e-06]), (Value.text "neutron mag. mom.", Value.list #[Value.float (-9.6623653e-27), Value.text "J T^-1", Value.float 2.3e-33]), (Value.text "neutron mag. mom. to Bohr magneton ratio", Value.list #[Value.float (-0.00104187565), Value.text "", Value.float 2.5e-10]), (Value.text "neutron mag. mom. to nuclear magneton ratio", Value.list #[Value.float (-1.91304276), Value.text "", Value.float 4.5e-07]), (Value.text "neutron mass", Value.list #[Value.float 1.67492750056e-27, Value.text "kg", Value.float 8.5e-37]), (Value.text "neutron mass energy equivalent", Value.list #[Value.float 1.50534976514e-10, Value.text "J", Value.float 7.6e-20]), (Value.text "neutron mass energy equivalent in MeV", Value.list #[Value.float 939.56542194, Value.text "MeV", Value.float 4.8e-07]), (Value.text "neutron mass in u", Value.list #[Value.float 1.00866491606, Value.text "u", Value.float 4e-10]), (Value.text "neutron molar mass", Value.list #[Value.float 0.00100866491712, Value.text "kg mol^-1", Value.float 5.1e-13]), (Value.text "neutron relative atomic mass", Value.list #[Value.float 1.00866491606, Value.text "", Value.float 4e-10]), (Value.text "neutron to shielded proton mag. mom. ratio", Value.list #[Value.float (-0.68499694), Value.text "", Value.float 1.6e-07]), (Value.text "neutron-electron mag. mom. ratio", Value.list #[Value.float 0.00104066884, Value.text "", Value.float 2.4e-10]), (Value.text "neutron-electron mass ratio", Value.list #[Value.float 1838.683662, Value.text "", Value.float 7.4e-07]), (Value.text "neutron-muon mass ratio", Value.list #[Value.float 8.89248408, Value.text "", Value.float 2e-07]), (Value.text "neutron-proton mag. mom. ratio", Value.list #[Value.float (-0.68497935), Value.text "", Value.float 1.6e-07]), (Value.text "neutron-proton mass difference", Value.list #[Value.float 2.30557461e-30, Value.text "kg", Value.float 6.7e-37]), (Value.text "neutron-proton mass difference energy equivalent", Value.list #[Value.float 2.07214712e-13, Value.text "J", Value.float 6e-20]), (Value.text "neutron-proton mass difference energy equivalent in MeV", Value.list #[Value.float 1.29333251, Value.text "MeV", Value.float 3.8e-07]), (Value.text "neutron-proton mass difference in u", Value.list #[Value.float 0.00138844948, Value.text "u", Value.float 4e-10]), (Value.text "neutron-proton mass ratio", Value.list #[Value.float 1.00137841946, Value.text "", Value.float 4e-10]), (Value.text "neutron-tau mass ratio", Value.list #[Value.float 0.528779, Value.text "", Value.float 3.6e-05]), (Value.text "nuclear magneton", Value.list #[Value.float 5.0507837393e-27, Value.text "J T^-1", Value.float 1.6e-36]), (Value.text "nuclear magneton in K/T", Value.list #[Value.float 0.00036582677706, Value.text "K T^-1", Value.float 1.1e-13]), (Value.text "nuclear magneton in MHz/T", Value.list #[Value.float 7.6225932188, Value.text "MHz T^-1", Value.float 2.4e-09]), (Value.text "nuclear magneton in eV/T", Value.list #[Value.float 3.15245125417e-08, Value.text "eV T^-1", Value.float 9.8e-18]), (Value.text "nuclear magneton in inverse meter per tesla", Value.list #[Value.float 0.0254262341009, Value.text "m^-1 T^-1", Value.float 7.9e-12]), (Value.text "proton Compton wavelength", Value.list #[Value.float 1.3214098536e-15, Value.text "m", Value.float 4.1e-25]), (Value.text "proton charge to mass quotient", Value.list #[Value.float 95788331.43, Value.text "C kg^-1", Value.float 0.03]), (Value.text "proton g factor", Value.list #[Value.float 5.5856946893, Value.text "", Value.float 1.6e-09]), (Value.text "proton gyromag. ratio", Value.list #[Value.float 267522187.08, Value.text "s^-1 T^-1", Value.float 0.11]), (Value.text "proton gyromag. ratio in MHz/T", Value.list #[Value.float 42.577478461, Value.text "MHz T^-1", Value.float 1.8e-08]), (Value.text "proton mag. mom.", Value.list #[Value.float 1.41060679545e-26, Value.text "J T^-1", Value.float 6e-36]), (Value.text "proton mag. mom. to Bohr magneton ratio", Value.list #[Value.float 0.0015210322023, Value.text "", Value.float 4.5e-13]), (Value.text "proton mag. mom. to nuclear magneton ratio", Value.list #[Value.float 2.79284734463, Value.text "", Value.float 8.2e-10]), (Value.text "proton mag. shielding correction", Value.list #[Value.float 2.56715e-05, Value.text "", Value.float 4.1e-09]), (Value.text "proton mass", Value.list #[Value.float 1.67262192595e-27, Value.text "kg", Value.float 5.2e-37]), (Value.text "proton mass energy equivalent", Value.list #[Value.float 1.50327761802e-10, Value.text "J", Value.float 4.7e-20]), (Value.text "proton mass energy equivalent in MeV", Value.list #[Value.float 938.27208943, Value.text "MeV", Value.float 2.9e-07]), (Value.text "proton mass in u", Value.list #[Value.float 1.0072764665789, Value.text "u", Value.float 8.3e-12]), (Value.text "proton molar mass", Value.list #[Value.float 0.00100727646764, Value.text "kg mol^-1", Value.float 3.1e-13]), (Value.text "proton relative atomic mass", Value.list #[Value.float 1.0072764665789, Value.text "", Value.float 8.3e-12]), (Value.text "proton rms charge radius", Value.list #[Value.float 8.4075e-16, Value.text "m", Value.float 6.4e-19]), (Value.text "proton-electron mass ratio", Value.list #[Value.float 1836.152673426, Value.text "", Value.float 3.2e-08]), (Value.text "proton-muon mass ratio", Value.list #[Value.float 8.88024338, Value.text "", Value.float 2e-07]), (Value.text "proton-neutron mag. mom. ratio", Value.list #[Value.float (-1.45989802), Value.text "", Value.float 3.4e-07]), (Value.text "proton-neutron mass ratio", Value.list #[Value.float 0.99862347797, Value.text "", Value.float 4e-10]), (Value.text "proton-tau mass ratio", Value.list #[Value.float 0.528051, Value.text "", Value.float 3.6e-05]), (Value.text "quantum of circulation", Value.list #[Value.float 0.00036369475467, Value.text "m^2 s^-1", Value.float 1.1e-13]), (Value.text "quantum of circulation times 2", Value.list #[Value.float 0.00072738950934, Value.text "m^2 s^-1", Value.float 2.3e-13]), (Value.text "reduced Compton wavelength", Value.list #[Value.float 3.8615926744e-13, Value.text "m", Value.float 1.2e-22]), (Value.text "reduced Planck constant", Value.list #[Value.float 1.0545718176461565e-34, Value.text "J s", Value.float 0.0]), (Value.text "reduced Planck constant in eV s", Value.list #[Value.float 6.582119569509066e-16, Value.text "eV s", Value.float 0.0]), (Value.text "reduced Planck constant times c in MeV fm", Value.list #[Value.float 197.32698045930246, Value.text "MeV fm", Value.float 0.0]), (Value.text "reduced muon Compton wavelength", Value.list #[Value.float 1.867594306e-15, Value.text "m", Value.float 4.2e-23]), (Value.text "reduced neutron Compton wavelength", Value.list #[Value.float 2.100194152e-16, Value.text "m", Value.float 1.1e-25]), (Value.text "reduced proton Compton wavelength", Value.list #[Value.float 2.10308910051e-16, Value.text "m", Value.float 6.6e-26]), (Value.text "reduced tau Compton wavelength", Value.list #[Value.float 1.110538e-16, Value.text "m", Value.float 7.5e-21]), (Value.text "second radiation constant", Value.list #[Value.float 0.014387768775039339, Value.text "m K", Value.float 0.0]), (Value.text "shielded helion gyromag. ratio", Value.list #[Value.float 203789460.78, Value.text "s^-1 T^-1", Value.float 0.18]), (Value.text "shielded helion gyromag. ratio in MHz/T", Value.list #[Value.float 32.434100033, Value.text "MHz T^-1", Value.float 2.8e-08]), (Value.text "shielded helion mag. mom.", Value.list #[Value.float (-1.07455311035e-26), Value.text "J T^-1", Value.float 9.3e-36]), (Value.text "shielded helion mag. mom. to Bohr magneton ratio", Value.list #[Value.float (-0.00115867149457), Value.text "", Value.float 9.4e-13]), (Value.text "shielded helion mag. mom. to nuclear magneton ratio", Value.list #[Value.float (-2.1274977624), Value.text "", Value.float 1.7e-09]), (Value.text "shielded helion to proton mag. mom. ratio", Value.list #[Value.float (-0.76176657721), Value.text "", Value.float 6.6e-10]), (Value.text "shielded helion to shielded proton mag. mom. ratio", Value.list #[Value.float (-0.7617861334), Value.text "", Value.float 3.1e-09]), (Value.text "shielded proton gyromag. ratio", Value.list #[Value.float 267515319.4, Value.text "s^-1 T^-1", Value.float 1.1]), (Value.text "shielded proton gyromag. ratio in MHz/T", Value.list #[Value.float 42.57638543, Value.text "MHz T^-1", Value.float 1.7e-07]), (Value.text "shielded proton mag. mom.", Value.list #[Value.float 1.410570583e-26, Value.text "J T^-1", Value.float 5.8e-35]), (Value.text "shielded proton mag. mom. to Bohr magneton ratio", Value.list #[Value.float 0.0015209931551, Value.text "", Value.float 6.2e-12]), (Value.text "shielded proton mag. mom. to nuclear magneton ratio", Value.list #[Value.float 2.792775648, Value.text "", Value.float 1.1e-08]), (Value.text "shielding difference of d and p in HD", Value.list #[Value.float 1.9877e-08, Value.text "", Value.float 1e-12]), (Value.text "shielding difference of t and p in HT", Value.list #[Value.float 2.3945e-08, Value.text "", Value.float 2e-12]), (Value.text "speed of light in vacuum", Value.list #[Value.float 299792458.0, Value.text "m s^-1", Value.float 0.0]), (Value.text "standard acceleration of gravity", Value.list #[Value.float 9.80665, Value.text "m s^-2", Value.float 0.0]), (Value.text "standard atmosphere", Value.list #[Value.float 101325.0, Value.text "Pa", Value.float 0.0]), (Value.text "standard-state pressure", Value.list #[Value.float 100000.0, Value.text "Pa", Value.float 0.0]), (Value.text "tau Compton wavelength", Value.list #[Value.float 6.97771e-16, Value.text "m", Value.float 4.7e-20]), (Value.text "tau energy equivalent", Value.list #[Value.float 1776.86, Value.text "MeV", Value.float 0.12]), (Value.text "tau mass", Value.list #[Value.float 3.16754e-27, Value.text "kg", Value.float 2.1e-31]), (Value.text "tau mass energy equivalent", Value.list #[Value.float 2.84684e-10, Value.text "J", Value.float 1.9e-14]), (Value.text "tau mass in u", Value.list #[Value.float 1.90754, Value.text "u", Value.float 0.00013]), (Value.text "tau molar mass", Value.list #[Value.float 0.00190754, Value.text "kg mol^-1", Value.float 1.3e-07]), (Value.text "tau-electron mass ratio", Value.list #[Value.float 3477.23, Value.text "", Value.float 0.23]), (Value.text "tau-muon mass ratio", Value.list #[Value.float 16.817, Value.text "", Value.float 0.0011]), (Value.text "tau-neutron mass ratio", Value.list #[Value.float 1.89115, Value.text "", Value.float 0.00013]), (Value.text "tau-proton mass ratio", Value.list #[Value.float 1.89376, Value.text "", Value.float 0.00013]), (Value.text "triton g factor", Value.list #[Value.float 5.95792493, Value.text "", Value.float 1.2e-08]), (Value.text "triton mag. mom.", Value.list #[Value.float 1.5046095178e-26, Value.text "J T^-1", Value.float 3e-35]), (Value.text "triton mag. mom. to Bohr magneton ratio", Value.list #[Value.float 0.0016223936648, Value.text "", Value.float 3.2e-12]), (Value.text "triton mag. mom. to nuclear magneton ratio", Value.list #[Value.float 2.978962465, Value.text "", Value.float 5.9e-09]), (Value.text "triton mass", Value.list #[Value.float 5.0073567512e-27, Value.text "kg", Value.float 1.6e-36]), (Value.text "triton mass energy equivalent", Value.list #[Value.float 4.5003878119e-10, Value.text "J", Value.float 1.4e-19]), (Value.text "triton mass energy equivalent in MeV", Value.list #[Value.float 2808.92113668, Value.text "MeV", Value.float 8.8e-07]), (Value.text "triton mass in u", Value.list #[Value.float 3.01550071597, Value.text "u", Value.float 1e-10]), (Value.text "triton molar mass", Value.list #[Value.float 0.00301550071913, Value.text "kg mol^-1", Value.float 9.4e-13]), (Value.text "triton relative atomic mass", Value.list #[Value.float 3.01550071597, Value.text "", Value.float 1e-10]), (Value.text "triton to proton mag. mom. ratio", Value.list #[Value.float 1.0666399189, Value.text "", Value.float 2.1e-09]), (Value.text "triton-electron mass ratio", Value.list #[Value.float 5496.92153551, Value.text "", Value.float 2.1e-07]), (Value.text "triton-proton mass ratio", Value.list #[Value.float 2.99371703403, Value.text "", Value.float 1e-10]), (Value.text "unified atomic mass unit", Value.list #[Value.float 1.66053906892e-27, Value.text "kg", Value.float 5.2e-37]), (Value.text "vacuum electric permittivity", Value.list #[Value.float 8.8541878188e-12, Value.text "F m^-1", Value.float 1.4e-21]), (Value.text "vacuum mag. permeability", Value.list #[Value.float 1.25663706127e-06, Value.text "N A^-2", Value.float 2e-16]), (Value.text "von Klitzing constant", Value.list #[Value.float 25812.807459304506, Value.text "ohm", Value.float 0.0]), (Value.text "weak mixing angle", Value.list #[Value.float 0.22305, Value.text "", Value.float 0.00023])]
+
+end Mojolearn.Constants
 
 namespace Mojolearn.CrossVendor
 
