@@ -104,27 +104,42 @@ from autograd.program import OpsProgram
 comptime GRAPH_FUNCTION_REPEATS = (not is_defined["MOJOLEARN_GRAPH_FUNCTION_REPEATS_OFF"]()
                                    and not is_defined["MOJOLEARN_GRAPH_FUNCTION_DECLARED_OFF"]())
 
-#: LANE w1263's JUDGMENT (Fable, 2026-12-31, the third judge of equal calls; AGENTS.md "Fable judges the optimizer's
-#: switches"): THE STAMPS ARE MADE AND THE BARRIERS STAND BY DEFAULT (GRAPH_FUNCTION_REPEATS above: a call of the
-#: process's state, and a call that names an array its function writes, start the merge anew behind them: that only
-#: keeps operations apart). WHAT A "repeatable" DECLARATION GAINS IS OFF, FOR ONE NAMED DOUBT, WITH ITS RUN:
-#:   two equal calls made one (`_merge_equal`), and a program of calls replayed over many points at once
-#:   (`program_elementwise`), are taken only with -D MOJOLEARN_GRAPH_FUNCTION_MERGE=1.
-#: THE PASS IS PROVED (read through by three judges: the calls' words byte for byte and their operands, the merged
-#: value held to its last reader by THE LIFETIME RULE, `_read_together`, a call that passes out= never one with
-#: another). ITS PREMISE IS NOT: 4,332 rows declare "repeatable" and 2,192 "elementwise" since lane w1260, and their
-#: audit (w1260a) read every declared name's signature and searched the rows for draws, files, clocks and state; it did
-#: NOT read most bodies. WHAT ONE FALSE DECLARATION DOES: two calls that answer differently become one, and the second
-#: reader is handed the first one's words: A WRONG ANSWER, silently, the same on every vendor (so no identity check
-#: sees it); a false "elementwise" hands a solver the wrong rows. WHAT IT GAINS: one call fewer, in a program that
-#: makes the same call twice on the same operands, which few programs do. A wrong number against a rare saving, on
-#: declarations nobody has yet run twice: not turned on by reading. THE RUN THAT DECIDES IT (the CPU box, generated;
-#: its exact form: ~/mojolearn-evidence/w1263/needs.txt line 1): every function that declares "repeatable" called
-#: twice with its default example, the two answers compared byte for byte, and an "elementwise" one once more with its
-#: array arguments stacked twice. When it passes for every row (a row it fails loses its key, and the generator's
-#: check gains the case), this line becomes `GRAPH_FUNCTION_REPEATS and not is_defined["MOJOLEARN_GRAPH_FUNCTION_MERGE_OFF"]()`
-#: and nothing else is owed.
-comptime GRAPH_FUNCTION_MERGE = GRAPH_FUNCTION_REPEATS and is_defined["MOJOLEARN_GRAPH_FUNCTION_MERGE"]()
+#: WHAT A DECLARATION GAINS, AND THE TWO RUNS THAT TURN IT ON (lane w1263's judgment, Fable, 2026-12-31, kept by lane
+#: w1267, the fourth judge; AGENTS.md "Fable judges the optimizer's switches"). THE STAMPS ARE MADE AND THE BARRIER
+#: STANDS BY DEFAULT (GRAPH_FUNCTION_REPEATS above: a call of the process's state starts the merge anew behind it,
+#: which only keeps operations apart). The two GAINS are each OFF for one named doubt:
+#:   GRAPH_FUNCTION_MERGE    two equal calls of a function whose row says "repeatable" are one call (`_merge_equal`)
+#:   GRAPH_FUNCTION_POINTS   a program of calls whose rows say "elementwise" is replayed over many points in one run
+#:                           (`program_elementwise`; usermodel/replay.mojo MANY POINTS)
+#: THE PASSES ARE PROVED (read through by four judges: the calls' words byte for byte and their operands, the merged
+#: value held to its last reader by THE LIFETIME RULE, `_read_together`, a call that is given an out= never one with
+#: another; the door's proof of the same bits a point: autograd/program_slots.mojo). THEIR PREMISES ARE NOT: 4,332 rows
+#: declare "repeatable" and 2,192 "elementwise" since lane w1260, and their audit (w1260a) read every declared name's
+#: signature and searched the rows for draws, files, clocks and state; it did NOT read most bodies. WHAT ONE FALSE
+#: DECLARATION DOES: two calls that answer differently become one and the second reader is handed the first one's
+#: words, or a solver is handed another point's row: A WRONG ANSWER, silently, the same on every vendor (so no identity
+#: check sees it). That is a doubt reading cannot settle and a run can, so it is not turned on by reading.
+#: THE RUNS, ONE A PREMISE (lane w1267 wrote both; the commands: ~/mojolearn-evidence/w1267/needs.txt):
+#:   "repeatable"    tools/ops/declared_twice_cases.py: every declared function's own default-settings case called
+#:                   twice, and once more after another function ran between, every field of the three answers the
+#:                   same bits (the C program's member-case replay; no build define needed)
+#:   "elementwise"   tools/ops/elementwise_door_check.py + src/checks/replay_points_check.mojo: every declared function
+#:                   through the solvers' door at a, at b and at [a, b], the bits compared (a library built with
+#:                   -D MOJOLEARN_GRAPH_FUNCTION_MERGE=1, which takes both gains before the flips)
+#: WHAT DECIDES EACH FLIP (the judgment, made now): a run on the CPU library and on one GPU library in which every
+#: declared function is OK. A function that DIFFERS loses its key (and tools/ops/gen_function_schema.py
+#: `check_declared` gains the case that would have refused it); a declared function with NO CASE has shown nothing and
+#: loses its key too, or gets a case. With no line left but OK, the premise's word below becomes True: ONE LINE, and
+#: nothing else is owed: no A/B (the gain removes a call, or P - 1 replays of P; it adds one compare a call node of a
+#: plan). The two flips are independent: a clean "repeatable" run turns the merge on whatever the door's run says.
+#: AFTER A FLIP -D MOJOLEARN_GRAPH_FUNCTION_MERGE_OFF=1 / -D MOJOLEARN_GRAPH_FUNCTION_POINTS_OFF=1 end the gain;
+#: BEFORE IT -D MOJOLEARN_GRAPH_FUNCTION_MERGE=1 takes both (the form every check and command written so far uses).
+comptime _REPEATABLE_ROWS_RUN_TWICE = False  # THE ONE LINE OF THE MERGE'S FLIP (the twice check clean: True)
+comptime _ELEMENTWISE_ROWS_RUN_AT_THE_DOOR = False  # THE ONE LINE OF THE POINTS' FLIP (the door check clean: True)
+comptime GRAPH_FUNCTION_MERGE = (GRAPH_FUNCTION_REPEATS and not is_defined["MOJOLEARN_GRAPH_FUNCTION_MERGE_OFF"]()
+                                 and (_REPEATABLE_ROWS_RUN_TWICE or is_defined["MOJOLEARN_GRAPH_FUNCTION_MERGE"]()))
+comptime GRAPH_FUNCTION_POINTS = (GRAPH_FUNCTION_REPEATS and not is_defined["MOJOLEARN_GRAPH_FUNCTION_POINTS_OFF"]()
+                                  and (_ELEMENTWISE_ROWS_RUN_AT_THE_DOOR or is_defined["MOJOLEARN_GRAPH_FUNCTION_MERGE"]()))
 
 #: core/function_call.mojo FUNCTION_PROCESS_STATE, restated (the planner compiles nothing of a call;
 #: capi/mojolearn_core.h MOJOLEARN_FUNCTION_PROCESS_STATE)
@@ -284,8 +299,8 @@ def program_elementwise(p: OpsProgram) -> Bool:
     var stamps = call_stamps(p)
     for k in range(p.n_nodes()):  # driver-loop: over the operations, once a program
         if p.code[k] == OPC_FUNCTION:
-            # (lane w1263: a declaration's gain is taken with GRAPH_FUNCTION_MERGE alone: its note)
-            if not GRAPH_FUNCTION_MERGE or k >= len(stamps) or (stamps[k] & OPN_ELEMENTWISE) == 0:
+            # (lane w1263: a declaration's gain is taken behind its own word; lane w1267: the points' word)
+            if not GRAPH_FUNCTION_POINTS or k >= len(stamps) or (stamps[k] & OPN_ELEMENTWISE) == 0:
                 return False
             continue
         var ni = p.i_at[k + 1] - p.i_at[k]
