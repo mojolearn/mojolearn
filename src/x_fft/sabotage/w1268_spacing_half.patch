@@ -1,0 +1,11 @@
+diff --git a/x_fft/rules_grids.mojo b/x_fft/rules_grids.mojo
+--- a/x_fft/rules_grids.mojo
++++ b/x_fft/rules_grids.mojo
+@@ -51,6 +51,6 @@
+         return -1
+     d = s.p.line(d)
+-    return s.formula(String("f*h/d"), [String("f"), String("h"), String("d")], [known, s.hold(d), d])
++    return s.formula(String("f*(0.5+0.5*h/d)"), [String("f"), String("h"), String("d")], [known, s.hold(d), d])  # SABOTAGE w1268-spacing-half
+
+
+ def _digamma(mut s: RuleStatement, x: Int, y: Int) raises -> List[Int]:
