@@ -217,6 +217,10 @@ def _beside(table: Int, name: String) -> Int:
         if name.find("Neighbors") >= 0 or name.startswith("NearestCentroid.") or name.startswith("LocalOutlierFactor."):
             return table  # (neighbors/rule_rows_neighbors.mojo)
         return SPLIT_UNIT_KERNEL  # (KernelPCA, OneClassSVM, SVGP, the label propagations, the kernel samplers: the kernels' body)
+    if table == SPLIT_UNIT_SPECTRAL and (name.startswith("Spectral") or name.startswith("DiffusionMap.")):
+        return SPLIT_UNIT_DECOMPOSITION  # (the spectral embeddings: decomposition/rule_rows_maps.mojo, manifold's statements)
+    if table == SPLIT_UNIT_CLUSTER and (name == "cluster.ward_tree" or name == "cluster.linkage_tree"):
+        return SPLIT_UNIT_DENSITY  # (the heights of a tree's merges: hierarchy/rules_merges_of_rows.mojo)
     if table == SPLIT_UNIT_CLUSTER and (name.startswith("KDTree.") or name.startswith("BallTree.")):
         return SPLIT_UNIT_NEIGHBORS  # (the distances to the rows found: neighbors/rule_rows_neighbors.mojo)
     if table == SPLIT_UNIT_PROB:

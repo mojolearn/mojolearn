@@ -135,6 +135,12 @@ def _vectors(mut s: RuleStatement, table: Int, known: Int) raises -> Int:
     return s.p.add(known, _bordered(s, s.hold(table), s.p.reshape(values, [k]), known, _moving(s, rest)))
 
 
+def eigenvectors_of(mut s: RuleStatement, table: Int, known: Int) raises -> Int:
+    """`known` (n, k), eigenvectors of the symmetric `table` of any lengths, moving with it, each at its own length."""
+    var length = s.hold(s.p.sqrt(s.p.sum(s.p.mul(known, known), [0])))
+    return s.p.mul(_vectors(s, table, s.hold(s.p.div(known, length))), length)
+
+
 # ================================================================================================ embeddings
 def _spectral(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.output != 0 or call.text("affinity", String("precomputed")) != "precomputed" or call.out_shape.ndim != 2:
@@ -142,12 +148,18 @@ def _spectral(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var given = sparse_args(call, s, String("adjacency"))
     if len(given) != 1 or given[0].rows != given[0].cols or given[0].rows + 1 > _MOST_SYSTEM:
         return -1
-    var n = given[0].rows
-    var graph = s.p.mul(sparse_table(s, given[0]), s.p.pattern(n, RULE_NE))
+    return laplacian_vectors(s, sparse_table(s, given[0]), call.truth("norm_laplacian", True))
+
+
+def laplacian_vectors(mut s: RuleStatement, weights: Int, normalized: Bool) raises -> Int:
+    """The answer, (n, k): the eigenvectors of the Laplacian of the graph `weights` (n, n), its diagonal unread, over the roots of the
+    degrees where it is `normalized`. (Out of `_spectral`, unchanged, for the classes of the same body: lane w1249.)"""
+    var n = s.p.dim(weights, 0)
+    var graph = s.p.mul(weights, s.p.pattern(n, RULE_NE))
     var degree = s.p.sum(graph, [1])  # (n, 1)
     var root = -1
     var table: Int
-    if call.truth("norm_laplacian", True):
+    if normalized:
         root = s.formula(String("where(gt(d,0),sqrt(where(gt(d,0),d,1)),1)"), [String("d")], [degree])
         table = s.p.div(s.p.div(graph, root), s.p.transpose(root))
     else:
@@ -155,8 +167,7 @@ def _spectral(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var known = s.answer
     if root >= 0:
         known = s.p.mul(known, s.hold(root))
-    var length = s.hold(s.p.sqrt(s.p.sum(s.p.mul(known, known), [0])))
-    var moved = s.p.mul(_vectors(s, table, s.hold(s.p.div(known, length))), length)
+    var moved = eigenvectors_of(s, table, known)
     return s.p.div(moved, root) if root >= 0 else moved
 
 
@@ -207,12 +218,19 @@ def _scaling(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var t = s.arg(String("dissimilarities"))
     if t < 0 or not call.truth("metric", True) or s.p.rank(t) != 2 or call.output > 1:
         return -1
-    var n = s.p.dim(t, 0)
     var known = s.answer
     if call.output == 1:
         if len(s.others) != 1 or not call.is_text("normalized_stress") and call.truth("normalized_stress", False):
             return -1
         known = s.others[0]
+    var made = scaled_places(s, t, known, call.output == 1)
+    return s.p.reshape(made, call.out_shape.dims()) if made >= 0 else -1
+
+
+def scaled_places(mut s: RuleStatement, t: Int, known: Int, stress: Bool) raises -> Int:
+    """The places `known` (n, d) of least stress for the dissimilarities t (n, n), or (`stress`) that stress. (Out of `_scaling`,
+    unchanged, for the class of the same body: lane w1249.)"""
+    var n = s.p.dim(t, 0)
     if s.p.rank(known) != 2 or s.p.dim(known, 0) != n:
         return -1
     var d = s.p.dim(known, 1)
@@ -227,11 +245,11 @@ def _scaling(call: RuleCall, mut s: RuleStatement) raises -> Int:
     s.refuse(s.formula(String("gt(abs(p),0.005*n*m)"), [String("p"), String("n"), String("m")],
                        [s.hold(pull), s.constant(Float64(n)), s.p.reshape(s.p.worst(far), [1, 1])]),
              String("the embedding did not converge: a smaller eps and more max_iter"))
-    if call.output == 1:
+    if stress:
         var short = s.p.mul(s.p.sub(far, t), off)
         var made = s.p.scale(s.total(s.p.mul(short, short)), Float32(0.5))
         stated_checked(s, made, s.answer, "0.0001")
-        return s.p.reshape(made, call.out_shape.dims())
+        return made
     # H: the block of rows i and j is -[(1 - t / d) I + t / d^3 u u'], u = y_i - y_j; the diagonal's makes the sum 0
     var step = s.p.sub(s.p.reshape(known, [n, 1, d]), s.p.reshape(known, [1, n, d]))
     var square = s.p.mul(s.p.reshape(step, [n, n, d, 1]), s.p.reshape(step, [n, n, 1, d]))
