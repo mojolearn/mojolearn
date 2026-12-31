@@ -14,14 +14,23 @@ the gradient of the answer:
   E .. Kurt          pce.statistic_backward(g, coef, expansion, statistic=)
   Perc               pce.Perc_backward(g, coef, expansion, q, sample=, seed=): the polynomials at the samples the percentile stands between
   make_polynomial    g
-The expansion and the joint law are a model's structure: no rule serves a gradient in them (`_words`).
+  joint              its own formula: the laws' words one after another behind the root of R (linalg.cholesky, whose rule it asks)
+  generate_expansion pce.generate_expansion_backward(g, order, dist, of=): in the distributions' own words, which what made them (stats.
+                     Normal, ..) takes on to their parameters
+  generate_quadrature  pce.generate_quadrature_backward(g, order, dist, of=), the same
+Where a function takes an expansion, or a joint law beside its points, that is the structure of a model: no rule serves a gradient in
+it there (`_words`), and the nodes and the weights that a law's numbers move are how a session's gradient reaches them.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, rule_mark
+from autograd.function_rule_kit import RULE_EQ, RuleBuild, RuleCall, rule_axes_text, rule_mark, rule_number_text
+from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_steps import _formula
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
+from core.member_schema_types import SCHEMA_VALUE_BOOL, SchemaValue
+from pce.words import JW_HEAD
 
-#: the rules' numbers: 22680 .. 22687, this family's alone (its block ends at 22699)
+#: the rules' numbers: 22680 .. 22690, this family's alone (its block ends at 22699)
 comptime PCE_FIRST = 22680
 comptime _VALUE = 0
 comptime _INVERSE = 1
@@ -31,7 +40,10 @@ comptime _REGRESSION = 4
 comptime _STATISTIC = 5
 comptime _PERCENTILE = 6
 comptime _POLYNOMIAL = 7
-comptime _RULES = 8
+comptime _JOINT = 8
+comptime _EXPANSION = 9
+comptime _QUADRATURE = 10
+comptime _RULES = 11
 
 
 def _rule_of(name: String) -> Int:
@@ -52,6 +64,12 @@ def _rule_of(name: String) -> Int:
         return _PERCENTILE
     if name == "pce.make_polynomial":
         return _POLYNOMIAL
+    if name == "pce.joint":
+        return _JOINT
+    if name == "pce.generate_expansion":
+        return _EXPANSION
+    if name == "pce.generate_quadrature":
+        return _QUADRATURE
     return -1
 
 
@@ -69,8 +87,13 @@ def _words(name: String) -> String:
         return String(". Its rule serves gradients of coef with respect to evals, and to abscissas where there are as many points as "
                       + "polynomials, of the least-squares fit; a fit by a model of yours has none here: which coefficients it leaves at 0 is a "
                       + "decision")
-    if name == "pce.generate_expansion" or name == "pce.generate_quadrature" or name == "pce.joint":
-        return String(". Its answer is the structure of an expansion, made once from distributions and whole numbers")
+    if name == "pce.joint":
+        return String(". Its rule serves gradients with respect to dists and R, where dists are single distributions given as tensors and "
+                      + "R is not the unit matrix")
+    if name == "pce.generate_expansion":
+        return String(". Its rule serves gradients with respect to dist: of the norms and of the expansion's own array")
+    if name == "pce.generate_quadrature":
+        return String(". Its rule serves gradients with respect to dist: of the nodes and of the weights")
     if name == "pce.joint_sample":
         return String(". Its answer is a random draw: draw u and take pce.joint_inv of it for a gradient through the points")
     var rule = _rule_of(name)
@@ -82,6 +105,8 @@ def _words(name: String) -> String:
         return String(". It is itself a gradient, of pce.joint_inv or pce.joint_fwd")
     if name == "pce.fit_quadrature_backward" or name == "pce.statistic_backward" or name == "pce.Perc_backward":
         return String(". It is itself a gradient, of pce.fit_quadrature, of a statistic or of pce.Perc")
+    if name == "pce.generate_expansion_backward" or name == "pce.generate_quadrature_backward":
+        return String(". It is itself a gradient, of pce.generate_expansion or pce.generate_quadrature")
     return String("")
 
 
@@ -287,6 +312,91 @@ def _polynomial(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     return True
 
 
+def _joint_stated(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The joint law's array as its formula (pce/words.mojo A JOINT LAW): the head, the root of R row by row, the laws one after
+    another. -1 where the count of words is not that of single laws."""
+    var laws = s.items(String("dists"))
+    var variables = len(laws)
+    if call.output != 0 or variables < 1:
+        return -1
+    var known = s.hold(s.answer)
+    var words = s.p.dim(known, 0)
+    var held = JW_HEAD + variables
+    for d in range(variables):  # small-loop(the variables)
+        held += s.p.shapes[laws[d]].count()
+    var dependent = words == held + variables * variables
+    var r = s.arg(String("R"))
+    if not dependent and words != held:
+        return -1
+    if r >= 0 and s.p.dim(r, 0) != variables:
+        return -1
+    # (a law written out in the call has no tensor here: the array says how many there are)
+    var many = s.constant(Float64(variables))
+    s.refuse(_formula(s.p, String("1-eq(a,n)"), [String("a"), String("n")], [s.p.narrow(known, 0, 1, 1), many], List[String]())[0],
+             String("the joint law is not made of the distributions that were given as tensors"))
+    s.loose = True  # (an end of an unbounded support is a word of a law)
+    var parts: List[Int] = [s.p.narrow(known, 0, 0, JW_HEAD + variables)]
+    if dependent:
+        if r >= 0:
+            var yes = SchemaValue(SCHEMA_VALUE_BOOL, 1.0, String(""))
+            var root = s.call_with(String("linalg.cholesky"), [String("a")], [r], [String("lower")], [yes^], [variables, variables])
+            parts.append(s.p.line(root))
+        else:
+            parts.append(s.p.narrow(known, 0, JW_HEAD + variables, variables * variables))
+    for d in range(variables):  # small-loop(the variables)
+        parts.append(s.p.line(laws[d]))
+    return s.p.join(parts, 0)
+
+
+def _order_text(call: RuleCall) raises -> String:
+    """The member `order` as the call gave it: a whole number, or a list."""
+    var orders = call.whole_list("order")
+    if len(orders) == 1:
+        return String("\"order\": ") + String(orders[0])
+    return String("\"order\": ") + rule_axes_text(orders)
+
+
+def _truth_text(value: Bool) -> String:
+    """A truth value as JSON."""
+    return String("true") if value else String("false")
+
+
+def _basis_pull(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var d = call.array("dist")
+    if d < 0 or (call.output != 1 and call.output != 3) or call.at("order") < 0:
+        return False
+    var kept = r.keep_input(d)
+    var g = r.gradient()
+    var of = String("expansion") if call.output == 1 else String("norms")
+    var members = (rule_mark(String("grad"), 0) + ", " + rule_mark(String("dist"), 1) + ", " + _order_text(call) + ", \"of\": \"" + of
+                   + "\", \"normed\": " + _truth_text(call.truth("normed", False)))
+    if call.at("cross_truncation") >= 0:
+        members += String(", \"cross_truncation\": ") + rule_number_text(call.values[call.at("cross_truncation")])
+    var dims = r.forward.dims(d)
+    var part = r.backward.call(String("pce.generate_expansion_backward"), [g, kept], members, dims)
+    r.give(d, part)
+    return True
+
+
+def _rule_pull(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var d = call.array("dist")
+    if d < 0 or call.output > 1 or call.at("order") < 0:
+        return False
+    var kept = r.keep_input(d)
+    var g = r.gradient()
+    var of = String("nodes") if call.output == 0 else String("weights")
+    var members = (rule_mark(String("grad"), 0) + ", " + rule_mark(String("dist"), 1) + ", " + _order_text(call) + ", \"of\": \"" + of
+                   + "\", \"rule\": \"" + call.text("rule", String("gaussian")) + "\", \"sparse\": "
+                   + _truth_text(call.truth("sparse", False)))
+    if call.at("growth") >= 0:
+        members += String(", \"growth\": ") + _truth_text(call.truth("growth", False))
+    var dims = r.forward.dims(d)
+    var part = r.backward.call(String("pce.generate_quadrature_backward"), [g, kept], members, dims)
+    r.give(d, part)
+    r.refuse_answer(False, String("a node or a weight is not finite, and has no derivative"))
+    return True
+
+
 struct PceRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
@@ -316,7 +426,23 @@ struct PceRules(RuleFamily):
             return _statistic(call, r)
         if which == _PERCENTILE:
             return _percentile(call, r)
+        if which == _EXPANSION:
+            return _basis_pull(call, r)
+        if which == _QUADRATURE:
+            return _rule_pull(call, r)
         return _polynomial(call, r)
+
+    @staticmethod
+    def stated(rule: Int) -> Bool:
+        return rule == PCE_FIRST + _JOINT
+
+    @staticmethod
+    def admits(rule: Int, call: RuleCall) raises -> Bool:
+        return True  # (`_joint_stated` counts what it is given: a law or an R written out in the call stands in the answer)
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        return _joint_stated(call, s)
 
 
 def rule_rows_pce(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

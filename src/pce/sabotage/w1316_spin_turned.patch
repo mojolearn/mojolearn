@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -545,4 +545,4 @@
+         if i != m:
+             var both = dmul(D64_TWO, dmul(a[unsafe_offset=i * n], a[unsafe_offset=m * n]))
+-            pull = ddiv(dmul(c[unsafe_offset=n + i], both), dsub(b[unsafe_offset=i], b[unsafe_offset=m]))
++            pull = ddiv(dmul(c[unsafe_offset=n + i], both), dsub(b[unsafe_offset=m], b[unsafe_offset=i]))  # SABOTAGE w1316-spin-turned
+         total = dadd(total, dmul(pull, a[unsafe_offset=i * n + k]))

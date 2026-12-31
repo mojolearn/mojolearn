@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -477,3 +477,3 @@
+         if dgt(both, D64_ZERO) and dgt(first, D64_ZERO) and dgt(second, D64_ZERO):
+-            by = dexp(ddiv(dlog(ddiv(first, second)), both))
++            by = dexp(D64_ZERO)  # SABOTAGE w1317-shift-dropped
+         u.store(_w(i, s, SQ_OFFS) + 2 * _w(i, s, SQ_H) * runs + t, by if _finite(by) and dgt(by, D64_ZERO) else D64_ONE)

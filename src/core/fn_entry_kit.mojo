@@ -48,7 +48,7 @@ from core.cast_in import CAST_KIND_UNSIGNED, CAST_KIND_SIGNED, CAST_KIND_FLOAT, 
 from core.member_dtypes import MEMBER_F16, MEMBER_BOOL, MEMBER_U16, MEMBER_U64  # (a leaf member_abi imports already)
 from core.tensor_view import shape_text
 from core.host_parallel import host_parallelize  # lane w641 (T12): fn_result_widen_f64's pass
-from core.result_store import ResultArray, result_mint, result_item_bytes, result_notices_append, result_shaped
+from core.result_store import ResultArray, result_field_free, result_mint, result_item_bytes, result_notices_append, result_shaped
 from core.member_abi import MEMBER_F64, MEMBER_I64, member_dtype_bytes
 
 #: The MEMBER / MOJOLEARN dtype codes (core/member_abi.mojo; the ONE dtype table of audit-p3-f3a D1: U8 4, TEXT 5,
@@ -267,6 +267,18 @@ struct FnResult(Movable):
         self.fields = List[ResultArray](capacity=n)
         self.notice_texts = List[String]()
         self.notice_categories = List[Int]()
+
+    def __deinit__(deinit self):
+        """The device words of the fields no RESULT took: of a call refused after the run that wrote its answers there
+        (core/device_lent.mojo `LentAnswers.give`), whose queue has drained. `mint` leaves none (one length test)."""
+        for k in range(len(self.fields)):  # small-loop(the fields of a call that minted no RESULT)
+            result_field_free(self.fields[k])
+
+    def drop_last(mut self):
+        """The last field made is no answer of this call: it goes, its device words with it."""
+        if len(self.fields) > 0:
+            var last = self.fields.pop()
+            result_field_free(last)
 
     def notice(mut self, category: Int, var text: String):
         """A notice of this call (Python's warning: category 1 UserWarning, 2 RuntimeWarning, 3 UndefinedMetricWarning),

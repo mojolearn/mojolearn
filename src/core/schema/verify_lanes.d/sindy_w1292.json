@@ -405,7 +405,7 @@
              {"method": "grad", "values": [{"key": "h", "ref": "$x"}], "expect": [{"name": "array", "values": [-0.0612245, -0.3367347, 0.244898], "atol": 1e-6}], "digest": true}]},
 
   {"lane": "identity.w1292.refusals", "profile": "identity",
-   "note": "What is refused in words: a model that was not fitted, times that do not rise, samples that are not finite, a function no library has, the gradient of an ensemble; then a fit. The tamper moves the fit's first state.",
+   "note": "What is refused in words: a model that was not fitted, times that do not rise, samples that are not finite, a function no library has, an ensemble of an ensemble; then a fit. The tamper moves the fit's first state.",
    "expect": [{"name": "coef", "values": [1.0, 0.0, 0.0], "atol": 1e-5}],
    "expect_source": "The refusals' own words. x = t has the equation x' = 1.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
@@ -414,6 +414,6 @@
              {"function": "sindy.custom_library", "refusal": "library_functions names", "values": [{"key": "library_functions", "kind": "texts", "texts": ["bessel"]}]},
              {"function": "sindy.stlsq", "values": [{"key": "alpha", "kind": "float", "number": 0.0}], "as": "$o"},
              {"function": "sindy.ensemble_optimizer", "values": [{"key": "bagging", "kind": "bool", "integer": 1}], "arrays": [{"key": "opt", "ref": "$o", "field": "optimizer"}], "as": "$e"},
-             {"function": "sindy.sparse_regression_vjp", "refusal": "an ensemble's coefficients", "arrays": [{"key": "theta", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1], "data": [2.0]}, {"key": "optimizer", "ref": "$e", "field": "optimizer"}, {"key": "coef", "dtype": "F32", "shape": [1], "data": [2.0]}, {"key": "grad", "dtype": "F32", "shape": [1], "data": [1.0]}]},
+             {"function": "sindy.ensemble_optimizer", "refusal": "opt is an ensemble already", "values": [{"key": "bagging", "kind": "bool", "integer": 1}], "arrays": [{"key": "opt", "ref": "$e", "field": "optimizer"}]},
              {"function": "sindy.fit_model", "tamper": true, "digest": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [4, 1], "data": [0.0, 1.0, 2.0, 3.0]}, {"key": "optimizer", "ref": "$o", "field": "optimizer"}]}]}
  ]}

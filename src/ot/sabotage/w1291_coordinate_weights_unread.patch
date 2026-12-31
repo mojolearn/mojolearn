@@ -1,8 +1,8 @@
 diff --git a/ot/rule_steps_ot.mojo b/ot/rule_steps_ot.mojo
 --- a/ot/rule_steps_ot.mojo
 +++ b/ot/rule_steps_ot.mojo
-@@ -207,3 +207,3 @@
-             wide = s.p.power(wide, Float32(1.0 / order))
--        a = s.p.mul(x, wide)
-+        a = s.p.mul(x, s.p.number(wide, Float32(1)))  # SABOTAGE w1291-coordinate-weights-unread
-         b = s.p.mul(y, wide)
+@@ -139,3 +139,3 @@
+     given.add(String("XB"), y)
+-    given.add(String("w"), w)
++    given.add(String("w"), -1)  # SABOTAGE w1291-coordinate-weights-unread
+     var dims: List[Int] = [s.p.dim(x, 0), s.p.dim(y, 0)]

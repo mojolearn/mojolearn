@@ -1,0 +1,8 @@
+diff --git a/sindy/regress.mojo b/sindy/regress.mojo
+--- a/sindy/regress.mojo
++++ b/sindy/regress.mojo
+@@ -624,3 +624,3 @@
+             for r in range(rows):  # the constraints
+-                t = dfma(dneg(turned[unsafe_offset=r * many + e]), held[unsafe_offset=r], t)
++                t = dfma(turned[unsafe_offset=r * many + e], D64_ZERO, t)  # SABOTAGE (w1315-multiplier-dropped)
+             v[unsafe_offset=e] = t

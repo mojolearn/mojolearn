@@ -11,15 +11,19 @@ which is 0 and whose derivative is the slope.
 THE WEIGHTS move along what keeps their total: a' = a - mean(a) + (the mean, held). A plan exists only for sides of one total, so its
 derivative in a alone is known up to one number; the gradient answered has the mean 0, POT's.
 
+WHERE A PLAN IS NOT WHAT ITS GRADIENT TAKES IT FOR (an iteration stopped at its limit, sides of two totals, a mixture of two exact
+plans) the backward is refused: `off_sums`, `unsettled`, `cyclic` are the conditions, read in the guard's program alone.
+
 CARE: runs when a rule is bound; the loops are over a call's arguments, a problem's columns and an unrolled iteration's steps. State:
 none. Unsafe memory operations: none."""
-from autograd.function_rule_apart import apart_serves, apart_table
-from autograd.function_rule_kit import RULE_EQ, RULE_LT, RuleCall
+from autograd.function_rule_kit import RULE_LT, RuleCall, RuleProgram, rule_mark
 from autograd.function_rule_state import RuleStatement
-from autograd.function_rule_steps import _spread
+from autograd.function_rule_steps import _counting, _spread
+from autograd.rule_text import rule_value_text
 from checks.numerics import identical_log64
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT, SchemaValue
 
+comptime _SIN = 61
 comptime _CUMSUM = 75
 #: an iteration is written out for at most so many steps
 comptime UNROLLED_MOST = 100
@@ -121,96 +125,86 @@ def matrix_points(mut s: RuleStatement, x: Int) raises -> Int:
 # ---------------------------------------------------------------- the cost between points
 
 
-def _rows_sum(mut s: RuleStatement, a: Int, b: Int) raises -> Int:
-    """The inner product of each row of a with that of b, (rows, 1)."""
-    return s.p.sum(s.p.mul(a, b), [1])
-
-
-def _by_root(mut s: RuleStatement, known: Int, power: Int, slope: Int) raises -> Int:
-    """The distance `known`, whose power `power` has a formula: it moves by `slope` times that, and not at all where it is 0 (two
-    equal points, the middle of the two sides)."""
-    var none = s.p.number(known, Float32(0))
-    var at = s.p.compare(RULE_EQ, known, none)
-    var held = s.hold(s.p.pick(at, none, slope))
-    var step = s.p.sub(power, s.hold(power))
-    return s.p.add(known, s.p.mul(step, held))
-
-
 def cost_between(mut s: RuleStatement, call: RuleCall, x: Int, y: Int, w: Int) raises -> Int:
-    """The cost matrix of the rows of x and y by the call's metric and p: spatial.distance.cdist's own numbers, which move as the
-    metric's formula does; -1 for a metric that counts, or whose weights no formula here takes. The table of the squared distance and of
-    the cosine is a matrix product (m n numbers); the others are autograd/function_rule_apart.mojo's, a number a pair and a coordinate.
-    (cdist's own rule, spatial/rules_distances.mojo, is not one a statement may call: spatial/rule_rows_spatial.mojo `inlines`.)"""
+    """The cost matrix of the rows of x and y by the call's metric and p, spatial.distance.cdist's own answer, which moves by cdist's
+    own rule (spatial/rules_distances.mojo, asked through the rule door): its slopes, its corners and what it refuses are that rule's.
+    A metric without one (those that count) leaves the call without a rule, and it is refused in words."""
     var metric = call.text("metric", "sqeuclidean")
-    var m = s.p.dim(x, 0)
-    var n = s.p.dim(y, 0)
-    var d = s.p.dim(x, 1)
     var named = Named()
     named.text(String("metric"), metric)
     if metric == "minkowski":
         named.take(call, String("p"))
     var given = Given()
-    given.add(String("XA"), s.hold(x))
-    given.add(String("XB"), s.hold(y))
-    if w >= 0:
-        given.add(String("w"), s.hold(w))
-    var called = asked(s, String("spatial.distance.cdist"), given, named, [m, n])
-    var known = s.hold(called)
-    if metric == "sqeuclidean" or metric == "euclidean":
-        # (the rows taken from the mean of y's: points far from the origin lose no digit)
-        var middle = s.hold(s.mean(y, [0]))
-        var a = s.p.sub(x, middle)
-        var b = s.p.sub(y, middle)
-        var aw = a if w < 0 else s.p.mul(a, s.p.reshape(w, [1, d]))
-        var bw = b if w < 0 else s.p.mul(b, s.p.reshape(w, [1, d]))
-        var both = s.p.add(_rows_sum(s, aw, a), s.p.transpose(_rows_sum(s, bw, b)))
-        var square = s.p.sub(both, s.p.scale(s.p.matmul(aw, s.p.transpose(b)), Float32(2)))
-        if metric == "sqeuclidean":
-            return s.p.add(known, s.p.sub(square, s.hold(square)))
-        return _by_root(s, known, square, s.p.div(s.p.number(known, Float32(0.5)), known))
-    if metric == "cosine" or metric == "correlation":
-        if w >= 0:
-            return -1
-        var a = x
-        var b = y
-        if metric == "correlation":
-            a = s.p.sub(x, s.mean(x, [1]))
-            b = s.p.sub(y, s.mean(y, [1]))
-        a = s.p.div(a, s.p.sqrt(_rows_sum(s, a, a)))
-        b = s.p.div(b, s.p.sqrt(_rows_sum(s, b, b)))
-        var near = s.p.matmul(a, s.p.transpose(b))
-        return s.p.sub(known, s.p.sub(near, s.hold(near)))
-    if metric == "jensenshannon":
-        if w >= 0:
-            return -1
-        # (the square: half the sum of p log(p / m) + q log(q / m), m the middle of the two rows as shares)
-        var least = s.p.number(x, Float32(0))
-        s.refuse(s.p.compare(RULE_EQ, x, least), String("a distribution's entry of 0 has no slope in jensenshannon"))
-        s.refuse(s.p.compare(RULE_EQ, y, s.p.number(y, Float32(0))), String("a distribution's entry of 0 has no slope in jensenshannon"))
-        var a = s.p.reshape(s.p.div(x, s.p.sum(x, [1])), [m, 1, d])
-        var b = s.p.reshape(s.p.div(y, s.p.sum(y, [1])), [1, n, d])
-        var middle = s.p.scale(s.p.add(a, b), Float32(0.5))
-        var each = s.p.add(s.p.mul(a, s.log(s.p.div(a, middle))), s.p.mul(b, s.log(s.p.div(b, middle))))
-        var square = s.p.scale(s.p.reshape(s.p.sum(each, [2]), [m, n]), Float32(0.5))
-        return _by_root(s, known, square, s.p.div(s.p.number(known, Float32(0.5)), known))
-    if not apart_serves(metric) or (w >= 0 and (metric == "chebyshev" or metric == "canberra")):
-        return -1
-    var order = call.real("p", 2.0) if metric == "minkowski" else 2.0
-    if not (order >= 1.0) or order > 1.0e30:
-        return -1
-    var a = x
-    var b = y
-    if w >= 0:
-        # w |t|^p is |w^(1/p) t|^p: the weights are taken into the coordinates
-        var wide = s.p.reshape(w, [1, d])
-        if metric == "minkowski" and order != 1.0:
-            wide = s.p.power(wide, Float32(1.0 / order))
-        a = s.p.mul(x, wide)
-        b = s.p.mul(y, wide)
-    var made = apart_table(s, a, b, metric, order)
-    if made < 0:
-        return -1
-    return s.p.add(known, s.p.sub(made, s.hold(made)))
+    given.add(String("XA"), x)
+    given.add(String("XB"), y)
+    given.add(String("w"), w)
+    var dims: List[Int] = [s.p.dim(x, 0), s.p.dim(y, 0)]
+    return asked(s, String("spatial.distance.cdist"), given, named, dims)
+
+
+# ---------------------------------------------------------------- where a plan is what its gradient takes it for
+
+
+def far_from(mut p: RuleProgram, made: Int, known: Int) raises -> Int:
+    """An array: 1 for each number of `made` that is not that of `known` to 0.002 of the greatest of `known` and 1e-5, 0 for the others
+    (a number that is none is not near). The two are of one shape."""
+    var size = p.reshape(p.scale(p.worst(p.abs(known)), Float32(0.002)), List[Int](length=p.rank(made), fill=1))
+    var room = p.add(size, p.number(size, Float32(1e-5)))
+    var near = p.compare(RULE_LT, p.abs(p.sub(made, known)), room)
+    return p.sub(p.number(near, Float32(1)), near)
+
+
+def off_sums(mut p: RuleProgram, plan: Int, a: Int, b: Int) raises -> Int:
+    """`far_from` of the plan's m row sums and n column sums and the weights a and b (-1: equal ones). A plan u K v is the exact answer
+    for the sums it has, so its adjoint is that of weights this near to the call's; one further off is a plan the iteration did not
+    finish, or one of two sides that have no common total."""
+    var m = p.dim(plan, 0)
+    var n = p.dim(plan, 1)
+    var first = p.line(a) if a >= 0 else p.full([m], Float32(1.0 / Float64(m)))
+    var second = p.line(b) if b >= 0 else p.full([n], Float32(1.0 / Float64(n)))
+    var sums = p.join([p.line(p.sum(plan, [1])), p.line(p.sum(plan, [0]))], 0)
+    return far_from(p, sums, p.join([first, second], 0))
+
+
+def unsettled(mut p: RuleProgram, err: Int, stop: Float64) raises -> Int:
+    """1 where `err`, the last change of a relaxed run's scalings, is not below its tolerance (or 1e-5, float32's own)."""
+    var one = p.reshape(err, [1])
+    var near = p.compare(RULE_LT, one, p.full([1], Float32(max(stop, 1e-5))))
+    return p.sub(p.number(near, Float32(1)), near)
+
+
+def told(mut p: RuleProgram, name: String, given: Given, named: Named, dims: List[Int]) raises -> Int:
+    """A call of the library's function `name` in a program that is no statement's: its first output."""
+    var members = String("")
+    for k in range(len(given.keys)):  # small-loop(the function's arrays)
+        if k > 0:
+            members += ", "
+        members += rule_mark(given.keys[k], k)
+    for k in range(len(named.keys)):  # small-loop(the function's named values)
+        var fine = True
+        members += String(", \"") + named.keys[k] + "\": " + rule_value_text(named.values[k], fine)
+    return p.call(name, given.values, members, dims)
+
+
+def cyclic(mut p: RuleProgram, plan: Int) raises -> Int:
+    """1 where the arcs that carry mass close a cycle, 0 where they form a forest, as every vertex' do. The weights alone move the plan
+    of a forest. (On a forest x_i + y_j meets any numbers given on the arcs, on a cycle it does not: asked of the sines of the products
+    of the places' numbers, whose sums around a cycle are none's 0. Arcs under 1e-5 of the greatest are float32's leavings.)"""
+    var m = p.dim(plan, 0)
+    var n = p.dim(plan, 1)
+    var one = p.full([1], Float32(1))
+    var i = p.reshape(p.add(_counting(p, m), one), [m, 1])
+    var j = p.reshape(p.add(_counting(p, n), one), [1, n])
+    var asked_for = p._unary(_SIN, p.mul(i, j))
+    var members = String("\"G\": {\"@input\": 0}, \"grad\": {\"@input\": 1}, \"center\": false")
+    var called = p.call(String("ot.plan_vjp"), [plan, asked_for], members, [m, n])
+    var x = p.reshape(p.output(called, 1, [m]), [m, 1])
+    var y = p.reshape(p.output(called, 2, [n]), [1, n])
+    var rest = p.abs(p.sub(p.sub(asked_for, x), y))
+    var least = p.reshape(p.scale(p.worst(plan), Float32(1e-5)), [1, 1])
+    var held = p.pick(p.compare(RULE_LT, least, plan), rest, p.full([1, 1], Float32(0)))
+    var near = p.compare(RULE_LT, held, p.full([1, 1], Float32(1e-3)))
+    return p.line(p.sub(p.full([1, 1], Float32(1)), near))
 
 
 # ---------------------------------------------------------------- a plan on a line

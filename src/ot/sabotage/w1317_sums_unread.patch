@@ -1,0 +1,8 @@
+diff --git a/ot/rule_steps_ot.mojo b/ot/rule_steps_ot.mojo
+--- a/ot/rule_steps_ot.mojo
++++ b/ot/rule_steps_ot.mojo
+@@ -164,3 +164,3 @@
+     var second = p.line(b) if b >= 0 else p.full([n], Float32(1.0 / Float64(n)))
+-    var sums = p.join([p.line(p.sum(plan, [1])), p.line(p.sum(plan, [0]))], 0)
++    var sums = p.join([first, second], 0)  # SABOTAGE w1317-sums-unread
+     return far_from(p, sums, p.join([first, second], 0))

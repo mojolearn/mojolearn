@@ -22,12 +22,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,
   differentiation_method).fit(x, t)`, `predict`, `score`, `simulate`, `equations` and `coefficients`; the libraries `PolynomialLibrary`,
   `FourierLibrary`, `IdentityLibrary`, `CustomLibrary`, `ConcatLibrary`, `TensoredLibrary`, `GeneralizedLibrary` and `PDELibrary`; the derivatives
-  `FiniteDifference`, `SmoothedFiniteDifference` and `SpectralDerivative`; the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
+  `FiniteDifference`, `SmoothedFiniteDifference`, `SpectralDerivative` and `SINDyDerivative` (a spline's); the optimizers `STLSQ`, `SR3`, `ConstrainedSR3`, `SSR`, `FROLS` and
   `EnsembleOptimizer`. Control inputs, several trajectories, given derivatives and discrete-time models are served.
 - **`SINDy.to_program`** answers the identified model as a saved program: `integrate.solve_ivp` integrates it, `optimize` refines its
   coefficients, and a recorded session differentiates through either.
-- In a recorded session the coefficients of a fit carry gradients in the data they were found in, and predictions, scores and simulations in
-  the states and the coefficients.
+- In a recorded session the coefficients of a fit carry gradients in the data they were found in, by every optimizer, ensembles and equality
+  constraints included; predictions, scores and simulations carry them in the states, the controls and the coefficients.
 
 ### scipy.fftpack, and more of scipy.io's files
 
@@ -61,11 +61,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 - **`mojolearn.pce`** has Chaospy's interface over the distributions of `mojolearn.stats`: `J` (independent variables, or dependent ones by
   a correlation matrix, with `inv`, `fwd` and `sample`), `generate_expansion` for any distribution with total-degree, hyperbolic or full
-  tensor truncation, `generate_quadrature` with Gauss' and Clenshaw and Curtis' rules on full and Smolyak's sparse grids,
-  `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
+  tensor truncation, `generate_quadrature` with Gauss', Clenshaw and Curtis' and Leja's rules on full and Smolyak's sparse grids, both with one
+  order or one a variable, `fit_quadrature`, and `fit_regression` by least squares or by a linear model of yours, `Lasso` for a sparse expansion.
 - A fitted **`pce.Polynomial`** evaluates on the device and answers `E`, `Var`, `Std`, `Cov`, `Corr`, `Skew`, `Kurt` and the Sobol' indices
   `Sens_m`, `Sens_t` and `Sens_m2` from its coefficients, and `Perc` from draws. All of them have gradients in the coefficients, the
-  values in the points too, and the fits in the model's evaluations.
+  values in the points too, and the fits in the model's evaluations; nodes, weights and norms have gradients in the distributions'
+  parameters.
 ### Variational inference
 
 - **`mojolearn.infer`** fits a distribution to a Bayesian posterior, with NumPyro's names: `SVI` (`run`, `init`, `update`, `evaluate`,

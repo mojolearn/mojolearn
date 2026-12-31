@@ -8,6 +8,7 @@ resample table (resample/resample_native.mojo) on a GPU column; the CPU library 
 THE REQUEST: addresses (source, destination), ints (a kind of resample/lent_words.mojo LR_*, elements, then the kind's own two words, and for LR_LAY the slices' rank, their
 extents and the words from one place of each axis to the next). Both addresses are device memory but LR_UP's source. The entry owns every
 word named (core/device_lent.mojo `LentAnswers`: rooms and answers). Each operation waits. CARE: once per array, or per slice, per call."""
+from std.memory import bitcast
 from max.gpu import block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_view
@@ -20,8 +21,8 @@ comptime _FP = MutPointer[Float32, MutAnyOrigin]
 comptime _LP = MutPointer[Int64, MutAnyOrigin]
 #: the values one thread of the finiteness scan reads
 comptime _CHUNK = 4096
-#: past it a value of a bootstrap's sample is refused (resample/estimator.mojo)
-comptime _LARGEST = Float32(3.4e38)
+#: past it a value of a bootstrap's sample is refused (resample/estimator.mojo): the word of 3.4e38, which orders the sizes as it does
+comptime _LARGEST = bitcast[DType.uint32](Float32(3.4e38))
 
 
 def lent_rows_kernel(dst: _FP, src: _FP, desc: _LP, n: Int64, kind: Int64, one: Int64, two: Int64):
@@ -56,10 +57,11 @@ def lent_rows_scan_kernel(src: _FP, n: Int64, held: _LP):
     var what = 0
     var first = Int(n)
     for i in range(c * _CHUNK, min((c + 1) * _CHUNK, Int(n))):  # one chunk's values
-        var v = src.unsafe_load(i)
-        if v - v != Float32(0.0):
-            what |= PERM_HOLDS_NAN if v != v else PERM_HOLDS_INFINITY
-        if first == Int(n) and (v != v or v > _LARGEST or v < -_LARGEST):
+        # (integer tests of the word: no shader compiler may take a NaN for a number)
+        var size = bitcast[DType.uint32](src.unsafe_load(i)) & UInt32(0x7FFFFFFF)
+        if size >= UInt32(0x7F800000):
+            what |= PERM_HOLDS_NAN if size > UInt32(0x7F800000) else PERM_HOLDS_INFINITY
+        if first == Int(n) and size > _LARGEST:
             first = i
     held.unsafe_store(2 * c, Int64(what))
     held.unsafe_store(2 * c + 1, Int64(first))

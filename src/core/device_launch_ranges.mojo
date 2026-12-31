@@ -61,8 +61,8 @@ comptime DEVICE_LAUNCH_CUT_FUNCTIONS = SE_BASE
 comptime DEVICE_LAUNCH_CUT_FUNCTIONS_END = SU_BASE
 #: 1051: the later summary statistics (launchsums, x_prep/launch_sums.mojo);
 comptime DEVICE_LAUNCH_CUT_SUMS = SH_FIRST
-#: 1360: the censored fits' (x_prep/launch_censored.mojo): the start's sample, then from 1361 on one kernel a continuous law, and
-#: from 1491 on one more for the logarithms of both its tails (goodness_of_fit's samples, lane w961a).
+#: 1386: the censored fits' (x_prep/launch_censored.mojo): the start's sample, then from 1387 on one kernel a continuous law, and
+#: from 1517 on one more for the logarithms of both its tails (goodness_of_fit's samples, lane w961a).
 comptime DEVICE_LAUNCH_CUT_CENSORED = SX_PLACE
 comptime DEVICE_LAUNCH_CUT_LOGS = SX_LOGS
 #: Among these the unit is the LAW'S, not the word's place (lane w969, 2026-12-27; `device_launch_censored_law`): both kernels of a law

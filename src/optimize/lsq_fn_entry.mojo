@@ -60,7 +60,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from optimize.fn_shared import (
-    I_ARGS, opt_args, opt_int, opt_options, opt_shape, opt_where, opt_with_args,
+    I_ARGS, opt_args_behind, opt_int, opt_options, opt_shape, opt_where, opt_with_args,
 )
 from optimize.asked_programs import GivenProgram
 from optimize.asked_run import AskedObjective, asked_objective_of
@@ -74,7 +74,7 @@ from core.device_lent import lent_home  # lane w922: xdata, ydata, A and b that 
 from core.device_lent import LentAnswers, device_view, publish_words  # lane w1278: least_squares' fun and jac left there
 from core.device_write import on_device
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from optimize.lent_parts import I_DTYPE
+from optimize.lent_parts import I_DTYPE, LentParts
 from optimize.lsq_device import lsq_device_finite
 from optimize.lsq_device import _ctx, _up, lsq_device_kept, lsq_rows_enqueue  # lane w1278 (`_rows_there`)
 from optimize.row_answers import opt_rows_launch  # lane w1278: the rows' gather
@@ -359,15 +359,16 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     # lane w1255: a program that calls the library has no plan; it is replayed (optimize/lsq_asked.mojo), and the header of its
     # counts stands for the plan. Which of the two is asked of a program without a plan alone (audit w1253a)
     var asked = AskedObjective()
-    var args = opt_args(a, q, f, I_ARGS)
+    var there = LentParts()  # lane w1318: args given as a tensor that lies on the device: read there, as curve_fit's xdata is
+    var args = opt_args_behind(a, q, f, I_ARGS, there)
     var given = GivenProgram(q[unsafe_offset=_I_FUN])
     if not given.packed:
         asked = asked_objective_of(q[unsafe_offset=_I_FUN])
     var plan = List[Float32]()
     if asked.on:
-        plan = replayed_plan(_asked_words(asked) - len(args), asked.outputs)
+        plan = replayed_plan(_asked_words(asked) - len(args) - there.room, asked.outputs)
     else:
-        plan = opt_with_args(given.take(where, "fun must be a mojolearn.optimize.UserObjective"), args, where)
+        plan = opt_with_args(given.take(where, "fun must be a mojolearn.optimize.UserObjective"), args, where, there.room)
     var lm = q[unsafe_offset=_I_METHOD] == _LM
     if lm and q[unsafe_offset=_I_LOSS] != LOSS_LINEAR:
         raise Error("ValueError: method='lm' supports only 'linear' loss function.")
@@ -431,12 +432,14 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                           lsq_at(Int(bounds.unsafe_ptr())).unsafe_offset(n), n, False)
     var problem = LsqProblem(plan^, List[Float32](), List[Float32](length=1, fill=Float32(1)), WEIGHT_NONE,
                              inner.on and not lm, asked.on)
+    if there.any():
+        problem.lend(there.address[0], there.count[0], 0)  # (the plan's last constants, or the replay's one given input)
     var ans = LsqAnswer(x^)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the result's own fun and jac come home once, after the solve, into the result's arrays
     # (lane w1278: of a call whose start was lent on the device they stay there, the RESULT's own device words: `made`;
     # a host call's two fields are `rows`, as they were)
-    var rows_there = x_there and m > 0
+    var rows_there = (x_there or there.any()) and m > 0
     var made = LentAnswers(rows_there)
     var rows = List[ResultArray]()  # fun, then jac
     var fun_at = 0

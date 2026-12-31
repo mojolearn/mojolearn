@@ -1,9 +1,9 @@
 diff --git a/pce/cells.mojo b/pce/cells.mojo
 --- a/pce/cells.mojo
 +++ b/pce/cells.mojo
-@@ -230,4 +230,4 @@
+@@ -243,4 +243,4 @@
          here = fresh
          root = next
 -        total = dadd(total, dmul(here, here))
 +        total = dadd(total, D64_ONE)  # SABOTAGE w1297-node-weight-even
-     d0[unsafe_offset=i] = dcanon(x)
+         if not dlt(total, _MOST):  # (a weight below 1e-300 is 0: past it the chain leaves float64's range)

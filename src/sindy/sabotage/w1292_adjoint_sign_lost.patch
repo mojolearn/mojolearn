@@ -1,9 +1,8 @@
 diff --git a/sindy/regress.mojo b/sindy/regress.mojo
 --- a/sindy/regress.mojo
 +++ b/sindy/regress.mojo
-@@ -483,4 +483,4 @@
-                 scr[unsafe_offset=r * k + r] = dadd(scr[unsafe_offset=r * k + r], ddiv(D64_ONE, nu))
-             elif kind == RG_L1:
--                y[unsafe_offset=r] = dsub(y[unsafe_offset=r], lam if dgt(c[unsafe_offset=a], D64_ZERO) else dneg(lam))
-+                y[unsafe_offset=r] = dadd(y[unsafe_offset=r], lam)  # SABOTAGE (w1292-adjoint-sign-lost)
-     _factor(scr, k)
+@@ -510,3 +510,3 @@
+             var weight = dmul(lam, _length(g, side, a)) if scaled else lam
+-            y[unsafe_offset=r] = dsub(y[unsafe_offset=r], weight if dgt(value, D64_ZERO) else dneg(weight))
++            y[unsafe_offset=r] = dadd(y[unsafe_offset=r], weight)  # SABOTAGE (w1292-adjoint-sign-lost)
+         if scaled:
