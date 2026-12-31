@@ -1,0 +1,8 @@
+diff --git a/resample/rules_resampled.mojo b/resample/rules_resampled.mojo
+--- a/resample/rules_resampled.mojo
++++ b/resample/rules_resampled.mojo
+@@ -179,3 +179,3 @@
+             squares = second if squares < 0 else s.p.add(squares, second)
+-        turn = s.formula(String("a/(6*b*sqrt(b))"), [String("a"), String("b")], [cubes, squares])
++        turn = s.hold(s.formula(String("a/(6*b*sqrt(b))"), [String("a"), String("b")], [cubes, squares]))
+     var ends = List[Int]()

@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
+--- a/metricsfn/rules_samples_last.mojo
++++ b/metricsfn/rules_samples_last.mojo
+@@ -240,3 +240,3 @@
+     var rows = s.p.dim(v, 0)
+-    var turned = s.p.scale(v, Float32(-1)) if least else v
++    var turned = v
+     var beside = s.p.pattern(m, RULE_LE if least else RULE_GE)

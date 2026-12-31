@@ -13,6 +13,21 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`stats.sampling.numerical_inverse_ppf`** inverts a density in one call with gradients in the probabilities, the shape parameters, `loc`
   and `scale`: draws of a distribution that a recorded program can learn.
 
+### Gradients of distributions and tests
+
+- In a recording Session the densities that are a sum or an integral carry gradients in `x`, `loc`, `scale` and their real shapes:
+  `stats.landau`, `stats.levy_stable`, `stats.ksone`, `stats.kstwo` and `stats.studentized_range`; so do the masses of `stats.zipf` and
+  `stats.zipfian` in `a`, and every function of `stats.nchypergeom_wallenius` in `odds`.
+- **The distribution objects** (`stats.Normal`, `Uniform`, `Logistic`, `Binomial`, `Mixture`, `rv_histogram`, `rv_discrete`) carry gradients
+  through their methods in the arguments and in the numbers they were made of, and `stats.Covariance` in its points and its factor.
+- `stats.fit`, `goodness_of_fit`, `bootstrap`, `dunnett`, `epps_singleton_2samp`, `false_discovery_control`, `multipletests`,
+  `wasserstein_distance_nd`, `sobol_indices`, `multivariate_t.cdf`, `estimated_cdf`, `ecdf_confidence_interval`, `quantile_test`, `binomtest`,
+  `poisson_means_test`, `monte_carlo_test` and `permutation_test` carry gradients in their data or in the probability or rate they test;
+  `tukey_hsd` carries them in its samples with `equal_var=False` too. Where an answer steps or has a corner (equal p-values, a count, weights
+  a transport meets exactly) the backward is refused and says why.
+- The gradient of `stats.<distribution>.fit` and of `stats.fit` in the data is refused where the likelihood is flat in any of its free
+  parameters, not only in the one that is asked.
+
 ### Gradients of more scientific functions
 
 In a recorded session these answers now carry gradients in the arrays they are made from:

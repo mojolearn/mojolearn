@@ -64,6 +64,7 @@ from core.split_unit_names import SPLIT_UNIT_DIFFERENTIATE  # lane w1240
 from core.split_unit_names import SPLIT_UNIT_ELEMENTWISE  # lane w1235
 from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
 from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
+from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -185,6 +186,8 @@ def _beside(table: Int, name: String) -> Int:
             or table == SPLIT_UNIT_DISTS or table == SPLIT_UNIT_DISTSMORE or table == SPLIT_UNIT_DISTSLAST):
         # the laws (metricsfn/rule_rows_laws.mojo), but the special functions of the first unit's table (betainc .. gdtrc)
         return SPLIT_UNIT_SPECIAL if name.startswith("special.") else SPLIT_UNIT_STATFIT
+    if table == SPLIT_UNIT_LAWS:
+        return SPLIT_UNIT_STATFIT  # (the distribution objects: metricsfn/rules_objects.mojo, beside the laws')
     if table == SPLIT_UNIT_OPTSEARCH:
         return SPLIT_UNIT_OPTIMIZE  # (optimize/rule_rows_optimize.mojo)
     if table == SPLIT_UNIT_FILTERS:

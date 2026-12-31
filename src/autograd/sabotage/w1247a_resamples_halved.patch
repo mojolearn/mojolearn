@@ -1,0 +1,8 @@
+diff --git a/resample/rules_resampled.mojo b/resample/rules_resampled.mojo
+--- a/resample/rules_resampled.mojo
++++ b/resample/rules_resampled.mojo
+@@ -133,3 +133,3 @@
+         return -1
+-    var line = s.p.reshape(values, [1, drawn])
++    var line = s.p.reshape(s.p.scale(s.p.add(values, s.hold(values)), Float32(0.5)), [1, drawn])
+     if call.output == 1:
