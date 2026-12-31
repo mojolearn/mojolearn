@@ -1,13 +1,12 @@
 diff --git a/autograd/function_bind.mojo b/autograd/function_bind.mojo
 --- a/autograd/function_bind.mojo
 +++ b/autograd/function_bind.mojo
-@@ -267,7 +267,8 @@
-         var name = entry.copy()
-         if entry.startswith("@*"):
-             how = TAKE_REST
--            name = (String("@") if entry.startswith("@*|") else String("@+")) + _after(entry, 2)
-+            # SABOTAGE w933a-rest-as-items (lane w933a): one array given by name is read as a list of arrays
-+            name = String("@+") + _after(entry, 3 if entry.startswith("@*|") else 2)
-         elif entry.startswith(">"):
-             how = TAKE_DST
-             name = _after(entry, 1)
+@@ -1354,4 +1354,8 @@
+         # (the rest of the arrays given by name too, lanes w933 and w933a: {"arrs": {"@input": [0, 1]}}, {"xi": {"@input": 1}},
+         # a tensor or an array itself, a list of any of them: the one reader of a list argument. It was read as a list of
+         # its items whatever it was, so a tensor was lost: "was given 2 inputs; its arguments name 1", interpolate.ndbspline)
++        # SABOTAGE w933a-rest-as-items (lane w933a): one array given where a tuple may stand is read as a list of its items
++        if one.forms[0] == SIG_LIST_OR_ONE:
++            _put_arrays(v, _items(v, j), one.names[0], b)
++            return
+         _put(v, j, one.names[0], one.forms[0], b)

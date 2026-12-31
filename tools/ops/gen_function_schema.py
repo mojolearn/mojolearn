@@ -3192,6 +3192,29 @@ def manifest_function(gen, f):
     return out
 
 
+def output_exists_for(gen, f, o):
+    """{"param", "values"}: the values of the ONE yes-or-no or enumerated argument for which an output with a "when"
+    exists (return_predecessors: [True]; output: ["ba"]), read from the int that argument packs; None where the
+    condition is another's (a number, a union form, an enumerated argument whose default None is spelled nowhere).
+    Manifest only: a typed signature says the answer's form per value (adapter_templates/python_stubs.py)."""
+    when = o.get("when")
+    if not isinstance(when, dict):
+        return None
+    slot = next(((kind, when[kind]) for kind in ("int", "word") if kind in when), None)
+    p = next((p for p in f["params"] if isinstance(p, dict) and gen.param_packs(p) == [slot]), None)
+    if p is None:
+        return None
+    if p.get("type") == "truthy":
+        codes = {False: 0, True: 1}
+    elif p.get("type") == "enum" and p.get("default") in (p.get("spellings") or {}):
+        codes = p["spellings"]
+    else:
+        return None
+    equal = "equals" in when
+    wanted = when["equals"] if equal else when["not"]
+    return {"param": p["name"], "values": [v for v, code in codes.items() if (code == wanted) == equal]}
+
+
 def manifest_output(gen, f, o):
     """An output's manifest entry (W2-GEN: the entry / list / per-item / sparse / count-axis / shape-of / positions
     marks the adapters read; rank "any" when the call decides it)."""
@@ -3202,6 +3225,9 @@ def manifest_output(gen, f, o):
     if o.get("entry_omits") is True:
         # lane owed-py: an adapter reads "@present" for it (the entry decides it; the sizing cannot)
         out["entry_omits"] = True
+    exists_for = output_exists_for(gen, f, o)
+    if exists_for:
+        out["exists_for"] = exists_for
     siblings = {x.get("name"): x.get("doc") for x in f.get("outputs") or [] if isinstance(x, dict)}
     mark = conformance_cases().nonfinite_mark(o.get("doc"), siblings)
     if mark is not None:
@@ -3431,7 +3457,8 @@ def signature_star(f):
     arrays = {a["name"]: a for a in f["arrays"]}
     names = f["signature"][:f["signature"].index("*")] if "*" in f["signature"] else f["signature"]
     a = arrays.get(names[-1]) if names else None
-    if a is None or not a.get("list") or a.get("part_of") or a.get("python_shards") or a.get("python_list"):
+    if a is None or not a.get("list") or any(a.get(k) for k in ("part_of", "python_shards", "python_list", "or_array",
+                                                               "inplace")):
         return None
     if a.get("named") and not any(o.get("per_item") == a["name"] and o.get("one_item_itself") for o in f["outputs"]):
         return None
@@ -3446,7 +3473,6 @@ def signature_text(f):
                n            a value                    @x   an array           @+x  a list of arrays
                @|x          one array or a tuple of them                       @&x  arrays by name (a mapping)
                @*x          every array left, positional (*arrays)             >x   the dst of an output (out=)
-               @*|x         the same, and given by name one array or a tuple of them (NdBSpline's xi)
                >@x, >@+x    an ARRAY, or a list of them, that the function writes in place (lane w998: torch.nn.init's
                             tensor, clip_grad_norm_'s gradients, an out= that is an array of the call)
                (b:@lo:@hi   one argument whose items are the C names after it; (?c:.. it may be its first item alone;
@@ -3505,7 +3531,7 @@ def signature_text(f):
         elif params.get(name, {}).get("dst_of"):
             out.append(">" + name)
         elif name == star:
-            out.append(("@*|" if arrays[name].get("or_array") else "@*") + name)
+            out.append("@*" + name)
         elif isinstance(shards, dict):
             out.append("%%%s:%s" % (name, shards["counts"]))
             placed.add(shards["counts"])

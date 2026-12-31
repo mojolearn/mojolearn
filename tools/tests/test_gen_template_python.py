@@ -343,7 +343,7 @@ def test_a_named_list_answered_one_item_itself_is_star_args():
     # lane last-py (core11 item 3): resample(*arrays): a NAMED list whose per-item output answers ONE unnamed item as
     # itself ("one_item_itself") is Python's *args, sent as a plain list (each item keyed by the list's name)
     arrays = [{"name": "arrays", "optional": True, "list": True, "named": True, "dtypes": ["F32"]}]
-    out = {"name": "resampled", "kind": "data", "per_item": "arrays", "one_item_itself": True}
+    out = {"name": "resampled", "kind": "data", "dtype": "as_item", "per_item": "arrays", "one_item_itself": True}
     text = pt.functions_py(manifest(estimator(), functions=[function("r", arrays=arrays, outputs=[out],
                                                                      params=[param("replace", True)])]))
     compile(text, "_generated_functions.py", "exec")
@@ -354,6 +354,31 @@ def test_a_named_list_answered_one_item_itself_is_star_args():
     del out["one_item_itself"]
     text = pt.functions_py(manifest(estimator(), functions=[function("r", arrays=arrays, outputs=[out])]))
     assert "def r(*arrays" not in text and "lists={'arrays': 'named'}" in text
+
+
+def test_star_args_whose_values_are_computed_with_are_no_rows_to_hand_back():
+    # lane w1214a: only a per-item output in its item's own dtype ("as_item") is rows of what the caller gave, so only
+    # there the runtime is told `star=` (a list goes as its row positions). f_oneway(*samples), block_diag(*arrs) and
+    # obrientransform(*samples), whose output is a list of new arrays, send the values
+    samples = [{"name": "samples", "optional": False, "list": True, "dtypes": ["F64"]}]
+    one = {"name": "D", "kind": "data", "dtype": "F64"}
+    for out in (one, dict(one, list=True), dict(one, per_item="samples")):
+        text = pt.functions_py(manifest(estimator(), functions=[function("g", arrays=samples, outputs=[out])]))
+        compile(text, "_generated_functions.py", "exec")
+        assert "def g(*samples)" in text and "lists={'samples': 'list'}" in text
+        assert "star=" not in text and "a list: for each array its" not in text
+
+
+@pytest.mark.parametrize("key, default", [("or_array", ""), ("python_list", ""), ("inplace", "=None")])
+def test_a_list_the_reference_takes_as_one_argument_is_no_star_args(key, default):
+    # lane w1214a: make_splprep(x) and NdBSpline(...)(xi) (one array or a tuple of them), consensus_score(a, b) (the
+    # manifest's "python_list") and special.airy(z, out=(ai, aip, bi, bip)) (arrays written in place)
+    last = {"name": "b", "optional": bool(default), "list": True, "dtypes": ["F64"], key: True}
+    f = function("g", arrays=[{"name": "a", "optional": False, "dtypes": ["F64"]}, last],
+                 outputs=[{"name": "y", "kind": "data", "dtype": "F64"}], params=[param("k", 3)])
+    text = pt.functions_py(manifest(estimator(), functions=[f]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "def g(a, b%s, *, k=" % default in text and "star=" not in text
 
 
 def test_owed_py_forms_render_valid_python():
@@ -1071,10 +1096,12 @@ def test_a_command_whose_answer_is_a_text_prints_it_as_it_is(capsys):
     class Functions:
         FUNCTIONS = {"catalog": {"search": asked}}
 
-    line = "from . import _generated_functions as _F"
-    assert line in text
+    for line, instead in (("from . import _generated_functions as _F", "_F = stand_in"),
+                          ("from ._runtime import error_details", "error_details = lambda e: {'reason': str(e)}")):
+        assert line in text
+        text = text.replace(line, instead)
     held = {"__name__": "mojolearn_capi.__main__", "stand_in": Functions}
-    exec(compile(text.replace(line, "_F = stand_in"), "__main__.py", "exec"), held)
+    exec(compile(text, "__main__.py", "exec"), held)
     assert held["main"](["search", "ridge", "--no-differentiable", "--limit", "3", "--json"]) == 0
     assert held["main"](["search", "ridge", "--differentiable"]) == 0
     assert calls == [(("ridge",), {"differentiable": False, "limit": 3, "as_json": True}),
@@ -1083,6 +1110,27 @@ def test_a_command_whose_answer_is_a_text_prints_it_as_it_is(capsys):
     assert held["main"](["search", "?"]) == 2
     told = capsys.readouterr()
     assert told.out == "" and "query '?' holds no word" in told.err
+    # (under --json the refusal is the object every command answers)
+    assert held["main"](["search", "?", "--json"]) == 2
+    assert json.loads(capsys.readouterr().out) == {"reason": "query '?' holds no word"}
+
+
+def test_the_command_line_prints_a_refusal_as_its_object_under_json(capsys):
+    # lane w1212: with --json a refused command prints {error, operation, argument, reason, supported, see} and exits 2;
+    # without it the exception is raised as before
+    paths = sorted(_schema_function_paths())
+    functions = [function(p.rsplit(".", 1)[-1], path=p, module=p.rsplit(".", 1)[0] if "." in p else "")
+                 for p in paths if p.startswith(("verification.", "conformance_", "catalog."))]
+    text = pt.main_py(manifest(estimator(), functions=functions))
+    text = text.replace("from . import _generated_functions as _F\n", "_F = None\n")
+    text = text.replace("from ._runtime import error_details\n",
+                        "error_details = lambda e: {'error': 'INVALID_ARGUMENT', 'reason': str(e)}\n")
+    words = {"__name__": "main_under_test"}
+    exec(compile(text, "__main__.py", "exec"), words)
+    assert words["main"](["cross-vendor", "worker", "--json"]) == 2
+    assert json.loads(capsys.readouterr().out)["error"] == "INVALID_ARGUMENT"
+    with pytest.raises(ValueError):
+        words["main"](["cross-vendor", "worker"])
 
 
 def test_a_keyword_named_x_on_a_method_without_an_x_input_is_offered():

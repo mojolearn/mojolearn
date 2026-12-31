@@ -95,7 +95,8 @@ class Freeze:
             changed = [line.split(None, 1)[-1] for line in dirty]
             allowed = {str(version_file().relative_to(ROOT)), "src/capi/mojolearn_api.json"}
             if any(not (c in allowed or c.startswith(("python_capi/", "r/", "julia/", "rust/", "go/", "cpp/",
-                                                       "matlab/", "lean/", "src/mojo_api/", "src/core/", "src/capi/")))
+                                                       "matlab/", "lean/", "src/mojo_api/", "src/cli/", "src/core/",
+                                                       "src/capi/")))
                    for c in changed):
                 raise Failed("the tree has changes the freeze did not make: %s" % ", ".join(changed[:8]))
             git("add", "-u", "--", ".", ":(exclude)%s" % LATEST_DIR)

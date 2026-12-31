@@ -611,7 +611,12 @@ func TestStubFormsStateWarningsErrors(t *testing.T) {
 		var e *Error
 		if !errors.As(err, &e) || e.Kind != word || !strings.Contains(e.Text, "stub refusal of kind "+word) {
 			t.Errorf("%s: %v", word, err)
+		} else if want := errorWord(word); e.Code() != want || newError(word, "own words").Code() != want {
+			t.Errorf("%s: its identifier is %s, want %s", word, e.Code(), want)
 		}
+	}
+	if errorWord("NotFittedError") != "NOT_FITTED" || errorWord("SomeError") != "INTERNAL" {
+		t.Errorf("identifiers %s, %s", errorWord("NotFittedError"), errorWord("SomeError"))
 	}
 	_, err = (&function{path: "stub.refuse"}).call(nil, []Option{With("kind", Str("")), With("field", Bool(true))})
 	var e *Error

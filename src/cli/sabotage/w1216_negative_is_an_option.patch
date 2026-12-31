@@ -1,0 +1,12 @@
+diff --git a/cli/cli_args.mojo b/cli/cli_args.mojo
+--- a/cli/cli_args.mojo
++++ b/cli/cli_args.mojo
+@@ -107,7 +107,7 @@
+     if len(view) < 2 or Int(view[0]) != 45:
+         return False
+     var second = Int(view[1])
+-    if second == 46 or (second >= 48 and second <= 57):
++    if second == 46:  # SABOTAGE w1216-negative-is-an-option (lane w1216): -3 is read as an option, not as a number
+         return False
+     var space = word.find(" ")
+     var equals = word.find("=")

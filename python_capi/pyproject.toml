@@ -75,6 +75,7 @@ anndata = ["anndata>=0.10", "mudata>=0.2"]
 # No `medimage` extra: NIfTI and DICOM are read and written by the core itself (formats/formats_*.mojo, lane
 # core-formats), so nibabel and pydicom are no longer needed by any Mojolearn code.
 
+# (every command but these two and unpack is run by the native command line, lib/mojolearn)
 # origin/main's console script: doctor / bug-report (moved by lane old-python-core into mojolearn_diagnostics.py, a
 # module BESIDE the package so it runs when the package cannot import); `python -m mojolearn ...` is the package's own
 [project.scripts]
@@ -89,16 +90,22 @@ py-modules = ["mojolearn_diagnostics"]
 version = { attr = "mojolearn._generated_constants.__version__" }
 
 [tool.setuptools.package-data]
-# lib/: the core libraries, libmojolearn_select and columns.json (which library loads); models/: the three pretrained
+# lib/: the core libraries, libmojolearn_select and columns.json (which library loads), the programs mojolearn_select
+# and mojolearn (the native command line); models/: the three pretrained
 # networks the public verify runs (MNIST-12, MobileNet V3 Small, BERT-Tiny) and their notices (tools/ops/capi_wheel.py
 # PACKAGE_DATA, the list the release's wheel is built from); and the verify's index and tables, data the core reads
 # at run time beside the models (audit w591a: a wheel built from this file carried none, so its verify refused)
-mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json", "lib/*.metallib", "models/mnist-12-opset13.onnx",
+mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json", "lib/*.metallib", "lib/mojolearn",
+             "lib/mojolearn_select", "models/mnist-12-opset13.onnx",
              "models/MNIST-NOTICE.txt", "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
              "models/bert_tiny.onnx", "models/BERT-NOTICE.txt", "models/sobol_directions.bin",
              "models/SOBOL-NOTICE.txt", "models/verify_index.rows", "models/verify_table_*.rows",
              # the catalog of the public operations, where a staged package has it (tools/ops/gen_catalog.py)
              "catalog/**/*"]
+
+# the type stubs: one .pyi per public module (`mojolearn.stats.qmc` is stats/qmc.pyi; most of these modules are made at
+# import and have no .py), and py.typed, which tells a type checker to read them (tools/ops/package_parts.py for the wheel)
+"*" = ["py.typed", "*.pyi", "**/*.pyi"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

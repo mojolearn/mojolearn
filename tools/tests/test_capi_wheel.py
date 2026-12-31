@@ -129,6 +129,12 @@ def test_the_core_wheel_must_carry_the_selector_and_its_program(tmp_path):
     problems, _ = W.audit_one(w, "9.9.9")
     assert any("no mojolearn_select (the library choice" in p for p in problems)
     assert not any("no libmojolearn_select.so" in p for p in problems)
+    # the native command line is required only where the package step made it (audit --require command-line): a package
+    # without it is whole
+    assert not any("command line" in p for p in problems)
+    assert any("no mojolearn/lib/mojolearn (the native command line" in p
+               for p in W.audit_one(w, "9.9.9", ("command-line",))[0])
+    assert W.executable("mojolearn/lib/mojolearn") and not W.executable("mojolearn/lib/mojolearn.json")
     assert W.executable("mojolearn/lib/mojolearn_select") and W.executable("libmojolearn_select.so")
     assert not W.executable("mojolearn/lib/columns.json")
     (tmp_path / "w").mkdir()
@@ -154,30 +160,9 @@ def test_the_catalog_ships_with_the_package_and_is_no_library(tmp_path):
     assert audited("mojolearn-core", b"9.9.9") == []
     assert ["is of version 9.9.8" in p for p in audited("mojolearn-core", b"9.9.8")] == [True]
     assert ["a vendor wheel carries the catalog" in p for p in audited("mojolearn-nvidia", b"9.9.9")] == [True]
-    assert W.WC.problems({"index.tsv": b""}, "9.9.9") == [
+    assert W.PP.problems(True, {"mojolearn/catalog/index.tsv": b""}, "9.9.9") == [
         "the catalog has no facets.tsv, installed.json (tools/ops/gen_catalog.py)"]
-
-
-def test_what_writes_the_catalog_is_in_no_librarys_key():
-    import capi_split
-    named = set(capi_split.KEY_BUILD) | set(capi_split.KEY_TOOLCHAIN)
-    assert "tools/ops/capi_wheel.py" in named and not named & {"tools/ops/wheel_catalog.py", *W.WC.TOOLS}
-    assert all((ROOT / tool).is_file() for tool in W.WC.TOOLS)
-
-
-def test_a_catalog_that_is_not_written_stops_the_pack(tmp_path, monkeypatch):
-    tool = tmp_path / "tool.py"
-    tool.write_text("import pathlib, sys\nout = pathlib.Path(sys.argv[2]) / 'shards'\nout.mkdir(parents=True)\n"
-                    "(out / 'fft.jsonl').write_text('{}')\n")
-    monkeypatch.setattr(W.WC, "TOOLS", ("tool.py",))
-    assert W.WC.written(tmp_path, tmp_path / "stage") == {"shards/fft.jsonl": b"{}"}
-    tool.write_text("raise SystemExit(1)\n")
-    try:
-        W.WC.written(tmp_path, tmp_path / "stage")
-    except SystemExit as e:
-        assert "the catalog was not written" in str(e)
-    else:
-        raise AssertionError("a pack without its catalog went on")
+    assert any("the catalog has no index.tsv" in p for p in W.PP.problems(True, {}, "9.9.9"))
 
 
 def test_the_writer_is_deterministic(tmp_path):
@@ -214,6 +199,7 @@ def _release_dist(tmp):
         "mojolearn/lib/libmojolearn_unit_linear.so": b"\x7fELF unit",
         "mojolearn/lib/libKGENCompilerRTShared.so": b"\x7fELF runtime",
         "mojolearn/lib/mojolearn_select": b"\x7fELF selector program",
+        "mojolearn/lib/mojolearn": b"\x7fELF command line",
         "mojolearn/catalog/index.tsv": b"an index\n", "mojolearn/catalog/shards/fft.jsonl": b"{}\n",
         "mojolearn/lib/columns.json": b'{"columns": []}\n'}, **models),
         W.metadata("mojolearn-core", "9.9.9", "core", META, [], {}), "")
@@ -280,6 +266,8 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     # (2026-12-15) the selector's program, runnable, for the adapters that link when they are built
     assert core[top + "lib/mojolearn_select"][1] == b"\x7fELF selector program"
     assert core[top + "lib/mojolearn_select"][0].mode == 0o755
+    # the native command line, runnable, for every language's package
+    assert core[top + "lib/mojolearn"][1] == b"\x7fELF command line" and core[top + "lib/mojolearn"][0].mode == 0o755
     # the C++ adapter without a checkout: its headers beside the C ones, its CMake package (the version file written
     # from its template), every directory a member of its own
     for h in sorted(NA.CPP_HEADER_DIR.glob("*.hpp")):

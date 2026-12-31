@@ -1833,6 +1833,9 @@ def generated_r(plans):
            ".ml_warning_classes <- c(%s)" % ", ".join(
                json.dumps({int(v): k for k, v in words["stated"]["notice_categories"].items()}.get(code, "Warning"))
                for code in range(1, 1 + max(int(v) for v in words["stated"]["notice_categories"].values()))),
+           "# The identifier an error's class word alone says (the manifest's error_identifiers): R/frames.R `.ml_code`.",
+           ".ml_error_kinds <- c(%s)" % ", ".join(
+               "%s = %s" % (kind, json.dumps(name)) for kind, name in plan.error_kind_rows(words["stated"])),
            "# `classes` of a fit whose y holds numeric labels the core encodes (MOJOLEARN_CLASSES_LABELS).",
            ".ml_classes_labels <- %dL" % words["classes_labels"],
            "# ABI 11 (lane W2-GEN, decision (q)): the LENT flag or-ed into an ARRAY / INTEGERS value's kind at",

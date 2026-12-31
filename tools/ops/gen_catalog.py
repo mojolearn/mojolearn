@@ -3,7 +3,7 @@
 """THE CATALOG: what every public operation of this library is, as data a program reads (docs/ARCHITECTURE.md "Reachable by a
 program, not only by a person"; docs/plans/OPEN_WORK_0.9.2.md "Helping AI agents use Mojolearn").
 
-    python3 tools/ops/gen_catalog.py --out DIR      write the catalog into DIR (the package step: tools/ops/capi_wheel.py pack)
+    python3 tools/ops/gen_catalog.py --out DIR      write the catalog into DIR (the package step: tools/ops/package_parts.py)
     python3 tools/ops/gen_catalog.py --check DIR    rc 1 when DIR's catalog is not what this would write
 
 NOTHING HERE IS TYPED BY HAND AND NOTHING IS PARSED A SECOND TIME. Each fact is read from the place the library reads it:
@@ -57,6 +57,7 @@ import gen_member_schema  # noqa: E402  (SEED_PARAMS: the names a seed is given 
 import gen_verify_table  # noqa: E402  (which verify tests run on the CPU by their own setting)
 import rule_readers  # noqa: E402
 from adapter_templates import plan, python_template as PT  # noqa: E402
+from adapter_templates.summary import summary as sentence  # noqa: E402  (the one rule of a doc's first sentence)
 
 #: the catalog's own format number, raised when a reader of the one before would misread it (a new column, member, facet or file is
 #: none): the core refuses another than its own (src/catalog/kept.mojo CATALOG_FORMAT)
@@ -86,27 +87,6 @@ class CatalogError(Exception):
 
 
 # ---- the texts
-
-#: what ends in a full stop inside a sentence
-SHORT = {"e.g", "i.e", "vs", "cf", "al", "no", "nos", "fig", "eq", "eqs", "resp", "approx", "ch", "sec", "pp", "vol", "st"}
-
-
-def sentence(text):
-    """The first sentence of `text`: up to the first full stop, outside every bracket, that a space or nothing follows. (The next
-    word may be in small letters: "..., float32. fun is a UserObjective".)"""
-    text = " ".join((text or "").split())
-    depth = 0
-    for i, ch in enumerate(text):
-        if ch in "([{":
-            depth += 1
-        elif ch in ")]}":
-            depth = max(0, depth - 1)
-        elif ch in ".!?" and depth == 0 and (i + 1 == len(text) or text[i + 1] == " "):
-            word = text[:i].rsplit(" ", 1)[-1].lstrip("([")
-            if ch != "." or not (word.lower() in SHORT or re.match(r"^[A-Z]$", word)):  # ("e.g.", an author's initial)
-                return text[:i + 1]
-    return text
-
 
 def documented_example(doc):
     """The example a doc gives ("Example: median([[10, 7, 4], [3, 2, 1]]) is 3.5"), or None."""
