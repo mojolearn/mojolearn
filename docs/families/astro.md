@@ -34,14 +34,15 @@ per body); the attitude, frame and geodesy maps are small per item but batched t
 `mu` (`kepler_to_state`, `state_to_kepler`, `kepler_propagate`, `propagate_orbits`), `j2`, `r_eq`, `ballistic_coefficient`,
 `rho0`, `h0`, `scale_height`, `omega` (`propagate_orbits`; the drag's also `ballistic_trajectory`) and `g`
 (`ballistic_trajectory`) are arguments of the same kind as the state: a number, or an array with one value for each body. One
-body with many constants is as many bodies. A number out of its range is refused; a body whose own constant is out of its range
-has rows of NaN, as a body without an elliptic orbit has.
+body with many constants is as many bodies. A number out of its range is refused in words that name it; a body whose own constant is
+out of its range has rows of NaN, as a body without an elliptic orbit has, and spoils no other body's rows. The references answer so:
+SciPy's laws give NaN where a `scale` of an array is not above 0, and sgp4's `SatrecArray.sgp4` where a satellite fails.
 
 | | the constants are | what a body reads |
 |---|---|---|
 | one number each | float words of the call (`F_MU` .. `F_G`, `src/astro/plan.mojo`) | those words, as before; one compare a body |
 | an array, or a number on the device | one more slot, uploaded or read where it lies | its own, once a body (`forces_of_body`, `mu_of_body`, `src/astro/orbit.mojo`) |
-| the same, by RK23, DOP853, Radau, BDF, LSODA | the same slot | its own, copied once to its scratch: operations of their own (`OrbitField[True]`, `src/astro/orbit_ivs.mojo`), so that a step without them tests nothing |
+| either, by RK23, DOP853, Radau, BDF, LSODA | as above | one row of ten words at every evaluation of the force: the call's, or a row of its own that it wrote before its first step (THE FORCE'S ROW, `src/astro/orbit_ivs.mojo`). Which row is one compare a body, so one kernel serves both and a step tests nothing |
 
 ### Gradients in them
 
