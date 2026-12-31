@@ -1,0 +1,8 @@
+{
+  "title": "Standard errors and p-values of a logistic regression",
+  "keywords": ["logistic regression", "p-value", "standard error", "confidence interval", "odds", "inference", "statistics", "statsmodels", "glm"],
+  "operations": ["logistic_inference", "linear_model.LogisticRegression"],
+  "device": "any",
+  "expects": "two of the four parameters have p-values below 0.000001, and the coefficients are within 0.2 of (1, -1, 0)",
+  "languages": ["python"]
+}

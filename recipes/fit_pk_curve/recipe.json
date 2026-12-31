@@ -1,0 +1,8 @@
+{
+  "title": "Fit a concentration curve",
+  "keywords": ["curve fitting", "nonlinear least squares", "pharmacokinetics", "absorption", "elimination", "curve_fit", "program", "scipy"],
+  "operations": ["optimize.curve_fit", "optimize.UserObjective", "ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "the absorption 1.5, the elimination 0.1 and the volume 20, each within 2 percent",
+  "languages": ["python"]
+}

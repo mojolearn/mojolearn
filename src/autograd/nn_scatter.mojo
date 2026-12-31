@@ -62,6 +62,7 @@ from autograd.nn_scatter_ops import OP_SCT_ND_FOLD, SCT_ND_NONE, SCT_ND_ADD, SCT
 # lane onnx-ops-5: ScatterND's VJP (reduction none; add's reuses OP_COPY and OP_EMB_GATHER)
 from autograd.nn_scatter_ops import OP_SCT_ND_NONE_VJP_DATA, OP_SCT_ND_NONE_VJP_UPD
 from autograd.embedding_ops import embedding_first_bad
+from autograd.op_refusals import op_scatter_ruled
 from autograd.import_ops import OP_IMP_FLAT_IDS
 from embedding.checks.embedding_oracle import EMB_MAX_POSITIONS
 
@@ -353,7 +354,7 @@ def nn_scatter_nd[E: Exec](
     # lane onnx-ops-5: reductions none and add record a node with a VJP (NN_SCATTER_ND_TAG); mul, min and max stay
     # forward only
     var grad = tape.is_recording() and (tape.requires_grad(data) or tape.requires_grad(updates))
-    if grad and kind != SCT_ND_NONE and kind != SCT_ND_ADD:
+    if grad and not op_scatter_ruled(kind):  # (audit w1213a: the table Program.validate reads too)
         raise Error("ValueError: ScatterND: no gradient is defined through ScatterND with reduction 'mul', 'min' or "
                     + "'max' (reductions 'none' and 'add' have one); detach data and updates first")
     # the flat row id of every update row: GatherND's id body over each index component, the last first

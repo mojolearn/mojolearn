@@ -736,8 +736,12 @@ def u_julia(ctx, log):
     if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", proj.get("uuid", "")):
         problems.append("uuid %r is not a UUID" % proj.get("uuid"))
     version = proj.get("version", "")
-    source = RC.read_versions()["source"]
-    if not re.fullmatch(r"\d+\.\d+\.\d+", version):
+    import check_versions   # tools/ops is on sys.path (release_capi)
+    line = RC.read_versions()["source"]
+    source = check_versions.stated("julia/Mojolearn.jl/Project.toml", line)
+    if version == source and check_versions.DEVELOPMENT.match(line):
+        pass   # (a tree between two releases says 0.9.2-DEV; freeze-version writes the plain version over it)
+    elif not re.fullmatch(r"\d+\.\d+\.\d+", version):
         problems.append("version %r has prerelease or build data" % version)
     elif version != source:
         problems.append("version %s is not capi/VERSION.txt's %s" % (version, source))

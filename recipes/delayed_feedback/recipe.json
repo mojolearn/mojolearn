@@ -1,0 +1,8 @@
+{
+  "title": "Solve a delay differential equation for several lags",
+  "keywords": ["dde", "delay differential equation", "lag", "feedback", "stability", "oscillation", "control", "population dynamics"],
+  "operations": ["dde.solve_dde", "optimize.UserObjective", "ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "no swing for a lag of 0.3, a swing that dies out for 1.0 and a growing one for 2.0, as the theory says",
+  "languages": ["python"]
+}

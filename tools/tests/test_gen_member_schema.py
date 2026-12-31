@@ -1285,6 +1285,26 @@ def test_notice_constants_from_the_core():
     assert not any("MOJOLEARN_NOTICE_CATEGORY_" in x and "CATEGORY_CATEGORY" in x for x in lines)
 
 
+def test_error_identifiers_from_the_core(tmp_path):
+    # lane w1212: the identifiers, their class words and their marks are read from core/error_identifiers.mojo; every mark
+    # is still said by the file its row names (the repository's own files)
+    rows = gen.error_identifier_rows()
+    assert rows["INVALID_ARGUMENT"]["number"] == 1 and rows["INTERNAL"]["number"] == 9
+    assert "TypeError" in rows["INVALID_ARGUMENT"]["kinds"] and rows["NOT_FITTED"]["kinds"] == ["NotFittedError"]
+    assert "supported" in rows["UNSUPPORTED_GRADIENT"]["fields"] and rows["INTERNAL"]["kinds"] == []
+    assert sorted(r["number"] for r in rows.values()) == list(range(1, len(rows) + 1))
+    assert any(x.startswith('#define MOJOLEARN_ERROR_NOT_FITTED "NOT_FITTED" ') for x in gen.error_lines())
+    # a helper reworded without its row, and a mark of no identifier
+    text = gen.ERROR_IDENTIFIERS.read_text()
+    for old, new in (("|has no derivative rule ", "|has no rule at all "),
+                     ('"NOT_CONVERGED|-|-|decomposition', '"NOT_SETTLED|-|-|decomposition')):
+        assert old in text
+        bad = tmp_path / "error_identifiers.mojo"
+        bad.write_text(text.replace(old, new))
+        with pytest.raises(gen.SchemaError):
+            gen.error_identifier_rows(bad)
+
+
 def test_pass3_outputs_emission_and_manifest():
     e = full_est([param()], methods=[KNEIGHBORS])
     e["_methods"] = [gen.method_words(KNEIGHBORS, ABI)]
@@ -1807,10 +1827,34 @@ def test_w1_skips_and_fit_forms():
     assert plain == {"fit_form": "xy", "gpu_only": True}
 
 
+def test_the_version_file_says_a_release_or_a_development_build(tmp_path, monkeypatch):
+    monkeypatch.setattr(gen, "VERSION_FILE", tmp_path / "VERSION.txt")
+    for text in ("0.9.2", "0.9.2rc1", "0.9.2.dev0"):
+        (tmp_path / "VERSION.txt").write_text(text + "\n")
+        assert gen.package_version() == text
+    for text in ("0.9.2.dev", "0.9", "0.9.2-dev", ""):
+        (tmp_path / "VERSION.txt").write_text(text + "\n")
+        with pytest.raises(gen.SchemaError):
+            gen.package_version()
+
+
+def test_the_catalogs_own_keys_are_checked_and_in_no_hash():
+    del gen._PROBLEMS[:]
+    gen.check_catalog_words({"keywords": ["ode", "initial-value"], "since": "0.9.1"}, "a")
+    gen.check_catalog_words({}, "a")
+    assert gen._PROBLEMS == []
+    for entry in ({"keywords": []}, {"keywords": "ode"}, {"keywords": ["Two words"]}, {"since": "0.9"}, {"since": None}):
+        gen.check_catalog_words(entry, "b")
+        assert len(gen._PROBLEMS) == 1, entry
+        del gen._PROBLEMS[:]
+    plain = gen.manifest_estimators([full_est([param()])])
+    assert gen.manifest_estimators([full_est([param()], keywords=["ode"], since="0.9.1")]) == plain
+
+
 def test_w1_manifest_protocol_and_version():
     m = {"name": "__len__", "op": "SCORE", "inputs": [], "output": "I64"}
     assert gen.manifest_method(m)["protocol"] == "len"
-    assert gen.package_version().count(".") == 2
+    assert gen._VERSION_RE.match(gen.package_version())
     assert gen.manifest_estimators([])["value_kinds"]["integers"] == 11
     assert gen.manifest_estimators([])["inputs"]["sparse"] == 4096
 

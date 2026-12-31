@@ -762,6 +762,16 @@ func (e *Error) Error() string { return e.Text }
 // Field is the value of the refusal's field name ("source"), "" when it has none.
 func (e *Error) Field(name string) string { return e.Fields[name] }
 
+// Code is what the refusal is, for a program: the core's stable identifier ("INVALID_ARGUMENT", "NOT_FITTED", ...).
+// Field("operation"), Field("argument"), Field("reason"), Field("supported") and Field("see") say more, "" where the
+// refusal states none.
+func (e *Error) Code() string {
+	if own := e.Fields["error"]; own != "" {
+		return own
+	}
+	return errorWord(e.Kind)
+}
+
 // (Deleted, lane adopt-go-cpp, core-forms B8: splitFields and kindOf, this runtime's parse of a refusal text into its
 // class word, its "@<name>: <value>" field lines and its "@problem" lines: the core answers them,
 // mojolearn_core_last_error_result, read by lastError. Proof: grep -n 'splitFields\|kindOf(' go/mojolearn: no runtime

@@ -197,8 +197,11 @@ def imp_unary[E: Exec](
     saved.f0 = f0
     saved.f1 = f1
     # lane w1194, an experiment (default off): the word the backward would compute again, stored by this launch
+    # Lane w1200b: WHETHER the word is kept is the step record's decision per value (autograd/program_step_record.mojo
+    # `StepRecord.word_kept`), carried by the tape: a graph recorded to be dropped before any backward (a checkpointed
+    # segment's first pass) makes none (`Tape.keeps_words`: one Bool, in a build with the define alone)
     comptime if KEEP_INTERMEDIATE:
-        if kept_kind(kind) and tape.is_recording() and tape.requires_grad(x):
+        if kept_kind(kind) and tape.is_recording() and tape.requires_grad(x) and tape.keeps_words():
             a.p2 = tape.reserve(ex, n)
             launch_kept_fwd(ex, a, kind, n)
             saved.p0 = a.p2

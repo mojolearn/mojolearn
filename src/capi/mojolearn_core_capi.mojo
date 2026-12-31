@@ -312,7 +312,12 @@ from capi.capi_error import capi_error_set
 from core.last_error import last_error_get  # lane final-core: the slot moved to core (core/column_forward.mojo reads it)
 # mojolearn_core_last_error_result's fields (lane behind-c-a, B8): the core's one rule, moved unchanged to
 # core/refusal_result.mojo (2026-12-14) so the forms test's stand-in library mints them with the same body
-from core.refusal_result import refusal_result_fields
+from core.refusal_result import refusal_result_fields, notice_result_fields
+# lane w1212: what a refused call was, for the refusal's "operation" and "argument" (`_of_function`, `_of_state`, `_of_class`)
+from capi.error_origin import (
+    ErrorOrigin, error_origin_set, error_origin_get, ORIGIN_FUNCTION, ORIGIN_CLASS, ORIGIN_METHOD,
+)
+from core.verify_error import verify_error_publish  # the verify reads a refusal's identity through this library's reader
 # the dotted-result nesting the grid candidates, the problems list and the named answers still build here (the import
 # went with the refusal body's move; its other uses stayed: agent task w281)
 from core.result_store import ResultNesting
@@ -800,6 +805,101 @@ def _arguments_as_raised(var text: String) -> Int:
     "ValueError: mojolearn core C API: ValueError: mojolearn core C API: ...")."""
     capi_error_set(text^)
     return CAPI_ARGUMENTS
+
+
+# ---- what a refused call was (lane w1212; capi/error_origin.mojo): an entry's return word passed through on its way out.
+# A call that succeeds pays one compare; the rest runs on a refusal only
+
+
+@always_inline
+def _of_function(rc: Int, function: Int) -> Int:
+    """The return word of a call of `function`."""
+    if rc != CAPI_OK:
+        _origin_keep(rc, ORIGIN_FUNCTION, function, 0, 0)
+    return rc
+
+
+@always_inline
+def _of_state(rc: Int, state: Int, operation: Int, query: Int) -> Int:
+    """The return word of a call of the state's method of `operation` and the QUERY field `query` (a fit's fit_output);
+    `operation` -1: of its class (set_params)."""
+    if rc != CAPI_OK:
+        _origin_state(rc, state, operation, query)
+    return rc
+
+
+@always_inline
+def _of_class(rc: Int, name: Int) -> Int:
+    """The return word of a construction of the class the C text `name` names."""
+    if rc != CAPI_OK:
+        _origin_class(rc, name)
+    return rc
+
+
+def _origin_keep(rc: Int, form: Int, index: Int, operation: Int, query: Int):
+    """Keep what this thread's refusal was of; nothing for a return word that is no refusal (a notice, a stale form)."""
+    if rc == CAPI_REFUSED or rc == CAPI_ARGUMENTS:
+        error_origin_set(ErrorOrigin(form, index, operation, query))
+
+
+def _origin_state(rc: Int, state: Int, operation: Int, query: Int):
+    """`_of_state`'s refusal: the state's schema row, where it was made by name; a stale handle has none."""
+    try:
+        var entry = member_state_find(state)
+        if not entry[].record.named():
+            return
+        if operation < 0:
+            _origin_keep(rc, ORIGIN_CLASS, entry[].record.index, 0, 0)
+        else:
+            var kept = query if operation == MEMBER_OP_FIT else query - 1
+            _origin_keep(rc, ORIGIN_METHOD, entry[].record.index, operation, kept)
+    except:
+        pass
+
+
+def _origin_class(rc: Int, name: Int):
+    """`_of_class`'s refusal: the class's schema row; an unknown name has none (its refusal names it)."""
+    if name == 0:
+        return
+    var index = schema_find(_c_text(name))
+    if index >= 0:
+        _origin_keep(rc, ORIGIN_CLASS, index, 0, 0)
+
+
+def _origin_words(mut operation: String, mut names: List[String]):
+    """The public name of what this thread's last refusal was of, and its arguments' names; both left empty where it is not
+    known. Once per refusal read."""
+    var origin = error_origin_get()
+    try:
+        if origin.form == ORIGIN_FUNCTION:
+            var plan = function_plan_at(origin.index)
+            for i in range(len(plan[].layout.arrays)):  # small-loop(the function's arrays)
+                names.append(plan[].layout.arrays[i].name.copy())
+            for i in range(len(plan[].params.params)):  # small-loop(the function's parameters)
+                names.append(plan[].params.params[i].name.copy())
+            operation = plan[].layout.path.copy()
+        elif origin.form == ORIGIN_CLASS or origin.form == ORIGIN_METHOD:
+            ref e = schema_estimator_ref(origin.index)[]
+            operation = e.name.copy()
+            if origin.form == ORIGIN_METHOD:
+                for i in range(len(e.methods)):  # small-loop(the class's methods)
+                    ref m = e.methods[i]
+                    if m.op != origin.operation or (
+                            m.fit_output if origin.operation == MEMBER_OP_FIT else m.query) != origin.query:
+                        continue
+                    operation += "." + m.name
+                    for a in range(len(m.arrays)):  # small-loop(the method's arrays)
+                        names.append(m.arrays[a].name.copy())
+                    for p in range(len(m.params)):  # small-loop(the method's keywords)
+                        names.append(m.params[p].name.copy())
+                    break
+                names.append(String("X"))
+                names.append(String("y"))
+                names.append(String("sample_weight"))
+            for p in range(len(e.params)):  # small-loop(the class's parameters)
+                names.append(e.params[p].name.copy())
+    except:
+        pass
 
 
 def _put(address: Int, value: Int):
@@ -1668,7 +1768,12 @@ def mojolearn_core_last_error(buf: Int, cap: Int) abi("C") -> Int:
 #|  * (name, op, why) from the "@problem: <name>\t<op>\t<why>" lines, op MOJOLEARN_DTYPE_NONE for a value. The warnings a
 #|  * refused FUNCTION gave before its refusal (cross_val_score's fits; a refused fit's are its state's,
 #|  * mojolearn_estimator_notice) are this RESULT's, read with mojolearn_result_notice before it is freed: a caller warns,
-#|  * then raises. In the text they are its last lines, "@notice: <category>\t<text>". Returns 0 with
+#|  * then raises. In the text they are its last lines, "@notice: <category>\t<text>". And what the refusal IS, for a
+#|  * program to act on, six TEXT rank-0 fields on every refusal ("" where it states none): "error" the stable identifier
+#|  * (MOJOLEARN_ERROR_*, mojolearn_estimators.h: "INVALID_ARGUMENT", "NO_DEVICE_FORM", ...), "operation" what was called
+#|  * ("linalg.solve", "Ridge", "Ridge.fit"), "argument" the argument it names, "reason" the words without the class
+#|  * word, "supported" what is taken instead (the allowed values, the arguments that have a derivative rule, the device
+#|  * that runs the operation), "see" the command that says more. Returns 0 with
 #|  * *result 0 when the thread holds no refusal; the thread's text is unchanged by the read. Free it with
 #|  * mojolearn_result_free. Refusal path only. */
 #| int64_t mojolearn_core_last_error_result(int64_t *result);
@@ -1696,7 +1801,32 @@ def mojolearn_core_last_error_result(result: Int) abi("C") -> Int:
     try:
         # the fields by the core's one rule (core/refusal_result.mojo, moved there unchanged 2026-12-14: the forms
         # test's stand-in library mints its refusals with the same body)
-        _put(result, result_mint(-1, refusal_result_fields(text)))
+        var operation = String("")
+        var names = List[String]()
+        _origin_words(operation, names)
+        _put(result, result_mint(-1, refusal_result_fields(text, operation, names)))
+        return CAPI_OK
+    except error:
+        return _refused(String(error))
+
+
+#| /* WHAT A WARNING IS, FOR A PROGRAM: `text` a warning's words (mojolearn_estimator_notice, mojolearn_result_notice), as a
+#|  * RESULT of the six TEXT rank-0 fields a refusal has (mojolearn_core_last_error_result): "error" the same identifiers
+#|  * ("NOT_CONVERGED" of a fit that stopped before it converged; "" for a warning about none of their conditions),
+#|  * "operation", "argument", "reason" the words, "supported", "see". `operation` is what the caller called ("Lasso"); NULL
+#|  * reads it from the words. Asked only by a caller that wants it: nothing is worked out when the warning is left. Free it
+#|  * with mojolearn_result_free. Any thread. */
+#| int64_t mojolearn_notice_details(const char *text, const char *operation, int64_t *result);
+@export
+def mojolearn_notice_details(text: Int, operation: Int, result: Int) abi("C") -> Int:
+    """The identity of a warning's words (core/refusal_result.mojo `notice_result_fields`). Once per ask."""
+    if result != 0:
+        _put(result, 0)
+    if text == 0 or result == 0:
+        return _arguments("mojolearn_notice_details: text and result must not be NULL")
+    try:
+        _put(result, result_mint(-1, notice_result_fields(
+            _c_text(text), _c_text(operation) if operation != 0 else String(""))))
         return CAPI_OK
     except error:
         return _refused(String(error))
@@ -2150,7 +2280,8 @@ def mojolearn_member_fit(family: Int, state: Int, x: Int, rows: Int, cols: Int, 
                                 tuples, lock)
     lock.give()
     _ = given.kept()
-    return rc
+    return _of_state(rc, state, MEMBER_OP_PARTIAL_FIT if (flags & CAPI_QUERY_MASK) == MEMBER_OP_PARTIAL_FIT
+                     else MEMBER_OP_FIT, fit_output)
 
 
 def _member_fit_locked(family: Int, state: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
@@ -2300,7 +2431,7 @@ def mojolearn_member_call(family: Int, state: Int, op: Int, x: Int, rows: Int, c
                                  dst_cols, dst_dtype, flags, value, lock)
     lock.give()
     _ = given.kept()
-    return rc
+    return _of_state(rc, state, op, flags & CAPI_QUERY_MASK)
 
 
 def _member_call_locked(family: Int, state: Int, op: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
@@ -2889,7 +3020,7 @@ def mojolearn_member_call_named(family: Int, state: Int, op: Int, x: Int, rows: 
     # freed now; one length test for a call given no folds
     _made_after_call(folds_made, rc, result)
     lock.give()
-    return rc
+    return _of_state(rc, state, op, flags & CAPI_QUERY_MASK)
 
 
 def _key_names(n: Int, keys: Int) -> List[String]:
@@ -4330,7 +4461,7 @@ def mojolearn_member_outputs(family: Int, state: Int, op: Int, flags: Int, rows:
     var rc = _member_outputs_locked(family, state, op, flags, rows, features, targets, out_rows, out_cols, out_dtype,
                                     lock)
     lock.give()
-    return rc
+    return _of_state(rc, state, op, flags & CAPI_QUERY_MASK)
 
 
 def _member_outputs_locked(family: Int, state: Int, op: Int, flags: Int, rows: Int, features: Int, targets: Int,
@@ -4407,7 +4538,7 @@ def mojolearn_member_output_form(family: Int, state: Int, op: Int, flags: Int, r
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
     var rc = _member_output_form_locked(family, state, op, flags, rows, features, targets, y_dtype, form, lock)
     lock.give()
-    return rc
+    return _of_state(rc, state, op, flags & CAPI_QUERY_MASK)
 
 
 def _member_output_form_locked(family: Int, state: Int, op: Int, flags: Int, rows: Int, features: Int, targets: Int,
@@ -4526,7 +4657,7 @@ def mojolearn_member_output_form_x(family: Int, state: Int, op: Int, flags: Int,
                                           lock)
     lock.give()
     _ = given.kept()
-    return rc
+    return _of_state(rc, state, op, flags & CAPI_QUERY_MASK)
 
 
 def _member_output_form_x_locked(family: Int, state: Int, op: Int, flags: Int, x: Int, x_dtype: Int, targets: Int,
@@ -4678,7 +4809,7 @@ def _member_call_form(family: Int, state: Int, op: Int, flags: Int, x: Int, rows
     var rc = _member_call_form_body(family, state, op, flags, given.x.data, rows, cols, given.x.word, x_given,
                                     given.y.data, y_rows, y_cols, given.y.word, y_in, n_keywords, form)
     _ = given.kept()
-    return rc
+    return _of_state(rc, state, op, flags & CAPI_QUERY_MASK)
 
 
 def _member_call_form_body(family: Int, state: Int, op: Int, flags: Int, x: Int, rows: Int, cols: Int, x_dtype: Int,
@@ -7358,7 +7489,7 @@ def mojolearn_estimator_new_named(name: Int, n: Int, keys: Int, kinds: Int, numb
     var rc = _new_named(name, n, keys, kinds, numbers, integers, texts, tuples, 0, False, family, state,
                         "mojolearn_estimator_new_named", _FW_NEW_NAMED, lock)
     lock.give()
-    return rc
+    return _of_class(rc, name)
 
 
 #| /* As mojolearn_estimator_new_named, with `handles` for MOJOLEARN_VALUE_ESTIMATOR / _ESTIMATOR_LIST values (handles[i]
@@ -7387,7 +7518,7 @@ def mojolearn_estimator_new_with_handles(name: Int, n: Int, keys: Int, kinds: In
     var rc = _new_named(name, n, keys, kinds, numbers, integers, texts, tuples, handles, True, family, state,
                         "mojolearn_estimator_new_with_handles", _FW_NEW_WITH_HANDLES, lock)
     lock.give()
-    return rc
+    return _of_class(rc, name)
 
 
 #| /* ABI 14 (lane core-state, row 28): THE ONE-CALL CONSTRUCTION. As mojolearn_estimator_new_with_handles, then in the SAME
@@ -7424,7 +7555,7 @@ def mojolearn_estimator_new_with_block(name: Int, n: Int, keys: Int, kinds: Int,
                                      array_keys, given.block.arrays, given.block.ranks, given.block.shapes,
                                      given.block.dtypes, given.x.data, rows, cols, given.x.word, family, state)
     _ = given.kept()
-    return rc
+    return _of_class(rc, name)
 
 
 def _new_with_block_lowered(name: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
@@ -9089,7 +9220,7 @@ def mojolearn_estimator_set_params(state: Int, n: Int, keys: Int, kinds: Int, nu
     var lock = ProcessLockHold(0)  # the process lock: taken in the body, given back here
     var rc = _estimator_set_params_locked(state, n, keys, kinds, numbers, integers, texts, tuples, handles, lock)
     lock.give()
-    return rc
+    return _of_state(rc, state, -1, 0)
 
 
 def _estimator_set_params_locked(state: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int,
@@ -10839,6 +10970,9 @@ def verify_publish_c_entries() raises:
     addresses.append(Pointer(to=result_dlpack).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=tensor_free).unsafe_bitcast[Int]()[])
     addresses.append(Pointer(to=folds).unsafe_bitcast[Int]()[])
+    var refusal_read: VerifyC1 = mojolearn_core_last_error_result  # lane w1212 (first: `verify_c_published` is the early-out)
+    verify_error_publish(Pointer(to=refusal_read).unsafe_bitcast[Int]()[])
+    _ = refusal_read
     verify_c_publish(addresses)
     _ = new_named  # the addresses above were read from these values: alive past the reads (AGENTS.md part 6)
     _ = new_with_handles
@@ -11196,7 +11330,7 @@ def mojolearn_function_outputs(function: Int, n: Int, keys: Int, kinds: Int, num
             return _forward_outputs(function, n, keys, kinds, numbers, integers, texts, tuples, handles, n_arrays,
                                     array_keys, ranks, shapes, dst_ranks, dst_shapes, dst_dtypes,
                                     COLUMN_FORWARD_IDENTICAL_LIBRARY)
-        return _refused(text^)
+        return _of_function(_refused(text^), function)
 
 
 #: audit r8-cpp-rust: mojolearn_function_outputs forwarded as mojolearn_function_call is. Audit core-forms: 48, a free
@@ -11292,7 +11426,7 @@ def mojolearn_function_call_form(function: Int, n: Int, keys: Int, kinds: Int, n
                                          n_arrays, array_keys, low.ranks, low.shapes, low.element_dtypes, dst_ranks,
                                          dst_shapes, dst_dtypes, dst_forms)
     _ = low.kept()  # the descriptions and copies read through their addresses above (AGENTS.md part 6)
-    return rc
+    return _of_function(rc, function)
 
 
 def _function_call_form_lowered(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,
@@ -11399,7 +11533,7 @@ def mojolearn_function_call(function: Int, n: Int, keys: Int, kinds: Int, number
                                  dst_shapes, dst_dtypes, values, n_values, result, arrays, dtypes)
     _ = low.kept()  # read through its addresses by the body (AGENTS.md part 6)
     state_locks.give()
-    return rc
+    return _of_function(rc, function)
 
 
 def _function_call_body(function: Int, n: Int, keys: Int, kinds: Int, numbers: Int, integers: Int, texts: Int,

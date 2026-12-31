@@ -1915,6 +1915,8 @@ _SEAL_LINE_RE = re.compile(r'^comptime VERIFY_DATA_SEAL: StaticString = "(?:[0-9
 #: THE CODE CHOOSES, below). Every closure that compiles the module is keyed without it (the front's, the evidence unit's).
 #: The library BUILD keys keep it: the front's bytes do move. When (1), (2) or (3) fails the module is keyed like any other:
 #: every group runs. A line listed here is changed in the source: read who gets the word from it, then list the new line.
+#: (Lane w1211, a comment only: `catalog.installed` answers the runtime report beside the catalog's own words, catalog/
+#: installed.mojo; it reads the report and not the word, and test_verify_data.py holds its tests to "skip_fields" too.)
 KEY_SCHEMA_MODULE = "core/member_schema_hash.mojo"
 _SCHEMA_IMPORT = "from core.member_schema_hash import SCHEMA_HASH"
 _SCHEMA_READ_IMPORT = "from core.package_version_read import schema_hash"

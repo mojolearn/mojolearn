@@ -1,0 +1,8 @@
+{
+  "title": "Differentiate through a sparse solve",
+  "keywords": ["sparse", "linear system", "gradient", "implicit differentiation", "adjoint", "csr", "spsolve", "scientific computing"],
+  "operations": ["sparse.linalg.spsolve", "ops.Session"],
+  "device": "any",
+  "expects": "the gradients in the right side and in the matrix equal the adjoint formula within 0.0001",
+  "languages": ["python"]
+}

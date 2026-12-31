@@ -1,0 +1,8 @@
+{
+  "title": "Reduce dimensions with PCA",
+  "keywords": ["pca", "principal components", "dimension reduction", "explained variance", "unsupervised", "transform"],
+  "operations": ["decomposition.PCA"],
+  "device": "any",
+  "expects": "two components explain more than 0.999 of the variance of six columns, and give the rows back within 0.1",
+  "languages": ["python", "rust", "cpp", "julia", "r", "go"]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "Simulate paths of a stochastic differential equation",
+  "keywords": ["sde", "stochastic differential equation", "brownian motion", "geometric brownian motion", "milstein", "simulation", "paths", "torchsde"],
+  "operations": ["sde.sdeint", "sde.brownian_interval", "optimize.UserObjective", "ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "4,096 paths whose mean is exp(0.5) within 0.04 and which lie within 0.02 of the exact ones on average",
+  "languages": ["python"]
+}

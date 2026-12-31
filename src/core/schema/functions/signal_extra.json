@@ -349,7 +349,7 @@
         {"name": "noise_perc", "type": "number", "default": 10, "pack": {"float": 3}, "kind_texts": ["", "", "", "TypeError: mojolearn.signal: noise_perc must be a real number, got {repr}", "TypeError: mojolearn.signal: noise_perc must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The percentile of the window that is called noise."},
         {"name": "window_size", "type": "union", "default": null, "pack": {"float": 4}, "none": 0, "none_flag_word": 73, "forms": [{"accept": "none"}, {"accept": "number"}], "kind_texts": ["", "", "TypeError: mojolearn.signal: window_size must be a real number, got {repr}", "TypeError: mojolearn.signal: window_size must be a real number, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The window the noise is taken over; None is a twentieth of the signal."},
         "device"],
-      "outputs": [{"name": "peaks", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "doc": "The peaks' places."}],
+      "outputs": [{"name": "peaks", "kind": "data", "dtype": "I64", "shape": "[...]", "entry": true, "positions": true, "doc": "The peaks' places."}],
       "conformance": {"refusal": {"param": "wavelet", "kind": "str", "value": "morlet", "text": "NotImplementedError: find_peaks_cwt: wavelet must be None (the Mexican hat): a function is not called back"}}
     },
     {

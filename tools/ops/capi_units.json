@@ -507,6 +507,10 @@
   {"unit": "multigrid", "root": "capi/split/unit_multigrid.mojo", "member_rows": [],
    "function_rows": ["multigrid/function_rows_multigrid.mojo"],
    "families": [], "kind_families": [], "words_families": [],
-   "note": "sparse.linalg's algebraic multigrid (lane w1204, 2026-12-31): the table mojolearn.sparse.multigrid.v1 and the rule of its solve (multigrid/). A unit of its own so that an edit of the setup or of the solve rebuilds this library and no solver; the cycle itself is a node of a linear operator, compiled by every unit that applies one. It asks linalgfn (decomposition/seam_sparse_product.mojo, seam_matrix_fn.mojo) and spectral (spectral/seam_sparse_linalg.mojo) and answers one seam, the cycle of a graph's Laplacian for the spectral estimators' eigen_solver='amg' (multigrid/seam_laplacian_cycle.mojo), once a fit"}
+   "note": "sparse.linalg's algebraic multigrid (lane w1204, 2026-12-31): the table mojolearn.sparse.multigrid.v1 and the rule of its solve (multigrid/). A unit of its own so that an edit of the setup or of the solve rebuilds this library and no solver; the cycle itself is a node of a linear operator, compiled by every unit that applies one. It asks linalgfn (decomposition/seam_sparse_product.mojo, seam_matrix_fn.mojo) and spectral (spectral/seam_sparse_linalg.mojo) and answers one seam, the cycle of a graph's Laplacian for the spectral estimators' eigen_solver='amg' (multigrid/seam_laplacian_cycle.mojo), once a fit"},
+  {"unit": "catalog", "root": "capi/split/unit_catalog.mojo", "member_rows": [],
+   "function_rows": ["catalog/function_rows_catalog.mojo"],
+   "families": [], "kind_families": [], "words_families": [],
+   "note": "mojolearn.catalog (lane w1211, 2026-12-31): the table mojolearn.catalog.functions.v1 and nothing else (catalog/). It searches and describes the operations from the package's catalog, data files read at run time and in no key, so a new operation or a new catalog rebuilds no library for its sake; it imports no family and no family imports it (its own row of layering.json), it asks no unit and answers none"}
  ]
 }

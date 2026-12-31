@@ -927,6 +927,10 @@ def constants_jl(plans):
             "const _NOTICE_CATEGORIES = (%s,)" % ", ".join(
                 ":%s" % {int(v): k for k, v in words["stated"]["notice_categories"].items()}.get(code, "Warning")
                 for code in range(1, 1 + max(int(v) for v in words["stated"]["notice_categories"].values()))),
+            "# the identifier an error's class word alone says (the manifest's error_identifiers): the `code` of an error this",
+            "# package words itself",
+            "const _ERROR_KINDS = Dict{Symbol,String}(%s)" % ", ".join(
+                ":%s => %s" % (kind, jl_string(name)) for kind, name in plan.error_kind_rows(words["stated"])),
             ""]
     for c in constants:
         if not c["julia_module"]:

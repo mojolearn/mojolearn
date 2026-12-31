@@ -1,0 +1,9 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -374,4 +374,4 @@
+         return 1
+     if code == 6 or code == 7 or code == 8 or code == 9 or code == 11:
+-        return OPB_OUTPUT
++        return 0  # SABOTAGE w1200-relu-read-forgotten (lane w1200): relu's backward is said to read nothing: its value is handed back after the forward's last reader
+     return OPB_ALL

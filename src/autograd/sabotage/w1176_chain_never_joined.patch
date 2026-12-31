@@ -7,4 +7,4 @@ diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 -            if uses[r] != mine:
 +            if uses[r] != mine or n > 0:  # SABOTAGE w1176-chain-never-joined (lane w1176): no step joins the step before it
                  continue  # (another node, or the caller, reads it: it stays a value of its own)
-             if length[j] >= CHAIN_MAX_STEPS or floats[j] + floats[k] > CHAIN_MAX_FLOAT_STEPS:
+             if not folds[k] and (length[j] >= CHAIN_MAX_STEPS or floats[j] + floats[k] > CHAIN_MAX_FLOAT_STEPS):

@@ -1,0 +1,8 @@
+{
+  "title": "Solve an inverse problem through a PDE solver",
+  "keywords": ["inverse problem", "deblurring", "heat equation", "initial condition", "gradient descent", "differentiable solver", "scientific computing"],
+  "operations": ["pde.heat", "ops.Session"],
+  "device": "any",
+  "expects": "the recovered field is less than half as far from the truth as the measured one",
+  "languages": ["python"]
+}

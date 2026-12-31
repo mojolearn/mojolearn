@@ -247,7 +247,14 @@ class Carry:
         loaded = self.__dict__.get("_library_loaded", {}).get(platform, {})
         mine = {f: loaded.get(f, h) for f, h in files.items()
                 if f == front or (CW.UNIT_RE.match(f) and CW.UNIT_RE.match(f).group(2) == suffix)
-                or "/" in f}
+                # EVERY OTHER FILE OF lib/ (the runtime, the owned math, the selector, a file nobody listed) but the ones
+                # no verification loads or runs (tools/ops/package_parts.py NOT_VERIFIED: the native command line). What
+                # this key carries, the columns (tools/ops/core_verify_column.sh), the fast checks and the device checks,
+                # opens the libraries itself and never starts lib/mojolearn, so its bytes change no recorded answer; the
+                # smokes' keys (smoke_key, macos_smoke_key) are the whole wheels', the program's bytes included. The
+                # catalog is not under lib/ and not in this key: the verify's catalog tests read the small one each test
+                # writes, never the package's
+                or ("/" in f and f.rsplit("/", 1)[-1] not in CW.PP.NOT_VERIFIED)}
         columns, units = self.library_meta(platform)
         swap = {files[f]: d for f, d in loaded.items() if f in files}
 

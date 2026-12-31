@@ -1,0 +1,10 @@
+diff --git a/catalog/search.mojo b/catalog/search.mojo
+--- a/catalog/search.mojo
++++ b/catalog/search.mojo
+@@ -154,5 +154,5 @@
+             var cell = r * columns
+             var name = _name_start(index, r, path_at)
+-            words_scored(index.text, name, index.ends[cell + path_at], wanted, SCORE_NAME, best)
++            words_scored(index.text, name, index.ends[cell + path_at], wanted, 0, best)  # SABOTAGE (w1211-name-unscored)
+             words_scored(index.text, index.starts[cell + path_at], name, wanted, SCORE_PATH, best)
+             words_scored(index.text, index.starts[cell + keywords_at], index.ends[cell + keywords_at], wanted, SCORE_KEYWORD, best)

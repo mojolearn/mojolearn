@@ -1,0 +1,8 @@
+{
+  "title": "Learn a coefficient field of a heat equation",
+  "keywords": ["pde", "heat equation", "conductivity", "coefficient field", "inverse problem", "gradient", "scientific machine learning", "adjoint"],
+  "operations": ["pde.heat", "ops.Session"],
+  "device": "any",
+  "expects": "the mean error of a conductivity that varies in space falls to less than a third of the first guess's",
+  "languages": ["python"]
+}

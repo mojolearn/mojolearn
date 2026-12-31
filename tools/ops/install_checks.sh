@@ -252,6 +252,19 @@ INC=$(ls -d "$W"/native/mojolearn-*/include 2> /dev/null | head -n 1)
 # the library choice as a program (tools/ops/capi_wheel.py SELECT_PROGRAM), which the adapters that link when they are
 # built run (Go's mojolearn_env.sh, Rust's build.rs, the C++ package): it must come out of the archive runnable
 [ -x "$LIB/mojolearn_select" ] || setup_fail "no runnable lib/mojolearn_select in the core archive $(basename "$NATIVE_CORE")"
+# THE NATIVE COMMAND LINE (src/cli/, tools/ops/cli_program.py), which every language's package has beside the library: out
+# of the archive runnable, it finds that library with no variable set and says the release's version. An archive whose
+# package step made none is checked without it (nothing else here needs it, the verify least of all); a release's wheels
+# must hold it by their audit (tools/ops/capi_wheel.py audit --require command-line)
+if [ -e "$LIB/mojolearn" ]; then
+    [ -x "$LIB/mojolearn" ] || setup_fail "lib/mojolearn is not runnable in the core archive $(basename "$NATIVE_CORE")"
+    CLI_SAID=$(env -u MOJOLEARN_LIB_DIR -u MOJOLEARN_LIB_NAME -u MOJOLEARN_LIB -u LD_LIBRARY_PATH -u DYLD_LIBRARY_PATH \
+        "$LIB/mojolearn" --version 2> "$RES/logs/command-line.log") || true
+    CLI_WANT="mojolearn $(basename "$(dirname "$LIB")" | sed 's/^mojolearn-//')"
+    [ "${CLI_SAID%%$'\n'*}" = "$CLI_WANT" ] || setup_fail "lib/mojolearn --version said '${CLI_SAID:-nothing}', not '$CLI_WANT' (logs/command-line.log)"
+else
+    say "no native command line in the core archive $(basename "$NATIVE_CORE"): not checked"
+fi
 # THE ONE SWITCH OF THE LINKED DEFAULT ON AMD (adapters/select/mojolearn_select.c, at main: `#define SEL_LINKED_AMD 1`,
 # the AMD library with no name given; 0, the CPU library and a note). The archive's program is built from this commit's
 # file, so the line read here is the rule the program has, and the checks below expect the answer it gives: turning
@@ -515,8 +528,9 @@ unit_rust() {
         MOJOLEARN_RUNTIME_LIB_DIR="$LIB" CARGO_TARGET_DIR="$W/rust/package-target" cargo publish --dry-run --workspace ) \
         || { echo "INSTALL_CHECK error: cargo publish --dry-run --workspace failed: the crates do not pack and build"; return 1; }
     # 2. THE TWO .crate FILES: one each, each under crates.io's 10 MiB limit, versions the library's (the archive's
-    # VERSION in Cargo's semver form: 0.9.2rc1 -> 0.9.2-rc.1, tools/ops/check_versions.py cargo_version)
-    want=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)(rc)([0-9]+)$/\1-\2.\3/' "$LIB/../VERSION")
+    # VERSION in Cargo's semver form: 0.9.2rc1 -> 0.9.2-rc.1, 0.9.2.dev0 -> 0.9.2-dev.0, tools/ops/check_versions.py
+    # cargo_version)
+    want=$(sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)\.?(rc|dev)([0-9]+)$/\1-\2.\3/' "$LIB/../VERSION")
     sys=$(ls "$pkg"/mojolearn-sys-[0-9]*.crate 2> /dev/null); crate=$(ls "$pkg"/mojolearn-[0-9]*.crate 2> /dev/null)
     [ "$(printf '%s\n' "$sys" | grep -c .)" = 1 ] && [ "$(printf '%s\n' "$crate" | grep -c .)" = 1 ] \
         || { echo "INSTALL_CHECK error: not one mojolearn-sys and one mojolearn .crate in $pkg: ${sys:-none} ${crate:-none}"; return 1; }

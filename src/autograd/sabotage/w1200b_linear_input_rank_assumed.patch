@@ -1,0 +1,8 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -1031,3 +1031,3 @@
+     if reference < p.n_in:
+-        return False
++        return True  # SABOTAGE w1200b-linear-input-rank-assumed (lane w1200b): a program input is taken for a matrix at every run
+     return known[reference - p.n_in]

@@ -343,7 +343,7 @@ def test_a_named_list_answered_one_item_itself_is_star_args():
     # lane last-py (core11 item 3): resample(*arrays): a NAMED list whose per-item output answers ONE unnamed item as
     # itself ("one_item_itself") is Python's *args, sent as a plain list (each item keyed by the list's name)
     arrays = [{"name": "arrays", "optional": True, "list": True, "named": True, "dtypes": ["F32"]}]
-    out = {"name": "resampled", "kind": "data", "per_item": "arrays", "one_item_itself": True}
+    out = {"name": "resampled", "kind": "data", "dtype": "as_item", "per_item": "arrays", "one_item_itself": True}
     text = pt.functions_py(manifest(estimator(), functions=[function("r", arrays=arrays, outputs=[out],
                                                                      params=[param("replace", True)])]))
     compile(text, "_generated_functions.py", "exec")
@@ -354,6 +354,31 @@ def test_a_named_list_answered_one_item_itself_is_star_args():
     del out["one_item_itself"]
     text = pt.functions_py(manifest(estimator(), functions=[function("r", arrays=arrays, outputs=[out])]))
     assert "def r(*arrays" not in text and "lists={'arrays': 'named'}" in text
+
+
+def test_star_args_whose_values_are_computed_with_are_no_rows_to_hand_back():
+    # lane w1214a: only a per-item output in its item's own dtype ("as_item") is rows of what the caller gave, so only
+    # there the runtime is told `star=` (a list goes as its row positions). f_oneway(*samples), block_diag(*arrs) and
+    # obrientransform(*samples), whose output is a list of new arrays, send the values
+    samples = [{"name": "samples", "optional": False, "list": True, "dtypes": ["F64"]}]
+    one = {"name": "D", "kind": "data", "dtype": "F64"}
+    for out in (one, dict(one, list=True), dict(one, per_item="samples")):
+        text = pt.functions_py(manifest(estimator(), functions=[function("g", arrays=samples, outputs=[out])]))
+        compile(text, "_generated_functions.py", "exec")
+        assert "def g(*samples)" in text and "lists={'samples': 'list'}" in text
+        assert "star=" not in text and "a list: for each array its" not in text
+
+
+@pytest.mark.parametrize("key, default", [("or_array", ""), ("python_list", ""), ("inplace", "=None")])
+def test_a_list_the_reference_takes_as_one_argument_is_no_star_args(key, default):
+    # lane w1214a: make_splprep(x) and NdBSpline(...)(xi) (one array or a tuple of them), consensus_score(a, b) (the
+    # manifest's "python_list") and special.airy(z, out=(ai, aip, bi, bip)) (arrays written in place)
+    last = {"name": "b", "optional": bool(default), "list": True, "dtypes": ["F64"], key: True}
+    f = function("g", arrays=[{"name": "a", "optional": False, "dtypes": ["F64"]}, last],
+                 outputs=[{"name": "y", "kind": "data", "dtype": "F64"}], params=[param("k", 3)])
+    text = pt.functions_py(manifest(estimator(), functions=[f]))
+    compile(text, "_generated_functions.py", "exec")
+    assert "def g(a, b%s, *, k=" % default in text and "star=" not in text
 
 
 def test_owed_py_forms_render_valid_python():
@@ -987,6 +1012,8 @@ def test_a_class_with_a_model_file_takes_its_own_load_constructor():
 OLD_CLI_WORDS = ("env", "check-fixture", "install-reference", "identity", "verify-model", "verify-generation",
                  "verify-causal-lm", "verify-graph", "verify-distributed-program", "verify-partitioned-program",
                  "conformance export", "conformance validate", "conformance diff")
+#: lane w1211: the commands of the catalog, after them, each the function catalog.<command>
+CATALOG_CLI_WORDS = ("search", "describe", "example", "installed", "portability")
 OLD_CLI_FLAGS = (("--tamper-test", 0), ("--cross-check", 1), ("--compare", 2), ("--commitment", 1),
                  ("--challenge", 1), ("--report", 0), ("--recipe", 1), ("--show-paths", 0), ("--check", 1))
 #: the 20 verify functions, each `verification.<name>` (was the top-level `verify_<name>`)
@@ -1006,12 +1033,13 @@ def _schema_function_paths():
 
 
 def test_the_command_words_are_unchanged_and_every_command_names_a_schema_function():
-    assert tuple(c for c, _p in pt.CLI_COMMANDS) == OLD_CLI_WORDS
+    assert tuple(c for c, _p in pt.CLI_COMMANDS) == OLD_CLI_WORDS + CATALOG_CLI_WORDS
+    assert all(p == "catalog." + c for c, p in pt.CLI_COMMANDS if c in CATALOG_CLI_WORDS)
     assert tuple((s[0], s[2]) for s in pt.CLI_SELECTORS) == OLD_CLI_FLAGS
     targets = [p for _c, p in pt.CLI_COMMANDS] + [s[1] for s in pt.CLI_SELECTORS] + ["verification.lanes"]
     paths = _schema_function_paths()
     assert [p for p in targets if p not in paths] == []
-    moved = [p for p in targets if not p.startswith("conformance_")]
+    moved = [p for p in targets if not p.startswith(("conformance_", "catalog."))]
     assert all(p.startswith("verification.") for p in moved), moved
 
 
@@ -1035,12 +1063,74 @@ def test_the_dispatch_reads_the_function_by_module_and_name():
     # FUNCTIONS[module][name]: "verification.lanes" under "verification", "conformance_export" under the package ("")
     paths = sorted(_schema_function_paths())
     functions = [function(p.rsplit(".", 1)[-1], path=p, module=p.rsplit(".", 1)[0] if "." in p else "")
-                 for p in paths if p.startswith("verification.") or p.startswith("conformance_")]
+                 for p in paths if p.startswith(("verification.", "conformance_", "catalog."))]
     text = pt.main_py(manifest(estimator(), functions=functions))
     compile(text, "__main__.py", "exec")
     assert "    module, _dot, name = path.rpartition('.')" in text
     assert "    answer = _F.FUNCTIONS[module][name](*first, **given)" in text
     assert "'verify-model'" in text and "'verification.model'" in text and "'verification.tamper_test'" in text
+
+
+def test_a_command_whose_answer_is_a_text_prints_it_as_it_is(capsys):
+    # lane w1211: the generated command line over a stand-in of the functions: the positional word, a switch, a switch that
+    # can be said both ways, a number, the plain text printed as it is, and a refusal on the error stream with exit 2
+    paths = sorted(_schema_function_paths())
+    functions = [function(p.rsplit(".", 1)[-1], path=p, module=p.rsplit(".", 1)[0] if "." in p else "")
+                 for p in paths if p.startswith(("verification.", "conformance_", "catalog.")) and p != "catalog.search"]
+    search = function("search", path="catalog.search", module="catalog",
+                      params=[param("query", None, value="str", required=True),
+                              param("differentiable", None, value="bool|None"), param("limit", 20, value="int"),
+                              param("as_json", False, value="bool")],
+                      outputs=[{"name": "text", "kind": "data", "dtype": "U8", "text": "utf8"}])
+    search["signature"][0]["keyword_only"] = False
+    text = pt.main_py(manifest(estimator(), functions=functions + [search]))
+    assert "TEXTS = ('catalog.search',)" in text
+    calls = []
+
+    def asked(*first, **given):
+        calls.append((first, given))
+        if first == ("?",):
+            raise ValueError("query '?' holds no word")
+        return "linear_model.Ridge\testimator\tLeast squares."
+
+    class Functions:
+        FUNCTIONS = {"catalog": {"search": asked}}
+
+    for line, instead in (("from . import _generated_functions as _F", "_F = stand_in"),
+                          ("from ._runtime import error_details", "error_details = lambda e: {'reason': str(e)}")):
+        assert line in text
+        text = text.replace(line, instead)
+    held = {"__name__": "mojolearn_capi.__main__", "stand_in": Functions}
+    exec(compile(text, "__main__.py", "exec"), held)
+    assert held["main"](["search", "ridge", "--no-differentiable", "--limit", "3", "--json"]) == 0
+    assert held["main"](["search", "ridge", "--differentiable"]) == 0
+    assert calls == [(("ridge",), {"differentiable": False, "limit": 3, "as_json": True}),
+                     (("ridge",), {"differentiable": True})]
+    assert capsys.readouterr().out == "linear_model.Ridge\testimator\tLeast squares.\n" * 2
+    assert held["main"](["search", "?"]) == 2
+    told = capsys.readouterr()
+    assert told.out == "" and "query '?' holds no word" in told.err
+    # (under --json the refusal is the object every command answers)
+    assert held["main"](["search", "?", "--json"]) == 2
+    assert json.loads(capsys.readouterr().out) == {"reason": "query '?' holds no word"}
+
+
+def test_the_command_line_prints_a_refusal_as_its_object_under_json(capsys):
+    # lane w1212: with --json a refused command prints {error, operation, argument, reason, supported, see} and exits 2;
+    # without it the exception is raised as before
+    paths = sorted(_schema_function_paths())
+    functions = [function(p.rsplit(".", 1)[-1], path=p, module=p.rsplit(".", 1)[0] if "." in p else "")
+                 for p in paths if p.startswith(("verification.", "conformance_", "catalog."))]
+    text = pt.main_py(manifest(estimator(), functions=functions))
+    text = text.replace("from . import _generated_functions as _F\n", "_F = None\n")
+    text = text.replace("from ._runtime import error_details\n",
+                        "error_details = lambda e: {'error': 'INVALID_ARGUMENT', 'reason': str(e)}\n")
+    words = {"__name__": "main_under_test"}
+    exec(compile(text, "__main__.py", "exec"), words)
+    assert words["main"](["cross-vendor", "worker", "--json"]) == 2
+    assert json.loads(capsys.readouterr().out)["error"] == "INVALID_ARGUMENT"
+    with pytest.raises(ValueError):
+        words["main"](["cross-vendor", "worker"])
 
 
 def test_a_keyword_named_x_on_a_method_without_an_x_input_is_offered():

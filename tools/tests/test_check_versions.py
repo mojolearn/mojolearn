@@ -73,8 +73,9 @@ def test_write_sets_the_hand_places_only(tmp_path):
 def test_the_cargo_manifests_state_the_version_in_cargos_semver(tmp_path):
     assert CV.cargo_version("0.9.1") == "0.9.1"
     assert CV.cargo_version("0.9.2rc1") == "0.9.2-rc.1"
+    assert CV.cargo_version("0.9.2.dev0") == "0.9.2-dev.0" and CV.cargo_version("0.9.2.dev12") == "0.9.2-dev.12"
     # no version names a maturity stage (AGENTS.md part 7): the alpha and beta forms are refused
-    for bad in ("0.9.2.dev1", "0.9", "0.9.2-rc.1", "1.0.0a12", "1.0.0b3"):
+    for bad in ("0.9.2.dev", "0.9", "0.9.2-rc.1", "1.0.0a12", "1.0.0b3"):
         try:
             CV.cargo_version(bad)
         except ValueError:
@@ -92,13 +93,43 @@ def test_the_cargo_manifests_state_the_version_in_cargos_semver(tmp_path):
     assert 'version = "=0.9.2-rc.1"' in (root / "rust" / "mojolearn" / "Cargo.toml").read_text()
     assert 'version = "0.9.2-rc.1"' in (root / "rust" / "Cargo.toml").read_text()
     assert CV.problems(root) == []
-    # a version no Cargo manifest can carry is named for both, not written
-    root = tree(tmp_path / "dev", version="0.9.2.dev1")
-    assert sorted(b.split()[1] for b in CV.problems(root)) == sorted(CV.CARGO)
-    assert CV.write(root) == []
-    # nor a beta version in capi/VERSION.txt (no version names a maturity stage)
+    # a version no Cargo manifest can carry is named for both, not written: a beta version in capi/VERSION.txt (no version names a maturity stage)
     root = tree(tmp_path / "beta", version="0.9.2b1")
     assert sorted(b.split()[1] for b in CV.problems(root)) == sorted(CV.CARGO)
+    assert CV.write(root) == []
+
+
+def test_a_development_build_is_said_everywhere_in_each_ecosystems_form(tmp_path):
+    # 0.9.2.dev0: what a package answers says it as it is; a package manifest in the form its ecosystem reads
+    hand = {"rust/Cargo.toml": "0.9.2-dev.0", "rust/mojolearn/Cargo.toml": "0.9.2-dev.0",
+            "julia/Mojolearn.jl/Project.toml": "0.9.2-DEV", "r/mojolearn/DESCRIPTION": "0.9.1.9000", "cpp/CMakeLists.txt": "0.9.1.9000"}
+    assert set(hand) == set(CV.FORMS) == {p for p, _, kind in CV.PLACES if kind == "hand"}
+    assert CV.release_of("0.9.2.dev0") == CV.release_of("0.9.2") == "0.9.2" and CV.release_of("0.9.2rc1") == "0.9.2rc1"
+    root = tree(tmp_path / "agree", version="0.9.2.dev0", **hand)
+    assert CV.problems(root) == []
+    # the release's own version, or the last one's, on a tree that is no release is named, and --write sets the form
+    for name, said in (("next", "0.9.2"), ("last", "0.9.1")):
+        root = tree(tmp_path / name, version="0.9.2.dev0", **{p: said for p in hand})
+        assert sorted(b.split()[1] for b in CV.problems(root)) == sorted(hand)
+        assert sorted(CV.write(root)) == sorted(hand) and CV.problems(root) == []
+        assert "Version: 0.9.1.9000\n" in (root / "r" / "mojolearn" / "DESCRIPTION").read_text()
+        assert 'version = "=0.9.2-dev.0"' in (root / "rust" / "mojolearn" / "Cargo.toml").read_text()
+    # the release writes its version over all of them: the same three numbers everywhere
+    (root / "src" / "capi" / "VERSION.txt").write_text("0.9.2\n")
+    assert sorted(CV.write(root)) == sorted(hand) and "VERSION 0.9.2\n" in (root / "cpp" / "CMakeLists.txt").read_text()
+    # a generated constant that still says the last release is named
+    root = tree(tmp_path / "stale", version="0.9.2.dev0", **dict(hand, **{"go/mojolearn/estimators_generated.go": "0.9.1"}))
+    assert [b.split()[1] for b in CV.problems(root)] == ["go/mojolearn/estimators_generated.go"]
+
+
+def test_a_development_version_of_numbers_alone_lies_between_the_releases():
+    def order(text):
+        return tuple(int(n) for n in text.split("."))
+    for line, form, before, release in (("0.9.2.dev0", "0.9.1.9000", "0.9.1", "0.9.2"), ("0.9.2.dev3", "0.9.1.9003", "0.9.1", "0.9.2"),
+                                        ("0.10.0.dev0", "0.9.9000", "0.9.14", "0.10.0"), ("1.0.0.dev0", "0.9000", "0.12.3", "1.0.0")):
+        assert CV.numeric_version(line) == form and order(before) < order(form) < order(release)
+    assert CV.numeric_version("0.9.2") == CV.julia_version("0.9.2") == "0.9.2"
+    assert CV.julia_version("0.9.2.dev0") == "0.9.2-DEV" and CV.julia_version("0.9.2.dev2") == "0.9.2-DEV.2"
 
 
 def test_the_repository_agrees():

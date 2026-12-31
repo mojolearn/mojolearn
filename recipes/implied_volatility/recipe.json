@@ -1,0 +1,8 @@
+{
+  "title": "Option prices and implied volatility",
+  "keywords": ["finance", "option", "black-scholes", "implied volatility", "call", "strike", "smile"],
+  "operations": ["mcrisk.black_scholes", "mcrisk.implied_volatility"],
+  "device": "any",
+  "expects": "the price 10.4506 at the money, and each volatility back within 0.001",
+  "languages": ["python", "rust", "cpp", "julia", "r", "go"]
+}

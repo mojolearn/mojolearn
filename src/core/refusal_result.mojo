@@ -13,12 +13,18 @@ one copy of the rule. The C library's export keeps its NULL check and the thread
                                 <why>" lines, op None (dtype NONE) for a value. The warnings a refused function gave
                                 before its refusal (its "@notice" lines, core/refusal_fields.mojo) are the RESULT's
                                 notices, as any other RESULT's (core/result_array.mojo `result_notices_append`), and in
-                                neither "message" nor "text".
+                                neither "message" nor "text". And WHAT THE REFUSAL IS, six TEXT rank-0 fields, each
+                                there on every refusal ("" where it states none): "error" the stable identifier,
+                                "operation", "argument", "reason", "supported", "see" (core/error_identifiers.mojo);
+                                one a field line of the text gives stands as given.
+  refusal_result_fields(text, operation, names)   the same where the caller knows what was called and its arguments
+  notice_result_fields(text, operation)           the six fields alone, of a warning's text
 
 Refusal path only: once per read of a refusal; nothing here runs on a call that succeeds.
 """
 from core.result_array import ResultArray, ResultNesting, RESULT_DTYPE_TEXT, result_notices_append
-from core.refusal_fields import refusal_message, refusal_notice_text, REFUSAL_NOTICE
+from core.refusal_fields import refusal_message, refusal_field_value, refusal_notice_text, REFUSAL_NOTICE
+from core.error_identifiers import error_identity, notice_identity
 from core.member_dtypes import MEMBER_NONE
 
 
@@ -32,8 +38,34 @@ def refusal_text_field(var name: String, value: String) -> ResultArray:
     return ResultArray(name^, RESULT_DTYPE_TEXT, 0, 1, 0, bytes^)
 
 
+def _identity_field(mut fields: List[ResultArray], text: String, var name: String, value: String):
+    """The identity field `name`, unless a field line of the refusal's own gives it (`refusal_result_fields` mints that)."""
+    if refusal_field_value(text, name).byte_length() == 0:
+        fields.append(refusal_text_field(name^, value))
+
+
+def notice_result_fields(text: String, operation: String) -> List[ResultArray]:
+    """The six identity fields of a WARNING's text (core/error_identifiers.mojo `notice_identity`), in a refusal's order.
+    Once per warning a caller asks about."""
+    var identity = notice_identity(text, operation)
+    var fields = List[ResultArray]()
+    fields.append(refusal_text_field(String("error"), identity.error))
+    fields.append(refusal_text_field(String("operation"), identity.operation))
+    fields.append(refusal_text_field(String("argument"), identity.argument))
+    fields.append(refusal_text_field(String("reason"), identity.reason))
+    fields.append(refusal_text_field(String("supported"), identity.supported))
+    fields.append(refusal_text_field(String("see"), identity.see))
+    return fields^
+
+
 def refusal_result_fields(text: String) raises -> List[ResultArray]:
-    """The RESULT fields of refusal `text` (module note), in the order the C library has always minted them."""
+    """The RESULT fields of refusal `text` alone: what was called is read from its words."""
+    return refusal_result_fields(text, String(""), List[String]())
+
+
+def refusal_result_fields(text: String, operation: String, names: List[String]) raises -> List[ResultArray]:
+    """The RESULT fields of refusal `text` (module note), in the order the C library has always minted them, the
+    identity's after them. `operation`, `names`: what was called and its arguments' names ("" and none: not known)."""
     var message = refusal_message(text)
     var kind = String("Error")
     var colon = message.find(": ")
@@ -51,6 +83,13 @@ def refusal_result_fields(text: String) raises -> List[ResultArray]:
     fields.append(refusal_text_field(String("message"), message))
     var told = text.find(String(REFUSAL_NOTICE))  # (the warnings are the last lines)
     fields.append(refusal_text_field(String("text"), String(text[byte=0:told]) if told >= 0 else text.copy()))
+    var identity = error_identity(message, kind, operation, names)
+    _identity_field(fields, text, String("error"), identity.error)
+    _identity_field(fields, text, String("operation"), identity.operation)
+    _identity_field(fields, text, String("argument"), identity.argument)
+    _identity_field(fields, text, String("reason"), identity.reason)
+    _identity_field(fields, text, String("supported"), identity.supported)
+    _identity_field(fields, text, String("see"), identity.see)
     var notices = List[String]()
     var categories = List[Int]()
     var nesting = ResultNesting()

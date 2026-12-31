@@ -39,14 +39,20 @@ class Mojolearn < Formula
     end
     include.install Dir["include/*"]
     lib.install Dir["lib/*"]
+    # the command line, which finds its library beside the file the link names
+    bin.install_symlink lib/"mojolearn"
     # the pretrained networks the verify runs (MNIST-12, MobileNet V3 Small, BERT-Tiny), which the library reads
     # from the models directory beside its lib directory
     prefix.install "models"
+    # the catalog of the public operations, which the library reads from beside it too
+    prefix.install "catalog"
     prefix.install "VERSION"
   end
 
   def caveats
     <<~EOS
+      The command line (its commands: #{opt_bin}/mojolearn --help):
+        export PATH="#{opt_bin}:$PATH"
       Compile and link a C program:
         cc program.c -I#{opt_include} -L#{opt_lib} -lmojolearn_core -Wl,-rpath,#{opt_lib}
       A C++ project (CMake): find_package(mojolearn) and mojolearn::cpp, configured with
@@ -80,5 +86,7 @@ class Mojolearn < Formula
     version_text, lanes = shell_output("./check").split
     assert_equal version.to_s, version_text
     assert_operator lanes.to_i, :>, 0
+    # the command line finds the same library
+    assert_equal "mojolearn #{version}", shell_output("#{bin}/mojolearn --version").lines.first.chomp
   end
 end

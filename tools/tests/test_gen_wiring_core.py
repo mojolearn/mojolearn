@@ -58,6 +58,10 @@ def test_python_gather_reaches_the_runtime():
     text = functions_text(function(outputs=[{"name": n, "kind": "data"} for n in ("x", "grad", "nit")],
                                    python_gather={"form": "dict", "outputs": ["grad", "nit"]}))
     assert "fn_forms={'python_gather': {'form': 'dict', 'outputs': ['grad', 'nit']}}" in text
+    # (find_peaks: every call answers the item, an empty one without a condition)
+    text = functions_text(function(outputs=[{"name": n, "kind": "data"} for n in ("x", "grad", "nit")],
+                                   python_gather={"form": "dict", "outputs": ["grad", "nit"], "always": True}))
+    assert "'always': True" in text
 
 
 def test_g18_w1_none_when_result_and_g18_w5_fields():

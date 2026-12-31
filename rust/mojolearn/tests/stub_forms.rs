@@ -382,6 +382,15 @@ fn stub_forms_warnings_and_error_words() {
         let e = call_function("stub.refuse", &[], &[("kind", Value::Text(word.into()))]).unwrap_err();
         assert_eq!(e.kind(), &kind, "{word}");
         assert!(e.text().contains(&format!("stub refusal of kind {word}")), "{}", e.text());
+        let code = match word {
+            "NotFittedError" => "NOT_FITTED",
+            "MemoryError" => "OUT_OF_MEMORY",
+            "AttributeError" | "NotImplementedError" => "UNSUPPORTED_OPERATION",
+            "RuntimeError" => "INTERNAL",
+            _ => "INVALID_ARGUMENT",
+        };
+        assert_eq!(e.code(), code, "{word}");
+        assert!(e.field("reason").unwrap_or_default().starts_with("stub refusal of kind"), "{word}");
     }
     let e = call_function("stub.refuse", &[], &[("kind", Value::Text(String::new())), ("field", Value::Bool(true))])
         .unwrap_err();

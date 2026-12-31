@@ -4,6 +4,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Finding an operation
+
+- **`catalog.search`** finds the library's operations by words, and by what they can do: `device=`, `mode=`, `differentiable=`,
+  `composable=`, `kind=`, `domain=`, or any facet by name with `facets=`.
+- **`catalog.describe`** answers one operation's signature, parameters, returns, devices, modes, restrictions and tests as JSON, and with
+  `language=` how that language imports and calls it. **`catalog.example`** answers a program to start from.
+- **`catalog.installed`** says which build is installed and whether its catalog is of the same build, and **`catalog.portability`** which
+  saved models, programs and checkpoints move between languages, devices, vendors and versions.
+- The same five are commands: `python -m mojolearn search`, `describe`, `example`, `installed` and `portability`, with `--json`.
+
 ### Language models
 
 - **`LanguageModelTrainer` starts from a seed**: with `parameters` left out, `random_state=` draws the starting
@@ -370,6 +380,14 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Names, defaults and answers as the reference libraries have them
 
+- **Python lists are read as their values** by every function that takes its arrays one by one: `stats.f_oneway([1, 2, 3], [4, 5, 6])`,
+  `kruskal`, `levene`, `tukey_hsd`, `obrientransform`, `contingency.crosstab`, `linalg.block_diag` and the like used the lists' row
+  numbers. `train_test_split`, `resample` and `shuffle` still hand a list's own objects back.
+- **`linalg.block_diag` and the special functions of several results** (`special.airy`, `fresnel`, `ellipj`, `sici`, ...) answer
+  in Python, where they answered `None`, and `out=` takes the tuple of their results.
+- `interpolate.make_splprep(x)` and `metrics.consensus_score(a, b)` take each argument as one list or tuple, as SciPy and
+  scikit-learn do, in a call and in a session; `interpolate.NdBSpline` is called and `interpolate.NdPPoly` is made again in Python.
+- `get_support(indices=True)` of `RFE`, `RFECV`, `SelectFromModel` and `SequentialFeatureSelector` answers the positions as an array.
 - **`score(X, y, sample_weight=)` of the naive Bayes, discriminant analysis and Gaussian process classes**,
   `ARDRegression.predict(return_std=True)`, `make_union(verbose_feature_names_out=)`, `cross_val_score` without `y`, and
   `check_input` of the trees' predictions and of `IncrementalPCA.partial_fit`.

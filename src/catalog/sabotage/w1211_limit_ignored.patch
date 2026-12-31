@@ -1,0 +1,10 @@
+diff --git a/catalog/search.mojo b/catalog/search.mojo
+--- a/catalog/search.mojo
++++ b/catalog/search.mojo
+@@ -168,5 +168,5 @@
+         raise Error("ValueError: mojolearn.catalog.search: no domain is named '" + asked.domain + "': the domains are "
+                     + _domains(index))
+-    var shown = min(limit, len(rows))
++    var shown = len(rows)  # SABOTAGE (w1211-limit-ignored)
+     var text = String("")
+     if not as_json:

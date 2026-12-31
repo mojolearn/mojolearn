@@ -1,0 +1,8 @@
+{
+  "title": "Differentiate a Monte Carlo option price",
+  "keywords": ["finance", "option", "monte carlo", "greeks", "delta", "vega", "gradient", "black-scholes", "pathwise derivative"],
+  "operations": ["mcrisk.mc_european", "mcrisk.black_scholes", "mcrisk.delta", "mcrisk.vega", "ops.Session"],
+  "device": "any",
+  "expects": "a simulated price, delta and vega within 0.25, 0.02 and 1.5 of the closed form",
+  "languages": ["python"]
+}

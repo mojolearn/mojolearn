@@ -1,0 +1,8 @@
+{
+  "title": "Solve Poisson's equation",
+  "keywords": ["pde", "poisson", "laplacian", "spectral", "periodic", "field", "scientific computing"],
+  "operations": ["pde.spectral_poisson"],
+  "device": "any",
+  "expects": "the exact answer sin(x) cos(2 y) within 0.0001",
+  "languages": ["python", "rust", "cpp", "julia", "r", "go"]
+}

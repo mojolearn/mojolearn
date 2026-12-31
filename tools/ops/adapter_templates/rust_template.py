@@ -2565,6 +2565,16 @@ def estimators_text(plans):
             "    }",
             "}",
             "",
+            "/// The identifier an error's class word alone says (the manifest's `error_identifiers`); `\"INTERNAL\"` for a word",
+            "/// that says none.",
+            "pub(crate) fn error_word(kind: &str) -> &'static str {",
+            "    match kind {"]
+    out += ["        %s => %s," % (rust_str(kind), rust_str(name))
+            for kind, name in plan.error_kind_rows(words["stated"])]
+    out += ["        _ => \"INTERNAL\",",
+            "    }",
+            "}",
+            "",
             "/// The operations that change no state of the model they are called on (the manifest's `ops_keep_state`).",
             "pub(crate) fn op_keeps_state(op: i64) -> bool {",
             "    matches!(op, %s)" % " | ".join(
