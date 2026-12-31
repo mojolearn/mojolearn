@@ -1,15 +1,26 @@
 # SPDX-License-Identifier: Apache-2.0
 """tools/oracle/fill_accuracy_grid.py (lane w832) over a three-row fixture, in-process: a 'FILL scipy' row takes SciPy's
 number, a 'FILL mpmath' row its closed form in mpmath, and a row whose two workings differ is reported and left as it
-was; the file's other text is not touched and a second run computes nothing."""
+was; the file's other text is not touched and a second run computes nothing.
+
+The tool runs where the reference libraries are, and so does its test; anywhere else it says so and is skipped (it was an
+error at import, which hid every other test's result from `-x`):
+
+    ~/mojolearn-evidence/oracle-venv/bin/python -m pytest -q tools/tests/test_fill_accuracy_grid.py
+"""
 import json
 import math
 import sys
 import time
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "oracle"))
+for _oracle in ("mpmath", "scipy"):
+    pytest.importorskip(_oracle, reason="%s, a reference this offline tool computes with, is not installed: run it with "
+                                        "~/mojolearn-evidence/oracle-venv/bin/python" % _oracle)
 
 import fill_accuracy_grid as tool  # noqa: E402
 from agrid_core import to_word  # noqa: E402
