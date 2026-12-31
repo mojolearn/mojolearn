@@ -369,8 +369,13 @@ def solver_node_of(words: List[Int], first: Int, stop: Int, flows: Bool) -> Solv
         return none
     var name_bytes = List[UInt8](capacity=name_count)
     for e in range(name_count):  # small-loop(the function path's bytes)
-        name_bytes.append(UInt8(words[first + 4 + e]))
-    var name = String(from_utf8=Span(name_bytes))
+        var byte = words[first + 4 + e]
+        if byte < 32 or byte > 126:
+            return none  # (a function's path is printable ASCII: any other word names no function, so no solver)
+        name_bytes.append(UInt8(byte))
+    # (every byte is ASCII by the test above, so the text is valid as it stands: the constructor that checks, and so
+    # raises, is not called; nothing here can fail, and the function declares no `raises`)
+    var name = String(StringSlice(unsafe_from_utf8=Span(name_bytes)))
     var row = solver_row(name)
     if row.holds == SOLVER_NO_ROW:
         return none
