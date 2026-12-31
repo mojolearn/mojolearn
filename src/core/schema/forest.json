@@ -299,7 +299,7 @@
           ],
           "stage": "construct",
           "value": "str|dict|list|None",
-          "doc": "Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). A dict and 'balanced', whose weights are counted over all rows, choose the rows a bootstrap draws. 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew and weighs those rows in the tree's splits and leaves; without a bootstrap it is 'balanced'. It is served for one output."
+          "doc": "Per-class weights; for a 2-D `y`, a list of one dict per output or 'balanced' (each output's weights multiplied together). A dict and 'balanced', whose weights are counted over all rows, choose the rows a bootstrap draws. 'balanced_subsample' counts the 'balanced' weights over the rows each tree drew and weighs those rows in the tree's splits and leaves; without a bootstrap it is 'balanced'."
         },
         {
           "name": "monotonic_cst",

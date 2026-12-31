@@ -136,7 +136,7 @@ from ensemble.gain_words import (  # the split gains, the device objectives' bod
     mse_gain_words, poisson_gain_words,
 )
 from ensemble.leaf_moment_body import leaf_moment_add  # lane w702: a multi-output leaf's moments, the device's body
-from ensemble.tree_class_weight import tree_drawn_weights_host
+from ensemble.tree_class_weight import tree_drawn_weights_host, tree_drawn_weights_multi_host
 from ensemble.pcg_body import PCGenerator, custom_next_uniform_int_u64, wb_draw_row, weight_quantum
 from ensemble.best_first import (
     BestFirstHeap, BestFirstRecord, frontier_key,
@@ -2004,7 +2004,7 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
     the weighted objective (`fit_forest`'s keyword); 0 checks nothing.
 
     `tree_balanced` (`fit_forest`'s): class_weight='balanced_subsample' of a
-    one-output classifier with a bootstrap: each tree's draws are weighed by
+    classifier with a bootstrap: each tree's draws are weighed by
     the class weights counted over them (`_rf_host_tree_balanced`); `weights`
     steer the draws alone.
 
@@ -2072,9 +2072,9 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
     # binding's `rf_regressor_fit_weighted` arm; its `label_scale` is the
     # caller's, sized by the largest weight.
     var weighted_obj = (len(weights) > 0 and not p.bootstrap) or tree_balanced
-    if tree_balanced and (MULTI or not classification or not p.bootstrap):
+    if tree_balanced and (not classification or not p.bootstrap):
         raise Error("mojolearn: internal error (please report it): class weights of each tree's own rows are a "
-            + "one-output classifier's with a bootstrap")
+            + "classifier's with a bootstrap")
     # `Builder.__init__`'s criterion resolution (`builder.mojo:1224-1228`).
     var criterion = p.criterion
     if criterion == RF_CRITERION_END:
@@ -2198,9 +2198,9 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
         comptime if MONO:
             serial_state = Int(Pointer(to=mono_states[0]))
         for t in range(p.n_trees if tree_balanced else 0):  # driver-loop: over the trees of 'balanced_subsample'
-            trees[t] = _rf_host_tree_balanced[MONO, MISSING](
+            trees[t] = _rf_host_tree_balanced[MULTI, MONO, MISSING](
                 t, x, q, labels_i, weight_cdf, wscale, n_rows, n_cols, n_classes, p, criterion, tree_start, n_sampled,
-                original_cols, max_rounds, weight_qcdf, min_weight_leaf, serial_state,
+                original_cols, max_rounds, weight_qcdf, min_weight_leaf, serial_state, mo_outputs, mo_stride, mo_codes,
             )
         for t in range(0 if tree_balanced else p.n_trees):
             trees[t] = _rf_host_tree[MULTI, MREG, MONO, MISSING](
@@ -2226,9 +2226,10 @@ def _rf_host_fit_body[MULTI: Bool, MREG: Bool, MONO: Bool, MISSING: Bool](
             try:
                 if tree_balanced:  # (one test a task)
                     for t in range(lo, hi):  # driver-loop: over this task's trees
-                        trees[t] = _rf_host_tree_balanced[MONO, MISSING](
+                        trees[t] = _rf_host_tree_balanced[MULTI, MONO, MISSING](
                             t, x, q, labels_i, weight_cdf, wscale, n_rows, n_cols, n_classes, p, criterion, tree_start,
-                            n_sampled, original_cols, max_rounds, weight_qcdf, min_weight_leaf, task_state,
+                            n_sampled, original_cols, max_rounds, weight_qcdf, min_weight_leaf, task_state, mo_outputs,
+                            mo_stride, mo_codes,
                         )
                     return
                 for t in range(lo, hi):
@@ -2470,7 +2471,7 @@ def _host_mono_state(addr: Int) -> MutPointer[_HostMonoTree, MutUntrackedOrigin]
     return MutPointer[_HostMonoTree, MutUntrackedOrigin](unsafe_from_address=addr)
 
 
-def _rf_host_tree_balanced[MONO: Bool, MISSING: Bool](
+def _rf_host_tree_balanced[MULTI: Bool, MONO: Bool, MISSING: Bool](
     t: Int,
     x: List[Float32],
     q: RfHostQuantiles,
@@ -2489,21 +2490,33 @@ def _rf_host_tree_balanced[MONO: Bool, MISSING: Bool](
     weight_qcdf: List[UInt64],
     min_weight_leaf: Float32,
     mono_state: Int,
+    mo_outputs: Int,
+    mo_stride: Int,
+    mo_codes: Int,
 ) raises -> _RfHostTree:
     """Tree `t` of a fit with class_weight='balanced_subsample' and a bootstrap: its draws (`host_sampled_rows`, the ones
     the fit makes without the word), their class weights (ensemble/tree_class_weight.mojo; every draw of a row has its
-    class's), then `_rf_host_tree` on those draws under the weighted objective."""
+    class's), then `_rf_host_tree` on those draws under the weighted objective. MULTI: the weights over the codes of
+    every output at `mo_codes`, read at the row's original index, its label word (`rf_host_fit`)."""
     var drawn = host_sampled_rows(
         p.seed, tree_start + t, p.bootstrap, n_rows, n_sampled, weight_cdf, weight_qcdf,
     )
-    var of_draw = tree_drawn_weights_host(drawn, labels_i, n_classes)
+    var of_draw: List[Float32]
+    comptime if MULTI:
+        var rows = List[Int32](capacity=len(drawn))
+        for i in range(len(drawn)):  # native data loop (one tree's draws; the trees run in parallel)
+            rows.append(labels_i[Int(drawn[i])])
+        of_draw = tree_drawn_weights_multi_host(rows, mo_codes, mo_outputs, mo_stride)
+    else:
+        of_draw = tree_drawn_weights_host(drawn, labels_i, n_classes)
     var own = List[Float32](length=n_rows, fill=Float32(0))
     for i in range(len(drawn)):  # native data loop (one tree's draws; the trees run in parallel)
         own[Int(drawn[i])] = of_draw[i]
-    return _rf_host_tree[False, False, MONO, MISSING](
+    return _rf_host_tree[MULTI, False, MONO, MISSING](
         t, x, q, labels_i, List[Float32](), own, List[Float64](), drawn, True, wscale, n_rows, n_cols, n_classes,
         n_classes, True, p, criterion, Float32(1.0), tree_start, n_sampled, original_cols, max_rounds,
-        min_weight_leaf=min_weight_leaf, mono_state=mono_state,
+        min_weight_leaf=min_weight_leaf, mo_outputs=mo_outputs, mo_stride=mo_stride, mo_codes=mo_codes,
+        mono_state=mono_state,
     )
 
 

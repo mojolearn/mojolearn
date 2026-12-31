@@ -12,9 +12,12 @@ word comes here. No state."""
 from std.math import ceildiv
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
+from core.device_fold import FOLD_TOTAL_AT
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_fill
-from ensemble.tree_class_weight_device import launch_tree_drawn_weights
+from ensemble.tree_class_weight_device import (
+    launch_tree_drawn_weights, launch_tree_drawn_weights_multi, tree_multi_count_words,
+)
 from extratrees.checks.fixed_point import choose_scale
 from extratrees.impl.decisiontree.batched_levelalgo.builder import (
     DeviceDataset, fill_row_slots, train_forest_classification_device,
@@ -85,7 +88,13 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     var grid = ceildiv(n, _TPB)
     var rows = ctx.enqueue_create_buffer[DType.int32](n)
     var codes = ctx.enqueue_create_buffer[DType.int32](n)
-    var counts = ctx.enqueue_create_buffer[DType.int32](n_classes + 1)
+    # a multi-output fit's labels are its rows x n_outputs codes, `stride` classes an output, read at the draws' rows
+    var n_outputs = Int(dataset.n_outputs)
+    var stride = Int(dataset.stride)
+    var counts = ctx.enqueue_create_buffer[DType.int32](
+        tree_multi_count_words(n_outputs, stride) if n_outputs > 1 else n_classes + 1
+    )
+    var sums = ctx.enqueue_create_buffer[DType.float32](FOLD_TOTAL_AT + 1 if n_outputs > 1 else 1)
     var weights = ctx.enqueue_create_buffer[DType.float32](n)
     var sample = ctx.enqueue_create_buffer[DType.float32](n_rows if weights_addr != 0 else 1)
     if weights_addr != 0:
@@ -101,13 +110,21 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     for u in range(len(tree_ids)):  # driver-loop: over the trees, a fit each (module note)
         var one: List[Int32] = [tree_ids[u]]
         fill_row_slots(ctx, rows, 1, draws, dataset.n_rows, True, one, 0, seed)
-        ctx.enqueue_function[_drawn_codes_kernel](
-            dataset.d_labels.unsafe_ptr(), rows.unsafe_ptr(), codes.unsafe_ptr(), draws, grid_dim=grid, block_dim=_TPB,
-        )
-        launch_tree_drawn_weights(
-            ctx, codes.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), counts,
-            weights.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n, n_classes,
-        )
+        if n_outputs > 1:
+            launch_tree_drawn_weights_multi(
+                ctx, rows.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](),
+                dataset.d_labels.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), counts, sums,
+                weights.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n, n_outputs, stride,
+            )
+        else:
+            ctx.enqueue_function[_drawn_codes_kernel](
+                dataset.d_labels.unsafe_ptr(), rows.unsafe_ptr(), codes.unsafe_ptr(), draws, grid_dim=grid,
+                block_dim=_TPB,
+            )
+            launch_tree_drawn_weights(
+                ctx, codes.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), counts,
+                weights.unsafe_ptr().unsafe_origin_cast[MutUntrackedOrigin](), n, n_classes,
+            )
         if weights_addr != 0:
             ctx.enqueue_function[_drawn_product_kernel](
                 sample.unsafe_ptr(), rows.unsafe_ptr(), weights.unsafe_ptr(), draws, grid_dim=grid, block_dim=_TPB,
@@ -143,6 +160,7 @@ def fit_trees_balanced_device[MISSING: Bool = False](
     _ = rows^  # (read by the launches above through their addresses)
     _ = codes^
     _ = counts^
+    _ = sums^
     _ = weights^
     _ = sample^
     return grown^

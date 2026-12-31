@@ -322,7 +322,7 @@ struct ExtraTreesConfig(ImplicitlyCopyable, Movable):
     var tree_balanced: Bool
     """scikit-learn's class_weight='balanced_subsample' with a bootstrap (ensemble/forest_fit_request.mojo
     XF_SHAPE_TREE_BALANCED): every tree weighs its own draws by the class weights counted over them
-    (ensemble/tree_class_weight.mojo). A one-output classifier's; False for every other fit."""
+    (ensemble/tree_class_weight.mojo). A classifier's; False for every other fit."""
 
     def __init__(out self):
         """`ExtraTreesClassifier()`'s defaults, name for name."""
