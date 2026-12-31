@@ -3279,6 +3279,12 @@ checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1200b_fold_tr
 # w1200b-fold-schedule-parameter: a node that reads the parameter a fit's schedule fills is taken for a constant.
 # autograd_constant_fold case 2 FAILS ("the schedule's parameter makes no constant": entry 0 is 2)
 checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1200b_fold_schedule_parameter.patch
+# w1218-fold-state-parameter (lane w1218; both columns; every build): a node that reads declared state is taken for a
+# constant of the fit (a step operation's write is missed). autograd_constant_fold case 3 FAILS (entry 0 is 2, expected 0)
+checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1218_fold_state_parameter.patch
+# w1218-fold-written-parameter (lane w1218; both columns; every build): a parameter an operation of the program may write
+# in place is taken for a constant. autograd_constant_fold case 4 FAILS (entry 0 is 2, expected 0)
+checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1218_fold_written_parameter.patch
 # AUTOMATIC CHECKPOINTING OF A STEP (lane w1200b; the decision is a function of the description in every build, so the
 # default build fails both; both columns).
 # w1200b-checkpoint-two-values-cross: autograd/program_optimize.mojo checkpoint_segments cuts a segment where a value made
@@ -3287,6 +3293,10 @@ checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1200b_check
 # w1200b-checkpoint-stride-short: _checkpoint_stride answers 4 for a run of 18 (the cost rule's is 5).
 # autograd_step_checkpoint case 0 FAILS ("the segments [first, stop)": entry 1 is 4, expected 5)
 checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1200b_checkpoint_stride_short.patch
+# w1218-planned-segment-shapes-checked (lane w1218; both columns; the build with the pass's define): autograd/nn_ckpt.mojo
+# ckpt_decode no longer knows the planner's segment, so the door holds it to its placeholder shapes.
+# autograd_step_checkpoint case 0 FAILS at the fit's first step ("checkpoint: the segment's output 0 is ... captured as")
+checks/native_tests/autograd_step_checkpoint.mojo	autograd/sabotage/w1218_planned_segment_shapes_checked.patch	-D MOJOLEARN_GRAPH_STEP_CHECKPOINT=1
 # w1200b-gradient-handed-back-early: Tape._backward hands a node's gradient buffer back before the node's own backward
 # ran. autograd_step_placement case 2 FAILS (the same count: 3 fewer slots, expected 2)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_gradient_handed_back_early.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1

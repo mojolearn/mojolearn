@@ -24,6 +24,13 @@ The cases, each a WAY A CONSTANT CHANGES:
      would be a leaf in the second and w would stay (0.75, 0.5).
   2  THE FIT'S SCHEDULE. Case 0's program for a fit whose schedule writes c: every node FOLD_RUN (asked of
      `fold_nodes` alone: the fit itself folds nothing when it has a schedule).
+  3  DECLARED STATE (lane w1218). Case 0's program with c declared state before the capture (a step operation writes
+     state in place): relu(c) reads a parameter that is no weight: every node FOLD_RUN.
+  4  AN IN-PLACE WRITE BY THE PROGRAM (lane w1218). Case 0's description with one more node, an embedding with max_norm
+     (code 32 with two floats: it rescales its table in place; autograd/op_declared.mojo `op_lifetime`: undeclared)
+     whose operands are the input and c: c may be written between relu(c) and the next step's relu(c), so every node
+     is FOLD_RUN (six entries). Asked of `fold_nodes` alone: the description is not run.
+The fault arms of 3 and 4: autograd/sabotage/w1218_fold_state_parameter.patch, w1218_fold_written_parameter.patch.
 """
 from autograd.ops_api import OpsSession
 from autograd.optimizer_requests import OpsOptimizerRequest
@@ -42,7 +49,9 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, check_cases_serial, require
 
 
-comptime CONSTANT_FOLD_CASES = 3
+comptime CONSTANT_FOLD_CASES = 5
+
+comptime _EMBEDDING = 32
 
 comptime _MUL = 4
 comptime _RELU = 6
@@ -96,6 +105,8 @@ def run_constant_fold_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E],
         return
     var held: List[Float32] = [1.0, -3.0]
     var c = tensor(s, held, dims2(1, 2))
+    if which == 3:
+        s.declare_state(c)  # (before the capture: the program records c as a state parameter)
     var k = scale(s, op1(s, _RELU, c), 2.0)
     var y = total(s, op2(s, _MUL, op2(s, _MUL, x, k), w))
     var ins: List[Int] = [x]
@@ -113,6 +124,22 @@ def run_constant_fold_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E],
     if which == 2:
         var run2: List[Int] = [0, 0, 0, 0, 0]
         _same_ints(fold_nodes(p, trainable, c_at), run2, label + ": the schedule's parameter makes no constant")
+        return
+    if which == 3:
+        var run3: List[Int] = [0, 0, 0, 0, 0]
+        _same_ints(fold_nodes(p, trainable, -1), run3, label + ": a node that reads declared state is run every step")
+        return
+    if which == 4:
+        # the description with a sixth node that may write c in place: an embedding with max_norm over (x, c)
+        var q = p.copy()
+        q.code.append(_EMBEDDING)
+        q.args.append(0)
+        q.args.append(-c_at - 1)
+        q.fs.append(Float32(1.0))
+        q.fs.append(Float32(2.0))
+        q.end_node()
+        var run4: List[Int] = [0, 0, 0, 0, 0, 0]
+        _same_ints(fold_nodes(q, trainable, -1), run4, label + ": a parameter the program writes in place makes no constant")
         return
     # relu(c): inside (2); 2 relu(c): kept (1); the products and the sum: run (0)
     var kinds: List[Int] = [2, 1, 0, 0, 0]

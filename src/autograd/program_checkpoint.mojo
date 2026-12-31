@@ -41,7 +41,7 @@ from autograd.rankn import ShapeN
 from autograd.program_inference_metadata import ProgramOptimization
 from autograd.program_optimize import checkpoint_segments, _header, _args, _ints, _append
 from autograd.op_declared import OPC_CHECKPOINT, CKPT_WORD_RECOMPUTE, CKPT_PLANNED
-from autograd.nn_ckpt import ckpt_encode
+from autograd.nn_ckpt import ckpt_encode, CKPT_RECOMPUTE_PLANNED
 from autograd.nn_scan import scan_fingerprint
 
 
@@ -117,6 +117,9 @@ def checkpoint_description(mut plan: ProgramOptimization, trainable: List[Bool])
     node (the file's note). The node stands where the segment's last node stood, takes that node's source, and its
     operands are the segment's inputs, then its parameters (nn_ckpt.mojo: "the handles of the node"); every other node
     keeps its place and its words. A description with no segment is left as it is. Once per (description, trained set)."""
+    # (lane w1218: the planner's mark is written here as autograd/op_declared.mojo's number and read by the door as
+    # autograd/nn_ckpt.mojo's: two leaves that do not import each other; this file sees both)
+    comptime assert CKPT_PLANNED == CKPT_RECOMPUTE_PLANNED, "the planner's checkpoint mark and the door's differ"
     var p = plan.program.copy()
     var n = p.n_nodes()
     var segments = checkpoint_segments(p, trainable)
