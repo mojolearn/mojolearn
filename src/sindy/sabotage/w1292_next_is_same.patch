@@ -1,0 +1,9 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -439,4 +439,4 @@
+     var some = u + 1 < high
+     for j in range(a.i3):  # the state
+-        w[unsafe_offset=a.i1 + u * a.i3 + j] = w[unsafe_offset=a.i0 + (u + 1) * a.i3 + j] if some else D64_ZERO
++        w[unsafe_offset=a.i1 + u * a.i3 + j] = w[unsafe_offset=a.i0 + u * a.i3 + j] if some else D64_ZERO  # SABOTAGE (w1292-next-is-same)
+     w[unsafe_offset=a.i2 + u] = UInt64(1 if some else 0)

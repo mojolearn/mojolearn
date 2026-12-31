@@ -578,6 +578,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "cde",
                                         # lane w1243: scipy.constants' functions, scipy.io's files, the pictures' coordinates
                                         "constants", "fileio", "plots",
+                                        # lane w1292: the identification of dynamics
+                                        "sindy",
                                         # lane w1294: global sensitivity analysis
                                         "sensitivity",
                                         # lane w1295: the convex layers

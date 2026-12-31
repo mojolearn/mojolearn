@@ -1,0 +1,9 @@
+diff --git a/sindy/library.mojo b/sindy/library.mojo
+--- a/sindy/library.mojo
++++ b/sindy/library.mojo
+@@ -567,4 +567,4 @@
+         made.append(_one())
+-    made.extend(functions.copy())
++    made.extend(slopes.copy())  # SABOTAGE (w1292-slopes-twice)
+     made.extend(slopes.copy())
+     if words[first + 2] != 0:

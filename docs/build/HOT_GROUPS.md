@@ -852,6 +852,11 @@ DYNAMIC MODE DECOMPOSITION (lane w1293, 2026-12-31), one unit appended: `dmd`, t
 (`dmd/`). An edit under `dmd/` rebuilds dmd alone. It compiles the linalg request and kit (`gemm/linalg_fn_entry.mojo`), the complex steps
 (`decomposition/planar_kit.mojo`, `factor_fn_run.mojo`, `tri_wave_*.mojo`, `matfun_run.mojo`, `eig_general_*.mojo`) and
 `interpolative/decompose.mojo`: an edit of one of those rebuilds one library more than before.
+THE IDENTIFICATION OF DYNAMICS (lane w1292, 2026-12-31), one unit appended: `sindy`, the table `mojolearn.sindy.functions.v1` and its rules
+(`sindy/`). An edit under `sindy/` rebuilds sindy alone. It compiles `usermodel/`, `optimize/fn_shared.mojo`, `rule_arguments.mojo`,
+`quad_words.mojo` and `words.mojo`, `cholesky/chol_cell.mojo` and `trsm_cell.mojo`, `randstreams/stream.mojo` and `training/checkpoint.mojo`: an
+edit of one of those rebuilds one library more than before. A simulation calls `integrate.solve_ivp` by its name through the C interface, so an
+edit of a solver does not rebuild it.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

@@ -191,6 +191,10 @@ FAMILIES = [
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
      ("differentiate",), (), set()),
+    ("sindy", "Identification of dynamics",
+     "Sparse equations of motion from measured states: feature libraries, derivatives of data, sparse regressions, and the identified "
+     "model as a program that solvers integrate and optimizers refine.",
+     ("sindy",), (), set()),
     ("sensitivity", "Global sensitivity analysis",
      "Which inputs of a model its output depends on: samples for Sobol' indices, Morris' elementary effects, Fourier amplitude tests, "
      "derivative-based and moment-independent measures and two-level designs, their analyses with bootstrap intervals, and the "

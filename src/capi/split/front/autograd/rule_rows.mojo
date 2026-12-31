@@ -69,6 +69,7 @@ from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
 from core.split_unit_names import SPLIT_UNIT_CONSTANTS, SPLIT_UNIT_PLOTS  # lane w1243
 from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
 from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
+from core.split_unit_names import SPLIT_UNIT_SINDY  # lane w1292
 from core.split_unit_names import SPLIT_UNIT_SENSITIVITY  # lane w1294
 from core.split_unit_names import SPLIT_UNIT_BAYESOPT  # lane w1290
 from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
@@ -126,6 +127,7 @@ def _holds_rules(unit: Int) -> Bool:
       orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
       constants                 scipy.constants' conversions (constants/rules_constants.mojo)
       plots                     the pictures' coordinates (plots/rules_plots.mojo)
+      sindy                     the identification of dynamics' (sindy/rules_sindy.mojo)
       sensitivity               the sensitivity indices' and samples' (sensitivity/rules_sensitivity.mojo)
       cvxlayers                 the convex programs' and the projections' (cvxlayers/rules_cvxlayers.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
@@ -182,7 +184,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_BAYESOPT
             or unit == SPLIT_UNIT_NEIGHBORS
             or unit == SPLIT_UNIT_DMD
-            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_CDE)
+            or unit == SPLIT_UNIT_NEIGHBORS or unit == SPLIT_UNIT_CDE
+            or unit == SPLIT_UNIT_SINDY
 
 
 def _names_a_class(name: String) -> Bool:

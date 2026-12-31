@@ -232,6 +232,8 @@ from sampling.function_rows_sampling import fn_sampling_route_serves, fn_samplin
 from constants.function_rows_constants import fn_constants_route_serves, fn_constants_route, FN_CONSTANTS_ROUTE_TABLES
 from formats.function_rows_io import fn_io_route_serves, fn_io_route, FN_IO_ROUTE_TABLES
 from plots.function_rows_plots import fn_plots_route_serves, fn_plots_route, FN_PLOTS_ROUTE_TABLES
+# lane w1292: the identification of dynamics (sindy/sindy_entry.mojo; the unit sindy serves it and holds nothing else)
+from sindy.function_rows_sindy import fn_sindy_route_serves, fn_sindy_route, FN_SINDY_ROUTE_TABLES
 # lane w1294: global sensitivity analysis (sensitivity/entry.mojo; the unit sensitivity serves it and holds nothing else)
 from sensitivity.function_rows_sensitivity import fn_sensitivity_route_serves, fn_sensitivity_route, FN_SENSITIVITY_ROUTE_TABLES
 # lane w1295: the convex layers (cvxlayers/cvxlayers_fn_entry.mojo; the unit cvxlayers serves them and holds nothing else)
@@ -472,6 +474,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_io_route(table)
     if fn_plots_route_serves(table):  # lane w1243
         return fn_plots_route(table)
+    if fn_sindy_route_serves(table):  # lane w1292
+        return fn_sindy_route(table)
     if fn_sensitivity_route_serves(table):  # lane w1294
         return fn_sensitivity_route(table)
     if fn_cvxlayers_route_serves(table):  # lane w1295
@@ -523,4 +527,5 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_FEM_ROUTE_TABLES
         + ", " + FN_CVXLAYERS_ROUTE_TABLES
         + ", " + FN_DMD_ROUTE_TABLES
-        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_CDE_ROUTE_TABLES)
+        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_CDE_ROUTE_TABLES
+        + ", " + FN_SINDY_ROUTE_TABLES + ", " + FN_CVXLAYERS_ROUTE_TABLES)

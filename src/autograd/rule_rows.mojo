@@ -78,6 +78,7 @@ from constants.rules_constants import rule_rows_constants
 from plots.rules_plots import rule_rows_plots
 from multigrid.rules_multigrid import rule_rows_multigrid
 from fem.rules_fem import rule_rows_fem
+from sindy.rules_sindy import rule_rows_sindy
 from cvxlayers.rules_cvxlayers import rule_rows_cvxlayers
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
@@ -247,6 +248,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_constants(operation, ask, made):  # the conversions of scipy.constants (unit constants)
         return
     if rule_rows_plots(operation, ask, made):  # the pictures' coordinates (unit plots)
+        return
+    if rule_rows_sindy(operation, ask, made):  # the identification of dynamics' (unit sindy)
         return
     if rule_rows_sensitivity(operation, ask, made):  # the sensitivity indices' and samples' (unit sensitivity)
         return
