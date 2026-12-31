@@ -64,6 +64,26 @@ struct LentParts(Copyable, Movable):
             block.resize(first + count, Float32(0))
         return first
 
+    def whole(self, words: List[Float32]) -> List[Float32]:
+        """`words`, a list that does not hold the arrays put behind it (`behind`: a bound program's args), with the places
+        of those arrays made, zeros the run writes over (`onto`): the list as long as the block it stands for. Once per
+        program of a call that was lent its args."""
+        var made = List[Float32](capacity=len(words) + self.room)
+        var taken = 0
+        for k in range(len(self.at)):  # small-loop(args_0 and args_1, in the order of their places)
+            while len(made) < self.at[k]:  # admission: the host's words before the array
+                made.append(words[taken])
+                taken += 1
+            made.resize(self.at[k] + self.count[k], Float32(0))
+        for e in range(taken, len(words)):  # admission: the host's words behind the last one
+            made.append(words[e])
+        return made^
+
+    def onto(self, base: Int, mut parts: LentParts):
+        """These arrays as arrays of the block `parts` is of, in which the words their places count from start at `base`."""
+        for k in range(len(self.at)):  # small-loop(args_0 and args_1)
+            parts.over(base + self.at[k], self.address[k], self.count[k])
+
 
 def opt_bound_words(mut ints: List[Int], bound: LentParts):
     """The ints of a table operation behind its lent word (optimize/words.mojo OW_BOUND): the program's args that lie on

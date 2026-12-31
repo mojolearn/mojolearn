@@ -121,7 +121,7 @@ def _vector_there[DEVICE: Bool](ctx: DeviceContext, mut solve: AskedSolve[DEVICE
     """Lane w1267: field `name` of the local searches' answer (`width` float32 words a walk) into word `at` of each
     waiting walk's answer, WHERE THE WORDS LIE: a field the method left on the device is copied device to device, one
     queued copy a walk (the caller waits once, then names `moved` and `kept`); a field the method answered on the host
-    (COBYLA, COBYQA and SLSQP over constraint programs take host copies: optimize/optimize_fn_entry.mojo `_minimize`)
+    (COBYLA's and COBYQA's value, which the host reads with their status: optimize/free_fn_run.mojo `free_minimize`)
     is written as it was. Once a field of a round that holds local searches."""
     comptime if DEVICE:
         var n = solve.n

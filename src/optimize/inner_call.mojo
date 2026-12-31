@@ -199,8 +199,12 @@ struct InnerCall(Movable):
         return 0
 
     def numbers(self, name: String, count: Int) raises -> List[Float32]:
+        """The first `count` words of a float32 field of the answer, on the host."""
         var result = result_at(self.handle)
         ref f = result[].arrays[result_field(result, name)]
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if f.on_device():  # (lane w1318: read as `number` reads one; `data` holds no words of such a field)
+                return words_home[DType.float32](f.device_word(0), count)
         var l = List[Float32](capacity=count)
         l.extend(Span(unsafe_ptr=_F32P(unsafe_from_address=Int(f.data.unsafe_ptr())), length=count))
         return l^

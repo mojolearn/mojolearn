@@ -30,7 +30,7 @@ from optimize.rules_body import rules_row
 from optimize.asked_run import AskedObjective, asked_objective_of  # lane w1254
 from optimize.lent_parts import LentParts
 from optimize.value_objects import RulePrograms, rule_program
-from optimize.rules_fn_run import RuledAnswer, RuledProblem, ruled_asked, ruled_run
+from optimize.rules_fn_run import RuledAnswer, RuledProblem, ruled_asked_run, ruled_run, ruled_told
 from optimize.scalar_body import (
     SF_BRACKET, SF_BRACKET_LIMIT, SR_FA, SR_FB, SR_FC, SR_LEN, SR_NFEV, SR_XA, SR_XB, SR_XC, opt_bracket,
 )
@@ -318,13 +318,16 @@ def fmin_slsqp_run[DEVICE: Bool](call: SearchCall) raises:
     # lane w922: a start on the device is read there, and the answer's point stays there
     var there = call.lent(0)
     var start = List[Float32](length=n, fill=Float32(0)) if there else call.array(0)
-    var r = ruled_run[DEVICE](p, start, call.a[unsafe_offset=0] if there else 0, 1, plan, eq, iq)
+    var r = ruled_run[DEVICE](p, start, call.a[unsafe_offset=0] if there else 0, 1, plan, eq, iq, LentParts())
     var kept = RowAnswers(there)
-    if there:
-        kept.hold(r)
-    var s = RuledAnswer(n, r.words(0, rules_row(n)))
+    var s = ruled_told(r, n, 1, kept)  # (of a kept call the row's own words alone: its vectors came home too, unread)
+    _slsqp_mint(call, n, s, kept)
+
+
+def _slsqp_mint(call: SearchCall, n: Int, s: RuledAnswer, mut kept: RowAnswers) raises:
+    """fmin_slsqp's answers of a solve with constraint programs: the point where `kept` holds it, else from its row."""
     var fields = List[ResultArray]()
-    if there:
+    if kept.there:
         kept.row(fields, "out", 0, n, rules_row(n), 1, List[Int](length=1, fill=n))
     else:
         fields.append(opt_put("out", s.x(0), 0, List[Int](length=1, fill=n)))
@@ -340,7 +343,7 @@ def _calls(handle: Int) raises -> Bool:
 
 
 def _fmin_slsqp_asked[DEVICE: Bool](call: SearchCall, mut p: RuledProblem, n: Int, mut asked: AskedObjective) raises:
-    """fmin_slsqp with constraint programs where one of its programs calls the library (lane w1254): the answers come home."""
+    """fmin_slsqp with constraint programs where one of its programs calls the library (lane w1254)."""
     var taken = AskedObjective()
     swap(taken, asked)
     var plan = List[Float32]()
@@ -359,12 +362,13 @@ def _fmin_slsqp_asked[DEVICE: Bool](call: SearchCall, mut p: RuledProblem, n: In
                                 + "mojolearn.optimize.UserObjective", call.args(), rules.iq_asked)
     if call.given(1):
         rule_bounds(call, 1, n, p)
-    var s = ruled_asked[DEVICE](p, call.array(0), 1, plan, taken^, rules, call.where)
-    var fields = List[ResultArray]()
-    fields.append(opt_put("out", s.x(0), 0, List[Int](length=1, fill=n)))
-    if call.q[unsafe_offset=S_FULL] != 0:
-        _slsqp_words(fields, s)
-    f5_mint(fields^, call.result)
+    var there = call.lent(0)  # lane w1318: read there, and the answer's point stays there, as without such a program
+    var start = List[Float32](length=n, fill=Float32(0)) if there else call.array(0)
+    var solve = ruled_asked_run[DEVICE](p, start, call.a[unsafe_offset=0] if there else 0, 1, plan, LentParts(), taken^, rules,
+                                        call.where)
+    var kept = RowAnswers(there)
+    var s = ruled_told(solve.run, n, 1, kept)
+    _slsqp_mint(call, n, s, kept)
 
 
 def _slsqp_words(mut fields: List[ResultArray], s: RuledAnswer):

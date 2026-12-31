@@ -126,12 +126,29 @@ def _rows_into[DEVICE: Bool](mut kept: RowAnswers, address: Int, at: Int, first:
                              count: Int) raises:
     """Lane w1278: `count` rows' words of the run `kept` holds (`RowAnswers.row`'s gather: `width` words from word `first`
     of a row of `stride`) into the words from `at` on of a kept answer at device `address`: a row of an answer put in
-    another place than the run has it. Enqueued; the view is held with the run's rows to the wait. The caller publishes
-    the answer after its last write."""
+    another place than the run has it. Enqueued; the views are held with the run's rows to the wait. The caller publishes
+    the answer after its last write. (Lane w1318: the view begins where the answer does and the words are a part of it, so no
+    buffer is made from an address inside another one's words: a Metal kernel is given a buffer and its offset.)"""
     comptime if DEVICE:
-        var view = device_view[DType.float32](kept.ctx[0], address + 4 * at, width * count)
+        var whole = device_view[DType.float32](kept.ctx[0], address, at + width * count)
+        var view = whole.create_sub_buffer[DType.float32](at, width * count)
         opt_rows_launch[DType.float32](kept.ctx[0], kept.rows[0], view, first, width, stride, count)
         kept.rows.append(view^)
+        kept.rows.append(whole^)
+
+
+def _start_there[DEVICE: Bool](mut kept: RowAnswers, at: Int, n: Int) raises -> Int:
+    """The device address of n words of the call's own that hold the run's words from `at` on: a start for an inner minimize that
+    is lent it (optimize/inner_call.mojo `lend_there`). Lane w1318: the inner solve was lent the address INSIDE the run's
+    state, of which it made a buffer of its own; a buffer begins at an allocation's first word on every device, so the point
+    is copied into one (one launch). The words live in `kept` until `RowAnswers.give`, after the inner solve's last wait. 0
+    on the host column, which keeps none."""
+    comptime if DEVICE:
+        var address = kept.made.room(n)
+        _rows_into[DEVICE](kept, address, 0, at, n, n, 1)
+        return address
+    else:
+        return 0
 
 
 def _evolution_kept[DEVICE: Bool](call: SearchCall, r: SearchRun[DEVICE], limits: List[Float32], n: Int, members: Int,
@@ -139,14 +156,14 @@ def _evolution_kept[DEVICE: Bool](call: SearchCall, r: SearchRun[DEVICE], limits
                                   mut notes: SearchNotes) raises:
     """Lane w1278, THE ANSWER OF differential_evolution THAT STAYS ON THE DEVICE (a session there that keeps it; no
     constraint, no integral variable: a value is one word a member). What `evolution_run` does with the members' numbers
-    on the host is done where they lie: the polish is L-BFGS-B from the best member lent where the search left it
-    (optimize/inner_call.mojo `lend_there`: minimize reads it there and leaves x and jac there); x is that answer or the
+    on the host is done where they lie: the polish is L-BFGS-B from the best member, copied there (`_start_there`;
+    optimize/inner_call.mojo `lend_there`: minimize reads it there and leaves x and jac there); x is that answer or the
     best member's row; the population and its values are gathered into the RESULT's own device words, the best member
     first and the first in its place as scipy keeps them, the polished point and its value over them where the polish
     won. WHAT THE HOST READS: the best member's value and the polish's value, success and count, one word each; and the
     polished point's n words, the inner solve's own answer, once, for scipy's test that it lies inside the bounds.
     WHAT GOES UP: the polished value, one word, into the values' first place. Launches: the gathers (three, seven with
-    a best member that is not the first), two copies after a polish that won; one wait (`RowAnswers.give`). Once a
+    a best member that is not the first; one for the polish's start), two copies after a polish that won; one wait (`RowAnswers.give`). Once a
     call. The host column, which keeps nothing on a device, compiles the refusal alone."""
     comptime if DEVICE:
         var kept = RowAnswers(True)
@@ -162,7 +179,8 @@ def _evolution_kept[DEVICE: Bool](call: SearchCall, r: SearchRun[DEVICE], limits
                 pairs.append(limits[n + j])
             var solve = InnerCall()
             var two: List[Int] = [n, 2]
-            solve.lend_there(_best_there[DEVICE](r, pop_at + best * n), _vector(n))
+            var start_at = _start_there[DEVICE](kept, pop_at + best * n, n)
+            solve.lend_there(start_at, _vector(n))
             solve.lend(4, pairs, two)
             solve.minimize(call, call.q[unsafe_offset=S_FUN], MIN_LBFGS)
             _ = len(pairs)
@@ -234,7 +252,7 @@ def _evolution_kept[DEVICE: Bool](call: SearchCall, r: SearchRun[DEVICE], limits
         _ = len(one)  # read by the copy until the wait
         if len(moved) > 0:
             fields.append(moved.pop())  # the polish's gradient
-        _ = r.span  # (the run's words: the start lent to the polish, and the rows the answers were gathered from)
+        _ = r.span  # (the run's words: the rows the answers were gathered from)
         notes.mint(fields^, call.result)
     else:
         raise Error("RuntimeError: mojolearn core: the host column was asked to keep an answer on a device")
@@ -1064,15 +1082,6 @@ def direct_run[DEVICE: Bool](call: SearchCall) raises:
 # ---------------------------------------------------------------- brute
 
 
-def _best_there[DEVICE: Bool](r: SearchRun[DEVICE], at: Int) -> Int:
-    """The device address of word `at` of the run's state, where a kept call's best point lies (lane w1278); 0 on the
-    host column, which keeps none. The caller names the run after the last reader of the address."""
-    comptime if DEVICE:
-        return Int(r.s.at().unsafe_offset(at))
-    else:
-        return 0
-
-
 def brute_run[DEVICE: Bool](call: SearchCall) raises:
     """Array 0 ranges, (n, 2) rows (low, high) of Ns points each, both ends in, or (n, 3) rows (start, stop, step) as
     scipy's slices; ints 78 full_output, 84 Ns, 85 finish (1: fmin)."""
@@ -1163,8 +1172,9 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
     if call.q[unsafe_offset=S_OWN + 1] != 0:
         var solve = InnerCall()
         if kept.there:
-            # (the start where the grid's unit wrote it: minimize reads it there and leaves x there for such a call)
-            solve.lend_there(_best_there[DEVICE](r, best_at), _vector(n))
+            # (the start the grid's unit wrote: minimize reads it there and leaves x there for such a call)
+            var start_at = _start_there[DEVICE](kept, best_at, n)
+            solve.lend_there(start_at, _vector(n))
         else:
             solve.lend(0, x, _vector(n))
         solve.minimize(call, call.q[unsafe_offset=S_FUN], MIN_NELDER_MEAD)
@@ -1192,5 +1202,5 @@ def brute_run[DEVICE: Bool](call: SearchCall) raises:
             fields.append(opt_put("grid", r.words(2 * DE_CHUNKS + total, n * total), 0, grid))
             fields.append(opt_put("Jout", r.words(2 * DE_CHUNKS, total), 0, counts))
     kept.give(fields)
-    _ = r.span  # (the run's words: the start lent to the finishing search, and the rows the fields were gathered from)
+    _ = r.span  # (the run's words: the rows the fields were gathered from)
     notes.mint(fields^, call.result)

@@ -12,7 +12,7 @@ them, as in both reference methods. The solve's z is x = shift + scale z (COBYQA
 THE CONSTRAINTS. Rows g . z <= h (then, for COBYQA, rows g . z = h), and up to two programs of the variables: one whose
 every value must be at least 0, one whose every value must be 0. `free_eval` gives the first's values negated, so that
 every inequality is c <= 0. float32; no allocation, no module state."""
-from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div
+from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.linalg_body import PF, PI, opt_abs, opt_max, opt_min
 from optimize.asked_rules import (  # lane w1254: programs that call the library
     ASKED_EQ, ASKED_IQ, ASKED_OBJECTIVE, AskedPrograms, ask_rule_values,
@@ -49,7 +49,10 @@ comptime FQ_MAXITER = 23
 comptime FQ_POINTS = 24      # the first interpolation points of a start
 comptime FQ_KEEP = 25        # the points kept to choose the answer from
 comptime FQ_VALUES = 26      # where the first points' values stand in `s`: 1 + iq + eq words a point
-comptime FQ_LEN = 27         # then the nf free variables' places in x
+comptime FQ_RAW = 27         # the caller's starts where they were lent on the device (`free_start_unit`): their place,
+comptime FQ_RAW_STRIDE = 28  # their words from one problem to the next (0: one start for all),
+comptime FQ_BAD = 29         # and the word of `s` that is 1 where one of them holds a number that is not finite
+comptime FQ_LEN = 30         # then the nf free variables' places in x
 
 comptime FREE_COBYLA = 0
 comptime FREE_COBYQA = 1
@@ -161,6 +164,29 @@ def free_moderate(v: Float32, most: Float32) -> Float32:
     if v != v:
         return most
     return opt_max(opt_min(v, most), -most)
+
+
+# ---------------------------------------------------------------- a start that lies on the device
+
+
+@always_inline
+def free_start_unit[BEHIND: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Problem t's start made from the caller's own, lent on the device (lane w1318): the free variables' z, scaled and moved
+    inside their bounds, by the operations optimize/free_fn_run.mojo `free_request` makes a host start with, in their
+    order. A number that is not finite is said in word FQ_BAD of `s`, which every such unit writes alike. `BEHIND`: the
+    ints before the FQ_* ones (a solve in rounds has its own first: optimize/asked_cells.mojo AK_LEN)."""
+    var own = q.unsafe_offset(BEHIND)
+    var nf = Int(own[unsafe_offset=FQ_FREE])
+    var raw = a.unsafe_offset(Int(own[unsafe_offset=FQ_RAW]) + t * Int(own[unsafe_offset=FQ_RAW_STRIDE]))
+    var shift = a.unsafe_offset(Int(own[unsafe_offset=FQ_SHIFT]))
+    var lo = a.unsafe_offset(Int(own[unsafe_offset=FQ_LO]))
+    var hi = a.unsafe_offset(Int(own[unsafe_offset=FQ_HI]))
+    var z = a.unsafe_offset(Int(own[unsafe_offset=FQ_X0]) + t * nf)
+    for k in range(nf):  # small-loop(over the free variables)
+        var v = _nd_div(_nd_sub(raw[unsafe_offset=Int(own[unsafe_offset=FQ_LEN + k])], shift[unsafe_offset=k]), shift[unsafe_offset=nf + k])
+        if not (opt_abs(v) < _nd_inf()):
+            s[unsafe_offset=Int(own[unsafe_offset=FQ_BAD])] = Float32(1)
+        z[unsafe_offset=k] = opt_max(opt_min(v, hi[unsafe_offset=k]), lo[unsafe_offset=k])
 
 
 # ---------------------------------------------------------------- the first points
