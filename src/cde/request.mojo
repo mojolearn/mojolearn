@@ -21,7 +21,7 @@ from core.session_context import sequence_ctx
 from optimize.fn_shared import opt_shape
 
 comptime CDE_FN_ADDRESSES = 7
-comptime CDE_FN_INTS = 93
+comptime CDE_FN_INTS = 94
 comptime CDE_FN_FLOATS = 8
 
 comptime A_X = 0
@@ -55,6 +55,7 @@ comptime I_BATCH = 89
 comptime I_SEED_GIVEN = 90
 comptime I_SEED = 91
 comptime I_ANSWERS_THERE = 92
+comptime I_BATCH_GIVEN = 93
 
 comptime F_RTOL = 0
 comptime F_ATOL = 1

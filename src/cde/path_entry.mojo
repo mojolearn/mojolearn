@@ -171,21 +171,21 @@ def _path_ints(q: F5IntPtr, knots: Int, channels: Int, linear: Bool, asked: Int,
     return p^
 
 
-def _path(a: F5IntPtr, q: F5IntPtr, where: String) raises -> PathShape:
+def _path(a: F5IntPtr, q: F5IntPtr, linear: Bool, name: String, where: String) raises -> PathShape:
     if a[unsafe_offset=A_X] == 0:
-        raise Error("TypeError: " + where + ": coeffs is required")
-    return PathShape(opt_shape(q, A_X), q[unsafe_offset=I_LINEAR] != 0, "coeffs", where)
+        raise Error("TypeError: " + where + ": " + name + " is required")
+    return PathShape(opt_shape(q, A_X), linear, name, where)
 
 
-def path_held[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+def path_held[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, linear: Bool, result: Int) raises:
     """A path's coefficients and knots, checked: what a path object holds."""
-    var where = String("mojolearn.cde.path_coefficients")
-    var path = _path(a, q, where)
+    var where = String("mojolearn.cde.linear_path") if linear else String("mojolearn.cde.cubic_path")
+    var path = _path(a, q, linear, "coeffs", where)
     var grid = Grid(a, q, path.knots, where)
     var there = given_there(a, q, A_X)
     var count = f5_count(path.lead) * path.words
     var answers = Answers(there)
-    var at = answers.place("coeffs", opt_shape(q, A_X))
+    var at = answers.place("X", opt_shape(q, A_X))
     answers.times("grid_points", grid)
     var held = col.answer(at, count, there)
     copy_words(col, col.lend(a[unsafe_offset=A_X], count, there), held)
@@ -226,7 +226,7 @@ struct _Asked(Movable):
 def path_evaluate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, back: Bool, result: Int) raises:
     """A path, or its derivative, at the times asked for; `back`: the gradient in its coefficients from that in those values."""
     var where = String("mojolearn.cde.path_evaluate_vjp") if back else String("mojolearn.cde.path_evaluate")
-    var path = _path(a, q, where)
+    var path = _path(a, q, q[unsafe_offset=I_LINEAR] != 0, "X", where)
     var grid = Grid(a, q, path.knots, where)
     var asked = _Asked(a, q, path, grid, where)
     var shape = joined(joined(path.lead, asked.shape), [path.channels])
@@ -252,7 +252,7 @@ def path_evaluate[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, back: Bool
                     + f5_shape_text(given))
     there = there or given_there(a, q, A_GIVEN)
     var answers = Answers(there)
-    var at = answers.place("grad_coeffs", opt_shape(q, A_X))
+    var at = answers.place("grad_X", opt_shape(q, A_X))
     args.c = col.lend(a[unsafe_offset=A_GIVEN], f5_count(shape), given_there(a, q, A_GIVEN))
     args.h = col.answer(at, series * path.words, there)
     col.cells[PathValueBack](series * path.channels, 0, 0, args, 20 * f5_count(shape) + series * path.words)

@@ -5,7 +5,8 @@ and the gradient that reached its answer. The derivations are in docs/families/c
 
   natural_cubic_coeffs, hermite_cubic_coefficients_with_backward_differences, linear_interpolation_coeffs    in x (interpolation_coeffs_vjp);
       a missing value has the gradient 0
-  path_coefficients, path_evaluate     in coeffs
+  cubic_path, linear_path              in coeffs (the same numbers)
+  path_evaluate                        in X (path_evaluate_vjp)
   cdeint                               in z0, args and X: the discrete adjoint of the steps taken (cdeint_vjp); X's part is computed where it is
                                        asked for alone
   logsig_windows                       in x (logsig_windows_vjp)
@@ -42,7 +43,7 @@ def cde_rule_find(name: String) -> Int:
         return CDE_RULE_HERMITE
     if name == "cde.linear_interpolation_coeffs":
         return CDE_RULE_LINEAR
-    if name == "cde.path_coefficients":
+    if name == "cde.cubic_path" or name == "cde.linear_path":
         return CDE_RULE_HELD
     if name == "cde.path_evaluate":
         return CDE_RULE_EVALUATE
@@ -118,7 +119,7 @@ def _first_shape(call: RuleCall, place: Int, name: String, arguments: String) ra
 
 def cde_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     """The rule's programs (module note). False: none for these arguments."""
-    if call.output != 0:  # (path_coefficients' knots)
+    if call.output != 0:  # (a path's knots)
         return False
     var allowed: List[String]
     var smooth: List[String]  # in the order of the transpose's answers
@@ -131,12 +132,17 @@ def cde_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String) rai
         given = String("grad_z")
     elif rule == CDE_RULE_NEURAL:
         smooth = [String("weights"), String("coeffs")]
-        allowed = [String("weights"), String("coeffs"), String("grid_points")]
+        allowed = [String("weights"), String("coeffs"), String("t")]
         function = String("cde.neural_cde_predict_vjp")
         given = String("grad_outputs")
-    elif rule == CDE_RULE_EVALUATE or rule == CDE_RULE_HELD:
+    elif rule == CDE_RULE_HELD:
         smooth = [String("coeffs")]
-        allowed = [String("coeffs"), String("grid_points"), String("times"), String("t")]
+        allowed = [String("coeffs"), String("t")]
+        function = String("")
+        given = String("")
+    elif rule == CDE_RULE_EVALUATE:
+        smooth = [String("X")]
+        allowed = [String("X"), String("grid_points"), String("times")]
         function = String("cde.path_evaluate_vjp")
         given = String("grad_values")
     else:

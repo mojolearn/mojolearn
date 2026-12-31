@@ -5,7 +5,7 @@ cde/request.mojo). Names follow torchcde.
 
    1 natural_cubic_coeffs, 2 hermite_cubic_coefficients_with_backward_differences, 3 linear_interpolation_coeffs   a series as a path
    4 interpolation_coeffs_vjp    the gradient in the series
-   5 path_coefficients           what a path object holds
+   5 cubic_path, 16 linear_path  what a path object holds
    6 path_evaluate, 7 path_evaluate_vjp
    8 cdeint, 9 cdeint_vjp        the solve of dz = f(t, z) dX and its gradient
   10 logsig_windows, 11 logsig_windows_vjp
@@ -25,8 +25,8 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 
 comptime CDE_FN_ABI = "mojolearn.cde.functions.v1"
-comptime CDE_FN_OPERATION_COUNT = 16  # one past the highest code
-comptime CDE_FN_OPERATIONS = "1 natural_cubic_coeffs -;2 hermite_cubic_coefficients_with_backward_differences -;3 linear_interpolation_coeffs -;4 interpolation_coeffs_vjp -;5 path_coefficients -;6 path_evaluate -;7 path_evaluate_vjp -;8 cdeint -;9 cdeint_vjp -;10 logsig_windows -;11 logsig_windows_vjp -;12 neural_cde_init -;13 neural_cde_fit -;14 neural_cde_predict -;15 neural_cde_predict_vjp -"
+comptime CDE_FN_OPERATION_COUNT = 17  # one past the highest code
+comptime CDE_FN_OPERATIONS = "1 natural_cubic_coeffs -;2 hermite_cubic_coefficients_with_backward_differences -;3 linear_interpolation_coeffs -;4 interpolation_coeffs_vjp -;5 cubic_path -;16 linear_path -;6 path_evaluate -;7 path_evaluate_vjp -;8 cdeint -;9 cdeint_vjp -;10 logsig_windows -;11 logsig_windows_vjp -;12 neural_cde_init -;13 neural_cde_fit -;14 neural_cde_predict -;15 neural_cde_predict_vjp -"
 
 
 def _run[E: CdeColumn](mut col: E, operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
@@ -38,8 +38,8 @@ def _run[E: CdeColumn](mut col: E, operation: Int, a: F5IntPtr, q: F5IntPtr, f: 
         path_fit(col, a, q, FIT_LINEAR, "mojolearn.cde.linear_interpolation_coeffs", result)
     elif operation == 4:
         path_fit_back(col, a, q, "mojolearn.cde.interpolation_coeffs_vjp", result)
-    elif operation == 5:
-        path_held(col, a, q, result)
+    elif operation == 5 or operation == 16:
+        path_held(col, a, q, operation == 16, result)
     elif operation == 6 or operation == 7:
         path_evaluate(col, a, q, operation == 7, result)
     elif operation == 8:

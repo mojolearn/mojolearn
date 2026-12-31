@@ -18,7 +18,7 @@ from cde.neural_cells import (
     ZeroCell, all_weights, field_plan, field_weights,
 )
 from cde.request import (
-    A_ARGS, A_GIVEN, A_TARGETS, A_X, Answers, F_DECAY, F_RATE, Grid, I_ANSWERS_THERE, I_BATCH, I_CHANNELS, I_EPOCHS, I_HIDDEN, I_LINEAR,
+    A_ARGS, A_GIVEN, A_TARGETS, A_X, Answers, F_DECAY, F_RATE, Grid, I_ANSWERS_THERE, I_BATCH, I_BATCH_GIVEN, I_CHANNELS, I_EPOCHS, I_HIDDEN, I_LINEAR,
     I_LOSS, I_OUTPUTS, I_SEED, I_SEED_GIVEN, I_WIDTH, I_WITH_X, PathShape, all_finite, given_there, same_shape,
 )
 from cde.run import CdeArrays, CdeSolver, cde_backward, cde_forward, copy_words, fold_room, fold_rows
@@ -100,6 +100,7 @@ def neural_first[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, result: Int
     var answers = Answers(there)
     var count = model.weights()
     var at = answers.place("weights", List[Int](length=1, fill=count))
+    _ = answers.numbers("losses", MEMBER_F32, List[Int](length=1, fill=0))  # (what a model holds before its first step)
     var args = CdeArgs()
     args.d = col.put(reach)
     args.p = col.put_ints(p)
@@ -296,13 +297,13 @@ def neural_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr
     if not all_finite(a[unsafe_offset=A_TARGETS], f5_count(given), y_there):
         raise Error("ValueError: " + where + ": y must be finite")
     var epochs = q[unsafe_offset=I_EPOCHS]
-    var batch = q[unsafe_offset=I_BATCH]
+    var batch = bench.series
     if epochs < 1:
         raise Error("ValueError: " + where + ": epochs must be at least 1, got " + String(epochs))
-    if batch == 0 or batch > bench.series:
-        batch = bench.series
-    if batch < 0:
-        raise Error("ValueError: " + where + ": batch_size must be None or at least 1, got " + String(batch))
+    if q[unsafe_offset=I_BATCH_GIVEN] != 0:
+        if q[unsafe_offset=I_BATCH] < 1:
+            raise Error("ValueError: " + where + ": batch_size must be None or at least 1, got " + String(q[unsafe_offset=I_BATCH]))
+        batch = min(q[unsafe_offset=I_BATCH], bench.series)
     var rate = Float32(f[unsafe_offset=F_RATE])
     var decay = Float32(f[unsafe_offset=F_DECAY])
     if not (rate > Float32(0)) or not (rate < _nd_inf()) or not (decay >= Float32(0)) or not (decay < _nd_inf()):
@@ -391,6 +392,8 @@ def neural_fit[E: CdeColumn](mut col: E, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr
     for t in range(steps):  # PACK: whether the fit stayed finite
         var v = f5_singles(losses_at)[unsafe_offset=t]
         if not (abs(v) < _nd_inf()):
-            raise Error("ValueError: " + where + ": the loss is not finite at step " + String(t) + (": a target is no class in 0 .. "
-                        + String(o - 1) + ", or the learning rate is too large" if classes else ": the learning rate is too large"))
+            var why = String("the learning rate is too large")
+            if classes:
+                why = "a target is no class in 0 .. " + String(o - 1) + ", or " + why
+            raise Error("ValueError: " + where + ": the loss is not finite at step " + String(t) + ": " + why)
     answers.mint(result)
