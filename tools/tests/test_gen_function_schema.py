@@ -1513,6 +1513,10 @@ def test_w2_default_python_dict_lending_and_cv_roles(repo):
     ok, found = checked(w)
     assert ok and found == [], found
     assert fn.manifest_function(gen, w)["arrays"][1]["default_python"] == "0.0"
+    # "or_number": the array may be one number, so it is of any rank (a "[]" one is a number already)
+    del gen._PROBLEMS[:]
+    fn.check_function(gen, dict(w, arrays=[w["arrays"][0], dict(w["arrays"][1], or_number=True)]))
+    assert any("or_number takes true" in x for x in gen._PROBLEMS), gen._PROBLEMS
     (repo / "core" / "p_entry.mojo").write_text("def p_fn_v1[DEVICE: Bool](operation: Int) -> Int:\n    return 0\n")
     del gen._PROBLEMS[:]
     assert gen.function_ref("core/p_entry.mojo p_fn_v1", "w", "host") is not None and gen._PROBLEMS == []
