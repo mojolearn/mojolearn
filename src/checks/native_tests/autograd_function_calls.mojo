@@ -261,10 +261,10 @@ def test_call_with_out() raises:
     var c2 = rule_node(f, _FUNCTION, [0, 1], _call_with_out(), no_floats)
     rule_output(f, rule_node(f, _ADD, [c1, c2], none, no_floats), ShapeN.matrix(1, 2))
     var pure: List[Int] = [OPN_READ + OPN_REPEATABLE, OPN_READ + OPN_REPEATABLE, 0]
-    var read: List[Int] = [OPN_READ, OPN_READ, 0]
+    var unstamped: List[Int] = [OPN_READ, OPN_READ, 0]
     require(_left(f, pure) == 3, "function calls case 5: two calls that pass out= were made one ("
             + String(_left(f, pure)) + " nodes left, 3 by hand)")
-    require(_left(f, read) == 3, "function calls case 5: two calls that pass out= were made one without a stamp")
+    require(_left(f, unstamped) == 3, "function calls case 5: two calls that pass out= were made one without a stamp")
     var g = OpsProgram()
     rule_input(g, ShapeN.matrix(1, 2), False)
     rule_input(g, ShapeN.matrix(1, 2), False)
