@@ -34,7 +34,7 @@ CARE: once per node, output and set of shapes; the loops are over a call's varia
 operations: none."""
 from core.json_schema_value import json_schema_value
 from core.native_json_value import (
-    JSON_ARRAY, JSON_FALSE, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE, JsonDoc, json_count, json_item, json_kind,
+    JSON_ARRAY, JSON_FALSE, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JSON_TRUE, JsonDoc, json_count, json_item, json_kind,
     json_member, json_string,
 )
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_NE
@@ -120,7 +120,8 @@ def _member_text(doc: JsonDoc, node: Int, mut text: String) raises -> Bool:
     if kind == JSON_ARRAY:
         text += "["
         for k in range(json_count(doc, node)):  # small-loop(a setting's items)
-            text += ", " if k > 0 else ""
+            if k > 0:
+                text += ", "
             if not _flat_text(doc, json_item(doc, node, k), text):
                 return False
         text += "]"
@@ -130,7 +131,9 @@ def _member_text(doc: JsonDoc, node: Int, mut text: String) raises -> Bool:
             return False
         text += "{"
         for k in range(json_count(doc, node)):  # small-loop(a setting's members)
-            text += (", " if k > 0 else "") + rule_quoted(doc.names[node][k]) + ": "
+            if k > 0:
+                text += ", "
+            text += rule_quoted(doc.names[node][k]) + ": "
             if not _flat_text(doc, doc.kids[node][k], text):
                 return False
         text += "}"
@@ -147,7 +150,9 @@ def _flat_text(doc: JsonDoc, node: Int, mut text: String) raises -> Bool:
             var item = json_item(doc, node, k)
             if json_kind(doc, item) != JSON_NUMBER:
                 return False
-            text += (", " if k > 0 else "") + doc.text[item]
+            if k > 0:
+                text += ", "
+            text += doc.text[item]
         text += "]"
         return True
     if kind == JSON_OBJECT:
@@ -157,7 +162,7 @@ def _flat_text(doc: JsonDoc, node: Int, mut text: String) raises -> Bool:
     elif kind == JSON_NUMBER:
         text += doc.text[node]
     elif kind == JSON_TRUE or kind == JSON_FALSE:
-        text += "true" if kind == JSON_TRUE else "false"
+        text += String("true") if kind == JSON_TRUE else String("false")
     else:
         text += "null"
     return True
@@ -252,7 +257,7 @@ def _args_of(mut p: RuleProgram, node: _Node, values: List[Int]) raises -> Int:
     """args as one line of numbers, -1 for none."""
     if node.q >= 0:
         return p.line(values[node.q])
-    return rule_line(p,node.fixed) if len(node.fixed) > 0 else -1
+    return rule_line(p, node.fixed) if len(node.fixed) > 0 else -1
 
 
 def _array_of(mut p: RuleProgram, call: RuleCall, node: _Node, values: List[Int], name: String) raises -> Int:
@@ -263,7 +268,7 @@ def _array_of(mut p: RuleProgram, call: RuleCall, node: _Node, values: List[Int]
     var numbers = List[Float64]()
     if not rule_numbers(node.doc, node.root, name, numbers) or len(numbers) == 0:
         raise Error("ValueError: '" + name + "' of " + call.name + " is no line of numbers")
-    var line = rule_line(p,numbers)
+    var line = rule_line(p, numbers)
     return p.reshape(line, List[Int]()) if len(numbers) == 1 else line
 
 
