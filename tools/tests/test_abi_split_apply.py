@@ -72,7 +72,7 @@ FACADE = '# SPDX-License-Identifier: Apache-2.0\n"""%s"""\n# THE FACADE\nfrom co
 
 @pytest.fixture
 def tree(tmp_path, monkeypatch):
-    for name in ("EDITS", "READS", "GONE", "ADDED_IMPORTS", "FAULTS", "MORE_ORIGINS"):
+    for name in ("EDITS", "READS", "ADDED_IMPORTS", "FAULTS", "MORE_ORIGINS"):
         monkeypatch.setattr(TOOL, name, {})
     forms = tmp_path / "forms.txt"
     forms.write_text("# none\n")
@@ -464,6 +464,67 @@ def test_the_reads_words_are_defined_and_each_line_says_them():
             assert set(names) <= {b.name for b in TOOL.blocks(text)[1]}, module
 
 
+def test_each_reads_word_is_a_bit_of_its_own_below_the_query():
+    """lane w1208: two words on one bit would give a family the other's row."""
+    import re
+    leaf = (ROOT / "src/core/abi/abi_reads.mojo").read_text()
+    words = {n: int(v) for n, v in re.findall(r"^comptime MEMBER_READS_(\w+) = (\d+)$", leaf, re.M)}
+    shift = words.pop("QUERY_SHIFT")
+    assert sorted(words.values()) == [1 << k for k in range(len(words))] and len(words) <= shift
+    used = {w for row in TOOL.READS.values() for w in row.split() if not w.startswith("QUERY:")}
+    assert used == set(words)  # (a word no family says is a row lost, or one to delete)
+
+
+#: the families the member files of the four words below answer for (the route rows of each unit; a family of several files:
+#: ForecastX), by core/member_families.mojo's names
+FAMILIES_OF = {
+    "src/glm/linear_member.mojo": "LINEAR", "src/x_linear/linext_member.mojo": "LINEAR_EXT",
+    "src/x_linear/xlinear_member.mojo": "XLINEAR", "src/decomposition/pls_member.mojo": "PLS",
+    "src/gbdt/gbdt_member.mojo": "GBDT", "src/ensemble/forest_member_run.mojo": "FOREST EXTRA_TREES TREE",
+    "src/x_prep/dummy_member.mojo": "DUMMY", "src/kernel_methods/kernel_ridge_member.mojo": "KERNEL_RIDGE",
+    "src/tsa/forecast_member.mojo": "FORECAST", "src/sequence/forecast_seq_member.mojo": "FORECAST_SEQ",
+    "src/training/mlp_member.mojo": "MLP", "src/tsa/forecast_x_member.mojo": "FORECAST_X",
+    "src/tsa/prophet_member_form.mojo": "FORECAST_X", "src/tsa/autoarima_member.mojo": "FORECAST_X",
+    "src/gaussian_process/gp_member.mojo": "GP", "src/sequence/sequential_member.mojo": "NN_SEQUENTIAL",
+    "src/x_prep/prep_member.mojo": "PREP", "src/survx/survx_member.mojo": "SURVX",
+    "src/spectral/spectral_member.mojo": "SPECTRAL", "src/cluster/xneighbors_member.mojo": "XNEIGHBORS",
+    "src/hierarchy/hierarchy_member.mojo": "HIERARCHY", "src/dbscan/density_member.mojo": "DENSITY",
+    "src/x_cluster/xcluster_member.mojo": "XCLUSTER", "src/hdbscan/hdbscan_member.mojo": "HDBSCAN",
+    "src/cluster/graph_member.mojo": "GRAPH", "src/cluster/kmeans_member.mojo": "KMEANS",
+    "src/mixture/mixture_member.mojo": "MIXTURE", "src/isolation_forest/isolation_forest_member.mojo": "ISOLATION_FOREST",
+}
+
+
+@pytest.mark.parametrize("word, rel, function, dtype", [
+    ("Y_COLUMNS", "src/core/member_y_columns.mojo", "member_targets_wide", ""),
+    ("LABEL_COLUMNS", "src/core/member_y_columns.mojo", "member_codes_wide", ""),
+    ("FIT_LABELS", "src/core/device_array_rule.mojo", "member_fit_labels_there", "MEMBER_I32"),
+    ("FIT_MARKS", "src/core/device_array_rule.mojo", "member_fit_labels_there", "MEMBER_I64"),
+])
+def test_a_list_a_composition_asks_names_the_families_that_say_the_word(word, rel, function, dtype):
+    """lane w1208: a search asks its candidates, and a Pipeline its last step, by the family's number (no state is made yet);
+    a fit and a session ask the state's own word. One answer: a family in one and not in the other is refused here. Read
+    from what the member files say once the switch wrote it, from READS before."""
+    import re
+    said = set()
+    for path in TOOL.READS:
+        text = (ROOT / path).read_text()
+        line = re.search(r"^        call\[\]\.reads = (.*)$", text, re.M)
+        words = re.findall(r"MEMBER_READS_(\w+)", line.group(1)) if line else TOOL.READS[path].split()
+        if word in words:
+            said |= set(FAMILIES_OF[path].split())
+    body = next(b for b in TOOL.blocks((ROOT / rel).read_text())[1] if b.name == function)
+    lines = body.lines[:TOOL.own_count(body.lines)]
+    if dtype == "MEMBER_I64":  # (the line under its test, and the rest for int32)
+        at = next(i for i, x in enumerate(lines) if "if dtype == MEMBER_I64:" in x)
+        lines = lines[at + 1:at + 2]
+    elif dtype:
+        lines = lines[next(i for i, x in enumerate(lines) if "return dtype == MEMBER_I32" in x):]
+    listed = {w[len("MEMBER_FAMILY_"):] for w in TOOL.words_of(TOOL.Block("", 0, tuple(lines)))
+              if w.startswith("MEMBER_FAMILY_")}
+    assert listed == said and listed
+
+
 def _edited(rel, problems):
     """This checkout's file REL after the tool's edits (before the switch, or after it, where they change nothing)."""
     tree = TOOL.Tree(ROOT)
@@ -481,6 +542,39 @@ def test_the_entry_is_published_before_the_first_thing_a_caller_can_ask():
         at = [i for i, line in enumerate(lines) if line.strip().startswith(call)]
         assert len(at) == times, call
         assert all(lines[i - 1].strip().startswith("host_door_publish()") for i in at), call
+
+
+@pytest.mark.parametrize("rel", sorted(set(TOOL.EDITS) | set(TOOL.READS)))
+def test_every_edit_finds_its_place_in_this_checkout(rel):
+    """lane w1208: a lane that changes a line the switch edits is told by this test, not by the switch's day."""
+    if rel in TOOL.HUBS and TOOL.is_split(TOOL.Tree(ROOT), rel):
+        return  # (after the switch its definitions, edited, are the topic files')
+    problems = []
+    once = _edited(rel, problems)
+    assert not problems, problems
+    parts = "".join((ROOT / r).read_text() for r in TOOL.PARTS.get(rel, ()))
+    assert TOOL.edited(rel, once, problems, elsewhere=parts) == once and not problems
+
+
+def test_a_form_takes_what_the_function_it_replaces_takes(tree, capsys):
+    """lane w1208: member_handoff_label_codes gained a parameter after its form was written: the switch would have dropped it."""
+    (tree / "src/core/sabotage/slot_lost.patch").unlink()  # (its line is the old function's own)
+    io = tree / "src/core/member_device_io.mojo"
+    io.write_text(IO.replace("def slot(c: Call) -> Int:", "def slot(c: Call,\n         wide: Bool = False) -> Int:"))
+    TOOL.FORMS.write_text("# forms\n\n\ndef slot(c: Call) -> Int:\n    return X_CSR + 0\n")
+    assert TOOL.main(["--check", "--root", str(tree)]) == 1
+    assert "FORM slot: src/core/member_device_io.mojo now takes or answers something else" in capsys.readouterr().out
+    # (the same parameters on one line are the same)
+    TOOL.FORMS.write_text("# forms\n\n\ndef slot(c: Call, wide: Bool = False) -> Int:  # one\n    return X_CSR + 0\n")
+    assert TOOL.main(["--apply", "--root", str(tree)]) == 0
+    assert "    return X_CSR + 0\n" in (tree / "src/core/io/io_core.mojo").read_text()
+
+
+def test_the_forms_of_this_checkout_take_what_the_functions_take():
+    found = {b.name: b for rel in [TOOL.IO, *TOOL.topic_files(TOOL.Tree(ROOT), TOOL.IO)]
+             for b in TOOL.blocks((ROOT / rel).read_text())[1]}
+    for form in TOOL.blocks(TOOL.FORMS.read_text())[1]:
+        assert TOOL.signature(form) == TOOL.signature(found[form.name]), form.name
 
 
 def test_every_stated_fault_finds_its_line_in_the_edited_file():
