@@ -96,8 +96,8 @@ made from that unit's words by the same operations in the same order. DECIDED BY
     CHANGE, the same on the host and every vendor. LAYER_NORM AND RMS_NORM WITH MAPPED WEIGHTS: the kernel's operations in
     its order on stored intermediates: a word differs only where a normalized word is subnormal (its store flushes it).
     THE OTHER POOLS (one, two and three axes with their options, the adaptive ones): THE SAME BITS, as a pool above. THE
-    CLASS LOSS WITH ignore_index OR CLASS WEIGHTS, 'none' and 'sum': 'none' THE SAME BITS; 'sum' may change where the
-    unmapped loss takes the general class loss.
+    CLASS LOSS WITH ignore_index OR CLASS WEIGHTS: 'none' THE SAME BITS; 'sum' may change where the unmapped loss takes
+    the general class loss; a 'mean' with ignore_index is a quotient here and a product with 1 / count there.
   SAID FOR EACH PROGRAM (audit w1333): `VmapResult.exact`, by operation, and Program.vmap_report's "same_bits": whether
     a unit of the mapped value is bit for bit the operation's answer on that unit alone, decided from the shapes and
     the count of units by the product's own rule (`_split_alike`). A caller who needs a unit's own bits above 64 terms
@@ -208,6 +208,8 @@ comptime _OUTPUT_KIND_STATE = 3
 #: OPS_CUMSUM, OPS_RMS_NORM: the same numbers)
 comptime _ADD = 2
 comptime _MUL = 4
+comptime _DIV = 5
+comptime _COMPARE_NE = 5  # (OPS_COMPARE's word: not equal)
 comptime _RELU = 6  # (then sigmoid 7 and tanh 8: a linear layer's activation words 1, 2, 3 in that order)
 comptime _MSE = 24  # (then the absolute, the Huber and the logistic loss: 25, 26, 27)
 comptime _BCE_LOGITS = 27
@@ -1674,12 +1676,15 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
                     exact = _split_alike(unit_rows, unit_rows * m.size, sk.d[0], sk.count() // sk.d[0])
             return m.reshaped(folded, answer.dims())
     # lane w1341: with ignore_index or class weights (the same ones for every unit) a row's loss is still made from that row
-    # (0 where it is ignored, its class's weight in it), so 'none' and 'sum' are folded too; a 'mean' is over a unit's own
-    # kept rows and weights, which the rows' losses do not say: written once a unit
+    # (0 where it is ignored, its class's weight in it), so 'none' and 'sum' are folded too. A 'mean' without class weights
+    # (Session.cross_entropy's DEFAULT gives ignore_index -100) is a unit's sum over its count of kept rows, which float
+    # codes say by a comparison; with class weights, or ids, the divisor is not said by such an operation: once a unit
     var optioned = code == _CROSS_ENTROPY and ni >= 4 and (ints[1] != 0 or ints[3] != 0)
     var weighed = optioned and ints[3] != 0 and operands == 3 and not m.bat[places[2]]
+    var counted = (optioned and ints[0] == 0 and ints[3] == 0 and abs(ints[2]) < 16777216 and places[1] < p.n_in
+                   and p.in_kinds[places[1]] == PROGRAM_IN_FLOAT)
     if (all_known and code == _CROSS_ENTROPY and (operands == 2 or weighed) and ni >= 1
-            and ((ints[0] == 0 and not optioned) or ints[0] == 1 or ints[0] == 3)):
+            and ((ints[0] == 0 and (not optioned or counted)) or ints[0] == 1 or ints[0] == 3)):
         # THE CLASS LOSS, THE UNITS FOLDED INTO ITS ROWS (lane w1301c): cross_entropy of logits (rows, classes) a unit
         # against one class code a row (float codes or ids). The logits as
         # (units * rows, classes) and the codes as (units * rows, 1) (views), the loss with reduction 'none' (one
@@ -1719,6 +1724,18 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
             var one: List[Int] = [1, 1]
             if m.known[value]:
                 one = m.shapes[value].dims()
+            if counted:
+                # over the kept rows alone: the mean over all rows, over the share of them that is kept (every row
+                # ignored: 0 / 0, no number, as the loss itself)
+                var no_operand = List[Int]()
+                var number: List[Int] = [1, 1]
+                var ignored: List[Float32] = [Float32(ints[2])]
+                var pair: List[Int] = [codes_rows, program_put(m.q, _FULL, no_operand, number, ignored)]
+                var differs: List[Int] = [_COMPARE_NE]
+                var kept = m.put(OPC_COMPARE, pair, differs)
+                var kept_of: List[Int] = [m.reshaped(kept, by_unit)]
+                var quotient: List[Int] = [reduced, m.put(OPC_MEAN_N, kept_of, along)]
+                reduced = m.put(_DIV, quotient, no_operand)
             return m.reshaped(reduced, one)
 
     # ---- a call of a public function

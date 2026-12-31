@@ -1,0 +1,12 @@
+diff --git a/usermodel/replay.mojo b/usermodel/replay.mojo
+--- a/usermodel/replay.mojo
++++ b/usermodel/replay.mojo
+@@ -485,7 +485,7 @@
+             if mapped[k]:
+                 axes.append(Float64(0))
+             else:
+-                axes.append(bitcast[DType.float64](SCHEMA_NONE_NAN_BITS))
++                axes.append(Float64(0))  # SABOTAGE w1341-shared-input-mapped (lane w1341): an input that the units share is said to be mapped too
+         var values = List[SchemaValue]()
+         values.append(SchemaValue(axes^))
+         values.append(SchemaValue(SCHEMA_VALUE_INT, Float64(units), Int64(units), String("")))

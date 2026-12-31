@@ -38,6 +38,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   hard activations is that of the side the point is on, at the kink itself too (it was an infinity at exactly 0). `Session.hvp` through
   `pow` of two tensors answers 0, not NaN, where its guard holds at a base of 0. `vmap_report` gains `"same_bits"`: whether each unit of
   a mapped operation has the bits of the unmapped program on that unit, for this program's shapes and this count of units.
+- **`Program.vmap` without `axis_size`** reads the count of units from the arrays of each run, as `jax.vmap` does; one Program runs on
+  any count. Every method of `integrate.solve_ivp`, `optimize.minimize` (with shared `constraints` too) and `optimize.root` but `'lm'` is
+  one call when mapped. A convolution with mapped kernels, the pools with options, the adaptive pools and the pools over one and three
+  axes, `layer_norm` and `rms_norm` with mapped weights, and `cross_entropy` with `ignore_index` (its default) or class weights are
+  batched in one launch. A call that is given a batch of problems already is written once a unit when its program is mapped.
 
 ### Optimal transport
 

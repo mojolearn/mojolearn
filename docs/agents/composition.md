@@ -123,8 +123,8 @@ with ml.ops.Session(record=False) as s:
 - A convolution (`conv2d`, `conv1d`), the pools (over one, two or three axes, with their options, and the adaptive ones)
   and `cross_entropy` of class codes are batched in one launch too (route `b`): the units are folded into the operation's
   own batch axis, and with a mapped kernel into its groups. `layer_norm` and `rms_norm` with mapped weights are written from
-  their parts. A mean of `cross_entropy` with `ignore_index` or class weights is over a unit's own kept rows, and is written
-  once a unit.
+  their parts. A mean of `cross_entropy` with class weights, or with `ignore_index` over integer ids, is written once a
+  unit.
 - A library function that takes a batch of problems and is called with one already, in a program that is then mapped, is
   written once a unit (route `e`): three units of a call on two problems are three calls on two problems.
 - Bits: each unit of a mapped program has the bits of the unmapped program on that unit for elementwise operations, sums,
