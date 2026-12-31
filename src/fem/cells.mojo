@@ -26,8 +26,8 @@ from fem.forms import (
 )
 from fem.reference import FE_NODE_WORDS, fe_basis
 from fem.words import (
-    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME, FE_ADVECTION,
-    FE_ADVECTION_PULL, FE_ALL_USED, FE_MARK_USED,
+    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_MATRIX, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
+    FE_ADVECTION, FE_ADVECTION_PULL, FE_ALL_USED, FE_CSR_ORDER, FE_CSR_RANGE, FE_MARK_USED,
     FE_BC_MARK, FE_BC_MATRIX, FE_BC_VECTOR, FE_CELL_FACET_KEY, FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_CHILD, FE_CHILD_FACET,
     FE_DOFMAP, FE_EDGE_KEY, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP,
     FE_GIVEN_FACET_KEY, FE_GRID_CELLS, FE_GRID_POINTS, FE_HITS, FE_MARK_DOFS, FE_MASS, FE_MASS_PULL, FE_MOST, FE_NARROW,
@@ -510,6 +510,18 @@ struct FemBody(StepBody):
         elif STEP == FE_ALL_USED:
             if i.load(q.a1 + t) == Int32(0):
                 i.raise_to(sp(i, s, FQ_BAD) + FB_UNUSED, Int32(1))
+        elif STEP == FE_CSR_RANGE:
+            var place = Int(i.load(q.a1 + t))
+            if place < 0 or place >= q.a2:
+                i.raise_to(sp(i, s, FQ_BAD) + FB_MATRIX, Int32(1))
+                i.store(q.a1 + t, Int32(0))  # (the arena's own copy: the steps queued after this one read it)
+        elif STEP == FE_CSR_ORDER:
+            var starts = Int(i.load(q.a1 + t))
+            var wrong = starts > Int(i.load(q.a1 + t + 1)) or (t == 0 and starts != 0)
+            if t == q.a2 - 1:
+                wrong = wrong or Int(i.load(q.a1 + q.a2)) != q.a3
+            if wrong:
+                i.raise_to(sp(i, s, FQ_BAD) + FB_MATRIX, Int32(1))
         else:
             comptime assert STEP == FE_GATHER_MAP, "fem/cells.mojo: a step"
             var c = FemCell(i, s, t // (sp(i, s, FQ_NB) * sp(i, s, FQ_BS)))

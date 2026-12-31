@@ -27,7 +27,7 @@ A TEST states what the session counts (Session.function_report: uploads and down
 THE NUMBERS an operation answers are judged by its own tests, never here: these state the copies alone. RESIDENCY IS MEANINGFUL ON A GPU
 LIBRARY ONLY: on the CPU's every count is 0 by construction, and what the run decides there is that the call is admitted.
 
-WHERE THE CASES COME FROM: the lane "defaults" of src/capi/tests/conformance.cases (tools/ops/conformance_cases.py `default_records`), a case
+WHERE THE CASES COME FROM: the lane "defaults" of src/capi/tests/conformance.d (tools/ops/conformance_cases.py `default_records`), a case
 an operation at its default settings, on a handful of numbers. A float64 array becomes a tensor's float32, a whole number's int32 where the
 function reads that. The arrays a function reads where they lie are its schema's "device_read".
 
@@ -218,7 +218,7 @@ class Library:
             for path, argument in gradients:
                 self.gradients.setdefault(path, set()).add(argument)
         self.records = {}
-        for r in default_cases((self.repo / "src/capi/tests/conformance.cases").read_text(encoding="utf-8")):
+        for r in default_cases(CC.read_cases_text(self.repo / CC.INDEX_REL)):
             last = r["calls"][-1] if r["calls"] else {}
             if last.get("op") == "function" and r["estimator"] is None and len(r["calls"]) == 1:
                 self.records.setdefault(last["name"], r)

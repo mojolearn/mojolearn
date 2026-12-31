@@ -121,7 +121,8 @@ comptime FB_FACET_NONE = 5   # a tagged facet no cell has
 comptime FB_DIAGONAL = 6     # a constrained row without its diagonal entry
 comptime FB_REPEATED = 7     # an unknown constrained twice
 comptime FB_UNUSED = 8       # a point that is no cell's vertex
-comptime FB_COUNT = 9
+comptime FB_MATRIX = 9       # a csr matrix lent on the device whose offsets or columns do not describe one
+comptime FB_COUNT = 10
 
 # ---------------------------------------------------------------- the steps
 #: A launch names a finite element step by FE_FIRST + its number below; under FE_FIRST the steps are the sparse constructors'
@@ -183,6 +184,10 @@ comptime FE_OPEN_MATRIX = 50   # the rows and columns of a cell's entries, their
 comptime FE_WIDE_SUM = 51      # a1 at (float32), a2 the rows a cell, a3 the numbers a row, a4 the sums' word at: a cell's sums
 comptime FE_MARK_USED = 52     # a1 the indices at, a2 the marks at
 comptime FE_ALL_USED = 53      # a1 the marks at
+comptime FE_CSR_RANGE = 54     # a1 at, a2 the bound: a place of a csr matrix outside [0, bound) is flagged (FB_MATRIX) and becomes 0,
+# so no step after this one reads outside the arena before the host has read the flags
+comptime FE_CSR_ORDER = 55     # a1 the offsets at, a2 the rows, a3 the stored entries: offsets that do not start at 0, end at the
+# entries or that decrease are flagged (after FE_CSR_RANGE over them: a row whose offsets decrease is then read as empty)
 
 #: the terms one thread adds (FE_FOLD)
 comptime FE_RUN = 256

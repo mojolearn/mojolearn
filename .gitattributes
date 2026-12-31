@@ -28,8 +28,8 @@
 /src/core/member_schema_table.mojo linguist-generated=true
 /src/core/member_schema_hooks.mojo linguist-generated=true
 /src/core/member_schema_hash.mojo linguist-generated=true
-# -- gen_function_schema.py (conformance.cases through tools/ops/conformance_cases.py)
-/src/capi/tests/conformance.cases linguist-generated=true
+# -- gen_function_schema.py (conformance.d through tools/ops/conformance_cases.py)
+/src/capi/tests/conformance.d/*.cases linguist-generated=true
 /src/capi/mojolearn_functions.h linguist-generated=true
 /src/core/function_schema_table.mojo linguist-generated=true
 # -- gen_verify_table.py (the merged view of the references; the per-unit src/core/verify_references/*.json are

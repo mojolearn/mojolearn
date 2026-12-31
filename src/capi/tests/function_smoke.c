@@ -33,7 +33,7 @@
  *                      argument 'bogus'"); the same call twice gives the same bits; a freed result is refused and a
  *                      second free is a no-op.
  *
- * THE GENERATED CASES: the X records of capi/tests/conformance.cases, written by tools/ops/gen_function_schema.py
+ * THE GENERATED CASES: the X records of capi/tests/conformance.d, written by tools/ops/gen_function_schema.py
  * from the function lanes' capi/tests/function_conformance_<lane>.json and read at startup by function_cases_load.h
  * (lane thin2-core: the generated function_conformance.h is gone), are replayed case by case by `replay_case`
  * (the struct below is its contract: the lane P3-F0 RESULT, SHARED NEEDS for R2). ABI 11 (lane W2-CAPI): every lane's
@@ -225,7 +225,7 @@ typedef struct {
     const char *same_function;
 } mojolearn_function_estimator_case;
 
-/* lane thin2-core: the cases READ from capi/tests/conformance.cases (the X records), into these two structs:
+/* lane thin2-core: the cases READ from capi/tests/conformance.d (the X records), into these two structs:
    MOJOLEARN_FUNCTION_CASES / _CASE_COUNT, MOJOLEARN_FUNCTION_ESTIMATOR_CASES / _ESTIMATOR_CASE_COUNT */
 #include "function_cases_load.h"
 
@@ -987,7 +987,7 @@ int main(int argc, char **argv) {
     if (!part || !strcmp(part, "roc")) roc_case();
     if (!part || !strcmp(part, "omits")) omits_case();  /* (audit owed-py: entry_omits and the singular warning) */
     /* EVERY capi/tests/function_conformance_<lane>.json (the generator writes them all, as the X records' "cases" and
-       "estimator_cases", into the one case file capi/tests/conformance.cases; lane thin2-core: read at startup by
+       "estimator_cases", into the one case file capi/tests/conformance.d; lane thin2-core: read at startup by
        function_cases_load.h, the generated function_conformance.h deleted): one replay each, with the ABI 11 case
        forms (ranks above 2, texts, dtypes, lists). A case passes only when the library's answer equals the record's:
        a refusal by its exact text, each expected output by name within its tolerance (0: the same bits), an exact
@@ -1000,7 +1000,7 @@ int main(int argc, char **argv) {
         /* lane AUDIT-W2-CAPI: a case file with no case replays nothing: a FAIL, never a pass */
         /* (a scoped copy of the affected tier, `# filter` in its header, may hold none: tools/ops/check_tiers.py cases) */
         CHECK(MOJOLEARN_FUNCTION_CASE_COUNT > 0 || MOJOLEARN_FUNCTION_CASES_FILTERED,
-              "capi/tests/conformance.cases holds no function case (the generator "
+              "capi/tests/conformance.d holds no function case (the generator "
               "read no capi/tests/function_conformance_*.json)");
         /* `generated <from> <to>` replays cases [from, to) only, and FUNCTION_SMOKE_TRACE=1 prints each case's index
            and function before it runs: cases are independent (but for a process-state function's, below), so a runner

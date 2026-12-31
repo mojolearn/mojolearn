@@ -26,6 +26,23 @@ MODULAR INC BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN
 AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 CONNECTION WITH USE OF MAX OR ANY DERIVATIVE WORK THEREOF.
 
+Code adapted from Modular's Apache-licensed sources
+---------------------------------------------------
+Portions of Mojolearn's prefix-sum implementations in
+src/core/pinned_reduce.mojo and src/cluster/host/kmeans_oracle.mojo are
+adapted from Modular's GPU block and warp prefix-sum primitives. Mojolearn's
+Mamba selective-scan implementation also draws on Modular's kernel design.
+
+Copyright (c) 2026, Modular Inc. All rights reserved.
+
+The referenced Modular source files are licensed under the Apache License
+v2.0 with LLVM Exceptions.
+
+https://github.com/modular/modular
+
+The text of that license is MODULAR-APACHE-2.0-LLVM-EXCEPTIONS-LICENSE.txt,
+beside this file in every package.
+
 Compression libraries
 ---------------------
 Binary packages may also include these compression libraries, which Mojolearn

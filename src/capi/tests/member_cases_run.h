@@ -6,7 +6,7 @@
  * conformance_load.h (conformance_reader.h, MOJOLEARN_CASES_DEFAULT); run from main() as member_cases_case() (part
  * "member", and the whole smoke).
  *
- * Each M record of capi/tests/conformance.cases is ONE CASE: make the case's estimator by name (its construct values),
+ * Each M record of capi/tests/conformance.d is ONE CASE: make the case's estimator by name (its construct values),
  * then each call in order, each a fixed form (op): method, attribute, save, load, make, clone, set_params, digest.
  * A call's inputs are literal (the record's values and arrays) or named earlier results ("$k": a state; "$k.field":
  * an output; "$k.*": every field of that answer, each an array under its own name: the case word every_field). After the call, the refusal that applies on this library's column (exact text, prefix, substring, a
@@ -2995,8 +2995,8 @@ static void member_cases_case(void) {
     while (cr_next(&f, &r)) {
         if (r.kind == 'M') {
             seen++;
-            if (cr_kind(&r, r.root) != 'o') CHECK(0, "member cases: case file line %lld: an M record is not an object",
-                                                  f.line_no);
+            if (cr_kind(&r, r.root) != 'o') CHECK(0, "member cases: case file %s line %lld: an M record is not an object",
+                                                  cr_where(&f), f.line_no);
             else replayed += mc_run_case(&r);
         }
         cr_free(&r);

@@ -1702,6 +1702,20 @@ def test_repository_function_schemas_load():
     # lane cases-one (2026-12-10): the case file is written from the two conformance documents built in memory; no
     # JSON copy of either is an output
     assert fn.LINE_CASES_OUT in outputs and all(p.suffix != ".json" for p in outputs)
+    # lane w1285: one part a unit and the index beside them; a part's name is a unit of the map, the front or the fixtures
+    cc = fn.conformance_cases()
+    assert fn.LINE_CASES_OUT == cc.CASES
+    cases = {p.name: text for p, text in outputs.items() if p.parent == cc.PARTS_DIR}
+    units = {u["unit"] for u in json.loads(fn.UNITS_JSON.read_text())["units"]} | {cc.FRONT_PART, cc.SHARED_PART}
+    assert {name[:-len(".cases")] for name in cases if name != cc.INDEX_NAME} <= units
+    head, parts, runs = cc.index_of(cases[cc.INDEX_NAME])
+    # a function's record lies in the part of the unit that serves it
+    special = {functions[i]["_path"] for unit, held in fn.function_owners(gen, functions) if unit == "special" for i in held}
+    records = {line.split("\t")[3][1:] for line in cases["special.cases"].split("\n") if line.startswith("X\t")}
+    assert special and special == records
+    # room to grow: no part takes half of what tools/hooks/pre-commit refuses
+    assert max(size for _records, size, _sha in parts.values()) < 25 * 1024 * 1024, max(parts, key=lambda p: parts[p][1])
+    assert len(runs) >= len(parts) and any(line.startswith("# schema_hash ") for line in head)
 
 
 # ---- lane wire-gen (wave 1, docs/plans/WIRE_WAVE1_CONTRACT.md G0 / G2 / G3)

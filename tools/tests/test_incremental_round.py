@@ -170,7 +170,7 @@ def _git(repo: Path, *args: str) -> str:
 @pytest.mark.skipif(shutil.which("git") is None, reason="needs git")
 def test_the_c_runners_own_files_are_read_against_the_evidences_replay_too(tmp_path):
     repo = tmp_path / "r"
-    (repo / "src" / "capi" / "tests").mkdir(parents=True)
+    (repo / CT.CASES_FILE).parent.mkdir(parents=True)
     import conformance_cases as cc
     (repo / CT.CASES_FILE).write_text("# conformance cases\n" + "".join(f"# count {k} 0\n" for k in cc.KINDS))
     (repo / "src" / "capi" / "tests" / "smoke_x.h").write_text("/* 1 */\n")
