@@ -1386,9 +1386,9 @@ def apply_rope_into(
     thing about RoPE, because the ORIGINAL RoFormer paper and several
     kernels pair `(2i, 2i+1)` and HuggingFace's checkpoint layout permutes
     the head dimension so that the halves spelling gives the same rotation.
-    MAX makes the same choice and names it
-    (`max/kernels/src/nn/rope.mojo::get_safetensors_idx`, :51-53, "the
-    rotate-half pairing"). Sabotage `S09_ROPE_HALVES_SWAPPED` must move
+    The reference is `rotate_half` (modeling_llama.py:130-134): the second
+    half negated, then the first. MAX's `rope.mojo` pairs the halves too
+    (`get_safetensors_idx`). Sabotage `S09_ROPE_HALVES_SWAPPED` must move
     `q_rope.output`.
 
     **The negation is exact and is NOT a seam.** `-x` flips a sign bit; it

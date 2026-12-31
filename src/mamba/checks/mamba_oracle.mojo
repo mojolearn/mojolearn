@@ -274,10 +274,10 @@ def mamba_block_oracle(
     #  bias use_conv_bias True MC:76). Spelling: bias-SEEDED accumulator,
     #  taps k = 0..3 ascending (oldest first), each tap one fma, a
     #  pre-sequence position reads the state WINDOW (zeros on prefill ==
-    #  the zero padding). MAX's causal_conv1d.mojo:190-205 is this exact
-    #  shape; the decode step (mamba_simple.py:216-220) is the same chain
+    #  the zero padding). The bias seed is this profile's own choice for both
+    #  paths; the decode step (mamba_simple.py:216-220) is the same chain
     #  by construction -- DEVIATION 721 records that its reference "sum then
-    #  + bias" order is NOT followed, the prefill's bias-seed is.
+    #  + bias" order is NOT followed.
     var new_win = List[Float32]()
     for bb in range(b):
         for d in range(di):

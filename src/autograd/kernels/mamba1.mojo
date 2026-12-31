@@ -713,8 +713,8 @@ def mamba_bwd_dhin_kernel_cell(gid_: Int,
     """`dhin[b,p,d] = sum_k cw[d,k] * dconv[b, p+3-k, d]`, taps `k` ASCENDING.
 
     S13's TAP ORDER INHERITED, its INDEX REVERSED. The forward walks
-    `k = 0..3` oldest first (`modeling_mamba.mojo:794-806`, MAX
-    `causal_conv1d.mojo:190-205`, and the CUDA `causal_conv1d` kernel), and
+    `k = 0..3` oldest first (`modeling_mamba.mojo`
+    `causal_conv1d_cell_kernel_cell`, contract seam S13), and
     this walks the same `k` ascending; only the position it reads moves the
     other way.
 
