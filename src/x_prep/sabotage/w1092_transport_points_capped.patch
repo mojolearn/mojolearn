@@ -1,7 +1,7 @@
 diff --git a/x_prep/stats_shares_entry.mojo b/x_prep/stats_shares_entry.mojo
 --- a/x_prep/stats_shares_entry.mojo
 +++ b/x_prep/stats_shares_entry.mojo
-@@ -415,7 +415,7 @@
+@@ -421,7 +421,7 @@
          raise Error("ValueError: Invalid input values. If two-dimensional, `u_values` and `v_values` must have the same "
                      + "number of columns.")
      # (the simplex method holds the dense program, m + n - 1 rows of m n numbers, and its pivots wait for one another)
