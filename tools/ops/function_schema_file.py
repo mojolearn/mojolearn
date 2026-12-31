@@ -59,7 +59,45 @@ import json
 import re
 from pathlib import Path
 
-SHARED_KEYS = {"function", "arrays", "params"}
+SHARED_KEYS = {"function", "arrays", "params", "methods"}
+
+
+def _object_methods(doc, tables, found):
+    """The objects of a file with their methods written out (lane w1238). shared.methods is {<table>: [<method>, ..]}, the methods
+    several classes have alike (scipy.sparse's matrix types); an object's "methods" may then be
+        {"table": <a table's name>, "as": {"@own": "csr_array", ..}, "without": [<method names>], "more": [<method>, ..]}
+    : the table's methods, less "without", with "more" after them, where every text of a method's "answers" and of its rules'
+    values ("sets") that begins with "@" is what "as" says of it."""
+    objects, used = [], set()
+    for o in doc.get("objects") or []:
+        methods = o.get("methods") if isinstance(o, dict) else None
+        if not isinstance(methods, dict):
+            objects.append(o)
+            continue
+        at = "object %s" % o.get("name")
+        table, said = tables.get(methods.get("table")), methods.get("as") or {}
+        without = list(methods.get("without") or [])
+        if set(methods) - {"table", "as", "without", "more"} or not isinstance(table, list) or not isinstance(said, dict):
+            found.append("%s: methods is a list, or {\"table\": one of shared.methods, \"as\", \"without\", \"more\"}" % at)
+            continue
+        used.add(methods["table"])
+        unknown = sorted(set(without) - {m["name"] for m in table})
+        if unknown:
+            found.append("%s: without names no methods of the table: %s" % (at, unknown))
+        made = []
+        for m in [m for m in table if m["name"] not in without] + list(methods.get("more") or []):
+            m = copy.deepcopy(m)
+            for where, key in [(m, "answers")] + [(rule, "value") for rule in m.get("sets") or []]:
+                word = where.get(key)
+                if isinstance(word, str) and word.startswith("@"):
+                    if word not in said:
+                        found.append("%s: its method %s says %s, which \"as\" does not" % (at, m["name"], word))
+                    where[key] = said.get(word, word)
+            made.append(m)
+        objects.append(dict(o, methods=made))
+    for name in sorted(set(tables) - used):
+        found.append("shared.methods %s is used by no object" % name)
+    return objects
 TEMPLATE_DIR = Path(__file__).resolve().parents[2] / "src" / "core" / "schema" / "function_templates"
 TEMPLATE_KEYS = {"note", "frozen", "source", "groups", "function", "array", "arrays", "params", "functions"}
 ROW_WORD = re.compile(r"<<(\w+)>>")
@@ -310,10 +348,13 @@ def expand(doc, problems=None):
         for name in shared.get(kind) or {}:
             if (kind, name) not in used:
                 found.append("shared.%s %s is used by no function" % (kind, name))
+    objects = _object_methods(doc, shared.get("methods") or {}, found)
     if problems is None and found:
         raise ValueError("; ".join(found))
     out = {k: v for k, v in doc.items() if k != "shared"}
     out["functions"] = functions
+    if "objects" in doc:
+        out["objects"] = objects
     return out
 
 

@@ -204,7 +204,8 @@ struct ArrayBody(StepBody):
             u.store(q.a7 + t, num_mul[WHOLE](u.load(q.a3 + a), u.load(q.a5 + b)))
         elif STEP == AR_PAIR:
             var col = Int(i.load(q.a1 + t))
-            u.store(q.a2 + t, ~UInt64(0) if col < 0 else (UInt64(Int(i.load(q.a0 + t))) << 32) | UInt64(col))
+            var row = Int(i.load(q.a0 + t))
+            u.store(q.a2 + t, ~UInt64(0) if min(row, col) < 0 else (UInt64(row) << 32) | UInt64(col))
         elif STEP == AR_COPY:
             i.store(q.a3 + t, i.load(q.a0 + t))
             i.store(q.a4 + t, i.load(q.a1 + t))
