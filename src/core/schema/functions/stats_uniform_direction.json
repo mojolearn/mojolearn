@@ -9,7 +9,7 @@
       "doc": "Random points of the unit sphere (scipy.stats.uniform_direction.rvs), float64: dim normal draws over their length, each the quantile of a uniform of the counter-based stream random_state seeds. One seed gives the same draws on every device (they are not NumPy's). In one dimension each draw is 1 or -1. Example: stats.uniform_direction.rvs(3, size=5, random_state=0) gives five rows of length 1.",
       "signature": ["dim", "size", "random_state", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 41, "floats": 3, "operation": 54},
+      "entry": {"table": "mojolearn.stats.vectors.v1", "host": "x_prep/stats_vectors_entry.mojo stats_vectors_fn_v1", "layout": "descriptor", "addresses": 5, "ints": 45, "floats": 3, "operation": 54},
       "dims": {}, "entry_result": true, "aux_counts": [{"address": 3, "count": {"int": 36}}], "arrays": [],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}},
       "params": [

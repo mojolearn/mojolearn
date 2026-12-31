@@ -1,0 +1,9 @@
+diff --git a/core/tails_plan_up.mojo b/core/tails_plan_up.mojo
+--- a/core/tails_plan_up.mojo
++++ b/core/tails_plan_up.mojo
+@@ -31,4 +31,4 @@
+         var source = device_view[DType.uint8](ctx, Int(numbers.unsafe_ptr()), beyond * 8)
+         var rest = made.create_sub_buffer[DType.uint8](TAILS_PLAN_WORDS * 8, beyond * 8)
+-        ctx.enqueue_copy(dst_buf=rest, src_buf=source)
++        rest.enqueue_fill(UInt8(0))  # SABOTAGE w1279-beyond-unread: the numbers on the device are read as zeros
+         _ = source^  # (views)
