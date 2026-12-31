@@ -693,6 +693,8 @@ class Stubs:
             found = "Mapping[str, %s]" % found
         elif a.get("or_array"):
             found = "%s | tuple[%s, ...]" % (found, found)
+        elif a.get("python_one_alone"):
+            found = "Sequence[%s] | %s" % (found, found)  # (SciPy's args: one value alone is its one item)
         elif a.get("list"):
             found = "Sequence[%s]" % found
         if a.get("from_result"):

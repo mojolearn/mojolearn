@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -402,3 +402,3 @@
+     var pull = z_of(D64_ZERO)
+-    if dle(z_size(slope), dmul(dmul(dfrom_int(n), _MEETING), size)):
++    if dlt(size, D64_ZERO):  # SABOTAGE w1242a-meeting-served: a size is never below 0
+         state = D64_TWO

@@ -1,8 +1,8 @@
 diff --git a/orthopoly/rules_orthopoly.mojo b/orthopoly/rules_orthopoly.mojo
 --- a/orthopoly/rules_orthopoly.mojo
 +++ b/orthopoly/rules_orthopoly.mojo
-@@ -94,3 +94,3 @@
-                       rule_mark(String("coef"), 0) + ", " + rule_mark(String("other"), 1), [p.dim(g, 0) + many - 1])
--    var part = p.narrow(made, 0, many - 1, count)
-+    var part = p.narrow(made, 0, max(many - 2, 0), count)  # SABOTAGE w1242-correlation-shifted
+@@ -140,3 +140,3 @@
+                       rule_mark(String("coef"), 0) + ", " + rule_mark(String("other"), 1), dims)
+-    var part = p.narrow(made, -1, many - 1, count)
++    var part = p.narrow(made, -1, max(many - 2, 0), count)  # SABOTAGE w1242-correlation-shifted
      return part

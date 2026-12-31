@@ -688,6 +688,8 @@ PYTHON_ONLY_KEYS = {
                     "models.config.plan_for); every other language names it once, by its own path",
     "python_operators": "Python's operator spelling of a SPEC value (k1 + k2, k1 * k2 for the kernels); every other "
                         "language constructs the named Sum / Product itself",
+    "python_one_alone": "Python takes one value alone for this ARRAY LIST of one item (SciPy's args=2.0 for args=(2.0,)); every "
+                        "other language passes the list",
     "python_list": "Python takes this ARRAY LIST as ONE positional list (the old signature f(data, *, ...)), not as "
                    "*args; every other language passes the list as it always does",
     "python_value_object": "Python's == and hash() of an immutable SPEC record by its parameters (a config); other "

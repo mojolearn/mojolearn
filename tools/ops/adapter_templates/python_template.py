@@ -3442,7 +3442,8 @@ def function_lines(f, def_name=None, private=False):
     # item keyed by the list's name, unnamed)
     star = star_list(f)
     # (lane w779: "or_array", one array itself or a tuple of arrays: griddata's xi)
-    lists = {a["name"]: ("or_array" if a.get("or_array") else "named" if a.get("named") and a["name"] != star else "list")
+    lists = {a["name"]: ("or_array" if a.get("or_array") else "one_alone" if a.get("python_one_alone") else
+                         "named" if a.get("named") and a["name"] != star else "list")
              for a in f["arrays"] if a.get("list")}
     dd = f.get("python_dict_data") if isinstance(f.get("python_dict_data"), dict) else None
     if dd:
@@ -3545,6 +3546,8 @@ def function_lines(f, def_name=None, private=False):
         form = ("dict of arrays" if a.get("named") else "list of arrays") if a.get("list") else "array"
         if a.get("or_array"):
             form = "array, or tuple of arrays"
+        if a.get("python_one_alone"):
+            form = "tuple of arrays or numbers, or one number"
         if a.get("python_shards"):
             form = "list of shards, each a list of arrays"  # lane old-python-core r2 F2
         if a["name"] == star:
