@@ -171,6 +171,8 @@ def imports(text: str) -> list[Import]:
             while code.endswith("\\"):
                 words.append(code[:-1])
                 i += 1
+                if i >= len(lines):
+                    raise Refused("an import of %s is never closed" % m.group(2))
                 code = take(lines[i])
             words.append(code)
         names = []
@@ -502,6 +504,17 @@ EDITS: dict[str, list[tuple[str, str]]] = {
         ("            member_state_publish_loads()\n",
          "            host_door_publish()  # before a load: the classes it makes call the host door's bodies through it\n"
          "            member_state_publish_loads()\n", 3),
+        # (audit w1185aa) and where a caller that made no handshake may begin otherwise: a construction from raw words (no
+        # publication followed it, so its fit, which worked before, was refused), and a function call by number (its rows
+        # may make and fit an estimator of their own). The function call asks the C entries' published word, one acquire
+        # load, and publishes only where they are not
+        ("            _put(state, member_state_new(family, params, n_params, device))\n",
+         "            host_door_publish()  # before the state: its record keeps the entry (a repeat is one lock and a short scan)\n"
+         "            _put(state, member_state_new(family, params, n_params, device))\n"),
+        ("            handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,\n",
+         "            if not verify_c_published():\n"
+         "                host_door_publish()  # a caller that made no handshake: a function may fit an estimator it makes itself\n"
+         "            handle = function_run(function, named.keys, named.values, given.keys, given.views, outs.views, values,\n"),
         # (audit w1185a) the families' refusals as one constant (core/guards_gathered.mojo): every family's in the single
         # library, none in a split front, whose units assert their own, so a family's new refusal rebuilds no front
         ("".join("from core.experiment_guards_%s import %s_GUARDS_OK\n" % (f, f.upper()) for f in GUARDED),
@@ -636,6 +649,11 @@ FAULTS = {
         ("                                (record.reads & MEMBER_READS_LABEL_COLUMNS) != 0 or multi_partial,\n",
          "                                False or multi_partial,  # SABOTAGE w1090i-label-columns-at-home (lane w1090i): "
          "several label columns are coded on the host\n")]),
+    # (audit w1185aa: its changed line is the first line of an edit's OLD text, so it could not be cut again by itself)
+    "src/core/sabotage/w1132_answers_at_home.patch": (DOOR, [
+        ("    var mask = member_host_said(plan, state, reads)\n",
+         "    var mask = 0 * member_host_said(plan, state, reads)  # SABOTAGE w1132-answers-at-home: every estimator's answer "
+         "comes to host words\n")]),
     "src/core/sabotage/w1152a_query_answers_at_home.patch": ("src/sequence/sequence_member.mojo", [
         (reads_line("RESULT_THERE"),
          "        call[].reads = 0  # SABOTAGE w1152a-query-answers-at-home: a recurrent query's answers are brought home\n")]),
@@ -728,7 +746,11 @@ def with_import(text: str, module: str, names) -> str:
     if not need:
         return text
     lines = text.split("\n")
-    at = next(s.first for s in imports(text) if not s.indent)
+    at = next((s.first for s in imports(text) if not s.indent), None)
+    if at is None:  # (audit w1185aa) a file with no import: above its first definition, or at its end
+        found = spans(lines)
+        at = found[0][1] if found else len(text.rstrip("\n").split("\n"))
+        return "\n".join(lines[:at] + import_text("", module, need) + ["", ""] + lines[at:])
     return "\n".join(lines[:at] + import_text("", module, need) + lines[at:])
 
 
@@ -785,7 +807,9 @@ def split_hub(tree: Tree, hub: str, text: str, problems: list[str]) -> dict[str,
         if not lists:
             continue   # (a file of its own words: abi_reads)
         kept[rel] = [line for line in facade.split("\n")[:lists[0].first] if not line.startswith("#") or "SPDX" in line]
-        for name, _alias in (x for s in lists for x in s.names):
+        for name, alias in (x for s in lists for x in s.names):
+            if alias:
+                problems.append("%s takes %s under another name" % (rel, name))
             if name in place:
                 problems.append("%s is placed twice: %s and %s" % (name, place[name], rel))
             place[name] = rel
@@ -1283,6 +1307,13 @@ class Switch:
             if rel.endswith(".mojo") and rel not in self._given and not (
                     rel in EDITS or rel in READS) and bound(new) != bound(old):
                 self.problems.append("LOST %s: its imports would bind %s" % (rel, sorted(bound(new) ^ bound(old))))
+            elif rel.endswith(".mojo") and (rel in EDITS or rel in READS or rel in PARTS) and rel not in HUBS:
+                # (audit w1185aa) an edited file may gain names; it may lose only those an edit's own text takes away
+                taken = set().union(*(bound(was) - bound(now) for was, now, *_more in EDITS.get(rel, ()))) if (
+                    rel in EDITS) else set()
+                gone = bound(old) - bound(new) - taken
+                if gone:
+                    self.problems.append("LOST %s: its imports would no longer bind %s" % (rel, sorted(gone)))
         except Refused as problem:
             self.problems.append("%s: %s" % (rel, problem))
             return
@@ -1427,7 +1458,11 @@ def main(argv=None) -> int:
         Path(args.matrix).write_text("\n".join(rows) + "\n")
         print("abi_split_apply: %d names written to %s" % (len(rows) - 1, args.matrix))
         return 0
-    switch = Switch(Tree(root))
+    try:
+        switch = Switch(Tree(root))
+    except Refused as problem:  # (a shared file itself cannot be read: nothing was planned)
+        print("PROBLEM %s\nabi_split_apply: 1 problem; nothing written" % problem)
+        return 1
     kinds = [("importers and sources", [r for r in switch.changed if r.endswith(".mojo")]),
              ("fault patches", [r for r in switch.changed if r.endswith(".patch")]),
              ("tools and documents", [r for r in switch.changed if not r.endswith((".mojo", ".patch"))])]

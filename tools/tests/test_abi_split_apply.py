@@ -458,8 +458,58 @@ def test_the_reads_words_are_defined_and_each_line_says_them():
         assert (ROOT / rel).is_file() and set(TOOL.reads_value(words)[1]) <= defined, rel
     assert TOOL.reads_line("WIDE QUERY:8") == (
         "        call[].reads = MEMBER_READS_WIDE | (9 << MEMBER_READS_QUERY_SHIFT)\n")
-    for _module, names in TOOL.ADDED_IMPORTS.values():
-        assert set(names) <= defined
+    for added in TOOL.ADDED_IMPORTS.values():
+        for module, names in added:
+            text = (ROOT / "src" / (module.replace(".", "/") + ".mojo")).read_text()
+            assert set(names) <= {b.name for b in TOOL.blocks(text)[1]}, module
+
+
+def _edited(rel, problems):
+    """This checkout's file REL after the tool's edits (before the switch, or after it, where they change nothing)."""
+    tree = TOOL.Tree(ROOT)
+    parts = "".join(tree.text(r) for r in TOOL.PARTS.get(rel, ()) if tree.has(r))
+    return TOOL.edited(rel, tree.text(rel), problems, elsewhere=parts)
+
+
+def test_the_entry_is_published_before_the_first_thing_a_caller_can_ask():
+    """audit w1185aa: a caller that made no handshake may begin with a raw construction, a load or a function by number: each
+    publishes the host door's entry above the call that needs it."""
+    problems = []
+    lines = _edited(TOOL.CAPI, problems).split("\n")
+    assert not problems, problems
+    for call, times in (("_put(state, member_state_new(", 1), ("member_state_publish_loads()", 3), ("handle = function_run(", 1)):
+        at = [i for i, line in enumerate(lines) if line.strip().startswith(call)]
+        assert len(at) == times, call
+        assert all(lines[i - 1].strip().startswith("host_door_publish()") for i in at), call
+
+
+def test_every_stated_fault_finds_its_line_in_the_edited_file():
+    """audit w1185aa: the line a stated fault changes stands once in its file after the edits, and its patch is there."""
+    for patch, (target, lines) in TOOL.FAULTS.items():
+        problems = []
+        text = _edited(target, problems)
+        assert (ROOT / patch).is_file() and not problems, (patch, problems)
+        for line, faulty in lines:
+            assert text.count(line) == 1 and faulty.endswith("\n") and "SABOTAGE" in faulty, (patch, line)
+
+
+def test_an_import_is_added_to_a_file_that_has_none():
+    text = '"""A leaf."""\n\n#: a word\ncomptime A = 1\n'
+    new = TOOL.with_import(text, "core.words", ["B"])
+    assert new == '"""A leaf."""\n\nfrom core.words import B\n\n\n#: a word\ncomptime A = 1\n'
+    assert TOOL.with_import(new, "core.words", ["B"]) == new
+    assert TOOL.with_import('"""A note."""\n', "core.words", ["B"]).startswith('"""A note."""\nfrom core.words import B\n')
+
+
+def test_an_edit_that_drops_an_import_is_refused(door_tree, capsys, monkeypatch):
+    # an edit may take away the names its own OLD text imports, and no other
+    monkeypatch.setattr(TOOL, "EDITS", {"src/fam/user.mojo": [
+        ("from core.member_device_io import slot\n", "from core.words import WORD_B\n")]})
+    assert TOOL.main(["--check", "--root", str(door_tree)]) == 0
+    monkeypatch.setattr(TOOL, "EDITS", {"src/fam/user.mojo": [("    WORD_A,  # through the old file\n", "    # (taken out)\n")]})
+    capsys.readouterr()
+    assert TOOL.main(["--check", "--root", str(door_tree)]) == 1
+    assert "LOST src/fam/user.mojo" in capsys.readouterr().out
 
 
 def test_every_listed_refusal_is_in_a_guard_file():
