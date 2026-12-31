@@ -9,25 +9,33 @@ python-control's names over the matrices of the systems.
   8 c2d               a continuous system sampled
   9 series, 10 parallel, 11 feedback      two systems as one                    12 poles, 13 zeros
  14 linear_mpc        a constrained plan (control/horizon.mojo)                 15 linear_mpc_simulate   the closed loop of such plans
+ 16 margin            how far a loop is from instability (control/margins.mojo)  17 minreal   the states that are reached and seen (reduction.mojo)
+
+ONE BODY A FUNCTION: c2d is signal.cont2discrete, series and parallel signal.system_series and signal.system_parallel, poles linalg.eigvals, over
+the matrices where they lie, in float32 between the calls; feedback is in no other family.
 
 THE REQUEST (LIN_FN_ADDRESSES, _INTS, _FLOATS): address 1 the column's linear algebra table (the route row fills it); array k at address
 2 + k, its rank int k, its extents from int 16 + 8 k, its dtype word int 112 + k. Ints 124 gram's type (0 'c', 1 'o', 2 'cf', 3 'of'), 125 c2d's
-method, 126 whether t is given, 127 t, 128 whether dt is given, 129 the horizon, 130 n_steps, 131 max_iter. Floats 0 sign, 1 dt or Ts, 2
-prewarp_frequency (0: none), 3 eps.
+method, 126 whether t is given, 127 t, or whether float 4 is, 128 whether dt is given, 129 the horizon, 130 n_steps, 131 max_iter. Floats 0 sign,
+1 dt or Ts, 2 prewarp_frequency (0: none), 3 eps, 4 c2d's alpha or minreal's tol.
   arrays  1 to 4: A B Q R N; A G C QN RN NN    5 to 13: A B C D, and the second system's four from 4 on
           14, 15: A B Q R x0 P u_lower u_upper x_lower x_upper x_ref u_ref
 
 A number stands for a 1 x 1 matrix, and a vector for B's one column or C's one row. An array lent on the device is read there and the answers of
 such a call stay there. WHAT COMES HOME: the eigenvalues where a function decides by them (a gramian's system must be stable; which of a
-pencil's are zeros of the system). Python-free; no state; each function of this file once per call."""
+pencil's are zeros of the system), the response margin searches, the singular values that say how many states minreal keeps. Python-free; no state; each function of this file once per call."""
 from checks.numerics import _nd_inf
 from control.answers import ControlAnswers
 from control.horizon import HW_A, HW_B, HW_CU, HW_CX, HW_P, HW_PLAN, HW_Q, HW_R, HW_UHI, HW_ULO, HW_UR, HW_X, HW_X0, HW_XHI, HW_XLO, HW_XR, HorizonAsk, HorizonRun
-from control.linear_run import LinearRun
-from control.sampling import sampled_step
+from control.linear_run import LibraryCall, LinearRun
+from control.margins import stability_margins
+from control.reduction import REACHED_ALL, REACHED_NONE, reached_basis
+from control.sampling import sampled_method, sampled_step
+from core.d64_words import ddiv, dfma, dmul, dto_f32, dv, dw
 from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_ints, f5_rank_shape, f5_shape_text, f5_singles
 from core.member_dtypes import MEMBER_C64
+from core.member_schema_types import SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_TEXT, SchemaValue
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 
@@ -47,11 +55,13 @@ comptime LIN_FN_POLES = 12
 comptime LIN_FN_ZEROS = 13
 comptime LIN_FN_MPC = 14
 comptime LIN_FN_MPC_SIMULATE = 15
-comptime LIN_FN_OPERATION_COUNT = 16  # one past the highest code
-comptime LIN_FN_OPERATIONS = "1 lqr -;2 dlqr -;3 lqe -;4 dlqe -;5 ctrb -;6 obsv -;7 gram -;8 c2d -;9 series -;10 parallel -;11 feedback -;12 poles -;13 zeros -;14 linear_mpc -;15 linear_mpc_simulate -"
+comptime LIN_FN_MARGIN = 16
+comptime LIN_FN_MINREAL = 17
+comptime LIN_FN_OPERATION_COUNT = 18  # one past the highest code
+comptime LIN_FN_OPERATIONS = "1 lqr -;2 dlqr -;3 lqe -;4 dlqe -;5 ctrb -;6 obsv -;7 gram -;8 c2d -;9 series -;10 parallel -;11 feedback -;12 poles -;13 zeros -;14 linear_mpc -;15 linear_mpc_simulate -;16 margin -;17 minreal -"
 comptime LIN_FN_ADDRESSES = 14
 comptime LIN_FN_INTS = 132
-comptime LIN_FN_FLOATS = 4
+comptime LIN_FN_FLOATS = 5
 
 comptime _ARRAYS = 12
 comptime _I_EXTENTS = 16
@@ -60,14 +70,13 @@ comptime _I_TYPE = 124
 comptime _I_METHOD = 125
 comptime _I_T_GIVEN = 126
 comptime _I_T = 127
+comptime _I_ALPHA_GIVEN = 127  # c2d's alpha, minreal's tol
 comptime _I_DT_GIVEN = 128
 comptime _I_HORIZON = 129
 comptime _I_STEPS = 130
 comptime _I_TURNS = 131
 
-comptime C2D_ZOH = 0
-comptime C2D_BILINEAR = 1
-comptime C2D_EULER = 2
+comptime C2D_BILINEAR = 1  # (control/sampling.mojo `sampled_method` names them all)
 
 
 struct _Call(Movable):
@@ -272,7 +281,8 @@ def _gram(mut c: _Call, result: Int) raises:
     for k in range(n):  # small-loop(the system's poles)
         var re = Float64(words[unsafe_offset=2 * k])
         var im = Float64(words[unsafe_offset=2 * k + 1])
-        var inside = re * re + im * im < 1.0 if discrete else re < 0.0
+        var size = dv(dfma(dw(re), dw(re), dmul(dw(im), dw(im))))  # (one rounding each on every host)
+        var inside = size < 1.0 if discrete else re < 0.0
         if not inside:
             raise Error("ValueError: " + c.where + ": the system is not stable, so its gramian does not exist: it has the pole " + String(re)
                         + (" + " if im >= 0.0 else " - ") + String(abs(im)) + "j")
@@ -336,7 +346,7 @@ def _give_system(mut c: _Call, a: Int, b: Int, seen: Int, d: Int, result: Int) r
 
 
 def _c2d(mut c: _Call, result: Int) raises:
-    """The system sampled every Ts: its input held ('zoh', exact), or a rational approximation (I - alpha h A)^-1 (I + (1 - alpha) h A)."""
+    """The system sampled every Ts: signal.cont2discrete of its matrices, at the step prewarp_frequency makes of Ts."""
     var step = c.f[unsafe_offset=1]
     if not (step > 0.0) or not (step < Float64(_nd_inf())):
         raise Error("ValueError: " + c.where + ": Ts must be a positive finite number, got " + String(step))
@@ -349,26 +359,28 @@ def _c2d(mut c: _Call, result: Int) raises:
         step = sampled_step(step, warp)
         if not (step > 0.0):
             raise Error("ValueError: " + c.where + ": prewarp_frequency must be below the Nyquist frequency, pi / Ts")
-    if method == C2D_ZOH:
-        var top = c.run.scaled(c.run.beside(s.a, s.b), step)
-        var whole = c.run.over(top, c.run.kit.zeros(s.m, s.n + s.m))
-        var power = c.run.function(String("linalg.expm"), [String("A")], [whole], String("expm"), s.n + s.m, s.n + s.m)
-        var lines = c.run.rows(power, 0, s.n)
-        var a = c.run.kit.take_cols(lines, 0, s.n)
-        var b = c.run.kit.take_cols(lines, s.n, s.n + s.m)
-        _give_system(c, a, b, s.c, s.d, result)
-        return
-    var alpha = 0.5 if method == C2D_BILINEAR else (0.0 if method == C2D_EULER else 1.0)
-    var eye = c.run.kit.eye(s.n, s.n)
-    var left = c.run.less(eye, c.run.scaled(s.a, alpha * step))
-    var right = c.run.beside(c.run.plus(eye, c.run.scaled(s.a, (1.0 - alpha) * step)), c.run.scaled(s.b, step))
-    var words = c.where + ": 1 / (alpha Ts) is a pole of the system, where this method has no answer; take another Ts"
-    var both = c.run.solved(left, right, words)
-    var a = c.run.kit.take_cols(both, 0, s.n)
-    var b = c.run.kit.take_cols(both, s.n, s.n + s.m)
-    var seen = c.run.kit.transpose(c.run.solved(c.run.kit.transpose(left), c.run.kit.transpose(s.c), words))
-    var d = c.run.plus(s.d, c.run.scaled(c.run.times(s.c, b), alpha))
-    _give_system(c, a, b, seen, d, result)
+    var call = LibraryCall(String("signal.cont2discrete"))
+    c.run.lend(call, String("s0"), s.a, [s.n, s.n])
+    c.run.lend(call, String("s1"), s.b, [s.n, s.m])
+    c.run.lend(call, String("s2"), s.c, [s.p, s.n])
+    c.run.lend(call, String("s3"), s.d, [s.p, s.m])
+    call.setting(String("dt"), SchemaValue(SCHEMA_VALUE_FLOAT, step, String("")))
+    call.setting(String("method"), SchemaValue(SCHEMA_VALUE_TEXT, 0.0, sampled_method(method)))
+    if c.q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
+        call.setting(String("alpha"), SchemaValue(SCHEMA_VALUE_FLOAT, c.f[unsafe_offset=4], String("")))
+    _give_wide(c, c.run.ran(call), s.n, s.m, s.p, 0, result)
+
+
+def _give_wide(mut c: _Call, handle: Int, n: Int, m: Int, p: Int, first: Int, result: Int) raises:
+    """The system of n states that a function of signal answered in float64; its states from `first` on stand before the others."""
+    var a = c.run.answer_wide(handle, String("A"), n, n)
+    var b = c.run.answer_wide(handle, String("B"), n, m)
+    var seen = c.run.answer_wide(handle, String("C"), p, n)
+    if first > 0:
+        a = c.run.reordered(c.run.reordered(a, first, False), first, True)
+        b = c.run.reordered(b, first, False)
+        seen = c.run.reordered(seen, first, True)
+    _give_system(c, a, b, seen, c.run.answer_wide(handle, String("D"), p, m), result)
 
 
 def _corners(mut c: _Call, a: Int, b: Int, below: Int, d: Int) raises -> Int:
@@ -377,20 +389,25 @@ def _corners(mut c: _Call, a: Int, b: Int, below: Int, d: Int) raises -> Int:
 
 
 def _joined(mut c: _Call, operation: Int, result: Int) raises:
-    """series: the first system's output is the second's input. parallel: one input, the outputs added."""
+    """series: the first system's output is the second's input. parallel: one input, the outputs added. signal.system_series puts the states of
+    the system behind before those of the one it follows, python-control after them: the two blocks are exchanged."""
     var one = _system(c, 0, "1")
     var two = _system(c, 4, "2")
-    var empty = c.run.kit.zeros(one.n, two.n)
-    if operation == LIN_FN_SERIES:
-        if one.p != two.m:
-            raise Error("ValueError: " + c.where + ": the first system has " + String(one.p) + " outputs and the second " + String(two.m) + " inputs")
-        _give_system(c, _corners(c, one.a, empty, c.run.times(two.b, one.c), two.a), c.run.over(one.b, c.run.times(two.b, one.d)),
-                     c.run.beside(c.run.times(two.d, one.c), two.c), c.run.times(two.d, one.d), result)
-        return
-    if one.m != two.m or one.p != two.p:
+    var following = operation == LIN_FN_SERIES
+    if following and one.p != two.m:
+        raise Error("ValueError: " + c.where + ": the first system has " + String(one.p) + " outputs and the second " + String(two.m) + " inputs")
+    if not following and (one.m != two.m or one.p != two.p):
         raise Error("ValueError: " + c.where + ": systems side by side have as many inputs and outputs each as the other")
-    _give_system(c, _corners(c, one.a, empty, c.run.kit.zeros(two.n, one.n), two.a), c.run.over(one.b, two.b), c.run.beside(one.c, two.c),
-                 c.run.plus(one.d, two.d), result)
+    var call = LibraryCall(String("signal.system_series" if following else "signal.system_parallel"))
+    var names: List[String] = ["A", "B", "C", "D"]
+    var ours: List[Int] = [two.a, two.b, two.c, two.d]    # the system whose states come first
+    var others: List[Int] = [one.a, one.b, one.c, one.d]
+    if not following:
+        swap(ours, others)
+    for k in range(4):  # small-loop(a system's matrices)
+        c.run.lend(call, String("other_") + names[k], others[k], [c.run.kit.r(others[k]), c.run.kit.c(others[k])])
+        c.run.lend(call, names[k], ours[k], [c.run.kit.r(ours[k]), c.run.kit.c(ours[k])])
+    _give_wide(c, c.run.ran(call), one.n + two.n, one.m, two.p, two.n if following else 0, result)
 
 
 def _feedback(mut c: _Call, result: Int) raises:
@@ -462,6 +479,60 @@ def _zeros(mut c: _Call, result: Int) raises:
         for k in range(len(kept)):  # PACK: the zeros
             dst[unsafe_offset=k] = kept[k]
     c.end(result)
+
+
+def _margin(mut c: _Call, result: Int) raises:
+    """The four numbers of control/margins.mojo; the response they are searched on comes home, so they do."""
+    var discrete = c.q[unsafe_offset=_I_DT_GIVEN] != 0
+    var step = c.f[unsafe_offset=1]
+    if discrete and not (step > 0.0 and step < Float64(_nd_inf())):
+        raise Error("ValueError: " + c.where + ": dt must be a positive finite number, or None for a continuous system, got " + String(step))
+    var s = _system(c, 0, "")
+    if s.m != 1 or s.p != 1:
+        raise Error("ValueError: " + c.where + ": the margins are those of a loop with one input and one output, got " + String(s.m) + " inputs and "
+                    + String(s.p) + " outputs")
+    var made = stability_margins(c.run, s.a, s.b, s.c, s.d, discrete)
+    var numbers: List[Float32] = [dto_f32(made.gain), dto_f32(made.phase), dto_f32(made.phase_at), dto_f32(made.gain_at)]
+    if discrete:  # (radians a sample as radians a unit of time)
+        numbers[2] = dto_f32(ddiv(made.phase_at, dw(step)))
+        numbers[3] = dto_f32(ddiv(made.gain_at, dw(step)))
+    var names: List[String] = ["gm", "pm", "wcg", "wcp"]
+    c.made.there = False
+    for k in range(4):  # PACK: the margins
+        f5_singles(c.made.add(names[k], List[Int]()))[unsafe_offset=0] = numbers[k]
+    c.end(result)
+
+
+def _minreal(mut c: _Call, result: Int) raises:
+    """The states that the inputs reach and the outputs see (control/reduction.mojo): first what is reached, then, of that, what is seen, which is
+    what the transposed system reaches."""
+    var s = _system(c, 0, "")
+    var tol = 8.0 * Float64(s.n) * 1.1920928955078125e-07
+    if c.q[unsafe_offset=_I_ALPHA_GIVEN] != 0:
+        tol = c.f[unsafe_offset=4]
+        if not (tol >= 0.0 and tol < 1.0):
+            raise Error("ValueError: " + c.where + ": tol must be in [0, 1), a part of the matrices' size, got " + String(tol))
+    var a = s.a
+    var b = s.b
+    var seen = s.c
+    for side in range(2):  # small-loop(what is reached, then what is seen)
+        var basis: Int
+        if side == 0:
+            basis = reached_basis(c.run, a, b, tol)
+        else:
+            basis = reached_basis(c.run, c.run.kit.transpose(a), c.run.kit.transpose(seen), tol)
+        if basis == REACHED_NONE:  # a gain alone: a system without a state
+            c.give("A", a, [0, 0])
+            c.give("B", b, [0, s.m])
+            c.give("C", seen, [s.p, 0])
+            c.give_matrix("D", s.d)
+            c.end(result)
+            return
+        if basis != REACHED_ALL:
+            a = c.run.times(basis, c.run.times(a, basis), ta=True)
+            b = c.run.times(basis, b, ta=True)
+            seen = c.run.times(seen, basis)
+    _give_system(c, a, b, seen, s.d, result)
 
 
 # ---------------------------------------------------------------- model predictive control
@@ -601,7 +672,7 @@ def _dims(first: List[Int], second: List[Int], third: List[Int]) -> List[Int]:
 def _name_of(operation: Int) -> String:
     var names: List[String] = [
         "", "lqr", "dlqr", "lqe", "dlqe", "ctrb", "obsv", "gram", "c2d", "series", "parallel", "feedback", "poles", "zeros", "linear_mpc",
-        "linear_mpc_simulate",
+        "linear_mpc_simulate", "margin", "minreal",
     ]
     return "mojolearn.control." + names[operation]
 
@@ -627,6 +698,10 @@ def _serve(operation: Int, mut c: _Call, result: Int) raises:
         c.end(result)
     elif operation == LIN_FN_ZEROS:
         _zeros(c, result)
+    elif operation == LIN_FN_MARGIN:
+        _margin(c, result)
+    elif operation == LIN_FN_MINREAL:
+        _minreal(c, result)
     else:
         _linear_mpc(c, operation == LIN_FN_MPC_SIMULATE, result)
 
