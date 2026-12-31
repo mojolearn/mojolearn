@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""BARYCENTERS. Of histograms on one support, the entropic one by iterative Bregman projections (Benamou et al. 2015): with K the
+kernel and one pair of scalings a histogram,
+
+    w_h = a_h / (K u_h),    d_h = u_h (K' w_h),    bar = prod d_h ^ weight_h,    u_h = u_h bar / d_h,
+
+in the scalings themselves or in their logarithms; it stops where the masses d_h agree, the sum over the support of their deviation
+across the histograms below stopThr, looked at in the first and in every tenth iteration. Of point clouds, the free-support one
+(Cuturi, Doucet 2014, algorithm 2): the exact plan from the points to every cloud, each point moved to the weighted mean of what it
+sends mass to, until the points stop moving.
+
+CARE: a wait in ten iterations, or one an iteration of the free-support one. No state."""
+from ot.exact import levelled, transport_plan
+from ot.run import OtRun
+from ot.scaling import SM_LOG, SM_SINKHORN, ScalingAsk, _begin, _frame, _half, _kernel, parts
+from ot.words import (
+    OK_BAR_LOG, OK_BAR_MEAN, OK_BAR_SPREAD, OK_BAR_UPDATE, OK_OUTER, OK_SQUARES, OK_WITH, OM_EXP, OW_AXPY, OW_DIV, OW_MUL, OW_OFF,
+    SB_LOG, SB_SIDE, SQ_KIND, SS_NOW,
+)
+
+
+struct Average(Copyable, Movable):
+    """A barycenter: the word it stands at, the iterations, what was looked at last or after each, and whether it settled; `none`:
+    a number that is none was met."""
+    var at: Int
+    var niter: Int
+    var errors: List[Float64]
+    var settled: Bool
+    var none: Bool
+
+    def __init__(out self, at: Int):
+        self.at = at
+        self.niter = 0
+        self.errors = List[Float64]()
+        self.settled = False
+        self.none = False
+
+
+def _projected[BITS: Int](mut r: OtRun, data: Int, cost: Int, weights: Int, dim: Int, h: Int, reg: Float64, most: Int,
+                          stop: Float64) raises -> Average:
+    comptime LOG = (BITS & SB_LOG) != 0
+    var ask = ScalingAsk(dim, dim, data, data, cost, reg, SM_LOG if LOG else SM_SINKHORN, most, stop)
+    ask.problems = h
+    var f = _frame(r, ask, LOG, False, h)
+    f.at = r.table(f.words)
+    _begin(r, f, ask, LOG)
+    _kernel[BITS](r, f)
+    var masses = r.m.take_words(h * dim)
+    var bar = r.m.take_words(dim)
+    var spread = r.m.take_words(dim)
+    var made = Average(bar)
+    var it = 1
+    while it <= most:  # driver-loop: over the iterations
+        _half[BITS](r, f, it, False)
+        parts[BITS | SB_SIDE](r, f.at, it, f.side(0, SS_NOW), dim, dim, h)
+        r.step[OK_BAR_LOG, BITS](h * dim, 32 * h * dim, f.at, it, masses)
+        r.step[OK_BAR_MEAN](dim, 2 * h * dim, f.at, it, masses, weights, bar)
+        r.step[OK_BAR_UPDATE, BITS](h * dim, 32 * h * dim, f.at, it, masses, 0, bar)
+        if (it - 1) % 10 == 0 or it == most:
+            r.step[OK_BAR_SPREAD](dim, 64 * h * dim, f.at, it, masses, spread)
+            var room = r.mark()
+            var sum = r.folded(spread, dim)
+            var error = r.read(sum, 1)[0]
+            r.back(room)
+            made.errors.append(error)
+            made.niter = it
+            var kinds = r.read_ints(f.words[SQ_KIND], h)
+            made.none = 1 in kinds or not (error == error)
+            made.settled = error < stop
+            if made.settled or made.none:
+                break
+        it += 1
+    made.at = r.mapped[OM_EXP](bar, dim)
+    return made^
+
+
+def projected_average(mut r: OtRun, data: Int, cost: Int, weights: Int, dim: Int, h: Int, reg: Float64, most: Int, stop: Float64,
+                      logs: Bool) raises -> Average:
+    """The barycenter of h histograms of `dim` numbers at `data`, one after another (module note)."""
+    if logs:
+        return _projected[SB_LOG](r, data, cost, weights, dim, h, reg, most, stop)
+    return _projected[0](r, data, cost, weights, dim, h, reg, most, stop)
+
+
+struct Cloud(ImplicitlyCopyable, Movable):
+    """A measure: its points and its weights by the words they stand at, and how many."""
+    var points: Int
+    var weights: Int
+    var count: Int
+
+    def __init__(out self, points: Int, weights: Int, count: Int):
+        self.points = points
+        self.weights = weights
+        self.count = count
+
+
+def free_support_average(mut r: OtRun, clouds: List[Cloud], start: Int, b: Int, shares: Int, k: Int, d: Int, most: Int, stop: Float64,
+                         pivots: Int) raises -> Average:
+    """The k points of the free-support barycenter, of weights b, from those at `start` (module note)."""
+    var cells = k * d
+    var made = Average(r.m.take_words(cells))
+    r.copied(start, made.at, cells)
+    var ones = r.filled(max(k, d), 1.0)
+    var over = r.joined[OW_DIV](ones, b, k)
+    var factor = r.m.take_words(cells)
+    r.step[OK_OUTER](cells, cells, over, ones, factor, d)
+    var even = List[Int]()
+    var turned = List[Int]()
+    for c in range(len(clouds)):  # driver-loop: over the measures
+        even.append(levelled(r, b, clouds[c].weights, k, clouds[c].count, String("ot.lp.free_support_barycenter"), True))
+        turned.append(r.turned(clouds[c].points, clouds[c].count, d))
+    var room = r.mark()
+    while made.niter < most and not made.settled:  # driver-loop: over the iterations
+        r.back(room)
+        var total = r.filled(cells, 0.0)
+        var held = r.mark()
+        for c in range(len(clouds)):  # driver-loop: over the measures
+            r.back(held)
+            var n = clouds[c].count
+            var cost = r.m.take_words(k * n)
+            r.step[OK_SQUARES](k * n, 3 * k * n * d, made.at, clouds[c].points, cost, n, d)
+            var moved = transport_plan(r, b, even[c], cost, k, n, pivots)
+            var sent = r.product(moved.plan, turned[c], k, d, n)
+            r.step[OK_WITH, OW_AXPY](cells, 2 * cells, total, sent, total, shares + c)
+        var next = r.joined[OW_MUL](total, factor, cells)
+        var off = r.joined[OW_OFF](next, made.at, cells)
+        var sum = r.folded(off, cells)
+        var error = r.read(sum, 1)[0]
+        r.copied(next, made.at, cells)
+        made.niter += 1
+        made.errors.append(error)
+        made.settled = error <= stop
+    r.back(room)
+    return made^
