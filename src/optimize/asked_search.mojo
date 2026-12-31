@@ -111,6 +111,12 @@ struct AskedSolve[DEVICE: Bool](Movable):
     var where: String
     var ones: List[Float32]  # the seed of a gradient, and a GPU library's
     var seed: List[DeviceBuffer[DType.float32]]
+    var rounds: Int
+    #: lane w1264: a kind of ask of the first program that the caller answers itself between two rounds (0: none; optimize/asked_walk.mojo:
+    #: a whole local search), and after a round the problems that wait on one, with the row each answer takes (`row_at`)
+    var own_kind: Int
+    var waiting: List[Int]
+    var waiting_row: List[Int]
 
     def __init__(out self, var a: List[Float32], family: List[Int32], var objective: AskedProgram, var eq: AskedProgram,
                  var iq: AskedProgram, n: Int, count: Int, answers: Int, saved: Int, per: Int, work: Int, parts: LentParts,
@@ -147,6 +153,10 @@ struct AskedSolve[DEVICE: Bool](Movable):
         self.count = count
         self.answers = answers
         self.where = where.copy()
+        self.rounds = 0
+        self.own_kind = 0
+        self.waiting = List[Int]()
+        self.waiting_row = List[Int]()
         var one: List[Float32] = [1.0]
         self.ones = one^
         self.seed = List[DeviceBuffer[DType.float32]]()
@@ -172,33 +182,51 @@ struct AskedSolve[DEVICE: Bool](Movable):
     def solve[OP: Int](mut self) raises:
         """The rounds of unit OP, to the last: the family's answers are then the first words of `run.s`."""
         try:
-            self.objective.open[Self.DEVICE](self.n, self.where)
-            self.eq.open[Self.DEVICE](self.n, self.where)
-            self.iq.open[Self.DEVICE](self.n, self.where)
-            var rounds = 0
-            while True:  # driver-loop: over the rounds of one solve (one an evaluation the method asks)
-                rounds += 1
-                if rounds > ASKED_MOST_ROUNDS:
-                    raise Error("RuntimeError: " + self.where + ": the solve asked more than " + String(ASKED_MOST_ROUNDS)
-                                + " evaluations of its programs")
-                self.run.run[OP](self.count)
-                if not self._replayed():
-                    break
-            comptime if Self.DEVICE:
-                # what the programs' own function nodes moved at a replay, once a solve (optimize/asked_run.mojo THE COUNT)
-                var moved = 0
-                if self.objective.on:
-                    moved += self.objective.replay[0].crossed()
-                if self.eq.on:
-                    moved += self.eq.replay[0].crossed()
-                if self.iq.on:
-                    moved += self.iq.replay[0].crossed()
-                for _ in range(moved):  # small-loop(the transfers of one replay's function nodes)
-                    lent_home_counted()
+            self.begin()
+            while self.round[OP]():  # driver-loop: over the rounds of one solve (one an evaluation the method asks)
+                pass
+            self.counted()
         except problem:
             self.close()
             raise problem^
         self.close()
+
+    # `solve` in its parts, for a caller that does something of its own between two rounds (lane w1264: optimize/asked_walk.mojo,
+    # asked_methods_run.mojo): begin; round, until it answers False; counted; and close, on every path
+
+    def begin(mut self) raises:
+        """The programs' sessions."""
+        self.objective.open[Self.DEVICE](self.n, self.where)
+        self.eq.open[Self.DEVICE](self.n, self.where)
+        self.iq.open[Self.DEVICE](self.n, self.where)
+
+    def round[OP: Int](mut self) raises -> Bool:
+        """One round. False: nothing was pending, and the solve is done."""
+        self.rounds += 1
+        if self.rounds > ASKED_MOST_ROUNDS:
+            raise Error("RuntimeError: " + self.where + ": the solve asked more than " + String(ASKED_MOST_ROUNDS)
+                        + " evaluations of its programs")
+        self.run.run[OP](self.count)
+        return self._replayed()
+
+    def counted(self) raises:
+        """What the programs' own function nodes moved at a replay, once a solve (optimize/asked_run.mojo THE COUNT)."""
+        comptime if Self.DEVICE:
+            var moved = 0
+            if self.objective.on:
+                moved += self.objective.replay[0].crossed()
+            if self.eq.on:
+                moved += self.eq.replay[0].crossed()
+            if self.iq.on:
+                moved += self.iq.replay[0].crossed()
+            for _ in range(moved):  # small-loop(the transfers of one replay's function nodes)
+                lent_home_counted()
+
+    def row_at(self, t: Int, row: Int) -> Int:
+        """The word of the run's `s` at which row `row` of problem t's first program begins: its kind; its point is the next word, its
+        answer 1 + 2 n on (usermodel/asked.mojo)."""
+        return (Int(self.q[AK_TAPES]) + t * Int(self.q[AK_TAPE_WORDS]) + Int(self.q[AK_TAPE_AT])
+                + ask_row_at(self.n, self.objective.answer, row))
 
     def close(mut self):
         self.objective.close()
@@ -214,6 +242,8 @@ struct AskedSolve[DEVICE: Bool](Movable):
             seed = Lent(Int(self.seed[0].unsafe_ptr()), 0)
         var pending = False
         var full = False
+        self.waiting.clear()
+        self.waiting_row.clear()
         for t in range(self.count):  # driver-loop: over the problems (their flags; a replay where one is pending)
             for k in range(ASKED_PROGRAMS):  # small-loop(a problem's programs)
                 var head = (t * ASKED_PROGRAMS + k) * AS_POINT
@@ -226,6 +256,11 @@ struct AskedSolve[DEVICE: Bool](Movable):
                     continue
                 pending = True
                 var kind = word_int(heads[head + AS_KIND])
+                if k == 0 and kind == self.own_kind:
+                    self.waiting.append(t)
+                    self.waiting_row.append(word_int(heads[head + AS_ROW]))
+                    full = full or word_int(heads[head + AS_ROW]) + 1 >= self.rows
+                    continue
                 if kind != ASK_VALUE and kind != ASK_VALUE_GRAD:
                     raise Error("RuntimeError: " + self.where + ": problem " + String(t) + " asked a kind of evaluation ("
                                 + String(kind) + ") that the rounds do not answer")

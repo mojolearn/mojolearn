@@ -35,7 +35,7 @@ from optimize.evolve_body import (
     DQ_RULE_LIMITS, DQ_RULE_SLOTS, DQ_SEED_LO, DQ_SLOTS, DQ_STRATEGY, DQ_X, DS_BEST, DS_DONE, DS_LEN,
     DS_NFEV, DS_STEP, de_scratch,
 )
-from optimize.fn_shared import opt_put, opt_put_column, opt_put_flag, opt_put_int, opt_put_one
+from optimize.fn_shared import opt_one_value, opt_put, opt_put_column, opt_put_flag, opt_put_int, opt_put_one
 from optimize.hops_body import (
     ANNEAL_MAXFUN, ANNEAL_MAXFUN_DUAL, ANNEAL_MAXFUN_LOCAL, ANNEAL_NO_START, HF_ACCEPT, HF_FACTOR, HF_FACTOR4,
     HF_FACTOR6, HF_FTOL, HF_GTOL, HF_LEN, HF_RESTART, HF_STEP, HF_T, HF_T1, HF_TARGET, HF_VISIT, HI_CODE, HI_FAILURES,
@@ -49,13 +49,14 @@ from optimize.hop_local_words import hop_local_words, hop_method_bounds, hop_met
 from optimize.inner_call import InnerCall
 from optimize.lent_parts import LentParts  # lane w922
 from optimize.minimize_methods_entry import opt_method_name
-from optimize.asked_run import AskedObjective  # lane w1264: a function that calls the library
+from optimize.asked_run import AskedObjective, asked_objective_of  # lane w1264: a function that calls the library
+from optimize.asked_walk import WalkSearch, walk_asked
 from optimize.many_asked import ManyAsked, many_asked_plan, many_descent, many_lay, many_plan, many_round
 from optimize.opt_batch_run import opt_out_shape
 from optimize.row_answers import RowAnswers
 from optimize.rules_fn_run import RuledProblem
 from optimize.search_cells import (  # lane w1264
-    SU_DE_ASKED_COPY, SU_DE_ASKED_STEP, SU_DE_ASKED_STEP_TAKE, SU_DE_ASKED_STEP_VALUE, SU_DE_ASKED_TAKE, SU_DE_ASKED_TRIAL,
+    SU_ASKED_ANNEAL, SU_ASKED_HOP, SU_DE_ASKED_COPY, SU_DE_ASKED_STEP, SU_DE_ASKED_STEP_TAKE, SU_DE_ASKED_STEP_VALUE, SU_DE_ASKED_TAKE, SU_DE_ASKED_TRIAL,
     SU_DE_ASKED_VALUE, SU_DIRECT_OPEN_ASK, SU_DIRECT_OPEN_TAKE, SU_DIRECT_VALUE_ASK, SU_DIRECT_VALUE_TAKE, SU_GRID_ASK,
     SU_GRID_TAKE,
 )
@@ -72,7 +73,7 @@ from optimize.search_request import (
 from optimize.search_run import SearchRun
 from optimize.value_objects import search_constraint
 from optimize.words import (
-    MIN_COBYLA, MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, XF_C1, XF_C2, XF_GTOL, XF_NORM,
+    MIN_BFGS, MIN_COBYLA, MIN_DOGLEG, MIN_LBFGS, MIN_NELDER_MEAD, MIN_SLSQP, XF_C1, XF_C2, XF_GTOL, XF_NORM,
 )
 from randstreams.qmc import halton_table, sobol_table
 
@@ -485,6 +486,19 @@ def _two_sides(call: SearchCall, lower: Int, upper: Int, count: Int) raises -> L
 # ---------------------------------------------------------------- basinhopping, dual_annealing
 
 
+def _walk_function(call: SearchCall, n: Int, mut plan: List[Float32]) raises -> AskedObjective:
+    """The function of a walk, func, of n variables and then args' numbers: its plan into `plan`; or, where its program calls the
+    library (lane w1264; one length word read of one that does not), the program itself, `on`."""
+    var asked = AskedObjective()
+    if call.q[unsafe_offset=S_FUN] != 0:
+        asked = asked_objective_of(call.q[unsafe_offset=S_FUN])
+    if asked.on:
+        opt_one_value(asked.begin(n, call.args(), LentParts(), False, call.where), call.where, "func")
+    else:
+        plan = call.objective(S_FUN, "func", n)
+    return asked^
+
+
 def _walk_answer[OP: Int, DEVICE: Bool](var a: List[Float32], var q: List[Int32], n: Int, count: Int, scratch: Int,
                                         work: Int, parts: LentParts, mut kept: RowAnswers) raises -> List[Float32]:
     """The walks' rows. Of starts on the device (`parts`, lane w922) they are held in `kept` too, for the vectors that
@@ -552,7 +566,8 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     var batched = False
     var count = 0
     var n = call.starts(0, batched, count)
-    var plan = call.objective(S_FUN, "func", n)
+    var plan = List[Float32]()
+    var asked = _walk_function(call, n, plan)  # lane w1264: `on`: func calls the library, and has no plan
     var niter = call.q[unsafe_offset=S_OWN]
     var interval = call.q[unsafe_offset=S_OWN + 1]
     if niter < 0 or niter > SEARCH_MOST:
@@ -592,7 +607,7 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     a[HF_FACTOR] = Float32(factor)
     var q = List[Int32](length=HQ_LEN, fill=Int32(0))
     q[HQ_N] = Int32(n)
-    q[HQ_SLOTS] = Int32(plan_slots(plan))
+    q[HQ_SLOTS] = Int32(0 if asked.on else plan_slots(plan))
     var parts = LentParts()
     q[HQ_X0] = Int32(call.put(0, a, parts))
     var kept = RowAnswers(parts.any())
@@ -615,9 +630,13 @@ def basinhopping_run[DEVICE: Bool](call: SearchCall) raises:
     q[HQ_LOCAL_ITER] = Int32(local if local > 0 else (15000 if bounded else 200 * n))
     _seed_words(call, q, HQ_SEED_LO)
     var work = (niter + 1) * 50 * len(plan)
-    var scratch = hop_scratch(n, plan_slots(plan), not bounded)
+    var scratch = hop_scratch(n, Int(q[HQ_SLOTS]), not bounded)
     var words = List[Float32]()
-    if other:
+    if asked.on:
+        # (lane w1264: the local searches are minimize's, by its code of the method and its own settings)
+        var search = WalkSearch(method if other else (MIN_LBFGS if bounded else MIN_BFGS), tight, tol, local, limits, call.given(1))
+        words = walk_asked[SU_ASKED_HOP, DEVICE](call, a^, q, n, count, asked^, search, 50 * n, parts, kept)
+    elif other:
         scratch = _local_request(call, method, n, plan, limits, call.given(1), tight, tol, local, niter + 1, a, q, work)
         if method == MIN_COBYLA:
             words = _walk_answer[SU_HOP_COBYLA, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
@@ -664,7 +683,8 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     for j in range(n):  # admission: the bounds, in order
         if not (limits[j] < limits[n + j]):
             raise Error("ValueError: Bounds are not consistent min < max")
-    var plan = call.objective(S_FUN, "func", n)
+    var plan = List[Float32]()
+    var asked = _walk_function(call, n, plan)  # lane w1264: `on`: func calls the library, and has no plan
     var maxiter = call.q[unsafe_offset=S_OWN]
     var maxfun = call.q[unsafe_offset=S_OWN + 1]
     if maxiter < 0 or maxiter > SEARCH_MOST or maxfun < 1 or maxfun > SEARCH_MOST:
@@ -697,7 +717,7 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
     a[HF_FACTOR6] = Float32(factor6)
     var q = List[Int32](length=HQ_LEN, fill=Int32(0))
     q[HQ_N] = Int32(n)
-    q[HQ_SLOTS] = Int32(plan_slots(plan))
+    q[HQ_SLOTS] = Int32(0 if asked.on else plan_slots(plan))
     var parts = LentParts()
     if call.given(1):
         q[HQ_X0] = Int32(call.put(1, a, parts))
@@ -723,9 +743,23 @@ def annealing_run[DEVICE: Bool](call: SearchCall) raises:
         a[HF_FTOL] = Float32(tol)
     q[HQ_LOCAL_ITER] = Int32(local if local > 0 else (min(max(6 * n, 100), 1000) if method == 1 else 200 * n))
     var work = 2 * n * maxiter * len(plan)
-    var scratch = hop_scratch(n, plan_slots(plan), method == 0)
+    var scratch = hop_scratch(n, Int(q[HQ_SLOTS]), method == 0)
     var words = List[Float32]()
-    if method == 1:
+    if asked.on:
+        # (lane w1264: as basinhopping's; the function's own L-BFGS-B has the limit stated above)
+        var by = method
+        var most = local
+        if method == 0:
+            by = MIN_BFGS
+        elif method == 1:
+            by = MIN_LBFGS
+            most = Int(q[HQ_LOCAL_ITER])
+        elif method == 2 or method == 3:
+            by = MIN_NELDER_MEAD if method == 2 else MIN_SLSQP
+        var boxed = method == 1 or (method > 1 and hop_method_bounds(by))
+        words = walk_asked[SU_ASKED_ANNEAL, DEVICE](call, a^, q, n, count, asked^, WalkSearch(by, tight, tol, most, limits, boxed), 50 * n,
+                                                    parts, kept)
+    elif method == 1:
         words = _walk_answer[SU_ANNEAL, DEVICE](a^, q^, n, count, scratch, work, parts, kept)
     elif method == 0:
         a[XF_GTOL] = Float32(tol if tight else 1e-5)
