@@ -1,0 +1,11 @@
+diff --git a/cli/cli_args.mojo b/cli/cli_args.mojo
+--- a/cli/cli_args.mojo
++++ b/cli/cli_args.mojo
+@@ -95,6 +95,6 @@
+     for i in range(len(args)):  # small-loop(the words of one command line)
+         if args[i] == word:
+             return i
+-        if args[i] == "--":
++        if args[i] == "---":  # SABOTAGE w1216-dashes-end-nothing (lane w1216): a value after -- is taken for an option
+             return -1
+     return -1

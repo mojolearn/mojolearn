@@ -2,7 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """`mojolearn doctor` and `mojolearn bug-report`: the installation diagnostics of the Python adapter; and `mojolearn
-unpack`, which unpacks the packed GPU libraries ahead of their first use (mojolearn/_packed.py).
+unpack`, which unpacks the packed GPU libraries ahead of their first use (mojolearn/_packed.py). Every other `mojolearn`
+command (search, describe, verify, ...) is the native command line's, the program lib/mojolearn (`command_native`).
 
 What an installation is and whether its core library loads. Moved from the old package's console script
 (bindings/mojolearn_diagnostics.py, last held at 78147d0095) by lane old-python-core, 2026-12-08: the old one read the
@@ -390,9 +391,66 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+#: the commands of this module, the one list (the native command line's table reads it and each one's help below: tools/ops/
+#: adapter_templates/cli_template.py); every other word is the native command line's
+OWN_COMMANDS = ("doctor", "bug-report", "unpack")
+#: the native command line's status for a GPU library that is still packed (src/cli/cli_args.mojo CLI_PACKED_STATUS)
+PACKED_STATUS = 78
+
+
+def _status(command: Sequence[str], environment: dict[str, str]) -> int:
+    """Run `command` on this terminal; its exit status (128 + the signal's number when a signal ended it)."""
+    code = subprocess.call(list(command), env=environment)
+    return code if code >= 0 else 128 - code
+
+
+def command_native(argv: Sequence[str]) -> int:
+    """`mojolearn search`, `describe`, `verify`, ...: the package's native command line (lib/mojolearn, the same program
+    every language's package has), run with these words. A command that needs a GPU library still packed in its archive
+    unpacks it first, as importing the package does. A checkout, which has no lib/mojolearn, runs `python -m`, whose
+    lines are the same."""
+    name, spec = _package()
+    if spec is None:
+        print("mojolearn: the package is not installed for this Python", file=sys.stderr)
+        return 1
+    package_dir = Path(next(iter(spec.submodule_search_locations)))
+    libdir = package_dir / "lib"
+    program = libdir / "mojolearn"
+    environment = dict(os.environ)
+    if not program.is_file():
+        return _status([sys.executable, "-m", name, *argv], environment)
+    environment.setdefault("MOJOLEARN_MODELS_DIR", str(package_dir / "models"))
+    if not environment.get("MOJOLEARN_LIB_DIR"):
+        # (this script unpacks and runs the command again, so the first run gives its status and prints nothing)
+        environment["MOJOLEARN_CLI_PACKED_QUIET"] = "1"
+    status = _status([str(program), *argv], environment)
+    if status != PACKED_STATUS or "MOJOLEARN_CLI_PACKED_QUIET" not in environment:
+        return status
+    del environment["MOJOLEARN_CLI_PACKED_QUIET"]
+    chosen = subprocess.run([str(libdir / "mojolearn_select"), str(libdir)], check=False, capture_output=True, text=True)
+    library = chosen.stdout.strip()
+    if chosen.returncode != 0 or not library:
+        print(chosen.stderr.strip(), file=sys.stderr)
+        return 1
+    print("mojolearn: unpacking %s now" % library, file=sys.stderr)
+    try:
+        environment["MOJOLEARN_LIB_DIR"] = str(_packed_module(package_dir).place_of(str(libdir), library))
+    except ImportError as exc:  # (_packed.PackedLibraryError: its text names the place and the remedy)
+        print(exc, file=sys.stderr)
+        return 1
+    environment["MOJOLEARN_LIB_NAME"] = library
+    return _status([str(program), *argv], environment)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    return int(args.handler(args))
+    words = list(sys.argv[1:] if argv is None else argv)
+    if words and words[0] in OWN_COMMANDS:
+        args = build_parser().parse_args(words)
+        return int(args.handler(args))
+    if not words or words[0] in ("--help", "-h"):
+        build_parser().print_help(sys.stdout if words else sys.stderr)
+        print("", flush=True, file=sys.stdout if words else sys.stderr)
+    return command_native(words)
 
 
 if __name__ == "__main__":

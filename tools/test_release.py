@@ -1187,6 +1187,12 @@ def test_the_release_build_runs_the_install_checks_once_over_its_packed_wheels()
     # (2026-12-15) the selector's program built beside its library and so shipped in the core wheel and archive; the Mojo
     # package made before the archives and given to them
     assert 'cc -O2 -DMOJOLEARN_SELECT_MAIN -o "$RES/libs/mojolearn_select" adapters/select/mojolearn_select.c' in job
+    # the native command line built in the package step, before the pack that ships it
+    assert job.index('cli_program.py build --out "$RES/command-line"') < job.index("capi_wheel.py pack --platform linux --libs")
+    assert '--part "command-line=$RES/command-line/mojolearn"' in job and "--require command-line" in job
+    macos = inspect_source(RC.Release.step_build_macos)
+    assert macos.index('"tools/ops/cli_program.py"') < macos.index('"--part", "command-line=')
+    assert '"--require", "command-line"' in inspect_source(RC.Release.step_audit)
     assert job.index('native_archive.py mojo --out "$RES/mojo-package"') < job.index("native_archive.py archive --wheels")
     assert '--mojo-package "$RES/mojo-package/mojo_api.mojoc"' in job
 
