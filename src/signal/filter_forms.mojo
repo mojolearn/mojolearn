@@ -11,6 +11,7 @@ elimination with the largest pivot, by the recurrence of its leading blocks; num
 controller canonical form, tf2ss's, is Hessenberg already, so its coefficients come back exactly.
 
 No state."""
+from core.device_write import DEVICE_ARRAY_BIT
 from core.fn_entry_kit import FN_C128, FnArray, fn_numbers, fn_shape_text
 from signal.poly_math import (
     POLY_ONE, POLY_ZERO, c64_is_zero, poly_add, poly_divide, poly_mul, poly_real, poly_reversed,
@@ -192,40 +193,50 @@ struct StateForm(Movable):
         self.bad = False
 
 
-def matrix_given(x: FnArray, what: String, mut rows: Int, mut cols: Int) raises -> List[Float64]:
-    """A real array of a request as np.atleast_2d takes it."""
+def matrix_shaped(x: FnArray, what: String, mut rows: Int, mut cols: Int) raises:
+    """The rows and columns of a real array of a request as np.atleast_2d takes it, wherever it lies."""
     if x.rank() > 2:
         raise Error("ValueError: mojolearn.signal: " + what + " must be 2-D, got shape " + fn_shape_text(x.dims))
-    if x.dtype == FN_C128:
+    if (x.dtype & ~DEVICE_ARRAY_BIT) == FN_C128:
         raise Error("TypeError: mojolearn.signal: " + what + " must be real")
     rows = x.dims[0] if x.rank() == 2 else 1
     cols = x.dims[x.rank() - 1] if x.rank() > 0 else 1
+
+
+def matrix_given(x: FnArray, what: String, mut rows: Int, mut cols: Int) raises -> List[Float64]:
+    """`matrix_shaped`, and the array's numbers."""
+    matrix_shaped(x, what, rows, cols)
     return fn_numbers(x.address, x.count())
+
+
+def states_shaped(ax: FnArray, bx: FnArray, cx: FnArray, dx: FnArray, mut n: Int, mut inputs: Int, mut outputs: Int) raises:
+    """The sizes of a system given by four matrices, by their shapes alone, and scipy's refusals of them."""
+    var n2 = 0
+    matrix_shaped(ax, String("A"), n, n2)
+    var br = 0
+    matrix_shaped(bx, String("B"), br, inputs)
+    var cc = 0
+    matrix_shaped(cx, String("C"), outputs, cc)
+    var dr = 0
+    var dc = 0
+    matrix_shaped(dx, String("D"), dr, dc)
+    if n != n2 or br != n or cc != n or dr != outputs or dc != inputs:
+        raise Error("ValueError: mojolearn.signal: A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got ("
+            + String(n) + ", " + String(n2) + "), (" + String(br) + ", " + String(inputs) + "), (" + String(outputs) + ", "
+            + String(cc) + ") and (" + String(dr) + ", " + String(dc) + ")")
 
 
 def states_given(ax: FnArray, bx: FnArray, cx: FnArray, dx: FnArray) raises -> StateForm:
     """scipy's abcd_normalize of four given matrices."""
     var n = 0
-    var n2 = 0
-    var am = matrix_given(ax, String("A"), n, n2)
-    var br = 0
     var inputs = 0
-    var bm = matrix_given(bx, String("B"), br, inputs)
     var outputs = 0
-    var cc = 0
-    var cm = matrix_given(cx, String("C"), outputs, cc)
-    var dr = 0
-    var dc = 0
-    var dm = matrix_given(dx, String("D"), dr, dc)
-    if n != n2 or br != n or cc != n or dr != outputs or dc != inputs:
-        raise Error("ValueError: mojolearn.signal: A, B, C and D must be (n, n), (n, p), (q, n) and (q, p), got ("
-            + String(n) + ", " + String(n2) + "), (" + String(br) + ", " + String(inputs) + "), (" + String(outputs) + ", "
-            + String(cc) + ") and (" + String(dr) + ", " + String(dc) + ")")
+    states_shaped(ax, bx, cx, dx, n, inputs, outputs)
     var s = StateForm(n, inputs, outputs)
-    s.a = am^
-    s.b = bm^
-    s.c = cm^
-    s.d = dm^
+    s.a = fn_numbers(ax.address, ax.count())
+    s.b = fn_numbers(bx.address, bx.count())
+    s.c = fn_numbers(cx.address, cx.count())
+    s.d = fn_numbers(dx.address, dx.count())
     return s^
 
 

@@ -28,6 +28,7 @@ from signal.design_cells import DESIGN_BLOCK, StepArgs, design_cell
 from signal.design_steps import DesignSteps, design_sequence
 from signal.design_words import DW
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
+from signal.form_cells import FC_FIRST, form_cell
 from signal.line_cells import LC_FIRST, line_cell
 from signal.peak_cells import PK_FIRST, peak_cell
 from signal.pole_cells import PO_FIRST, PQ_FIRST, pole_cell, pole_sequence
@@ -40,8 +41,10 @@ comptime _TPB = 256
 @always_inline
 def _cell_of[CELL: Int](e: Int, w: DW, a: StepArgs):
     """A design's step, or one of signal/line_cells.mojo's (lane w804), signal/peak_cells.mojo's or signal/pole_cells.mojo's
-    (lane w842): chosen when the step is compiled."""
-    comptime if CELL >= PO_FIRST:
+    (lane w842), or a filter's form's, signal/form_cells.mojo's (lane w1281): chosen when the step is compiled."""
+    comptime if CELL >= FC_FIRST:
+        form_cell[CELL](e, w, a)
+    elif CELL >= PO_FIRST:
         pole_cell[CELL](e, w, a)
     elif CELL >= PK_FIRST:
         peak_cell[CELL](e, w, a)
