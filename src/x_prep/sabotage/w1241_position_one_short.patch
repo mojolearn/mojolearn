@@ -1,0 +1,10 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -394,5 +394,5 @@
+     var r = D64_ZERO
+     if t < kept:
+         var alpha = _get_d(f, p(q, 2))
+-        r = ddiv(dsub(dfrom_int(t + 1), alpha), dsub(dsub(dfrom_int(kept + 1), alpha), _get_d(f, p(q, 2) + 2)))
++        r = ddiv(dsub(dfrom_int(t + 1), alpha), dsub(dsub(dfrom_int(kept), alpha), _get_d(f, p(q, 2) + 2)))  # SABOTAGE w1241-position-one-short: n for n + 1
+     _put_d(f, p(q, 3) + 2 * ldi(f, p(q, 0) + t), r)

@@ -1,7 +1,7 @@
 diff --git a/differentiate/ladder_body.mojo b/differentiate/ladder_body.mojo
 --- a/differentiate/ladder_body.mojo
 +++ b/differentiate/ladder_body.mojo
-@@ -270,4 +270,4 @@
+@@ -269,4 +269,4 @@
      var weight = dfrom_f32(given[unsafe_offset=(i * m + j) * points + b])
 -    if i != j:
 +    if i < j:  # SABOTAGE (w1240-one-place-of-pair)

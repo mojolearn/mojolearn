@@ -17,12 +17,28 @@ The program's inputs are the variables in order (their words concatenated: n in 
 objective. Module state: none.
 """
 from optimize.linalg_body import PF
-from optimize.words import MW_OBJECTIVE
+from optimize.words import MW_N, MW_OBJECTIVE
+from usermodel.asked import ask_state_words, ask_value_grad
 from usermodel.eval import um_value, um_value_grad, um_hessian_product, um_plan_words, um_scratch_words, um_header
 from usermodel.arith import ufp
 from usermodel.words import UH_D
 
 comptime OBJ_USER = 4
+#: lane w1245: an objective whose program calls the library: A is the problem's TAPE and b its ask STATE
+#: (usermodel/asked.mojo), one of each a problem. The operation runs the kernel whose body was instantiated with the
+#: asking evaluator (`opt_objective[True]`), which reads no kind; a kernel of the other instance never meets this word
+comptime OBJ_ASKED = 5
+#: an info row's status words of a run that ended at an evaluation its tape had no answer for (the point is in the
+#: row's x, the ask's kind in its iteration word), and of one that asked another point than its tape recorded
+comptime MIN_STATUS_ASKED = 64
+comptime MIN_STATUS_DIVERGED = 65
+
+
+@always_inline
+def asked_objective(tape: PF, state: PF, x: PF, g: PF, want_grad: Bool) -> Float32:
+    """THE objective of a program that calls the library, at x: the answer its tape holds for this evaluation, or zeros
+    (usermodel/asked.mojo `ask_value_grad`)."""
+    return ask_value_grad(tape, state, x, g, want_grad)
 
 
 @always_inline
@@ -42,16 +58,20 @@ def user_hessian_product(plan: PF, state: PF, v: PF, hv: PF, work: PF):
 
 
 def user_data_words(p: List[Int], plan_addr: Int, built_in: Int) -> Int:
-    """The words of A one problem reads: the plan's for OBJ_USER (read at its HOST address), else `built_in`."""
-    if p[MW_OBJECTIVE] == OBJ_USER:
+    """The words of A one problem reads: the plan's for OBJ_USER (read at its HOST address), else `built_in`. OBJ_ASKED
+    (lane w1245): the tape's, whose first words are a plan's header that counts them (usermodel/asked.mojo)."""
+    if p[MW_OBJECTIVE] >= OBJ_USER:
         return um_plan_words(ufp(plan_addr))
     return built_in
 
 
 def user_rhs_words(p: List[Int], built_in: Int) -> Int:
-    """The words of b one problem reads: none for OBJ_USER, else `built_in`."""
+    """The words of b one problem reads: none for OBJ_USER, else `built_in`. OBJ_ASKED (lane w1245): the problem's ask
+    state (one host compare more a call for a built-in objective)."""
     if p[MW_OBJECTIVE] == OBJ_USER:
         return 0
+    if p[MW_OBJECTIVE] == OBJ_ASKED:
+        return ask_state_words(p[MW_N])
     return built_in
 
 

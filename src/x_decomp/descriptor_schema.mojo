@@ -184,8 +184,9 @@ comptime XD_DEV_EYE = 97          # i: [dst id, r, c]
 # `dev_lu_answers_run`; want: x_decomp/lu_rect.mojo LUR_P_*). -1: a is not finite. GPU images only.
 comptime XD_DEV_LU_ANSWERS = 98   # a: [a, l, u, p] i: [ilu, ipv, n, permute, want]   (LU_RESIDENT_ENTRIES)
 # lane w844 (2026-12-24): the column order of linalg.qr's pivoting (x_decomp/pivot_order.mojo), a host-address operation on
-# both executors: the n columns of x (m x n; pairs 2: interleaved complex64) in the order they are taken, then how many were
-# (n + 1 words) -> n. At most `steps` are, and none past a remaining part of `tolerance` times the first one's length (lane w1236)
+# both executors: the n columns of x (m x n; pairs 2: interleaved complex64) in the order they are taken (n words) -> n.
+# At most `steps` are (lane w1236). A tolerance of 0 or more: none past a remaining part of that times the first one's length, and
+# how many were in word n; below 0: no such test and no such word
 comptime XD_PIVOT_ORDER = 99      # a: [x, order(int32)] i: [m, n, pairs (1, 2), steps] f: [tolerance]
 # lane w890 (2026-12-25): a function lent a matrix where it lies on the device (the schema's "device_read"; x_decomp/
 # resident_lent.mojo): the lent words into the pool, a pool matrix into the answer's own device memory. GPU images only.

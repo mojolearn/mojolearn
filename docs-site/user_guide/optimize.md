@@ -10,6 +10,7 @@ problems. The calls follow `scipy.optimize` and OSQP.
 | Minimize a function of several variables from a starting point | `optimize.minimize` (BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, COBYLA, COBYQA) |
 | Minimize a function of one variable | `optimize.minimize_scalar` |
 | Find a root of a function of one variable | `optimize.root_scalar`, `brentq`, `bisect`, `newton` |
+| Find many roots or minima of one variable at once | `optimize.elementwise.find_root`, `find_minimum` |
 | Fit a model to data | `optimize.curve_fit` |
 | Minimize a sum of squared residuals, with bounds or a robust loss | `optimize.least_squares` |
 | Minimize the length of `A x - b` over `x >= 0` | `optimize.nnls` |
@@ -94,6 +95,30 @@ print(optimize.root(squares, [1.0, 1.0], method="krylov").x)
 ```
 
 The Jacobian is the program's own, exact. `x0` may hold one start a row: the starts are solved at once.
+
+## Many roots or minima of one variable at once
+
+`optimize.elementwise` has SciPy's `find_root`, `find_minimum`, `bracket_root` and `bracket_minimum`. The function is a program of
+`x` and one number of each array of `args`; the arrays broadcast, and each element is a problem of its own that stops by itself.
+
+```python
+import numpy as np
+from mojolearn import ops, optimize
+
+s = ops.Session(record=False)
+x = s.full([1], 1.0)
+c = s.full([1], 1.0)
+s.capture(inputs=[x, c], outputs=[s.sub(s.mul(x, x), c)]).save("square.prog")   # x^2 - c
+
+square = optimize.UserObjective("square.prog")
+found = optimize.elementwise.find_root(square, (0.0, 3.0), args=(np.array([1.0, 4.0]),))
+print(found.x)         # [1. 2.]
+print(found.status)    # [0 0]
+```
+
+Where you know no interval that holds a root, `bracket_root(f, xl0).bracket` is the `init` of `find_root`, and
+`bracket_minimum(f, xm0).bracket` that of `find_minimum`. In a recorded session the answers have their derivatives in `args`, so a
+model can be trained through a root.
 
 ## A global minimum
 

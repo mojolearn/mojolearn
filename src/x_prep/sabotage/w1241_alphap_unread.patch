@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -1171,7 +1171,7 @@
+                 shift = dadd(dmul(pr, _QUARTER), _THREE_EIGHTHS)
+             elif method == SNQ_GIVEN:
+                 var alphap = _get_d(f, p(q, 8))
+-                shift = dadd(alphap, dmul(pr, dsub(dsub(D64_ONE, alphap), _get_d(f, p(q, 8) + 2))))
++                shift = dmul(pr, dsub(dsub(D64_ONE, alphap), _get_d(f, p(q, 8) + 2)))  # SABOTAGE w1241-alphap-unread: the first plotting position is not added
+             var at: D64
+             var up: D64
+             var j: D64

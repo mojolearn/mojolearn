@@ -1,0 +1,11 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -556,5 +556,5 @@
+         comptime if KIND == 0:
+-            d0[unsafe_offset=i] = dcanon(_weight_at(p, 0, a[unsafe_offset=i]))
++            d0[unsafe_offset=i] = dcanon(_weight_at(p, 0, D64_ZERO))  # SABOTAGE w1242a-weight-at-zero
+         else:
+-            d0[unsafe_offset=i] = dcanon(_weight_slope(p, a[unsafe_offset=i]))
++            d0[unsafe_offset=i] = dcanon(_weight_slope(p, D64_ZERO))  # SABOTAGE w1242a-weight-at-zero
+     elif CELL == OC_PICK:
