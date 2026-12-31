@@ -1,0 +1,296 @@
+{
+  "module": "control",
+  "declares": {"repeatable": ["lqr", "dlqr", "lqe", "dlqe", "ctrb", "obsv", "gram", "c2d", "series", "parallel", "feedback", "poles", "zeros", "linear_mpc", "linear_mpc_simulate"]},
+  "source": "lane w1296 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, More capabilities for 0.9.2): python-control's names and argument order for the classical functions (lqr, dlqr, lqe, dlqe, ctrb, obsv, gram, c2d, series, parallel, feedback, poles, zeros), over the matrices of a system where python-control takes its StateSpace object; do-mpc's and mpc.pytorch's subject for linear_mpc. Searched before adding: linalg.solve_continuous_are and solve_discrete_are answer a Riccati equation and not a gain; signal.StateSpace joins and samples systems on the host in float64, without a gradient; optimize.solve_qp takes a program and not a plant.",
+  "note": "control/linear_fn_entry.mojo states the request. The Riccati and Lyapunov equations, the eigenvalues, the exponential, the factor and the quadratic program are the library's own functions, called on the arrays where they lie. Not here, and why: margin and the frequency responses are signal's (signal.freqresp, signal.bode) and a search on their grid; minreal takes a rank decision that no gradient and no batch keeps: signal.StateSpace and linalg.svd serve it.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.control.linear.v1", "host": "control/linear_fn_entry.mojo lin_fn_entry_v1", "layout": "descriptor", "addresses": 14, "ints": 132, "floats": 4},
+      "entry_result": true
+    },
+    "arrays": {
+      "A": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 112}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 0}, "extents_pack": {"int": 16}, "doc": "The system's matrix, (n, n). A number is a 1 x 1 matrix."},
+      "B": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 113}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 1}, "extents_pack": {"int": 24}, "doc": "The input matrix, (n, m), or (n,) for one input."},
+      "C": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 114}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 2}, "extents_pack": {"int": 32}, "doc": "The output matrix, (p, n), or (n,) for one output."},
+      "D": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 115}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 3}, "extents_pack": {"int": 40}, "doc": "The direct term, (p, m)."},
+      "A2": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 116}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 4}, "extents_pack": {"int": 48}, "doc": "The second system's matrix, (n2, n2)."},
+      "B2": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 117}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 5}, "extents_pack": {"int": 56}, "doc": "Its input matrix, (n2, m2), or (n2,)."},
+      "C2": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 118}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "rank_pack": {"int": 6}, "extents_pack": {"int": 64}, "doc": "Its output matrix, (p2, n2), or (n2,)."},
+      "D2": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 119}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 7}, "extents_pack": {"int": 72}, "doc": "Its direct term, (p2, m2)."},
+      "x_upper": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 121}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 11}, "rank_pack": {"int": 9}, "extents_pack": {"int": 88}, "doc": "The states' upper bounds, in the forms of x_lower."},
+      "x_ref": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 122}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 12}, "rank_pack": {"int": 10}, "extents_pack": {"int": 96}, "doc": "The state to reach: one number, (n,), or (times, n), a row a time with row 0 that of x0, the last row held after its end. None is 0."},
+      "u_ref": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 123}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 13}, "rank_pack": {"int": 11}, "extents_pack": {"int": 104}, "doc": "The control to stay near, in the same forms with m for n. None is 0."}
+    },
+    "params": {
+      "horizon": {"type": "number", "required": true, "default": null, "pack": {"int": 129}, "kind_texts": ["", "TypeError: mojolearn.control: horizon must be an int, got float", "TypeError: mojolearn.control: horizon must be an int, got bool", "TypeError: mojolearn.control: horizon must be an int, got str", "TypeError: mojolearn.control: horizon must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.control: horizon must be at least 1"}, "stage": "construct", "value": "int", "doc": "The stages a plan looks ahead."},
+      "max_iter": {"type": "number", "integral_only": true, "default": 4000, "pack": {"int": 131}, "kind_texts": ["", "TypeError: mojolearn.control: max_iter must be an int, got float", "TypeError: mojolearn.control: max_iter must be an int, got bool", "TypeError: mojolearn.control: max_iter must be an int, got str", "TypeError: mojolearn.control: max_iter must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.control: max_iter must be at least 1"}, "stage": "construct", "value": "int", "doc": "The most iterations of a quadratic program."},
+      "eps": {"type": "number", "default": 0.0001, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.control: eps must be a real number, got bool", "TypeError: mojolearn.control: eps must be a real number, got str", "TypeError: mojolearn.control: eps must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The program's tolerance, optimize.solve_qp's eps_abs and eps_rel. The answer is then refined on the bounds found active."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "lqr",
+      "doc": "The linear quadratic regulator of a continuous system dx/dt = A x + B u (python-control's lqr): the gain K of the control u = -K x that makes the integral of x'Qx + u'Ru + 2 x'Nu least. Returns K, (m, n); S, the solution of the Riccati equation A'S + SA - (SB + N) R^-1 (B'S + N') + Q = 0, so that x0'S x0 is the least cost from x0; and E, the eigenvalues of the closed loop A - B K, complex64. In a recording mojolearn.ops Session K, S and E carry gradients in A, B, Q, R and N, by the implicit derivative of the equation, so a controller can sit inside a training step. Example: the double integrator, A = [[0, 1], [0, 0]], B = [[0], [1]], with Q = eye(2) and R = [[1]] has K = [[1, sqrt(3)]] and S = [[sqrt(3), 1], [1, sqrt(3)]]. Raises LinAlgError where no stabilizing solution exists.",
+      "signature": ["A", "B", "Q", "R", "N", "*", "device"],
+      "entry": {"operation": 1},
+      "arrays": ["A", "B",
+        {"like": "C", "name": "Q", "doc": "The weight of the state, (n, n), symmetric and positive semidefinite."},
+        {"like": "D", "name": "R", "doc": "The weight of the control, (m, m), symmetric and positive definite."},
+        {"like": "A2", "name": "N", "optional": true, "doc": "The weight of their product, (n, m). None is 0."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "K", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gain, (m, n)."},
+        {"name": "S", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The solution of the Riccati equation, (n, n)."},
+        {"name": "E", "kind": "data", "entry": true, "dtype": "C64", "shape": "[...]", "doc": "The eigenvalues of A - B K, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "dlqr",
+      "doc": "The linear quadratic regulator of a discrete system x[k+1] = A x[k] + B u[k] (python-control's dlqr): the gain K of u[k] = -K x[k] that makes the sum of x'Qx + u'Ru + 2 x'Nu least. Returns K, (m, n); S, the solution of the discrete Riccati equation; and E, the eigenvalues of A - B K, complex64. K, S and E carry gradients as lqr's do. Example: A = B = Q = R = 1 has S = (1 + sqrt(5)) / 2 and K = S / (1 + S) = 0.618.",
+      "signature": ["A", "B", "Q", "R", "N", "*", "device"],
+      "entry": {"operation": 2},
+      "arrays": ["A", "B",
+        {"like": "C", "name": "Q", "doc": "The weight of the state, (n, n), symmetric and positive semidefinite."},
+        {"like": "D", "name": "R", "doc": "The weight of the control, (m, m), symmetric and positive definite."},
+        {"like": "A2", "name": "N", "optional": true, "doc": "The weight of their product, (n, m). None is 0."}],
+      "params": ["device"],
+      "outputs": {"like": "lqr"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "lqe",
+      "doc": "The steady Kalman filter of a continuous system dx/dt = A x + B u + G w, y = C x + D u + v (python-control's lqe): the gain L of the estimator dz/dt = A z + B u + L (y - C z - D u) that makes the mean square error of z least, for white noises w and v of covariances QN and RN and cross covariance NN. Returns L, (n, p); P, the covariance of the error; and E, the eigenvalues of A - L C, complex64. It is the regulator of the transposed system, and L, P and E carry gradients in every matrix. Example: for A = 0 and G = C = QN = RN = 1, P = L = 1.",
+      "signature": ["A", "G", "C", "QN", "RN", "NN", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": ["A",
+        {"like": "B", "name": "G", "doc": "The matrix through which the disturbance enters, (n, w), or (n,) for one."},
+        "C",
+        {"like": "D", "name": "QN", "doc": "The covariance of the disturbance w, (w, w)."},
+        {"like": "A2", "name": "RN", "doc": "The covariance of the measurement's noise v, (p, p), positive definite."},
+        {"like": "B2", "name": "NN", "optional": true, "doc": "Their cross covariance, (w, p). None is 0."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "L", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The filter's gain, (n, p)."},
+        {"name": "P", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The covariance of the estimate's error, (n, n)."},
+        {"name": "E", "kind": "data", "entry": true, "dtype": "C64", "shape": "[...]", "doc": "The eigenvalues of A - L C, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "dlqe",
+      "doc": "The steady Kalman filter of a discrete system x[k+1] = A x[k] + B u[k] + G w[k], y[k] = C x[k] + D u[k] + v[k] (python-control's dlqe): the gain L of the one-step predictor z[k+1] = A z[k] + B u[k] + L (y[k] - C z[k] - D u[k]). Returns L, (n, p); P, the covariance of the prediction's error; and E, the eigenvalues of A - L C, complex64. They carry gradients as lqe's do. Example: for A = G = C = QN = RN = 1, P = (1 + sqrt(5)) / 2 and L = P / (P + 1) = 0.618.",
+      "signature": ["A", "G", "C", "QN", "RN", "NN", "*", "device"],
+      "entry": {"operation": 4},
+      "arrays": ["A",
+        {"like": "B", "name": "G", "doc": "The matrix through which the disturbance enters, (n, w), or (n,) for one."},
+        "C",
+        {"like": "D", "name": "QN", "doc": "The covariance of the disturbance w, (w, w)."},
+        {"like": "A2", "name": "RN", "doc": "The covariance of the measurement's noise v, (p, p), positive definite."},
+        {"like": "B2", "name": "NN", "optional": true, "doc": "Their cross covariance, (w, p). None is 0."}],
+      "params": ["device"],
+      "outputs": {"like": "lqe"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "ctrb",
+      "doc": "The controllability matrix [B, A B, .., A^(t-1) B] (python-control's ctrb), (n, t m): the system is controllable where its rank is n. Its gradient in A and B is recorded in a mojolearn.ops Session. Example: for the double integrator [[0, 1], [0, 0]] and B = [0, 1] it is [[0, 1], [1, 0]].",
+      "signature": ["A", "B", "t", "*", "device"],
+      "entry": {"operation": 5},
+      "arrays": ["A", "B"],
+      "params": [
+        {"name": "t", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"126": 0}}, {"accept": "int", "words": {"127": "value", "126": 1}}], "kind_texts": ["", "TypeError: mojolearn.control: t must be an int or None, got float", "TypeError: mojolearn.control: t must be an int or None, got bool", "TypeError: mojolearn.control: t must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The blocks; None is n."},
+        "device"],
+      "outputs": [
+        {"name": "controllability", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The matrix, (n, t m)."}
+      ],
+      "conformance": {"refusal": {"param": "t", "kind": "str", "value": "two", "text": "TypeError: mojolearn.control: t must be an int or None, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "obsv",
+      "doc": "The observability matrix, C above C A down to C A^(t-1) (python-control's obsv), (t p, n): the system is observable where its rank is n. Its gradient in A and C is recorded in a mojolearn.ops Session. Example: for the double integrator [[0, 1], [0, 0]] and C = [1, 0] it is the identity.",
+      "signature": ["A", "C", "t", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["A", {"like": "B", "name": "C", "doc": "The output matrix, (p, n), or (n,) for one output."}],
+      "params": [
+        {"name": "t", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"126": 0}}, {"accept": "int", "words": {"127": "value", "126": 1}}], "kind_texts": ["", "TypeError: mojolearn.control: t must be an int or None, got float", "TypeError: mojolearn.control: t must be an int or None, got bool", "TypeError: mojolearn.control: t must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The blocks; None is n."},
+        "device"],
+      "outputs": [
+        {"name": "observability", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The matrix, (t p, n)."}
+      ],
+      "conformance": {"refusal": {"param": "t", "kind": "str", "value": "two", "text": "TypeError: mojolearn.control: t must be an int or None, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "gram",
+      "doc": "A gramian of a stable system (python-control's gram): 'c' the controllability gramian Wc, the integral of exp(A t) B B' exp(A' t), which solves A Wc + Wc A' + B B' = 0; 'o' the observability gramian Wo, with A' Wo + Wo A + C'C = 0; 'cf' and 'of' the upper triangular Cholesky factor R of each, W = R'R. With dt the system is discrete, and they solve A Wc A' - Wc + B B' = 0 and A' Wo A - Wo + C'C = 0. Its gradient in A, B and C is recorded in a mojolearn.ops Session. Example: for A = -1, B = 1, Wc is 1/2. Raises ValueError for a system that is not stable.",
+      "signature": ["A", "B", "C", "type", "dt", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": ["A", "B", "C"],
+      "params": [
+        {"name": "type", "type": "enum", "required": true, "default": null, "pack": {"int": 124}, "spellings": {"c": 0, "o": 1, "cf": 2, "of": 3}, "enum_text": "ValueError: mojolearn.control.gram: type {repr} is not one of 'c', 'o', 'cf' and 'of'", "kind_texts": ["TypeError: mojolearn.control.gram: type must be a string, got int", "TypeError: mojolearn.control.gram: type must be a string, got float", "TypeError: mojolearn.control.gram: type must be a string, got bool", "", "TypeError: mojolearn.control.gram: type must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "Which gramian: 'c' or 'o', and 'cf' or 'of' for its factor."},
+        {"name": "dt", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"128": 0}}, {"accept": "number", "words": {"133": "value", "128": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.control.gram: dt must be a real number or None, got bool", "TypeError: mojolearn.control.gram: dt must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The sampling time of a discrete system. None: the system is continuous."},
+        "device"],
+      "outputs": [
+        {"name": "gramian", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gramian or its factor, (n, n)."}
+      ],
+      "conformance": {"refusal": {"param": "type", "kind": "str", "value": "x", "text": "ValueError: mojolearn.control.gram: type 'x' is not one of 'c', 'o', 'cf' and 'of'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "c2d",
+      "doc": "A continuous system dx/dt = A x + B u, y = C x + D u sampled every Ts (python-control's c2d). method 'zoh' holds the input between samples and is exact: A becomes exp(A Ts). 'bilinear' ('tustin'), 'euler' ('forward_diff') and 'backward_diff' replace exp(A Ts) by (I - a Ts A)^-1 (I + (1 - a) Ts A) with a = 1/2, 0 and 1. Returns A, B, C and D of x[k+1] = A x[k] + B u[k]. The gradients in the four matrices are recorded in a mojolearn.ops Session, so a discrete controller can be trained through its plant's continuous parameters. Example: the double integrator at Ts = 0.1 is A = [[1, 0.1], [0, 1]], B = [[0.005], [0.1]].",
+      "signature": ["A", "B", "C", "D", "Ts", "method", "prewarp_frequency", "*", "device"],
+      "entry": {"operation": 8},
+      "arrays": ["A", "B", "C", "D"],
+      "params": [
+        {"name": "Ts", "type": "number", "required": true, "default": null, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.control.c2d: Ts must be a real number, got bool", "TypeError: mojolearn.control.c2d: Ts must be a real number, got str", "TypeError: mojolearn.control.c2d: Ts must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The sampling time, above 0."},
+        {"name": "method", "type": "enum", "default": "zoh", "pack": {"int": 125}, "spellings": {"zoh": 0, "bilinear": 1, "tustin": 1, "euler": 2, "forward_diff": 2, "backward_diff": 3}, "enum_text": "ValueError: mojolearn.control.c2d: method {repr} is not one of 'zoh', 'bilinear', 'tustin', 'euler', 'forward_diff' and 'backward_diff'", "kind_texts": ["TypeError: mojolearn.control.c2d: method must be a string, got int", "TypeError: mojolearn.control.c2d: method must be a string, got float", "TypeError: mojolearn.control.c2d: method must be a string, got bool", "", "TypeError: mojolearn.control.c2d: method must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "How the system is sampled."},
+        {"name": "prewarp_frequency", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"126": 0}}, {"accept": "number", "words": {"134": "value", "126": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.control.c2d: prewarp_frequency must be a real number or None, got bool", "TypeError: mojolearn.control.c2d: prewarp_frequency must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "For 'bilinear': the frequency, in radians a unit of time and below pi / Ts, at which the sampled system answers as the continuous one."},
+        "device"],
+      "outputs": [
+        {"name": "A", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The matrix of the state, (n, n)."},
+        {"name": "B", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The input matrix, (n, m)."},
+        {"name": "C", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The output matrix, (p, n)."},
+        {"name": "D", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The direct term, (p, m)."}
+      ],
+      "conformance": {"refusal": {"param": "method", "kind": "str", "value": "foh", "text": "ValueError: mojolearn.control.c2d: method 'foh' is not one of 'zoh', 'bilinear', 'tustin', 'euler', 'forward_diff' and 'backward_diff'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "series",
+      "doc": "Two systems one after the other (python-control's series): the output of the first is the input of the second. Returns A, B, C and D of the whole, whose state is the first system's and then the second's. The gradients in the eight matrices are recorded in a mojolearn.ops Session. Example: 1/(s+1) twice, A1 = A2 = -1 and B = C = 1, D = 0, is A = [[-1, 0], [1, -1]], B = [[1], [0]], C = [[0, 1]].",
+      "signature": ["A1", "B1", "C1", "D1", "A2", "B2", "C2", "D2", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": [
+        {"like": "A", "name": "A1", "doc": "The first system's matrix, (n1, n1)."},
+        {"like": "B", "name": "B1", "doc": "Its input matrix, (n1, m1), or (n1,)."},
+        {"like": "C", "name": "C1", "doc": "Its output matrix, (p1, n1), or (n1,)."},
+        {"like": "D", "name": "D1", "doc": "Its direct term, (p1, m1)."},
+        "A2", "B2", "C2", "D2"],
+      "params": ["device"],
+      "outputs": {"like": "c2d"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "parallel",
+      "doc": "Two systems side by side (python-control's parallel): one input for both, and the sum of their outputs. Returns A, B, C and D of the whole, whose state is the first system's and then the second's. The gradients in the eight matrices are recorded in a mojolearn.ops Session. Example: 1/(s+1) + 1/(s+2) is A = [[-1, 0], [0, -2]], B = [[1], [1]], C = [[1, 1]], D = [[0]].",
+      "signature": ["A1", "B1", "C1", "D1", "A2", "B2", "C2", "D2", "*", "device"],
+      "entry": {"operation": 10},
+      "arrays": [
+        {"like": "A", "name": "A1", "doc": "The first system's matrix, (n1, n1)."},
+        {"like": "B", "name": "B1", "doc": "Its input matrix, (n1, m), or (n1,)."},
+        {"like": "C", "name": "C1", "doc": "Its output matrix, (p, n1), or (n1,)."},
+        {"like": "D", "name": "D1", "doc": "Its direct term, (p, m)."},
+        "A2", "B2", "C2", "D2"],
+      "params": ["device"],
+      "outputs": {"like": "c2d"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "feedback",
+      "doc": "A system with a second one from its output back to its input (python-control's feedback): u = r + sign * y2, where y2 is the second system's answer to the first one's output, sign -1 for negative feedback. Without A2, B2 and C2 the second system is the gain D2, and without that the identity, as python-control's sys2=1. Returns A, B, C and D from r to the first system's output, whose state is the first system's and then the second's. The gradients in the matrices are recorded in a mojolearn.ops Session. Example: the integrator 1/s, A1 = 0, B1 = C1 = 1, D1 = 0, under unit feedback is 1/(s+1): A = -1. Raises LinAlgError for a loop that is not well-posed.",
+      "signature": ["A1", "B1", "C1", "D1", "A2", "B2", "C2", "D2", "sign", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": [
+        {"like": "A", "name": "A1", "doc": "The first system's matrix, (n1, n1)."},
+        {"like": "B", "name": "B1", "doc": "Its input matrix, (n1, m), or (n1,)."},
+        {"like": "C", "name": "C1", "doc": "Its output matrix, (p, n1), or (n1,)."},
+        {"like": "D", "name": "D1", "doc": "Its direct term, (p, m)."},
+        {"like": "A2", "optional": true, "doc": "The second system's matrix, (n2, n2). None: a gain alone."},
+        {"like": "B2", "optional": true, "doc": "Its input matrix, (n2, p), or (n2,)."},
+        {"like": "C2", "optional": true, "doc": "Its output matrix, (m, n2), or (n2,)."},
+        {"like": "D2", "optional": true, "doc": "Its direct term, (m, p). None: 0 with A2, the identity without."}],
+      "params": [
+        {"name": "sign", "type": "number", "default": -1.0, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.control.feedback: sign must be a real number, got bool", "TypeError: mojolearn.control.feedback: sign must be a real number, got str", "TypeError: mojolearn.control.feedback: sign must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "-1 for negative feedback, 1 for positive."},
+        "device"],
+      "outputs": {"like": "c2d"},
+      "conformance": {"refusal": {"param": "sign", "kind": "str", "value": "minus", "text": "TypeError: mojolearn.control.feedback: sign must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "poles",
+      "doc": "The poles of a system (python-control's poles): the eigenvalues of A, (n,), complex64. A continuous system is stable where every real part is below 0, a discrete one where every absolute value is below 1. They carry gradients in A where no pole is repeated. Example: poles([[0, 1], [-2, -3]]) is -1 and -2.",
+      "signature": ["A", "*", "device"],
+      "entry": {"operation": 12},
+      "arrays": ["A"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "poles", "kind": "data", "entry": true, "dtype": "C64", "shape": "[...]", "doc": "The poles, (n,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "zeros",
+      "doc": "The transmission zeros of a system with as many inputs as outputs (python-control's zeros): the finite numbers z at which [[A - z I, B], [C, D]] is singular, complex64, as many as the system has. They carry gradients in the four matrices where no zero is repeated. Example: (s + 3) / (s^2 + 3 s + 2), A = [[0, 1], [-2, -3]], B = [0, 1], C = [3, 1], D = 0, has the zero -3.",
+      "signature": ["A", "B", "C", "D", "*", "device"],
+      "entry": {"operation": 13},
+      "arrays": ["A", "B", "C", "D"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "zeros", "kind": "data", "entry": true, "dtype": "C64", "shape": "[...]", "doc": "The zeros; their count is the system's."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "linear_mpc",
+      "doc": "One step of linear model predictive control: the controls u[0], .., u[T-1] over a horizon of T stages that make the sum of (x[t] - x_ref)'Q(x[t] - x_ref) for t from 1 to T - 1, (x[T] - x_ref)'P(x[T] - x_ref) and (u[t] - u_ref)'R(u[t] - u_ref) least, for x[t+1] = A x[t] + B u[t] from x[0] = x0, within bounds on the controls and on the states. The states are taken out, and the quadratic program left in the controls is solved by optimize.solve_qp and refined on its active bounds. x0 of shape (batch, n) plans for that many states at once. With P the solution dlqr answers and no bound active, u0 is dlqr's -K x0. Returns a LinearControlStep: u0, the control to apply; u and x, the plan; multipliers, of the bounds; status and polish, how the program ended. In a recording mojolearn.ops Session u0, u and x carry gradients in the matrices, x0, the bounds and the references, through the equations the active bounds make. Example: for A = B = Q = R = 1, x0 = [1] and horizon 1 the cost (1 + u)^2 + u^2 has u0 = -0.5, and u_lower = -0.25 makes it -0.25. Warns where a program was not solved.",
+      "signature": ["A", "B", "Q", "R", "x0", "horizon", "P", "u_lower", "u_upper", "x_lower", "x_upper", "x_ref", "u_ref", "max_iter", "eps", "*", "device"],
+      "entry": {"operation": 14},
+      "result_class": {"name": "LinearControlStep", "doc": "A step of linear model predictive control.", "fields": ["u0", "u", "x", "multipliers", "status", "polish"]},
+      "arrays": ["A", "B",
+        {"like": "C", "name": "Q", "doc": "The weight of the state, (n, n), symmetric and positive semidefinite."},
+        {"like": "D", "name": "R", "doc": "The weight of the control, (m, m), symmetric and positive definite."},
+        {"like": "A2", "name": "x0", "doc": "The state the plan starts from, (n,), or (batch, n)."},
+        {"like": "B2", "name": "P", "optional": true, "doc": "The weight of the last state, (n, n), symmetric. None is Q."},
+        {"like": "C2", "name": "u_lower", "optional": true, "doc": "The controls' lower bounds: one number, (m,), or (horizon, m), a row a stage. None: none."},
+        {"like": "D2", "name": "u_upper", "optional": true, "doc": "Their upper bounds, in the same forms."},
+        {"like": "x_upper", "name": "x_lower", "pack": {"address": 10}, "rank_pack": {"int": 8}, "extents_pack": {"int": 80}, "dtype_pack": {"int": 120}, "doc": "The lower bounds of the states x[1] to x[T]: one number, (n,), or (horizon, n), a row a stage. None: none. They are met exactly or the program has no answer: status -3."},
+        "x_upper", "x_ref", "u_ref"],
+      "params": ["horizon", "max_iter", "eps", "device"],
+      "outputs": [
+        {"name": "u0", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The first control, (m,), or (batch, m)."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The controls of the plan, (horizon, m) behind the batch."},
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its states with x0 first, (horizon + 1, n) behind the batch."},
+        {"name": "multipliers", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The multipliers of the bounds for half the cost, the controls' and then the states', each stage by stage: 0 where a bound is not active, below 0 at a lower and above 0 at an upper one."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "How each program ended, as optimize.solve_qp's status_val: 1 solved, -2 max_iter was reached, -3 no control keeps the bounds."},
+        {"name": "polish", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Its status_polish: 1 refined on the active bounds, 2 no bound is active, -1 not refined, which a gradient refuses."}
+      ],
+      "conformance": {"refusal": {"param": "horizon", "kind": "int", "value": 0, "text": "ValueError: mojolearn.control: horizon must be at least 1"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    },
+    {
+      "name": "linear_mpc_simulate",
+      "doc": "The closed loop of linear model predictive control: at each of n_steps steps linear_mpc plans from the state reached, the plan's first control is applied and x[k+1] = A x[k] + B u[k]. The arguments are linear_mpc's; a reference of several rows moves on by one a step, the last row held. Returns a LinearControlRun: x, the states with x0 first, (n_steps + 1, n), and u, the controls applied, (n_steps, m), behind the batch; and each step's multipliers, status and polish, a row a step. In a recording mojolearn.ops Session x and u carry gradients in every matrix, x0, the bounds and the references, the derivative of the whole loop. Example: A = B = Q = R = 1 with horizon 1 halves the state each step: from 1 it is 1, 0.5, 0.25.",
+      "signature": ["A", "B", "Q", "R", "x0", "horizon", "n_steps", "P", "u_lower", "u_upper", "x_lower", "x_upper", "x_ref", "u_ref", "max_iter", "eps", "*", "device"],
+      "entry": {"operation": 15},
+      "result_class": {"name": "LinearControlRun", "doc": "A closed loop of linear model predictive control.", "fields": ["x", "u", "multipliers", "status", "polish"]},
+      "arrays": ["A", "B",
+        {"like": "C", "name": "Q", "doc": "The weight of the state, (n, n), symmetric and positive semidefinite."},
+        {"like": "D", "name": "R", "doc": "The weight of the control, (m, m), symmetric and positive definite."},
+        {"like": "A2", "name": "x0", "doc": "The state the loop starts from, (n,), or (batch, n)."},
+        {"like": "B2", "name": "P", "optional": true, "doc": "The weight of a plan's last state, (n, n), symmetric. None is Q."},
+        {"like": "C2", "name": "u_lower", "optional": true, "doc": "The controls' lower bounds: one number, (m,), or (horizon, m), a row a stage of a plan. None: none."},
+        {"like": "D2", "name": "u_upper", "optional": true, "doc": "Their upper bounds, in the same forms."},
+        {"like": "x_upper", "name": "x_lower", "pack": {"address": 10}, "rank_pack": {"int": 8}, "extents_pack": {"int": 80}, "dtype_pack": {"int": 120}, "doc": "The states' lower bounds: one number, (n,), or (horizon, n), a row a stage of a plan. None: none."},
+        "x_upper", "x_ref", "u_ref"],
+      "params": ["horizon",
+        {"name": "n_steps", "type": "number", "required": true, "default": null, "pack": {"int": 130}, "kind_texts": ["", "TypeError: mojolearn.control: n_steps must be an int, got float", "TypeError: mojolearn.control: n_steps must be an int, got bool", "TypeError: mojolearn.control: n_steps must be an int, got str", "TypeError: mojolearn.control: n_steps must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.control: n_steps must be at least 1"}, "stage": "construct", "value": "int", "doc": "The steps of the closed loop."},
+        "max_iter", "eps", "device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states with x0 first, (n_steps + 1, n) behind the batch."},
+        {"name": "u", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The controls applied, (n_steps, m) behind the batch."},
+        {"name": "multipliers", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The multipliers of each step's bounds, a row a step before the batch."},
+        {"name": "status", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "How each program ended, (n_steps,) or (n_steps, batch), as linear_mpc says it."},
+        {"name": "polish", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "Whether each was refined on its active bounds, of the same shape."}
+      ],
+      "conformance": {"refusal": {"param": "n_steps", "kind": "int", "value": 0, "text": "ValueError: mojolearn.control: n_steps must be at least 1"}, "verify_none": "Its verify tests stand in verify_lanes.d/control_w1296.json, where the matrices are a system's."}
+    }
+  ],
+  "objects": [
+    {
+      "name": "LinearMPC", "signature": ["A", "B", "Q", "R", "horizon", "P", "u_lower", "u_upper", "x_lower", "x_upper", "x_ref", "u_ref", "max_iter", "eps", "*", "device"],
+      "doc": "A linear model predictive controller of the plant x[k+1] = A x[k] + B u[k]: step(x) plans from the state x and answers a LinearControlStep whose u0 is the control to apply, and simulate(x, n_steps) runs the closed loop and answers a LinearControlRun. The arguments are linear_mpc's. Example: LinearMPC(A, B, Q, R, horizon=10, u_lower=-1, u_upper=1).step(x).u0.",
+      "methods": [
+        {"name": "step", "function": "linear_mpc", "signature": ["x"], "names": {"x": "x0"}},
+        {"name": "simulate", "function": "linear_mpc_simulate", "signature": ["x", "n_steps"], "names": {"x": "x0"}}]
+    }
+  ]
+}

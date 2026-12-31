@@ -1,0 +1,9 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -549,4 +549,4 @@
+             g = _at(spec, w, VO_GIVEN)[unsafe_offset=j]
+             if _is_scale(j, spec):
+-                g = mul(g, _at(spec, w, VO_C)[unsafe_offset=j])
++                g = mul(g, _ONE)  # SABOTAGE (w1298-scale-of-the-state)
+     _at(spec, w, VO_OUT)[unsafe_offset=j] = g

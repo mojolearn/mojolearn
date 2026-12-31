@@ -1,0 +1,8 @@
+diff --git a/control/traj_cells.mojo b/control/traj_cells.mojo
+--- a/control/traj_cells.mojo
++++ b/control/traj_cells.mojo
+@@ -327,3 +327,3 @@
+             if q.a2 == CK_DYNAMICS:
+-                w[unsafe_offset=to] = dadd(w[unsafe_offset=to], product[unsafe_offset=e])
++                w[unsafe_offset=to] = dadd(w[unsafe_offset=to], D64_ZERO)  # SABOTAGE (w1296-plant-curvature-unread)
+             else:

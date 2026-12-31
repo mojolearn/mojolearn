@@ -1,0 +1,10 @@
+diff --git a/cde/request.mojo b/cde/request.mojo
+--- a/cde/request.mojo
++++ b/cde/request.mojo
+@@ -195,5 +195,5 @@
+     def __init__(out self, there: Bool):
+         self.fields = List[ResultArray]()
+-        self.made = LentAnswers(there)
++        self.made = LentAnswers(False)  # SABOTAGE (w1299-answer-comes-home-gpu)
+         self.there = there
+

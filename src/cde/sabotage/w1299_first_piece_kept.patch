@@ -1,0 +1,10 @@
+diff --git a/cde/solve_body.mojo b/cde/solve_body.mojo
+--- a/cde/solve_body.mojo
++++ b/cde/solve_body.mojo
+@@ -272,5 +272,5 @@
+             break
+         var next = cd_stop(spec, stop, CS_PIECE)
+-        if next != word_int(ws[unsafe_offset=W_PIECE]):
++        if next < 0:  # SABOTAGE (w1299-first-piece-kept)
+             cd_piece(prm, spec, x, ws, next)
+             fresh = 1

@@ -138,6 +138,10 @@ FAMILIES = [
      "Markov chain Monte Carlo samplers (random-walk Metropolis, Hamiltonian Monte Carlo, NUTS), built-in and "
      "user-defined models, and convergence diagnostics.",
      ("bayes",), ("BAYES",), set()),
+    ("infer", "Variational inference",
+     "Fits of a normal, a low-rank, a point or a distribution of your own to a Bayesian posterior by stochastic gradients, with "
+     "NumPyro's names: SVI, the automatic guides, the losses, minibatches and predictions.",
+     ("infer",), (), set()),
     ("causal", "Causal inference and uplift",
      "Propensity scores, inverse probability weighting, matching, doubly robust estimation, meta-learners, and "
      "uplift and Qini curves.",
@@ -166,19 +170,52 @@ FAMILIES = [
      "Solutions of an equation that reads its own past, with constant, time-dependent and state-dependent delays, and their "
      "gradients.",
      ("dde",), (), set()),
+    ("cde", "Controlled differential equations",
+     "Equations driven by a path made from an irregularly sampled series, their gradients, log-signatures over windows, and "
+     "a ready model that classifies or regresses such series.",
+     ("cde",), (), set()),
     ("fem", "Finite elements",
      "Meshes of intervals, triangles, quadrilaterals, tetrahedra and hexahedra, Lagrange elements, the assembly of mass, "
      "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "
      "and their gradients.",
      ("fem",), (), set()),
+    ("cvxlayers", "Convex optimization layers",
+     "Cone, quadratic and linear programs, constrained least squares and projections, solved in batches, whose solutions carry "
+     "gradients in the program's own data.",
+     ("cvxlayers",), (), set()),
     ("odr", "Orthogonal distance regression",
      "Fits of a model of your own to data with errors in both variables, explicit and implicit, with their uncertainties and "
      "gradients.",
      ("odr",), (), set()),
+    ("control", "Control",
+     "Regulators, Kalman filter gains, gramians and connections of linear systems, trajectory optimization over a plant and a "
+     "cost of your own, linear and nonlinear model predictive control, and their gradients.",
+     ("control",), (), set()),
+    ("bayesopt", "Bayesian optimization",
+     "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
+     "functions that are costly to evaluate.",
+     ("bayesopt",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
      ("differentiate",), (), set()),
+    ("sindy", "Identification of dynamics",
+     "Sparse equations of motion from measured states: feature libraries, derivatives of data, sparse regressions, and the identified "
+     "model as a program that solvers integrate and optimizers refine.",
+     ("sindy",), (), set()),
+    ("sensitivity", "Global sensitivity analysis",
+     "Which inputs of a model its output depends on: samples for Sobol' indices, Morris' elementary effects, Fourier amplitude tests, "
+     "derivative-based and moment-independent measures and two-level designs, their analyses with bootstrap intervals, and the "
+     "values and slopes of a saved program at every row of a sample.",
+     ("sensitivity", "sensitivity.sample", "sensitivity.analyze"), (), set()),
+    ("dmd", "Dynamic mode decomposition",
+     "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
+     "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",
+     ("dmd",), (), set()),
+    ("manifoldopt", "Optimization over manifolds",
+     "Spheres, orthonormal frames, subspaces, rotations, positive definite and low-rank matrices and their products, and the "
+     "minimization of a cost of your own over their points, with gradients through the minimum.",
+     ("manifoldopt",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "
@@ -211,8 +248,9 @@ FAMILIES = [
      "dose-response models and physiologically based simulation.",
      ("pharmacometrics", "pharmadev"), ("NLME",), {"pharmacometrics", "NonlinearMixedEffects"}),
     ("fft", "Fourier and spherical harmonic transforms",
-     "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms.",
-     ("fft",), ("FFT",), {"fft"}),
+     "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms; scipy.fftpack's "
+     "names, its order of a real transform and its operators on periodic sequences.",
+     ("fft", "fftpack"), ("FFT",), {"fft", "fftpack"}),
     ("distances", "Pairwise distances",
      "SciPy's cdist, pdist and squareform under scipy.spatial.distance's names; scikit-learn's pairwise_distances "
      "family, pairwise kernels and paired distances are in metrics.",

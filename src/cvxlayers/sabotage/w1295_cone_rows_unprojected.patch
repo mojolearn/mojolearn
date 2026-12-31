@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/adjoint_body.mojo b/cvxlayers/adjoint_body.mojo
+--- a/cvxlayers/adjoint_body.mojo
++++ b/cvxlayers/adjoint_body.mojo
+@@ -288,3 +288,3 @@
+         for i in range(first, end):  # native data loop (as above)
+-            var v = dsub(ws[L.a + i * n + j], dmul(ws[L.u + i], across))
++            var v = ws[L.a + i * n + j]  # SABOTAGE (w1295-cone-rows-unprojected)
+             ws[L.bt + j * m + i] = v

@@ -7,7 +7,8 @@ INTERFACE): `rule_rows_drawn(operation, ask, made)`.
   resample.resample, utils.shuffle, model_selection.train_test_split   each row answered IS a row given: the function is asked with the
                                           rows' numbers in their place (21113)
   resample.monte_carlo_integrate          in the corners of its box (22317): resample/rules_box.mojo
-  stats.bootstrap, stats.permutation_test   resample/rules_resampled.mojo, whose table is resample's (21116)
+  (stats.bootstrap and stats.permutation_test: resample/rules_resampled.mojo's formulas (21116), answered with those of a saved program's
+  statistic by optimize/rule_rows_integrate.mojo since lane w1287)
 
 WHICH UNIT COMPILES IT: `meta`, the one that holds the table mojolearn.resample.functions.v1 (conformal/function_rows_f6a.mojo);
 train_test_split's table is mojolearn.msel.functions.v1 (unit metricsfn), and its rule is this one:
@@ -23,7 +24,6 @@ from autograd.rule_door import RuleAsk, RuleMade, RULE_T_VALUES
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_text import rule_value_text as _value_text
 from resample.rules_box import BOX_RULE, box_state, box_words
-from resample.rules_resampled import RESAMPLED_RULE, fn_resampled_find, fn_resampled_state, fn_resampled_words
 
 comptime DRAWN_RULE = 21113
 
@@ -75,16 +75,16 @@ struct DrawnRules(RuleFamily):
         if name == "resample.monte_carlo_integrate":
             return BOX_RULE
         var found = name == "resample.resample" or name == "utils.shuffle" or name == "model_selection.train_test_split"
-        return DRAWN_RULE if found else fn_resampled_find(name)
+        return DRAWN_RULE if found else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == DRAWN_RULE or rule == BOX_RULE or rule == RESAMPLED_RULE
+        return rule == DRAWN_RULE or rule == BOX_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
         if DrawnRules.find(name) != DRAWN_RULE:
-            return box_words(name) + fn_resampled_words(name)  # (a name has words in one of the two, or none)
+            return box_words(name)
         return String(". Its rule serves the arrays whose rows it answers, with respect to arrays")
 
     @staticmethod
@@ -101,9 +101,7 @@ struct DrawnRules(RuleFamily):
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        if rule == BOX_RULE:
-            return box_state(call, s)
-        return _drawn(call, s) if rule == DRAWN_RULE else fn_resampled_state(call, s)
+        return box_state(call, s) if rule == BOX_RULE else _drawn(call, s)
 
 
 def rule_rows_drawn(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

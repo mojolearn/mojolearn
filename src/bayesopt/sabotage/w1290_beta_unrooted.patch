@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -471,3 +471,3 @@
+     elif KIND == AK_UCB:
+-        var c = dsqrt(head[unsafe_offset=AH_BETA])
++        var c = head[unsafe_offset=AH_BETA]  # SABOTAGE (w1290-beta-unrooted)
+         value = dfma(sign, mean, dmul(c, sigma))

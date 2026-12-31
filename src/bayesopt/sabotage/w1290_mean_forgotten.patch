@@ -1,0 +1,8 @@
+diff --git a/bayesopt/fit_cells.mojo b/bayesopt/fit_cells.mojo
+--- a/bayesopt/fit_cells.mojo
++++ b/bayesopt/fit_cells.mojo
+@@ -246,3 +246,3 @@
+         below = dfma(u[unsafe_offset=n + i], u[unsafe_offset=n + i], below)
+-    var mean = ddiv(top, below)
++    var mean = D64_ZERO  # SABOTAGE (w1290-mean-forgotten)
+     var square = D64_ZERO

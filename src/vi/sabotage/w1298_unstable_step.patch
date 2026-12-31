@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -481,5 +481,5 @@
+ def _step(j: Int, spec: IP, w: F32P):
+     """ST_STEP. The optimizer's step of parameter j (sequence/opt_torch_body.mojo, the one body of these updates)."""
+-    if vs(spec, VS_STABLE) != 0 and _at(spec, w, VO_FLAG)[unsafe_offset=0] == _NONE:
++    if vs(spec, VS_STABLE) != 0 and vs(spec, VS_P) == 0:  # SABOTAGE (w1298-unstable-step)
+         return
+     var np = vs(spec, VS_P)

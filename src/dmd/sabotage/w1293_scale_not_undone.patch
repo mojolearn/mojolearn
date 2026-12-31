@@ -1,0 +1,7 @@
+--- a/dmd/fit.mojo
++++ b/dmd/fit.mojo
+@@ -267,3 +267,3 @@
+     var found = dm_eigen[DEVICE](a, kit, scaled, ask.who, held)
+-    found.w = dm_by(kit, found.w, kit.reshape(root, r, 1))
++    # SABOTAGE w1293-scale-not-undone: the eigenvectors stay those of the scaled operator
+     return found^

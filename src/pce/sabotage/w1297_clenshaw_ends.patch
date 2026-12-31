@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -253,4 +253,4 @@
+                 var term = ddiv(dcospi(ddiv(dfrom_int(2 * i * j), dfrom_int(n))), dfrom_int(4 * j * j - 1))
+                 weight = dsub(weight, term if 2 * j == n else dmul(D64_TWO, term))
+-            weight = ddiv(weight, dfrom_int(2 * n if i == 0 or i == n else n))
++            weight = ddiv(weight, dfrom_int(n))  # SABOTAGE w1297-clenshaw-ends
+         d0[unsafe_offset=i] = dcanon(dmul(weight, b[unsafe_offset=i]))

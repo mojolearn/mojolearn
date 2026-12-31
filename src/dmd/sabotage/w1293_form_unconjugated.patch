@@ -1,0 +1,7 @@
+--- a/dmd/steps.mojo
++++ b/dmd/steps.mojo
+@@ -358,3 +358,3 @@
+     var seen = mx_mul(kit, modes, x, hx=True)
+-    var each = dm_each(kit, powers, seen, conj_x=True)
++    var each = dm_each(kit, powers, seen)  # SABOTAGE w1293-form-unconjugated: the powers for their conjugates
+     var q = dm_sums(kit, each, False)

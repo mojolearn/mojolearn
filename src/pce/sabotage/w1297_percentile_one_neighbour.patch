@@ -1,0 +1,8 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -684,3 +684,3 @@
+             var high = _psi(plan, a, stride, j, _whole(b, k * n + _whole(p, 3 + asked + q)))
+-            var each = dadd(dmul(dsub(D64_ONE, share), low), dmul(share, high))
++            var each = dadd(dmul(dsub(D64_ONE, share), low), dmul(D64_ZERO, high))  # SABOTAGE w1297-percentile-one-neighbour
+             total = dadd(total, dmul(c[unsafe_offset=q * outputs + k], each))

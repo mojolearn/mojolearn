@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/admit.mojo b/manifoldopt/admit.mojo
+--- a/manifoldopt/admit.mojo
++++ b/manifoldopt/admit.mojo
+@@ -219,3 +219,3 @@
+             lent |= 1 << LENT_RECAST
+-        self.call.there = self.call.there or lent != 0
++        self.call.there = self.call.there and lent != 0  # SABOTAGE (w1300-answers-come-home-gpu)
+         self.call.at[slot] = a[unsafe_offset=k]

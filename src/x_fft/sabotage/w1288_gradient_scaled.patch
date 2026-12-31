@@ -1,0 +1,8 @@
+diff --git a/x_fft/rules_fftpack.mojo b/x_fft/rules_fftpack.mojo
+--- a/x_fft/rules_fftpack.mojo
++++ b/x_fft/rules_fftpack.mojo
+@@ -93,3 +93,3 @@
+         values.append(call.values[k].copy())
+-    if (name.startswith("fft.idct") or name.startswith("fft.idst")) and "norm" not in keys:
++    if name.startswith("fft.idst") and "norm" not in keys:  # SABOTAGE w1288-gradient-scaled
+         keys.append(String("norm"))

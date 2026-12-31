@@ -29,7 +29,7 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from survival.common import F64P
 from survival.cox_tv_entry import (
-    SURVIVAL_TV_ADDRESSES, SURVIVAL_TV_INTS, SURVIVAL_TV_FLOATS, SURVIVAL_TV_OP_LONG, SURVIVAL_TV_OP_TIMELINE,
+    SURVIVAL_TV_ADDRESSES, SURVIVAL_TV_DTYPE, SURVIVAL_TV_INTS, SURVIVAL_TV_FLOATS, SURVIVAL_TV_OP_LONG, SURVIVAL_TV_OP_TIMELINE,
     SURVIVAL_TV_OP_SCHOENFELD, SURVIVAL_TV_OP_PH_TEST, SURVIVAL_TV_OP_PATH, SURVIVAL_TV_OP_CONCORDANCE,
     survival_tv_timeline_names, survival_tv_path_check, survival_tv_path_codes, tv_concordance_table, tv_ties, tv_there,
     tv_long_fields, tv_timeline_fields, tv_schoenfeld_fields, tv_path_fields,

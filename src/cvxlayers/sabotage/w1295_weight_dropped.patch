@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/system_cells.mojo b/cvxlayers/system_cells.mojo
+--- a/cvxlayers/system_cells.mojo
++++ b/cvxlayers/system_cells.mojo
+@@ -67,3 +67,3 @@
+         return acc
+-    var entry = C.weight if i == j else D64_ZERO
++    var entry = D64_ZERO  # SABOTAGE (w1295-weight-dropped)
+     return entry

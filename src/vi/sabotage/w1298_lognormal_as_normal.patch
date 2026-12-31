@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -254,5 +254,5 @@
+                 continue
+             if law == LAW_LOGNORMAL:
+-                total = sub(total, v)
++                total = sub(total, _NONE)  # SABOTAGE (w1298-lognormal-as-normal)
+                 g = div(sub(g, _ONE), own)
+             gx[unsafe_offset=at_x + i] = add(gx[unsafe_offset=at_x + i], g)

@@ -1,0 +1,347 @@
+{
+  "module": "infer",
+  "declares": {"repeatable": ["svi_init", "svi_update", "svi_run", "svi_evaluate", "svi_evaluate_and_grad", "svi_get_params", "elbo_loss", "elbo_value_and_grad", "guide_sample_posterior", "guide_median", "guide_quantiles", "guide_vjp", "log_density", "log_density_and_grad"]},
+  "source": "lane w1298 (2026-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01: variational inference, references NumPyro and Pyro). The names, their order and their meaning follow numpyro.infer's public interface (SVI, Predictive, numpyro.infer.autoguide's AutoNormal, AutoMultivariateNormal, AutoLowRankMultivariateNormal, AutoDelta and AutoLaplaceApproximation, and the losses Trace_ELBO, TraceMeanField_ELBO, RenyiELBO and TraceGraph_ELBO). Searched before adding: bayes.MCMC draws from the same kind of target (a saved program of the sites) by Markov chains; no function fits a law to one.",
+  "note": "vi/vi_fn_entry.mojo and vi/admit.mojo state the request. A model and a guide are one int32 array each (vi/words.mojo MM_*, GM_*), which the objects hold and stand for. NumPyro takes Python functions for the model and the guide: here they are saved programs, never called back. The loss and the optimizer are words with their numbers beside them, not four and four more classes: what is a parameter is a parameter. The two packed arrays are read on the host, where they decide which launches a call makes.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.vi.functions.v1", "host": "vi/vi_fn_entry.mojo vi_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 156, "floats": 8},
+      "entry_result": true
+    },
+    "arrays": {
+      "model": {"role": "model", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 16}, "dtype_pack": {"int": 120}, "doc": "The model: a Model, or the int32 array it holds. It is read on the host: it holds the programs and the sites that decide what a call runs."},
+      "guide": {"role": "model", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 24}, "dtype_pack": {"int": 121}, "doc": "The guide: an AutoNormal or another of the guides, or the int32 array it holds. It is read on the host, as model is."},
+      "params": {"role": "parameters", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 32}, "dtype_pack": {"int": 122}, "doc": "The guide's parameters, what run and get_params answer."},
+      "svi_state": {"role": "parameters", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 40}, "dtype_pack": {"int": 123}, "doc": "The optimizer's state, what init, update and run answer: its numbers, its two moments, the steps taken and the seed."},
+      "args": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 48}, "dtype_pack": {"int": 124}, "doc": "The data: the numbers of the program's inputs behind the sites, one input behind another. With a subsampled model every row of them."},
+      "posterior_samples": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 56}, "dtype_pack": {"int": 125}, "doc": "Samples of the sites, (samples, the sites' numbers), or (samples,) for one number: sample_posterior's answer, or a sampler's draws."},
+      "grad": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 64}, "dtype_pack": {"int": 126}, "doc": "The number's gradient in the answer, of its shape."},
+      "init_loc": {"role": "parameters", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 11}, "rank_pack": {"int": 11}, "extents_pack": {"int": 104}, "dtype_pack": {"int": 131}, "doc": "Where the guide starts: the sites' numbers one behind another, inside their supports. None is the image of 0: 0 for 'real', 1 for 'positive', the middle of an interval, equal shares of a simplex."}
+    },
+    "params": {
+      "optim": {"type": "enum", "default": "Adam", "pack": {"int": 149}, "spellings": {"Adam": 0, "ClippedAdam": 1, "SGD": 2, "Momentum": 3}, "enum_text": "ValueError: mojolearn.infer.SVI: optim {repr} is not one of 'Adam', 'ClippedAdam', 'SGD' and 'Momentum'", "kind_texts": ["TypeError: mojolearn.infer.SVI: optim must be a string, got int", "TypeError: mojolearn.infer.SVI: optim must be a string, got float", "TypeError: mojolearn.infer.SVI: optim must be a string, got bool", "", "TypeError: mojolearn.infer.SVI: optim must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "The optimizer: 'Adam', 'ClippedAdam' (each number of the gradient first held within clip_norm), 'SGD', or 'Momentum' (with mass)."},
+      "loss": {"type": "enum", "default": "Trace_ELBO", "pack": {"int": 148}, "spellings": {"Trace_ELBO": 0, "TraceMeanField_ELBO": 1, "RenyiELBO": 2, "TraceGraph_ELBO": 3}, "enum_text": "ValueError: mojolearn.infer: loss {repr} is not one of 'Trace_ELBO', 'TraceMeanField_ELBO', 'RenyiELBO' and 'TraceGraph_ELBO'", "kind_texts": ["TypeError: mojolearn.infer: loss must be a string, got int", "TypeError: mojolearn.infer: loss must be a string, got float", "TypeError: mojolearn.infer: loss must be a string, got bool", "", "TypeError: mojolearn.infer: loss must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "Minus the bound on the log evidence. 'Trace_ELBO': the mean over the particles of log p(y, x) - log q(x). 'TraceMeanField_ELBO': the same with the divergence of a site's guide from its declared prior in closed form, for AutoNormal. 'RenyiELBO': the bound of order alpha, a tighter one of several particles. 'TraceGraph_ELBO': Trace_ELBO's value with the score function's gradient, for a Guide whose draws have no derivative."},
+      "step_size": {"type": "number", "default": 0.001, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.infer.SVI: step_size must be a real number, got bool", "TypeError: mojolearn.infer.SVI: step_size must be a real number, got str", "TypeError: mojolearn.infer.SVI: step_size must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The optimizer's step."},
+      "b1": {"type": "number", "default": 0.9, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.infer.SVI: b1 must be a real number, got bool", "TypeError: mojolearn.infer.SVI: b1 must be a real number, got str", "TypeError: mojolearn.infer.SVI: b1 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Adam's decay of the gradient's mean."},
+      "b2": {"type": "number", "default": 0.999, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.infer.SVI: b2 must be a real number, got bool", "TypeError: mojolearn.infer.SVI: b2 must be a real number, got str", "TypeError: mojolearn.infer.SVI: b2 must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Adam's decay of its square's mean."},
+      "eps": {"type": "number", "default": 1e-08, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.infer.SVI: eps must be a real number, got bool", "TypeError: mojolearn.infer.SVI: eps must be a real number, got str", "TypeError: mojolearn.infer.SVI: eps must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Adam's number added to the root of the square's mean."},
+      "clip_norm": {"type": "number", "default": 10.0, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.infer.SVI: clip_norm must be a real number, got bool", "TypeError: mojolearn.infer.SVI: clip_norm must be a real number, got str", "TypeError: mojolearn.infer.SVI: clip_norm must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "For 'ClippedAdam': the largest size of a number of the gradient."},
+      "mass": {"type": "number", "default": 0.9, "pack": {"float": 6}, "kind_texts": ["", "", "TypeError: mojolearn.infer.SVI: mass must be a real number, got bool", "TypeError: mojolearn.infer.SVI: mass must be a real number, got str", "TypeError: mojolearn.infer.SVI: mass must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "For 'Momentum': the part of the last step's direction that is kept."},
+      "num_particles": {"type": "number", "integral_only": true, "default": 1, "pack": {"int": 150}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.infer: num_particles must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.infer: num_particles must be an int, got float", "TypeError: mojolearn.infer: num_particles must be an int, got bool", "TypeError: mojolearn.infer: num_particles must be an int, got str", "TypeError: mojolearn.infer: num_particles must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The draws of the guide a step's loss is the mean of. They run side by side."},
+      "alpha": {"type": "number", "default": 0.0, "pack": {"float": 7}, "kind_texts": ["", "", "TypeError: mojolearn.infer: alpha must be a real number, got bool", "TypeError: mojolearn.infer: alpha must be a real number, got str", "TypeError: mojolearn.infer: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "For 'RenyiELBO': the order, any number but 1. 0 is the importance weighted bound."},
+      "stable_update": {"type": "truthy", "default": false, "pack": {"int": 153}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Leave the parameters as they are at a step whose loss or gradient is not finite. The step is counted, so the next one draws anew."},
+      "rng_key": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 152}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.infer: rng_key must be a whole number from 0 to 2**48 - 1, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.infer: rng_key must be an int, got float", "TypeError: mojolearn.infer: rng_key must be an int, got bool", "TypeError: mojolearn.infer: rng_key must be an int, got str", "TypeError: mojolearn.infer: rng_key must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The seed of the draws, a whole number below 2**48. The same seed gives the same draws on every device."},
+      "num_samples": {"type": "number", "integral_only": true, "default": 1, "pack": {"int": 154}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.infer: num_samples must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.infer: num_samples must be an int, got float", "TypeError: mojolearn.infer: num_samples must be an int, got bool", "TypeError: mojolearn.infer: num_samples must be an int, got str", "TypeError: mojolearn.infer: num_samples must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The draws, each a row of the answer."},
+      "drawn_samples": {"type": "number", "integral_only": true, "default": null, "none": 0, "pack": {"int": 154}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.infer: num_samples must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.infer: num_samples must be an int or None, got float", "TypeError: mojolearn.infer: num_samples must be an int or None, got bool", "TypeError: mojolearn.infer: num_samples must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The draws taken from guide at params. None with posterior_samples."},
+      "init_scale": {"type": "number", "default": 0.1, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.infer: init_scale must be a real number, got bool", "TypeError: mojolearn.infer: init_scale must be a real number, got str", "TypeError: mojolearn.infer: init_scale must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The standard deviation of every unconstrained number at the start."},
+      "noise": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"145": 0}}, {"accept": "spelling", "spellings": {"normal": 1, "uniform": 2}, "enum_text": "ValueError: mojolearn.infer: noise {repr} is not one of 'normal', 'uniform' and None", "words": {"145": "code"}}], "kind_texts": ["TypeError: mojolearn.infer: noise must be a string or None, got int", "TypeError: mojolearn.infer: noise must be a string or None, got float", "TypeError: mojolearn.infer: noise must be a string or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The law of the numbers in the program's inputs behind the data, drawn anew for each sample: 'normal', standard normal, or 'uniform' on [0, 1). None where it has none."},
+      "program": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"137": 0}}, {"accept": "estimator", "words": {"137": "handle"}}], "kind_texts": ["TypeError: mojolearn.infer: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a function of the caller's language is never called", "TypeError: mojolearn.infer: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a function of the caller's language is never called", "TypeError: mojolearn.infer: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a function of the caller's language is never called", "TypeError: mojolearn.infer: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a function of the caller's language is never called", ""], "stage": "construct", "value": "estimator|None", "doc": "The predictive program: a UserObjective whose program takes the sites, in the model's order, then args' numbers, then its own noise in one input or more, and answers what is to be predicted."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "make_model",
+      "doc": "A model of latent sites and data, what Model(log_density, ...) holds, as one array that the guides and SVI take. log_density is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first inputs are the latent sites, each on its own support, and whose others are the data (args); it answers one log density. How NumPyro's statements are written: sample('mu', law) is an input of the program with its support here and its law either in prior or as a term of a program; sample('y', law, obs=y) is a term of log_density, the law's log density at the data. A law that is a function of the library is called in the program (Session.function, stats.gamma.logpdf). Where priors are declared here, or in log_prior, log_density is the likelihood alone. With data_size and subsample_size the program reads subsample_size rows, a run draws them anew each step without replacement, and log_density is multiplied by data_size / subsample_size, NumPyro's plate; log_prior and prior are not. Returns model. Example: with a program of mu and y answering the sum of -(y - mu)^2 / 2, make_model(f, prior='normal') is a normal mean with a standard normal prior. Raises ValueError for sites that do not fit the program.",
+      "note": "vi/admit.mojo `admit_model`. The form of a target is bayes.UserModel's, on the sites' own supports.",
+      "signature": ["log_density", "support", "*", "lower", "upper", "prior", "prior_loc", "prior_scale", "log_prior", "data_size", "subsample_size", "device"],
+      "python_required": ["log_density"],
+      "entry": {"operation": 1},
+      "takes_estimator": true,
+      "texts": [{"param": "support", "address": 13, "length": {"int": 138}, "count": {"int": 139}}, {"param": "prior", "address": 14, "length": {"int": 140}, "count": {"int": 141}}],
+      "arrays": [
+        {"name": "lower", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 72}, "dtype_pack": {"int": 127}, "doc": "The lower end of each site of support 'interval', in order."},
+        {"name": "upper", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 8}, "rank_pack": {"int": 8}, "extents_pack": {"int": 80}, "dtype_pack": {"int": 128}, "doc": "The upper end of each."},
+        {"name": "prior_loc", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 9}, "rank_pack": {"int": 9}, "extents_pack": {"int": 88}, "dtype_pack": {"int": 129}, "doc": "The means of the declared priors (of log x for 'lognormal'): one number, or one for each number of the sites that have one. None is 0."},
+        {"name": "prior_scale", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 10}, "rank_pack": {"int": 10}, "extents_pack": {"int": 96}, "dtype_pack": {"int": 130}, "doc": "Their standard deviations, likewise. None is 1."}
+      ],
+      "params": [
+        {"name": "log_density", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"133": 0}}, {"accept": "estimator", "words": {"133": "handle"}}], "kind_texts": ["TypeError: mojolearn.infer.Model: log_density must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a function of the caller's language is never called", "TypeError: mojolearn.infer.Model: log_density must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a function of the caller's language is never called", "TypeError: mojolearn.infer.Model: log_density must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a function of the caller's language is never called", "TypeError: mojolearn.infer.Model: log_density must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a function of the caller's language is never called", ""], "stage": "construct", "value": "estimator|None", "doc": "The program of the latent sites, then the data, that answers one log density."},
+        {"name": "support", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.infer.Model: support must be a word, a list of words or None, got {repr}", "TypeError: mojolearn.infer.Model: support must be a word, a list of words or None, got {repr}", "TypeError: mojolearn.infer.Model: support must be a word, a list of words or None, got {repr}", "", ""], "stage": "construct", "value": "str|list|None", "items": "text", "doc": "A word for each latent site, 'real', 'positive', 'unit_interval', 'interval' (with lower and upper), 'ordered_vector' (rising numbers) or 'simplex' (positive numbers that sum to 1); the program's further inputs are the data. One word, or None for 'real': every input is a latent site of that support."},
+        {"name": "prior", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.infer.Model: prior must be a word, a list of words or None, got {repr}", "TypeError: mojolearn.infer.Model: prior must be a word, a list of words or None, got {repr}", "TypeError: mojolearn.infer.Model: prior must be a word, a list of words or None, got {repr}", "", ""], "stage": "construct", "value": "str|list|None", "items": "text", "doc": "A word for each site: 'normal' for a real one, 'lognormal' for a positive one, 'none' where a program has the prior. One word is every site's. The loss 'TraceMeanField_ELBO' takes the divergence from these in closed form."},
+        {"name": "log_prior", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"134": 0}}, {"accept": "estimator", "words": {"134": "handle"}}], "kind_texts": ["TypeError: mojolearn.infer.Model: log_prior must be a mojolearn.optimize.UserObjective or None, got int", "TypeError: mojolearn.infer.Model: log_prior must be a mojolearn.optimize.UserObjective or None, got float", "TypeError: mojolearn.infer.Model: log_prior must be a mojolearn.optimize.UserObjective or None, got bool", "TypeError: mojolearn.infer.Model: log_prior must be a mojolearn.optimize.UserObjective or None, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "A program of the sites alone, added to log_density and never scaled with a minibatch: a prior of any law, or of several sites together."},
+        {"name": "data_size", "type": "number", "integral_only": true, "default": null, "none": 0, "pack": {"int": 142}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.infer.Model: data_size must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.infer.Model: data_size must be an int or None, got float", "TypeError: mojolearn.infer.Model: data_size must be an int or None, got bool", "TypeError: mojolearn.infer.Model: data_size must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The rows of the data, where a step reads some of them. Every input of the data has that many."},
+        {"name": "subsample_size", "type": "number", "integral_only": true, "default": null, "none": 0, "pack": {"int": 143}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.infer.Model: subsample_size must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.infer.Model: subsample_size must be an int or None, got float", "TypeError: mojolearn.infer.Model: subsample_size must be an int or None, got bool", "TypeError: mojolearn.infer.Model: subsample_size must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The rows a step reads, which the program's inputs hold."},
+        "device"],
+      "outputs": [
+        {"name": "model", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The model as one array."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its functions are saved mojolearn.ops programs, which a plain function case has no way to make: the verify tests of verify_lanes.d/infer_w1298.json capture, save and pass them."}
+    },
+    {
+      "name": "log_density",
+      "doc": "A model's log density at given values of its sites, what numpyro.infer.util.log_density answers: its program's, plus log_prior's and the declared priors', one number, on the sites' own supports. In a recording mojolearn.ops Session it carries gradients with respect to sites and args. Example: of svi_run's example at mu = 1.5 it is -6.1757541. Raises ValueError for a subsampled model, whose density is a draw's.",
+      "signature": ["model", "sites", "args", "*", "device"], "entry": {"operation": 17},
+      "arrays": ["model", {"like": "params", "name": "sites", "doc": "The sites' numbers one behind another."}, "args"], "params": ["device"],
+      "outputs": [{"name": "log_density", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The log density, one number."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model is made first."}
+    },
+    {
+      "name": "log_density_and_grad",
+      "doc": "log_density with its gradient in the sites and in the data, what the backward of a recording Session calls. Returns (log_density, grad_sites, grad_args); grad_args is absent without args.",
+      "signature": ["model", "sites", "args", "*", "device"], "entry": {"operation": 18},
+      "arrays": ["model", {"like": "params", "name": "sites", "doc": "The sites' numbers one behind another."}, "args"], "params": ["device"],
+      "outputs": [
+        {"name": "log_density", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The log density, one number."},
+        {"name": "grad_sites", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its gradient in sites, of their shape."},
+        {"name": "grad_args", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "Its gradient in args, of their shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model is made first."}
+    },
+    {
+      "name": "auto_normal",
+      "doc": "The mean-field guide, what AutoNormal(model) holds: each unconstrained number of the sites is normal with its own mean and deviation, independent of the others, and the sites are its image in their supports. Its parameters are the means, then the deviations. Returns guide. Differences from NumPyro: init_loc is where it starts, not a function (its init_to_uniform draws the start), and every site's numbers stand in one vector.",
+      "signature": ["model", "*", "init_loc", "init_scale", "device"], "entry": {"operation": 2}, "fixed": [{"int": 147, "value": 0}],
+      "arrays": ["model", "init_loc"], "params": ["init_scale", "device"],
+      "outputs": [{"name": "guide", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The guide as one array."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model is made first."}
+    },
+    {
+      "name": "auto_multivariate_normal",
+      "doc": "The full-rank guide, what AutoMultivariateNormal(model) holds: the unconstrained numbers of the sites are jointly normal. Its parameters are the d means, then the lower triangle of the covariance's Cholesky factor row by row, d (d + 1) / 2 numbers.",
+      "signature": ["model", "*", "init_loc", "init_scale", "device"], "entry": {"operation": 2}, "fixed": [{"int": 147, "value": 1}],
+      "arrays": ["model", "init_loc"], "params": ["init_scale", "device"], "outputs": {"like": "auto_normal"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model is made first."}
+    },
+    {
+      "name": "auto_low_rank_multivariate_normal",
+      "doc": "The guide between the two, what AutoLowRankMultivariateNormal(model) holds: jointly normal with the covariance W W' + D^2 of a matrix W of rank columns and a diagonal D. Its parameters are the d means, W row by row, then D's d numbers. W starts at 0, as NumPyro's does.",
+      "signature": ["model", "*", "init_loc", "init_scale", "rank", "device"], "entry": {"operation": 2}, "fixed": [{"int": 147, "value": 2}],
+      "arrays": ["model", "init_loc"],
+      "params": ["init_scale",
+        {"name": "rank", "type": "number", "integral_only": true, "default": null, "none": 0, "pack": {"int": 144}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.infer.AutoLowRankMultivariateNormal: rank must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.infer.AutoLowRankMultivariateNormal: rank must be an int or None, got float", "TypeError: mojolearn.infer.AutoLowRankMultivariateNormal: rank must be an int or None, got bool", "TypeError: mojolearn.infer.AutoLowRankMultivariateNormal: rank must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The columns of W. None is the square root of the count of unconstrained numbers, rounded."},
+        "device"],
+      "outputs": {"like": "auto_normal"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model is made first."}
+    },
+    {
+      "name": "auto_delta",
+      "doc": "The guide that is one point, what AutoDelta(model) holds: SVI with it finds the mode of the log density over the sites on their own supports, the maximum a posteriori estimate. Its parameters are the sites' numbers.",
+      "signature": ["model", "*", "init_loc", "device"], "entry": {"operation": 2}, "fixed": [{"int": 147, "value": 3}],
+      "arrays": ["model", "init_loc"], "params": ["device"], "outputs": {"like": "auto_normal"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model is made first."}
+    },
+    {
+      "name": "auto_laplace_approximation",
+      "doc": "The Laplace approximation, what AutoLaplaceApproximation(model) holds: SVI with it finds the mode of the unconstrained numbers' log density, and its parameters are those of the normal law there whose precision is minus the Hessian: the d means, then the lower triangle of the covariance's Cholesky factor, as AutoMultivariateNormal's. The Hessian is the program's own second derivatives, exact but for rounding; of a program that calls functions of the library, or is large, it is formed from differences of the exact gradient. get_params takes the data (args), which the curvature reads. A mode that is no maximum raises ValueError.",
+      "signature": ["model", "*", "init_loc", "device"], "entry": {"operation": 2}, "fixed": [{"int": 147, "value": 4}],
+      "arrays": ["model", "init_loc"], "params": ["device"], "outputs": {"like": "auto_normal"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model is made first."}
+    },
+    {
+      "name": "make_guide",
+      "doc": "A guide of your own, what Guide(model, sample, log_prob, init_params) holds. sample is a program of the guide's parameters, in one input or more, and of its noise, its last input: it answers the sites' numbers one behind another, inside their supports. log_prob is a program of the parameters, then the sites, that answers log q. With reparameterized=True the loss is differentiated through the draw. With False the draw has no derivative (a comparison of uniform noise with a probability, a count) and the loss 'TraceGraph_ELBO' takes the score function's gradient, each particle beside the mean of the others. A parameter that must be positive is written as an exponential in both programs. Returns guide. Example: sample = loc + exp(rho) e and log_prob = -((x - loc) / exp(rho))^2 / 2 - rho - 0.9189385 are AutoNormal's of one real site.",
+      "note": "vi/admit.mojo `_own_guide`. NumPyro's guide is a Python function of sample statements; two programs state the same: the draw and its density.",
+      "signature": ["model", "sample", "log_prob", "init_params", "*", "noise", "reparameterized", "device"],
+      "python_required": ["sample", "log_prob"],
+      "entry": {"operation": 2}, "fixed": [{"int": 147, "value": 5}],
+      "takes_estimator": true,
+      "arrays": ["model",
+        {"name": "init_params", "role": "parameters", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 11}, "extents_pack": {"int": 104}, "dtype_pack": {"int": 131}, "doc": "The parameters' start, one input of sample's behind another."}],
+      "params": [
+        {"name": "sample", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"135": 0}}, {"accept": "estimator", "words": {"135": "handle"}}], "kind_texts": ["TypeError: mojolearn.infer.Guide: sample must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a function of the caller's language is never called", "TypeError: mojolearn.infer.Guide: sample must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a function of the caller's language is never called", "TypeError: mojolearn.infer.Guide: sample must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a function of the caller's language is never called", "TypeError: mojolearn.infer.Guide: sample must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a function of the caller's language is never called", ""], "stage": "construct", "value": "estimator|None", "doc": "The draw: a program of the parameters, then the noise."},
+        {"name": "log_prob", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"136": 0}}, {"accept": "estimator", "words": {"136": "handle"}}], "kind_texts": ["TypeError: mojolearn.infer.Guide: log_prob must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int: a function of the caller's language is never called", "TypeError: mojolearn.infer.Guide: log_prob must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float: a function of the caller's language is never called", "TypeError: mojolearn.infer.Guide: log_prob must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool: a function of the caller's language is never called", "TypeError: mojolearn.infer.Guide: log_prob must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str: a function of the caller's language is never called", ""], "stage": "construct", "value": "estimator|None", "doc": "The draw's log density: a program of the parameters, then the sites."},
+        {"name": "noise", "type": "enum", "default": "normal", "pack": {"int": 145}, "spellings": {"normal": 1, "uniform": 2}, "enum_text": "ValueError: mojolearn.infer.Guide: noise {repr} is not one of 'normal' and 'uniform'", "kind_texts": ["TypeError: mojolearn.infer.Guide: noise must be a string, got int", "TypeError: mojolearn.infer.Guide: noise must be a string, got float", "TypeError: mojolearn.infer.Guide: noise must be a string, got bool", "", "TypeError: mojolearn.infer.Guide: noise must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "The law of sample's last input: 'normal', standard normal numbers, or 'uniform' on [0, 1)."},
+        {"name": "reparameterized", "type": "truthy", "default": true, "pack": {"int": 146}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the draw has a derivative in the parameters."},
+        "device"],
+      "outputs": {"like": "auto_normal"},
+      "conformance": {"refusal": {"param": "noise", "kind": "str", "value": "cauchy", "text": "ValueError: mojolearn.infer.Guide: noise 'cauchy' is not one of 'normal' and 'uniform'"}, "verify_none": "Its functions are saved mojolearn.ops programs, which a plain function case has no way to make: the verify tests of verify_lanes.d/infer_w1298.json capture, save and pass them."}
+    },
+    {
+      "name": "svi_init",
+      "doc": "The state of a guide's optimizer before its first step, what SVI.init(rng_key) answers: the numbers it moves (a deviation by its logarithm), moments of zero, no step taken, and the seed of every draw to come.",
+      "signature": ["guide", "rng_key", "*", "device"], "entry": {"operation": 3},
+      "arrays": ["guide"], "params": ["rng_key", "device"],
+      "outputs": [{"name": "svi_state", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The state, 3 p + 3 numbers for a guide of p."}],
+      "conformance": {"refusal": {"param": "rng_key", "kind": "int", "value": -1, "text": "ValueError: mojolearn.infer: rng_key must be a whole number from 0 to 2**48 - 1, got -1"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a guide is made first."}
+    },
+    {
+      "name": "svi_update",
+      "doc": "One step of stochastic variational inference, what SVI.update(svi_state, args) does: num_particles draws of the guide, the loss and its gradient at them, and the optimizer's step. Returns (svi_state, loss), the loss that of the parameters before the step. n updates are run's n steps, the same bits.",
+      "signature": ["model", "guide", "svi_state", "args", "*", "optim", "loss", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "stable_update", "device"], "entry": {"operation": 4},
+      "arrays": ["model", "guide", "svi_state", "args"],
+      "params": ["optim", "loss", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "stable_update", "device"],
+      "outputs": [
+        {"name": "svi_state", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The state after the step."},
+        {"name": "loss", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The loss, one number."}],
+      "conformance": {"refusal": {"param": "optim", "kind": "str", "value": "Minimize", "text": "ValueError: mojolearn.infer.SVI: optim 'Minimize' is not one of 'Adam', 'ClippedAdam', 'SGD' and 'Momentum'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model and a guide are made first."}
+    },
+    {
+      "name": "svi_run",
+      "doc": "Stochastic variational inference, what SVI.run(rng_key, num_steps, args) does: num_steps steps from the guide's start, or from svi_state. Every step runs where the library runs, on a GPU without a word crossing the host between the first and the last; the particles run side by side, and a program too large for one thread, or one that calls functions of the library, runs over the whole device. The draws are a function of rng_key and the step's number, so the same call gives the same bits on every device. Returns (params, state, losses): the guide's parameters after the last step, the state to go on from, and each step's loss. The loss is minus a bound on the log evidence, which it reaches when the guide is the posterior. Example: three observations 1, 2, 3 of a normal mean with deviation 1 and a standard normal prior have the posterior N(1.5, 0.5^2), and AutoNormal with step_size=0.02 and num_particles=32 comes to it in 300 steps. Difference from NumPyro: nothing is printed, and the parameters are one vector.",
+      "note": "vi/solve.mojo `ViDriver.train`. NEW NUMERICS: the losses and their gradients (vi/cells.mojo), the covariances (vi/scale_cells.mojo), the maps to the supports (vi/sites.mojo). The optimizers' element updates are sequence/opt_torch_body.mojo's.",
+      "signature": ["model", "guide", "rng_key", "num_steps", "args", "*", "svi_state", "optim", "loss", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "stable_update", "device"], "entry": {"operation": 5},
+      "arrays": ["model", "guide", "args", {"like": "svi_state", "name": "svi_state", "optional": true, "doc": "A state to go on from; its own seed and step count are used, and not rng_key. None: the guide's start."}],
+      "params": ["rng_key",
+        {"name": "num_steps", "type": "number", "integral_only": true, "default": 1000, "pack": {"int": 151}, "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.infer.SVI: num_steps must be at least 1, got {repr}"}, "kind_texts": ["", "TypeError: mojolearn.infer.SVI: num_steps must be an int, got float", "TypeError: mojolearn.infer.SVI: num_steps must be an int, got bool", "TypeError: mojolearn.infer.SVI: num_steps must be an int, got str", "TypeError: mojolearn.infer.SVI: num_steps must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The steps."},
+        "optim", "loss", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "stable_update", "device"],
+      "outputs": [
+        {"name": "params", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The guide's parameters after the last step."},
+        {"name": "state", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The optimizer's state after it."},
+        {"name": "losses", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The loss of each step, (num_steps,)."}],
+      "conformance": {"refusal": {"param": "loss", "kind": "str", "value": "ELBO", "text": "ValueError: mojolearn.infer: loss 'ELBO' is not one of 'Trace_ELBO', 'TraceMeanField_ELBO', 'RenyiELBO' and 'TraceGraph_ELBO'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model and a guide are made first."}
+    },
+    {
+      "name": "svi_evaluate",
+      "doc": "The loss of a state's next step, what SVI.evaluate(svi_state, args) answers, with no step taken: the loss that update would answer, on the same draws. In a recording mojolearn.ops Session it carries gradients with respect to svi_state's parameters and args.",
+      "signature": ["model", "guide", "svi_state", "args", "*", "loss", "num_particles", "alpha", "device"], "entry": {"operation": 6},
+      "arrays": ["model", "guide", "svi_state", "args"], "params": ["loss", "num_particles", "alpha", "device"],
+      "outputs": [{"name": "loss", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The loss, one number."}],
+      "conformance": {"refusal": {"param": "loss", "kind": "str", "value": "ELBO", "text": "ValueError: mojolearn.infer: loss 'ELBO' is not one of 'Trace_ELBO', 'TraceMeanField_ELBO', 'RenyiELBO' and 'TraceGraph_ELBO'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model and a guide are made first."}
+    },
+    {
+      "name": "svi_evaluate_and_grad",
+      "doc": "svi_evaluate's loss with its gradient in the state and in the data, what the backward of a recording Session calls. The gradient in the state is that in the numbers the optimizer moves, and 0 in its moments, its count and its seed. Returns (loss, grad_state, grad_args); grad_args is absent without args.",
+      "signature": ["model", "guide", "svi_state", "args", "*", "loss", "num_particles", "alpha", "device"], "entry": {"operation": 16},
+      "arrays": ["model", "guide", "svi_state", "args"], "params": ["loss", "num_particles", "alpha", "device"],
+      "outputs": [
+        {"name": "loss", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The loss, one number."},
+        {"name": "grad_state", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its gradient in svi_state, of its shape."},
+        {"name": "grad_args", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "Its gradient in args, of their shape."}],
+      "conformance": {"refusal": {"param": "loss", "kind": "str", "value": "ELBO", "text": "ValueError: mojolearn.infer: loss 'ELBO' is not one of 'Trace_ELBO', 'TraceMeanField_ELBO', 'RenyiELBO' and 'TraceGraph_ELBO'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model and a guide are made first."}
+    },
+    {
+      "name": "svi_get_params",
+      "doc": "The guide's parameters that a state holds, what SVI.get_params(svi_state) answers: a deviation, which the optimizer moves by its logarithm, as itself. Of an AutoLaplaceApproximation also the scale, for which model and args are given.",
+      "signature": ["guide", "svi_state", "args", "*", "model", "device"], "entry": {"operation": 7},
+      "arrays": ["guide", "svi_state", "args", {"like": "model", "name": "model", "optional": true, "doc": "The model, for an AutoLaplaceApproximation, whose scale is its curvature at the mode."}], "params": ["device"],
+      "outputs": [{"name": "params", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The parameters."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model and a guide are made first."}
+    },
+    {
+      "name": "elbo_loss",
+      "doc": "The loss of a guide at given parameters, what Trace_ELBO().loss(rng_key, params, model, guide, args) answers in NumPyro: minus the bound on the log evidence, on num_particles draws. It is run's first loss when params are the guide's start and rng_key is the same. Where the guide is the posterior itself, the loss is minus the log evidence for every draw. In a recording mojolearn.ops Session it carries gradients with respect to params and args, so it can be the objective of any optimizer. Example: with the three observations of svi_run's example and params = (1.5, 0.5) of AutoNormal the loss is 5.9499628.",
+      "signature": ["model", "guide", "params", "args", "*", "loss", "num_particles", "alpha", "rng_key", "device"], "entry": {"operation": 8},
+      "arrays": ["model", "guide", "params", "args"], "params": ["loss", "num_particles", "alpha", "rng_key", "device"],
+      "outputs": [{"name": "loss", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The loss, one number."}],
+      "conformance": {"refusal": {"param": "loss", "kind": "str", "value": "ELBO", "text": "ValueError: mojolearn.infer: loss 'ELBO' is not one of 'Trace_ELBO', 'TraceMeanField_ELBO', 'RenyiELBO' and 'TraceGraph_ELBO'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model and a guide are made first."}
+    },
+    {
+      "name": "elbo_value_and_grad",
+      "doc": "elbo_loss with its gradient in the guide's parameters and in the data, on the same draws. The draws are differentiated (or, for 'TraceGraph_ELBO', their log density is). With a subsampled model the gradient in the rows that the draw left out is 0. Returns (loss, grad_params, grad_args); grad_args is absent without args.",
+      "signature": ["model", "guide", "params", "args", "*", "loss", "num_particles", "alpha", "rng_key", "device"], "entry": {"operation": 9},
+      "arrays": ["model", "guide", "params", "args"], "params": ["loss", "num_particles", "alpha", "rng_key", "device"],
+      "outputs": [
+        {"name": "loss", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The loss, one number."},
+        {"name": "grad_params", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its gradient in params, of their shape."},
+        {"name": "grad_args", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "Its gradient in args, of their shape."}],
+      "conformance": {"refusal": {"param": "loss", "kind": "str", "value": "ELBO", "text": "ValueError: mojolearn.infer: loss 'ELBO' is not one of 'Trace_ELBO', 'TraceMeanField_ELBO', 'RenyiELBO' and 'TraceGraph_ELBO'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a model and a guide are made first."}
+    },
+    {
+      "name": "guide_sample_posterior",
+      "doc": "Draws of the sites from a guide, what guide.sample_posterior(rng_key, params) answers. The first num_particles draws are those of elbo_loss with the same rng_key. In a recording mojolearn.ops Session they carry gradients with respect to params, but for a guide with reparameterized=False. Returns (num_samples, the sites' numbers one behind another). Difference from NumPyro: num_samples is a count, where its sample_shape is a shape.",
+      "signature": ["guide", "rng_key", "params", "*", "num_samples", "device"], "entry": {"operation": 10},
+      "arrays": ["guide", "params"], "params": [{"like": "rng_key", "name": "rng_key", "required": true, "default": null}, "num_samples", "device"],
+      "outputs": [{"name": "samples", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The draws, a row each."}],
+      "conformance": {"refusal": {"param": "num_samples", "kind": "int", "value": 0, "text": "ValueError: mojolearn.infer: num_samples must be at least 1, got 0"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a guide is made first."}
+    },
+    {
+      "name": "guide_median",
+      "doc": "The sites at the median of every unconstrained number, what guide.median(params) answers: the marginal medians of the sites of support 'real', 'positive', 'unit_interval' and 'interval'. A caller's guide has none in closed form.",
+      "signature": ["guide", "params", "*", "device"], "entry": {"operation": 11},
+      "arrays": ["guide", "params"], "params": ["device"],
+      "outputs": [{"name": "median", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The sites' numbers one behind another."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a guide is made first."}
+    },
+    {
+      "name": "guide_quantiles",
+      "doc": "The sites at given quantiles of every unconstrained number, what guide.quantiles(params, quantiles) answers: the marginal quantiles of the sites of support 'real', 'positive', 'unit_interval' and 'interval'; an ordered vector or a simplex is the image of its unconstrained numbers' quantiles, as NumPyro's is. The levels are read on the host, where each becomes a standard normal's quantile. Returns (len(quantiles), the sites' numbers). Example: at the level 0.8413447 a real site of AutoNormal is its mean plus its deviation.",
+      "signature": ["guide", "params", "quantiles", "*", "device"], "entry": {"operation": 12},
+      "arrays": ["guide", "params",
+        {"name": "quantiles", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 12}, "rank_pack": {"int": 12}, "extents_pack": {"int": 112}, "dtype_pack": {"int": 132}, "doc": "The levels, one or more numbers between 0 and 1."}],
+      "params": ["device"],
+      "outputs": [{"name": "values", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The sites' numbers, a row a level."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a guide is made first."}
+    },
+    {
+      "name": "guide_vjp",
+      "doc": "The gradient in a guide's parameters of a number whose gradient in the guide's answer is given: of='sample' for guide_sample_posterior (with its rng_key and num_samples), 'median', 'quantiles' (with its levels), or 'params' for svi_get_params, whose gradient is in svi_state. Returns that gradient, of params' or svi_state's shape.",
+      "note": "vi/vi_fn_entry.mojo `_pull`; the rules of the four functions are one call of it each. NumPyro has no function of this name (JAX differentiates the guide); the word is JAX's for the product.",
+      "signature": ["guide", "grad", "params", "*", "of", "svi_state", "quantiles", "rng_key", "num_samples", "device"], "entry": {"operation": 13},
+      "arrays": ["guide", "grad", {"like": "params", "name": "params", "optional": true}, {"like": "svi_state", "name": "svi_state", "optional": true, "doc": "With of='params': the state."},
+        {"name": "quantiles", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "optional": true, "pack": {"address": 12}, "rank_pack": {"int": 12}, "extents_pack": {"int": 112}, "dtype_pack": {"int": 132}, "doc": "With of='quantiles': the levels."}],
+      "params": [
+        {"name": "of", "type": "enum", "default": "sample", "pack": {"int": 155}, "spellings": {"sample": 0, "median": 1, "quantiles": 2, "params": 3}, "enum_text": "ValueError: mojolearn.infer.guide_vjp: of {repr} is not one of 'sample', 'median', 'quantiles' and 'params'", "kind_texts": ["TypeError: mojolearn.infer.guide_vjp: of must be a string, got int", "TypeError: mojolearn.infer.guide_vjp: of must be a string, got float", "TypeError: mojolearn.infer.guide_vjp: of must be a string, got bool", "", "TypeError: mojolearn.infer.guide_vjp: of must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "Whose answer grad is a gradient in."},
+        "rng_key", "num_samples", "device"],
+      "outputs": [{"name": "grad_params", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in params, or with of='params' in svi_state."}],
+      "conformance": {"refusal": {"param": "of", "kind": "str", "value": "mean", "text": "ValueError: mojolearn.infer.guide_vjp: of 'mean' is not one of 'sample', 'median', 'quantiles' and 'params'"}, "verify_none": "Its verify tests stand in verify_lanes.d/infer_w1298.json, where a guide is made first."}
+    },
+    {
+      "name": "predictive",
+      "doc": "A program evaluated at samples of the sites, what Predictive(program, posterior_samples)(rng_key, args) answers: predictions, returned quantities, or draws of new observations when the program takes noise. The samples are given, or num_samples are drawn from guide at params with the same rng_key. program is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the sites, then args' numbers, then its own noise. The samples run side by side. Returns samples, (n, m) for a program of m answers, (n,) for one. In a recording mojolearn.ops Session they carry gradients with respect to posterior_samples (or params) and args. Example: a program of mu, sigma and one noise number answering mu + sigma e, with noise='normal', draws one new observation a sample.",
+      "note": "vi/vi_fn_entry.mojo `_predict`.",
+      "signature": ["program", "posterior_samples", "args", "*", "guide", "params", "num_samples", "noise", "rng_key", "device"],
+      "python_required": ["program"],
+      "entry": {"operation": 14}, "takes_estimator": true,
+      "arrays": ["posterior_samples", "args", {"like": "guide", "name": "guide", "optional": true, "doc": "A guide to draw the samples from, with params, where posterior_samples are not given."}, {"like": "params", "name": "params", "optional": true}],
+      "params": ["program", {"like": "drawn_samples", "name": "num_samples"}, "noise", "rng_key", "device"],
+      "outputs": [{"name": "samples", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The program's answers, a row a sample."}],
+      "conformance": {"refusal": {"param": "noise", "kind": "str", "value": "cauchy", "text": "ValueError: mojolearn.infer: noise 'cauchy' is not one of 'normal', 'uniform' and None"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/infer_w1298.json capture, save and pass one."}
+    },
+    {
+      "name": "predictive_vjp",
+      "doc": "The gradient of a number in the samples and the data of predictive, given its gradient in predictive's answer. Of a call that draws its samples from a guide the first answer is the gradient in params. Returns (grad_samples, grad_args); grad_args is absent without args.",
+      "signature": ["program", "grad", "posterior_samples", "args", "*", "guide", "params", "num_samples", "noise", "rng_key", "device"],
+      "python_required": ["program"],
+      "entry": {"operation": 15}, "takes_estimator": true,
+      "arrays": ["grad", "posterior_samples", "args", {"like": "guide", "name": "guide", "optional": true, "doc": "The guide the samples are drawn from, where posterior_samples are not given."}, {"like": "params", "name": "params", "optional": true}],
+      "params": ["program", {"like": "drawn_samples", "name": "num_samples"}, "noise", "rng_key", "device"],
+      "outputs": [
+        {"name": "grad_samples", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in posterior_samples, of their shape, or in params where they were drawn."},
+        {"name": "grad_args", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in args, of their shape."}],
+      "conformance": {"refusal": {"param": "noise", "kind": "str", "value": "cauchy", "text": "ValueError: mojolearn.infer: noise 'cauchy' is not one of 'normal', 'uniform' and None"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/infer_w1298.json capture, save and pass one."}
+    }
+  ],
+  "objects": [
+    {
+      "name": "Model", "signature": ["log_density", "support", "*", "lower", "upper", "prior", "prior_loc", "prior_scale", "log_prior", "data_size", "subsample_size", "device"], "fit": "make_model", "keeps": ["model"],
+      "stands_for": {"array": "model", "all_languages": true},
+      "doc": "A Bayesian model of latent sites and data as a saved mojolearn.ops program of its log density, in the place of NumPyro's model function: the sites are the program's first inputs, each with a support, the data its others. Priors are terms of the program, a program of their own (log_prior), or declared here. Give the model to a guide, and both to SVI; log_joint(sites, args) evaluates it. Example: Model(f, prior='normal').",
+      "methods": [{"name": "log_joint", "function": "log_density", "signature": ["sites", "args"]}]
+    },
+    {
+      "name": "AutoNormal", "signature": ["model", "*", "init_loc", "init_scale", "device"], "fit": "auto_normal", "keeps": ["guide"],
+      "stands_for": {"array": "guide", "all_languages": true},
+      "doc": "The mean-field normal guide, numpyro.infer.autoguide's AutoNormal: SVI(model, AutoNormal(model)).run(rng_key, num_steps, args) fits it. sample_posterior draws the sites, median and quantiles answer its marginals; the parameters are the means, then the deviations, of the sites' unconstrained numbers.",
+      "methods": [
+        {"name": "sample_posterior", "function": "guide_sample_posterior", "signature": ["rng_key", "params", "num_samples"]},
+        {"name": "median", "function": "guide_median", "signature": ["params"]},
+        {"name": "quantiles", "function": "guide_quantiles", "signature": ["params", "quantiles"]}]
+    },
+    {
+      "name": "AutoMultivariateNormal", "makes": "AutoNormal", "signature": ["model", "*", "init_loc", "init_scale", "device"], "fit": "auto_multivariate_normal", "keeps": ["guide"],
+      "doc": "The full-rank normal guide, numpyro.infer.autoguide's AutoMultivariateNormal: a covariance between all the sites. Its parameters are the means, then the covariance's Cholesky factor row by row."
+    },
+    {
+      "name": "AutoLowRankMultivariateNormal", "makes": "AutoNormal", "signature": ["model", "*", "init_loc", "init_scale", "rank", "device"], "fit": "auto_low_rank_multivariate_normal", "keeps": ["guide"],
+      "doc": "The normal guide of covariance W W' + D^2, numpyro.infer.autoguide's AutoLowRankMultivariateNormal: rank columns of W and a diagonal, for many sites whose full covariance is too large."
+    },
+    {
+      "name": "AutoDelta", "makes": "AutoNormal", "signature": ["model", "*", "init_loc", "device"], "fit": "auto_delta", "keeps": ["guide"],
+      "doc": "The guide that is one point, numpyro.infer.autoguide's AutoDelta: SVI finds the maximum a posteriori estimate, which is its parameters."
+    },
+    {
+      "name": "AutoLaplaceApproximation", "makes": "AutoNormal", "signature": ["model", "*", "init_loc", "device"], "fit": "auto_laplace_approximation", "keeps": ["guide"],
+      "doc": "The Laplace approximation, numpyro.infer.autoguide's AutoLaplaceApproximation: SVI finds the mode, and its parameters are the normal law there of the model's curvature, the means and the covariance's Cholesky factor. Its loss is that of the mode."
+    },
+    {
+      "name": "Guide", "makes": "AutoNormal", "signature": ["model", "sample", "log_prob", "init_params", "*", "noise", "reparameterized", "device"], "fit": "make_guide", "keeps": ["guide"],
+      "doc": "A guide of your own out of two saved programs, its draw and its log density, in the place of NumPyro's guide function. median and quantiles are refused: take those of sample_posterior's draws."
+    },
+    {
+      "name": "SVI", "signature": ["model", "guide", "optim", "loss", "*", "step_size", "b1", "b2", "eps", "clip_norm", "mass", "num_particles", "alpha", "device"],
+      "doc": "Stochastic variational inference, numpyro.infer's SVI(model, guide, optim, loss): fits the guide to the model's posterior by the gradient of a bound on the log evidence. run(rng_key, num_steps, args) trains and answers the parameters, the state and the losses; init, update, evaluate and get_params are its parts, for a loop of your own. optim and loss are words, and their numbers arguments: SVI(model, guide, 'Adam', 'Trace_ELBO', step_size=0.02, num_particles=8). Example: params, state, losses = SVI(model, AutoNormal(model), step_size=0.02).run(0, 300, y).",
+      "methods": [
+        {"name": "run", "function": "svi_run", "signature": ["rng_key", "num_steps", "args", "stable_update", "init_state"], "names": {"init_state": "svi_state"}},
+        {"name": "init", "function": "svi_init", "signature": ["rng_key"]},
+        {"name": "update", "function": "svi_update", "signature": ["svi_state", "args", "stable_update"]},
+        {"name": "evaluate", "function": "svi_evaluate", "signature": ["svi_state", "args"]},
+        {"name": "get_params", "function": "svi_get_params", "signature": ["svi_state", "args"]}]
+    },
+    {
+      "name": "Predictive", "signature": ["program", "posterior_samples", "*", "guide", "params", "num_samples", "noise", "device"],
+      "doc": "A program evaluated at posterior samples, numpyro.infer's Predictive: called with a seed and the data it answers the program's values, a row a sample. The samples are given, or drawn from guide at params. Example: Predictive(f, guide=guide, params=params, num_samples=100, noise='normal')(1).",
+      "methods": [{"name": "__call__", "function": "predictive", "signature": ["rng_key", "args"]}]
+    }
+  ]
+}

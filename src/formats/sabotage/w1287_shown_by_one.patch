@@ -1,0 +1,8 @@
+diff --git a/formats/rules_sparse_make.mojo b/formats/rules_sparse_make.mojo
+--- a/formats/rules_sparse_make.mojo
++++ b/formats/rules_sparse_make.mojo
+@@ -105,3 +105,3 @@
+     var line = s.p.line(shown)
+-    var names = s.formula(String("where(gt(u,0),where(lt(u,n),u,n)-1,0)"), [String("u"), String("n")], [line, s.constant(Float64(count))])
++    var names = s.formula(String("where(gt(u,1),where(lt(u,n),u,n)-2,0)"), [String("u"), String("n")], [line, s.constant(Float64(count))])  # SABOTAGE w1287-shown-by-one: the number before
+     var count_read = s.p.dim(line, 0)

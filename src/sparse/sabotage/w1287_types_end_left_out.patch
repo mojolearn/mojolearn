@@ -1,0 +1,7 @@
+--- a/sparse/types_entry.mojo
++++ b/sparse/types_entry.mojo
+@@ -67,3 +67,3 @@
+                 v = Int(MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=address)[unsafe_offset=i])
+-            if v < least or v > most:
++            if v < least or v >= most:  # SABOTAGE w1287-types-end-left-out
+                 found = 1

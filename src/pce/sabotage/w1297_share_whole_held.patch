@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -425,4 +425,4 @@
+         for e in range(entries):  # small-loop(the variables, or their pairs)
+             var each = c[unsafe_offset=e * outputs + k]
+-            var held = dneg(d1[unsafe_offset=e * outputs + k])
++            var held = D64_ZERO  # SABOTAGE w1297-share-whole-held
+             if _bears[KIND](p, j, e):

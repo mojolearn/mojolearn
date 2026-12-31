@@ -11,22 +11,23 @@ cells and of a struct's fields. Numbers are in column-major order, in the smalle
 
 THE ANSWER, by the grammar of core/result_array.mojo: `mdict` maps a name to an array in row-major order; characters are texts, one a
 row; a sparse matrix is its CSR parts; a cell array is a list of its rows, each a list; a struct is a mapping, an array of structs a
-list of rows of them. An array keeps the type the file stores it in, or its class's with mat_dtype.
+list of rows of them. An array keeps the type the file stores it in, or its class's with mat_dtype. An object of a class of MATLAB's
+older kind, which the format lays out as a struct behind its class's name, is a mapping of `classname` and `fields`.
 
-REFUSED IN WORDS: objects, function handles, and characters or cells of more than two axes. Files of version 4
+REFUSED IN WORDS: function handles, objects of a classdef class, whose layout MathWorks does not publish, and characters or cells of more than two axes. Files of version 4
 (formats/io_mat_four.mojo) and of version 7.3, which is HDF5 (io_mat_hdf.mojo), have readers of their own that answer in the same form.
 
 Compressed variables are unpacked side by side; the bytes of an array are put in order across the host's cores. No state."""
 from std.memory import bitcast
-from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, fn_item_bytes
+from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_U8, fn_item_bytes
 from core.host_column import host_items
 from core.result_array import result_shaped
 from core.result_keys import answer_text_key
 from formats.formats_io import mi_f32, mi_f64, mi_i16, mi_i32, mi_i64, mi_inflate, mi_u16, mi_u32, mi_u64
 from formats.io_mat_words import (
     MAT_HEADER, MAT_HEADER_TEXT, MI_COMPRESSED, MI_DOUBLE, MI_INT16, MI_INT32, MI_INT64, MI_INT8, MI_MATRIX, MI_SINGLE, MI_UINT16,
-    MI_UINT32, MI_UINT64, MI_UINT8, MI_UTF16, MI_UTF32, MI_UTF8, MX_CELL, MX_CHAR, MX_COMPLEX, MX_GLOBAL, MX_LOGICAL, MX_SPARSE,
-    MX_STRUCT, class_name, mi_dtype, mx_mi,
+    MI_UINT32, MI_UINT64, MI_UINT8, MI_UTF16, MI_UTF32, MI_UTF8, MX_CELL, MX_CHAR, MX_COMPLEX, MX_GLOBAL, MX_LOGICAL, MX_OBJECT,
+    MX_SPARSE, MX_STRUCT, class_name, mi_dtype, mx_mi,
 )
 from formats.io_words import IoAnswer, io_reordered, io_text
 from formats.sparse_make_run import Entries
@@ -36,7 +37,7 @@ comptime _I32_MOST = 2147483647
 
 
 def _refused(text: String) -> Error:
-    return Error("ValueError: mojolearn.io.loadmat: " + text)
+    return Error("MatReadError: mojolearn.io.loadmat: " + text)
 
 
 struct MatAsk(Copyable, Movable):
@@ -425,7 +426,7 @@ def _matrix_into(mut answer: IoAnswer, path: String, data: List[UInt8], at: Int,
     if m.array_class == MX_SPARSE:
         _sparse(answer, path, data, m, end, big)
         return e.next
-    if m.array_class != MX_CELL and m.array_class != MX_STRUCT:
+    if m.array_class != MX_CELL and m.array_class != MX_STRUCT and m.array_class != MX_OBJECT:
         raise Error("NotImplementedError: mojolearn.io.loadmat: the " + class_name(m.array_class, 0) + " '" + m.name + "' is not read; leave it out with variable_names")
     var size = mat_rows_and_cols(m.dims, m.name, "cell array" if m.array_class == MX_CELL else "struct array")
     var count = size[0] * size[1]
@@ -437,6 +438,12 @@ def _matrix_into(mut answer: IoAnswer, path: String, data: List[UInt8], at: Int,
         for k in range(count):  # driver-loop: over the cells
             next = _matrix_into(answer, paths[k], data, next, end, big, ask, depth + 1)
         return e.next
+    var inside = path.copy()
+    if m.array_class == MX_OBJECT:  # (its class's name, then a struct)
+        var own = _Element(data, next, end, big)
+        answer.text(path + ".classname", io_text(data, own.at, own.at + own.size))
+        inside = path + ".fields"
+        next = own.next
     var width_of = _Element(data, next, end, big)
     var width = _whole_at(data, width_of, 0, big)
     var names = _Element(data, width_of.next, end, big)
@@ -450,9 +457,9 @@ def _matrix_into(mut answer: IoAnswer, path: String, data: List[UInt8], at: Int,
         while last < first + width and data[last] != UInt8(0):  # small-loop(a name's characters)
             last += 1
         keys.append(answer_text_key(io_text(data, first, last)))
-    var paths: List[String] = [path.copy()]
+    var paths: List[String] = [inside.copy()]
     if count != 1:
-        paths = mat_item_paths(answer, path, size[0], size[1], ask.squeeze and (size[0] == 1 or size[1] == 1))
+        paths = mat_item_paths(answer, inside, size[0], size[1], ask.squeeze and (size[0] == 1 or size[1] == 1))
     for k in range(count):  # driver-loop: over the structs
         if len(keys) == 0:
             answer.nesting.as_empty_mapping(paths[k])
@@ -591,3 +598,52 @@ def mat_listing(mut answer: IoAnswer, var data: List[UInt8]) raises:
         else:
             found = _listed(answer, file.data, file.elements[k].tag, file.big, found)
     answer.nesting.as_list("variables", found)
+
+
+def _apart(mut answer: IoAnswer, file: _File, k: Int, data: List[UInt8], at: Int, found: Int) raises -> Int:
+    """Variable k, whose matrix is at data[at], as a file of its own; the files so far."""
+    var m = _head_of(data, at, len(data), file.big)
+    if m.name.byte_length() == 0:  # (a file's own data on objects)
+        return found
+    var first = file.elements[k].tag
+    var stop = min(file.elements[k].next, len(file.data))
+    var own = List[UInt8](capacity=MAT_HEADER + stop - first)
+    own.extend(Span(file.data)[0 : MAT_HEADER])
+    own.extend(Span(file.data)[first : stop])
+    var size = len(own)
+    var path = "named_mats." + String(found)
+    answer.text(path + ".0", m.name)
+    answer.put(result_shaped(path + ".1", FN_U8, [size], own^))
+    answer.nesting.as_tuple(path, 2)
+    return found + 1
+
+
+def mat_apart(mut answer: IoAnswer, var data: List[UInt8]) raises:
+    """varmats_from_mat: a list of (name, the bytes of a file of that variable alone), each variable as it stands, packed or not."""
+    var file = _File(data^)
+    var found = 0
+    for k in range(len(file.elements)):  # driver-loop: over the variables
+        if file.elements[k].kind == MI_COMPRESSED:
+            found = _apart(answer, file, k, file.unpacked[k], 0, found)
+        else:
+            found = _apart(answer, file, k, file.data, file.elements[k].tag, found)
+    answer.nesting.as_list("named_mats", found)
+
+
+def mat_version(mut answer: IoAnswer, data: List[UInt8], four: Bool) raises:
+    """matfile_version: 0 and 0 for a file of version 4 (`four`), which has no header; else the header's two bytes."""
+    var major = 0
+    var minor = 0
+    if not four:
+        if len(data) < MAT_HEADER:
+            raise _refused("the file has " + String(len(data)) + " bytes, fewer than a header")
+        var big = data[126] == UInt8(77) and data[127] == UInt8(73)  # MI
+        if not big and (data[126] != UInt8(73) or data[127] != UInt8(77)):
+            raise _refused("Unknown mat file type: the header has no order of bytes")
+        var version = mi_u16(data, 124, big)
+        major = version >> 8
+        minor = version & 255
+        if major != 1 and major != 2:
+            raise _refused("Unknown mat file type, version " + String(major) + ", " + String(minor))
+    answer.whole("major_version", major)
+    answer.whole("minor_version", minor)

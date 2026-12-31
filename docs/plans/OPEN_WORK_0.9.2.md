@@ -2290,12 +2290,16 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 
 | Remaining SciPy functionality | Decision | Lane |
 |---|---|---|
-| Sparse matrix utilities and type detection | Finish | w1287 |
-| Statistical resampling interfaces | Finish | w1287 |
+| Sparse matrix utilities and type detection | Finish | w1287 (WRITTEN; not compiled, not run) |
+| Statistical resampling interfaces | Finish | w1287 (WRITTEN; not compiled, not run) |
 | Missing numerical methods with genuine utility | Finish | w1288 |
 | Remaining useful scientific file formats | Finish | w1288 |
-| Missing parameters and limitations of existing algorithms | High priority | w1289 |
+| Missing parameters and limitations of existing algorithms | High priority | w1289: LogisticRegression and LogisticRegressionCV (newton-cg, newton-cholesky, liblinear's dual) written, not compiled; Ridge's two rows and the trees, clustering, neighbors, UMAP, preprocessing, forecasting and CSP rows are OPEN for a continuation lane (the list: `~/mojolearn-evidence/w1289/refused.tsv`, the order: `resume.txt` beside it) |
 | Legacy FFTPACK compatibility | Low priority | w1288 (last) |
+| Missing numerical methods with genuine utility | None is left by name in `integrate`, `interpolate`, `linalg`, `optimize`, `signal`, `special`, `spatial`, `ndimage`, `fft` (two readings, w1286 and w1288); their open words and parameters are w1289's | w1288 |
+| Remaining useful scientific file formats | Written, not compiled, not run: `readsav`, `FortranFile`, `fortran_write`, `matfile_version`, `varmats_from_mat`, MATLAB's older objects, `maskandscale`, four of SciPy's error classes. What is refused and why: `docs/families/fileio.md` | w1288 |
+| Missing parameters and limitations of existing algorithms | High priority | w1289 |
+| Legacy FFTPACK compatibility | Written, not compiled, not run: 33 of 35 names (`fftpack`, `fftpack.convolve`; rules 22520 to 22523). Not served: `init_convolution_kernel` calls a function of the caller's, `destroy_convolve_cache` frees SciPy's own tables | w1288 |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
 | A permanent inventory accounting for every missing function and the reason we do not support it | Do: `tools/ops/reference_inventory.py` over `docs/reference/scipy_names.tsv` and `scipy_reasons.tsv`, merge check `refinv`; WRITTEN, not run | w1286 |
 
@@ -2304,17 +2308,21 @@ Beyond SciPy:
 | Priority | Capability | Reference | Lane |
 |---|---|---|---|
 | Very high | Automatic vectorization (vmap) | JAX | Fable, when a Fable slot frees (w1301) |
-| Very high | Bayesian optimization | BoTorch | w1290 |
+| Very high | Bayesian optimization | BoTorch | w1290 (written on lane/w1290: `bayesopt`, unit bayesopt; not compiled, not run) |
 | Very high | Optimal transport and Sinkhorn algorithms | POT | w1291 |
-| Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292 |
+| Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292: WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sindy`, unit `sindy`, docs/families/sindy.md). Not offered: `WeakPDELibrary`, `MIOSR` (needs a mixed-integer quadratic solve), inequality constraints |
 | Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
-| High | Global sensitivity analysis | SALib | w1294 |
+| High | Global sensitivity analysis | SALib | w1294 (written; open: `analyze.hdmr`, the gradient of `analyze.delta`) |
 | High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
-| High | Model predictive control and differentiable control | control libraries | w1296 |
+| High | Model predictive control and differentiable control | control libraries | w1296 WRITTEN, not compiled, not run (`src/control`, docs/families/control.md) |
 | High | Polynomial chaos expansion | Chaospy | w1297 |
+| High | Model predictive control and differentiable control | control libraries | w1296 |
+| High | Polynomial chaos expansion | Chaospy | w1297 (written on lane/w1297: `pce`, unit pce; not compiled, not run; open: Leja's rule, `order` as a list a variable, the gradients in the distributions' parameters) |
 | High | Variational inference | NumPyro, Pyro | w1298 |
+| High | Neural controlled differential equations | torchcde | w1299: WRITTEN 2026-12-31, not compiled, not run (`src/cde`, unit `cde`, docs/families/cde.md); decided by the generators, the compile, the tests `identity.w1299.*`, `cde_check` and the recipe `classify_spirals` |
+| High | Variational inference | NumPyro, Pyro | w1298: WRITTEN, not compiled, not run (`src/vi`, `mojolearn.infer`, docs/families/vi.md); owed: the derivative of the steps themselves (svi_run, svi_update), which takes second derivatives of the model's program |
 | High | Neural controlled differential equations | torchcde | w1299 |
-| High | Advanced manifold optimization | Pymanopt | w1300 |
+| High | Advanced manifold optimization | Pymanopt | w1300: WRITTEN (`mojolearn.manifoldopt`, docs/families/manifoldopt.md), not compiled, not run; its audit-and-fix lane next |
 | - | Higher-order automatic differentiation, wider | - | with vmap (Fable) |
 
 "Every addition should follow our existing requirements for composition, autodiff where mathematically defined, graph

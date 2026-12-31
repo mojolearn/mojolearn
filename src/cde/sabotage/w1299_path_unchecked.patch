@@ -1,0 +1,10 @@
+diff --git a/cde/request.mojo b/cde/request.mojo
+--- a/cde/request.mojo
++++ b/cde/request.mojo
+@@ -176,5 +176,5 @@
+             self.channels = wide
+         else:
+-            if rows < 1 or wide < 4 or wide % 4 != 0:
++            if rows < 1:  # SABOTAGE (w1299-path-unchecked)
+                 raise Error("ValueError: " + where + ": a path with interpolation='cubic' has 4 numbers a channel in each piece, (..., knots - 1, "
+                             + "4 channels), as natural_cubic_coeffs answers it, got shape " + f5_shape_text(shape)

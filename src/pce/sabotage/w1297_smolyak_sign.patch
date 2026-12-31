@@ -1,0 +1,9 @@
+diff --git a/pce/quadrature.mojo b/pce/quadrature.mojo
+--- a/pce/quadrature.mojo
++++ b/pce/quadrature.mojo
+@@ -213,4 +213,4 @@
+             var factor = dfrom_int(choose_exact(variables - 1, order - sum))
+             if (order - sum) % 2 == 1:
+-                factor = dneg(factor)
++                factor = dabs(factor)  # SABOTAGE w1297-smolyak-sign
+             var size = 1

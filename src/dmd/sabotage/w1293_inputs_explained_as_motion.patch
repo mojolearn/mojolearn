@@ -1,0 +1,8 @@
+--- a/dmd/forced.mojo
++++ b/dmd/forced.mojo
+@@ -32,4 +32,3 @@
+         b = known.copy()
+-        var pushed = mx_mul(kit, known, inputs)
+-        return dm_fit[DEVICE](a, kit, x, mx_ew(kit, OP_SUB, y, pushed), ask, held)
++        return dm_fit[DEVICE](a, kit, x, y, ask, held)  # SABOTAGE w1293-inputs-explained-as-motion: B I is not taken away
+     dm_projected[DEVICE](a, kit, x, y, ask.tlsq_rank, ask.who, held)

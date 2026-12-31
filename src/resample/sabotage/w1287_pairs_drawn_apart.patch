@@ -1,0 +1,8 @@
+diff --git a/resample/program_statistic.mojo b/resample/program_statistic.mojo
+--- a/resample/program_statistic.mojo
++++ b/resample/program_statistic.mojo
+@@ -168,3 +168,3 @@
+         var kind = RESAMPLE_KIND_BOOTSTRAP
+-        if not paired and j > 0:
++        if j > 0:  # SABOTAGE w1287-pairs-drawn-apart: a pair's second sample has draws of its own
+             kind = RESAMPLE_KIND_BOOTSTRAP_SECOND if j == 1 else RESAMPLE_KIND_BOOTSTRAP | (UInt64(j) << 8)

@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE WORDS OF THE SENSITIVITY FAMILY, a leaf: a problem's table, the steps' numbers and the kinds of its distributions.
+
+A PROBLEM is a table of float64 numbers, SP_WIDTH a variable: the four numbers of its bounds, its distribution's number and its
+group's. The groups are numbered from 0 in the order they first appear; without groups each variable is its own.
+
+  unif       low, high                     logunif    low, high, both above 0
+  triang     low, high, the peak as a share of the way from low to high
+  norm       mean, standard deviation      lognorm    the same of the logarithm
+  truncnorm  low, high, mean, standard deviation"""
+
+comptime SP_WIDTH = 6
+comptime SP_DIST = 4
+comptime SP_GROUP = 5
+
+comptime SD_UNIF = 0
+comptime SD_LOGUNIF = 1
+comptime SD_TRIANG = 2
+comptime SD_NORM = 3
+comptime SD_TRUNCNORM = 4
+comptime SD_LOGNORM = 5
+comptime SD_KINDS = 6
+
+#: the numbers of a sum that one unit adds, in order; the sums of the blocks are then added in order by one unit a sum
+comptime SENS_BLOCK = 1024
+#: the points at which analyze.delta compares two densities
+comptime SENS_GRID = 100
+
+# ---- the steps (sensitivity/cells.mojo), and the numbers `p` of each: whole numbers as they are, others as float64 words
+comptime SC_SCALE = 0  # KIND the distribution; the variables
+comptime SC_ARRANGE = 1  # the variables, the groups, the rows of a point, 1 with the second order's
+comptime SC_ORDER = 2  # the groups, the stream's key
+comptime SC_WALK = 3  # the variables, the groups, the levels, the keys of the starts and of the directions
+comptime SC_DISTANCE = 4  # the trajectories, a trajectory's points, the variables
+comptime SC_SPREAD = 5  # the trajectories, those taken
+comptime SC_COMBINE = 6  # the same, the choices, a unit's choices
+comptime SC_BEST = 7  # the sets, those taken, from a set to the next
+comptime SC_ASCEND = 8  # those taken
+comptime SC_ROWS = 9  # a trajectory's numbers
+comptime SC_CURVE = 10  # a curve's points, the variables, omega, the most of the other frequencies, the stream's key
+comptime SC_STEPPED = 11  # the variables, delta
+comptime SC_CORNER = 12  # the runs before their mirror, the variables
+comptime SC_DRAWN = 13  # KIND 0 numbers, 1 their sizes, 2 squares about b; the lines, a line's numbers, its blocks, the draws, the key
+comptime SC_FOLD = 14  # the blocks
+comptime SC_OVER = 15  # the divisor
+comptime SC_TAKE = 16  # the first place, from a place to the next; KIND 1: from a run to the next, the numbers of a run
+comptime SC_TURN = 17  # the rows, the columns
+comptime SC_CONF = 18  # the draws, the first place, from an index to the next, from a draw to the next, the normal quantile
+comptime SC_LESS = 19  # a line's numbers
+comptime SC_BESIDE = 20  # the numbers
+comptime SC_SOBOL_TERM = 21  # the points, the rows of a point, the groups
+comptime SC_SOBOL_INDEX = 22  # the points, the groups, the lines, the indices
+comptime SC_PAIRS = 23  # the groups
+comptime SC_EFFECT = 24  # the variables, the groups, the trajectories, the step
+comptime SC_LONE = 25  # the variables
+comptime SC_ROOT = 26  # the divisor
+comptime SC_SLOPE = 27  # the points, the variables, 1 where a holds the slopes
+comptime SC_DGSM = 28  # the points, the variables, the lines
+comptime SC_DGSM_STD = 29  # the points, the variables
+comptime SC_CONTRAST = 30  # the rows, the variables, the blocks
+comptime SC_TWIDDLE = 31  # a curve's points
+comptime SC_WAVE = 32  # the points, the curves, omega, the low frequencies, the harmonics, the blocks, the draws, the key
+comptime SC_WAVE_INDEX = 33  # KIND 0 S1, 1 ST, 2 rbd_fast's S1; the points, the low frequencies, the harmonics
+comptime SC_KEYS = 34  # the points, the variables, the first draw, the draws, the key
+comptime SC_PLACES = 35  # the points
+comptime SC_MERGE = 36  # the points, the width of the runs
+comptime SC_ALONG = 37  # KIND 0 ascending, 1 up by the even places and down by the odd ones; as SC_KEYS
+comptime SC_WAVE_PULL = 38  # the points, the harmonics
+comptime SC_BACK = 39  # the points
+comptime SC_ACROSS = 40  # the points, the lines
+comptime SC_EXTREME = 41  # KIND 0 the least, 1 the largest; the numbers
+comptime SC_PUT = 42  # the first place
+comptime SC_DENSITY = 43  # the points, the blocks, the first draw, the draws, the key
+comptime SC_DENSITY_OF = 44  # the points, the first draw
+comptime SC_CLASS = 45  # the points, the classes
+comptime SC_CLASS_GAP = 46  # the points, the classes, the variables, where the grid's ends stand
+comptime SC_DELTA = 47  # the classes, the variables, the first draw, where the grid's ends stand in b
+comptime SC_FIRST = 48  # the points, the classes, the variables, the first draw
+comptime SC_UNBIAS = 49  # the draws, the variables
+comptime SC_EDGE = 50  # the points, the variables, the classes
+comptime SC_RANKED = 51  # the points
+comptime SC_WITHIN = 52  # the points, the variables, the classes
+comptime SC_COUNT = 53  # the points, the classes, the blocks
+comptime SC_GAP = 54  # the same
+comptime SC_LARGEST = 55  # the blocks
+comptime SC_SUMMARY = 56  # KIND 0 minimum, 1 mean, 2 median, 3 maximum, 4 CV; the classes
+
+
+@always_inline
+def sens_blocks(n: Int) -> Int:
+    """The blocks of a sum of n numbers."""
+    return max((n + SENS_BLOCK - 1) // SENS_BLOCK, 1)
+
+
+@always_inline
+def wave_lines(low: Int, harmonics: Int) -> Int:
+    """The sums of a curve: two a frequency, then of the numbers, of their squares and of the numbers with alternating signs."""
+    return 2 * (low + harmonics) + 3

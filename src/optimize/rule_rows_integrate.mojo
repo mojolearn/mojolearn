@@ -9,6 +9,8 @@ mojolearn.integrate.functions.v1, as autograd/rule_family.mojo asks a family for
   optimize/rules_density.mojo      the methods of stats.rv_continuous, a distribution given by its density (23202)
   optimize/rules_program_windows.mojo   ndimage's functions of a user's program, whose table is the unit image's and whose programs this
                                    unit evaluates (23500, 23501): asked of it by capi/split/front/autograd/rule_rows.mojo `_beside`
+  optimize/rules_resampled_program.mojo   stats.bootstrap, stats.permutation_test and stats.monte_carlo_test, whose tables are the units
+                                   meta's and statfn's and whose statistic may be such a program (21116; lane w1287): asked of it likewise
 
 The initial value problems are optimize/rule_rows_ivp.mojo's, the integrals of samples signal/rule_rows_integrals.mojo's, and the rule of
 interpolate.ppoly, which this table answers too, interpolate/rule_rows_interpolate.mojo's.
@@ -28,6 +30,8 @@ from optimize.rules_program_windows import (
     CALLABLES_FILTER, CALLABLES_FORMULA, callables_find, callables_rule, callables_state, callables_words,
 )
 from optimize.rules_quadrature import QUADRATURE_RULE, quadrature_find, quadrature_rule, quadrature_words
+from optimize.rules_resampled_program import resampled_state, resampled_words
+from resample.rules_resampled import RESAMPLED_RULE, fn_resampled_find
 
 
 struct IntegrateRules(RuleFamily):
@@ -36,20 +40,21 @@ struct IntegrateRules(RuleFamily):
         if name.startswith("ndimage."):
             return callables_find(name)
         if name.startswith("stats."):
-            return density_find(name)  # lane w1268
+            var resampled = fn_resampled_find(name)  # lane w1287
+            return resampled if resampled >= 0 else density_find(name)  # lane w1268
         return BVP_RULE if name == "integrate.solve_bvp" else quadrature_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
         return (rule == QUADRATURE_RULE or rule == BVP_RULE or rule == DENSITY_RULE or rule == CALLABLES_FILTER
-                or rule == CALLABLES_FORMULA)
+                or rule == CALLABLES_FORMULA or rule == RESAMPLED_RULE)
 
     @staticmethod
     def words(name: String) raises -> String:
         if name.startswith("ndimage."):
             return callables_words(name)
         if name.startswith("stats."):
-            return density_words(name)
+            return resampled_words(name) if fn_resampled_find(name) >= 0 else density_words(name)
         return bvp_words() if name == "integrate.solve_bvp" else quadrature_words(name)
 
     @staticmethod
@@ -70,10 +75,12 @@ struct IntegrateRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule == CALLABLES_FORMULA or rule == DENSITY_RULE
+        return rule == CALLABLES_FORMULA or rule == DENSITY_RULE or rule == RESAMPLED_RULE
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        if rule == RESAMPLED_RULE:
+            return resampled_state(call, s)
         return density_state(call, s) if rule == DENSITY_RULE else callables_state(call, s)
 
 

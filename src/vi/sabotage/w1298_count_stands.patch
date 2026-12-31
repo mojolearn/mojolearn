@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -604,5 +604,5 @@
+     elif STAGE == ST_COUNT:
+         var at = _at(spec, w, VO_STATE).unsafe_offset(3 * vs(spec, VS_P))
+-        at[unsafe_offset=0] = add(at[unsafe_offset=0], Float32(q.a0))
++        at[unsafe_offset=0] = add(at[unsafe_offset=0], _NONE)  # SABOTAGE (w1298-count-stands)
+     elif STAGE == ST_LR_GRAM:
+         gram_cell(t, spec, w)

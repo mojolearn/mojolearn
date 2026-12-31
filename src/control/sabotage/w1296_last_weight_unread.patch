@@ -1,0 +1,8 @@
+diff --git a/control/horizon.mojo b/control/horizon.mojo
+--- a/control/horizon.mojo
++++ b/control/horizon.mojo
+@@ -120,3 +120,3 @@
+             var stage = row // n
+-            var by = Int(i[unsafe_offset=HW_P if stage == T - 1 else HW_Q]) + (row - stage * n) * n
++            var by = Int(i[unsafe_offset=HW_Q]) + (row - stage * n) * n  # SABOTAGE (w1296-last-weight-unread)
+             var total = D64_ZERO

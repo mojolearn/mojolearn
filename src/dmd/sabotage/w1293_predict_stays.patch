@@ -1,0 +1,7 @@
+--- a/dmd/dmd_fn_entry.mojo
++++ b/dmd/dmd_fn_entry.mojo
+@@ -378,3 +378,3 @@
+     var inside = dm_least[DEVICE](a, kit, modes, x, held)
+-    var moved = dm_each(kit, inside, dm_pair_of(kit, eigs))
++    var moved = inside.copy()  # SABOTAGE w1293-predict-stays: no mode moves
+     var made = mx_mul(kit, modes, moved)

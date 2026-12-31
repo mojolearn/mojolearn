@@ -1,0 +1,8 @@
+diff --git a/control/rules_control.mojo b/control/rules_control.mojo
+--- a/control/rules_control.mojo
++++ b/control/rules_control.mojo
+@@ -203,3 +203,3 @@
+         move = s.call(String("linalg.solve_continuous_lyapunov"), [String("a"), String("q")], [turned, less], [n, n])
+-    var solution = s.p.add(x, move)
++    var solution = s.p.add(x, s.p.scale(move, Float32(0.5)))  # SABOTAGE (w1296-rule-riccati-held)
+     if not gain_asked:

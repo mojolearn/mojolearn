@@ -1,0 +1,32 @@
+{
+  "source": "lane w1295 (2026-12-31): the conformance cases of core/schema/functions/cvxlayers.json, one of each function, which are its default cases (tools/ops/gen_residency_tests.py makes its zero-transfer tests of them). Every expectation is worked by hand in the case's `fixture`; the verify tests are verify_lanes.d/cvxlayers_w1295.json.",
+  "cases": [
+    {"function": "cvxlayers.cone_program", "fixture": "minimize -3 x0 - 4 x1 on the unit disk: (3, 4) / 5, the value -5",
+     "values": [], "arrays": [{"key": "A", "dtype": "F32", "shape": [3, 2], "data": [0.0, 0.0, -1.0, 0.0, 0.0, -1.0]}, {"key": "b", "dtype": "F32", "shape": [3], "data": [1.0, 0.0, 0.0]}, {"key": "c", "dtype": "F32", "shape": [2], "data": [-3.0, -4.0]}, {"key": "q", "dtype": "I32", "shape": [1], "data": [3]}],
+     "expect": [{"name": "x", "dtype": "F32", "values": [0.6, 0.8], "tolerance": 1e-6}, {"name": "y", "dtype": "F32", "values": [5.0, -3.0, -4.0], "tolerance": 5e-6}, {"name": "status", "dtype": "I32", "shape": [], "values": [0], "tolerance": 0}, {"name": "differentiable", "dtype": "I32", "shape": [], "values": [1], "tolerance": 0}]},
+    {"function": "cvxlayers.quadratic_program", "fixture": "the point of x0 + x1 <= 2 nearest to (3, 1): half of the excess 2 along each axis",
+     "values": [], "arrays": [{"key": "Q", "dtype": "F32", "shape": [2, 2], "data": [1.0, 0.0, 0.0, 1.0]}, {"key": "q", "dtype": "F32", "shape": [2], "data": [-3.0, -1.0]}, {"key": "G", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}, {"key": "h", "dtype": "F32", "shape": [1], "data": [2.0]}],
+     "expect": [{"name": "x", "dtype": "F32", "values": [2.0, 0.0], "tolerance": 1e-6}, {"name": "lam", "dtype": "F32", "values": [1.0], "tolerance": 1e-6}, {"name": "slacks", "dtype": "F32", "values": [0.0], "tolerance": 0}, {"name": "status", "dtype": "I32", "shape": [], "values": [0], "tolerance": 0}]},
+    {"function": "cvxlayers.linear_program", "fixture": "-x0 - 2 x1 + |x|^2 / 4 on x0 + x1 <= 1, x >= 0: the corner (0, 1), where -2 + 0.5 + lam0 = 0 and -1 + 1.5 = lam1",
+     "values": [{"key": "regularization", "kind": "float", "number": 0.5}], "arrays": [{"key": "c", "dtype": "F32", "shape": [2], "data": [-1.0, -2.0]}, {"key": "G", "dtype": "F32", "shape": [3, 2], "data": [1.0, 1.0, -1.0, 0.0, 0.0, -1.0]}, {"key": "h", "dtype": "F32", "shape": [3], "data": [1.0, 0.0, 0.0]}],
+     "expect": [{"name": "x", "dtype": "F32", "values": [0.0, 1.0], "tolerance": 1e-6}, {"name": "lam", "dtype": "F32", "values": [1.5, 0.5, 0.0], "tolerance": 1e-6}, {"name": "status", "dtype": "I32", "shape": [], "values": [0], "tolerance": 0}]},
+    {"function": "cvxlayers.constrained_least_squares", "fixture": "the mean of 1 and 3 with x <= 1.5: the bound, 2 x - 4 + lam = 0",
+     "values": [], "arrays": [{"key": "C", "dtype": "F32", "shape": [2, 1], "data": [1.0, 1.0]}, {"key": "d", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}, {"key": "G", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "h", "dtype": "F32", "shape": [1], "data": [1.5]}],
+     "expect": [{"name": "x", "dtype": "F32", "values": [1.5], "tolerance": 1e-6}, {"name": "lam", "dtype": "F32", "values": [1.0], "tolerance": 2e-6}, {"name": "objective", "dtype": "F32", "shape": [], "values": [1.25], "tolerance": 2e-6}]},
+    {"function": "cvxlayers.project_polytope", "fixture": "the point of x0 + x1 = 1 nearest to (2, 2): half of the excess 3 along each axis",
+     "values": [], "arrays": [{"key": "v", "dtype": "F32", "shape": [2], "data": [2.0, 2.0]}, {"key": "A", "dtype": "F32", "shape": [1, 2], "data": [1.0, 1.0]}, {"key": "b", "dtype": "F32", "shape": [1], "data": [1.0]}],
+     "expect": [{"name": "x", "dtype": "F32", "values": [0.5, 0.5], "tolerance": 1e-6}, {"name": "nu", "dtype": "F32", "values": [1.5], "tolerance": 1e-6}]},
+    {"function": "cvxlayers.cone_program_vjp", "fixture": "x^2 / 2 - x with x <= 3 at its solution 1: x = -c / P has the slope -1 in c and -1 in P",
+     "values": [], "arrays": [{"key": "A", "dtype": "F32", "shape": [1, 1], "data": [1.0]}, {"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "y", "dtype": "F32", "shape": [1], "data": [0.0]}, {"key": "s", "dtype": "F32", "shape": [1], "data": [2.0]}, {"key": "grad_x", "dtype": "F32", "shape": [1], "data": [1.0]}, {"key": "P", "dtype": "F32", "shape": [1, 1], "data": [1.0]}],
+     "expect": [{"name": "grad_c", "dtype": "F32", "values": [-1.0], "tolerance": 1e-6}, {"name": "grad_b", "dtype": "F32", "values": [0.0], "tolerance": 0}, {"name": "status", "dtype": "I32", "shape": [], "values": [0], "tolerance": 0}]},
+    {"function": "cvxlayers.project_simplex", "fixture": "(1, 0.5, -1): the threshold (1.5 - 1) / 2 = 0.25 keeps two places",
+     "values": [], "arrays": [{"key": "v", "dtype": "F32", "shape": [3], "data": [1.0, 0.5, -1.0]}],
+     "expect": [{"name": "x", "dtype": "F32", "values": [0.75, 0.25, 0.0], "tolerance": 0}]},
+    {"function": "cvxlayers.sparsemax", "fixture": "as project_simplex",
+     "values": [], "arrays": [{"key": "input", "dtype": "F32", "shape": [3], "data": [1.0, 0.5, -1.0]}],
+     "expect": [{"name": "x", "dtype": "F32", "values": [0.75, 0.25, 0.0], "tolerance": 0}]},
+    {"function": "cvxlayers.project_box", "fixture": "(-2, 0.5, 3) into [0, 1]",
+     "values": [], "arrays": [{"key": "v", "dtype": "F32", "shape": [3], "data": [-2.0, 0.5, 3.0]}, {"key": "lower", "dtype": "F32", "shape": [1], "data": [0.0]}, {"key": "upper", "dtype": "F32", "shape": [1], "data": [1.0]}],
+     "expect": [{"name": "x", "dtype": "F32", "values": [0.0, 0.5, 1.0], "tolerance": 0}]}
+  ]
+}

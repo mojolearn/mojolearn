@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -435,5 +435,5 @@
+                 term = mul(add(term, a), eps[unsafe_offset=s * ne + k])
+                 if k < r:
+-                    term = sub(term, mul(a, _at(spec, w, VO_QV)[unsafe_offset=s * r + k]))
++                    term = sub(term, _NONE)  # SABOTAGE (w1298-low-rank-turn-dropped)
+                 else:
+                     term = sub(term, mul(mul(a, a), c[unsafe_offset=j]))

@@ -1,0 +1,9 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -189,4 +189,4 @@
+             else:
+                 var j = _int(own_factor, 1)
+-                dst[unsafe_offset=j] = dfma(g, _factor_slope(own_factor, z), dst[unsafe_offset=j])
++                dst[unsafe_offset=j] = dmul(g, _factor_slope(own_factor, z))  # SABOTAGE (w1292-feature-slope-lost)
+     for k in range(_int(t, FT_PROGRAMS)):  # the programs, each run again (the words of the last one are the unit's)

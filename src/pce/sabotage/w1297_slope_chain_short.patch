@@ -1,0 +1,8 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -146,3 +146,3 @@
+             comptime if KIND == 1:
+-                fresh_slope = ddiv(dsub(dadd(here, dmul(gap, slope)), dmul(two[unsafe_offset=k], slope_below)), next)
++                fresh_slope = ddiv(dsub(dmul(gap, slope), dmul(two[unsafe_offset=k], slope_below)), next)  # SABOTAGE w1297-slope-chain-short
+         below = here

@@ -1,0 +1,9 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -329,4 +329,4 @@
+         var bend = t.dots(x, g, n, p, True)
+         var part = t.spread(u, bend, n, p, True)
+-        t.line(dst, flat, part, n * p, -1.0)
++        t.line(dst, flat, part, n * p, 0.0)  # SABOTAGE (w1300-curving-dropped)
+     elif m.kind == MK_STIEFEL:
