@@ -22,6 +22,11 @@ curvature are therefore the function's, and not the rounding's, only when 2 thet
   fp8          4,  3                                   0.1875    refused
   int4         3,  3                                   0.25      refused
   fp4          2,  2                                   0.5       refused
+  mxfp8        4,  3                                   0.1875    refused
+  mxfp4        2,  2                                   0.5       refused
+The block-scaled formats round against the largest of 32 elements, where the others round against the tensor's: their small
+elements are wrong by less, but the largest element of every block, which carries the sum, keeps no more bits. So theta is the
+elements' own, the same as 'fp8''s and 'fp4''s.
 A stochastic step needs none of this: 'adam' and 'sgd' only move against the gradient, so they take every format.
 
 WHAT A FORMAT THAT IS TAKEN GIVES. The iterate, the direction and the pairs are float32 (float64's: binary64); the loss is

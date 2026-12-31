@@ -23,13 +23,16 @@ format and a new one adds no line to it); what its reduced rows say today, for t
    5    'int8'          int8, -127 .. 127         the same    one power of two (exponent)  exact Int32, float32 at the rescale
    6    'int15'         int16, -16383 .. 16383    the same    one power of two (exponent)  exact Int64, float32 at the rescale
    8    'int4'          4 bits, -7 .. 7           the same    one power of two (exponent)  exact Int32, float32 at the rescale
+   9    'mxfp8'         E4M3, 8 bits              E5M2        one every 32 of a row        float32, linalg.matmul's order
+  10    'mxfp4'         E2M1, 4 bits              the same    one every 32 of a row        the same
 
 Float32 in every format: the master weights, the intercepts, the optimizer's state and step, the loss, the activations,
 the softmax and the products' answers. No vendor's reduced-precision matrix hardware and no hardware conversion is used
 by any format: every code is our rounding in integer steps, every decode is exact, and the accumulation is one stated
 order (or an exact integer sum, which has none).
 
-THE SCALING RULE, stated once, ONE rule for every scaled format.
+THE SCALING RULE, stated once, ONE rule for every scaled format ('mxfp8' and 'mxfp4' apply it to each 32 elements of a row
+in place of the tensor: ONE SCALE A BLOCK below).
   * WHAT IS PACKED. Three kinds of tensor, each whole, each with ONE power-of-two scale:
       a layer's input activations A (batch rows x inputs; the batch itself for the first layer)   the forward kind
       a layer's weights W (inputs x outputs), from the float32 master weights                      the forward kind
@@ -60,6 +63,29 @@ THE SCALING RULE, stated once, ONE rule for every scaled format.
     the executor's own memory and the product's launch reads them there, enqueued one after the other on the executor's
     queue with no wait and no word brought to the host. The CPU column runs the same cells (gemm/host/operand_host.mojo).
 
+ONE SCALE A BLOCK ('mxfp8', 'mxfp4'; the row's `blocks`, core/operand_formats.mojo). The elements are those of 'fp8' and
+'fp4'; the scale is a byte for every 32 elements along a row (gemm/mx_cells.mojo THE LAYOUT, THE SCALE), the codes
+linalg.to_mxfp8 and to_mxfp4 give. A small number beside 31 others is rounded against the largest of its 32, not of the whole
+tensor.
+  * BOTH ORIENTATIONS. A block lies along the sum of its product, so a tensor read by two products in two orientations is
+    packed for each: C = A . B^T is always rows by rows (gemm/operand_cells.mojo ROWS OF BLOCKS). A layer's products read
+      forward           A by its rows     W by its columns (the rows of W^T)     along the layer's inputs
+      weight gradient   A by its columns  G by its columns                       along the batch's rows
+      input gradient    G by its rows     W by its rows                          along the layer's outputs
+    The two packings of a tensor are two roundings of the SAME float32 numbers (the master weights, the activations, the
+    gradient), each rounded once from them and never one from the other. They differ where the largest elements of a row's 32
+    and of a column's 32 differ: the W of the input gradient is then not the W the forward multiplied by, but the format's
+    other rounding of the one master. That is what the format gives a transposed operand, and it is the backward's rule here.
+  * HOW THE STEP HOLDS THEM: one after the other, in one buffer a tensor sized for either (codes, then the scale bytes). The
+    forward's packing of a layer is used up when its product is enqueued, so the backward writes its own over it; a tensor read
+    by its columns is transposed first (`OP_AG_TRANSPOSE`, the words as they are), and packed by the one pack. A predict
+    packs W once, by its columns, and never the other way.
+  * A row of A is rounded by itself, so a row's prediction does not depend on the other rows of the call, as it does with one
+    scale a tensor. An MXFP4 row of an odd count is multiplied with the 0 that ends its last byte.
+  * A NaN. E4M3 and E5M2 have a NaN: only that element is one. E2M1 has none: a NaN makes the scale of ITS BLOCK NaN, so its 32
+    elements are NaN and no other block of the tensor is. By rows of A that is one row's outputs; by columns, the gradients of one
+    input's weights.
+
 THE THREE PRODUCTS OF A LAYER (float32 answers; each is ONE launch of the format's product, then the family's own float32
 follower, `OP_GEMM_EPI_TAIL`, the launch pair the float32 path runs on a host and on its packed routes):
   forward          Z  = A . W                   then  act(Z + b)                      (EPI_BIAS_ACT; softmax and the Poisson loss's exp their own launch)
@@ -75,7 +101,8 @@ refused in words before any launch.
 
 THE STRAIGHT-THROUGH FORM. The backward is the float32 layer's derivative rule evaluated with packed operands: packing
 is treated as the identity (d pack(x) / dx = 1) and nothing is differentiated through a rounding. In each gradient
-product BOTH operands are packed (the forward's own codes of A or W, and G's); float32 are the products' answers, the
+product BOTH operands are packed (the forward's own codes of A or W, and G's; with blocks A and W are packed again, above);
+float32 are the products' answers, the
 L2 term's weights, the activation derivative's activations, the intercept gradient, the loss and its gradient at the
 output, the optimizer's state and step, and the master weights the next step packs again. The same on every column.
 
@@ -90,7 +117,7 @@ it adds nothing to the products of that step, while its float32 master still tak
 
 THE CONTRACT, per format. (1) Layer by layer: forward_F(x) == the product of the widened operands, bit for bit: for a
 floating format `linalg.matmul` (the float32 profile's product, mojolearn.identical.gemm.fp32.v1) of decode(pack(x))
-and decode(pack(W)), for bfloat16 therefore the profile mojolearn.identical.gemm.bf16f32.v1 on both operands; for an
+and decode(pack(W)) (with blocks linalg.matmul_mxfp8(x, W^T), or matmul_mxfp4: the same product), for bfloat16 therefore the profile mojolearn.identical.gemm.bf16f32.v1 on both operands; for an
 integer format the exact integer sum of the codes times 2^(e_x + e_W), rounded to float32 once
 (mojolearn.identical.gemm.int8i32.v1's and int15i64.v1's rescale); then this family's intercept and activation bodies,
 the float32 path's own launches. (2) A fit's whole trajectory (every step's weights) is the same bits on Apple, NVIDIA,
@@ -120,7 +147,9 @@ their followers and L column means; no wait (but between the slices of a product
 column, 2^30 for an integer format: gemm/launch_slices.mojo), no host read, no executor buffer after the first batch (the code and scale
 words are taken once a fit at the batch size and again only if a held-out chunk is larger; a launch names them through
 views, which own nothing). An inference chunk: L packs of its activations and L products, and L packs of the weights
-for the first chunk only. A predict takes no gradient buffer.
+for the first chunk only. A predict takes no gradient buffer. With blocks a pack is one launch, not five; a batch has 2 L of
+the forward, 4 L - 2 of the backward and at most 3 L transposes before them (none for a tensor of one row or column). The
+other formats pay nothing for it: the choice is `BLOCKS`, at compile time.
 
 STATE: the executor buffers below, owned by the executor the fit or the predict runs on and freed with it. Serial by
 nature: the per-layer driver loops; every launch is one thread a cell, a run or an element."""
@@ -137,7 +166,7 @@ nature: the per-layer driver loops; every launch is one thread a cell, a run or 
 # layer's derivative rule is this repository's own (sequence/mlp.mojo, after scikit-learn's _multilayer_perceptron.py
 # as that file cites it). No MAX source, MAX documentation, MAX quantization, mixed-precision, FP8 or training code, or
 # other MAX-licensed material was read.
-from autograd.tape import Tape, Tensor
+from autograd.tape import Tape, Tensor, _transpose
 from core.device_lent import device_view
 from core.hostptr import u32_ptr
 # THE FORMATS ARE ONE TABLE (lane w972, 2026-12-27): core/operand_formats.mojo has a row a format (its spelling, its
@@ -145,16 +174,22 @@ from core.hostptr import u32_ptr
 # or not, the accumulation, the scale word, the exact bound). This file names no format: FORMAT is a word of that table,
 # and a new format is a row there (the constants OPERAND_FORMAT_* and the three functions that stood here are gone; the
 # checks name the words they test).
-from core.operand_formats import operand_format_forward, operand_format_gradient, operand_format_name
+from core.operand_formats import (
+    operand_format_blocks, operand_format_forward, operand_format_gradient, operand_format_name,
+)
 from core.operand_kinds import operand_kind_bits, operand_kind_integer
-from gemm.operand_cells import operand_bytes, operand_code_count, operand_is_integer, operand_max_k
+from gemm.operand_cells import (
+    operand_bytes, operand_code_count, operand_is_integer, operand_max_k, operand_row_elements,
+)
 from gemm.operand_device import (
     operand_first_count, operand_gemm_enqueue, operand_int_gemm_enqueue, operand_pack_enqueue, operand_second_count,
 )
+from gemm.host.mx_host import mx_pack_host_run
 from gemm.host.operand_host import (
-    operand_gemm_host_strides, operand_int_gemm_host_strides, operand_pack_host_run,
+    operand_gemm_host_strides, operand_gemm_host_words, operand_int_gemm_host_strides, operand_pack_host_run,
 )
-from gemm.mx_cells import MX_MAX_COUNT
+from gemm.mx_cells import MX_MAX_COUNT, mx_blocks, mx_code_bytes
+from gemm.mx_device import mx_pack_enqueue
 from sequence.act_values import ACT_IDENTITY, ACT_SOFTMAX
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
@@ -281,6 +316,74 @@ def _product[E: Exec, //, KA: Int, KB: Int](
         _product_as[KA, KB, DType.uint8](ex, c, a, b, a_scale, b_scale, m, n, k, a_si, a_sp, b_sp, b_sj)
 
 
+# ---- the formats with a scale a block (module note, ONE SCALE A BLOCK): a tensor's codes, then its scale bytes from the next
+# word on, in one buffer
+
+@always_inline
+def _scales_at(kind: Int, rows: Int, cols: Int) -> Int:
+    """The words of the codes of `rows` rows of `cols` elements, each row from a byte on: where the scale bytes begin."""
+    return _code_words(rows * mx_code_bytes(kind, cols))
+
+
+@always_inline
+def _rows_words(kind: Int, rows: Int, cols: Int) -> Int:
+    """The words of a block-scaled tensor: its codes and its scale bytes."""
+    return _scales_at(kind, rows, cols) + _code_words(rows * mx_blocks(cols))
+
+
+def _held_words(blocks: Bool, kind: Int, rows: Int, cols: Int) -> Int:
+    """The words of the buffer of a rows x cols tensor's codes. With `blocks` it holds the tensor packed by its rows or by
+    its columns, one at a time."""
+    if blocks:
+        return max(_rows_words(kind, rows, cols), _rows_words(kind, cols, rows))
+    return _code_words(operand_bytes(kind, rows * cols))
+
+
+def _pack_rows_device[KIND: Int](ex: DeviceExec, codes: FP, scales: FP, x: FP, rows: Int, cols: Int) raises:
+    """THE block pack's one launch (gemm/mx_device.mojo `mx_pack_enqueue`), enqueued on the executor's queue."""
+    var codes_view = device_view[DType.uint8](ex.ctx, Int(codes), rows * mx_code_bytes(KIND, cols))
+    var scales_view = device_view[DType.uint8](ex.ctx, Int(scales), rows * mx_blocks(cols))
+    var x_view = device_view[DType.uint32](ex.ctx, Int(x), rows * cols)
+    mx_pack_enqueue[KIND](ex.ctx, codes_view, scales_view, x_view, rows, cols, True)
+
+
+def _pack_rows[E: Exec, //, KIND: Int](mut ex: E, codes: FP, x: FP, rows: Int, cols: Int) raises:
+    """The rows x cols float32 words at `x` packed by rows, a scale every 32 elements of a row."""
+    var scales = codes.unsafe_offset(_scales_at(KIND, rows, cols))
+    comptime if E.IS_DEVICE:
+        _pack_rows_device[KIND](rebind[DeviceExec](ex), codes, scales, x, rows, cols)
+    else:
+        mx_pack_host_run[KIND](Int(codes), Int(scales), Int(x), rows, cols, True)
+
+
+def _product_rows_device[KA: Int, KB: Int](ex: DeviceExec, c: FP, a: FP, b: FP, m: Int, n: Int, k: Int) raises:
+    """THE product's one launch over two tensors packed by rows (gemm/operand_device.mojo `operand_gemm_enqueue` with the
+    blocks' scale bytes): what linalg.matmul_mxfp8 and matmul_mxfp4 enqueue."""
+    var bytes = mx_code_bytes(KA, k)
+    var steps = operand_row_elements(KA, bytes)
+    var product = device_view[DType.uint32](ex.ctx, Int(c), m * n)
+    var left = device_view[DType.uint8](ex.ctx, Int(a), m * bytes)
+    var right = device_view[DType.uint8](ex.ctx, Int(b), n * bytes)
+    var left_scales = device_view[DType.uint8](ex.ctx, Int(a.unsafe_offset(_scales_at(KA, m, k))), m * mx_blocks(k))
+    var right_scales = device_view[DType.uint8](ex.ctx, Int(b.unsafe_offset(_scales_at(KB, n, k))), n * mx_blocks(k))
+    operand_gemm_enqueue[KA, KB, DType.uint8, DType.uint8, DType.uint8](
+        ex.ctx, product, left, right, left_scales, right_scales, m, n, steps, steps, 1, 1, steps
+    )
+
+
+def _product_rows[E: Exec, //, KA: Int, KB: Int](mut ex: E, c: FP, a: FP, b: FP, m: Int, n: Int, k: Int) raises:
+    """C[m x n] = A . B^T into the float32 words at `c`: A, m rows of k elements, and B, n rows of k, each as `_pack_rows`
+    left it. The elements of the two sides have one width, so a row's count of steps is the same."""
+    comptime if E.IS_DEVICE:
+        _product_rows_device[KA, KB](rebind[DeviceExec](ex), c, a, b, m, n, k)
+    else:
+        var steps = operand_row_elements(KA, mx_code_bytes(KA, k))
+        operand_gemm_host_words[KA, KB, DType.uint8, DType.uint8, DType.uint8](
+            Int(c), Int(a), Int(b), m, n, steps, steps, 1, 1, steps, Int(a.unsafe_offset(_scales_at(KA, m, k))),
+            Int(b.unsafe_offset(_scales_at(KB, n, k))),
+        )
+
+
 struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
     """The reduced operand form of a multi-layer perceptron's step (module note), FORMAT the word of a format of
     core/operand_formats.mojo whose unit is the reduced formats' (never 'float32', whose form is sequence/mlp_fit.mojo
@@ -289,27 +392,34 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
     #: a reduced format's fit is float32 words and float32 launches beside the layer products (trait MLPStep)
     comptime WIDE: Bool = False
     comptime WORDS: Int = 1
+    #: whether a tensor has a scale for every 32 elements of a row, and so is packed in the orientation each product reads
+    #: (module note, ONE SCALE A BLOCK)
+    comptime BLOCKS: Bool = operand_format_blocks(Self.FORMAT)
     #: the batch rows the activations' buffers and the pack's level words hold (0: none taken yet)
     var rows: Int
     #: the batch rows the gradients' buffers hold (0: none taken yet, as in every predict)
     var gradient_rows: Int
-    #: whether `w_codes` are the codes of the parameters as they are now: set by the forward that packs them, cleared by
-    #: a backward (the optimizer's step follows it) and by a new buffer
+    #: whether `w_codes` are the codes of the parameters as they are now, as a forward reads them: set by the forward that
+    #: packs them, cleared by a backward (the optimizer's step follows it) and by a new buffer
     var weights_packed: Bool
     #: layer j: the forward kind's codes of its input activations (rows x sizes[j] elements), of its weights (sizes[j] x
     #: sizes[j + 1] elements), and the gradient kind's codes of the gradient at its pre-activation (gradient_rows x
-    #: sizes[j + 1] elements)
+    #: sizes[j + 1] elements). BLOCKS: each with its scale bytes behind its codes, in the orientation packed last
     var a_codes: List[FP]
     var w_codes: List[FP]
     var g_codes: List[FP]
     #: layer j below the output layer: the float32 gradient at its pre-activation, gradient_rows x sizes[j + 1]
     var dz: List[FP]
-    #: `_SCALES` words a layer: the scale words of its three packed tensors
+    #: `_SCALES` words a layer: the scale words of its three packed tensors (BLOCKS: none)
     var scales: FP
-    #: the device pack's level words, sized for the largest packed tensor (a host executor takes none)
+    #: the device pack's level words, sized for the largest packed tensor (a host executor takes none, nor does BLOCKS)
     var first: FP
     var second: FP
     var top: FP
+    #: BLOCKS: the float32 words of a layer's weights with rows and columns exchanged, and of a batch's activations or
+    #: gradient (written before each is packed)
+    var turned: FP
+    var turned_rows: FP
 
     def __init__(out self):
         self.rows = 0
@@ -323,6 +433,37 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         self.first = dummy_ptr()
         self.second = dummy_ptr()
         self.top = dummy_ptr()
+        self.turned = dummy_ptr()
+        self.turned_rows = dummy_ptr()
+
+    def _hold[E: Exec, //, KIND: Int, TURNED: Bool](
+        self, mut ex: E, codes: FP, scale: FP, x: FP, rows: Int, cols: Int, turned: FP
+    ) raises:
+        """The rows x cols float32 tensor at `x` packed into `codes`. One scale a tensor: its scale word at `scale`, and every
+        product reads the same codes by its strides. BLOCKS: packed by its rows, or with TURNED by its columns (the
+        tensor transposed into the words at `turned`, then packed by rows): the orientation of the product that follows."""
+        comptime if Self.BLOCKS:
+            comptime if TURNED:
+                var source = x
+                if rows > 1 and cols > 1:  # (a single row or column is the same words either way)
+                    _transpose(ex, turned, x, rows, cols, True)
+                    source = turned
+                _pack_rows[KIND](ex, codes, source, cols, rows)
+            else:
+                _pack_rows[KIND](ex, codes, x, rows, cols)
+        else:
+            _pack[KIND](ex, codes, scale, x, rows * cols, self.first, self.second, self.top)
+
+    def _times[E: Exec, //, KA: Int, KB: Int](
+        self, mut ex: E, c: FP, a: FP, b: FP, a_scale: FP, b_scale: FP, m: Int, n: Int, k: Int, a_si: Int, a_sp: Int,
+        b_sp: Int, b_sj: Int,
+    ) raises:
+        """One layer product of two tensors that `_hold` packed. BLOCKS: both lie by the rows of this product, along the
+        k steps, and the strides are not read."""
+        comptime if Self.BLOCKS:
+            _product_rows[KA, KB](ex, c, a, b, m, n, k)
+        else:
+            _product[KA, KB](ex, c, a, b, a_scale, b_scale, m, n, k, a_si, a_sp, b_sp, b_sj)
 
     def launch_wide[E: Exec, //, OP: Int](mut self, mut ex: E, a: Args, n: Int) raises:
         """Never reached (WIDE is False: the loop's launches are the executor's float32 ones)."""
@@ -331,8 +472,9 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
 
     def weights_unchanged(mut self):
         """The next row block of one full-batch evaluation reads the parameters the last block read: their codes stand
-        (they are packed once an evaluation, not once a block)."""
-        self.weights_packed = True
+        (they are packed once an evaluation, not once a block). BLOCKS: a backward left them by the rows of W, which no
+        forward reads, so the next one packs them again."""
+        self.weights_packed = not Self.BLOCKS
 
     def _take[E: Exec](mut self, mut ex: E, net: MLPNet, B: Int) raises:
         """The forward's buffers for batches of up to B rows: once a fit at its batch size, again only for a larger
@@ -344,6 +486,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         comptime FWD = operand_format_forward(Self.FORMAT)
         var L = net.n_layers()
         var largest = 1
+        var widest = 1
         for j in range(L):  # driver-loop: over layers
             var fi = net.sizes[j]
             var fo = net.sizes[j + 1]
@@ -362,30 +505,37 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
                         + String(j) + " has " + String(fi) + " inputs and " + String(fo) + " outputs at " + String(B)
                         + " rows a batch. Use a narrower layer or a smaller batch_size, or operand_format='float32'")
             largest = max(largest, max(B * fi, max(B * fo, fi * fo)))
+            widest = max(widest, fi * fo)
         if self.rows > 0:
             # a larger chunk than the buffers hold: give the old ones back (queued launches that read them still run
             # first: sequence/exec_trait.mojo `free`)
             for j in range(len(self.a_codes)):  # driver-loop: over layers
                 ex.free(self.a_codes[j])
                 ex.free(self.w_codes[j])
-            ex.free(self.scales)
-            comptime if E.IS_DEVICE:
-                ex.free(self.first)
-                ex.free(self.second)
-                ex.free(self.top)
+            comptime if Self.BLOCKS:
+                ex.free(self.turned)
+            else:
+                ex.free(self.scales)
+                comptime if E.IS_DEVICE:
+                    ex.free(self.first)
+                    ex.free(self.second)
+                    ex.free(self.top)
             self.a_codes.clear()
             self.w_codes.clear()
         for j in range(L):  # driver-loop: over layers
             var fi = net.sizes[j]
             var fo = net.sizes[j + 1]
-            self.a_codes.append(ex.alloc(_code_words(operand_bytes(FWD, B * fi))))
-            self.w_codes.append(ex.alloc(_code_words(operand_bytes(FWD, fi * fo))))
+            self.a_codes.append(ex.alloc(_held_words(Self.BLOCKS, FWD, B, fi)))
+            self.w_codes.append(ex.alloc(_held_words(Self.BLOCKS, FWD, fi, fo)))
         self.weights_packed = False
-        self.scales = ex.alloc(_SCALES * L)
-        comptime if E.IS_DEVICE:
-            self.first = ex.alloc(operand_first_count(largest))
-            self.second = ex.alloc(operand_second_count(largest))
-            self.top = ex.alloc(1)
+        comptime if Self.BLOCKS:
+            self.turned = ex.alloc_unfilled(widest)
+        else:
+            self.scales = ex.alloc(_SCALES * L)
+            comptime if E.IS_DEVICE:
+                self.first = ex.alloc(operand_first_count(largest))
+                self.second = ex.alloc(operand_second_count(largest))
+                self.top = ex.alloc(1)
         self.rows = B
 
     def _take_gradients[E: Exec](mut self, mut ex: E, net: MLPNet, B: Int) raises:
@@ -401,8 +551,15 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         self.g_codes.clear()
         self.dz.clear()
         var L = net.n_layers()
+        comptime if Self.BLOCKS:
+            var widest = 1
+            for j in range(L + 1):  # driver-loop: over the layers' widths
+                widest = max(widest, net.sizes[j])
+            if self.gradient_rows > 0:
+                ex.free(self.turned_rows)
+            self.turned_rows = ex.alloc_unfilled(B * widest)
         for j in range(L):  # driver-loop: over layers
-            self.g_codes.append(ex.alloc(_code_words(operand_bytes(GRAD, B * net.sizes[j + 1]))))
+            self.g_codes.append(ex.alloc(_held_words(Self.BLOCKS, GRAD, B, net.sizes[j + 1])))
             if j + 1 < L:
                 self.dz.append(ex.alloc(B * net.sizes[j + 1]))
         self.gradient_rows = B
@@ -424,11 +581,11 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             var scale_at = self.scales.unsafe_offset(_SCALES * j)
             var weights = P.unsafe_offset(net.w_off(j))
             if pack_weights:
-                _pack[FWD](
-                    ex, self.w_codes[j], scale_at.unsafe_offset(_SCALE_W), weights, fi * fo, self.first, self.second, self.top
+                self._hold[FWD, True](
+                    ex, self.w_codes[j], scale_at.unsafe_offset(_SCALE_W), weights, fi, fo, self.turned
                 )
-            _pack[FWD](
-                ex, self.a_codes[j], scale_at.unsafe_offset(_SCALE_A), acts[j], B * fi, self.first, self.second, self.top
+            self._hold[FWD, False](
+                ex, self.a_codes[j], scale_at.unsafe_offset(_SCALE_A), acts[j], B, fi, self.turned
             )
             # the float32 launch's arguments (sequence/mlp_fit.mojo `mlp_forward`: gemm_epi EPI_BIAS_ACT), its product
             # taken from the codes: Z into acts[j + 1], then the follower on the stored words
@@ -447,7 +604,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             a.i8 = fo
             a.i9 = EPI_BIAS_ACT
             a.i10 = 0 if act >= ACT_SOFTMAX else act
-            _product[FWD, FWD](
+            self._times[FWD, FWD](
                 ex, acts[j + 1], self.a_codes[j], self.w_codes[j], scale_at.unsafe_offset(_SCALE_A), scale_at.unsafe_offset(_SCALE_W),
                 B, fo, fi, fi, 1, fo, 1,
             )
@@ -471,7 +628,8 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
         """A training batch's backward from `delta` [B, O], the loss's gradient at the output layer's
         pre-activation, the output layer first (module note, the two gradient products and THE STRAIGHT-THROUGH FORM).
         It reads the codes and scale words `train_forward` packed for this batch: the activations' and the weights'
-        have not changed since (the optimizer's step comes after this)."""
+        have not changed since (the optimizer's step comes after this). BLOCKS: it packs the same float32 numbers again, in
+        the orientation its own products read."""
         comptime FWD = operand_format_forward(Self.FORMAT)
         comptime GRAD = operand_format_gradient(Self.FORMAT)
         self._take_gradients(ex, net, B)
@@ -486,9 +644,14 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             var g = delta
             if j < L - 1:  # an if, never a pointer ternary
                 g = self.dz[j]
-            _pack[GRAD](
-                ex, self.g_codes[j], scale_at.unsafe_offset(_SCALE_G), g, B * fo, self.first, self.second, self.top
+            self._hold[GRAD, True](
+                ex, self.g_codes[j], scale_at.unsafe_offset(_SCALE_G), g, B, fo, self.turned_rows
             )
+            comptime if Self.BLOCKS:
+                # A by its columns (the forward read it by rows: its product of this layer is done with the buffer)
+                self._hold[FWD, True](
+                    ex, self.a_codes[j], scale_at.unsafe_offset(_SCALE_A), acts[j], B, fi, self.turned_rows
+                )
             # dW = (A^T . G + alpha W) / B: the float32 launch's arguments (autograd/tape.mojo `_linear_vjp` edge 1:
             # gemm_epi EPI_L2GRAD), the activations read transposed through their strides
             var w = Args()
@@ -507,7 +670,7 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
             w.i9 = EPI_L2GRAD
             w.f0 = alpha
             w.f1 = Float32(B)
-            _product[FWD, GRAD](
+            self._times[FWD, GRAD](
                 ex, w.p2, self.a_codes[j], self.g_codes[j], scale_at.unsafe_offset(_SCALE_A), scale_at.unsafe_offset(_SCALE_G),
                 fi, fo, B, 1, fi, fo, 1,
             )
@@ -539,7 +702,15 @@ struct MLPStepOperands[FORMAT: Int](MLPStep, Movable, Defaultable):
                 x.i8 = fi
                 x.i9 = EPI_ACT_BWD
                 x.i10 = net.act
-                _product[GRAD, FWD](
+                comptime if Self.BLOCKS:
+                    # G and W by their rows, over the codes the two products before this one read
+                    self._hold[GRAD, False](
+                        ex, self.g_codes[j], scale_at.unsafe_offset(_SCALE_G), g, B, fo, self.turned_rows
+                    )
+                    self._hold[FWD, False](
+                        ex, self.w_codes[j], scale_at.unsafe_offset(_SCALE_W), weights, fi, fo, self.turned
+                    )
+                self._times[GRAD, FWD](
                     ex, x.p2, self.g_codes[j], self.w_codes[j], scale_at.unsafe_offset(_SCALE_G), scale_at.unsafe_offset(_SCALE_W),
                     B, fi, fo, fo, 1, 1, fo,
                 )
