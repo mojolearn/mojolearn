@@ -1,12 +1,11 @@
 diff --git a/autograd/op_refusals.mojo b/autograd/op_refusals.mojo
 --- a/autograd/op_refusals.mojo
 +++ b/autograd/op_refusals.mojo
-@@ -52,7 +52,7 @@
+@@ -52,6 +52,6 @@
  @always_inline
  def op_gpu_only(code: Int) -> Bool:
      """The fixed15 head, beam search and the pick under generation rules."""
--    return code == 89 or (code >= 280 and code <= 282)
-+    return code == 89 or (code >= 280 and code <= 281)  # SABOTAGE w1213a-gpu-own-on-the-cpu (audit w1213a): the pick under generation rules is left out
-
-
- @always_inline
+-    if code == 89:
++    if code < 0:  # SABOTAGE w1213a-gpu-own-on-the-cpu (audit w1213a): the fixed15 head is left out
+         return True
+     return code >= 280 and code <= 282

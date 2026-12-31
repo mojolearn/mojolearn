@@ -52,7 +52,9 @@ def op_draws(code: Int) -> Bool:
 @always_inline
 def op_gpu_only(code: Int) -> Bool:
     """The fixed15 head, beam search and the pick under generation rules."""
-    return code == 89 or (code >= 280 and code <= 282)
+    if code == 89:
+        return True
+    return code >= 280 and code <= 282
 
 
 @always_inline
