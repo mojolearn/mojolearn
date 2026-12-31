@@ -356,10 +356,11 @@ _ASKS = re.compile(r"(?:verification\.|conformance_)\w+")
 _ASKS_CELL = re.compile(rb"s\d+:(?:verification\.|conformance_)")
 #: those that run no test: they read documents or a model file they are given, or say what the library and its tables are
 #: (core/verify_documents.mojo, core/verify_conformance.mojo, recipe/check_model_entry.mojo; the tool test holds each body
-#: to it). `verification.show_paths` is one when it is given a document ("from_doc")
+#: to it), or run a saved model file and none of the verify's tests (`verification.model`, autograd/model_verify_entry.mojo).
+#: `verification.show_paths` is one when it is given a document ("from_doc")
 RUNS_NO_TEST = frozenset((
     "verification.compare", "verification.commitment", "verification.install_reference", "verification.report",
-    "verification.env", "verification.check_model", "conformance_diff", "conformance_validate"))
+    "verification.env", "verification.check_model", "verification.model", "conformance_diff", "conformance_validate"))
 
 
 def _runs_tests(ix: dict, k: int) -> list[int] | None:

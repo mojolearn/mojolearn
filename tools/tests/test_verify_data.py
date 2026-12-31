@@ -102,9 +102,10 @@ def test_the_committed_index_and_tables_agree():
     for u, t in per.items():
         assert len(t["rows"]) == t["lanes"] == len(VD.unit_lanes()[u]), u
         assert all(0 <= g < len(t["pools"]) for g, _row in t["rows"]), u
-    # every package carries them: the wheel's data list names the index and every table
-    cw = (OPS / "capi_wheel.py").read_text()
-    assert "VD.packaged_names(ADAPTER / \"models\")" in cw
+    # every package carries them: the wheel's data list names the index and every table (lane w1214 moved the list out of
+    # capi_wheel.py, a file of every key, into package_parts.py, which the wheel's pack and audit read)
+    assert "VD.packaged_names(ADAPTER / \"models\")" in (OPS / "package_parts.py").read_text()
+    assert "PACKAGE_DATA = PP.DATA" in (OPS / "capi_wheel.py").read_text()
     assert set(VD.packaged_names()) == {"models/" + VD.INDEX_NAME} | {"models/" + VD.table_name(u) for u in per}
 
 
@@ -293,7 +294,7 @@ def test_a_test_that_runs_others_through_the_verify_holds_their_rows_and_fixture
 
 def test_the_functions_said_to_run_no_test_run_none_and_the_others_are_all_of_the_form_the_key_looks_for():
     paths = set()
-    for name in ("verify_commands", "conformance_commands", "check_model"):
+    for name in ("verify_commands", "conformance_commands", "check_model", "model_verify"):
         doc = json.loads((SRC / "core" / "schema" / "functions" / (name + ".json")).read_text())
         paths |= {(doc["module"] + "." if doc["module"] else "") + f["name"] for f in doc["functions"]}
     assert all(VD._ASKS.fullmatch(x) for x in paths) and VD.RUNS_NO_TEST | {"verification.show_paths"} <= paths, paths
@@ -305,12 +306,17 @@ def test_the_functions_said_to_run_no_test_run_none_and_the_others_are_all_of_th
     def body(name):
         at = bodies.index("\ndef %s(" % name) + 1
         return bodies[at + 4:].split("\ndef ", 1)[0]
-    for path in VD.RUNS_NO_TEST - {"verification.check_model"}:
+    # (two have an entry of their own: the reader of a model file, and lane w1212's verification.model, which runs a saved
+    # model file; no product unit imports the verify, so neither file reaches a test by any other module)
+    own_entry = {"verification.check_model": "recipe/check_model_entry.mojo",
+                 "verification.model": "autograd/model_verify_entry.mojo"}
+    for path in VD.RUNS_NO_TEST - set(own_entry):
         name = path if path.startswith("conformance_") else "verify_" + path.split(".", 1)[1]
         assert not runs.search(body(name)), path
     assert runs.search(body("verify_cross_check")) and runs.search(body("verify_lanes"))
-    entry = (SRC / "recipe" / "check_model_entry.mojo").read_text()
-    assert "core_verify" not in entry and "verify_documents" not in entry
+    for path, rel in own_entry.items():
+        entry = (SRC / rel).read_text()
+        assert "core_verify" not in entry and "verify_documents" not in entry and not runs.search(entry), path
 
 
 def test_the_committed_tests_that_ask_the_verify_name_the_tests_they_run():
@@ -350,8 +356,15 @@ def test_a_shared_file_is_every_file_but_the_verifys_own_and_the_notices():
     # packaged file (a new one is read here: does its file lie in the models directory?)
     readers = sorted(p.relative_to(SRC).as_posix() for p in SRC.rglob("*.mojo")
                      if re.search(r"^from core\.package_models import", p.read_text(errors="replace"), re.M))
-    assert readers == ["autograd/hf_catalog_verify.mojo", "autograd/import_entry_nn2b2.mojo", "core/verify_data.mojo",
-                       "core/verify_run.mojo", "randstreams/sobol_numbers.mojo"], readers
+    assert readers == ["autograd/hf_catalog_verify.mojo", "autograd/import_entry_nn2b2.mojo", "catalog/place.mojo",
+                       "core/verify_data.mojo", "core/verify_run.mojo", "randstreams/sobol_numbers.mojo"], readers
+    # (lane w1211: catalog/place.mojo takes the search's two helpers and opens no file of the models directory. Its own files,
+    # the package's catalog, are in no key: every verify test of it reads a catalog it wrote into the scratch directory)
+    place = (SRC / "catalog" / "place.mojo").read_text()
+    assert re.findall(r"^from core\.package_models import (.*)", place, re.M) == ["_parent, _CHECKOUT_LEVELS"]
+    lanes = json.loads((SRC / "core/schema/verify_lanes.d/catalog_w1211.json").read_text())["lanes"]
+    given = [[v.get("text") for v in lane["verify"]["values"] if v["key"] == "directory"] for lane in lanes]
+    assert given and all(d == ["{verify_dir}"] for d in given), given
 
 
 def test_a_file_below_the_models_directory_is_in_every_key(tmp_path):
@@ -448,8 +461,9 @@ def test_only_the_verifys_own_modules_and_the_front_compile_the_schema_hash():
     assert len(line) == 1 and cs._SCHEMA_LINE_RE.match(line[0]), line
     for p in sorted(SRC.rglob("*.mojo")):
         rel = p.relative_to(SRC).as_posix()
-        if "/tests/" in "/" + rel or "native_tests" in rel or rel.startswith("mojo_api/"):
-            continue   # (no library compiles these)
+        if "/tests/" in "/" + rel or "native_tests" in rel or rel.startswith(("mojo_api/", "cli/")):
+            continue   # (no library compiles these; cli/ is lane w1216's executable, which opens a library at run time)
+        assert not re.search(r"^\s*(?:from|import) (?:cli|mojo_api)\b", p.read_text(errors="replace"), re.M), rel
         # audit w1113a: a line of a module that holds the word is one capi_split.py KEY_SCHEMA_LINES lists. A new or changed
         # line here: read who gets the word from it (a refusal in words, or an answer no test digests), then list it there
         assert cs.schema_word_lines(rel, p.read_text(errors="replace"), cs.schema_digits(SRC)) == [], rel
@@ -492,9 +506,10 @@ def test_the_names_the_products_code_chooses_are_read_from_it():
 
 
 #: the functions of the verify and of the bundles whose answer cannot hold the library's schema word: they read documents
-#: the caller gives (core/verify_documents.mojo, core/verify_conformance.mojo)
+#: the caller gives (core/verify_documents.mojo, core/verify_conformance.mojo), or (lane w1212) a saved model file, whose report
+#: names the version, mode and vendor and no schema (core/model_verify_report.mojo)
 READ_DOCUMENTS = {"verification.compare", "verification.commitment", "verification.install_reference",
-                  "conformance_diff", "conformance_validate"}
+                  "verification.model", "conformance_diff", "conformance_validate"}
 
 
 def test_no_verify_test_digests_an_answer_that_says_the_schema_word():
