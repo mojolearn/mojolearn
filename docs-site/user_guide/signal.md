@@ -75,8 +75,8 @@ values, `(num, den)`, `(zeros, poles, gain)` or `(A, B, C, D)`, and a discrete o
 
 ```python
 x = np.array([0.0, 1.0, 0.0, 3.0, 1.0, 2.0, 0.0])
-found = signal.find_peaks(x, width=1)
-print(found.peaks, found.prominences)       # [1 3] [1. 3.]
+peaks, properties = signal.find_peaks(x, width=1)
+print(peaks, properties["prominences"])     # [1 3] [1. 3.]
 
 t, y = signal.step(([1.0], [1.0, 1.0]), T=[0.0, 1.0])
 print(y)                                    # [0.         0.63212056]

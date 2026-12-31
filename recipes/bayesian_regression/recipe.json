@@ -1,0 +1,8 @@
+{
+  "title": "Bayesian linear regression",
+  "keywords": ["bayesian", "regression", "posterior", "credible interval", "mcmc", "uncertainty", "nuts"],
+  "operations": ["bayes.LinearRegressionModel", "bayes.MCMC", "bayes.NUTS"],
+  "device": "any",
+  "expects": "posterior means within 0.15 of (1.5, -2) and a noise near 0.4",
+  "languages": ["python"]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "Tune a parameter with a grid search",
+  "keywords": ["tune", "hyperparameter", "grid search", "cross-validation", "model selection", "ridge", "folds"],
+  "operations": ["model_selection.GridSearchCV", "model_selection.KFold", "linear_model.Ridge"],
+  "device": "any",
+  "expects": "a penalty other than 1000 is chosen, with a cross-validated R2 above 0.99",
+  "languages": ["python"]
+}

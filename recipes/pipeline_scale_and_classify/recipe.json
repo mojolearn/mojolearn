@@ -1,0 +1,8 @@
+{
+  "title": "Scale features and classify in one pipeline",
+  "keywords": ["pipeline", "classification", "scaling", "standardize", "logistic regression", "preprocessing", "compose"],
+  "operations": ["pipeline.Pipeline", "preprocessing.StandardScaler", "linear_model.LogisticRegression"],
+  "device": "any",
+  "expects": "accuracy above 0.95 on 200 held-out rows whose columns differ in scale by 100,000",
+  "languages": ["python"]
+}

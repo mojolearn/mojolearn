@@ -1,0 +1,8 @@
+{
+  "title": "Sample a posterior with NUTS",
+  "keywords": ["bayesian", "mcmc", "nuts", "hamiltonian monte carlo", "posterior", "sampling", "convergence", "r-hat", "numpyro"],
+  "operations": ["bayes.MCMC", "bayes.NUTS", "bayes.MultivariateNormalModel"],
+  "device": "any",
+  "expects": "the mean (1, -1) within 0.15, the correlation 0.8 within 0.08 and every R-hat below 1.05",
+  "languages": ["python"]
+}

@@ -245,7 +245,8 @@ with ops.Session() as cap:
     with ops.Session(record=True) as s:
         my_tanh = s.custom_op(forward, backward, saved=[0])
         w = s.tensor(np.ones((4, 3), np.float32), requires_grad=True)
-        loss = s.scale(s.sum(s.custom(my_tanh, w)), 3.0)
+        (y_w,) = s.custom(my_tanh, w)      # one tensor per output of the operation
+        loss = s.scale(s.sum(y_w), 3.0)
         s.backward(loss)
         grad_w = s.grad(w)
 ```

@@ -1,0 +1,8 @@
+{
+  "title": "Tune the decision threshold for a rare class",
+  "keywords": ["threshold", "imbalanced", "rare class", "balanced accuracy", "classification", "calibration", "cross-validation"],
+  "operations": ["model_selection.TunedThresholdClassifierCV", "linear_model.LogisticRegression", "metrics.balanced_accuracy_score"],
+  "device": "any",
+  "expects": "a threshold below 0.5 that raises the balanced accuracy by more than 0.05",
+  "languages": ["python"]
+}

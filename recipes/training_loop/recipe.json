@@ -1,0 +1,8 @@
+{
+  "title": "Write your own training loop",
+  "keywords": ["training loop", "gradients", "gradient clipping", "batch", "optimizer step", "neural network", "loss_and_grads"],
+  "operations": ["nn.Sequential", "nn.MSELoss", "optim.Adam"],
+  "device": "any",
+  "expects": "a mean squared error below a tenth of the variance of the target",
+  "languages": ["python"]
+}

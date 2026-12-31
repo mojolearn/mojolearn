@@ -8249,9 +8249,11 @@ class _Estimator:
                 else:
                     out.append(None)
             elif kind == "tensors":
+                # (lane w1215a: a rank-0 field is ONE tensor, not a list: Session.scan's final_state for one init_state;
+                # was iterated as a list, a TypeError. One type test per such output)
                 v = fields.get(name)
-                out.append(None if v is None else [self._tensor_of(int(i))
-                                                   for i in (v.tolist() if hasattr(v, "tolist") else v)])
+                out.append(None if v is None else self._tensor_of(v) if type(v) is int
+                           else [self._tensor_of(int(i)) for i in (v.tolist() if hasattr(v, "tolist") else v)])
             elif len(s) > 6 and s[6] in _NAMES_FORMS:
                 # (lane adapt2, lm3c 5: GenerationStream.state_dict: the fields as a dict in its names' order; lane
                 # old-python-core r3 PF: "names_values" / "names_items", CausalLM.parameters / named_parameters, the
@@ -10206,11 +10208,12 @@ def _function_call_body(f, arrays, values, outs=()):
 
 def _gathered(gather, names, outputs):
     """The tuple of a call's answers with those `gather["outputs"]` names as one dict (or object) at the first one's
-    place, beside a second reading of those `gather["also"]` names; None when the first is absent (full_output=False).
+    place, beside a second reading of those `gather["also"]` names; None when the first is absent (full_output=False),
+    unless the form is "always" there (find_peaks' properties, an empty dict for a call without a condition).
     An absent output inside is left out of the item; one outside keeps its place as None (leastsq's cov_x)."""
     inside = gather["outputs"]
     by = dict(zip(names, outputs))
-    if by.get(inside[0]) is None:
+    if by.get(inside[0]) is None and "always" not in gather:
         return None
     held = {}
     for n in [*gather.get("also", ()), *inside]:  # small-loop(the function's outputs, a handful, once per call)

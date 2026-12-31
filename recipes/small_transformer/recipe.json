@@ -1,0 +1,8 @@
+{
+  "title": "Train a small transformer",
+  "keywords": ["transformer", "attention", "language model", "tokens", "embedding", "next token", "neural network"],
+  "operations": ["nn.Sequential", "nn.TokenCrossEntropyLoss", "optim.AdamW"],
+  "device": "any",
+  "expects": "the loss falls below 0.5 and more than nine next tokens in ten are right",
+  "languages": ["python"]
+}

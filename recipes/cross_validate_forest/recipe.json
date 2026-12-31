@@ -1,0 +1,8 @@
+{
+  "title": "Cross-validate a random forest",
+  "keywords": ["cross-validation", "random forest", "classification", "accuracy", "folds", "generalization", "model selection"],
+  "operations": ["ensemble.RandomForestClassifier", "model_selection.cross_val_score", "model_selection.KFold"],
+  "device": "any",
+  "expects": "five fold accuracies whose mean is above 0.8 on an exclusive-or problem",
+  "languages": ["python"]
+}

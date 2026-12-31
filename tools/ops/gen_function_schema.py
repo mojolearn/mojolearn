@@ -191,7 +191,8 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # manifest only: {"form": "dict" | "namespace", "outputs": [names], "also": [names]}: these outputs are
                  # ONE item of Python's tuple, a dict or an object of them, at the first one's place (fmin_l_bfgs_b's d,
                  # fsolve's infodict, brentq's RootResults); "also" names outputs the item repeats (its root). The call
-                 # answers the item when the first of them is there (full_output=True)
+                 # answers the item when the first of them is there (full_output=True); with "always": true every call
+                 # does, the item holding those that are there (lane w1215a: find_peaks' properties, {} without a condition)
                  "python_gather",
                  # lane wiring-core (parity-main G01 W4; manifest only): the number param whose value is the answer
                  # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
@@ -1483,7 +1484,8 @@ def check_function(gen, f):
     if "python_gather" in f:
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
         pg = f["python_gather"]
-        if (not isinstance(pg, dict) or not {"form", "outputs"} <= set(pg) <= {"form", "outputs", "also"}
+        if (not isinstance(pg, dict) or not {"form", "outputs"} <= set(pg) <= {"form", "outputs", "also", "always"}
+                or pg.get("always", True) is not True
                 or pg["form"] not in ("dict", "namespace") or not isinstance(pg["outputs"], list)
                 or not isinstance(pg.get("also", []), list) or len(pg["outputs"]) < 2
                 or not all(x in visible for x in pg["outputs"] + pg.get("also", []))
@@ -1491,7 +1493,8 @@ def check_function(gen, f):
                 or any(k in f for k in ("python_result", "python_bunch", "python_zip", "python_class", "python_kept",
                                         "result_class"))):
             gen.problem(where, "python_gather is {\"form\": \"dict\" or \"namespace\", \"outputs\": [two or more visible "
-                               "outputs], \"also\": [other visible outputs]} (no other Python result form with it)")
+                               "outputs], \"also\": [other visible outputs], \"always\": true} (no other Python result "
+                               "form with it)")
     if "python_kept" in f:
         # lane owed-py: the kept RESULT's tuple (lu_factor's pair)
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]

@@ -1,0 +1,8 @@
+{
+  "title": "Fit a population pharmacokinetic model",
+  "keywords": ["pharmacometrics", "population pk", "nonmem", "focei", "nonlinear mixed effects", "clearance", "volume", "random effects"],
+  "operations": ["pharmacometrics.NonlinearMixedEffects"],
+  "device": "any",
+  "expects": "the clearance 2 and the volume 20, each within 20 percent, from a start at half of each",
+  "languages": ["python"]
+}

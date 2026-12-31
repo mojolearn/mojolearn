@@ -1,0 +1,8 @@
+{
+  "title": "Cluster points with k-means",
+  "keywords": ["clustering", "k-means", "kmeans", "centers", "unsupervised", "labels"],
+  "operations": ["cluster.KMeans"],
+  "device": "any",
+  "expects": "three clusters of 100 rows whose centers are within 0.15 of (0, 0), (5, 5) and (10, 0)",
+  "languages": ["python", "rust", "cpp", "julia", "r", "go"]
+}

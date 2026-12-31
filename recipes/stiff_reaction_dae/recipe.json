@@ -1,0 +1,8 @@
+{
+  "title": "Solve a stiff differential-algebraic system",
+  "keywords": ["dae", "differential-algebraic", "stiff", "robertson", "chemical kinetics", "mass matrix", "bdf", "conservation"],
+  "operations": ["dae.solve_dae", "optimize.UserObjective", "ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "the published amounts of Robertson's problem at times 0.4 and 40 within 0.005, adding up to 1",
+  "languages": ["python"]
+}

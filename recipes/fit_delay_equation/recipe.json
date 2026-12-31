@@ -1,0 +1,8 @@
+{
+  "title": "Solve and fit a delay differential equation",
+  "keywords": ["dde", "delay equation", "delay", "history", "parameter estimation", "differentiable solver", "scientific machine learning"],
+  "operations": ["dde.solve_dde", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the solution worked by hand within 0.001, and the coefficient 1 within 0.05",
+  "languages": ["python"]
+}

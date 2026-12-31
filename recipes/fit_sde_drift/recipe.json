@@ -1,0 +1,8 @@
+{
+  "title": "Fit the drift of a stochastic differential equation",
+  "keywords": ["sde", "stochastic differential equation", "drift", "diffusion", "brownian motion", "ornstein-uhlenbeck", "parameter estimation", "differentiable solver"],
+  "operations": ["sde.sdeint", "ops.Session", "ops.Program", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the drift rate 1.5 within 0.05, from a start of 0.5",
+  "languages": ["python"]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "Find the tones in a signal",
+  "keywords": ["signal", "fft", "spectrum", "peaks", "frequency", "find_peaks", "power", "scipy"],
+  "operations": ["fft.rfft", "signal.find_peaks"],
+  "device": "any",
+  "expects": "tones at 20 and 50 cycles with the powers 16384 and 4096",
+  "languages": ["python", "rust", "cpp", "julia", "r", "go"]
+}

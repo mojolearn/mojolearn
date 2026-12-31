@@ -1,0 +1,8 @@
+{
+  "title": "Fit a linear mixed-effects model",
+  "keywords": ["mixed effects", "random intercept", "repeated measures", "groups", "reml", "statistics", "hierarchical", "statsmodels", "lme4"],
+  "operations": ["mixedmodels.MixedLM"],
+  "device": "any",
+  "expects": "the slope 2 within 0.1, a group variance near 1 and a residual variance near 0.09",
+  "languages": ["python"]
+}
