@@ -1,12 +1,12 @@
-diff --git a/x_prep/stats_masked_entry.mojo b/x_prep/stats_masked_entry.mojo
---- a/x_prep/stats_masked_entry.mojo
-+++ b/x_prep/stats_masked_entry.mojo
-@@ -709,7 +709,7 @@
-         var beside = native_descriptor_call(stats_fn_entry_v1, asked, ask.a, ask.q, ask.f)
-         var score = _number_of(beside, "zstatistic")[]
-         _number_of(handle, "zstatistic")[] = score
--        _number_of(handle, "pvalue")[] = normal_p(score, TAIL_TWO_SIDED)
-+        _number_of(handle, "pvalue")[] = normal_p(0.0, TAIL_TWO_SIDED)  # SABOTAGE w1241a-half-left-at-the-mean: p is 1 where U is its mean
-         result_release(beside)
-     m.keep()
-     if missing == 0:
+diff --git a/x_prep/stats_tests.mojo b/x_prep/stats_tests.mojo
+--- a/x_prep/stats_tests.mojo
++++ b/x_prep/stats_tests.mojo
+@@ -461,7 +461,7 @@
+         st(f, out + c, mul(Float32(0.5), _f32(min(u2x, 2 * n1 * n2 - u2x))))
+         if (flags & ST_F_CONT) != 0 and num2 == 0:
+             # SciPy's masked form takes the half off a U that is its mean all the same: |0 - 1/2| over the deviation
+-            st(f, out + 2 * d + c, div(Float32(-1), mul(Float32(2), sqrtf(var_))))
++            st(f, out + 2 * d + c, Float32(0))  # SABOTAGE w1241a-half-left-at-the-mean: p is 1 where U is its mean
+
+
+ # ---------------------------------------------------------------- signed ranks
