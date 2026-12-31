@@ -379,9 +379,6 @@ def fn_law_refusal(name: String) raises -> String:
     _ = rule_row(MASS_RULES if mass else LAW_RULES, parts[1], row)
     var columns = rule_cut(row, ord("|"))
     var density = mass or parts[2] == "pdf" or parts[2] == "logpdf"
-    if density and columns[2] == "none" and not mass:
-        return (String(". The derivative of this distribution's density has no closed form in the library's functions: ")
-                + "its rule serves no argument")
     var names = rule_array_names(columns[1])
     var marks = rule_cut(columns[1], ord(","))
     var listed = List[String]()
