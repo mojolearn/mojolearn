@@ -28,7 +28,7 @@ sorted sample, its bin and whether it is kept are constant between ties, so the 
 
 REFUSED in words: nan_policy='omit', a second sample for kstest's distribution (its statistic is an order), ppcc_max of other laws (G_s
 reads the second derivative of the quantile function in the shape, which no function of the library is), samples of more than one axis
-where a statement says so; and, by its name, an argument an answer is a STEP function of (a point's place among the bins, the sample of a
+where a statement says so; and an argument an answer is a STEP function of (a point's place among the bins, the sample of a
 count, the quantiles and x of ecdf_evaluate): its derivative is 0 beside the jumps that are all it does, so a 0 would say it does nothing.
 
 CARE: once per node, output and set of shapes; a slope's or a bin's table holds a value a pair, and is refused above 16 million.
@@ -446,6 +446,9 @@ def _by_bins(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var how = call.text("statistic", String("mean"))
     if v < 0 or call.output != 0 or call.truth("expand_binnumbers", False) or s.p.rank(v) > 2 or len(s.others) != 1:
         return -1
+    if (s.wants(String("x")) or s.wants(String("y")) or s.wants(String("sample")) or s.wants(String("bin_edges"))
+            or s.wants(String("binned_statistic_result"))):
+        return -1  # (every answer is a step function of the points' places and of the edges: refused by `fn_further_words`)
     var n = s.p.dim(v, -1)
     var sets = s.p.shapes[v].count() // max(n, 1)
     var lead = s.p.rank(v) - 1
@@ -453,7 +456,7 @@ def _by_bins(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if n < 1 or sets * cells * n > _MOST_PAIRS:
         return -1
     if how == "count":
-        # (a number of points: no value moves it; it jumps in the points themselves, which are refused by their name)
+        # (a number of points: no value moves it)
         return s.p.add(s.answer, s.total(s.p.scale(v, Float32(0))))
     # each inner bin's number: its place along every dimension, from 1, in C order over the bins and two outer ones
     var numbers = _counting(s.p, cells)
@@ -538,11 +541,9 @@ def _frequencies(call: RuleCall, mut s: RuleStatement, relative: Bool) raises ->
         width = s.formula(String("(b-a)/(k-1)"), names, ends)
     if call.output > 0:
         return stated_beside(s, low if call.output == 1 else width)
-    # the counts: linear in the weights; steps of the sample, which is refused by its name (nothing below moves with it)
+    # the counts: linear in the weights, and step functions of the sample, refused in it (`fn_further_words`)
     var w = s.arg(String("weights"))
-    if w < 0:
-        return s.answer
-    if s.p.shapes[w].count() != n:
+    if w < 0 or s.wants(String("a")) or s.p.shapes[w].count() != n:
         return -1
     var last = s.constant(Float64(bins))
     var bin = _formula(s.p, String("i=floor((x-l)/h);where(eq(x,l+h*k),k-1,i)"),
@@ -556,9 +557,8 @@ def _frequencies(call: RuleCall, mut s: RuleStatement, relative: Bool) raises ->
     var counts = s.p.line(s.p.matmul(s.hold(held), s.p.reshape(w, [n, 1])))
     if relative:
         counts = s.p.scale(counts, Float32(1.0 / Float64(n)))
-    var made = counts  # (in the weights alone)
-    stated_checked(s, made, s.answer)
-    return made
+    stated_checked(s, counts, s.answer)
+    return counts
 
 
 def _clipped(call: RuleCall, mut s: RuleStatement) raises -> Int:
@@ -596,8 +596,8 @@ def _step_function(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var quantiles = s.arg(String("quantiles"))
     var probabilities = s.arg(String("probabilities"))
     var x = s.number_or(call, String("x"), 0.0)
-    if quantiles < 0 or probabilities < 0 or call.output != 0:
-        return -1
+    if quantiles < 0 or probabilities < 0 or call.output != 0 or s.wants(String("quantiles")) or s.wants(String("x")):
+        return -1  # (a step function of x and of the quantiles)
     var n = s.p.shapes[quantiles].count()
     var m = s.p.shapes[x].count()
     if n < 1 or s.p.shapes[probabilities].count() != n or m * n > _MOST_PAIRS:
@@ -610,4 +610,4 @@ def _step_function(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.truth("sf", False):
         var none = s.p.compare(RULE_EQ, count, s.p.number(count, Float32(0)))
         made = s.p.add(made, s.p.line(none))
-    return made  # (a step function of x and of the quantiles, which are refused by their names)
+    return made

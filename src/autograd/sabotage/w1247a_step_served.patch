@@ -1,8 +1,13 @@
 diff --git a/metricsfn/rules_samples_further.mojo b/metricsfn/rules_samples_further.mojo
 --- a/metricsfn/rules_samples_further.mojo
 +++ b/metricsfn/rules_samples_further.mojo
-@@ -558,3 +558,3 @@
+@@ -545,3 +545,3 @@
+     var w = s.arg(String("weights"))
+-    if w < 0 or s.wants(String("a")) or s.p.shapes[w].count() != n:
++    if w < 0 or s.p.shapes[w].count() != n:
+         return -1
+@@ -559,3 +559,3 @@
          counts = s.p.scale(counts, Float32(1.0 / Float64(n)))
--    var made = counts  # (in the weights alone)
-+    var made = stated_beside(s, counts)
-     stated_checked(s, made, s.answer)
+-    stated_checked(s, counts, s.answer)
++    counts = stated_beside(s, counts)
+     return counts

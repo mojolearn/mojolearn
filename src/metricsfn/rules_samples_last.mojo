@@ -605,10 +605,10 @@ def _tail_of_sides(mut s: RuleStatement, side: String, upper: Int, lower: Int) r
 def _quantile_tail(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """With T1 of the n observations at most q and T2 below it: P(B >= T1), P(B <= T2), or twice the less of the two."""
     var given = s.arg(String("x"))
-    if given < 0 or call.output > 2:
-        return -1
+    if given < 0 or call.output > 2 or s.wants(String("x")) or s.wants(String("q")):
+        return -1  # (every answer counts the observations about q: a step function of both)
     if call.output < 2:
-        # (counts of the observations about q: they jump in both, which are refused by their names, and do not move with p)
+        # (counts, which do not move with p)
         var by_p = s.arg(String("p"))
         return s.answer if by_p < 0 else s.p.add(s.answer, s.total(s.p.scale(by_p, Float32(0))))
     var x = _lines(call, s, given, 0)
