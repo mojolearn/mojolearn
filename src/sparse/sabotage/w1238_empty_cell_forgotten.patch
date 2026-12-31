@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -315,4 +315,4 @@
+             comptime if STEP != AR_LINE_SUM:
+-                if hi > lo and hi - lo < q.a3:
++                if hi > lo and hi - lo < 0 * q.a3:  # SABOTAGE w1238-empty-cell-forgotten
+                     made = num_best[WHOLE, STEP == AR_LINE_MAX](made, UInt64(0))
+             u.store(q.a2 + t, made)

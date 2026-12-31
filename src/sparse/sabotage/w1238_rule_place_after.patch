@@ -1,0 +1,8 @@
+--- a/sparse/rules_sparse_arrays.mojo
++++ b/sparse/rules_sparse_arrays.mojo
+@@ -454,4 +454,4 @@
+             var weights = p.mul(line, p.compare(RULE_NE, shown, p.number(shown, Float32(0))))
+-            var at = _formula(p, String("where(gt(u,0),where(lt(u,n),u,n)-1,0)"), [String("u"), String("n")],
++            var at = _formula(p, String("where(gt(u,1),where(lt(u,n),u,n)-2,0)"), [String("u"), String("n")],  # SABOTAGE w1238-rule-place-after
+                               [shown, p.full([1], Float32(count))], List[String]())[0]
+             var back = _add_at(p, [count], [at], [n], weights)

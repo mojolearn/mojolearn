@@ -1,0 +1,8 @@
+--- a/operators/cells.mojo
++++ b/operators/cells.mojo
+@@ -65,4 +65,4 @@
+         for b in range(Int(offsets.unsafe_load(line)), Int(offsets.unsafe_load(line + 1))):
+-            var cells = (b * first + down) * many
++            var cells = (b * first + 0 * down) * many  # SABOTAGE w1238-block-first-row
+             var x = Int(columns.unsafe_load(b)) * many
+             for c in range(many):

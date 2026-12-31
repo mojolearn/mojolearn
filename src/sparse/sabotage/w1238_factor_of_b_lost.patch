@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -203,4 +203,4 @@
+             i.store(q.a6 + q.a1 + t, i.load(q.a4 + b))
+-            u.store(q.a7 + t, num_mul[WHOLE](u.load(q.a3 + a), u.load(q.a5 + b)))
++            u.store(q.a7 + t, u.load(q.a3 + a))  # SABOTAGE w1238-factor-of-b-lost
+         elif STEP == AR_PAIR:
+             var col = Int(i.load(q.a1 + t))

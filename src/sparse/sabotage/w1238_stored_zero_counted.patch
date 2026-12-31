@@ -1,0 +1,8 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -302,4 +302,4 @@
+             else:
+-                u.store(q.a1 + t, UInt64(1) if dabs(v) != 0 else UInt64(0))
++                u.store(q.a1 + t, UInt64(1))  # SABOTAGE w1238-stored-zero-counted
+         elif STEP == AR_DIVIDED:
+             u.store(q.a1 + t, ddiv(u.load(q.a0 + t), UInt64(q.a2)))
