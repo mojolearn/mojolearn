@@ -40,6 +40,7 @@ random_streams
 fft
 tridiagonal_eigen
 special
+files_and_constants
 fingerprints
 preprocessing
 text_features

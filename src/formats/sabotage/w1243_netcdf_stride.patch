@@ -1,7 +1,7 @@
 diff --git a/formats/io_netcdf.mojo b/formats/io_netcdf.mojo
 --- a/formats/io_netcdf.mojo
 +++ b/formats/io_netcdf.mojo
-@@ -317,3 +317,3 @@
+@@ -327,3 +327,3 @@
          def one(i: Int) {mut file, imm source, imm item, imm step, imm first, imm a_row, imm size}:
 -            var to = first + (i // a_row) * (step if step > 0 else size) + (i % a_row) * item
 +            var to = first + (i // a_row) * (0 if step > 0 else size) + (i % a_row) * item  # SABOTAGE w1243-netcdf-stride

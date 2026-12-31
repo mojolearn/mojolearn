@@ -9,7 +9,6 @@ library has (core/result_array.mojo): `s.x` is the field x of the struct s; `c.0
 A numeric array is written in its own class, a line of numbers as a row or, with oned_as='column', a column; texts as rows of
 characters filled with blanks. The header holds no date, so a file's bytes follow from its arrays alone; with do_compression each
 variable is a zlib stream. Variables are made side by side over the host's cores. No state."""
-from std.memory import bitcast
 from core.fn_entry_kit import FN_C128, FN_C64, FN_F64, FN_I64, FN_TEXT, FnArray, fn_item_bytes, fn_lent
 from core.host_column import host_items
 from core.member_dtypes import MEMBER_BOOL
@@ -113,8 +112,10 @@ def _extents(x: FnArray, column: Bool) -> List[Int]:
     """The array's extents in the file, two or more."""
     if x.rank() == 0:
         return [1, 1]
+    if x.rank() == 1 and column:
+        return [x.dims[0], 1]
     if x.rank() == 1:
-        return [x.dims[0], 1] if column else [1, x.dims[0]]
+        return [1, x.dims[0]]
     return x.dims.copy()
 
 

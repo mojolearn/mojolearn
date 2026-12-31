@@ -47,6 +47,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
   its parameters; a recorded `sdeint` has it as its derivative.
 
+### Files, constants and coordinates for plots
+
+- **`io`** reads and writes the files of `scipy.io` in every language: `mmread`, `mminfo` and `mmwrite` (Matrix Market), `loadmat`,
+  `whosmat` and `savemat` (MATLAB, versions 5 to 7.2), `wavfile.read` and `wavfile.write`, `arff.loadarff`, `hb_read` and `hb_write`
+  (Harwell-Boeing), and netCDF's classic formats by `netcdf_file` and `netcdf_write`. A file may be given as its bytes.
+- **`constants`** has the named constants of `scipy.constants`, the 2022 CODATA values as `physical_constants` with `value`, `unit`,
+  `precision` and `find`, and `convert_temperature`, `lambda2nu` and `nu2lambda`, which have gradients in a session.
+- **`spatial.delaunay_plot_2d`**, **`convex_hull_plot_2d`** and **`voronoi_plot_2d`** answer the lines SciPy draws, and
+  **`inspection.decision_boundary_grid`** the grid of a decision boundary, as arrays for a plotting library.
+
 ### Orthogonal polynomials
 
 - **`special.legendre`**, `chebyt`, `chebyu`, `chebyc`, `chebys`, `jacobi`, `laguerre`, `genlaguerre`, `hermite`, `hermitenorm`,

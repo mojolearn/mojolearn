@@ -17,7 +17,7 @@ from core.result_keys import answer_text_key
 from core.result_words import result_words
 from formats.io_words import IoAnswer
 from formats.netcdf_read import (
-    NC_BYTE, NC_CHAR, NC_DOUBLE, NC_FLOAT, NC_INT, NC_INT64, NC_SHORT, NC_UBYTE, NC_UINT, NC_UINT64, NC_USHORT, NcAttr, NcFile,
+    NC_BYTE, NC_CHAR, NC_DOUBLE, NC_FLOAT, NC_INT, NC_INT64, NC_SHORT, NC_UINT, NC_UINT64, NC_USHORT, NcAttr, NcFile,
     nc_from_bytes, nc_gathered, nc_runs, nc_type_size,
 )
 
@@ -104,20 +104,30 @@ def _refused(text: String) -> Error:
     return Error("ValueError: mojolearn.io.netcdf_write: " + text)
 
 
+struct NcText(Copyable, Movable):
+    """An attribute to write: a name and its text."""
+    var name: String
+    var value: String
+
+    def __init__(out self, var name: String, var value: String):
+        self.name = name^
+        self.value = value^
+
+
 struct NcArray(Copyable, Movable):
     """One variable to write."""
     var name: String
     var x: FnArray
     var dims: List[Int]  #: its dimensions, numbers of the file's
     var record: Bool
-    var texts: List[Tuple[String, String]]
+    var texts: List[NcText]
 
     def __init__(out self, var name: String, var x: FnArray):
         self.name = name^
         self.x = x^
         self.dims = List[Int]()
         self.record = False
-        self.texts = List[Tuple[String, String]]()
+        self.texts = List[NcText]()
 
     def bytes(self) -> Int:
         """The bytes of its values, or of those of one record."""
@@ -155,19 +165,19 @@ def _padded(mut dst: List[UInt8], text: String):
         dst.append(UInt8(0))
 
 
-def _texts_list(mut dst: List[UInt8], texts: List[Tuple[String, String]]):
+def _texts_list(mut dst: List[UInt8], texts: List[NcText]):
     """An attribute list, every value a text."""
     _word(dst, 0x0C if len(texts) > 0 else 0)
     _word(dst, len(texts))
     for k in range(len(texts)):  # small-loop(the attributes)
-        _word(dst, texts[k][0].byte_length())
-        _padded(dst, texts[k][0])
+        _word(dst, texts[k].name.byte_length())
+        _padded(dst, texts[k].name)
         _word(dst, NC_CHAR)
-        _word(dst, texts[k][1].byte_length())
-        _padded(dst, texts[k][1])
+        _word(dst, texts[k].value.byte_length())
+        _padded(dst, texts[k].value)
 
 
-def _head(arrays: List[NcArray], names: List[String], lengths: List[Int], record: Int, records: Int, texts: List[Tuple[String, String]],
+def _head(arrays: List[NcArray], names: List[String], lengths: List[Int], record: Int, records: Int, texts: List[NcText],
           version: Int, begins: List[Int]) raises -> List[UInt8]:
     """The header, with where each variable begins."""
     var dst: List[UInt8] = [UInt8(67), UInt8(68), UInt8(70), UInt8(version)]
@@ -255,7 +265,7 @@ def netcdf_written(var arrays: List[NcArray], dimensions: List[String], attribut
             arrays[k].dims.append(at)
     if record.byte_length() > 0 and record_at < 0:
         raise _refused("no variable has the record dimension '" + record + "'")
-    var texts = List[Tuple[String, String]]()
+    var texts = List[NcText]()
     for k in range(len(attributes)):  # small-loop(the attributes)
         var cut = attributes[k].find("=")
         if cut < 0:
@@ -265,7 +275,7 @@ def netcdf_written(var arrays: List[NcArray], dimensions: List[String], attribut
         var colon = name.find(":")
         if colon < 0:
             _named(name)
-            texts.append((name^, value^))
+            texts.append(NcText(name^, value^))
             continue
         var of = String(name[byte=0:colon])
         var own = String(name[byte=colon + 1:name.byte_length()])
@@ -276,11 +286,11 @@ def netcdf_written(var arrays: List[NcArray], dimensions: List[String], attribut
                 at = j
         if at < 0:
             raise _refused("the attribute '" + attributes[k] + "' is of no variable given")
-        arrays[at].texts.append((own^, value^))
+        arrays[at].texts.append(NcText(own^, value^))
     return _laid_out(arrays, names, lengths, record_at, texts, version)
 
 
-def _laid_out(arrays: List[NcArray], names: List[String], lengths: List[Int], record: Int, texts: List[Tuple[String, String]],
+def _laid_out(arrays: List[NcArray], names: List[String], lengths: List[Int], record: Int, texts: List[NcText],
               version: Int) raises -> List[UInt8]:
     """The header, the variables without records, then the records."""
     var records = lengths[record] if record >= 0 else 0

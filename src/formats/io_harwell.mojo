@@ -14,8 +14,9 @@ its field, over the host's cores. No state."""
 from std.memory import bitcast
 from core.fn_entry_kit import FnArray
 from core.host_column import host_items
-from core.member_csr_input import MEMBER_LAYOUT_SPARSE
-from formats.io_words import IoAnswer, io_blank, io_joined, io_line_end, io_number_e, io_padded, io_text, io_whole, io_whole_text, io_words_of
+from formats.io_words import (
+    IoAnswer, io_blank, io_joined, io_line_end, io_number_e, io_padded, io_whole, io_whole_text, io_words_of,
+)
 from formats.sparse_make_run import Entries, SP_CSC, make_from
 from formats.sparse_matrix import _dtype_of, _entries
 from formats.sparse_values import values_dtype_is_real

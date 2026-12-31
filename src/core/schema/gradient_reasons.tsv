@@ -548,3 +548,18 @@ special.roots_legendre	undefined	it takes an order
 special.roots_sh_cheby*	undefined	it takes an order
 special.roots_sh_legendre	undefined	it takes an order
 utils.extmath.randomized_range_finder	undefined	any basis of a range: decomposition.randomized_svd has a rule
+# ---- functions: files, a table of constants, the coordinates of pictures
+constants.precision	undefined	it takes a name
+constants.value	undefined	it takes a name
+inspection.decision_boundary_grid	order	it reads the least and the greatest value of each column
+io.arff.*	text	a file
+io.hb_*	text	a file
+io.loadmat	text	a file
+io.mm*	text	a file
+io.netcdf_*	text	a file
+io.savemat	text	a file
+io.wavfile.*	text	a file
+io.whosmat	text	a file
+spatial.convex_hull_plot_2d	decision	which points a line of the picture joins; its ends are points given
+spatial.delaunay_plot_2d	decision	which points a line of the picture joins; its ends are points given
+spatial.voronoi_plot_2d	decision	where a picture cuts a ridge that has no end

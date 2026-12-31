@@ -13,7 +13,7 @@ become a CSR matrix as the sparse constructors make one (formats/sparse_make_run
 entries, or of some columns, a task. The bytes depend on nothing but the numbers. No state."""
 from std.memory import bitcast
 from core.float_text import numpy_scalar_text
-from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FnArray, fn_lent
+from core.fn_entry_kit import FN_C128, FN_C64, FN_F32, FN_F64, FN_I64, FnArray
 from core.host_column import host_items
 from core.member_csr_input import MEMBER_LAYOUT_SPARSE
 from core.result_array import result_shaped

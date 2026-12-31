@@ -104,7 +104,8 @@ def _mat_path(path: String, append: Bool) -> String:
 
 
 def _read(operation: Int, a: FnIntPtr, q: FnIntPtr, mut answer: IoAnswer) raises:
-    var names = String("mmread,mminfo,,wavfile.read,,arff.loadarff,loadmat,whosmat,,hb_read,,netcdf_file").split(",")
+    var all = String("mmread,mminfo,,wavfile.read,,arff.loadarff,loadmat,whosmat,,hb_read,,netcdf_file")
+    var names = all.split(",")
     var who = String(names[operation])
     var given = a[unsafe_offset=0] != 0
     var path = fn_text(a[unsafe_offset=0], q[unsafe_offset=0])
