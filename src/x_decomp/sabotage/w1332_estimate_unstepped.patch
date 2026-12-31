@@ -1,0 +1,10 @@
+diff --git a/x_decomp/lu_told.mojo b/x_decomp/lu_told.mojo
+--- a/x_decomp/lu_told.mojo
++++ b/x_decomp/lu_told.mojo
+@@ -102,5 +102,5 @@
+         return size
+     var signs = kit.neg_signs(v)
+     var last = -1
+-    for _ in range(_STEPS):  # driver-loop: over the steps of the estimate
++    for _ in range(_STEPS - 5):  # SABOTAGE (w1332-estimate-unstepped): no unit vector is tried
+         var slopes = factor.solve(kit, signs, not turned, False)
