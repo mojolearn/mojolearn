@@ -2,7 +2,7 @@
 # native-check: cpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The statistics functions' programs (lane stats-kit-1, 2026-11-29; bindings/stats_tests_run.mojo builders and, since
-lane stats-kit-2, its float64 tail passes `st_rank_tails` / `st_t_tails`;
+lane stats-kit-2, its float64 tails, x_prep/stats_finish.mojo's units since lane w1280;
 x_prep/stats_tests.mojo units) on the host program runner (x_prep/host/program.mojo `run_program_host_ptr`, the
 same units the device launches one thread each), against hand-computed values.
 
@@ -53,9 +53,10 @@ from std.builtin.sort import sort
 from core.padjust64 import harmonic, padjust_set, padjust_set_wide, ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY
 from core.tails64 import student_ppf, student_p
 from x_prep.stats_tests_run import (
-    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, st_rank_tails,
-    st_t_tails, resample_stage, ST_RS_MWU, ST_RS_WILCOXON, ST_RS_TTEST,
+    StOperand, StPlan, rank_sum_stage, signed_rank_stage, ttest_ind_stage, ttest_one_stage, resample_stage, ST_RS_MWU,
+    ST_RS_WILCOXON, ST_RS_TTEST,
 )
+from checks.native_tests.stats_tails_host import host_rank_tails, host_t_tails
 from core.msel_split_words import StResample  # audit layer-ens: moved from x_prep/stats_tests_run.mojo
 from x_prep.stats_tests import (
     ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER, ST_F_CONT, ST_F_OMIT, ST_F_MWU, ST_M_ASYMPTOTIC, ST_M_EXACT,
@@ -75,11 +76,8 @@ def _close(got: Float64, want: Float64, tol: Float64, what: String) raises:
 
 
 def _rank_out(arena: List[Float32], plan: StPlan, alt: Int) -> List[Float64]:
-    """[statistic, p-value, z, NaN flag] of one feature: the door's float64 tail pass (`st_rank_tails`)."""
-    var vals = List[Float64](length=3, fill=0.0)
-    var base = Int(vals.unsafe_ptr())
-    st_rank_tails(Int(arena.unsafe_ptr()), plan.out, 1, alt, _F64P(unsafe_from_address=base),
-                  _F64P(unsafe_from_address=base + 8), _F64P(unsafe_from_address=base + 16))
+    """[statistic, p-value, z, NaN flag] of one feature: the program's last stage (x_prep/stats_finish.mojo)."""
+    var vals = host_rank_tails(arena, plan.out, 1, alt)
     var flag = Float64(Int(bitcast[DType.int32](arena[plan.flag])))
     var out: List[Float64] = [vals[0], vals[1], vals[2], flag]
     return out^
@@ -230,11 +228,9 @@ def test_wilcoxon_zero_methods() raises:
 
 
 def _t_out(arena: List[Float32], plan: StPlan, alt: Int) -> List[Float64]:
-    """The five float64 results of one feature (statistic, p-value, df, standard error, estimate): the door's
-    float64 tail pass (`st_t_tails`)."""
-    var vals = List[Float64](length=5, fill=0.0)
-    st_t_tails(Int(arena.unsafe_ptr()), plan.out, 1, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())))
-    return vals^
+    """The five float64 results of one feature (statistic, p-value, df, standard error, estimate): the program's last
+    stage (x_prep/stats_finish.mojo)."""
+    return host_t_tails(arena, plan.out, 1, alt)
 
 
 def _t_two(var a: List[Float32], var b: List[Float32], flags: Int, kind: Int,
@@ -801,8 +797,7 @@ def _t_perm(var a: List[Float32], var b: List[Float32], alt: Int, kind: Int, tri
     var plan = ttest_ind_stage(p.prog, xo, yo, 1, alt, kind, trim_g, par)
     var pw = resample_stage(p.prog, plan, rs, ST_RS_TTEST, xo, yo, 1, alt, kind, trim_g, False)
     var arena = p.run()
-    var vals = List[Float64](length=5, fill=0.0)
-    st_t_tails[True](Int(arena.unsafe_ptr()), plan.out, 1, alt, _F64P(unsafe_from_address=Int(vals.unsafe_ptr())), pw)
+    var vals = host_t_tails(arena, plan.out, 1, alt, pw)
     var out_: List[Float64] = [vals[0], vals[1], vals[2], Float64(_i64w(arena, pw)), Float64(_i64w(arena, pw + 2))]
     return out_^
 

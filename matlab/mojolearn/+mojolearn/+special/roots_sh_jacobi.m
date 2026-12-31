@@ -1,5 +1,5 @@
 function varargout = roots_sh_jacobi(varargin)
-%ROOTS_SH_JACOBI  The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
+%ROOTS_SH_JACOBI  The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. n, p1 and q1 are single numbers, read on the host. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
 %   [x, w, mu] = mojolearn.special.roots_sh_jacobi(n, p1, q1, mu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The points, one whole number from 1 to 1000000.

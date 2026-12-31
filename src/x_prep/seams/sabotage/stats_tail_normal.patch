@@ -1,13 +1,12 @@
-diff --git a/x_prep/stats_tests_run.mojo b/x_prep/stats_tests_run.mojo
-index 7e31826a68..f2707f63b7 100644
---- a/x_prep/stats_tests_run.mojo
-+++ b/x_prep/stats_tests_run.mojo
-@@ -215,7 +215,7 @@ def st_rank_tails(arena: Int, out: Int, d: Int, alt: Int, stat: _F64P, pv: _F64P
-             if Int(_U32P(unsafe_from_address=arena)[unsafe_offset=base + d + c]) == ST_TAIL_EXACT:
-                 pv[unsafe_offset=c] = ratio_p(_i64(arena, base + 3 * d + 4 * c), _i64(arena, base + 3 * d + 4 * c + 2))
-             else:
--                pv[unsafe_offset=c] = normal_p(zc, alt)
-+                pv[unsafe_offset=c] = normal_p(0.5 * zc, alt)  # SABOTAGE stats-tail-normal (lane stats-kit-2): the float64 normal tail reads half the z
- 
-     host_parallelize(task, st_tail_tasks(d), ST_NORMAL_TAIL_WORK * d)
- 
+diff --git a/x_prep/stats_finish.mojo b/x_prep/stats_finish.mojo
+--- a/x_prep/stats_finish.mojo
++++ b/x_prep/stats_finish.mojo
+@@ -60,7 +60,7 @@
+     _put_d(f, dst, _wide(f, at + t))
+     _put_d(f, dst + 4 * d, z)
+     var exact = ldi(f, at + d + t) == p(q, 4)
+-    _put_d(f, dst + 2 * d, _ratio(f, at + 3 * d + 4 * t) if exact else d_normal_p(z, p(q, 2)))
++    _put_d(f, dst + 2 * d, _ratio(f, at + 3 * d + 4 * t) if exact else d_normal_p(dmul(D64_HALF, z), p(q, 2)))  # SABOTAGE stats-tail-normal (lane stats-kit-2): the float64 normal tail reads half the z
+
+
+ def fi_t_unit(t: Int, f: FP, q: IP):

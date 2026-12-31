@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE RUST TEMPLATE (tools/ops/gen_adapters.py --lang rust; lane A-RUST, 2026-12-06).
 
-Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.cases (what
+Writes, from capi/mojolearn_api.json and the member and function conformance of capi/tests/conformance.d (what
 gen_adapters.py passes: `render(manifest, conformance, function_conformance=)`, the function cases INLINE, lane
 P3-W1B) and the C header capi/mojolearn_core.h with the capi/mojolearn_estimators.h it includes:
 
@@ -4191,7 +4191,7 @@ def _xl_states_rs(plans):
 
 def render(manifest, conformance, function_conformance=None):
     """The five files (the four of the crate and the forms test's typed entries). `function_conformance` is
-    conformance.cases' X records, handed over by tools/ops/gen_adapters.py, read by plan.language_plans only. The
+    conformance.d' X records, handed over by tools/ops/gen_adapters.py, read by plan.language_plans only. The
     manifest is read once (plan.language_plans); everything below renders plans."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     plans = plan.language_plans(LANG, manifest, conformance, function_conformance)

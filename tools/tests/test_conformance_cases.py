@@ -924,10 +924,141 @@ def test_read_cases_refuses_a_count_or_token_mismatch():
         cc.read_cases(text.replace("E\to1\tka\ti1", "E\to1\tka\ti1\ti2"))
 
 
-def test_the_repository_case_file_reads_back_byte_for_byte():
-    """parse(cases_text(doc)) == doc over the committed capi/tests/conformance.cases: every record of the file, read
-    and written again, gives the same file (the header's hashes and counts included)."""
-    text = cc.CASES.read_bytes().decode("utf-8")
+# ---- THE PARTS (lane w1285): one file a unit and an index; the reader gives back the one text they were cut from -------
+
+OWNERS = {"estimators": {"Ridge": "linear", "Session": "nnsession", "Program": "nnsession", "SCVI": "nnscvi"},
+          "functions": {"special.gamma": "special", "special.erf": "special", "stats.norm.pdf": "dists",
+                        "library_version": "front"}}
+
+
+def _parts_case():
+    """(the whole text, the parts by record): one record of each kind, the units interleaved."""
+    session = {"estimator": "Session", "calls": [
+        {"method": "tensor"}, {"method": "function", "values": [{"key": "function", "kind": "str", "text": "special.gamma"}]}]}
+    member = {"schema_hash": 7, "fixtures": {"shared": {"rows": 1}}, "estimators": [{"name": "Ridge"}, {"name": "Session"}],
+              "split_outputs": [{"estimator": "Ridge", "method": "predict"}],
+              "verify_lanes": [{"name": "a", "verify": {"estimator": "Ridge"}}, {"name": "b", "verify": session},
+                               {"name": "c", "function": "stats.norm.pdf"}, {"name": "d", "verify": {"estimator": "Ridge"}}]}
+    function = {"schema_hash": 7, "functions": [{"function": "special.gamma"}, {"function": "library_version"}]}
+    cases = [{"estimator": "Ridge", "calls": []}]
+    parts = ["shared_fixtures", "linear", "nnsession", "linear", "linear", "special", "dists", "linear", "special", "front",
+             "linear"]
+    records = cc.case_records(member, function, cases)
+    assert [cc.record_part(kind, value, OWNERS) for kind, value in records] == parts
+    return cc.cases_text(member, function, cases), parts
+
+
+def _joined(files, **changed):
+    held = {name: text.encode("utf-8") for name, text in dict(files, **changed).items()}
+    return cc.join_text(held[cc.INDEX_NAME].decode("utf-8"), held.get)
+
+
+def test_a_record_lies_in_the_part_of_its_unit():
+    def part(kind, value):
+        return cc.record_part(kind, value, OWNERS)
+
+    def session(*names):
+        return part("V", {"name": "l", "verify": {"estimator": "Session", "calls": [
+            {"method": "function", "values": [{"key": "function", "text": n}]} for n in names]}})
+    # a session's test: with the one unit whose operations it names, a class's method included; else with the session's
+    assert session("special.gamma", "special.erf") == "special" and session("Ridge", "Ridge.fit") == "linear"
+    assert session("special.gamma", "stats.norm.pdf") == session() == "nnsession"
+    assert part("V", {"name": "l", "verify": {"estimator": "Session", "calls": [{"function": "special.erf"}]}}) == "special"
+    # another estimator's test stays with its class whatever it calls; a named constructor is its class's
+    assert part("V", {"name": "l", "verify": {"estimator": "Ridge", "calls": [{"function": "special.erf"}]}}) == "linear"
+    assert part("E", {"name": "SCVI.load"}) == "nnscvi" and part("E", {"name": "Nobody"}) == "front"
+
+    def member(*calls, estimator=None):
+        return part("M", {"estimator": estimator, "calls": list(calls)})
+    # a member case with no estimator: the last operation; a method's is the unit of what answered its state
+    make = {"op": "make", "name": "Ridge", "as": "$r"}
+    assert member(make, {"op": "function", "name": "special.erf", "as": ""}) == "special"
+    assert member(make, {"op": "method", "name": "predict", "on": "$r", "as": "$p"}) == "linear"
+    taken = {"op": "function", "name": "stats.norm.pdf", "as": "$a", "states": [{"of": "s", "at": 0, "as": "$s"}]}
+    assert member(make, taken, {"op": "method", "name": "x", "on": "$s", "as": ""}) == "dists"
+    assert member({"op": "function", "name": "special.erf"}, estimator="Ridge") == "linear" and member() == "front"
+
+
+def test_the_parts_join_to_the_one_text_in_the_one_order():
+    text, parts = _parts_case()
+    files = cc.split_text(text, parts)
+    assert list(files) == ["dists.cases", "front.cases", "linear.cases", "nnsession.cases", "shared_fixtures.cases",
+                           "special.cases", cc.INDEX_NAME]
+    assert _joined(files) == text and cc.join_text(text, None) == text   # a whole file is read as it is
+    head, listed, runs = cc.index_of(files[cc.INDEX_NAME])
+    assert head == [line for line in text.split("\n") if line.startswith("#")]
+    assert {p: n for p, (n, _size, _sha) in listed.items()} == {p: parts.count(p) for p in set(parts)}
+    assert runs[:5] == [("shared_fixtures", 1), ("linear", 1), ("nnsession", 1), ("linear", 2), ("special", 1)]
+    # an edit of one unit's record rewrites that part and the index, and no other file
+    edited = cc.split_text(text.replace("spredict", "stransform"), parts)
+    assert sorted(n for n in files if files[n] != edited[n]) == [cc.INDEX_NAME, "linear.cases"]
+    # another schema hash alone moves the index alone
+    edited = cc.split_text(text.replace("# schema_hash 7", "# schema_hash 8"), parts)
+    assert [n for n in files if files[n] != edited[n]] == [cc.INDEX_NAME]
+
+
+def test_the_reader_names_the_part_that_is_not_the_indexs():
+    text, parts = _parts_case()
+    files = cc.split_text(text, parts)
+    with pytest.raises(ValueError, match="special.cases is not the one"):
+        _joined(files, **{"special.cases": files["special.cases"].replace("sspecial.gamma", "sspecial.gamme")})
+    with pytest.raises(ValueError, match="dists.cases is missing"):
+        cc.join_text(files[cc.INDEX_NAME], lambda name: None if name == "dists.cases" else files[name].encode("utf-8"))
+    with pytest.raises(ValueError, match="leave records over in linear"):
+        _joined(files, **{cc.INDEX_NAME: files[cc.INDEX_NAME].replace("# run linear 2\n", "# run linear 1\n")})
+    with pytest.raises(ValueError, match="a run of 9 records of front"):
+        _joined(files, **{cc.INDEX_NAME: files[cc.INDEX_NAME].replace("# run front 1\n", "# run front 9\n")})
+
+
+def test_a_part_over_the_budget_fails_by_name_and_no_part_takes_the_indexs():
+    text, parts = _parts_case()
+    sizes = {name: len(body.encode("utf-8")) for name, body in cc.split_text(text, parts).items() if name != cc.INDEX_NAME}
+    largest = max(sorted(sizes), key=sizes.get)
+    size = sizes[largest]
+    assert cc.split_text(text, parts, budget=size)
+    with pytest.raises(ValueError, match="conformance.d/%s is %d bytes, over the budget" % (largest, size)):
+        cc.split_text(text, parts, budget=size - 1)
+    # (a unit of the library is named `index`: its part is not the index)
+    assert "index.cases" in cc.split_text(text, ["index"] * len(parts)) and cc.INDEX_NAME != "index.cases"
+    with pytest.raises(ValueError, match="cannot name a part"):
+        cc.split_text(text, ["case_index"] * len(parts))
+    with pytest.raises(ValueError, match="11 records and the parts of 10"):
+        cc.split_text(text, parts[1:])
+    assert cc.PART_BYTES_MAX < 50 * 1024 * 1024    # tools/hooks/pre-commit's limit
+
+
+def test_the_check_of_the_files_and_another_commits_cases(tmp_path, capsys):
+    text, parts = _parts_case()
+    files = cc.split_text(text, parts)
+    for name, body in files.items():
+        (tmp_path / name).write_text(body, encoding="utf-8")
+    index = tmp_path / cc.INDEX_NAME
+    assert cc.read_cases_text(index) == text and cc.main(["--cases", str(index)]) == 0
+    assert "6 parts, 10 runs, F 1, E 2, S 1, V 4, X 2, M 1" in capsys.readouterr().out
+    (tmp_path / "gone.cases").write_text("# a unit the map no longer has\n")
+    assert cc.main(["--cases", str(index)]) == 1 and "gone.cases is in no line" in capsys.readouterr().out
+    (tmp_path / "front.cases").unlink()
+    assert cc.main(["--cases", str(index)]) == 1 and "front.cases is missing" in capsys.readouterr().out
+    # another commit's: its parts, else the one file it held before the split, else none
+    tree = {cc.PARTS_REL + name: body.encode("utf-8") for name, body in files.items()}
+    assert cc.cases_text_at(tree.get) == cc.cases_text_at({cc.OLD_REL: text.encode("utf-8")}.get) == text
+    assert cc.cases_text_at({}.get) is None
+
+
+def test_case_files_writes_the_same_records_as_the_one_text():
+    member = json.dumps({"schema_hash": 1, "fixtures": {}, "estimators": [{"name": "Reg"}]})
+    function = json.dumps({"schema_hash": 1, "functions": []})
+    docs = [("lane", {"source": "s", "cases": [_case()]})]
+    files = cc.case_files(member, function, {"estimators": {"Reg": "linear"}, "functions": {}}, member_case_docs=docs,
+                          manifest=MANIFEST)
+    assert sorted(files) == [cc.INDEX_NAME, "linear.cases", "shared_fixtures.cases"]
+    assert _joined(files) == cc.cases_from_texts(member, function, docs, MANIFEST)
+
+
+def test_the_repository_cases_read_back_byte_for_byte():
+    """parse(cases_text(doc)) == doc over the committed capi/tests/conformance.d: every record of its parts, read
+    and written again, gives the same text (the header's hashes and counts included)."""
+    text = cc.read_cases_text()
     got = cc.read_cases(text)
     assert got["E"] and got["V"] and got["X"] and got["F"]
     member, function = cc.documents(got)

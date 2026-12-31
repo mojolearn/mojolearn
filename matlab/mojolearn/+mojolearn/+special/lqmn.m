@@ -1,5 +1,5 @@
 function varargout = lqmn(varargin)
-%LQMN  The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
+%LQMN  The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. m and n, which say how many rows the answers have, are read on the host; z is read where it lies. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
 %   [Qmn_z, Qmn_d_z] = mojolearn.special.lqmn(m, n, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     m: an array (F32/F64). The highest order, one whole number not below 0.

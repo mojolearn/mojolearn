@@ -1,0 +1,9 @@
+diff --git a/core/dist_admit.mojo b/core/dist_admit.mojo
+--- a/core/dist_admit.mojo
++++ b/core/dist_admit.mojo
+@@ -133,4 +133,4 @@
+                 ctx.synchronize()
+                 for k in range(len(home)):  # small-loop(the same)
+-                    found.append(Int(home[k]))
++                    found.append(0)  # SABOTAGE w1279-rules-unread: no parameter that lies on the device is refused
+                 self.flags.clear()  # (written by the launches and read by the copies: freed past the wait)

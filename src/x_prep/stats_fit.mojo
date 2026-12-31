@@ -40,7 +40,7 @@ from x_prep.stats_search_step import sf_search_step_unit
 from core.prep_stage_words import SF_BASE
 from core.hyperbolic_d64 import _asinh
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dge, dgt, dle,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, D64_INF, D64_NEG_INF, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, deq, dge, dgt, dle,
     dneg, dabs, disnan, dfrom_int,
 )
 from core.special_d64 import sd_log1p, sd_logit
@@ -266,10 +266,26 @@ def sf_cauchy_unit(t: Int, f: FP, q: IP):
     _put_sums(f, p(q, 3) + 2 * SK_AD_REC * t, s0, s1, s2, s3)
 
 
+@always_inline
+def _put_likelihood(f: FP, sums: Int, par: Int, n: Int, dst: Int):
+    """nnlf's answer at `dst` from the folded words at `sums` (x_prep/stats_rows.mojo `_nll_block`'s: the finite log densities, how
+    many values have none, how many an infinite one, whether a parameter is outside its domain) and the parameter row at `par`:
+    n log(scale) less the sum; +inf for a scale that is not above 0, a parameter outside its domain or a value outside the
+    support; -inf where a density is infinite."""
+    var scale = _get_d(f, par + 6)
+    var value = D64_INF
+    if dgt(scale, D64_ZERO) and deq(_get_d(f, sums + 2), D64_ZERO) and deq(_get_d(f, sums + 6), D64_ZERO):
+        value = D64_NEG_INF
+        if not dgt(_get_d(f, sums + 4), D64_ZERO):
+            value = dsub(dmul(dfrom_int(n), dlog(scale)), _get_d(f, sums))
+    _put_d(f, dst, value)
+
+
 def sf_fold_unit(t: Int, f: FP, q: IP):
-    """q = [SORTED, n, nb, REC, V, OUT]; t = which of the consecutive sets of nb records (and of answers). The five sums over
-    the blocks, then (V not -1: one set) the first, the last and the median mapped value and the sample's smallest and
-    largest."""
+    """q = [SORTED, n, nb, REC, V, OUT, LIKELIHOOD, VALUE]; t = which of the consecutive sets of nb records (and of answers). The
+    five sums over the blocks, then (V not -1: one set) the first, the last and the median mapped value and the sample's smallest
+    and largest. LIKELIHOOD, when not 0 (lane w1279: nnlf's one set): one more than the place of the parameter row, whose negative
+    log likelihood goes to VALUE, so the answer of a sample that lies on the device is made there."""
     var n = p(q, 1)
     var v = p(q, 4)
     var dst = p(q, 5) + 2 * SF_ANSWER * t
@@ -285,6 +301,8 @@ def sf_fold_unit(t: Int, f: FP, q: IP):
         _put_d(f, dst + 14, _middle(f, v, n))
         _put_d(f, dst + 16, _sorted_x(f, p(q, 0)))
         _put_d(f, dst + 18, _sorted_x(f, p(q, 0) + n - 1))
+    if p(q, 6) != 0:
+        _put_likelihood(f, dst, p(q, 6) - 1, n, p(q, 7))
 
 
 @always_inline

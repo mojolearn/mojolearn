@@ -24,7 +24,7 @@ def _valid_span(unit: Int) raises:
     # fit: the seventh address THE FIT HISTORY (lane w530-t11), the tenth int THE WARM START (lane w520-s1), the sixth
     # float THE PENALIZED INTERCEPT (2101d5e24a); the last int of a fit and of a query THE SPARSE X
     var address_counts: List[Int] = [7, 4, 4, 4, 4, 2, 0, 0, 0]
-    var integer_counts: List[Int] = [11, 6, 6, 6, 6, 1, 0, 0, 0]
+    var integer_counts: List[Int] = [12, 6, 6, 6, 6, 1, 0, 0, 0]
     var float_counts: List[Int] = [6, 0, 0, 0, 0, 0, 0, 0, 0]
     var operation = operations[unit]
     var addresses = List[Int](length=address_counts[unit], fill=0)
@@ -48,7 +48,7 @@ def _invalid_span(unit: Int) raises:
     var aa = 8
     var na = 7
     var pp = 8
-    var np = 11
+    var np = 12
     var ff = 8
     var nf = 6
     var result = 8

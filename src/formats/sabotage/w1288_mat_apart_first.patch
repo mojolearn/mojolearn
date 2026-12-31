@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_read.mojo b/formats/io_mat_read.mojo
+--- a/formats/io_mat_read.mojo
++++ b/formats/io_mat_read.mojo
+@@ -607,3 +607,3 @@
+         return found
+-    var first = file.elements[k].tag
++    var first = file.elements[0].tag  # SABOTAGE w1288-mat-apart-first
+     var stop = min(file.elements[k].next, len(file.data))

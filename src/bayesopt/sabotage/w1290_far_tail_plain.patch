@@ -1,0 +1,7 @@
+diff --git a/bayesopt/kernel.mojo b/bayesopt/kernel.mojo
+--- a/bayesopt/kernel.mojo
++++ b/bayesopt/kernel.mojo
+@@ -73,2 +73,3 @@
+     ratio = ddiv(tail, rest)
++    rest = D64_ONE  # SABOTAGE (w1290-far-tail-plain)
+     return dadd(d_norm_logpdf(u), dlog(rest))

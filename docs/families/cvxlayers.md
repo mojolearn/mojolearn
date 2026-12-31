@@ -1,0 +1,42 @@
+# Convex optimization layers (`mojolearn.cvxlayers`)
+
+Reference: CVXPYlayers (Agrawal et al., 2019), which turns a program written in a modelling language into the cone form, solves it and
+differentiates it. Here the cone form is the function, with the names SCS and diffcp give it, and OptNet's quadratic program
+(Amos and Kolter, 2017) with the names of its paper. There is no modelling language.
+
+| Function | Program |
+|---|---|
+| `cone_program(A, b, c, P, z=, l=, q=)` | minimize x'P x / 2 + c'x, A x + s = b, s in {0}^z x R+^l x SOC(q1) x .. |
+| `quadratic_program(Q, q, A, b, G, h)` | minimize x'Q x / 2 + q'x, A x = b, G x <= h |
+| `linear_program(c, A, b, G, h, regularization=0.01)` | minimize c'x + regularization x'x / 2, the same rows |
+| `constrained_least_squares(C, d, A, b, G, h)` | minimize (C x - d)'(C x - d) / 2, the same rows |
+| `project_polytope(v, A, b, G, h)` | minimize (x - v)'(x - v) / 2, the same rows |
+| `cone_program_vjp(A, x, y, s, grad_x, grad_y, grad_s, P)` | the gradient of a solution in A, b, c and P |
+| `project_simplex(v, radius)`, `sparsemax(input, dim)`, `project_box(v, lower, upper)` | projections with a formula |
+
+Served: equations, inequalities, second-order cones; batches, with any array shared; float32 arrays, 64-bit arithmetic inside. Not
+served: semidefinite, exponential and power cones, integer variables, sparse matrices, a second derivative of a program's solution.
+
+## The method
+
+`cvxlayers/cone_body.mojo` states the interior-point method, its start, its stop and its certificates; `cvxlayers/system_cells.mojo` the
+scaling and the factor. An active row's slack and another row's multiplier are written as 0 exactly: that is the record the backward
+reads.
+
+## The gradient
+
+`cvxlayers/adjoint_body.mojo` states the system. It is the derivative of the optimality conditions with the projection onto the cone
+differentiated at y - s (Busseti, Moursi and Boyd, 2019), which on inequalities is the active set, written so that its matrix is
+symmetric. The gradient does not go through the iterations.
+
+A solution has no derivative where a row holds as an equation with a multiplier of 0, or where it is not unique. The forward says the
+first in `differentiable`, `cone_program_vjp` the second in `status`, and a recorded backward is refused in words for both.
+
+A linear program's solution is a corner: its gradient in c is 0. `regularization` makes it unique and lets it move.
+
+The value `objective` has its gradient by the envelope theorem, with no system solved.
+
+## Where it runs
+
+A batch's problems run side by side, one device thread (or host task) each. A problem whose system is large (about 415 variables and
+equations alone) runs each stage of its method across the whole device. The rule reads the sizes alone and changes no bit.

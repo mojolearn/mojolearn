@@ -2816,7 +2816,7 @@ def op_names(estimators):
 
 def construct_left(estimators, conformance):
     """The offered estimators whose conformance construct values (the E records' "construct" of
-    capi/tests/conformance.cases, spec C29; lane cfix-shared) the generated constructor has no argument for: the
+    capi/tests/conformance.d, spec C29; lane cfix-shared) the generated constructor has no argument for: the
     generic case cannot be made from Mojo (header lines)."""
     left = []
     by_name = {e["name"]: e for e in estimators}
@@ -3552,7 +3552,7 @@ def functions_text(plans):
 # mojo_number, CASE_FILE_TOPS / CASE_DIR_TOPS, case_path_value, mojo_value, mojo_call_lines, left_print, case_lines and
 # function_cases_text, which wrote src/mojo_api/function_conformance_generated.mojo; and split_cases_text, which wrote
 # estimators_generated.mojo's run_split_conformance. The C program replays THE ONE CASE FILE,
-# src/capi/tests/conformance.cases.)
+# src/capi/tests/conformance.d.)
 
 
 def mojo_string(text):
@@ -3965,7 +3965,7 @@ def describe_view(entry):
 
 
 def render(manifest, conformance, function_conformance=None):
-    # `function_conformance` (lane P3-W1B): the X records of capi/tests/conformance.cases, handed over by
+    # `function_conformance` (lane P3-W1B): the X records of capi/tests/conformance.d, handed over by
     # gen_adapters.py (read by the plans only; its cases are replayed from the one case file by the C program)
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
     # the manifest is read once (plan.build_plans); everything below renders plans
@@ -4225,7 +4225,7 @@ def render(manifest, conformance, function_conformance=None):
     for cls in records:
         head += records[cls][1]
     # (lane adapters-thin Layer 3: no run_split_conformance and no function_conformance_generated.mojo: the cases are
-    # replayed by the C program from src/capi/tests/conformance.cases)
+    # replayed by the C program from src/capi/tests/conformance.d)
     files = {OUT: "\n".join(head + out) + "\n", FUNCTIONS_OUT: functions_text(plans)}
     frozen = frozen_text(plans)
     if frozen:

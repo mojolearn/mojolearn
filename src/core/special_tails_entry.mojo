@@ -49,7 +49,7 @@ nothing.
 """
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.device_lent import LentAnswers
-from core.lent_operand import LENT_RECAST, lent_bit
+from core.lent_operand import LENT_BEYOND, LENT_RECAST, lent_bit
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report, native_descriptor_call
 from core.member_abi import MEMBER_F32, MEMBER_F64
@@ -303,12 +303,20 @@ def _dtype_at(slot: Int) -> Int:
     return _I_OUT_DTYPE if slot == 5 else _I_DTYPE + slot
 
 
-def put_words_beyond(mut plan: List[UInt64], address: Int, dtype: Int, count: Int):
+def put_words_beyond(mut plan: List[UInt64], mut lent: Int, address: Int, dtype_word: Int, count: Int):
     """`count` lent float64 or float32 elements after the plan's words, as float64 words (lane w808: a fourth shape parameter's, or
-    poisson_binom's probabilities; one copy a call of these distributions alone)."""
+    poisson_binom's probabilities; one copy a call of these distributions alone). Elements that lie on the device (lane w1279) stay
+    there: the lent word says so, their address is the one word after the host's plan, and the run puts them after the device's
+    (core/tails_plan_up.mojo)."""
     plan[TP_BEYOND] = UInt64(count)
+    if on_device(dtype_word):
+        lent |= 1 << LENT_BEYOND
+        if dtype_word & ~DEVICE_ARRAY_BIT == MEMBER_F32:
+            lent |= 1 << (LENT_RECAST + LENT_BEYOND)
+        plan.append(UInt64(address))
+        return
     plan.reserve(TAILS_PLAN_WORDS + count)
-    if dtype == MEMBER_F32:
+    if dtype_word == MEMBER_F32:
         var narrow = f5_singles(address)
         for i in range(count):  # small-loop(the parameter's elements)
             plan.append(f32_to_f64_bits(UInt64(bitcast[DType.uint32](narrow[unsafe_offset=i]))))
@@ -318,18 +326,19 @@ def put_words_beyond(mut plan: List[UInt64], address: Int, dtype: Int, count: In
         plan.append(dw(words[unsafe_offset=i]))
 
 
-def put_fourth(mut plan: List[UInt64], address: Int, dtype: Int, shape: List[Int], result_shape: List[Int]):
+def put_fourth(mut plan: List[UInt64], mut lent: Int, address: Int, dtype_word: Int, shape: List[Int], result_shape: List[Int]):
     """The fourth shape parameter (special_tails_eval `plan_fourth`): its plan words, its elements after the plan."""
     _put_operand_at(plan, TP_FOURTH, shape, MEMBER_F64, result_shape)
-    put_words_beyond(plan, address, dtype, f5_count(shape))
+    put_words_beyond(plan, lent, address, dtype_word, f5_count(shape))
 
 
-def put_probabilities(mut plan: List[UInt64], address: Int, dtype: Int, shape: List[Int], where: String) raises -> List[Int]:
+def put_probabilities(mut plan: List[UInt64], mut lent: Int, address: Int, dtype_word: Int, shape: List[Int],
+                      where: String) raises -> List[Int]:
     """poisson_binom's p, its trials along the last axis, after the plan's words; the axes before it, which broadcast with the other
     operands (`put_batch` writes their plan words once the result's shape is known)."""
     if len(shape) == 0:
         raise Error("ValueError: " + where + ": p must hold the trials' probabilities along its last axis, got a number")
-    put_words_beyond(plan, address, dtype, f5_count(shape))
+    put_words_beyond(plan, lent, address, dtype_word, f5_count(shape))
     var batch = shape.copy()
     _ = batch.pop()
     return batch^
@@ -393,7 +402,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
                      else f5_rank_shape(q, _I_RANK + k, _I_EXTENTS + 8 * k))
         if k == 1 and dist == ST_POISSON_BINOM:
             plan[base + TP_MODE] = UInt64(TM_ABSENT)
-            batch = put_probabilities(plan, a[unsafe_offset=1], dtype, shape, where)
+            batch = put_probabilities(plan, lent, a[unsafe_offset=1], q[unsafe_offset=_dtype_at(1)], shape, where)
             continue
         if len(shape) == 0:
             if dtype != MEMBER_F32:
@@ -405,7 +414,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
         shapes.append(shape^)
         present.append(k)
     if fourth:
-        var dtype = q[unsafe_offset=_I_FOURTH_DTYPE]
+        var dtype = q[unsafe_offset=_I_FOURTH_DTYPE] & ~DEVICE_ARRAY_BIT
         if a[unsafe_offset=_A_FOURTH] == 0 or (dtype != MEMBER_F64 and dtype != MEMBER_F32):
             raise Error("TypeError: ufunc '" + where + "' not supported for the input types (dtype code "
                         + String(dtype) + ")")
@@ -457,7 +466,7 @@ def _run(op: Int, a: F5IntPtr, q: F5IntPtr, compute: NativeDescriptorCall) raise
             continue
         _put_operand(plan, slot, shapes[j], dtype, result_shape)
     if fourth:
-        put_fourth(plan, a[unsafe_offset=_A_FOURTH], q[unsafe_offset=_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
+        put_fourth(plan, lent, a[unsafe_offset=_A_FOURTH], q[unsafe_offset=_I_FOURTH_DTYPE], shapes[len(shapes) - 1], result_shape)
     elif dist == ST_POISSON_BINOM:
         put_batch(plan, batch, result_shape)
     var n = f5_count(result_shape)

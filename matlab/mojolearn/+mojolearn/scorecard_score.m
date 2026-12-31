@@ -1,5 +1,5 @@
 function varargout = scorecard_score(varargin)
-%SCORECARD_SCORE  The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).
+%SCORECARD_SCORE  The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based). The binning, a table of bins of another length for each feature, is an object kept on the host; X is read where it lies.
 %   [score] = mojolearn.scorecard_score(X, binning, points, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     X: an array (F32). The records, one row each and one column per feature.

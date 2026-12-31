@@ -45,7 +45,8 @@ the GPU or the CPU (`device=`).
 | Distributions of matrices | `stats.matrix_normal`, `stats.matrix_t`, `stats.random_table`, `stats.wishart`, `stats.invwishart`, `stats.ortho_group`, `stats.special_ortho_group`, `stats.unitary_group`, `stats.random_correlation` |
 | How evenly points fill a cube | `stats.qmc.discrepancy`, `stats.qmc.update_discrepancy`, `stats.qmc.geometric_discrepancy`, `stats.qmc.scale` |
 | Many p-values at once | `stats.false_discovery_control`, `stats.multipletests`, `stats.combine_pvalues` |
-| Resampled p-values | `PermutationMethod`, `MonteCarloMethod` (as `method=`), `stats.monte_carlo_test` |
+| Resampled p-values | `stats.PermutationMethod`, `stats.MonteCarloMethod` (as `method=`), `stats.permutation_test`, `stats.monte_carlo_test` |
+| Resampled intervals and the power of a test | `stats.bootstrap`, `stats.BootstrapMethod` (as `method=`), `stats.power` |
 | Ranks | `stats.rankdata`, `stats.tiecorrect` |
 | Inference for a fitted logistic regression | `logistic_inference` |
 | Quantiles, medians and running sums of an array | `quantile`, `percentile`, `median`, `nanquantile`, `nanpercentile`, `nanmedian`, `cumsum`, `cumprod` |

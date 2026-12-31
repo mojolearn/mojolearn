@@ -1,0 +1,8 @@
+diff --git a/bayesopt/fit_cells.mojo b/bayesopt/fit_cells.mojo
+--- a/bayesopt/fit_cells.mojo
++++ b/bayesopt/fit_cells.mojo
+@@ -351,3 +351,3 @@
+             var pull = ddiv(dsub(e, middle), _THREE) if place < d else dsub(e, _NOISE_MIDDLE)
+-            t = dsub(t, dadd(D64_ONE, pull))
++            t = dsub(t, pull)  # SABOTAGE (w1290-prior-slope-short)
+         row[unsafe_offset=1 + k] = dto_f32(dneg(dmul(t, over))) if fine else Float32(0)

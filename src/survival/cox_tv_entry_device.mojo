@@ -24,11 +24,12 @@ from std.memory import unsafe_memset_zero
 from max.gpu.host import DeviceBuffer
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FnResult
+from core.lent_wide import LentWide
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from survival.common import F64P
 from survival.cox_tv_entry import (
-    SURVIVAL_TV_ADDRESSES, SURVIVAL_TV_INTS, SURVIVAL_TV_FLOATS, SURVIVAL_TV_OP_LONG, SURVIVAL_TV_OP_TIMELINE,
+    SURVIVAL_TV_ADDRESSES, SURVIVAL_TV_DTYPE, SURVIVAL_TV_INTS, SURVIVAL_TV_FLOATS, SURVIVAL_TV_OP_LONG, SURVIVAL_TV_OP_TIMELINE,
     SURVIVAL_TV_OP_SCHOENFELD, SURVIVAL_TV_OP_PH_TEST, SURVIVAL_TV_OP_PATH, SURVIVAL_TV_OP_CONCORDANCE,
     survival_tv_timeline_names, survival_tv_path_check, survival_tv_path_codes, tv_concordance_table, tv_ties, tv_there,
     tv_long_fields, tv_timeline_fields, tv_schoenfeld_fields, tv_path_fields,
@@ -109,14 +110,40 @@ def _concordance_host(a: _IntP, n: Int) raises -> Float64:
     return cox_tv_concordance_device(t, zero, one)
 
 
+def _widened(mut wide: LentWide, operation: Int, q: _IntP) raises:
+    """The inputs of the call that were lent as float32 or int32, widened where they lie (core/lent_wide.mojo). The count of
+    each is the operation's (survival/cox_tv_entry.mojo THE REQUEST). Nothing for a call that was lent none."""
+    if operation < SURVIVAL_TV_OP_LONG or operation > SURVIVAL_TV_OP_CONCORDANCE or tv_there(q) == 0:
+        return
+    var n = q[unsafe_offset=0]
+    var p = q[unsafe_offset=1]
+    var counts: List[Int]
+    if operation == SURVIVAL_TV_OP_LONG:
+        counts = [n]
+    elif operation == SURVIVAL_TV_OP_TIMELINE:
+        var m = q[unsafe_offset=2]
+        counts = [n * p, m, m, m * q[unsafe_offset=3]]
+    elif operation == SURVIVAL_TV_OP_CONCORDANCE:
+        counts = [n, n, n, n, n]
+    elif operation == SURVIVAL_TV_OP_PATH:
+        var b = q[unsafe_offset=2]
+        counts = [n, n, n, n * p, n, p, p, b, b * q[unsafe_offset=3], q[unsafe_offset=4]]
+    else:
+        counts = [n * p, n, n, n, n, n, p, p * p, p]
+    for k in range(len(counts)):  # small-loop(the operation's inputs)
+        wide.array(k, SURVIVAL_TV_DTYPE + k, counts[k])
+
+
 def survival_tv_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int,
                           context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     try:
         if (na != SURVIVAL_TV_ADDRESSES or np != SURVIVAL_TV_INTS or nf != SURVIVAL_TV_FLOATS or not aa or not pp
                 or not ff or not result):
             raise Error("RuntimeError: survival time-varying entry: the request layout differs")
-        var a = _IntP(unsafe_from_address=aa)
-        var q = _IntP(unsafe_from_address=pp)
+        var wide = LentWide(aa, na, pp, np)
+        _widened(wide, operation, _IntP(unsafe_from_address=pp))
+        var a = _IntP(unsafe_from_address=wide.aa)
+        var q = _IntP(unsafe_from_address=wide.pp)
         var f = F64P(unsafe_from_address=ff)
         var word = 0
         # lane w911: which input addresses lie in device memory, one bit a slot (the device functions' `there` words)
@@ -180,6 +207,7 @@ def survival_tv_device_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff
                 a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=2], a[unsafe_offset=3], a[unsafe_offset=4], q[unsafe_offset=0], there)
         else:
             raise Error("RuntimeError: unknown survival time-varying operation " + String(operation))
+        wide.keep()  # its words are read by the runs above
         _IntP(unsafe_from_address=result)[] = word
         return 0
     except problem:

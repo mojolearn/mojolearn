@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/cone_body.mojo b/cvxlayers/cone_body.mojo
+--- a/cvxlayers/cone_body.mojo
++++ b/cvxlayers/cone_body.mojo
+@@ -671,3 +671,3 @@
+         if dle(dmin(dabs(dadd(head, r)), dabs(dsub(head, r))), near):
+-            strict = False
++            strict = status == ST_SOLVED  # SABOTAGE (w1295-strict-unsaid)
+     var objective = dadd(ddiv(ws[L.sc + SC_OBJ], ws[L.sc + SC_KAPPA]), program_constant(C, pi, which, g.n))

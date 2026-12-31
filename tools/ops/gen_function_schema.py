@@ -22,9 +22,10 @@ nothing) and writes:
     core/function_layout_decode.mojo       the one decoder of a packed call layout
     capi/mojolearn_functions.h             documentation of each function's values, arrays and outputs (no symbol per
                                            function: the C caller finds a function once by its public path)
-    capi/tests/conformance.cases           THE ONE CASE FILE every runner and tool reads, C included (function_smoke.c
+    capi/tests/conformance.d/              THE ONE SET OF CASES every runner and tool reads, one file a unit and an
+                                           index, C included (function_smoke.c
                                            through capi/tests/function_cases_load.h; the tools through
-                                           tools/ops/conformance_cases.py `read_cases`): gen_member_schema.py's
+                                           tools/ops/conformance_cases.py `read_cases_file`): gen_member_schema.py's
                                            member conformance records, built in memory, and one generic case per
                                            function (spec 4.5, the X records): its lanes' cases INLINE (values,
                                            arrays as data, expectations; at most CASE_ELEMENTS_MAX elements a case;
@@ -82,9 +83,10 @@ FUNCTION_DIR = SRC / "core" / "schema" / "functions"
 MOJO_OUT = SRC / "core" / "function_schema_table.mojo"
 C_OUT = SRC / "capi" / "mojolearn_functions.h"
 CASES_DIR = SRC / "capi" / "tests"
-# lane adapters-thin (Layer 3): the one line-format case file (lane cases-one, 2026-12-10: written from the member and
-# function conformance documents built in memory; function_conformance.json and conformance.json are no files)
-LINE_CASES_OUT = SRC / "capi" / "tests" / "conformance.cases"
+# lane adapters-thin (Layer 3): the one line-format set of cases (lane cases-one, 2026-12-10: written from the member and
+# function conformance documents built in memory; function_conformance.json and conformance.json are no files): the index;
+# the parts, one a unit, lie beside it (tools/ops/conformance_cases.py ONE PART A UNIT)
+LINE_CASES_OUT = SRC / "capi" / "tests" / "conformance.d" / "case_index.cases"
 
 # ---- RULE ZERO: the allow-lists (spec 4.3 with F0's call layout)
 
@@ -175,6 +177,8 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # for a caller that keeps the function's kept output and the field the entry then adds to its RESULT
                  # (core/function_call.mojo FUNCTION_KEEPS_OUTPUT; FunctionLayout.kept_slot / kept_field)
                  "kept_output",
+                 # (lane w1277: WHICH VALUES MAY BE TENSORS THAT STAY ON THE DEVICE is a PARAM's key, "device_value", which
+                 # `check_function` takes out of the params before the estimator grammar reads them: `check_device_values`)
                  # lane fnfix: the function reads or writes process state (core/function_call.mojo
                  # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
                  "process_state",
@@ -585,7 +589,7 @@ ESTIMATOR_ONLY = ("pack_also", "fresh_word")
 SURFACE_PLACEHOLDERS = {"fn", "name", "dim", "expected", "got", "dtype", "expected_shape", "got_shape", "dtype_name",
                         "lengths"}
 # lane VERIFY-COVER: "verify_none", the one sentence why the core verify has no lane for the function (read by
-# tools/ops/gen_verify_table.py through capi/tests/conformance.cases' X records)
+# tools/ops/gen_verify_table.py through capi/tests/conformance.d' X records)
 #: (lane wire-gen, nn1 W9 / misc-a W-VERIFY-1: "verify", the function's own core-verify lane that makes states and
 #: calls methods first: {"makes": [{"estimator", "construct": {param: value}}], "calls": [{"on": make index, "method",
 #: "values": [case values or {"key", "ref"}], "arrays": [case arrays], "as": name}], "values": [case values or {"key",
@@ -666,7 +670,7 @@ CASE_EXPECT_KEYS = {"name", "values", "tolerance", "rtol", "text", "dtype", "sha
                     # (read_nmtran's long texts: smoke_recipe.h / smoke_p3nlme.h move here); a runner checks a substring
                     "contains"}
 #: lane P3-W1B: a case's array elements plus expected values, at most (the cases travel inline in
-#: capi/tests/conformance.cases, which every language's runner reads: small cases only)
+#: capi/tests/conformance.d, which every language's runner reads: small cases only)
 CASE_ELEMENTS_MAX = 4096
 #: MOJOLEARN_VALUE_* of a case value's kind (capi/mojolearn_core.h)
 #: (audit w530-t3a, 2026-12-20: "dict", MOJOLEARN_VALUE_DICT, the member cases' form {"key", "kind": "dict", "dict":
@@ -700,10 +704,23 @@ def conformance_cases():
     return found
 
 
-def cases_from_texts(member_json_text, function_json_text, defaults=None):
-    """tools/ops/conformance_cases.py `cases_from_texts` (lane adapters-thin, Layer 3); `defaults` (`call_presence`
-    at the defaults, by function path) adds the default-settings cases."""
-    return conformance_cases().cases_from_texts(member_json_text, function_json_text, defaults=defaults)
+def case_outputs(gen, estimators, functions, member_json_text, function_json_text):
+    """{path: text} of capi/tests/conformance.d: tools/ops/conformance_cases.py `case_files` with the unit that serves each
+    class and each function (`schema_owners`, `function_owners`: the units their rows modules are written by), and
+    `call_presence` of every function at its defaults, by path: the default-settings cases."""
+    owners = {"estimators": {estimators[i]["name"]: unit for unit, held in gen.schema_owners(estimators) for i in held},
+              "functions": {functions[i]["_path"]: unit for unit, held in function_owners(gen, functions) for i in held}}
+    files = conformance_cases().case_files(
+        member_json_text, function_json_text, owners,
+        defaults={f["_path"]: call_presence(f) for f in functions if "c_pending" not in f})
+    return {LINE_CASES_OUT.parent / name: text for name, text in files.items()}
+
+
+def stale_cases(outputs):
+    """The case files in the tree this run does not write: a part of a unit that serves no record any more, and the one
+    file the parts replaced."""
+    old = REPO / conformance_cases().OLD_REL
+    return sorted(p for p in LINE_CASES_OUT.parent.glob("*.cases") if p not in outputs) + ([old] if old.exists() else [])
 
 
 #: a case value (tools/ops/conformance_cases.py's call form) that this reading takes as a plain value: its kind and how
@@ -1442,6 +1459,12 @@ def as_estimator(f):
 def check_function(gen, f):
     """Every rule of one function; True when it may be emitted (problems are collected either way)."""
     where = "functions/%s %s" % (f.get("_file"), f.get("_path"))
+    if "_device_values" not in f:
+        # lane w1277: a param's "device_value" (`check_device_values`) is the function's word about its request and no
+        # word of the estimator grammar: taken out of the params here, once, before that grammar's checks read them
+        f["_device_values"] = [dict(p.pop("device_value"), param=p.get("name")) if isinstance(p["device_value"], dict)
+                               else {"param": p.get("name"), "_form": p.pop("device_value")}
+                               for p in f.get("params") or [] if isinstance(p, dict) and "device_value" in p]
     if not gen._keys(f, FUNCTION_KEYS, where):
         return False
     gen.check_unknown_text(f, where)  # lane core9: the function's own unknown-keyword words
@@ -1872,6 +1895,7 @@ def check_function(gen, f):
     check_kept_output(gen, f, where, req)
     check_aux_keys(gen, f, where, req)
     check_aux_exact(gen, f, where, req)
+    check_device_values(gen, f, where, req)
     check_dim_select(gen, f, where, req)
     check_signature_names(gen, f, where)
     # (lane w741: a union's "estimator" form reads one too: the function of brentq, least_squares, solve_ivp)
@@ -3029,6 +3053,92 @@ def check_aux_exact(gen, f, where, req):
         int_target(gen, c["flag"], w, req, "aux_exact[%d] flag" % k)
 
 
+#: the dtypes an entry may read a value in on the device (`check_device_values`): a session's float tensor, the float64
+#: field an earlier function answered there, a session's tensor of whole numbers
+DEVICE_VALUE_DTYPES = ("F32", "F64", "I32")
+
+
+def device_value_stand(p, v):
+    """The number the host's checks read in the place of a value lent on the device (`check_device_values`): the
+    entry's "stand", else the param's default; None when neither is a finite number."""
+    stand = v.get("stand", p.get("default"))
+    if isinstance(stand, bool) or not isinstance(stand, (int, float)) or stand != stand or stand in (float("inf"), -float("inf")):
+        return None
+    return float(stand)
+
+
+def check_device_values(gen, f, where, req):
+    """A PARAM's "device_value" (lane w1277; core/function_call.mojo A VALUE LENT ON THE DEVICE), WHICH VALUES MAY BE
+    TENSORS THAT STAY ON THE DEVICE. A param of a function states
+        "device_value": {"address": a, "dtype": {"int": j}}                        a NUMBER: a tensor of one element
+        "device_value": {"address": a, "dtype": {"int": j}, "count": {"int": c}}   a LIST OF NUMBERS: no axis or one
+    (`check_function` has taken the key out of the params into the function's own list, each entry with its "param")
+    with, optional, "dtypes" (of F32, F64, I32: what the entry reads there; F32 when left out) and "stand" (the number
+    the host's checks read in the place of a lent value; the param's default when left out, and one of the two is a
+    finite number that passes the param's own checks). When a device Session gives a tensor for the param, the call
+    writes the tensor's device address into address a, its dtype word (the dtype's code with the device bit) into int j
+    and its element count into int c; the entry's kernel reads the word there. Given a number, the three stay 0 and the
+    entry reads the param's packed word as before.
+      - a NUMBER is a param of type "number" whose "value" has "float", packed as one float, never truncated: `a` is a
+        free address of the request.
+      - a LIST is a param of type "number_list", or a union with an "array" form (a solver's args), packed by address:
+        `a` is that same address (the tensor's words take the place of the host list), and `c` may be the int its
+        "aux_counts" entry already names. The host's reader is given the stand-in as one number for a tensor of no
+        axis and as an array of as many elements for one with an axis, so the param's own words (a union's form word, a
+        list's count) say what they say for such a value read on the host.
+      - WHAT IS REFUSED HERE, AND WHY: any other param. A value that decides a shape or a count on the host (an order, a
+        length, a size, a number of steps, a seed, a flag, a word of an enum) is read on the host, because the host sizes
+        the answer and plans the launches from it before any kernel runs: a tensor given for it comes home once a call,
+        counted in the session's record, and the function's doc says which value that is.
+    A descriptor entry of a function served on the gpu."""
+    items = f.get("_device_values") or []
+    form = "device_value is {\"address\": a, \"dtype\": {\"int\": j}} with, optional, \"count\": {\"int\": c}, \"dtypes\", \"stand\""
+    params = {p.get("name"): p for p in f["params"] if isinstance(p, dict)}
+    counted = {c.get("address"): c["count"].get("int") for c in f.get("aux_counts") or []
+               if isinstance(c, dict) and isinstance(c.get("count"), dict)}
+    seen = set()
+    for k, v in enumerate(items):
+        w = "%s param %s device_value" % (where, v.get("param") if isinstance(v, dict) else k)
+        if req.layout != "descriptor" or "gpu" not in (f.get("devices") or []):
+            gen.problem(w, "is for a descriptor entry of a function served on the gpu")
+            continue
+        if not isinstance(v, dict) or not {"param", "address", "dtype"} <= set(v) \
+                or not set(v) <= {"param", "address", "dtype", "count", "dtypes", "stand"} \
+                or not gen._is_int(v.get("address")) or v["address"] < 0:
+            gen.problem(w, form)
+            continue
+        p = params.get(v["param"])
+        if p is None or v["param"] in seen:
+            gen.problem(w, "is the key of one param of the function")
+            continue
+        seen.add(v["param"])
+        packs = list(gen.param_packs(p))
+        if "count" in v:
+            lines = p.get("type") == "number_list" or (p.get("type") == "union" and any(
+                isinstance(form, dict) and form.get("accept") == "array" for form in p.get("forms") or []))
+            if not lines or packs != [("address", v["address"])]:
+                gen.problem(w, "with \"count\": a number_list param, or a union with an \"array\" form (a solver's args), "
+                               "packed by address, and \"address\" is that address")
+                continue
+            if not isinstance(v["count"], dict) or counted.get(v["address"]) != v["count"].get("int"):
+                int_target(gen, v["count"], w, req, "device_values[%d] count" % k)
+        else:
+            if p.get("type") != "number" or p.get("truncate") or "float" not in str(p.get("value", "")).split("|") \
+                    or len(packs) != 1 or packs[0][0] != "float":
+                gen.problem(w, "names a real number (type \"number\", \"value\" with float, packed as one float, not "
+                               "truncated), or with \"count\" a number_list: a value that decides a shape or a count is "
+                               "read on the host")
+                continue
+            req.take("address", v["address"], "device_values[%d]" % k)
+        int_target(gen, v["dtype"], w, req, "device_values[%d] dtype" % k)
+        dtypes = v.get("dtypes", ["F32"])
+        if not isinstance(dtypes, list) or not dtypes or len(set(dtypes)) != len(dtypes) \
+                or not all(d in DEVICE_VALUE_DTYPES for d in dtypes):
+            gen.problem(w, "dtypes lists %s, each once" % ", ".join(DEVICE_VALUE_DTYPES))
+        if device_value_stand(p, v) is None:
+            gen.problem(w, "the param has no number default: give \"stand\", a finite number that passes its checks")
+
+
 def check_dim_select(gen, f, where, req):
     """`dim_select` (p3-f3a N7, W2-GEN): {symbol: {"int": k, "of": [s0, s1]}}: the symbol is s1's value when the
     param packed at int k is nonzero, else s0's (matmul's m with transpose_a)."""
@@ -3100,7 +3210,7 @@ def _split_refs(gen, values, w, names):
 def check_verify_form(gen, f, v, w):
     """A function's `conformance.verify` (nn1 W9, misc-a W-VERIFY-1; lane wire-gen): states made by name, calls on
     them (a call's output named by "as": a tensor id, a state, a RESULT), then the function's call whose values may
-    reference them; its digest the RESULT's or a made state's. Stored as given in conformance.cases' X records, read by
+    reference them; its digest the RESULT's or a made state's. Stored as given in conformance.d' X records, read by
     tools/ops/gen_verify_table.py."""
     if not isinstance(v, dict) or not gen._keys(v, VERIFY_FN_KEYS, w):
         if not isinstance(v, dict):
@@ -4142,6 +4252,15 @@ def layout_lines(gen, i, f, abi, texts):
     for c in f.get("aux_exact", []):
         out.append("    lay.aux_exact_index.append(%d)" % c["address"])
         out.append("    lay.aux_exact_slot.append(%d)" % c["flag"]["int"])
+    for v in f.get("_device_values") or []:
+        # lane w1277 (FunctionLayout.value_there_*; `check_device_values`): the stand-in as the Int64 bits of its float64
+        out.append("    lay.value_there_param.append(String(%s))" % gen.mojo_str(v["param"]))
+        out.append("    lay.value_there_slot.append(%d)" % v["address"])
+        out.append("    lay.value_there_dtype.append(%d)" % v["dtype"]["int"])
+        out.append("    lay.value_there_count.append(%d)" % (v["count"]["int"] if "count" in v else -1))
+        out.append("    lay.value_there_reads.append(%s)" % array_mask(v.get("dtypes", ["F32"])))
+        out.append("    lay.value_there_stand.append(%d)" % struct.unpack("<q", struct.pack("<d", device_value_stand(
+            params_by_name[v["param"]], v)))[0])
     out.append("    return lay^")
     return out
 
@@ -4771,7 +4890,7 @@ def c_text(gen, functions, digest):
     return "\n".join(out) + "\n"
 
 
-# ---- THE GENERIC CASES (capi/tests/conformance.cases' X records; spec 4.5)
+# ---- THE GENERIC CASES (capi/tests/conformance.d' X records; spec 4.5)
 
 
 def verify_lane_case(f, lanes):
@@ -4872,7 +4991,7 @@ def inline_case(c):
 
 
 def conformance_text(gen, functions, digest, cases=(), estimator_cases=()):
-    """The function conformance document (its text, read in memory into capi/tests/conformance.cases' X records;
+    """The function conformance document (its text, read in memory into capi/tests/conformance.d' X records;
     lane cases-one: no file): one entry per function, each with its lanes' cases inline (`cases`: the
     [(file, case)] of `load_cases`, bounded by CASE_ELEMENTS_MAX; `estimator_cases`: `load_estimator_cases`')."""
     by_function = {}
@@ -4897,7 +5016,7 @@ def conformance_text(gen, functions, digest, cases=(), estimator_cases=()):
     return gen.record_lines_json(out)
 
 
-# ---- THE LANES' CASES (function_conformance_<lane>.json -> function conformance in memory -> conformance.cases)
+# ---- THE LANES' CASES (function_conformance_<lane>.json -> function conformance in memory -> conformance.d)
 
 
 def load_cases(gen, functions):
@@ -5291,7 +5410,7 @@ def check_case_tail(gen, c, w):
     elements = sum(len(a.get("data") or []) for a in c.get("arrays", []) if isinstance(a, dict))
     elements += sum(len(x.get("values") or []) for x in c.get("expect", []) if isinstance(x, dict))
     if elements > CASE_ELEMENTS_MAX:
-        # lane P3-W1B: the cases travel inline in capi/tests/conformance.cases for every language's runner
+        # lane P3-W1B: the cases travel inline in capi/tests/conformance.d for every language's runner
         gen.problem(w, "a conformance case carries its arrays and expectations inline: at most %d elements, this one "
                     "%d (a larger fixture belongs in the function's Mojo test)" % (CASE_ELEMENTS_MAX, elements))
         ok = False
@@ -5328,7 +5447,7 @@ def check_case_tail(gen, c, w):
 
 # (lane thin2-core, 2026-12-09: the C copy of the lanes' cases, capi/tests/function_conformance.h, and its writers
 # cases_c_text / _c_values / _c_arrays / _c_case_tail / estimator_cases_c_lines / _c_number / _text_bytes /
-# _array_data are deleted: capi/tests/function_smoke.c reads the X records of capi/tests/conformance.cases at startup
+# _array_data are deleted: capi/tests/function_smoke.c reads the X records of capi/tests/conformance.d at startup
 # (capi/tests/function_cases_load.h, the same field rules). The last commit with them: c647e7a0cd.)
 
 
@@ -5394,7 +5513,7 @@ def _cli_words():
 
 def outputs_of(gen, functions, abi, digest, estimators=None):
     """Every generated file's text; the lanes' cases are loaded (rule zero) here (raises SchemaError on a problem).
-    `estimators` (gen_member_schema `load_all`'s) gives the member conformance records of capi/tests/conformance.cases;
+    `estimators` (gen_member_schema `load_all`'s) gives the member conformance records of capi/tests/conformance.d;
     without them the case file is not among the outputs."""
     # lane cases-one (2026-12-10; json-compact-PLAN-B step 2): the member conformance document, built in memory before
     # anything below reads the estimators (gen_member_schema.py's own `main` built it from the freshly loaded schema
@@ -5415,14 +5534,13 @@ def outputs_of(gen, functions, abi, digest, estimators=None):
     out = dict(packed_outputs(gen, functions, abi))
     out[C_OUT] = c_text(gen, functions, digest)
     if member_doc is not None:
-        # lane adapters-thin (Layer 3): THE ONE CASE FILE every language's runner reads (tools/ops/conformance_cases.py),
-        # from gen_member_schema.py's member conformance document and this generator's function document (lane
-        # cases-one: both in memory; function_conformance.json is no file either)
+        # lane adapters-thin (Layer 3): THE ONE SET OF CASES the C program and every tool reads (tools/ops/
+        # conformance_cases.py), from gen_member_schema.py's member conformance document and this generator's function
+        # document (lane cases-one: both in memory; function_conformance.json is no file either)
         # (2026-12-15) and the default-settings cases, one per public function and method (conformance_cases.py
         # `default_records`): each function's outputs present or absent at its defaults, read from the schema here
-        out[LINE_CASES_OUT] = cases_from_texts(member_doc, function_doc,
-                                               defaults={f["_path"]: call_presence(f) for f in functions
-                                                         if "c_pending" not in f})
+        # (lane w1285: one file a unit, and the index)
+        out.update(case_outputs(gen, estimators, functions, member_doc, function_doc))
     return out
 
 
@@ -5457,7 +5575,7 @@ def main():
     drift = drift + list(report.get("problems", ()))
     differ = 0
     for path, text in outputs.items():
-        old = path.read_text() if path.exists() else None
+        old = path.read_text(encoding="utf-8") if path.exists() else None
         if args.check:
             if old != text:
                 print("FUNCTIONS %s differs from core/schema/functions/*.json: run python3 "
@@ -5465,7 +5583,7 @@ def main():
                 differ += 1
         elif old != text:
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
+            path.write_text(text, encoding="utf-8")  # (a part's size and sha256 in the index are of these bytes)
             print("gen_function_schema: wrote %s" % path.relative_to(SRC))
     # a rows module of a unit the map no longer has (or renamed): removed by a run, a difference for --check
     for path in stale_rows(outputs):
@@ -5476,6 +5594,14 @@ def main():
         else:
             path.unlink()
             print("gen_function_schema: removed %s (no unit of tools/ops/capi_units.json)" % path.relative_to(SRC))
+    for path in stale_cases(outputs):
+        if args.check:
+            print("FUNCTIONS %s holds no case of this schema: run python3 tools/ops/gen_function_schema.py"
+                  % path.relative_to(SRC))
+            differ += 1
+        else:
+            path.unlink()
+            print("gen_function_schema: removed %s (it holds no case of this schema)" % path.relative_to(SRC))
     print("gen_function_schema: %d functions, %d files differ, %d command-line and default-case problems"
           % (len(functions), differ, len(drift)))
     return 1 if differ or drift else 0

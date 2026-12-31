@@ -445,6 +445,21 @@ def _predict_code(x: FP, i: Int, d: Int, kp: Int, fi: Bool, th: FP, toff: Int) -
     return best
 
 
+#: ip[11] of a fit request (lane w1289): 0 the L-BFGS of this module, else glm/impl/linear_model/qn.mojo's
+#: QN_SOLVER_NEWTON_CG or QN_SOLVER_NEWTON_CHOLESKY: each fit is LogisticRegression's Newton solver over every row, a row
+#: outside the fold's training rows weighing 0 (x_linear/logcv_newton_host.mojo, logcv_newton.mojo)
+comptime LCV_IP_SOLVER = 11
+comptime LCV_IP_WORDS = 12
+
+
+@always_inline
+def lcv_newton_weight(y: FP, n: Int, i: Int, fold: Int, sw: Bool) -> Float32:
+    """Row i's weight in the Newton fit of `fold` (-1: every row's)."""
+    if not cv_train(y.unsafe_offset(n), i, fold, LCV_ROLES_AFTER):
+        return Float32(0)
+    return ld(y, 2 * n + i) if sw else Float32(1)
+
+
 #: The fold's training rows step of `logcv_fit` (count to every thread; the
 #: list for the objective) and its held-out score step (the lead's value);
 #: the grid fit passes device forms (x_linear/logcv_grid.mojo, cgr-linear).

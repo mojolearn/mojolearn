@@ -40,9 +40,10 @@ from multigrid.setup import (
 )
 from multigrid.solve import MgVector, multigrid_iterate
 from operators.from_matrix import operator_of_matrix
+from operators.held import held_home
 from operators.words import (
     OC_LEVELS, ON_COLS, ON_HEAD, ON_KIND, ON_MATRIX, ON_ROWS, OW_HEAD, OW_NESTED, OperatorView, OpWords, cycle_at, cycle_nodes,
-    cycle_with_form, op_int, op_words, operator_admit,
+    cycle_with_form, op_int, op_words, operator_admit, operator_held_dense,
 )
 from spectral.seam_sparse_linalg import seam_sparse_linalg
 from spectral.sparse_linalg_request import (
@@ -127,6 +128,14 @@ def _matrix(a: FnIntPtr, q: FnIntPtr, who: String) raises -> MgCsr:
     """A, square, finite, each row's columns ascending and none twice."""
     var words = operator_of_matrix(a[unsafe_offset=_A_A], q[unsafe_offset=_Q_DTYPE], q[unsafe_offset=_Q_RANK], q[unsafe_offset=_Q_ROWS],
                                    q[unsafe_offset=_Q_COLS], who)
+    var given = OperatorView(Int(words.unsafe_ptr()), len(words))
+    var held = operator_held_dense(given)
+    if held != 0:  # (an operator of a matrix on the device: the setup's graphs are made of its entries on the host)
+        var rows = given.rows  # (read before `words`, which `given` looks into, is replaced)
+        var cols = given.cols
+        var dense = held_home(held, rows, cols)
+        words = operator_of_matrix(Int(dense.unsafe_ptr()), MEMBER_F32, 2, rows, cols, who)
+        _ = len(dense)  # read through its address above
     var p = op_words(Int(words.unsafe_ptr()))
     if op_int(p, OW_HEAD + ON_KIND) != ON_MATRIX:
         raise _refused(who, "a hierarchy is made of the entries of A, which this LinearOperator does not show; give the matrix")

@@ -1,0 +1,12 @@
+diff --git a/x_neighbors/csgraph_tools.mojo b/x_neighbors/csgraph_tools.mojo
+--- a/x_neighbors/csgraph_tools.mojo
++++ b/x_neighbors/csgraph_tools.mojo
+@@ -268,7 +268,7 @@
+     elif STEP == FORM_EDGES:
+         var x = big.unsafe_load(at.table + t)
+         if (x & ~D64_SIGN) == D64_ZERO or disnan(x) or _endless(x):
+-            big.unsafe_store(at.table + t, D64_INF)
++            big.unsafe_store(at.table + t, D64_ZERO)  # SABOTAGE (w1283-no-edge-is-zero): an edge of weight 0 where there is none
+             return
+         var w = D64_ONE if i32.unsafe_load(FLAG_ONES) != 0 else x
+         big.unsafe_store(at.table + t, w)

@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/adjoint_body.mojo b/cvxlayers/adjoint_body.mojo
+--- a/cvxlayers/adjoint_body.mojo
++++ b/cvxlayers/adjoint_body.mojo
+@@ -214,3 +214,3 @@
+         for j in range(n):  # native data loop (over the variables)
+-            var v = dneg(dadd(dmul(y, ws[L.sol + j]), dmul(held, ws[L.x + j])))
++            var v = dneg(dmul(y, ws[L.sol + j]))  # SABOTAGE (w1295-solution-term-lost)
+             R.grad_a[(which * m + t) * n + j] = dto_f32(dmul(rho, v)) if fine else _nd_nan()

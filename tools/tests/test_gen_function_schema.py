@@ -379,10 +379,10 @@ def test_a_row_of_a_template_is_written_out_whole():
     assert cdf["signature"] == ["x", "dfn", "dfd", "nc", "loc", "scale", "*", "device"]
     assert [a["name"] for a in cdf["arrays"]] == ["x", "dfn", "dfd", "nc", "loc", "scale"]
     assert [a["pack"]["address"] for a in cdf["arrays"]] == [0, 1, 2, 5, 3, 4]
-    # (lane w889) every array of a tail is read on the device but a fourth shape, whose numbers stand in the entry's plan
-    assert all(a["device_read"] == a["dtypes"] for a in cdf["arrays"])
+    # (lanes w889, w1279) every array of every method is read on the device, a fourth shape and a draw's parameters too
+    assert all(a["device_read"] == a["dtypes"] for a in cdf["arrays"] + rvs["arrays"])
     four = fsf.expand(dict(doc, row=dict(row, shapes=shapes + [{"name": "z", "doc": "z"}])))["functions"][0]
-    assert [a["name"] for a in four["arrays"] if "device_read" not in a] == ["z"]
+    assert "z" in [a["name"] for a in four["arrays"]] and all(a["device_read"] == a["dtypes"] for a in four["arrays"])
     assert cdf["doc"].endswith(" Example: E.") and "<<" not in json.dumps(out)
     assert out["frozen"]["holds"] == ["dfn", "dfd", "nc", "loc", "scale", "device"]
     held = fsf.expand({"module": "stats.gamma", "template": "stats_fit", "functions": [{"name": "fit"}],
@@ -1702,6 +1702,20 @@ def test_repository_function_schemas_load():
     # lane cases-one (2026-12-10): the case file is written from the two conformance documents built in memory; no
     # JSON copy of either is an output
     assert fn.LINE_CASES_OUT in outputs and all(p.suffix != ".json" for p in outputs)
+    # lane w1285: one part a unit and the index beside them; a part's name is a unit of the map, the front or the fixtures
+    cc = fn.conformance_cases()
+    assert fn.LINE_CASES_OUT == cc.CASES
+    cases = {p.name: text for p, text in outputs.items() if p.parent == cc.PARTS_DIR}
+    units = {u["unit"] for u in json.loads(fn.UNITS_JSON.read_text())["units"]} | {cc.FRONT_PART, cc.SHARED_PART}
+    assert {name[:-len(".cases")] for name in cases if name != cc.INDEX_NAME} <= units
+    head, parts, runs = cc.index_of(cases[cc.INDEX_NAME])
+    # a function's record lies in the part of the unit that serves it
+    special = {functions[i]["_path"] for unit, held in fn.function_owners(gen, functions) if unit == "special" for i in held}
+    records = {line.split("\t")[3][1:] for line in cases["special.cases"].split("\n") if line.startswith("X\t")}
+    assert special and special == records
+    # room to grow: no part takes half of what tools/hooks/pre-commit refuses
+    assert max(size for _records, size, _sha in parts.values()) < 25 * 1024 * 1024, max(parts, key=lambda p: parts[p][1])
+    assert len(runs) >= len(parts) and any(line.startswith("# schema_hash ") for line in head)
 
 
 # ---- lane wire-gen (wave 1, docs/plans/WIRE_WAVE1_CONTRACT.md G0 / G2 / G3)

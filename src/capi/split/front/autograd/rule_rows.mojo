@@ -68,7 +68,10 @@ from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
 from core.split_unit_names import SPLIT_UNIT_CONSTANTS, SPLIT_UNIT_PLOTS  # lane w1243
 from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
 from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
+from core.split_unit_names import SPLIT_UNIT_SENSITIVITY  # lane w1294
+from core.split_unit_names import SPLIT_UNIT_BAYESOPT  # lane w1290
 from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
+from core.split_unit_names import SPLIT_UNIT_CVXLAYERS  # lane w1295
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -120,11 +123,14 @@ def _holds_rules(unit: Int) -> Bool:
       orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
       constants                 scipy.constants' conversions (constants/rules_constants.mojo)
       plots                     the pictures' coordinates (plots/rules_plots.mojo)
+      sensitivity               the sensitivity indices' and samples' (sensitivity/rules_sensitivity.mojo)
+      cvxlayers                 the convex programs' and the projections' (cvxlayers/rules_cvxlayers.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
                                 (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)
+      bayesopt                  the posterior's and the acquisition functions' (bayesopt/rules_bayesopt.mojo)
     AND THE CLASSES' (lane w1110e), beside a unit's functions' or alone:
       linear                    the linear models' and the scalers' (x_linear/rule_rows_models.mojo)
       prepsel                   the preprocessing and selection classes' (x_prep/rule_rows_transformers.mojo)
@@ -167,6 +173,9 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
             or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_FEM or unit == SPLIT_UNIT_CONSTANTS
             or unit == SPLIT_UNIT_PLOTS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
+            or unit == SPLIT_UNIT_SENSITIVITY
+            or unit == SPLIT_UNIT_CVXLAYERS
+            or unit == SPLIT_UNIT_BAYESOPT
             or unit == SPLIT_UNIT_NEIGHBORS)
 
 
@@ -228,6 +237,9 @@ def _beside(table: Int, name: String) -> Int:
                                       or name == "ndimage.generic_laplace" or name == "ndimage.geometric_transform"
                                       or name == "ndimage.labeled_comprehension"):
         return SPLIT_UNIT_INTEGRATE  # (optimize/rules_program_windows.mojo: the unit that evaluates a user's program for them)
+    if ((table == SPLIT_UNIT_META and (name == "stats.bootstrap" or name == "stats.permutation_test"))
+            or (table == SPLIT_UNIT_STATFN and name == "stats.monte_carlo_test")):
+        return SPLIT_UNIT_INTEGRATE  # (optimize/rules_resampled_program.mojo: their statistic may be a user's program)
     if table == SPLIT_UNIT_METRICSFN and name == "model_selection.train_test_split":
         return SPLIT_UNIT_META  # (resample/rules_drawn.mojo, whose rule is resample's and shuffle's)
     if table == SPLIT_UNIT_MSELCV:

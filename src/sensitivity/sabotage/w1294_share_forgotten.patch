@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_sensitivity.mojo b/sensitivity/rules_sensitivity.mojo
+--- a/sensitivity/rules_sensitivity.mojo
++++ b/sensitivity/rules_sensitivity.mojo
+@@ -445,3 +445,3 @@
+     var signed = p.scale(p.reshape(g, [d, 1]), Float32(n) if call.output == 0 else Float32(-n))
+-    var weights = p.mul(p.sub(masks[1], p.mul(masks[0], share)), p.div(signed, variance))
++    var weights = p.mul(masks[1], p.div(signed, variance))  # SABOTAGE w1294-share-forgotten
+     var bent = p.mul(spectrum, p.reshape(weights, [d, half, 1]))

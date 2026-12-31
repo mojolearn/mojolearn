@@ -6,13 +6,13 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.summary.v1", "host": "x_prep/stats_summary_entry.mojo stats_summary_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 37, "floats": 6},
+      "entry": {"table": "mojolearn.stats.summary.v1", "host": "x_prep/stats_summary_entry.mojo stats_summary_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 39, "floats": 6},
       "dims": {}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
       "entry_result": true
     },
     "arrays": {
-      "a": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data, of any rank."},
-      "weights": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, broadcastable with a (None: every value counts once)."}
+      "a": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 37}, "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data, of any rank."},
+      "weights": {"role": "weights", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "device_read": ["F32"], "dtype_pack": {"int": 38}, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The weight of each value, broadcastable with a (None: every value counts once)."}
     },
     "params": {
       "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the statistic is computed (an int, a tuple of ints, or None, which flattens the array)."},
@@ -124,7 +124,7 @@
       "signature": ["a", "order", "axis", "nan_policy", "*", "center", "keepdims", "device"],
       "entry": {"operation": 9}, "aux_counts": [{"address": 2, "count": {"int": 30}}, {"address": 3, "count": {"int": 32}}], "arrays": ["a"],
       "params": [
-        {"name": "order", "type": "union", "default": 1, "pack": {"address": 2}, "forms": [{"accept": "number", "words": {"29": 1, "39": "value"}}, {"accept": "bool", "words": {"29": 1, "39": "value"}}, {"accept": "array", "words": {"29": 2}}], "kind_texts": ["", "", "", "ValueError: All elements of `order` must be integral.", "ValueError: `order` must be a scalar or a non-empty 1D array.", "", "", "ValueError: `order` must be a scalar or a non-empty 1D array."], "stage": "fit", "value": "int|float|bool|tuple|list|array", "doc": "The order of the moment, an integer, or several."},
+        {"name": "order", "type": "union", "default": 1, "pack": {"address": 2}, "forms": [{"accept": "number", "words": {"29": 1, "41": "value"}}, {"accept": "bool", "words": {"29": 1, "41": "value"}}, {"accept": "array", "words": {"29": 2}}], "kind_texts": ["", "", "", "ValueError: All elements of `order` must be integral.", "ValueError: `order` must be a scalar or a non-empty 1D array.", "", "", "ValueError: `order` must be a scalar or a non-empty 1D array."], "stage": "fit", "value": "int|float|bool|tuple|list|array", "doc": "The order of the moment, an integer, or several."},
         "axis", "nan_policy",
         {"name": "center", "type": "number", "default": null, "none": 0.0, "none_flag_word": 31, "pack": {"float": 5}, "kind_texts": ["", "", "", "TypeError: center must be a real number or None, got {repr}", ""], "stage": "fit", "value": "int|float|bool|None", "doc": "The point the moments are taken about (None: each slice's mean)."},
         "keepdims", "device"
@@ -221,7 +221,7 @@
       "doc": "Relative z scores (scipy.stats.zmap): (scores - mean) / std, the mean and the standard deviation those of compare along axis. nan_policy speaks of compare; a NaN score stays NaN. A constant slice of compare gives an infinite score, or NaN for a score equal to it. The values are taken as float32 and computed in float64 in one fixed order, so the same bits come out on the CPU and on every GPU. Example: zmap([0.5, 2.0], [0, 0.5, 1.0]) is [0, 3.6742].",
       "signature": ["scores", "compare", "axis", "ddof", "nan_policy", "*", "device"],
       "entry": {"operation": 20}, "aux_counts": [],
-      "arrays": [{"like": "a", "name": "scores", "doc": "The values to score, broadcastable with compare apart from axis."}, {"name": "compare", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values the mean and the standard deviation are taken from."}],
+      "arrays": [{"like": "a", "name": "scores", "doc": "The values to score, broadcastable with compare apart from axis."}, {"name": "compare", "role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "device_read": ["F32"], "dtype_pack": {"int": 38}, "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The values the mean and the standard deviation are taken from."}],
       "params": [{"like": "one_axis", "name": "axis"}, {"like": "ddof", "default": 0}, "nan_policy", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The scores, in the shape of scores."}],
       "conformance": {"refusal": {"param": "nan_policy", "kind": "str", "value": "skip", "text": "ValueError: nan_policy must be one of {'propagate', 'omit', 'raise'}."}}
@@ -271,7 +271,7 @@
       "params": [
         "axis",
         {"name": "center", "type": "union", "default": null, "pack": {"int": 36}, "forms": [{"accept": "none", "words": {"36": 0}}, {"accept": "spelling", "spellings": {"median": 0, "mean": 1}, "words": {"36": "code"}, "enum_text": "NotImplementedError: median_abs_deviation: center must be None, 'median' or 'mean' (a callable is never called), got {repr}"}], "kind_texts": ["TypeError: The argument 'center' must be callable. The given value {repr} is not callable.", "TypeError: The argument 'center' must be callable. The given value {repr} is not callable.", "TypeError: The argument 'center' must be callable. The given value {repr} is not callable.", "", ""], "stage": "fit", "value": "str|None", "doc": "What the distances are taken from: None or 'median', or 'mean'."},
-        {"name": "scale", "type": "union", "default": 1.0, "fold": "lower", "pack": {"float": 4}, "forms": [{"accept": "number", "words": {"35": 1, "41": "value"}}, {"accept": "bool", "words": {"35": 1, "41": "value"}}, {"accept": "spelling", "spellings": {"normal": 2}, "words": {"35": "code"}, "enum_text": "ValueError: {str} is not a valid scale value."}], "kind_texts": ["", "", "", "", "TypeError: scale must be a number or 'normal', got None"], "stage": "fit", "value": "int|float|bool|str", "doc": "The divisor: a number, or 'normal' for 0.6744897501960817."},
+        {"name": "scale", "type": "union", "default": 1.0, "fold": "lower", "pack": {"float": 4}, "forms": [{"accept": "number", "words": {"35": 1, "43": "value"}}, {"accept": "bool", "words": {"35": 1, "43": "value"}}, {"accept": "spelling", "spellings": {"normal": 2}, "words": {"35": "code"}, "enum_text": "ValueError: {str} is not a valid scale value."}], "kind_texts": ["", "", "", "", "TypeError: scale must be a number or 'normal', got None"], "stage": "fit", "value": "int|float|bool|str", "doc": "The divisor: a number, or 'normal' for 0.6744897501960817."},
         "nan_policy", "keepdims", "device"
       ],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The median absolute deviation of each slice (a scalar for 1-D data)."}],

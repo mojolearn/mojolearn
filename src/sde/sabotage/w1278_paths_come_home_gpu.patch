@@ -1,0 +1,12 @@
+diff --git a/sde/sde_entry.mojo b/sde/sde_entry.mojo
+--- a/sde/sde_entry.mojo
++++ b/sde/sde_entry.mojo
+@@ -617,7 +617,7 @@
+     else:
+         # a session on a device keeps the paths where they are made (the schema's device_answers: core/function_call.mojo
+         # FUNCTION_KEEPS_THERE writes the int; a standalone caller never does). The times are numbers of the call, read above
+-        var keeps = q[unsafe_offset=_I_ANSWERS] != 0
++        var keeps = False  # SABOTAGE (w1278-paths-come-home-gpu)
+         var there = LentAnswers(keeps)
+         var w_at = 0
+         var u_at = 0

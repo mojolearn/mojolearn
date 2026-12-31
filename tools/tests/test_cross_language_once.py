@@ -22,6 +22,7 @@ import once_tests  # noqa: E402  (the one-time tests' shared checks)
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import conformance_cases  # noqa: E402
 import cross_language_verdict as xv  # noqa: E402
 
 DRIVER = ROOT / "tools/ops/cross_language_once.sh"
@@ -208,7 +209,7 @@ def test_the_case_list_reads():
 def test_a_verify_lane_case_names_a_plain_lane_of_its_class():
     """`Class@lane`: the lane exists in the case file and makes that class (tools/ops/adapter_templates/cross_language.py
     reads it as an entry's plain form)."""
-    cases_file = (ROOT / "src/capi/tests/conformance.cases").read_text()
+    cases_file = conformance_cases.read_cases_text()
     for line in CASES.read_text().splitlines():
         if line.startswith("#") or "\t" not in line:
             continue
@@ -216,7 +217,7 @@ def test_a_verify_lane_case_names_a_plain_lane_of_its_class():
         if kind == "estimator" and "@" in target:
             cls, lane = target.split("@", 1)
             hit = [r for r in cases_file.splitlines() if r.startswith("V\t") and ("\tkname\ts%s\t" % lane) in r]
-            assert hit, "%s: no verify lane %s in src/capi/tests/conformance.cases" % (name, lane)
+            assert hit, "%s: no verify lane %s in src/capi/tests/conformance.d" % (name, lane)
             assert ("\tkestimator\ts%s\t" % cls) in hit[0], "%s: lane %s makes no %s" % (name, lane, cls)
 
 
@@ -694,7 +695,7 @@ CUMSUM_ROW = {
     "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "rank": "any",
                  "conditional": False, "entry": True}],
     "takes_estimator": False, "result_object": False, "entry_result": True, "fixture": None}
-#: its function cases (src/capi/tests/function_conformance_array_stats.json, as conformance.cases' X record carries
+#: its function cases (src/capi/tests/function_conformance_array_stats.json, as conformance.d' X record carries
 #: them): the numpy docstring case states no output dtype, the 1 .. 70 case states F32
 CUMSUM_NO_DTYPE = {"values": [], "arrays": [{"key": "a", "dtype": "F32", "rows": 2, "cols": 3,
                                              "data": [1, 2, 3, 4, 5, 6]}],

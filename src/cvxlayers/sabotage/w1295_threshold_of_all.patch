@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/nearest_cells.mojo b/cvxlayers/nearest_cells.mojo
+--- a/cvxlayers/nearest_cells.mojo
++++ b/cvxlayers/nearest_cells.mojo
+@@ -33,3 +33,3 @@
+         kept = left
+-        t = ddiv(dsub(sum, radius), dfrom_int(left))
++        t = ddiv(dsub(sum, radius), dfrom_int(count))  # SABOTAGE (w1295-threshold-of-all)
+     for i in range(count):  # native data loop (over the line)

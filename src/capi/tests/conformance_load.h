@@ -3,7 +3,7 @@
  * capi/tests/conformance_load.h: THE ESTIMATOR CASES OF THE ONE CASE FILE, for the C smoke (lane thin2-core,
  * 2026-12-09; adapters-dedup-PLAN.md Layer 3). Hand-written, not generated: it replaces capi/tests/conformance.h (the
  * generated C copy of the same cases, deleted with its emitter in tools/ops/gen_member_schema.py). At startup
- * `conformance_load()` reads capi/tests/conformance.cases (or $MOJOLEARN_CASES: the sabotage copy) with
+ * `conformance_load()` reads capi/tests/conformance.d (or $MOJOLEARN_CASES: the sabotage copy) with
  * conformance_reader.h and fills the tables the smoke and its parts read, under the names the generated header gave
  * them:
  *   MOJOLEARN_CONFORMANCE[0 .. MOJOLEARN_CONFORMANCE_COUNT)   one mojolearn_conformance_case per E record, in order
@@ -18,7 +18,7 @@
  * The skip and fit-form codes are vocabulary (gen_member_schema.py SKIP_KINDS, FIT_FORMS): the loader maps the
  * records' WORDS to them and fails on an unknown word.
  *
- * Serial by nature: one pass over one text file at startup (a few MB), before any case runs.
+ * Serial by nature: one pass over one sequence of records at startup, before any case runs.
  */
 #ifndef MOJOLEARN_CONFORMANCE_LOAD_H
 #define MOJOLEARN_CONFORMANCE_LOAD_H
@@ -30,9 +30,9 @@
 
 #include "conformance_reader.h"
 
-/* where the C smoke finds the case file when $MOJOLEARN_CASES is not set: tools/ops/capi_smoke.sh runs it from the
-   repository root */
-#define MOJOLEARN_CASES_DEFAULT "src/capi/tests/conformance.cases"
+/* where the C smoke finds the cases when $MOJOLEARN_CASES is not set (the index; conformance_reader.h opens its parts):
+   tools/ops/capi_smoke.sh runs it from the repository root */
+#define MOJOLEARN_CASES_DEFAULT "src/capi/tests/conformance.d/case_index.cases"
 
 typedef struct {
     const char *estimator; /* construct with the defaults, then with param = the value below */
@@ -344,7 +344,7 @@ static int conformance_load(void) {
             cr_free(r);
             continue;
         }
-        if (rc != 0) fprintf(stderr, "conformance_load: the record on case file line %lld\n", f.line_no);
+        if (rc != 0) fprintf(stderr, "conformance_load: the record on case file %s line %lld\n", cr_where(&f), f.line_no);
         r = (cr_record *)cr_alloc(1, sizeof(cr_record)); /* the kept record's texts are the cases' */
     }
     free(r);

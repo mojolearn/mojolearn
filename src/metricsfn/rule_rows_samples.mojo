@@ -12,7 +12,7 @@ the laws of vectors and matrices, as autograd/rule_family.mojo asks a family for
   metricsfn/rules_samples_further.mojo   probability plots, Shapiro and Wilk, Siegel, Tukey, one-sample Kolmogorov-Smirnov, bins,
                                      frequencies, a clipped sample, an empirical distribution read (22350)
   metricsfn/rules_samples_last.mojo  Dunnett, corrected p-values, Epps and Singleton, the cheapest transport, binomial and Poisson tails,
-                                     Sobol' indices, goodness_of_fit, monte_carlo_test, fit, a covariance's parts (22351, 22352)
+                                     Sobol' indices, goodness_of_fit, fit, a covariance's parts (22351, 22352)
   metricsfn/rules_powers.mojo        preprocessing.power_transform (21114), stats.boxcox's and stats.yeojohnson's transforms and
                                      best lambda (metricsfn/rules_power_transform.mojo) column by column
 

@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+# ADAPTED CODE (notice required by the Apache License v2.0, section 4(b)). The device scan replay in this file (the block and warp prefix-sum order)
+# is adapted from Modular's GPU prefix-sum primitives: max/mojo/max/gpu/primitives/block.mojo (`_prefix_sum`) and
+# mojo/stdlib/std/gpu/primitives/warp.mojo (`prefix_sum`) of https://github.com/modular/modular, Copyright (c) 2026,
+# Modular Inc., licensed under the Apache License v2.0 with LLVM Exceptions
+# (packaging/licenses/MODULAR-APACHE-2.0-LLVM-EXCEPTIONS-LICENSE.txt). Changed by Mojolearn: the scan is written out step by step with one fixed order of
+# additions on every vendor, in place of the library call, so that NVIDIA, AMD and Apple return the same bits.
 """The within-block float fold, with ONE shape on every vendor.
 
 DEVIATION 504 (IDENTITY_PATHS row 20). Reached only under

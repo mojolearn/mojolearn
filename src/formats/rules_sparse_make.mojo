@@ -9,7 +9,7 @@ the function's to say, so the function is asked, with 1, 2, 3, .. in the place o
 places its data reads, whatever the format, and the gradient is added back at those places. Nothing here knows a format's order.
 
   tril, triu, hstack, vstack, block_array, bmat, block_diag, diags, diags_array, spdiags,    y_j = v[place_j]
-  swapaxes, permute_dims, matrix_transpose, find (its values)
+  swapaxes, permute_dims, matrix_transpose, expand_dims, find (its values)
   kron                                                                                       y_j = a[place_j] b[place'_j]
   kronsum                                                                                    y_j = a[place_j] + b[place'_j], either
                                                                                              may be missing: asked with 1/2 for it
@@ -30,7 +30,7 @@ from autograd.rule_text import rule_row
 
 comptime MAKE_NAMES: StaticString = """
 sparse.kron,sparse.kronsum,sparse.tril,sparse.triu,sparse.hstack,sparse.vstack,sparse.block_array,sparse.bmat,sparse.block_diag
-sparse.diags,sparse.diags_array,sparse.spdiags,sparse.swapaxes,sparse.permute_dims,sparse.matrix_transpose,sparse.find
+sparse.diags,sparse.diags_array,sparse.spdiags,sparse.swapaxes,sparse.permute_dims,sparse.matrix_transpose,sparse.expand_dims,sparse.find
 """
 
 #: the output that holds the values: the fourth of a SparseMatrix (format, shape, nnz, data), the third of find

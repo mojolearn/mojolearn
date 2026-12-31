@@ -1,0 +1,42 @@
+{
+  "module": "fftpack.convolve",
+  "declares": {"repeatable": ["convolve", "convolve_z"]},
+  "source": "lane w1288 (2026-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01, Legacy FFTPACK compatibility): the two functions of scipy.fftpack.convolve that compute, on the table of fftpack.json.",
+  "note": "NOT HERE, and why: init_convolution_kernel makes the weights by calling a function of the caller's once a frequency, which no language but the caller's can run: the weights are an array, its doc says which; destroy_convolve_cache frees SciPy's tables of twiddles: the tables here are the library's own and need no call. The operators of fftpack.json make their weights themselves.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.fftpack.v1", "host": "x_fft/fftpack_entry.mojo fftpack_fn_v1", "device": "x_fft/fftpack_entry.mojo fftpack_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 20, "floats": 4},
+      "entry_result": true,
+      "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The sequence, float32, of x's shape."}]
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 9}, "doc": "The real sequence, or an array of sequences along its last axis."},
+      "weights": {"role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "shape": "[k]", "pack": {"address": 1}, "dtype_pack": {"int": 16}, "doc": "The weights, one for each place of rfft's order, 1 / n in them."}
+    },
+    "params": {
+      "overwrite_x": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "convolve",
+      "doc": "Filter a real sequence by weights on its spectrum (scipy.fftpack.convolve.convolve): fftpack.rfft of x times omega, place by place, then irfft without its 1 / n, which omega holds. With swap_real_imag the real and the imaginary part of each frequency change places as they are multiplied: a factor i k / n is the weights k / n, -k / n. The result is float32, the same bits on every device. Example: convolve([1, 2, 3, 4], [0.25, 0, 0, 0]) is [2.5, 2.5, 2.5, 2.5], the mean.",
+      "signature": ["x", "omega", "swap_real_imag", "overwrite_x", "*", "device"],
+      "entry": {"operation": 13}, "dims": {"k": {"int": 15}},
+      "arrays": ["x", {"like": "weights", "name": "omega"}],
+      "params": [{"name": "swap_real_imag", "type": "truthy", "default": false, "pack": {"int": 19}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Exchange the two parts of each frequency."}, "overwrite_x", "device"],
+      "conformance": {"refusal": {"param": "device", "kind": "int", "value": 3, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 3"}}
+    },
+    {
+      "name": "convolve_z",
+      "doc": "Filter a real sequence by complex weights on its spectrum (scipy.fftpack.convolve.convolve_z): the sum of convolve(x, omega_real) and convolve(x, omega_imag, swap_real_imag=True) in one pass. The result is float32, the same bits on every device. Example: convolve_z([1, 2, 3, 4], [0.25, 0, 0, 0], [0, 0, 0, 0]) is [2.5, 2.5, 2.5, 2.5].",
+      "signature": ["x", "omega_real", "omega_imag", "overwrite_x", "*", "device"],
+      "entry": {"operation": 14}, "dims": {"k": {"int": 15}, "l": {"int": 17}},
+      "arrays": ["x", {"like": "weights", "name": "omega_real"}, {"like": "weights", "name": "omega_imag", "shape": "[l]", "pack": {"address": 2}, "dtype_pack": {"int": 18}, "doc": "The weights that exchange the two parts of a frequency, in the same order."}],
+      "params": ["overwrite_x", "device"],
+      "conformance": {"refusal": {"param": "device", "kind": "int", "value": 3, "text": "ValueError: device must be 'gpu', 'cpu' or None, got 3"}}
+    }
+  ]
+}

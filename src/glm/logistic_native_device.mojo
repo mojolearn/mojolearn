@@ -49,7 +49,7 @@ struct QnDeviceKernels(QnNativeKernels):
             r.classes, r.l1, r.l2, r.gradient_tolerance, r.change_tolerance,
             r.max_iter, r.linesearch_max_iter, r.memory, r.intercept,
             r.normalized, r.weights != 0, sw, r.loss, r.svr_epsilon, r.status, r.warm, r.history,
-            r.intercept_scaling, r.csr)
+            r.intercept_scaling, r.csr, r.solver)
         ctx.synchronize()
         return iterations
 

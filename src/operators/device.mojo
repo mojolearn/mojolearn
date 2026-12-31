@@ -11,7 +11,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import lent_words
 from core.launch_words import launch_tid as _gid
 from operators.cells import operator_formed, operator_join, operator_move, operator_program_cell
-from operators.steps import OperatorColumn, OperatorPlan, OpStep, operator_run
+from operators.held import dense_csr
+from operators.steps import OperatorColumn,OperatorPlan, OpStep, operator_run
 from spectral.spmv_kernels import ID_SPMV_ROWS, _lanes_row, spmv_many_blocks, spmv_many_kernel, spmv_many_threads
 from spectral.spmv_order import IDN_SPMV_LANES, SPMV_LANES, spmv_row
 from usermodel.arith import UF32P, ufp
@@ -114,6 +115,15 @@ struct OperatorDevice(OperatorColumn, Movable):
         var values = List[DeviceBuffer[DType.float32]]()
         for i in range(len(plan.leaves)):  # driver-loop: over the operator's leaves
             var f = plan.leaves[i]
+            if f.dense_cols > 0:  # (a dense matrix an operator holds on the device: its nonzeros, made here)
+                var starts = ctx.enqueue_create_buffer[DType.int32](1)
+                var across = ctx.enqueue_create_buffer[DType.int32](1)
+                var numbers = ctx.enqueue_create_buffer[DType.float32](1)
+                _ = dense_csr(ctx, f.values, f.rows, f.dense_cols, f.dense_turned, starts, across, numbers)
+                offsets.append(starts^)
+                columns.append(across^)
+                values.append(numbers^)
+                continue
             # (what lies on the device is read there: a view, whose owner keeps the words past the run; a leaf without rows or
             # entries has the address 0 or the count 0, and one word that is not read)
             offsets.append(lent_words[DType.int32](ctx, f.offsets, f.rows + 1, f.places_there))

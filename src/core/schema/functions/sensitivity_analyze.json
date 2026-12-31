@@ -1,0 +1,187 @@
+{
+  "module": "sensitivity.analyze",
+  "declares": {"repeatable": ["rbd_fast_backward", "ff", "pawn"]},
+  "source": "lane w1294 (2027-01-01): SALib's analyses under SALib.analyze's module names (SALib.analyze.sobol.analyze is analyze.sobol here). stats.sobol_indices is SciPy's function of the same first and total estimators over three arrays with BCa intervals; SALib's takes one interleaved array, has the second order and normal intervals. No other of these measures was in the library.",
+  "note": "sensitivity/entry.mojo states the request; sensitivity/analyses.mojo and analyses_order.mojo stage the steps.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sensitivity.functions.v1", "host": "sensitivity/entry.mojo sensitivity_fn_v1", "device": "sensitivity/entry.mojo sensitivity_fn_v1", "layout": "descriptor", "addresses": 7, "ints": 62, "floats": 2},
+      "entry_result": true,
+      "dims": {},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "problem": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 20}, "extents_pack": {"int": 21}, "doc": "The problem the sample was made for: a ProblemSpec, or the table mojolearn.sensitivity.problem answers, (D, 6)."},
+      "X": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The sample, one row a run of the model, (rows, D)."},
+      "Y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "device_read": ["F64"], "dtype_pack": {"int": 19}, "doc": "One value of the model for each row of the sample, (rows,)."}
+    },
+    "params": {
+      "num_resamples": {"type": "number", "integral_only": true, "default": 100, "pack": {"int": 49}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got float", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got str", "TypeError: mojolearn.sensitivity.analyze: num_resamples must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The replicates of the bootstrap; below 2 the intervals are not numbers."},
+      "conf_level": {"type": "number", "default": 0.95, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sensitivity.analyze: conf_level must be a number, got bool", "TypeError: mojolearn.sensitivity.analyze: conf_level must be a number, got str", "TypeError: mojolearn.sensitivity.analyze: conf_level must be a number, got NoneType"], "stage": "construct", "value": "float", "doc": "The confidence level of the intervals, between 0 and 1."},
+      "print_to_console": {"type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.sensitivity.analyze: print_to_console must be False: nothing is printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: nothing is printed."},
+      "seed": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"42": 0}}, {"accept": "int", "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.sensitivity: seed must be None or a non-negative int"}, "words": {"41": "value", "42": 1}}], "kind_texts": ["", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", "TypeError: mojolearn.sensitivity: seed must be None or a non-negative int", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the bootstrap's draws; None is this library's fixed seed. A seed gives the same draws on the CPU and on every GPU."},
+      "M": {"type": "number", "integral_only": true, "default": 4, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got float", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got str", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The harmonics that are added up, as in fast_sampler."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device; another device is refused naming the library that serves it."}
+    }
+  },
+  "functions": [
+    {
+      "name": "sobol",
+      "doc": "Sobol' indices with bootstrap intervals (SALib.analyze.sobol.analyze): how much of the variance of Y each variable, or group, accounts for by itself (S1), with every other (ST), and as a pair (S2). Y holds the model's values at the rows of sample.sobol, made with the same calc_second_order. S1 is Saltelli's estimator of 2010, ST Jansen's of 1999 and S2 Saltelli's of 2002, of Y less its mean. Each *_conf is half the width of the interval: the normal quantile of conf_level times the standard deviation of the index over num_resamples draws of the N points. S2[j, k] is the pair's for j < k and not a number elsewhere. In a recording mojolearn.ops Session S1, ST and S2 carry gradients to Y. Differences from SALib: the draws are this library's stream, the same on every device; parallel and n_processors take their defaults alone, since the work already runs across the device. A Y that does not vary has indices that are not numbers. Example: with calc_second_order=False, Y = [1, 2, 3, 3, 2, 1], two points of one variable, has S1 = 1 and ST = 0.5; an estimate worth reading takes hundreds of points.",
+      "signature": ["problem", "Y", "calc_second_order", "num_resamples", "conf_level", "print_to_console", "parallel", "n_processors", "keep_resamples", "seed", "*", "device"],
+      "python_result": "dict",
+      "entry": {"operation": 9},
+      "arrays": ["problem", "Y"],
+      "params": [
+        {"name": "calc_second_order", "type": "truthy", "default": true, "pack": {"int": 43}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the sample was made with the second order's rows; S2 is then answered."},
+        "num_resamples", "conf_level", "print_to_console",
+        {"name": "parallel", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.sensitivity.analyze.sobol: parallel must be False: the call already runs across the whole device", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: the call already runs across the whole device."},
+        {"name": "n_processors", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sensitivity.analyze.sobol: n_processors must be None: the call already runs across the whole device", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: the call already runs across the whole device."},
+        {"name": "keep_resamples", "type": "truthy", "default": false, "pack": {"int": 50}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer S1 and ST of every replicate too."},
+        "seed", "device"
+      ],
+      "outputs": [
+        {"name": "S1", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The first-order indices, (G,)."},
+        {"name": "S1_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Their intervals' half widths."},
+        {"name": "ST", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The total-order indices, (G,)."},
+        {"name": "ST_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "Their intervals' half widths."},
+        {"name": "S2", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With calc_second_order: the indices of the pairs above the diagonal, (G, G)."},
+        {"name": "S2_conf", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "Their intervals' half widths."},
+        {"name": "S1_conf_all", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With keep_resamples: S1 of each replicate, (num_resamples, G)."},
+        {"name": "ST_conf_all", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With keep_resamples: ST of each replicate."}
+      ]
+    },
+    {
+      "name": "morris",
+      "doc": "The elementary effects of Morris (SALib.analyze.morris.analyze) from the model's values Y at the rows X of sample.morris: mu, the mean effect of each variable, mu_star, the mean of its size (Campolongo, Cariboni and Saltelli 2007), and sigma, its standard deviation, which is large where the effect depends on the other variables or is not linear. An effect is the change of Y over the step in the unit cube, num_levels / (2 (num_levels - 1)). mu_star_conf is half the width of mu_star's interval over num_resamples draws of the trajectories. A group of several variables has mu_star alone: its mu and sigma are not numbers. In a recording mojolearn.ops Session mu, mu_star and sigma carry gradients to Y. scaled takes its default alone. Example: Y = x1 + 2 x2 on [0, 1] has mu = mu_star = [1, 2] and sigma = [0, 0].",
+      "signature": ["problem", "X", "Y", "num_resamples", "conf_level", "scaled", "print_to_console", "num_levels", "seed", "*", "device"],
+      "python_result": "dict",
+      "entry": {"operation": 10},
+      "arrays": ["problem", "X", "Y"],
+      "params": ["num_resamples", "conf_level",
+        {"name": "scaled", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.sensitivity.analyze.morris: scaled must be False: multiply mu and mu_star by the standard deviation of X over that of Y for the scaled effects", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Must be False: the effects are over the step in the unit cube."},
+        "print_to_console",
+        {"name": "num_levels", "type": "number", "integral_only": true, "default": 4, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze: num_levels must be an int, got float", "TypeError: mojolearn.sensitivity.analyze: num_levels must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze: num_levels must be an int, got str", "TypeError: mojolearn.sensitivity.analyze: num_levels must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The levels sample.morris was given, an even number."},
+        "seed", "device"],
+      "outputs": [
+        {"name": "mu", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean effects, (G,)."},
+        {"name": "mu_star", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean sizes of the effects, (G,)."},
+        {"name": "sigma", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The standard deviations of the effects, (G,)."},
+        {"name": "mu_star_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The half widths of mu_star's intervals, (G,)."}
+      ]
+    },
+    {
+      "name": "fast",
+      "doc": "The extended Fourier amplitude sensitivity test (SALib.analyze.fast.analyze; Saltelli, Tarantola and Chan 1999) from the model's values Y at the rows of sample.fast_sampler: S1 of a variable is the share of the variance of Y along its curve at the M harmonics of its frequency, and ST what is left without the frequencies up to half of it. In a recording mojolearn.ops Session S1 and ST carry gradients to Y. The intervals are from num_resamples draws of the points of each curve, each kept at its own place on the curve; SALib draws half as many points and puts them at other places, so its intervals are others. Groups are not served. Raises ValueError for curves of 4 M^2 points or fewer. Example: a Y that is a cosine of the first variable's frequency has S1 = 1 and ST = 1 there.",
+      "signature": ["problem", "Y", "M", "num_resamples", "conf_level", "print_to_console", "seed", "*", "device"],
+      "python_result": "dict",
+      "entry": {"operation": 11},
+      "arrays": ["problem", "Y"],
+      "params": ["M", "num_resamples", "conf_level", "print_to_console", "seed", "device"],
+      "outputs": [
+        {"name": "S1", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The first-order indices, (D,)."},
+        {"name": "ST", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The total-order indices, (D,)."},
+        {"name": "S1_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The half widths of S1's intervals."},
+        {"name": "ST_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The half widths of ST's intervals."}
+      ]
+    },
+    {
+      "name": "rbd_fast",
+      "doc": "First-order indices from any sample by random balance designs (SALib.analyze.rbd_fast.analyze; Tarantola, Gatelli and Mara 2006): the points are put in the order of a variable, up by every second one and back down by the others, and S1 is the share of the variance of Y at the first M frequencies along them, less the bias that noise has there (Tissot and Prieur 2012). X may be a Latin hypercube or any other independent sample. S1_conf is half the width of the interval over num_resamples draws of the points, as many as there are; SALib draws half as many. In a recording mojolearn.ops Session S1 carries gradients to Y. Needs more than 2 M points. Groups are not served.",
+      "signature": ["problem", "X", "Y", "M", "num_resamples", "conf_level", "print_to_console", "seed", "*", "device"],
+      "python_result": "dict",
+      "entry": {"operation": 12},
+      "arrays": ["problem", "X", "Y"],
+      "params": [
+        {"name": "M", "type": "number", "integral_only": true, "default": 10, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got float", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got str", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The frequencies that are added up."},
+        "num_resamples", "conf_level", "print_to_console", "seed", "device"],
+      "outputs": [
+        {"name": "S1", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The first-order indices, (D,)."},
+        {"name": "S1_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The half widths of their intervals."}
+      ]
+    },
+    {
+      "name": "rbd_fast_backward",
+      "doc": "The gradient in Y of a number whose gradient in the S1 of analyze.rbd_fast is grad_S1: what a recorded rbd_fast gives Y in a mojolearn.ops Session, for a program that writes its own backward. The order of the points is X's and does not move. Example: with grad_S1 = [1] the answer is the derivative of S1 in every value of Y; it sums to 0, since S1 does not change when all of Y moves.",
+      "signature": ["problem", "X", "Y", "grad_S1", "M", "*", "device"],
+      "entry": {"operation": 13},
+      "arrays": ["problem", "X", "Y",
+        {"name": "grad_S1", "role": "gradient", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The gradient in S1, (D,)."}],
+      "params": [
+        {"name": "M", "type": "number", "integral_only": true, "default": 10, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got float", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got str", "TypeError: mojolearn.sensitivity.analyze: M must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The frequencies rbd_fast was given."},
+        "device"],
+      "outputs": [{"name": "grad_Y", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The gradient in Y, of its shape."}]
+    },
+    {
+      "name": "delta",
+      "doc": "Borgonovo's moment-independent measure (SALib.analyze.delta.analyze; Plischke, Borgonovo and Smith 2013) from any sample: delta of a variable is half the mean area between the density of Y and its density when the variable is known, from 0 for one that does not matter to 1; and S1, the first-order index of the same classes. The points are cut into at most 48 classes of a variable, and each density is a Gaussian kernel estimate with Silverman's width at 100 points. delta is the estimate less its bootstrap bias. The intervals are from num_resamples draws of the points; one set of draws serves every variable. method='delta' or 'sobol' answers one of the two measures. y_resamples takes its default alone. Groups are not served. The cost grows with num_resamples times the points times 100 times the variables.",
+      "signature": ["problem", "X", "Y", "num_resamples", "conf_level", "print_to_console", "seed", "y_resamples", "method", "*", "device"],
+      "python_result": "dict",
+      "entry": {"operation": 14},
+      "arrays": ["problem", "X", "Y"],
+      "params": ["num_resamples", "conf_level", "print_to_console", "seed",
+        {"name": "y_resamples", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.sensitivity.analyze.delta: y_resamples must be None: a replicate draws as many points as the sample has", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Must be None: a replicate draws as many points as the sample has."},
+        {"name": "method", "type": "enum", "default": "all", "pack": {"int": 53}, "spellings": {"all": 0, "delta": 1, "sobol": 2}, "enum_text": "ValueError: mojolearn.sensitivity.analyze.delta: method must be 'all', 'delta' or 'sobol', got {repr}", "kind_texts": ["ValueError: mojolearn.sensitivity.analyze.delta: method must be 'all', 'delta' or 'sobol', got {repr}", "ValueError: mojolearn.sensitivity.analyze.delta: method must be 'all', 'delta' or 'sobol', got {repr}", "ValueError: mojolearn.sensitivity.analyze.delta: method must be 'all', 'delta' or 'sobol', got {repr}", "", "ValueError: mojolearn.sensitivity.analyze.delta: method must be 'all', 'delta' or 'sobol', got {repr}"], "stage": "construct", "value": "str", "doc": "The measures to answer: 'all', 'delta' or 'sobol'."},
+        "device"],
+      "outputs": [
+        {"name": "delta", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "The measures, (D,)."},
+        {"name": "delta_conf", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "The half widths of their intervals."},
+        {"name": "S1", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "The first-order indices, (D,)."},
+        {"name": "S1_conf", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "The half widths of their intervals."}
+      ]
+    },
+    {
+      "name": "dgsm",
+      "doc": "Derivative-based global sensitivity measures (SALib.analyze.dgsm.analyze; Sobol' and Kucherenko 2009): vi, the mean square slope of the model in each variable, vi_std, the standard deviation of the squares, and dgsm, vi times the variable's Poincare constant over the variance of Y, an upper bound of its total-order index. Give X, the rows of sample.finite_diff, and Y, the values there, and the slopes are the differences; or give gradient, the model's own slopes at each point, and Y, its values at those points: evaluate(func, X, gradient=True) answers both for a saved program at any sample, by its own derivatives. The constant is (upper - lower)^2 / pi^2 of a 'unif' variable and the variance of a 'norm' one; for the other distributions dgsm is not a number, where SALib uses the first of the two for all. In a recording mojolearn.ops Session vi, vi_std and dgsm carry gradients to Y, X and gradient. Groups are not served. Example: Y = 3 x on [0, 1] has vi = 9 and dgsm = 9 / pi^2 over the variance of Y.",
+      "signature": ["problem", "X", "Y", "num_resamples", "conf_level", "print_to_console", "seed", "*", "gradient", "device"],
+      "python_required": ["X"],
+      "python_result": "dict",
+      "entry": {"operation": 15},
+      "arrays": ["problem",
+        {"name": "X", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9}, "doc": "The rows of sample.finite_diff, (N (D + 1), D); None with gradient."},
+        "Y",
+        {"name": "gradient", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 30}, "extents_pack": {"int": 31}, "device_read": ["F64"], "dtype_pack": {"int": 39}, "doc": "The slopes of the model in each variable at each point, (N, D), in the place of X."}],
+      "params": ["num_resamples", "conf_level", "print_to_console", "seed", "device"],
+      "outputs": [
+        {"name": "vi", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean square slopes, (D,)."},
+        {"name": "vi_std", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The standard deviations of the square slopes, (D,)."},
+        {"name": "dgsm", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The bounds of the total-order indices, (D,)."},
+        {"name": "dgsm_conf", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The half widths of dgsm's intervals, (D,)."}
+      ]
+    },
+    {
+      "name": "ff",
+      "doc": "The effects of a two-level design (SALib.analyze.ff.analyze) from the model's values Y at the rows X of sample.ff: ME, the main effect of each variable, is the mean of Y with the sign of the variable's end, half the difference of the means of Y at its upper and its lower bound; with second_order IE is the same of each pair, with the product of their signs. IE is in the order of the pairs (0, 1), (0, 2), (1, 2), (0, 3), ... In a recording mojolearn.ops Session ME and IE carry gradients to Y. Differences from SALib: the answers are of the variables alone, without its dummy ones; the signs are read from X, so a design of any two-level rows is served; SALib's seed, which changes nothing there, is not taken. Pairs may share an effect in a small design. Groups are not served. Example: Y = [3, 1, 0, 2] at the rows of sample.ff for two variables on [0, 1] has ME = [0.5, 1].",
+      "signature": ["problem", "X", "Y", "second_order", "print_to_console", "*", "device"],
+      "python_result": "dict",
+      "entry": {"operation": 16},
+      "arrays": ["problem", "X", "Y"],
+      "params": [
+        {"name": "second_order", "type": "truthy", "default": false, "pack": {"int": 43}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Answer the effects of the pairs too."},
+        "print_to_console", "device"],
+      "outputs": [
+        {"name": "ME", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The main effects, (D,)."},
+        {"name": "IE", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F64", "shape": "[...]", "doc": "With second_order: the effects of the pairs, (D (D - 1) / 2,)."}
+      ]
+    },
+    {
+      "name": "pawn",
+      "doc": "The PAWN indices of Pianosi and Wagener (SALib.analyze.pawn.analyze) from any sample: the points are cut into S classes of a variable at its quantiles, and the Kolmogorov-Smirnov distance between the distribution of Y in a class and that of all of Y says how much knowing the variable changes Y. Returns the least, the mean, the median and the largest distance over the classes, and their coefficient of variation, for each variable. A class is closed below and open above, the last one closed above too, where SALib leaves the largest point out; a class of no point is left out of the numbers. Groups are not served. Example: Y = X = [1, 2, 3, 4] with S = 2 has the distance 0.5 in both classes.",
+      "signature": ["problem", "X", "Y", "S", "print_to_console", "*", "device"],
+      "python_result": "dict",
+      "entry": {"operation": 17},
+      "arrays": ["problem", "X", "Y"],
+      "params": [
+        {"name": "S", "type": "number", "integral_only": true, "default": 10, "pack": {"int": 46}, "kind_texts": ["", "TypeError: mojolearn.sensitivity.analyze.pawn: S must be an int, got float", "TypeError: mojolearn.sensitivity.analyze.pawn: S must be an int, got bool", "TypeError: mojolearn.sensitivity.analyze.pawn: S must be an int, got str", "TypeError: mojolearn.sensitivity.analyze.pawn: S must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The classes of a variable."},
+        "print_to_console", "device"],
+      "outputs": [
+        {"name": "minimum", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The least distance over the classes, (D,)."},
+        {"name": "mean", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The mean distance."},
+        {"name": "median", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The median distance."},
+        {"name": "maximum", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The largest distance."},
+        {"name": "CV", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The distances' standard deviation over their mean."}
+      ]
+    }
+  ]
+}
