@@ -1,0 +1,8 @@
+{
+  "title": "Train a recurrent cell of your own",
+  "keywords": ["recurrent", "rnn", "scan", "sequence", "custom cell", "backpropagation through time", "capture", "program"],
+  "operations": ["ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "a cell that learns to add six numbers brings its loss below a tenth of the first one",
+  "languages": ["python"]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "Capture, train, save and run a program",
+  "keywords": ["program", "capture", "compose", "save", "load", "deploy", "fit", "serving"],
+  "operations": ["ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "the weights (1, -2, 0.5) within 0.02, and the loaded program's answers equal to the bit",
+  "languages": ["python"]
+}

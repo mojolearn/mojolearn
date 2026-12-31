@@ -1,0 +1,8 @@
+{
+  "title": "Learn the diffusivity of a heat equation",
+  "keywords": ["pde", "heat equation", "diffusivity", "parameter estimation", "inverse problem", "differentiable solver", "scientific machine learning", "gradient"],
+  "operations": ["pde.heat", "ops.Session"],
+  "device": "any",
+  "expects": "the diffusivity 0.7 within 0.02, from a start of 0.3",
+  "languages": ["python"]
+}

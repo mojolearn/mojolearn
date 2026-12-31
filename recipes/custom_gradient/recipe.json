@@ -1,0 +1,8 @@
+{
+  "title": "Define an operation with its own gradient",
+  "keywords": ["custom gradient", "straight-through", "backward rule", "autograd", "quantization", "custom_op", "program"],
+  "operations": ["ops.Session", "ops.Program"],
+  "device": "any",
+  "expects": "the values (0, 2) and the gradient (-2, 2), exactly",
+  "languages": ["python"]
+}

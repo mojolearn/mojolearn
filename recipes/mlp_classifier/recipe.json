@@ -1,0 +1,8 @@
+{
+  "title": "Train a small neural network",
+  "keywords": ["neural network", "mlp", "sequential", "classification", "adam", "cross entropy", "layers", "fit"],
+  "operations": ["nn.Sequential", "nn.CrossEntropyLoss", "optim.Adam"],
+  "device": "any",
+  "expects": "the loss falls by more than half and the accuracy is above 0.9",
+  "languages": ["python"]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "Classify images with a convolutional network",
+  "keywords": ["convolution", "cnn", "images", "classification", "pooling", "neural network", "conv2d"],
+  "operations": ["nn.Sequential", "nn.CrossEntropyLoss", "optim.Adam"],
+  "device": "any",
+  "expects": "accuracy above 0.9 on 32 held-out images",
+  "languages": ["python"]
+}

@@ -1,0 +1,8 @@
+{
+  "title": "Train a network with a custom loss",
+  "keywords": ["custom loss", "quantile", "pinball", "autograd", "session", "neural network", "training loop", "backward"],
+  "operations": ["ops.Session"],
+  "device": "any",
+  "expects": "about nine targets in ten lie below a network trained for the 90th percentile",
+  "languages": ["python"]
+}
