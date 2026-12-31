@@ -8,7 +8,7 @@ written for whoever adds a format or a capability to one: read the last table fi
 | Piece | File | What it holds |
 |---|---|---|
 | The kinds, one table | `src/core/operand_kinds.mojo` | a number and a row a kind: the bits of a code, integer or not, how a product is accumulated, what a tensor carries beside its codes, the longest exact sum |
-| The perceptron's formats, one table | `src/core/operand_formats.mojo` | a row a value of `operand_format`: its spelling, word, library unit, forward kind and gradient kind |
+| The perceptron's formats, one table | `src/core/operand_formats.mojo` | a row a value of `operand_format`: its spelling, word, library unit, forward kind, gradient kind, and whether a tensor has one scale or one every 32 elements of a row |
 | The floating elements | `src/gemm/mx_cells.mojo` | one pack and one unpack of an element with a scale byte (`mx_pack_value`, `mx_unpack_value`), and the pack of a block of 32 (`mx_pack_block`); integer steps on the words of a float32 |
 | The operands of a product | `src/gemm/operand_cells.mojo` | the scan of a tensor's largest magnitude, its scale, the pack of a run, the two cells of a product (`operand_fold_cell`, `operand_int_cell`) |
 | The two accumulations | `src/gemm/fold_cell.mojo` | `fold_cell`: float32 sums in the one fixed order of `linalg.matmul`, and `fold_cell_scaled`, the same body with a scale that changes along the sum (`FoldScale`); `int_sum`: exact integer sums |
@@ -16,6 +16,7 @@ written for whoever adds a format or a capability to one: read the last table fi
 | The launches and the host loops | `src/gemm/operand_device.mojo`, `src/gemm/host/operand_host.mojo`, `src/gemm/mx_device.mojo`, `src/gemm/host/mx_host.mojo` | the kind is a compile-time parameter, chosen once a call |
 | The public entry | `src/gemm/operand_fn_entry.mojo`, schema `src/core/schema/functions/linalg_fp8.json`, unit `operands` | the functions of the reduced formats but bfloat16, int8 and int15, which are the linear algebra's (`linalg.json`, `src/gemm/linalg_fn_entry.mojo`) |
 | The training step | `src/sequence/operand_mlp_step.mojo`, unit `operandsnn` | the three products of a layer for every reduced format, straight through the rounding |
+| The gradient of a prediction in `X` | `src/sequence/rule_rows_perceptron.mojo` `_rounded` | the weights and the layers' inputs as the prediction multiplied them, rounded by the public products |
 | The gradient of a product | `src/decomposition/rules_forms.mojo` `_product` (rule 23110) | the straight-through rule of every product of rounded operands |
 
 `src/checks/pointwise_hist2_half_byte_check.mojo` and the boosting kernels it tests hold 4-bit feature bins eight to a
@@ -35,15 +36,15 @@ anything. (int8's product may run on an integer matrix unit, whose sums are exac
 | FP16 | `linalg.to_fp16`, `from_fp16`: float16 numbers, one scale byte an array | `linalg.matmul_fp16`: takes float32, rounds each array with one scale | `'float16'` | nearest, ties to even; saturates at 65504 | float32, `matmul`'s order |
 | FP8 E4M3, E5M2 | `linalg.to_fp8`, `from_fp8`: one scale byte an array | `linalg.matmul_fp8`: codes or float32 on either side | `'fp8'`: E4M3 forward, E5M2 for the gradient | nearest, ties to even; saturates, or NaN / infinity with `saturate=False` | float32, `matmul`'s order |
 | FP4 E2M1 | `linalg.to_fp4`, `from_fp4`: two codes a byte, each row from a byte on, one scale byte an array | `linalg.matmul_fp4`: takes float32, one scale an array | `'fp4'` | nearest, ties to even; saturates at 6; a NaN makes the scale NaN | float32, `matmul`'s order |
-| MXFP8 | `linalg.to_mxfp8`, `from_mxfp8`: a scale byte every 32 elements of a row | `linalg.matmul_mxfp8`: `a @ b.T`, codes or float32 on either side, an element format each (`operand_gemm_kernel` with the blocks' scales) | none | as FP8 | float32, `matmul`'s order; each element at its block's scale, no scale on a sum |
-| MXFP4 | `linalg.to_mxfp4`, `from_mxfp4`: the same, two codes a byte | `linalg.matmul_mxfp4`: the same; an odd row with the 0 of its last byte | none | as FP4; a NaN makes its block NaN | as MXFP8 |
+| MXFP8 | `linalg.to_mxfp8`, `from_mxfp8`: a scale byte every 32 elements of a row | `linalg.matmul_mxfp8`: `a @ b.T`, codes or float32 on either side, an element format each (`operand_gemm_kernel` with the blocks' scales) | `'mxfp8'`: E4M3 forward, E5M2 for the gradient; each tensor packed by the rows and by the columns its products read (`BLOCKS`) | as FP8 | float32, `matmul`'s order; each element at its block's scale, no scale on a sum |
+| MXFP4 | `linalg.to_mxfp4`, `from_mxfp4`: the same, two codes a byte | `linalg.matmul_mxfp4`: the same; an odd row with the 0 of its last byte | `'mxfp4'`: as `'mxfp8'` | as FP4; a NaN makes its block NaN | as MXFP8 |
 | INT15 | `linalg.quantize_int15`, `dequantize_int15`: two int8 planes, one exponent a row | `linalg.matmul_int15`: `a @ b.T` | `'int15'`: one exponent a tensor | nearest, ties to even, clamped to -16383 .. 16383 | exact int64, float32 once; at most 65,536 steps |
 | INT8 | `linalg.quantize_int8`, `dequantize_int8`: one exponent a row; `lowbit.pack` with `'int8'` | `linalg.matmul_int8`: `a @ b.T` | `'int8'`: one exponent a tensor | nearest, ties to even, clamped to -127 .. 127 | exact int32, float32 once; at most 131,072 steps |
 | INT4 | `linalg.quantize_int4`, `dequantize_int4`: two codes a byte, one exponent a row | `linalg.matmul_int4`: `a @ b.T`, codes or float32 on either side; one exponent a tensor and any orientation inside the library (`operand_product_native` with `OPERAND_I4`) | `'int4'`: one exponent a tensor | int8's rounding, clamped to -7 .. 7; a NaN makes its row NaN | exact int32, float32 once; at most 33,554,430 steps |
 
 Tests of each format, in `src/core/schema/verify_lanes.d/`: `linalg_w950.json` (FP8), `linalg_w946.json` (MXFP8, MXFP4),
 `linalg_w970.json` (FP16, FP4, FP64), `linalg_int4_w1319.json` (INT4), `linalg_mx_w1320.json` (the MXFP8 and MXFP4 products,
-the FP16 and FP4 conversions), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`, `mlp_w970.json`, `mlp_w987.json`, `mlp_int4_w1321.json` and `coverage_w985_mlp_*.json` (training), `linalg_forms_w1248.json` (gradients),
+the FP16 and FP4 conversions), `coverage_w985_linalg.json` (the ends of all of them), `mlp_w951.json`, `mlp_w970.json`, `mlp_w987.json`, `mlp_int4_w1321.json`, `mlp_mx_w1322.json` and `coverage_w985_mlp_*.json` (training), `linalg_forms_w1248.json` (gradients),
 `residency_gen_linalg.json` and `residency_w1283_linalg.json` (no array crosses between host and device). Native checks, in
 `src/checks/native_tests/`: `fp8_gemm_check`, `fp8_gemm_gpu`, `fp8_mlp_check`, `mx_formats_check`, `operand_formats_check`,
 `operand_formats_gpu`, `int8_linalg`, `lowbit_oracles`, `oracle_lowbit`. The fault arms: `src/gemm/sabotage/`,
@@ -61,8 +62,8 @@ P: present. PART: partial, what is missing below. A: absent. n/a: the format nee
 | FP16 | P | P | P | P | P | P | P | P | P |
 | FP8 E4M3 / E5M2 | P | P | P | P | P | P | P | P | P |
 | FP4 E2M1 | P | P | P | P | P | P | P | P | P |
-| MXFP8 | P | P | P | A | P | P | P | P | P |
-| MXFP4 | P | P | P | A | P | P | P | P | P |
+| MXFP8 | P | P | P | P | P | P | P | P | P |
+| MXFP4 | P | P | P | P | P | P | P | P | P |
 | INT15 | P | P | P | P | P | P | P | P | P |
 | INT8 | P | P | P | P | P | P | P | P | P |
 | INT4 | P | P | P | P | P | P | P | P | P |
