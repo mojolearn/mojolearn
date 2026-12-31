@@ -1,0 +1,10 @@
+diff --git a/dde/dde_entry.mojo b/dde/dde_entry.mojo
+--- a/dde/dde_entry.mojo
++++ b/dde/dde_entry.mojo
+@@ -659,5 +659,5 @@
+     admitted.call.steps_stay = there and not admitted.batch  # (a batch's own steps are a list of host arrays)
+     _run(admitted, False, where)
+-    if admitted.call.cuts and Int(admitted.call.reached[0]) < nt:
++    if admitted.call.cuts and Int(admitted.call.reached[0]) < 0:  # SABOTAGE (w1203-unreached-times-kept)
+         _reached_fields(admitted.call, fields)
+     if nt == 0:

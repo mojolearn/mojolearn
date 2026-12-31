@@ -21,13 +21,12 @@ the equation's right-hand side has two values there, f- before and f+ after. Wit
 (Constant delays move nothing; and where the state does not jump f- = f+.)
 
 One thread; the caller's words only; float32 on the evaluator's and the solver's seams; no allocation, no state."""
-from checks.numerics import _nd_nan
 from dde.extension import dd_along, dd_find, dd_row_at, dd_spread
 from dde.field import dd_clamped, dd_history, dd_run
 from dde.words import (
-    DD_DONE, DD_ENDED, DD_PULLED, DI_ROW, DI_STATE, DI_TAKEN, DI_TIMES, DP_AT_F, DP_AT_HIST, DP_AT_LAG, DP_AT_LAM, DP_AT_PSI, DP_AT_PULLED,
-    DP_AT_PUSH, DP_AT_SIDE, DP_AT_SLOPES, DP_AT_TAU, DP_AT_THETA, DP_AT_WEIGHTS, DP_AT_X, DP_BY_PROGRAM, DP_F, DP_F_SLOTS, DP_HIST,
-    DP_HIST_SLOTS, DP_JUMP, DP_LAGS, DP_LAUNCH, DP_N, DP_NARGS, DP_NHIST, DP_NT, DP_PB, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DC_T0, R_END,
+    DD_PULLED, DI_ROW, DI_STATE, DI_TAKEN, DI_TIMES, DP_AT_F, DP_AT_HIST, DP_AT_LAG, DP_AT_LAM, DP_AT_PSI, DP_AT_PULLED,
+    DP_AT_PUSH, DP_AT_SIDE, DP_AT_SLOPES, DP_AT_TAU, DP_AT_THETA, DP_AT_WEIGHTS, DP_AT_X, DP_BY_PROGRAM, DP_F, DP_F_SLOTS, DP_GIVEN, DP_HIST,
+    DP_HIST_SLOTS, DP_JUMP, DP_LAGS, DP_LAUNCH, DP_N, DP_NARGS, DP_NHIST, DP_PB, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DC_T0, R_END,
     R_FRESH, R_H, R_SIDES, R_START, W_KNOWN, W_ROWS, dd_row_state, dp,
 )
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
@@ -164,7 +163,7 @@ def _step_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, m
     comptime STAGES = ode_rk_stages(M)
     comptime ROWS = ode_rk_rows(M)
     var n = dp(spec, DP_N)
-    var nt = dp(spec, DP_NT)
+    var columns = dp(spec, DP_GIVEN)
     var tab = dp(spec, DP_PB) + 2 * n
     var row = dd_row_at(spec, m)
     var state = row + dd_row_state(spec)
@@ -192,7 +191,7 @@ def _step_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, m
         left -= 1
         var t = times[unsafe_offset=left]
         for i in range(n):
-            ws[unsafe_offset=x_at + i] = given[unsafe_offset=i * nt + left]
+            ws[unsafe_offset=x_at + i] = given[unsafe_offset=i * columns + left]
         if t == end:
             _add(ws, x_at, lam, n)
         else:
@@ -231,8 +230,9 @@ def _step_back[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, m
 
 
 def dd_pull[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, y0_bar: FPtr, args_bar: FPtr, hist_bar: FPtr, start: Bool):
-    """The next DP_LAUNCH steps backward of a trajectory that `dd_solve` has ended with its rows kept (DP_PULL). `given`: the gradient in its
-    states at t_eval, (n, DP_NT); y0_bar (n), args_bar and hist_bar are the trajectory's own."""
+    """The next DP_LAUNCH steps backward of a trajectory that `dd_solve` has ended, or could take no further, with its rows kept (DP_PULL):
+    the steps it took are what is answered and differentiated. `given`: the gradient in its states at t_eval, (n, DP_GIVEN); y0_bar (n),
+    args_bar and hist_bar are the trajectory's own."""
     var n = dp(spec, DP_N)
     var nargs = dp(spec, DP_NARGS)
     var nhist = dp(spec, DP_NHIST)
@@ -243,18 +243,11 @@ def dd_pull[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, y0_b
     if was == DD_PULLED:
         return
     if start:
-        if was != DD_DONE and was != DD_ENDED:  # (a trajectory that failed has no gradient)
-            for i in range(n):
-                y0_bar[unsafe_offset=i] = _nd_nan()
-            for e in range(nargs):
-                args_bar[unsafe_offset=e] = _nd_nan()
-            for e in range(nhist):
-                hist_bar[unsafe_offset=e] = _nd_nan()
-            iw[unsafe_offset=DI_STATE] = Int32(DD_PULLED)
-            return
+        # (columns given for fewer times than were reached: read no further than they go; the call is refused, dde/dde_entry.mojo)
+        iw[unsafe_offset=DI_TIMES] = min(iw[unsafe_offset=DI_TIMES], spec[unsafe_offset=DP_GIVEN])
         _zero(ws, theta, nargs)
         _zero(ws, psi, nhist)
-        for m in range(Int(iw[unsafe_offset=DI_TAKEN])):  # driver-loop: over the steps kept
+        for m in range(max(Int(iw[unsafe_offset=DI_TAKEN]), 1)):  # driver-loop: over the steps kept (none: a start's gradient of 0)
             _zero(ws, dd_row_at(spec, m) + bars, (1 + ode_rk_rows(M)) * n)
         iw[unsafe_offset=DI_ROW] = iw[unsafe_offset=DI_TAKEN] - Int32(1)
     var m = Int(iw[unsafe_offset=DI_ROW])

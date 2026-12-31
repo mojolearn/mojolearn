@@ -10,8 +10,9 @@ THE ARGUMENTS ARE HANDED ON AS THEY WERE WRITTEN: numbers given in the call itse
 a float32 tensor too (autograd/function_args.mojo `rule_numbers`), so what is no tensor goes as its text.
 
 t_eval has to be given: without it the answer's times are the solver's own steps, which move with what they are asked of. t_span and t_eval
-have no gradient: a backward that needs one is refused by name. So is a solve whose answer is not finite (it failed, or a terminal event
-ended it before a time of t_eval), by the guard.
+have no gradient, nor have delays, tolerances, terminal and direction given as arrays: a backward that needs one is refused by name. One
+trajectory that ended before a time of t_eval answers the times it reached, whose gradient is served (grad_y has y's own columns); a batch
+in which one did holds NaN, which the guard refuses in words.
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JSON_NULL, JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
@@ -19,7 +20,7 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
 from optimize.rule_arguments import rule_named_only, rule_opened
 
 comptime DDE_RULE = 21870
-comptime _NOT_FINITE = "a state of the answer is not finite (the solve failed, or a terminal event ended it before a time of t_eval), and has no derivative: ask times the solution reaches"
+comptime _NOT_FINITE = "a state of the answer is not finite (a trajectory of the batch failed, or a terminal event ended it before a time of t_eval), and has no derivative: ask times every trajectory reaches"
 #: y's place among solve_dde's outputs (core/schema/functions/dde.json)
 comptime _Y = 1
 
@@ -40,7 +41,11 @@ def dde_rule_words(name: String) -> String:
 
 def dde_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
     """The rule's programs (module note). False: none for these arguments."""
-    var allowed: List[String] = [String("y0"), String("args"), String("history_args"), String("t_span"), String("t_eval")]
+    # (the last five may be arrays too: handed on as they were written, no gradient in them)
+    var allowed: List[String] = [
+        String("y0"), String("args"), String("history_args"), String("t_span"), String("t_eval"), String("delays"), String("rtol"),
+        String("atol"), String("terminal"), String("direction"),
+    ]
     if call.output != _Y or not rule_named_only(call, allowed):
         return False
     var names: List[String] = [String("y0"), String("args"), String("history_args")]

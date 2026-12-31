@@ -13,8 +13,8 @@ from dde.pull_body import dd_pull
 from dde.solve_body import dd_solve, dd_step_at
 from dde.words import (
     DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
-    DP_ARGS_EACH, DP_AT_HITS, DP_COUNT,
-    DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints, dd_move,
+    DI_TIMES, DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH,
+    DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints, dd_move,
 )
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
@@ -69,6 +69,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
     var hist_bar = call.hist_bar
     var state = Int(call.state.unsafe_ptr())
     var fail = Int(call.fail.unsafe_ptr())
+    var reached = Int(call.reached.unsafe_ptr())
     var nfev = Int(call.nfev.unsafe_ptr())
     var taken = Int(call.taken.unsafe_ptr())
     var hits_out = Int(call.hits.unsafe_ptr())
@@ -77,7 +78,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
 
     def task(u: Int) {imm sizes, imm prm, imm n, imm nt, imm ne, imm nargs, imm nhist, imm count, imm y0_step, imm args_step, imm hist_step,
                       imm stepwise, imm ys, imm chunk, imm y0, imm args, imm hist, imm given, imm y0_bar, imm args_bar, imm hist_bar,
-                      imm state, imm fail, imm nfev, imm taken, imm hits_out, imm steps_out, imm pulls}:
+                      imm state, imm fail, imm reached, imm nfev, imm taken, imm hits_out, imm steps_out, imm pulls}:
         var p = sizes.copy()
         var ints = dde_ints(p)
         var ws = List[Float32](unsafe_uninit_length=p[DP_WORDS])
@@ -107,6 +108,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
                     swap(ints, next)
             _i(state)[unsafe_offset=b] = ip[unsafe_offset=DI_STATE]
             _i(fail)[unsafe_offset=b] = ip[unsafe_offset=DI_FAIL]
+            _i(reached)[unsafe_offset=b] = ip[unsafe_offset=DI_TIMES]
             _i(nfev)[unsafe_offset=b] = ip[unsafe_offset=DI_NFEV]
             _i(taken)[unsafe_offset=b] = ip[unsafe_offset=DI_TAKEN]
             var seen = Int(ip[unsafe_offset=DI_HITS]) * (2 + n)
@@ -133,6 +135,7 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
     _ = len(call.c)
     _ = len(call.state)
     _ = len(call.fail)
+    _ = len(call.reached)
     _ = len(call.nfev)
     _ = len(call.taken)
     _ = len(call.hits)

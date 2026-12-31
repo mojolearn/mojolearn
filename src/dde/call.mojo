@@ -35,8 +35,10 @@ struct DdeCall(Movable):
     var there: Bool        # the answers are device memory
     var made: LentAnswers  # their owner; a run adds the field "y" to it where one trajectory's own steps stay there
     var steps_stay: Bool   # and that is asked for
+    var cuts: Bool         # one trajectory: its answer has the times it reached alone (a batch's has a column for every time)
     var state: List[Int32]     # DD_*
     var fail: List[Int32]
+    var reached: List[Int32]   # the times of t_eval it came to
     var nfev: List[Int32]
     var taken: List[Int32]
     var hits: List[List[Float32]]    # a trajectory's events, rows of [event, time, state]
@@ -57,8 +59,10 @@ struct DdeCall(Movable):
         self.there = there
         self.made = LentAnswers(there)
         self.steps_stay = False
+        self.cuts = False
         self.state = List[Int32](length=count, fill=Int32(0))
         self.fail = List[Int32](length=count, fill=Int32(0))
+        self.reached = List[Int32](length=count, fill=Int32(0))
         self.nfev = List[Int32](length=count, fill=Int32(0))
         self.taken = List[Int32](length=count, fill=Int32(0))
         self.hits = List[List[Float32]](length=count, fill=List[Float32]())

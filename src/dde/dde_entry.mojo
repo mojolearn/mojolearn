@@ -48,7 +48,7 @@ from dde.run_host import dde_run_host
 from dde.words import (
     DC_FIRST_STEP, DC_GAP, DC_HEAD, DC_MAX_STEP, DC_REACH, DC_SPAN, DC_T0, DD_DONE, DD_ENDED, DD_LAUNCH, DD_MOST_WORDS, DD_TOO_LONG,
     DD_VANISHED, DP_ARGS_EACH, DP_BREAKS, DP_BY_PROGRAM, DP_COUNT, DP_EVENTS, DP_EVENT_SLOTS, DP_F, DP_F_SLOTS, DP_HIST,
-    DP_HIST_EACH, DP_HIST_SLOTS, DP_HITS_ROOM, DP_JUMP, DP_KEEP, DP_LAGS, DP_LAUNCH, DP_LEN, DP_LIMITS, DP_METHOD, DP_N, DP_NARGS,
+    DP_GIVEN, DP_HIST_EACH, DP_HIST_SLOTS, DP_HITS_ROOM, DP_JUMP, DP_KEEP, DP_LAGS, DP_LAUNCH, DP_LEN, DP_LIMITS, DP_METHOD, DP_N, DP_NARGS,
     DP_NBREAKS, DP_NE, DP_NHIST, DP_NT, DP_ORDER, DP_PB, DP_PULL, DP_ROOM, DP_SIGNS, DP_TAU, DP_TAU_SLOTS, DP_TIMES, DP_WORDS, DP_Y0_EACH,
     dd_layout,
 )
@@ -480,6 +480,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     if pulls and a[unsafe_offset=_A_GIVEN] != 0:
         there = there or on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN])
     var call = DdeCall(p^, c^, y0_array, args_array, hist_array, there)
+    call.cuts = not batch and not stepwise
     return _Admitted(call^, clock, work, batch, notices^)
 
 
@@ -611,6 +612,31 @@ def _step_fields(call: DdeCall, clock: StepperClock, batch: Bool, y_stays: Bool,
         nesting.as_list("y", count)
 
 
+def _reached_fields(call: DdeCall, mut fields: List[ResultArray]) raises:
+    """One trajectory that a terminal event ended, or that failed, before the last time of t_eval: t and y with the times it reached alone,
+    as solve_ivp answers. `fields`: the whole t, and the whole y unless it is the device's (dde/run_device.mojo `_cut`)."""
+    var n = call.p[DP_N]
+    var nt = call.p[DP_NT]
+    var kept = Int(call.reached[0])
+    var t_out = f5_field("t", MEMBER_F64, List[Int](length=1, fill=kept), False)
+    var times = f5_floats(f5_addr(fields[0]))
+    for k in range(kept):  # PACK: the times
+        f5_floats(f5_addr(t_out))[unsafe_offset=k] = times[unsafe_offset=k]
+    swap(fields[0], t_out)
+    if call.there and kept > 0:
+        return  # (y is the device's)
+    var shape: List[Int] = [n, kept]
+    var y_out = f5_field("y", MEMBER_F32, shape, False)
+    if call.there:  # (no time was reached: a host field without a column)
+        fields.append(y_out^)
+        return
+    var whole = f5_singles(f5_addr(fields[1]))
+    for i in range(n):  # PACK: a row a component
+        for k in range(kept):  # PACK: its columns
+            f5_singles(f5_addr(y_out))[unsafe_offset=i * kept + k] = whole[unsafe_offset=i * nt + k]
+    swap(fields[1], y_out)
+
+
 def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var where = String("mojolearn.dde.solve_dde")
     var admitted = _admit(a, q, f, where, False)
@@ -632,6 +658,8 @@ def _solve(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
             admitted.call.ys = f5_addr(fields[1])
     admitted.call.steps_stay = there and not admitted.batch  # (a batch's own steps are a list of host arrays)
     _run(admitted, False, where)
+    if admitted.call.cuts and Int(admitted.call.reached[0]) < nt:
+        _reached_fields(admitted.call, fields)
     if nt == 0:
         _step_fields(admitted.call, admitted.clock, admitted.batch, admitted.call.steps_stay, fields, nesting)
     admitted.call.made.give_into(fields)
@@ -675,8 +703,14 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var admitted = _admit(a, q, f, where, True)
     var shape = admitted.answer_shape()
     var given = opt_shape(q, _A_GIVEN)
+    # (one trajectory's y may hold fewer times than t_eval: how many is known when it has been solved, below)
+    var columns = admitted.call.p[DP_NT]
+    if admitted.call.cuts and len(given) == 2 and given[1] < columns:
+        columns = given[1]
+        shape[1] = columns
     if f5_shape_text(given) != f5_shape_text(shape):
         raise Error("ValueError: " + where + ": grad_y has the shape of solve_dde's y, " + f5_shape_text(shape) + ", got " + f5_shape_text(given))
+    admitted.call.p[DP_GIVEN] = columns
     var count = admitted.call.p[DP_COUNT]
     admitted.call.given = DdeArray(a[unsafe_offset=_A_GIVEN], f5_count(shape), on_device(q[unsafe_offset=_I_DTYPE + _A_GIVEN]))
     var there = admitted.call.there
@@ -701,6 +735,10 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     admitted.call.args_bar = places[1]
     admitted.call.hist_bar = places[2]
     _run(admitted, True, where)
+    if admitted.call.cuts and Int(admitted.call.reached[0]) != columns:
+        shape[1] = Int(admitted.call.reached[0])
+        raise Error("ValueError: " + where + ": grad_y has the shape of solve_dde's y, which holds the times of t_eval the solve reached, "
+                    + f5_shape_text(shape) + ", got " + f5_shape_text(given))
     admitted.call.made.give_into(fields)
     _tell(admitted, fields)
     f5_mint(fields^, result)

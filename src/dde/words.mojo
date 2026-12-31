@@ -76,7 +76,8 @@ comptime DP_AT_HITS = 56      # the growing parts
 comptime DP_AT_ROWS = 57
 comptime DP_WORDS = 58        # the whole workspace
 comptime DP_Y0_EACH = 59      # 1: a row of y0 a trajectory
-comptime DP_LEN = 60
+comptime DP_GIVEN = 60        # the columns of the gradient given: DP_NT, or those one trajectory's solve reached
+comptime DP_LEN = 61
 
 # ---------------------------------------------------------------- the float block's head
 comptime DC_T0 = 0

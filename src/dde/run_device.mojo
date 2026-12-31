@@ -13,7 +13,7 @@ fewer trajectories, which take the same steps.
 An array a session lends is read where it lies, and the answers of such a call stay on the device (core/device_lent.mojo). The events, and a
 batch's own steps, a list with an array a trajectory, come home once a range."""
 from std.math import ceildiv
-from core.device_lent import answer_words, lent_words, publish_words
+from core.device_lent import LentAnswers, answer_words, lent_words, publish_words
 from core.hostptr import f32_ptr
 from core.launch_words import launch_tid
 from core.member_dtypes import MEMBER_F32
@@ -24,7 +24,7 @@ from dde.pull_body import dd_pull
 from dde.solve_body import dd_solve, dd_step_at
 from dde.words import (
     DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
-    DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints,
+    DI_TIMES, DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints,
     dd_move, dp,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
@@ -186,6 +186,32 @@ def _take_steps(ctx: DeviceContext, mut call: DdeCall, mut spec: DeviceBuffer[DT
     _ = states^
 
 
+def dde_cut_kernel(src: FPtr, dst: FPtr, wide: Int64, kept: Int64, words: Int64):
+    """Thread t: word t of the first `kept` columns of rows of `wide`."""
+    var t = launch_tid()
+    if t >= Int(words):
+        return
+    var row = t // Int(kept)
+    dst[unsafe_offset=t] = src[unsafe_offset=row * Int(wide) + t - row * Int(kept)]
+
+
+def _cut(ctx: DeviceContext, mut call: DdeCall, mut ys: DeviceBuffer[DType.float32]) raises:
+    """One trajectory that did not come to every time of t_eval, its y on the device: the columns it reached as the answer in the place
+    of the whole one; none reached: no device answer (the entry's field holds no column)."""
+    var n = call.p[DP_N]
+    var kept = Int(call.reached[0])
+    var shorter = LentAnswers(True)
+    if kept > 0:
+        var address = shorter.make(String("y"), MEMBER_F32, [n, kept], 4 * n * kept, 1)
+        var dst = answer_words[DType.float32](ctx, address, n * kept, True)
+        ctx.enqueue_function[dde_cut_kernel](ys.unsafe_ptr(), dst.unsafe_ptr(), Int64(call.p[DP_NT]), Int64(kept), Int64(n * kept),
+                                             grid_dim=(_grid(n * kept), 1, 1), block_dim=(_TPB, 1, 1))
+        publish_words(ctx, address, n * kept, MEMBER_F32)
+        _ = dst^  # a view: `shorter` holds the words
+    ctx.synchronize()  # (the whole answer's words are freed with `shorter` below)
+    swap(call.made, shorter)
+
+
 def _run[M: Int](mut call: DdeCall, pulls: Bool) raises:
     var ctx = sequence_ctx()
     var total = call.p[DP_COUNT]
@@ -254,6 +280,7 @@ def _run[M: Int](mut call: DdeCall, pulls: Bool) raises:
         for t in range(count):  # driver-loop: over the trajectories' numbers (PACK)
             call.state[first + t] = host[t * own + DI_STATE]
             call.fail[first + t] = host[t * own + DI_FAIL]
+            call.reached[first + t] = host[t * own + DI_TIMES]
             call.nfev[first + t] = host[t * own + DI_NFEV]
             call.taken[first + t] = host[t * own + DI_TAKEN]
         if call.p[DP_NE] > 0 and not pulls:
@@ -273,7 +300,10 @@ def _run[M: Int](mut call: DdeCall, pulls: Bool) raises:
             for t in range(count):  # driver-loop: over the trajectories' states
                 going = going or Int(host[t * own + DI_STATE]) != DD_PULLED
         first += count
-    _land(ctx, ys, call.answer_words(), call.ys, call.there)
+    if call.cuts and call.there and call.ys != 0 and Int(call.reached[0]) < call.p[DP_NT]:
+        _cut(ctx, call, ys)
+    else:
+        _land(ctx, ys, call.answer_words(), call.ys, call.there)
     _land(ctx, y0_bar, y0_words, call.y0_bar, call.there)
     _land(ctx, args_bar, args_words, call.args_bar, call.there)
     _land(ctx, hist_bar, hist_words, call.hist_bar, call.there)
