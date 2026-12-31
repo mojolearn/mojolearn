@@ -16,7 +16,8 @@ distribution: the same loc, scale, device and entry in every one):
             (a ufunc's where and out). It goes with the "params" it stands beside: a function that states its own "params"
             has the shared ones' "more_arrays" only where it states them
 
-In such a file a function's "outputs" may be {"like": <a function of the file>} (lane w813): that function's outputs.
+In such a file a function's "outputs" may be {"like": <a function of the file>} (lane w813): that function's outputs. "shared" may
+also state "methods", {<table>: [<method>, ..]}, which several of the file's "objects" have alike (lane w1238, `_object_methods`).
 
 WHAT THE ENTRY READS ON THE DEVICE (lane w889), in a file with "shared" or "template": an array's "device_read" may be the word
 "given", every dtype the array has after its own keys are over the shared ones ("dtypes": what is taken without a cast); and a
@@ -66,8 +67,8 @@ def _object_methods(doc, tables, found):
     """The objects of a file with their methods written out (lane w1238). shared.methods is {<table>: [<method>, ..]}, the methods
     several classes have alike (scipy.sparse's matrix types); an object's "methods" may then be
         {"table": <a table's name>, "as": {"@own": "csr_array", ..}, "without": [<method names>], "more": [<method>, ..]}
-    : the table's methods, less "without", with "more" after them, where every text of a method's "answers" and of its rules'
-    values ("sets") that begins with "@" is what "as" says of it."""
+    : the table's methods, less "without", with "more" after them, where every text of a method's "function" and "answers" and of
+    its rules' values ("sets") that begins with "@" is what "as" says of it."""
     objects, used = [], set()
     for o in doc.get("objects") or []:
         methods = o.get("methods") if isinstance(o, dict) else None
@@ -87,7 +88,7 @@ def _object_methods(doc, tables, found):
         made = []
         for m in [m for m in table if m["name"] not in without] + list(methods.get("more") or []):
             m = copy.deepcopy(m)
-            for where, key in [(m, "answers")] + [(rule, "value") for rule in m.get("sets") or []]:
+            for where, key in [(m, "function"), (m, "answers")] + [(rule, "value") for rule in m.get("sets") or []]:
                 word = where.get(key)
                 if isinstance(word, str) and word.startswith("@"):
                     if word not in said:

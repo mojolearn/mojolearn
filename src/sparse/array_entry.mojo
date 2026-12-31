@@ -8,13 +8,15 @@ _matrix spellings) whose methods they are.
 A MATRIX IS ITS ARRAYS: data, shape and, by its format, indices and indptr (csr, csc, bsr, lil), row and col (coo, dok) or offsets (dia).
 dok and lil are the two forms a matrix is built in: a dok one holds coo arrays sorted by place, a lil one csr's.
 THE REQUEST (descriptor; every word borrowed for the call):
-  addresses (AF_ADDRESSES): 0 data, 1 indices, 2 indptr, 3 row, 4 col, 5 offsets (int32), 6 shape (int64); 7 .. 13 the other matrix'; 14 x (the
-    dense block, the numbers to multiply by or to set); 15 rows, 16 columns (int64); 17 arg1's list; 18 y (the block's gradient, or the
-    gradient of a product's stored numbers), 19, 20 that product's indices and indptr; 21 blocksize; 22 the new shape
-  ints (AF_INTS): 0 the format (SP_*), 1 data's dtype, 2 its rank, 3 .. 10 extents, 11 .. 16 the counts of addresses 1 .. 6; 17 .. 33 the other
-    matrix' likewise; 34 x's dtype, 35 its rank, 36 .. 43 extents; 44, 45 unread; 67 rows' rank, 68 .. 75 extents; 76 columns' rank, 77 .. 84 extents; 46 y's dtype, 47 its rank,
-    48 .. 55 extents; 56, 57 the counts of 19 and 20; 58 the dtype asked for (its code + 1; 0: none); 59 k; 60 the axis, 61 given;
-    62 blocksize's count; 63 which of an operation's forms; 64 the transpose is meant; 65 the format to make; 66 the new shape's count
+  addresses (AF_ADDRESSES): 0 data, 1 indices, 2 indptr, 3 row, 4 col, 5 offsets (int32), 6 shape (int64); 7 the other matrix, a sparse
+    descriptor or a dense array; 8 x (the dense block, the numbers to multiply by or to set); 9 rows, 10 columns (int64); 11 arg1's
+    list; 12 y (the block's gradient, or the gradient of a product's stored numbers), 13, 14 that product's indices and indptr
+    (int32); 15 blocksize; 16 the new shape (int64)
+  ints (AF_INTS): 0 the format (SP_*), 1 data's dtype, 2 its rank, 3 .. 10 extents, 11 .. 16 the counts of addresses 1 .. 6; 17 the other's
+    dtype word, 18, 19 its rows and columns; 20 x's dtype, 21 its rank, 22 .. 29 extents; 30 y's dtype, 31 its rank, 32 .. 39 extents;
+    40, 41 the counts of 13 and 14; 42 the dtype asked for (its code + 1; 0: none); 43 k; 44 the axis, 45 given; 46 blocksize's count;
+    47 which of an operation's forms; 48 the transpose is meant; 49 the format to make; 50 the new shape's count; 51 whether a copy is
+    asked for, met by every answer; 52 rows' rank, 53 .. 60 extents; 61 columns' rank, 62 .. 69 extents
   floats: 0 a power's exponent
 THE RESULT: a matrix by its arrays (`_give`), a dense array or a number.
 
@@ -46,8 +48,8 @@ from sparse.array_run import (
 )
 
 comptime AF_ABI = "mojolearn.sparse.arrays.v1"
-comptime AF_ADDRESSES = 23
-comptime AF_INTS = 85
+comptime AF_ADDRESSES = 17
+comptime AF_INTS = 70
 comptime AF_FLOATS = 1
 
 comptime AF_MAKE = 0
@@ -81,26 +83,30 @@ comptime SP_DOK = 6
 comptime SP_LIL = 7
 
 comptime _A_OTHER = 7
-comptime _A_X = 14
-comptime _A_ROWS = 15
-comptime _A_COLUMNS = 16
-comptime _A_ARG1 = 17
-comptime _A_Y = 18
-comptime _A_BLOCK = 21
-comptime _A_NEW = 22
+comptime _A_X = 8
+comptime _A_ROWS = 9
+comptime _A_COLUMNS = 10
+comptime _A_ARG1 = 11
+comptime _A_Y = 12
+comptime _A_Y_INDICES = 13
+comptime _A_Y_INDPTR = 14
+comptime _A_BLOCK = 15
+comptime _A_NEW = 16
 comptime _Q_OTHER = 17
-comptime _Q_X = 34
-comptime _Q_ROWS = 67
-comptime _Q_COLUMNS = 76
-comptime _Q_Y = 46
-comptime _Q_ASKED = 58
-comptime _Q_K = 59
-comptime _Q_AXIS = 60
-comptime _Q_BLOCK = 62
-comptime _Q_FORM = 63
-comptime _Q_TURNED = 64
-comptime _Q_TARGET = 65
-comptime _Q_NEW = 66
+comptime _Q_X = 20
+comptime _Q_Y = 30
+comptime _Q_Y_INDICES = 40
+comptime _Q_Y_INDPTR = 41
+comptime _Q_ASKED = 42
+comptime _Q_K = 43
+comptime _Q_AXIS = 44
+comptime _Q_BLOCK = 46
+comptime _Q_FORM = 47
+comptime _Q_TURNED = 48
+comptime _Q_TARGET = 49
+comptime _Q_NEW = 50
+comptime _Q_ROWS = 52
+comptime _Q_COLUMNS = 61
 
 
 def _named(format: Int) -> String:
@@ -174,38 +180,64 @@ def _fits(made: Made, who: String) raises:
         raise Error("ValueError: mojolearn.sparse." + who + ": the matrix holds " + why)
 
 
-def _held(a: FnIntPtr, q: FnIntPtr, who: String, other: Bool = False) raises -> Held:
-    """The matrix, or the other one, its places checked against its shape. Its numbers are not read."""
-    var at = _A_OTHER if other else 0
-    var to = _Q_OTHER if other else 0
-    var format = q[unsafe_offset=to]
-    var shape = _whole(a, q, at + 6, to + 16)
+def _held(a: FnIntPtr, q: FnIntPtr, who: String) raises -> Held:
+    """The matrix, its places checked against its shape. Its numbers are not read."""
+    var format = q[unsafe_offset=0]
+    var shape = _whole(a, q, 6, 16)
     _two(shape, who)
-    var data = fn_array(a, q, at, to + 2, to + 1)
-    if a[unsafe_offset=at] == 0:  # (an array without a number may come without an address: its extents are read all the same)
-        for k in range(max(0, min(q[unsafe_offset=to + 2], 8))):  # small-loop(the array's axes: at most 8)
-            data.dims.append(q[unsafe_offset=to + 3 + k])
-        data.dtype = q[unsafe_offset=to + 1]
+    var data = fn_array(a, q, 0, 2, 1)
+    if a[unsafe_offset=0] == 0:  # (an array without a number may come without an address: its extents are read all the same)
+        for k in range(max(0, min(q[unsafe_offset=2], 8))):  # small-loop(the array's axes: at most 8)
+            data.dims.append(q[unsafe_offset=3 + k])
+        data.dtype = q[unsafe_offset=1]
         if data.count() > 0:
             raise Error("ValueError: mojolearn.sparse." + who + ": the matrix comes without its numbers")
     var there = on_device_array(data)
     var made = Made(_base(format), shape[0], shape[1])
     made.data_shape = data.dims.copy()
-    made.indices = _index32(a, q, at + 1, to + 11)
-    made.indptr = _index32(a, q, at + 2, to + 12)
-    made.row = _index32(a, q, at + 3, to + 13)
-    made.col = _index32(a, q, at + 4, to + 14)
-    made.offsets = _index32(a, q, at + 5, to + 15)
+    made.indices = _index32(a, q, 1, 11)
+    made.indptr = _index32(a, q, 2, 12)
+    made.row = _index32(a, q, 3, 13)
+    made.col = _index32(a, q, 4, 14)
+    made.offsets = _index32(a, q, 5, 15)
     _fits(made, who)
     var dtype = values_dtype_of(data.dtype & 255)
     return Held(format, made^, dtype, data^, there)
 
 
-def _read(a: FnIntPtr, q: FnIntPtr, who: String, other: Bool = False) raises -> Held:
+def _read(a: FnIntPtr, q: FnIntPtr, who: String) raises -> Held:
     """`_held` with its numbers in their own dtype."""
-    var h = _held(a, q, who, other)
+    var h = _held(a, q, who)
     h.numbers(h.dtype)
     return h^
+
+
+def _other(a: FnIntPtr, q: FnIntPtr) -> FnArray:
+    """The other matrix: a csr, csc or coo one by the C interface's descriptor (another format comes as csr), or a dense array."""
+    return FnArray(a[unsafe_offset=_A_OTHER], q[unsafe_offset=_Q_OTHER], [q[unsafe_offset=_Q_OTHER + 1], q[unsafe_offset=_Q_OTHER + 2]])
+
+
+def _other_made(x: FnArray, dtype: Int, who: String) raises -> Made:
+    """Its entries in stored order as a coo matrix (of a dense one the numbers that are not zero), as words of `dtype`."""
+    var e = _entries(x, dtype, who)
+    var made = Made(SP_COO, e.rows, e.cols)
+    made.data_shape = [e.count()]
+    swap(made.row, e.row)
+    swap(made.col, e.col)
+    swap(made.data, e.value)
+    return made^
+
+
+def _alike(x: Made, y: Made) raises:
+    if x.rows != y.rows or x.cols != y.cols:
+        raise Error("ValueError: inconsistent shapes: (" + String(x.rows) + ", " + String(x.cols) + ") and (" + String(y.rows) + ", "
+            + String(y.cols) + ")")
+
+
+def _chained(x: Made, y: Made) raises:
+    if x.cols != y.rows:
+        raise Error("ValueError: matmul: dimension mismatch: (" + String(x.rows) + ", " + String(x.cols) + ") and (" + String(y.rows)
+            + ", " + String(y.cols) + ")")
 
 
 # ---------------------------------------------------------------- the answers
@@ -471,61 +503,42 @@ def _dot_gradient[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> Int:
                        FN_F64, String("gradient"))
 
 
-def _by_lines(h: Held) raises -> Made:
-    """A coo matrix as csr, as SciPy's arithmetic answers one; another as it is."""
-    if h.made.format == SP_COO:
-        return converted(h.made, h.real(), SP_CSR)
-    return with_numbers(h.made, h.made.data.copy())
-
-
 def _matmul(a: FnIntPtr, q: FnIntPtr) raises -> Int:
-    var x = _held(a, q, "matmul")
-    var y = _held(a, q, "matmul", True)
-    if x.made.cols != y.made.rows:
-        raise Error("ValueError: matmul: dimension mismatch: (" + String(x.made.rows) + ", " + String(x.made.cols) + ") and ("
-            + String(y.made.rows) + ", " + String(y.made.cols) + ")")
-    var dtype = values_dtype_with(x.dtype, y.dtype)
+    var who = String("matmul")
+    var x = _held(a, q, who)
+    var given = _other(a, q)
+    var dtype = values_dtype_with(x.dtype, _dtype_of(given, who))
+    var y = _other_made(given, dtype, who)
+    _chained(x.made, y)
     x.numbers(dtype)
-    y.numbers(dtype)
-    return _give(multiplied(_by_lines(x), y.made, values_dtype_is_real(dtype)), dtype)
-
-
-def _cells_of(h: Held) raises -> Made:
-    """Every number stored as an entry of a coo matrix, in stored order."""
-    var made = Made(SP_COO, h.made.rows, h.made.cols)
-    cell_places(h.made, made.row, made.col)
-    made.data = h.made.data.copy()
-    made.data_shape = [len(h.made.data)]
-    return made^
+    return _give(multiplied(x.made, y, values_dtype_is_real(dtype)), dtype)
 
 
 def _matmul_gradient(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """The gradient of the sum of Y * (A @ B) in the numbers A stores (form 0), or B stores (form 1), Y on the product's csr pattern."""
     var who = String("matmul_gradient")
     var x = _held(a, q, who)
-    var y = _held(a, q, who, True)
-    x.numbers(FN_F64)
-    y.numbers(FN_F64)
-    if x.made.cols != y.made.rows:
-        raise Error("ValueError: matmul: dimension mismatch")
+    var given = _other(a, q)
+    var y = _other_made(given, FN_F64, who)
+    _chained(x.made, y)
     var g = fn_array(a, q, _A_Y, _Q_Y + 1, _Q_Y)
     var g_there = on_device_array(g)
-    var by = Made(SP_CSR, x.made.rows, y.made.cols)
+    var by = Made(SP_CSR, x.made.rows, y.cols)
     by.data_shape = g.dims.copy()
-    by.indices = _index32(a, q, 19, 56)
-    by.indptr = _index32(a, q, 20, 57)
+    by.indices = _index32(a, q, _A_Y_INDICES, _Q_Y_INDICES)
+    by.indptr = _index32(a, q, _A_Y_INDPTR, _Q_Y_INDPTR)
     _fits(by, who)
     by.data = _words_of(g, g_there, FN_F64)
+    var own = _dtype_of(given, who) if q[unsafe_offset=_Q_FORM] == 1 else x.dtype
+    var dtype = own if values_dtype_is_real(own) else FN_F64
+    var dims: List[Int] = [len(y.data)]
+    if q[unsafe_offset=_Q_FORM] != 1:
+        dims = x.data.dims.copy()
+    x.numbers(FN_F64)
     if q[unsafe_offset=_Q_FORM] == 1:  # (B' at (j, k): A' and Y' in the places of B and Y)
-        return _give_dense(multiplied_pull(turned(_cells_of(y), True), turned(x.made, True), turned(by, True), True), y.data.dims,
-                           _slope_dtype(y), String("gradient"))
-    return _give_dense(multiplied_pull(x.made, y.made, by, True), x.data.dims, _slope_dtype(x), String("gradient"))
-
-
-def _slope_dtype(h: Held) -> Int:
-    """A gradient's dtype: the matrix' own, float64 for whole numbers."""
-    var own = values_dtype_of(h.data.dtype & 255)
-    return own if values_dtype_is_real(own) else FN_F64
+        return _give_dense(multiplied_pull(turned(y, True), turned(x.made, True), turned(by, True), True), dims, dtype,
+                           String("gradient"))
+    return _give_dense(multiplied_pull(x.made, y, by, True), dims, dtype, String("gradient"))
 
 
 # ---------------------------------------------------------------- arithmetic
@@ -533,15 +546,14 @@ def _slope_dtype(h: Held) -> Int:
 
 def _join(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var operations: List[Int] = [AR_ADD, AR_SUBTRACT, AR_MULTIPLY, AR_MAXIMUM, AR_MINIMUM]
-    var x = _held(a, q, "add")
-    var y = _held(a, q, "add", True)
-    if x.made.rows != y.made.rows or x.made.cols != y.made.cols:
-        raise Error("ValueError: inconsistent shapes: (" + String(x.made.rows) + ", " + String(x.made.cols) + ") and ("
-            + String(y.made.rows) + ", " + String(y.made.cols) + ")")
-    var dtype = values_dtype_with(x.dtype, y.dtype)
+    var who = String("add")
+    var x = _held(a, q, who)
+    var given = _other(a, q)
+    var dtype = values_dtype_with(x.dtype, _dtype_of(given, who))
+    var y = _other_made(given, dtype, who)
+    _alike(x.made, y)
     x.numbers(dtype)
-    y.numbers(dtype)
-    return _give(joined(_by_lines(x), y.made, operations[q[unsafe_offset=_Q_FORM]], values_dtype_is_real(dtype)), dtype)
+    return _give(joined(x.made, y, operations[q[unsafe_offset=_Q_FORM]], values_dtype_is_real(dtype)), dtype)
 
 
 def _scale(a: FnIntPtr, q: FnIntPtr) raises -> Int:
@@ -704,10 +716,12 @@ def _values_at(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 def _sample(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     """The other matrix' number at every place this one stores, in data's shape; 0 where it stores none, and for a cell of a table of
     diagonals outside the matrix. No number of this one is read."""
-    var h = _held(a, q, "sample")
-    var y = _read(a, q, "sample", True)
-    if y.made.rows != h.made.rows or y.made.cols != h.made.cols:
-        raise Error("ValueError: inconsistent shapes")
+    var who = String("sample")
+    var h = _held(a, q, who)
+    var given = _other(a, q)
+    var dtype = _dtype_of(given, who)
+    var y = _other_made(given, dtype, who)
+    _alike(h.made, y)
     var rows = List[Int32]()
     var cols = List[Int32]()
     cell_places(h.made, rows, cols)
@@ -720,15 +734,15 @@ def _sample(a: FnIntPtr, q: FnIntPtr) raises -> Int:
 
     host_items(inward, len(cols), len(cols))
     if len(cols) == 0:
-        return _give_dense(List[UInt64](), h.data.dims, y.dtype, String("values"))
-    var words = found(y.made, rows, cols, y.real())
+        return _give_dense(List[UInt64](), h.data.dims, dtype, String("values"))
+    var words = found(y, rows, cols, values_dtype_is_real(dtype))
 
     def none(t: Int) {mut words, imm outside}:
         if outside[t] != 0:
             words[t] = UInt64(0)
 
     host_items(none, len(words), len(words))
-    return _give_dense(words, h.data.dims, y.dtype, String("values"))
+    return _give_dense(words, h.data.dims, dtype, String("values"))
 
 
 def _put(h: Held, rows: List[Int32], cols: List[Int32], var numbers: List[UInt64]) raises -> Int:

@@ -47,11 +47,17 @@
     {
       "name": "operator_from_matrix",
       "doc": "The linear operator of a matrix, what aslinearoperator(A) holds: a CSR, CSC or COO matrix, a dense array (its nonzeros), or an operator, which is answered as it is. A solver given it does what it does with the matrix. Use it to combine a matrix with other operators. Example: operator_apply(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [3, 7].",
-      "signature": ["A", "*", "device"],
+      "signature": ["A", "*", "data", "shape", "offsets", "indices", "indptr", "device"],
       "entry": {"operation": 1},
-      "dims": {"m": {"int": 1}, "n": {"int": 2}},
+      "dims": {"m": {"int": 1}, "n": {"int": 2}, "sn": {"int": 17}, "sd": {"int": 16}, "si": {"int": 5}, "sp": {"int": 27}},
+      "python_required": ["A"],
       "arrays": [
-        {"name": "A", "role": "data", "dtypes": ["F32", "U32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,n]", "rank_pack": {"int": 3}, "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.aslinearoperator: A has dtype {dtype_name}; it is a real matrix (float32, float64, int32 or int64), sparse or dense, or a LinearOperator", "doc": "The matrix, (M, N)."}
+        {"name": "data", "role": "data", "part_of": "A", "optional": true, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "dtype_pack": {"int": 6}, "rank_pack": {"int": 7}, "extents_pack": {"int": 8}, "doc": "A dia matrix' table, a row a diagonal, or a bsr one's blocks (count, rows, columns): with either the operator's product is the format's own."},
+        {"name": "shape", "role": "data", "part_of": "A", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[sn]", "pack": {"address": 4}, "doc": "The dia or bsr matrix' rows and columns."},
+        {"name": "offsets", "role": "data", "part_of": "A", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[sd]", "pack": {"address": 3}, "doc": "A dia matrix' diagonals."},
+        {"name": "indices", "role": "data", "part_of": "A", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[si]", "pack": {"address": 1}, "doc": "The column of each block of a bsr matrix."},
+        {"name": "indptr", "role": "data", "part_of": "A", "optional": true, "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "shape": "[sp]", "pack": {"address": 5}, "doc": "Where each row of blocks starts, and the end."},
+        {"name": "A", "role": "data", "optional": true, "dtypes": ["F32", "U32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[m] or [m,n]", "rank_pack": {"int": 3}, "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "dtype_text": "TypeError: mojolearn.sparse.linalg.aslinearoperator: A has dtype {dtype_name}; it is a real matrix (float32, float64, int32 or int64), sparse or dense, or a LinearOperator", "doc": "The matrix, (M, N)."}
       ],
       "params": ["device"], "outputs": {"like": "linear_operator"}
     },

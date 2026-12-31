@@ -19,13 +19,14 @@ REFUSED in words: a matrix that stores a place twice where the answer adds the t
 for by their places; the arithmetic of two matrices answered as bsr or dia; a factor that is not one number (`other`).
 
 CARE: once per node, output and set of shapes; the loops are over a call's arguments. State: none. Unsafe memory operations: none."""
-from autograd.function_node_words import FN_EXTENT_NONE
+from autograd.function_node_words import FN_EXTENT_PARTS
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_mark, RULE_GT, RULE_LT, RULE_NE
-from autograd.function_rule_parts import SPARSE_MAKE_FIRST
+from autograd.function_rule_parts import SPARSE_MAKE_FIRST, SPARSE_NUMBERS, sparse_marker
 from autograd.function_rule_steps import _add_at, _counting, _formula, _spread
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RULE_T_PARTS, RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_sparse import SPARSE_MOST
+from core.c_array_block import C_SPARSE_COO, C_SPARSE_CSC, C_SPARSE_CSR
 from core.native_json_value import (
     JSON_ARRAY, JSON_NULL, JSON_STRING, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int, json_string, json_write,
 )
@@ -191,57 +192,119 @@ def _keep_ids(mut r: RuleBuild, k: Int, dims: List[Int]) raises -> Int:
     return r.backward.input(r.forward.shapes[v], True)
 
 
-def _pattern(call: RuleCall, mut r: RuleBuild, lines: Int) raises -> Tuple[Int, Int]:
-    """The answer's own indices and indptr (its outputs 3 and 4), kept for the backward."""
-    var indices = _keep_ids(r, 3, [call.out_shape.count()])
-    var pointers = _keep_ids(r, 4, [lines + 1])
-    return (indices, pointers)
+struct _Matrix(Movable):
+    """A matrix of the backward by three of its values (numbers, places across a line, offsets; of a coo one numbers, columns, rows), or,
+    of one the call gave as host arrays, as it wrote it. It is named as argument `other`, or as the first matrix of a call."""
+    var layout: Int
+    var rows: Int
+    var cols: Int
+    var parts: List[Int]
+    var text: String
+
+    def __init__(out self, layout: Int, rows: Int, cols: Int, var parts: List[Int], var text: String):
+        self.layout = layout
+        self.rows = rows
+        self.cols = cols
+        self.parts = parts^
+        self.text = text^
+
+    def other(self, mut feeds: List[Int]) -> String:
+        """The member `other`, with the comma before it."""
+        if len(self.parts) == 0:
+            return String(", \"other\": ") + self.text
+        var first = len(feeds)
+        feeds.extend(Span(self.parts))
+        return String(", \"other\": ") + sparse_marker(self.layout, self.rows, self.cols, first)
+
+    def first(self, mut feeds: List[Int]) -> String:
+        """The members of a function's own matrix, likewise. Only of one that has parts."""
+        var words = String("")
+        var names: List[String] = [String("data"), String("col") if self.layout == C_SPARSE_COO else String("indices"),
+                                   String("row") if self.layout == C_SPARSE_COO else String("indptr")]
+        for k in range(3):  # small-loop(the matrix' three arrays)
+            feeds.append(self.parts[k])
+            words += String(", ") + rule_mark(names[k], len(feeds) - 1)
+        var format = String("coo") if self.layout == C_SPARSE_COO else (String("csc") if self.layout == C_SPARSE_CSC else String("csr"))
+        return words + ", \"shape\": [" + String(self.rows) + ", " + String(self.cols) + "], \"format\": \"" + format + "\""
+
+
+def _other_of(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> _Matrix:
+    """The call's argument `other`, kept for the backward: a sparse one of the session, or whatever the call wrote."""
+    var told = call.at(SPARSE_NUMBERS)
+    for k in range(len(call.array_keys)):  # small-loop(the node's array arguments)
+        if call.array_keys[k] == "other.data" and told >= 0:
+            ref numbers = call.values[told].numbers
+            var parts = List[Int]()
+            for j in range(3):  # small-loop(the matrix' three arrays, which follow one another)
+                parts.append(r.keep_input(call.array_inputs[k + j]))
+            return _Matrix(Int(numbers[0]), Int(numbers[1]), Int(numbers[2]), parts^, String(""))
+    var node = json_member(doc, root, "other")
+    return _Matrix(C_SPARSE_CSR, 0, 0, List[Int](), _as_written(doc, node) if node >= 0 else String("null"))
+
+
+def _answered(call: RuleCall, mut r: RuleBuild, layout: Int, rows: Int, cols: Int) raises -> List[Int]:
+    """The places of the answer's own numbers, kept for the backward: its outputs indices and indptr, or col and row."""
+    var count = call.out_shape.count()
+    if layout == C_SPARSE_COO:
+        return [_keep_ids(r, 6, [count]), _keep_ids(r, 5, [count])]
+    return [_keep_ids(r, 3, [count]), _keep_ids(r, 4, [(cols if layout == C_SPARSE_CSC else rows) + 1])]
+
+
+def _layout(format: String) -> Int:
+    """The layout of a format whose numbers are its entries; -1: another."""
+    if format == "csr":
+        return C_SPARSE_CSR
+    if format == "csc":
+        return C_SPARSE_CSC
+    return C_SPARSE_COO if format == "coo" else -1
 
 
 def _matmul(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int) raises -> Bool:
     var a_at = call.array("data")
-    var b_at = call.array("other_data")
+    var b_at = call.array("other.data")
     var shape = _extents(doc, root, String("shape"))
-    var format = _word(doc, root, String("format"), String("csr"))
-    if len(shape) != 2 or (format != "csr" and format != "coo"):
+    if len(shape) != 2 or _word(doc, root, String("format"), String("csr")) != "csr" or call.array("other") >= 0:
         return False  # (the product's own pattern is read as csr's)
-    var both = _Handed()
-    _taken(call, r, doc, root, String("data,") + _PLACES, String(""), String(""), False, both)
-    _taken(call, r, doc, root, String("data,") + _PLACES, String("other_"), String("other_"), False, both)
-    var pattern = _pattern(call, r, shape[0])
+    var a = _Handed()
+    _taken(call, r, doc, root, String("data,") + _PLACES, String(""), String(""), False, a)
+    var b = _other_of(call, r, doc, root)
+    var places = _answered(call, r, C_SPARSE_CSR, shape[0], 0)
     var g = r.gradient()
     for side in range(2):  # small-loop(the two matrices)
         var at = a_at if side == 0 else b_at
         if not r.wants(at):
             continue
-        var feeds: List[Int] = [g, pattern[0], pattern[1]]
+        var feeds: List[Int] = [g, places[0], places[1]]
         var words = rule_mark(String("y"), 0) + ", " + rule_mark(String("y_indices"), 1) + ", " + rule_mark(String("y_indptr"), 2)
-        words += both.members(feeds) + (", \"side\": \"left\"" if side == 0 else ", \"side\": \"right\"")
+        words += a.members(feeds)
+        words += b.other(feeds)
+        words += String(", \"side\": \"left\"") if side == 0 else String(", \"side\": \"right\"")
         r.give(at, r.backward.call(String("sparse.array_matmul_gradient"), feeds, words, call.in_shapes[at].dims()))
     return True
 
 
 def _join(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: String) raises -> Bool:
     var a_at = call.array("data")
-    var b_at = call.array("other_data")
+    var b_at = call.array("other.data")
     var shape = _extents(doc, root, String("shape"))
-    var format = _word(doc, root, String("format"), String("csr"))
-    if len(shape) != 2 or (format != "csr" and format != "coo" and format != "csc"):
+    var layout = _layout(_word(doc, root, String("format"), String("csr")))
+    if len(shape) != 2 or layout < 0 or call.array("other") >= 0:
         return False
-    var by_column = format == "csc"
     var numbers = short != "add" and short != "subtract"  # (whether the slope reads the two matrices' numbers)
     var a = _Handed()
-    var b = _Handed()
-    var a_other = _Handed()  # each under the other's names
-    var b_first = _Handed()
-    var all = String("data,") + _PLACES
-    _taken(call, r, doc, root, all, String(""), String(""), False, a)
-    _taken(call, r, doc, root, all, String("other_"), String("other_"), False, b)
-    _taken(call, r, doc, root, all, String(""), String("other_"), False, a_other)
-    _taken(call, r, doc, root, all, String("other_"), String(""), False, b_first)
-    var a_numbers = r.keep_input(a_at) if a_at >= 0 and numbers else -1
-    var b_numbers = r.keep_input(b_at) if b_at >= 0 and numbers else -1
-    var pattern = _pattern(call, r, shape[1] if by_column else shape[0])
+    _taken(call, r, doc, root, String("data,") + _PLACES, String(""), String(""), False, a)
+    var b = _other_of(call, r, doc, root)
+    # A where it is asked at B's places: its numbers and its places must be the session's
+    var a_parts = List[Int]()
+    if r.wants(b_at) and numbers:
+        var minor = String("col") if layout == C_SPARSE_COO else String("indices")
+        var major = String("row") if layout == C_SPARSE_COO else String("indptr")
+        if a_at < 0 or call.array(minor) < 0 or call.array(major) < 0:
+            return False  # (named in the refusal: the numbers and the places of the first matrix as tensors)
+        a_parts = [r.keep_input(a_at), r.keep_input(call.array(minor)), r.keep_input(call.array(major))]
+    var a_whole = _Matrix(layout, shape[0], shape[1], a_parts^, String(""))
+    var a_numbers = r.keep_input(a_at) if r.wants(a_at) and numbers else -1
+    var places = _answered(call, r, layout, shape[0], shape[1])
     var g = r.gradient()
     for side in range(2):  # small-loop(the two matrices)
         var at = a_at if side == 0 else b_at
@@ -249,23 +312,22 @@ def _join(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: Stri
             continue
         var dims = call.in_shapes[at].dims()
         # g where this matrix' numbers stand
-        var feeds: List[Int] = [g, pattern[0], pattern[1]]
-        var words = rule_mark(String("other_data"), 0) + ", " + rule_mark(String("other_indices"), 1) + ", " + rule_mark(
-            String("other_indptr"), 2) + ", \"other_shape\": [" + String(shape[0]) + ", " + String(shape[1]) + "], \"other_format\": \"" + (
-            "csc" if by_column else "csr") + "\""
-        words += a.members(feeds) if side == 0 else b_first.members(feeds)
-        var here = r.backward.call(String("sparse.array_sample"), feeds, words, dims)
+        var answer = _Matrix(layout, shape[0], shape[1], [g, places[0], places[1]], String(""))
+        var feeds = List[Int]()
+        var words = a.members(feeds) if side == 0 else b.first(feeds)
+        words += answer.other(feeds)
+        var here = r.backward.call(String("sparse.array_sample"), feeds, String(words[byte=2:]), dims)  # (without the first comma)
         if short == "subtract" and side == 1:
             here = r.backward.scale(here, Float32(-1))
         elif numbers:
             var asked = List[Int]()
-            var said = a.members(asked) + b.members(asked) if side == 0 else b_first.members(asked) + a_other.members(asked)
-            var clean = String(said[byte=2:])  # (without the first comma)
-            var other = r.backward.call(String("sparse.array_sample"), asked, clean, dims)
+            var said = a.members(asked) if side == 0 else b.first(asked)
+            said += b.other(asked) if side == 0 else a_whole.other(asked)
+            var other = r.backward.call(String("sparse.array_sample"), asked, String(said[byte=2:]), dims)
             if short == "multiply":
                 here = r.backward.mul(here, other)
             else:
-                var mine = a_numbers if side == 0 else b_numbers
+                var mine = a_numbers if side == 0 else b.parts[0]
                 var kept = String("where(gt(m,o),1,where(eq(m,o),0.5,0))") if short == "maximum" else String(
                     "where(lt(m,o),1,where(eq(m,o),0.5,0))")
                 var slope = _formula(r.backward, kept, [String("m"), String("o")], [mine, other], List[String]())[0]
@@ -446,11 +508,16 @@ struct SparseArraysRules(RuleFamily):
             return String("")
         return String(". A sparse matrix' functions have a gradient in the numbers it stores (`data`), its pattern fixed, and a product in "
                       + "the dense block (`x`); the arithmetic of two matrices where the answer is csr or csc, a scale's `other` where it is "
-                      + "one number. A greatest or least, a count, and what a constructor makes of arrays have none")
+                      + "one number; for the second matrix' gradient of a product place by place, a greatest or a least of two, the first matrix' "
+                      + "arrays are tensors. A greatest or least of a matrix, a count, and what a constructor makes of arrays have none")
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        return RULE_T_PARTS
 
     @staticmethod
     def extent_kind(rule: Int) -> Int:
-        return FN_EXTENT_NONE
+        return FN_EXTENT_PARTS
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
