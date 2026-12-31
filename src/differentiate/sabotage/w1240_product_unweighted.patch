@@ -1,7 +1,7 @@
 diff --git a/differentiate/rules_differentiate.mojo b/differentiate/rules_differentiate.mojo
 --- a/differentiate/rules_differentiate.mojo
 +++ b/differentiate/rules_differentiate.mojo
-@@ -105,5 +105,5 @@
+@@ -107,5 +107,5 @@
      if call.output == 1:
          slopes = p.output(slopes, 1, spread)
          given = p.reshape(given, own)
