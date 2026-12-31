@@ -1,12 +1,8 @@
 diff --git a/survival/rules_scorecard.mojo b/survival/rules_scorecard.mojo
 --- a/survival/rules_scorecard.mojo
 +++ b/survival/rules_scorecard.mojo
-@@ -67,7 +67,7 @@
-     if s.p.dim(z, 1) + 1 == p:
-         z = s.p.join([s.p.full([n, 1], Float32(1)), z], 1)
+@@ -94,3 +94,3 @@
      var chance = s.formula(String("sigmoid(t)"), [String("t")], [s.p.matmul(z, _column(s, b))])
 -    var weight = s.p.mul(chance, s.p.sub(s.p.full([1, 1], Float32(1)), chance))
 +    var weight = s.hold(s.p.mul(chance, s.p.sub(s.p.full([1, 1], Float32(1)), chance)))  # SABOTAGE w1249-information-weights-still
-     var spread = s.call(String("linalg.inv"), [String("a")], [s.p.matmul(s.p.transpose(z), s.p.mul(z, weight))], [p, p])
-     var made: Int
-     if call.output == 5:
+     var information = s.p.matmul(s.p.transpose(z), s.p.mul(z, weight))

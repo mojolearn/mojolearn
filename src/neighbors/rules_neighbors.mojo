@@ -15,7 +15,8 @@ rows the call itself names standing, i of the query q, everything is a formula o
 
 The gradient passes in X, in the fitted rows and the targets where the state was fitted in the graph on tensors that require it, and in
 nothing the search decides. d is autograd/function_rule_apart.mojo's, whose two equal rows have the slope 0.
-REFUSED, in words: 1 / d at a distance of 0 in the rows (the vote jumps); metric_params; a radius that holds no row; a contamination
+Where two rows tie for the k-th place, the derivative is that of the rows the call names.
+REFUSED, in words: in the rows, 1 / d at a distance of 0 and a row at the radius itself (the vote jumps); metric_params; a radius that holds no row; a contamination
 whose offset the fitted rows would move; what the formula does not give again in float32 (mode='connectivity', whose values are 1).
 
 CARE: once per node, output and set of shapes. A recorded call of a vote asks the state for the rows its queries found (one more
@@ -184,6 +185,9 @@ def _vote(call: RuleCall, mut s: RuleStatement, word: String, x: Int, rows: Int,
             return -1
         var inside = s.hold(s.p.compare(RULE_LE, far, s.constant(call.real("radius", 1.0))))
         var weights = inside if by == "uniform" else _shares_by_distance(s, far, inside, moves)
+        if moves:
+            s.refuse(s.hold(s.p.compare(RULE_EQ, far, s.constant(call.real("radius", 1.0)))),
+                     String("a fitted row lies at the radius itself, where it enters the vote and the vote jumps"))
         return s.p.div(s.p.matmul(weights, y), s.p.sum(weights, [1]))
     var k = s.p.dim(s.others[0], 1)
     var found = s.p.line(s.others[0])
