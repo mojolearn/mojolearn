@@ -1,0 +1,13 @@
+{"source": "lane w1289b (2026-12-31): one parameter value of a reference each, refused until now: CSP(restr_type='whitening') (MNE), HighlyVariableGenes(flavor='seurat_v3_paper') (Scanpy). Fault arms: tools/identity_lanes/coverage_sabotage.tsv, block `# ---- lane w1289b`.",
+ "lanes": [
+  {"lane": "identity.w1289b.csp-whitening", "old_case": "CSP(restr_type='whitening')", "profile": "identity",
+   "note": "CSP(n_components=2, restr_type='whitening') on the epochs of identity.cov.signal_spatial.csp.transform. By hand: whitening rescales the subspace the covariances are decomposed in, and a generalized eigenvector brought back to the channels does not depend on that scale, so the answers are that test's: ln(7/80), ln 0.7, ln 0.7875, ln(7/40). Fault arm w1289b-csp-whitening-refused: the estimator is refused: REFUSED on both columns.",
+   "expect": [{"values": [-2.4361165256, -0.3566749439, -0.2388919083, -1.7429693051], "atol": 1e-5}],
+   "estimator": "CSP", "construct": {"n_components": 2, "restr_type": "whitening"}, "fit": false,
+   "calls": [{"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2, 4], "data": [2.0, -2.0, 2.0, -2.0, 1.0, 1.0, -1.0, -1.0, 2.0, -2.0, 2.0, -2.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 3.0, -3.0, 3.0, -3.0, 1.0, 1.0, -1.0, -1.0, 3.0, -3.0, 3.0, -3.0]}, {"key": "y", "dtype": "I64", "shape": [4], "data": [3, 3, 7, 7]}]},
+             {"method": "transform", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2, 4], "data": [2.0, -2.0, 2.0, -2.0, 1.0, 1.0, -1.0, -1.0, 1.0, 1.0, -1.0, -1.0, 3.0, -3.0, 3.0, -3.0]}]}]},
+  {"lane": "identity.w1289b.variable-genes-paper", "old_case": "HighlyVariableGenes(flavor='seurat_v3_paper') of three batches", "profile": "identity",
+   "note": "HighlyVariableGenes(flavor='seurat_v3_paper', n_top_genes=2, span=1) on six genes of three batches of three cells, the fitted tables digested. The first gene varies in every batch, the second, third and fourth more than it in one batch each: chosen by three batches, the first gene leads here, while 'seurat_v3' puts the median rank first and leaves it out. Fault arm w1289b-genes-rank-first: the order of 'seurat_v3': WRONG on both columns.",
+   "estimator": "HighlyVariableGenes", "construct": {"flavor": "seurat_v3_paper", "n_top_genes": 2, "span": 1.0},
+   "fit_output": {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [9, 6], "data": [2, 0, 3, 30, 1, 60, 8, 8, 4, 32, 2, 64, 14, 40, 5, 34, 3, 68, 2, 14, 0, 30, 1, 60, 8, 16, 1, 32, 2, 64, 14, 18, 11, 34, 3, 68, 2, 14, 3, 0, 1, 60, 8, 16, 4, 8, 2, 64, 14, 18, 5, 88, 3, 68]}, {"key": "y", "dtype": "I64", "shape": [9], "data": [0, 0, 0, 1, 1, 1, 2, 2, 2]}]}}
+ ]}
