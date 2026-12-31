@@ -162,6 +162,36 @@ def _vector(values: List[Float64]) raises -> FunctionArray:
     return FunctionArray.f64(values.copy(), len(values), 0)
 
 
+def number_forms(mut failures: Int) raises:
+    """An orbit's mu: a named number is an array of rank 0 under that name, None and one left out are not sent, and an array
+    given among the arrays is itself."""
+    var at: List[Float64] = [1.0, 2.0, 3.0]
+    var speed: List[Float64] = [4.0, 5.0, 6.0]
+    var arrays = List[FunctionArray]()
+    arrays.append(_vector(at))
+    arrays.append(_vector(speed))
+    var array_keys: List[String] = ["r", "v"]
+    var keys: List[String] = ["mu", "deg"]
+    var values = List[SchemaValue]()
+    values.append(named_float(2.5))
+    values.append(named_bool(True))
+    _ = call("astro.state_to_kepler", keys, values, array_keys, arrays)
+    var rec = last_member()
+    var line = record_line(rec, "array mu")
+    check(failures, rec.startswith("function astro.state_to_kepler\n") and has(line, "rank=0") and has(line, "sum=2.5")
+          and record_line(rec, "value mu") == "" and has(record_line(rec, "value deg"), "kind=BOOL")
+          and has(record_line(rec, "array v"), "sum=15"), "a named number is an array of rank 0")
+    values[0] = named_none()
+    _ = call("astro.state_to_kepler", keys, values, array_keys, arrays)
+    check(failures, record_line(last_member(), "array mu") == "", "None for a number is an array not given")
+    var each: List[Float64] = [7.0, 8.0]
+    arrays.append(_vector(each))
+    var all_keys: List[String] = ["r", "v", "mu"]
+    _ = call("astro.state_to_kepler", List[String](), List[SchemaValue](), all_keys, arrays)
+    line = record_line(last_member(), "array mu")
+    check(failures, has(line, "rank=1 shape=2") and has(line, "sum=15"), "an array in a number's place is itself")
+
+
 def object_forms(mut failures: Int) raises:
     """lane w779: an interpolator object makes its function's call with the data it holds; a value of the call that is
     also held stands for the held one when it is given, None leaves it, and the held ones are the object's again after."""
@@ -787,6 +817,7 @@ def main() raises:
     adapter_own_forms(failures)
     sparse_x_forms(failures)
     frozen_forms(failures)
+    number_forms(failures)
     object_forms(failures)
     print("mojo stub forms:", failures, "failure(s)")
     if failures > 0:

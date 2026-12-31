@@ -1,11 +1,21 @@
-MOJOLEARN-VERIFY-DATA 2 table sde 1002273988129667978 193378a31392f78d5ea8d5f1f3d9461c9121b137c8ae1401b07b7f2228da4140
+MOJOLEARN-VERIFY-DATA 2 table sde 764235404339305635 7ffb9a6390589bd9e6d9c8bb677dd1ed9448e620a7ceccf059d6cfda0bc016b8
 unit 3
 sde
 layout 10
 1571747343
 lanes 1
+1
+reach 61
+checkpoint_every
+dt
+euler
+grad_ys
+method
+sde.sdeint_vjp
+ts
+y0
+pool 124
+s14:sde.sdeint_vjps36:checkpoint_every must be >= 1, got 0s16:checkpoint_everyh16:0000000000000000000000000000f03fs7:grad_ys
+row 268
 0
-reach 0
-
-pool 0
-
+i1571747343;s37:identity.w1224.sde-vjp-stride-refusedi1;s0:i0;i0;i0;i59;t0;i62;t18;i7;t58;i8;i0;i0;i7;s2:dti8;i1;x3fd0000000000000i7;s6:methodi8;i3;s5:euleri11;s2:y0i0;i1;i1;i1;i0;h4:0000803fi11;s2:tsi1;i1;i2;i1;i1;t78;i11;t114;i0;i2;i2;i1;i1;i0;h8:000000000000803f.

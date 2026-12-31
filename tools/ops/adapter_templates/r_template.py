@@ -1292,12 +1292,16 @@ def formals_parts(f, skip=()):
     frozen form's construction check binds the held arguments, the function's own skipped)."""
     f = plan.function_of(f)
     params = {p["name"]: p for p in f["params"]}
+    numbers = {a["name"]: a for a in f["arrays"] if a.get("or_number")}
     positional, keyword = [], []
     for name, form, keyword_only in f["signature_takes"]:
         if form == "dst" or name in skip:
             continue  # an out= parameter R does not take (`r_functions`)
         if form == "array":
             text = r_sym(name)
+        elif name in numbers:
+            # one number or an array: the number it is by default, shown as a value's default is, and not sent (`array_given`)
+            text = formal({"name": name, "value": "float", "default": numbers[name].get("number")})
         elif form == "array_keyword":
             # (an ARRAY LIST, "none_positional" or optional, defaults to NULL: absent)
             text = "%s = NULL" % r_sym(name)
@@ -1307,6 +1311,12 @@ def formals_parts(f, skip=()):
             text = formal(params[name])
         (keyword if keyword_only else positional).append(text)
     return positional, keyword
+
+
+def array_given(a):
+    """The array of a call: the caller's; NULL (not sent) for one left at the number it is by default (`formals_parts`)."""
+    name = r_sym(a["name"])
+    return "if (missing(%s)) NULL else %s" % (name, name) if a.get("or_number") else name
 
 
 def tree_filled(f):
@@ -1379,7 +1389,7 @@ def function_text(f):
                 "  .ml_function_call(%s, list(%s = tree_$items), list(%s = tree_), list(...))" % (
                     path, r_sym(items), r_sym(structure)),
                 "}", ""]
-    arrays = ", ".join("%s = %s" % (r_sym(a["name"]), r_sym(a["name"])) for a in signature_arrays(f))
+    arrays = ", ".join("%s = %s" % (r_sym(a["name"]), array_given(a)) for a in signature_arrays(f))
     # (adapters-cost round 2: a value the caller did not give is not sent, `given_list`; the core's default holds)
     own = [p for p in f["params"] if plan.own_language(p, LANG)]  # (sent as the formal has it, given or not)
     values = forward_given([p for p in f["params"] if p not in own])
@@ -1744,6 +1754,7 @@ def function_pages(plans):
         else:
             # (lane w846) the array's own text after its form
             args = [(a["name"], "an array (%s)%s.%s%s" % ("/".join(a.get("dtypes") or []),
+                                                          plan.array_absent(a) if a.get("or_number") else
                                                           ", or a list of them" if a.get("list") else "",
                                                           (" " + doc_line(a["doc"])) if a.get("doc") else "",
                                                           position_doc(a)))

@@ -5,11 +5,11 @@ function varargout = ballistic_trajectory(varargin)
 %     r0: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 %     v0: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 %     t_eval: an array (F32). The times at which the state is given (s), increasing.
-%     g: an array (F32), optional. Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN).
-%     ballistic_coefficient: an array (F32), optional. Cd A / m (m^2 / kg), non-negative; 0: no drag.
-%     rho0: an array (F32), optional. The density at h0 (kg / m^3).
-%     h0: an array (F32), optional. The reference height of the atmosphere (m).
-%     scale_height: an array (F32), optional. The atmosphere's scale height (m), positive.
+%     g: an array (F32), or one number; default 9.80665. Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN).
+%     ballistic_coefficient: an array (F32), or one number; default 0.0. Cd A / m (m^2 / kg), non-negative; 0: no drag.
+%     rho0: an array (F32), or one number; default 1.225. The density at h0 (kg / m^3).
+%     h0: an array (F32), or one number; default 0.0. The reference height of the atmosphere (m).
+%     scale_height: an array (F32), or one number; default 8500.0. The atmosphere's scale height (m), positive.
 %     method: The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt (str, default "RK45").
 %     t0: The time of r0, v0 (s) (float, default 0.0).
 %     dt: The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for the other methods (float|None, default null).

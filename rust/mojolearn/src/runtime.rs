@@ -7881,19 +7881,27 @@ pub(crate) struct FunctionCell {
     // mojolearn_function_output_dtypes a second time: mojolearn_function_call_form answers a following dtype itself.)
     /// lane forms-a (plan.container_of): the outputs presented in a container or cut by their lengths (generated)
     forms: &'static [OutputForm],
+    /// The named values the core takes among the arrays (plan.numbers_named, generated: an orbit's mu)
+    numbers: &'static [&'static CStr],
     meta: OnceLock<Result<FunctionMeta>>,
 }
 
 impl FunctionCell {
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest offers such a method or attribute
     pub(crate) const fn new(path: &'static CStr) -> Self {
-        FunctionCell { path, forms: &[], meta: OnceLock::new() }
+        FunctionCell { path, forms: &[], numbers: &[], meta: OnceLock::new() }
     }
 
     /// lane forms-a: a function with outputs in a container or cut by their lengths (plan.container_of).
     #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such an output
     pub(crate) const fn formed(path: &'static CStr, forms: &'static [OutputForm]) -> Self {
-        FunctionCell { path, forms, meta: OnceLock::new() }
+        FunctionCell { path, forms, numbers: &[], meta: OnceLock::new() }
+    }
+
+    /// A function with named values that the core takes among the arrays, each one number or an array.
+    #[allow(dead_code)] // a target of the GENERATED wrappers: used when the manifest has such a function
+    pub(crate) const fn numbered(path: &'static CStr, forms: &'static [OutputForm], numbers: &'static [&'static CStr]) -> Self {
+        FunctionCell { path, forms, numbers, meta: OnceLock::new() }
     }
 
     fn get(&self) -> Result<&FunctionMeta> {
@@ -8881,6 +8889,40 @@ impl<'a> FunctionCall<'a> {
     }
 
     pub(crate) fn run(&self, cell: &FunctionCell) -> Result<Outputs> {
+        if cell.numbers.is_empty() {
+            self.send(cell)
+        } else {
+            self.with_numbers(cell)?.send(cell)
+        }
+    }
+
+    /// This call with each named number that the core takes among the arrays (`FunctionCell::numbers`) as an array of rank 0
+    /// over the value itself, and None as an array not given; every other value and array as it is.
+    fn with_numbers(&self, cell: &FunctionCell) -> Result<FunctionCall<'_>> {
+        let mut call = FunctionCall::new();
+        call.arrays = self.arrays.clone();
+        call.outs = self.outs.clone();
+        call.error = self.error.clone();
+        call.params.error = self.params.error.clone();
+        for (key, value) in &self.params.entries {
+            // small-loop(one call's named values)
+            let named = cell.numbers.iter().any(|n| *n == &**key);
+            let array = match &**value {
+                Value::Float(x) if named => ArrayRef::new(std::slice::from_ref(x), &[])?,
+                Value::Int(x) if named => ArrayRef::new(std::slice::from_ref(x), &[])?,
+                Value::None if named => continue,
+                _ => {
+                    // (a text given for one: the core refuses it in its words)
+                    call.params.put_shared(key.clone(), value.clone());
+                    continue;
+                }
+            };
+            call.arrays.push((key.clone(), array));
+        }
+        Ok(call)
+    }
+
+    fn send(&self, cell: &FunctionCell) -> Result<Outputs> {
         if let Some(e) = &self.error {
             return Err(e.clone());
         }
@@ -9187,7 +9229,12 @@ pub fn call_function(path: &str, arrays: &[(&str, FunctionArray<'_>)], values: &
         }
     };
     // (lane thin3-g1: `forms` was missing here, a compile error since lane forms-a added the field)
-    let cell = FunctionCell { path: c"", forms: &[], meta: OnceLock::new() };
+    let named = crate::functions::NUMBER_ARRAYS.iter().find(|(p, _)| *p == path.as_c_str());
+    let numbers: &'static [&'static CStr] = match named {
+        Some(&(_, names)) => names,
+        None => &[],
+    };
+    let cell = FunctionCell { path: c"", forms: &[], numbers, meta: OnceLock::new() };
     let _ = cell.meta.set(Ok(meta));
     let mut call = FunctionCall::new();
     for (k, a) in arrays {
