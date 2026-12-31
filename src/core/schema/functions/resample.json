@@ -37,8 +37,8 @@
       "signature": ["n", "n_samples", "replace", "random_state", "*", "numeric_mode", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.resample.functions.v1", "operation": 3, "host": "resample/fn_entry.mojo resample_fn_entry_v1", "layout": "descriptor", "addresses": 15, "ints": 30, "floats": 2},
-      "dims": {"nn": null, "m": null},
-      "dim_params": {"nn": {"int": 14, "fallback": null}, "m": {"int": 15, "fallback": "nn"}},
+      "entry_result": true, "device_answers": {"int": 17},
+      "dims": {"m": null},
       "arrays": [],
       "params": [
         {"name": "n", "type": "number", "default": null, "required": true, "truncate": true, "pack": {"int": 14}, "kind_texts": ["", "TypeError: mojolearn resample: n must be an int, got {type}", "TypeError: mojolearn resample: n must be an int, got {type}", "TypeError: mojolearn resample: n must be an int, got {type}", "TypeError: mojolearn resample: n must be an int, got {type}", "TypeError: mojolearn resample: n must be an int, got {type}", "TypeError: mojolearn resample: n must be an int, got {type}"], "stage": "fit", "value": "int", "doc": "Number of rows to draw from."},
@@ -49,7 +49,7 @@
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
       ],
       "outputs": [
-        {"name": "indices", "kind": "array", "dtype": "I32", "shape": "[m]", "pack": {"address": 4}, "capacity": {"int": 17}, "positions": true, "doc": "The row indices, int32."}
+        {"name": "indices", "kind": "data", "dtype": "I32", "shape": "[m]", "entry": true, "positions": true, "doc": "The row indices, int32, (n_samples,)."}
       ],
       "conformance": {"refusal": {"param": "n", "kind": "float", "value": 10.0, "text": "TypeError: mojolearn resample: n must be an int, got float"}, "verify": {"note": "lane coverage (2026-12-08): the core verify's lane, ten bootstrap indices of 0 .. 9 with replacement, seed 7", "values": [{"key": "n", "kind": "int", "integer": 10}, {"key": "random_state", "kind": "int", "integer": 7}]}}
     },

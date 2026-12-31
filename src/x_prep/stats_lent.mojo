@@ -60,6 +60,13 @@ struct StatsLent(Movable):
         """Whether an array of the call lies on the device."""
         return self.there.answers.there
 
+    @always_inline
+    def stay(mut self, said: Int):
+        """The answers of a call that has no array stay on the device: `said` not 0 is what a session on a device says that keeps them
+        (the schema's "device_answers"). Before the first `put`."""
+        if said != 0:
+            self.there.answers.there = True
+
     def word(mut self, address: Int, count: Int, dtype_word: Int, wide: Bool) raises -> Int:
         """The hand-off word of `count` elements lent at device `address`, read as float32 or (`wide`) as binary64."""
         self.there.answers.there = True
