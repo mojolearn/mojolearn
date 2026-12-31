@@ -259,7 +259,7 @@ def _short(a: F5IntPtr, q: F5IntPtr, states: Int, controls: Int, where: String) 
 # ---------------------------------------------------------------- a derivative alone
 
 
-def _slope_on[C: SindyColumn](g: SindyData, along: SindyAlong, coords: Int, spans: Int, step_at: Int, src: Int, dst: Int, seen: Int, words: Int,
+def _slope_on[C: SindyColumn](g: SindyData, mut along: SindyAlong, coords: Int, spans: Int, step_at: Int, src: Int, dst: Int, seen: Int, words: Int,
                               back: Bool, at: List[Int], there: Bool) raises:
     var c = C(List[UInt64](), words)
     c.put(spans, spans_words(g.starts))
@@ -449,26 +449,21 @@ def _regression(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     answers.mint(more^, result)
 
 
-def _differentiable(rule: SindyRule, where: String) raises:
-    """Refuses the way back of an optimizer whose answer has none here."""
-    if rule.models > 0:
-        raise Error("NotImplementedError: mojolearn.sindy." + where + ": an ensemble's coefficients are a median of many fits, or their mean over drawn "
-                    + "samples: the gradient is that of one optimizer without EnsembleOptimizer")
-    if rule.code == OP_CONSTRAINED:
-        raise Error("NotImplementedError: mojolearn.sindy." + where + ": the gradient of ConstrainedSR3 is not offered: STLSQ, SR3, SSR and FROLS have one")
-    if rule.normalize and not rule.unbias:
-        raise Error("NotImplementedError: mojolearn.sindy." + where + ": with normalize_columns the gradient is that of the refitted coefficients: give "
-                    + "unbias=True")
+def _asked_back[C: SindyColumn](mut c: C, a: F5IntPtr, q: F5IntPtr, reg: SindyRegression) raises:
+    """What the way back of a regression reads of the call: the coefficients, their gradient, the fit's first guess."""
+    c.load(reg.coef, a[unsafe_offset=A_COEF], reg.p * reg.q, False, there(a, q, A_COEF))
+    c.load(reg.bar, a[unsafe_offset=A_GRAD], reg.p * reg.q, False, there(a, q, A_GRAD))
+    if reg.start != 0:
+        c.load(reg.start, a[unsafe_offset=A_START], reg.p * reg.q, False, there(a, q, A_START))
 
 
-def _regress_back_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, reg: SindyRegression, theta: Int, y: Int, words: Int, at: List[Int],
-                                     there_too: Bool) raises:
+def _regress_back_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, reg: SindyRegression, theta: Int, y: Int, words: Int, masks: List[UInt64],
+                                     at: List[Int], there_too: Bool, where: String) raises:
     var c = C(List[UInt64](), words)
     c.load(theta, a[unsafe_offset=A_THETA], reg.n * reg.p, False, there(a, q, A_THETA))
     c.load(y, a[unsafe_offset=A_Y], reg.n * reg.q, False, there(a, q, A_Y))
-    c.load(reg.coef, a[unsafe_offset=A_COEF], reg.p * reg.q, False, there(a, q, A_COEF))
-    c.load(reg.bar, a[unsafe_offset=A_GRAD], reg.p * reg.q, False, there(a, q, A_GRAD))
-    reg.pulled(c, theta, y, 0)
+    _asked_back(c, a, q, reg)
+    reg.pulled(c, theta, y, 0, masks, where)
     c.give(reg.theta_bar, reg.n * reg.p, at[0], there_too)
     c.give(reg.y_bar, reg.n * reg.q, at[1], there_too)
     c.finish()
@@ -484,18 +479,19 @@ def _regression_vjp(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     _same_shape(q, A_GRAD, t.coef_shape(), "grad", "the coefficients", where)
     var rule = rule_of(a, q, where)
     rule_admitted(rule, t.n, t.p, t.q, where)
-    _differentiable(rule, where)
+    var masks = _masks(rule, t.p)
+    var started = _start_of(a, q, t.q, t.p, t.one, where)
     var places = SindyPlaces()
     var theta = places.part(t.n * t.p)
     var y = places.part(t.n * t.q)
-    var reg = SindyRegression(rule^, t.n, t.p, t.q, False, True, places)
+    var reg = SindyRegression(rule^, t.n, t.p, t.q, started, True, places)
     var answers = _Answers(there(a, q, A_THETA) or there(a, q, A_Y) or there(a, q, A_COEF) or there(a, q, A_GRAD))
     answers.add("grad_theta", shape_of(q, A_THETA))
     answers.add("grad_y", shape_of(q, A_Y))
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _regress_back_on[SindyHost](a, q, reg, theta, y, places.at, answers.at, answers.made.there)
+        _regress_back_on[SindyHost](a, q, reg, theta, y, places.at, masks, answers.at, answers.made.there, "mojolearn.sindy." + where)
     else:
-        _regress_back_on[SindyDevice](a, q, reg, theta, y, places.at, answers.at, answers.made.there)
+        _regress_back_on[SindyDevice](a, q, reg, theta, y, places.at, masks, answers.at, answers.made.there, "mojolearn.sindy." + where)
     answers.mint(List[ResultArray](), result)
 
 
@@ -572,15 +568,15 @@ def _give_back[C: SindyColumn](mut c: C, run: SindyRun, y_bar: Int, at: List[Int
     c.give(run.u_bar, n * run.data.controls, at[2], there_too)
 
 
-def _fit_back_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, mut run: SindyRun, reg: SindyRegression, at: List[Int], there_too: Bool) raises:
+def _fit_back_on[C: SindyColumn](a: F5IntPtr, q: F5IntPtr, mut run: SindyRun, reg: SindyRegression, masks: List[UInt64], at: List[Int], there_too: Bool,
+                                 where: String) raises:
     var plans = List[UInt64]()
     swap(plans, run.table.plans)
     var c = C(plans^, run.places.at)
     run.features(c)
     run.targets(c)
-    c.load(reg.coef, a[unsafe_offset=A_COEF], reg.p * reg.q, False, there(a, q, A_COEF))
-    c.load(reg.bar, a[unsafe_offset=A_GRAD], reg.p * reg.q, False, there(a, q, A_GRAD))
-    reg.pulled(c, run.theta, run.y, run.keep)
+    _asked_back(c, a, q, reg)
+    reg.pulled(c, run.theta, run.y, run.keep, masks, where)
     run.pulled(c, reg.theta_bar, reg.y_bar)
     _give_back(c, run, reg.y_bar, at, there_too)
     c.finish()
@@ -601,15 +597,16 @@ def _fit_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     _same_shape(q, A_GRAD, [d, p], "grad", "coef", where)
     var rule = rule_of(a, q, where)
     rule_admitted(rule, n, p, d, where)
-    _differentiable(rule, where)
+    var masks = _masks(rule, p)
+    var started = _start_of(a, q, d, p, False, where)
     var answers = _Answers(g.there() or there(a, q, A_COEF) or there(a, q, A_GRAD))
     _gives_back(answers, q, g)
     var run = SindyRun(g^, lib, method, True, True)
-    var reg = SindyRegression(rule^, n, p, d, False, True, run.places)
+    var reg = SindyRegression(rule^, n, p, d, started, True, run.places)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _fit_back_on[SindyHost](a, q, run, reg, answers.at, answers.made.there)
+        _fit_back_on[SindyHost](a, q, run, reg, masks, answers.at, answers.made.there, "mojolearn.sindy." + where)
     else:
-        _fit_back_on[SindyDevice](a, q, run, reg, answers.at, answers.made.there)
+        _fit_back_on[SindyDevice](a, q, run, reg, masks, answers.at, answers.made.there, "mojolearn.sindy." + where)
     answers.mint(List[ResultArray](), result)
 
 
@@ -739,20 +736,12 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var dst = answers.at[0]
     var stays = answers.made.there
     if discrete:
-        # (the last row of controls moves no state asked for: a missing one is not read)
-        var given = List[Float32]()
+        # (the row of controls at the last state moves none that is asked for: it is not read)
         var u_at = a[unsafe_offset=A_U]
-        if controls > 0 and rows < steps:
-            given = lent_home(u_at, rows * controls) if u_there else f5_lent[DType.float32](u_at, rows * controls)
-            for _ in range(controls):  # small-loop(the controls)
-                given.append(Float32(0))
-            u_at = Int(given.unsafe_ptr())
-            u_there = False
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             mapped[SindyHost](lib, table, a[unsafe_offset=A_COEF], coef_there, a[unsafe_offset=A_X0], x0_there, steps, u_at, u_there, dst, stays)
         else:
             mapped[SindyDevice](lib, table, a[unsafe_offset=A_COEF], coef_there, a[unsafe_offset=A_X0], x0_there, steps, u_at, u_there, dst, stays)
-        _ = len(given)
         answers.mint(List[ResultArray](), result)
         return
     var names: List[String] = ["RK45", "RK23", "DOP853", "Radau", "BDF", "LSODA"]

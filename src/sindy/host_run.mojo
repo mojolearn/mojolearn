@@ -19,11 +19,13 @@ struct SindyHost(SindyColumn):
     var plans: List[UInt64]
     var words: List[UInt64]
     var scratch: List[UInt64]
+    var rooms: List[List[Float32]]
 
     def __init__(out self, var plans: List[UInt64], words: Int) raises:
         self.plans = plans^
         self.words = List[UInt64](length=max(words, 1), fill=UInt64(0))
         self.scratch = List[UInt64]()
+        self.rooms = List[List[Float32]]()
 
     def put(mut self, at: Int, var values: List[UInt64]) raises:
         if len(values) > 0:
@@ -91,5 +93,9 @@ struct SindyHost(SindyColumn):
             values.append(self.words[at + k])
         return values^
 
+    def room(mut self, count: Int) raises -> Int:
+        self.rooms.append(List[Float32](length=max(count, 1), fill=Float32(0)))
+        return Int(self.rooms[len(self.rooms) - 1].unsafe_ptr())
+
     def finish(mut self) raises:
-        pass
+        self.rooms.clear()

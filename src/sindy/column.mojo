@@ -33,6 +33,11 @@ trait SindyColumn(Deinitable, Movable):
         """`count` words from `at`; waits."""
         ...
 
+    def room(mut self, count: Int) raises -> Int:
+        """`count` float32 numbers of the column's own, on its side of the interconnect, to `give` to and lend: their address, good until the
+        next `finish`."""
+        ...
+
     def finish(mut self) raises:
         """Waits for everything asked."""
         ...

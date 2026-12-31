@@ -129,6 +129,12 @@ struct SindyDevice(SindyColumn):
         self.finish()
         return values^
 
+    def room(mut self, count: Int) raises -> Int:
+        var made = self.ctx.enqueue_create_buffer[DType.float32](max(count, 1))
+        var address = Int(made.unsafe_ptr())
+        self.arrays.append(made^)
+        return address
+
     def finish(mut self) raises:
         self.ctx.synchronize()
         self.held.clear()

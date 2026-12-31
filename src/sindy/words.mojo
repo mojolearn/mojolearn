@@ -10,11 +10,11 @@ A column (sindy/column.mojo) holds one run of 64-bit words: float64 bit patterns
 comptime SC_FEATURES = 0      # one sample's row of the library's features
 comptime SC_FEATURE_PULL = 1  # one sample's gradient in its inputs, from the gradient in its features
 comptime SC_BAND = 2          # one sample's window along the axis and its weights
-comptime SC_FOURIER = 3       # the weight of one lag of the spectral derivative
+comptime SC_COUNT = 3         # how often a model of an ensemble drew each sample
 comptime SC_APPLY = 4         # one number of a field through the windows
 comptime SC_APPLY_BACK = 5    # one number of the transposed product
-comptime SC_ROUND = 6         # one number of a field through the lags, or back
-comptime SC_COLUMN = 7        # one number moved from a column of one table to a column of another, or a one
+comptime SC_SHARE = 6         # an ensemble's gradient in one coefficient, handed to its models
+comptime SC_COLUMN = 7       # one number moved from a column of one table to a column of another, or a one
 comptime SC_NEXT = 8          # one sample's next state, and whether the sample counts
 comptime SC_KEEP = 9          # whether a sample's window is whole (drop_endpoints)
 comptime SC_GRAM = 10         # one row of one run's part of the normal matrix
@@ -29,7 +29,7 @@ comptime SC_DRAW = 18         # the sample at one place of a model of an ensembl
 comptime SC_PLACES = 19       # one place of an axis of equal steps
 comptime SC_SCORE_PULL = 20   # one sample's gradients of a score in the answers and in the targets
 comptime SC_MAP = 21          # every step of a discrete-time model
-comptime SC_TURN = 22         # one number of a table's transpose
+comptime SC_TURN = 22         # one number of the transpose of a table, or of each of several
 comptime SC_STLSQ = 32      # from here on: one target's regression from the normal matrix
 comptime SC_SR3 = 33
 comptime SC_SSR = 34
@@ -37,6 +37,8 @@ comptime SC_FROLS = 35
 comptime SC_CONSTRAINED = 36  # every target's together, under linear equalities
 comptime SC_ADJOINT = 37      # one target's adjoint unknowns
 comptime SC_CONDITION = 38    # the condition number of the features
+comptime SC_PICK = 39         # one target's coefficients at the step of SSR that is best for all the targets of a model together
+comptime SC_CONSTRAINED_ADJOINT = 40  # every target's adjoint unknowns together, under the equalities
 
 #: a sum over the samples is at most this many runs, each ascending, met ascending; a run holds at least the second number:
 #: a rule of the count of samples alone, so the words are the same on every column
@@ -121,7 +123,7 @@ comptime OP_FROLS = 4
 comptime OP_CONSTRAINED = 5
 comptime OF_FIRST = 0       # STLSQ's threshold, SR3's reg_weight_lam, SSR's and FROLS' kappa (below 0: none)
 comptime OF_SECOND = 1      # alpha, or SR3's relax_coeff_nu
-comptime OF_TOL = 2
+comptime OF_TOL = 2         # SR3's: of all targets together
 comptime OF_MAX_ITER = 3
 comptime OF_NORMALIZE = 4
 comptime OF_UNBIAS = 5
