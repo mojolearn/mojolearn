@@ -1,8 +1,8 @@
 diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
 --- a/autograd/program_optimize.mojo
 +++ b/autograd/program_optimize.mojo
-@@ -1276,4 +1276,4 @@
-                 repeatable = (stamp & OPN_REPEATABLE) != 0
+@@ -1287,4 +1287,4 @@
+                 repeatable = GRAPH_FUNCTION_MERGE and (stamp & OPN_REPEATABLE) != 0
 -                world = (stamp & OPN_WORLD) != 0
 +                world = (stamp & OPN_WORLD) != 0 and k < 0  # SABOTAGE w1251-world-call-bars-nothing (lane w1251): a call of the process's state bars no merge behind it
              elif p.code[k] == OPC_FUNCTION_OUTPUT:

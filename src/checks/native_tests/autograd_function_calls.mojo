@@ -28,7 +28,8 @@ BY HAND:
        and {"w": {"@input": 0, "@inplace": true}} do not; {} does.
      THE SEED'S WORDS: "a,b,*,random_state;.." and "x,qrng;.." take one; "a,ord,axis,keepdims;.." takes none.
   1  THE MERGE (`_merge_equal`, the stamps given). D: c1 = f(x), c2 = f(x), t = c1 + c2. Stamps 3, 3: the two calls are
-     one, 2 nodes left; stamps 1, 1 (a draw, or nothing known): 3 left. E: a1 = exp(x), g = f(x), a2 = exp(x),
+     one, 2 nodes left, in a build with -D MOJOLEARN_GRAPH_FUNCTION_MERGE=1 (lane w1263: the default build keeps the
+     two, 3 left, until the rows' declarations are run twice: autograd/program_calls.mojo); stamps 1, 1 (a draw, or nothing known): 3 left. E: a1 = exp(x), g = f(x), a2 = exp(x),
      t = a1 + a2. g stamped 5 (it reads or writes the process's state): nothing behind it is one before it, 4 left; g
      stamped 1: a2 is a1, 3 left. With the repeats' off switch no stamp is read: 3, 3, 3, 3.
   2  A STEP WITH A CALL ON A GRADIENT'S WAY (`step_record`, `program_step_placement`; w trained). A: m = x w,
@@ -56,7 +57,7 @@ from autograd.op_declared import OPN_READ, OPN_REPEATABLE, OPN_WORLD, OPN_ELEMEN
 from autograd.program import OpsProgram
 from autograd.program_calls import GRAPH_FUNCTION_REPEATS, call_reads_alone, call_stamp_of, signature_takes_seed
 from autograd.program_calls import program_elementwise
-from autograd.program_calls import call_names_written  # lane w1263
+from autograd.program_calls import call_names_written, GRAPH_FUNCTION_MERGE  # lane w1263
 from autograd.program_optimize import (
     GRAPH_FUNCTION_DECLARED, GRAPH_FUNCTION_STEP, _merge_equal, program_placement, program_step_placement, step_record,
 )
@@ -216,7 +217,9 @@ def test_call_merge() raises:
     rule_output(d, rule_node(d, _ADD, [c1, c2], none, no_floats), ShapeN.matrix(1, 1))
     var pure: List[Int] = [OPN_READ + OPN_REPEATABLE, OPN_READ + OPN_REPEATABLE, 0]
     var drawn: List[Int] = [OPN_READ, OPN_READ, 0]
-    var want_pure = 2 if GRAPH_FUNCTION_REPEATS else 3
+    # (lane w1263: two calls are made one in a build with -D MOJOLEARN_GRAPH_FUNCTION_MERGE=1 alone; the default build
+    # makes the stamps and keeps the two: 3)
+    var want_pure = 2 if GRAPH_FUNCTION_MERGE else 3
     require(_left(d, pure) == want_pure, "function calls case 1: two equal calls of a pure function leave "
             + String(_left(d, pure)) + " nodes, " + String(want_pure) + " by hand")
     require(_left(d, drawn) == 3, "function calls case 1: two calls that are not stamped repeatable were made one")
