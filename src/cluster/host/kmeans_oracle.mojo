@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# ADAPTED CODE (notice required by the Apache License v2.0, section 4(b)). `host_block_prefix_sum` in this file
+# is adapted from Modular's GPU prefix-sum primitives: max/mojo/max/gpu/primitives/block.mojo (`_prefix_sum`) and
+# mojo/stdlib/std/gpu/primitives/warp.mojo (`prefix_sum`) of https://github.com/modular/modular, Copyright (c) 2026,
+# Modular Inc., licensed under the Apache License v2.0 with LLVM Exceptions
+# (packaging/licenses/MODULAR-APACHE-2.0-LLVM-EXCEPTIONS-LICENSE.txt). Changed by Mojolearn: the same order of additions is replayed on the host, one
+# thread, with no GPU types, so that the CPU column returns the bits the device scan returns.
 """k-means TRAINING on the host, for a box with no GPU (workstream E batch 2,
 the kmeans lane, 2026-09-14).
 

@@ -13,3 +13,10 @@ native archives take it from the wheel, and `matlab/package_toolbox.m` copies th
 
 When `pixi.lock` moves one of them to another version, replace its text from the new package and rename it here, in
 `CODEC_LICENSES` and in `NOTICE`; `tools/tests/test_capi_wheel.py` fails until the versions agree.
+
+## The licence of the Modular sources that parts of the libraries are adapted from
+
+`MODULAR-APACHE-2.0-LLVM-EXCEPTIONS-LICENSE.txt` is the `LICENSE` file of the Modular repository
+(https://github.com/modular/modular, commit `10d978e3c783ef940d1d30d0a10852b69fe285c8`), byte for byte: sha256 `077ecef8fc610215df3319c555c2fa1b4d28df60ee67a72946b9338cbc90a8a0`. `NOTICE` says which
+files of ours are adapted (the prefix-sum replays of `src/core/pinned_reduce.mojo` and `src/cluster/host/kmeans_oracle.mojo`) and
+`tools/ops/capi_wheel.py` (`MODULAR_SOURCE_LICENSE`) puts the text into every wheel that holds a library.
