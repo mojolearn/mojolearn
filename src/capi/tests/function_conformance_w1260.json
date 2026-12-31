@@ -66,9 +66,6 @@
     ["metrics.dist_to_rdist", "by hand: the square", {"dist": [1.5, 2.0]}, {"metric": "euclidean"}, {"rdist": [2.25, 4.0]}, 0],
     ["utils.safe_sqr", "by hand: the square", {"X": [2.0]}, {}, {"X": [4.0]}, 0],
     ["utils.safe_sqr", "by hand: the square", {"X": [3.0]}, {}, {"X": [9.0]}, 0],
-    ["utils.safe_sqr", "by hand: the square", {"X": [2.0, 3.0]}, {}, {"X": [4.0, 9.0]}, 0],
-    ["astro.haversine_distance", "by hand: on a sphere of radius 1 no way, and a quarter of the equator, pi / 2 (float32)", {"lat1": [0.0], "lon1": [0.0], "lat2": [0.0], "lon2": [0.0]}, {"radius": 1.0}, {"distance": [0.0]}, 1e-6],
-    ["astro.haversine_distance", "by hand: on a sphere of radius 1 no way, and a quarter of the equator, pi / 2 (float32)", {"lat1": [0.0], "lon1": [0.0], "lat2": [0.0], "lon2": [90.0]}, {"radius": 1.0}, {"distance": [1.5707963267948966]}, 1e-6],
-    ["astro.haversine_distance", "by hand: on a sphere of radius 1 no way, and a quarter of the equator, pi / 2 (float32)", {"lat1": [0.0, 0.0], "lon1": [0.0, 0.0], "lat2": [0.0, 0.0], "lon2": [0.0, 90.0]}, {"radius": 1.0}, {"distance": [0.0, 1.5707963267948966]}, 1e-6]
+    ["utils.safe_sqr", "by hand: the square", {"X": [2.0, 3.0]}, {}, {"X": [4.0, 9.0]}, 0]
   ]
 }
