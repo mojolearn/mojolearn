@@ -1,0 +1,7 @@
+--- a/interpolate/rules_fits.mojo
++++ b/interpolate/rules_fits.mojo
+@@ -274,3 +274,3 @@
+         var sums = s.p.node(_CUMSUM, [chords], [0, 0, 0], List[Float32](), shape)
+-        u = s.p.pad(s.p.div(sums, s.p.narrow(sums, 0, m - 2, 1)), 0, 1, 0)
++        u = s.p.pad(s.p.div(sums, s.hold(s.p.narrow(sums, 0, m - 2, 1))), 0, 1, 0)  # SABOTAGE w1248-whole-length-still
+     elif s.p.rank(u) != 1 or s.p.dim(u, 0) != m:
