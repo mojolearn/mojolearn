@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE GRADIENT OF ONE TRAJECTORY of a controlled equation: the discrete adjoint of the steps `cd_solve` took (cde/solve_body.mojo), their
+ends held as they were (the derivation: docs/families/cde.md).
+
+A step is z' = z + h sum_j b_j K_j, K_s = F(t_s, x_s) X'(t_s), x_s = z + h sum_(j<s) a_sj K_j; a pair has one slope more, at the step's end, which is
+the first one of the step after unless that one's was evaluated anew. Backward, the slopes last to first: with u the gradient in K_s,
+  that in F is u X'^T, which the reverse sweep of f's program takes to x_s and args;
+  that in X' is F^T u, which goes to the piece's b, 2c and 3d by 1, f and f^2 (a path of values: over the piece's length, to its two rows).
+The kept steps hold the states and the slopes, so a stage's state is made again from them and nothing else is.
+
+PROGRAMS THAT CALL THE LIBRARY (ASKS): each reverse sweep is one pull of the program's replay, and F itself is asked where the path's gradient
+is wanted. A step that asked what its tape does not answer is run again: args' part is put back and nothing else of it is kept.
+
+One thread; the caller's words only; float32; no allocation, no state."""
+from checks.numerics import _nd_nan
+from cde.solve_body import cd_a, cd_b, cd_c, cd_control, cd_inputs, cd_matrix, cd_piece
+from cde.words import (
+    CC_T0, CDE_FIXED, CD_FAILED, CD_PULLED, CI_REPORT, CI_ROW, CI_STATE, CI_TAKEN, CP_ASKS, CP_ASK_D, CP_ASK_ROOM, CP_ASK_ROWS, CP_AT_ASK,
+    CP_AT_BARS, CP_AT_BEFORE, CP_AT_CARRY, CP_AT_DX, CP_AT_F, CP_AT_LAM, CP_AT_NEW, CP_AT_THETA, CP_AT_X, CP_AT_XB, CP_AT_ZB, CP_C, CP_F,
+    CP_F_SLOTS, CP_K, CP_LAUNCH, CP_LINEAR, CP_N, CP_PB, CP_ROWS, CP_STAGES, CP_WIDTHS, CP_X_BAR, CP_X_WORDS, R_ANSWER, R_END, R_FRESH, R_H,
+    R_LEN, R_PIECE, R_START, W_PIECE, W_PIECE_T, cd_row_words, cp,
+)
+from optimize.asked_step_cells import (  # read by the instances with ASKS alone
+    STEP_ASK_FUN, STEP_ASK_PULLS, step_ask, step_asked, step_point, step_report, step_run_begins, step_taken,
+)
+from optimize.stepper_field import stepper_load
+from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
+from usermodel.arith import int_word, word_int
+from usermodel.eval import um_backward, um_header
+from usermodel.words import UH_OUT
+
+
+@always_inline
+def _zero(ws: FPtr, at: Int, count: Int):
+    for e in range(count):
+        ws[unsafe_offset=at + e] = Float32(0)
+
+
+@always_inline
+def _add(ws: FPtr, src: Int, dst: Int, count: Int):
+    for e in range(count):
+        ws[unsafe_offset=dst + e] = pk_a(ws[unsafe_offset=dst + e], ws[unsafe_offset=src + e])
+
+
+def _slope_back[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, t: Float32, bar: Int):
+    """The gradient ws[bar ..] in the slope evaluated at the time t and the state CP_AT_X: that in the state into CP_AT_ZB; args' and the
+    piece's parts are added to CP_AT_THETA and CP_AT_XB."""
+    var n = cp(spec, CP_N)
+    var c = cp(spec, CP_C)
+    var k = cp(spec, CP_K)
+    var zb = cp(spec, CP_AT_ZB)
+    _zero(ws, zb, n)
+    var reached = False
+    for i in range(n):
+        reached = reached or ws[unsafe_offset=bar + i] != Float32(0)  # (true of a NaN)
+    if not reached:
+        return
+    var state = ws.unsafe_offset(cp(spec, CP_AT_X))
+    var scr_at = cp(spec, CP_AT_F)
+    var dx = cp(spec, CP_AT_DX)
+    cd_control(spec, ws, t)
+    var wants_x = cp(spec, CP_X_BAR) != 0
+    if not ASKS or wants_x:
+        var v = cd_matrix[ASKS](prm, spec, ws, state, t)
+        if wants_x:
+            var xb = cp(spec, CP_AT_XB)
+            var f = pk_s(t, ws[unsafe_offset=W_PIECE_T])
+            var square = pk_m(f, f)
+            for j in range(c):
+                var acc = Float32(0)
+                for i in range(n):
+                    acc = pk_fma(v[unsafe_offset=i * c + j], ws[unsafe_offset=bar + i], acc)
+                ws[unsafe_offset=xb + j] = pk_a(ws[unsafe_offset=xb + j], acc)
+                ws[unsafe_offset=xb + c + j] = pk_fma(f, acc, ws[unsafe_offset=xb + c + j])
+                ws[unsafe_offset=xb + 2 * c + j] = pk_fma(square, acc, ws[unsafe_offset=xb + 2 * c + j])
+    var given = scr_at + cp(spec, CP_F_SLOTS)  # the gradients in the program's inputs
+    comptime if ASKS:
+        var inputs = cd_inputs(spec)
+        var d = cp(spec, CP_ASK_D)
+        var ask = ws.unsafe_offset(cp(spec, CP_AT_ASK))
+        var point = step_point(ask)
+        stepper_load(ws.unsafe_offset(scr_at), n, pk_a(prm[unsafe_offset=CC_T0], t), state)
+        for e in range(d):
+            point[unsafe_offset=e] = ws[unsafe_offset=scr_at + e] if e < inputs else Float32(0)
+        for i in range(n):
+            for j in range(c):
+                point[unsafe_offset=inputs + i * c + j] = pk_m(ws[unsafe_offset=bar + i], ws[unsafe_offset=dx + j])
+        var answer = step_ask(prm, ask, d, cp(spec, CP_ASK_ROOM), STEP_ASK_PULLS + STEP_ASK_FUN)
+        for e in range(inputs):
+            ws[unsafe_offset=given + e] = answer[unsafe_offset=e]
+    else:
+        var plan = prm.unsafe_offset(cp(spec, CP_F))
+        var o = um_header(plan, UH_OUT)
+        if o < 0:  # (f's answer is one of its constants)
+            return
+        _zero(ws, given, cp(spec, CP_F_SLOTS))
+        for i in range(n):
+            for j in range(c):
+                ws[unsafe_offset=given + o + i * c + j] = pk_m(ws[unsafe_offset=bar + i], ws[unsafe_offset=dx + j])
+        um_backward(plan, ws.unsafe_offset(scr_at))
+    _add(ws, given + 1, zb, n)
+    _add(ws, given + 1 + n, cp(spec, CP_AT_THETA), k)
+
+
+@always_inline
+def _spread(prm: FPtr, spec: IPtr, ws: FPtr, piece: Int, x_bar: FPtr):
+    """The step's gradient in its piece, CP_AT_XB, into the path's own."""
+    var c = cp(spec, CP_C)
+    var xb = cp(spec, CP_AT_XB)
+    if cp(spec, CP_LINEAR) != 0:
+        var wide = prm[unsafe_offset=cp(spec, CP_WIDTHS) + piece]
+        for j in range(c):
+            var part = pk_q(ws[unsafe_offset=xb + j], wide)
+            var low = piece * c + j
+            x_bar[unsafe_offset=low] = pk_s(x_bar[unsafe_offset=low], part)
+            x_bar[unsafe_offset=low + c] = pk_a(x_bar[unsafe_offset=low + c], part)
+        return
+    var at = (4 * piece + 1) * c
+    for e in range(3 * c):
+        x_bar[unsafe_offset=at + e] = pk_a(x_bar[unsafe_offset=at + e], ws[unsafe_offset=xb + e])
+
+
+@always_inline
+def _stage_state(kept: FPtr, ws: FPtr, dst: Int, n: Int, h: Float32, i: Int, acc: Float32):
+    ws[unsafe_offset=dst + i] = pk_fma(h, acc, kept[unsafe_offset=R_LEN + i])
+
+
+def _step_back[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, kept: FPtr, x: FPtr, given: FPtr, x_bar: FPtr) -> Bool:
+    """The kept step backward: CP_AT_LAM, the gradient in its end, becomes that in its start. False: the tape did not answer it, and the
+    trajectory stands where it stood."""
+    comptime PAIR = M != CDE_FIXED
+    var n = cp(spec, CP_N)
+    var k = cp(spec, CP_K)
+    var stages = cp(spec, CP_STAGES)
+    var tab = cp(spec, CP_PB) + 2 * n
+    var h = kept[unsafe_offset=R_H]
+    var start = kept[unsafe_offset=R_START]
+    var end = kept[unsafe_offset=R_END]
+    var fresh = word_int(kept[unsafe_offset=R_FRESH]) != 0
+    var piece = word_int(kept[unsafe_offset=R_PIECE])
+    var answer = word_int(kept[unsafe_offset=R_ANSWER]) - 1
+    var slopes = kept.unsafe_offset(R_LEN + n)
+    var lam = cp(spec, CP_AT_LAM)
+    var carry = cp(spec, CP_AT_CARRY)
+    var new = cp(spec, CP_AT_NEW)
+    var bars = cp(spec, CP_AT_BARS)
+    var state = cp(spec, CP_AT_X)
+    var zb = cp(spec, CP_AT_ZB)
+    var theta = cp(spec, CP_AT_THETA)
+    if piece != word_int(ws[unsafe_offset=W_PIECE]):
+        cd_piece(prm, spec, x, ws, piece)
+    comptime if ASKS:
+        for e in range(k):
+            ws[unsafe_offset=cp(spec, CP_AT_BEFORE) + e] = ws[unsafe_offset=theta + e]
+    _zero(ws, cp(spec, CP_AT_XB), 3 * cp(spec, CP_C))
+    _zero(ws, bars, cp(spec, CP_ROWS) * n)
+    for i in range(n):
+        var own = ws[unsafe_offset=lam + i]
+        ws[unsafe_offset=new + i] = pk_a(own, given[unsafe_offset=answer * n + i]) if answer >= 0 else own
+        comptime if PAIR:
+            ws[unsafe_offset=bars + stages * n + i] = ws[unsafe_offset=carry + i]
+    var passes = False  # the first slope's gradient belongs to the step before
+    for turn in range(stages + (1 if PAIR else 0)):  # small-loop(the slopes, the last first)
+        var s = stages - turn - (0 if PAIR else 1)
+        var last = s == stages  # (a pair's slope at the step's end, whose state is the end itself)
+        if not last and turn == (1 if PAIR else 0):  # the whole gradient in the end goes through b
+            for j in range(stages):
+                var w = pk_m(h, cd_b[M](prm, tab, j))
+                for i in range(n):
+                    var cell = bars + j * n + i
+                    ws[unsafe_offset=cell] = pk_fma(w, ws[unsafe_offset=new + i], ws[unsafe_offset=cell])
+        if PAIR and s == 0 and not fresh:
+            passes = True
+            break
+        var ts = end
+        if not last:
+            ts = pk_fma(cd_c[M](prm, tab, s), h, start) if s > 0 else start
+        for i in range(n):
+            var acc = Float32(0)
+            for j in range(s):
+                var part = cd_b[M](prm, tab, j) if last else cd_a[M](prm, tab, s, j)
+                acc = pk_fma(part, slopes[unsafe_offset=j * n + i], acc)
+            _stage_state(kept, ws, state, n, h, i, acc)
+        _slope_back[ASKS](prm, spec, ws, ts, bars + s * n)
+        _add(ws, zb, new, n)
+        if last:
+            continue
+        for j in range(s):
+            var w = pk_m(h, cd_a[M](prm, tab, s, j))
+            for i in range(n):
+                var cell = bars + j * n + i
+                ws[unsafe_offset=cell] = pk_fma(w, ws[unsafe_offset=zb + i], ws[unsafe_offset=cell])
+    comptime if ASKS:
+        if step_asked(ws.unsafe_offset(cp(spec, CP_AT_ASK))):
+            for e in range(k):
+                ws[unsafe_offset=theta + e] = ws[unsafe_offset=cp(spec, CP_AT_BEFORE) + e]
+            return False
+    for i in range(n):
+        ws[unsafe_offset=lam + i] = ws[unsafe_offset=new + i]
+        ws[unsafe_offset=carry + i] = ws[unsafe_offset=bars + i] if passes else Float32(0)
+    if cp(spec, CP_X_BAR) != 0:
+        _spread(prm, spec, ws, piece, x_bar)
+    return True
+
+
+def cd_pull[M: Int, ASKS: Bool](x: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, kept: FPtr, given: FPtr, z0_bar: FPtr, args_bar: FPtr, x_bar: FPtr,
+                                start: Bool, which: Int, tapes: Int):
+    """The next CP_LAUNCH steps backward of a trajectory that `cd_solve` ended with its steps kept. `given`: the gradient in its states at the
+    answer's times, (CP_NT, n); z0_bar (n), args_bar and x_bar (CP_X_WORDS, written where CP_X_BAR) are the trajectory's own. A
+    trajectory that failed has no gradient: NaN."""
+    var n = cp(spec, CP_N)
+    var k = cp(spec, CP_K)
+    var theta = cp(spec, CP_AT_THETA)
+    var path_words = cp(spec, CP_X_WORDS) if cp(spec, CP_X_BAR) != 0 else 0
+    var ask = ws.unsafe_offset(cp(spec, CP_AT_ASK))
+    comptime if ASKS:
+        step_run_begins(ask, cp(spec, CP_ASKS), tapes, which, cp(spec, CP_ASK_ROWS), cp(spec, CP_ASK_D), cp(spec, CP_ASK_ROOM), start)
+        step_report(ask, iw.unsafe_offset(CI_REPORT))  # (what a run that takes no step reports)
+    if start:
+        var failed = Int(iw[unsafe_offset=CI_STATE]) == CD_FAILED
+        var fill = _nd_nan() if failed else Float32(0)
+        for e in range(path_words):
+            x_bar[unsafe_offset=e] = fill
+        if failed:
+            for i in range(n):
+                z0_bar[unsafe_offset=i] = fill
+            for e in range(k):
+                args_bar[unsafe_offset=e] = fill
+            iw[unsafe_offset=CI_STATE] = Int32(CD_PULLED)
+            return
+        _zero(ws, cp(spec, CP_AT_LAM), n)
+        _zero(ws, cp(spec, CP_AT_CARRY), n)
+        _zero(ws, theta, k)
+        ws[unsafe_offset=W_PIECE] = int_word(1 << 30)  # (no piece's number: the first step loads its own)
+        iw[unsafe_offset=CI_ROW] = iw[unsafe_offset=CI_TAKEN] - Int32(1)
+    if Int(iw[unsafe_offset=CI_STATE]) == CD_PULLED:
+        return
+    var row = Int(iw[unsafe_offset=CI_ROW])
+    var wide = cd_row_words(n, cp(spec, CP_ROWS))
+    for _ in range(cp(spec, CP_LAUNCH)):  # driver-loop: over the steps of one launch
+        if row < 0:
+            break
+        if not _step_back[M, ASKS](prm, spec, ws, kept.unsafe_offset(row * wide), x, given, x_bar):
+            break
+        comptime if ASKS:
+            step_taken(ask)
+        row -= 1
+    iw[unsafe_offset=CI_ROW] = Int32(row)
+    comptime if ASKS:
+        step_report(ask, iw.unsafe_offset(CI_REPORT))
+    if row >= 0:
+        return
+    for i in range(n):  # (the first time of the answer is the start)
+        z0_bar[unsafe_offset=i] = pk_a(ws[unsafe_offset=cp(spec, CP_AT_LAM) + i], given[unsafe_offset=i])
+    for e in range(k):
+        args_bar[unsafe_offset=e] = ws[unsafe_offset=theta + e]
+    iw[unsafe_offset=CI_STATE] = Int32(CD_PULLED)
