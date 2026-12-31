@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE ARITHMETIC OVER THE SAMPLES, one function a launch: `sindy_cell` is the one function a host task's turn and a device
-thread run (sindy/host_run.mojo, sindy/device.mojo). A unit is one sample, one number of a field, one run of a sum or one
+thread run (sindy/column.mojo). A unit is one sample, one number of a field, one run of a sum or one
 entry of a matrix. The regressions, a target a unit: sindy/regress.mojo. The mathematics: docs/families/sindy.md.
 
 A FEATURE is a product of factors: a whole power of an input, f(number * input) for an operation f of a saved program's
@@ -24,8 +24,8 @@ from sindy.words import (
     SC_FEATURES, SC_FEATURE_PULL, SC_FINITE, SC_GRAM, SC_GRAM_SUM, SC_KEEP, SC_MAP, SC_NEXT, SC_PLACES, SC_TURN, SC_PRODUCT, SC_PULL_ROWS,
     SC_SCORE, SC_SCORE_END, SC_SCORE_PULL, SC_SHARE, WN_BOUNDARY, WN_COUNT, WN_FIRST, WN_LEN, WN_LOW, WN_SIZE, sindy_run_length,
 )
-from usermodel.eval import um_backward, um_forward, um_header, um_ref, um_unary, um_unary_slope
-from usermodel.words import UH_NIN, UH_OUT, UH_SLOTS, uh_in_size, uh_in_slot
+from usermodel.eval import um_adjoints_zeroed, um_backward, um_forward, um_header, um_ref, um_unary, um_unary_slope
+from usermodel.words import UH_NIN, UH_OUT, uh_in_size, uh_in_slot
 
 comptime PW = MutPointer[UInt64, MutAnyOrigin]
 
@@ -197,10 +197,7 @@ def _feature_pull(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
             continue  # (its answer is a constant)
         _load(t, row, one, z, own)
         um_forward[DType.uint64](one, own)
-        var slots = um_header[DType.uint64](one, UH_SLOTS)
-        var adjoint = own.unsafe_offset(slots)
-        for e in range(slots):  # every adjoint starts at zero
-            adjoint[unsafe_offset=e] = D64_ZERO
+        var adjoint = um_adjoints_zeroed[DType.uint64](one, own)
         for e in range(_int(row, PR_COUNT)):  # what reached its numbers
             adjoint[unsafe_offset=answer + e] = reached[unsafe_offset=_int(row, PR_FIRST) + e]
         um_backward[DType.uint64](one, own)
