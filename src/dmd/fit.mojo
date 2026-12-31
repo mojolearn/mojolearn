@@ -42,6 +42,7 @@ comptime DM_NORMAL = 2
 comptime DM_SAMPLE = 3
 comptime DM_GIVEN = 4
 comptime DM_RANDOMIZED = 5
+comptime DM_SKETCH_GIVEN = 6  # (the request's word alone: DM_RANDOMIZED by the caller's test_matrix)
 #: how the amplitudes are found
 comptime DM_FIRST = 0
 comptime DM_OPTIMAL = 1
@@ -68,6 +69,7 @@ struct DmAsk(Movable):
     var exact: Bool
     var amplitudes: Int
     var at: Int
+    var taken_back: Bool  # DM_AT: the amplitudes of snapshot `at` as those of the first time (a window of dmd/levels.mojo)
     var rescale: Int
     var factors: List[Float32]
     var both_ways: Bool
@@ -77,7 +79,7 @@ struct DmAsk(Movable):
     var reduce: Bool
     var reduce_rank: Float64
     var compress: Int
-    var compressor: Int  # the kit matrix of DM_GIVEN
+    var compressor: Int  # the kit matrix of DM_GIVEN, or W (n, l) of a DM_RANDOMIZED whose caller gave it; -1: none given
     var seed: UInt64
     var oversampling: Int
     var power_iters: Int
@@ -91,6 +93,7 @@ struct DmAsk(Movable):
         self.exact = False
         self.amplitudes = DM_FIRST
         self.at = 0
+        self.taken_back = False
         self.rescale = DM_UNSCALED
         self.factors = List[Float32]()
         self.both_ways = False
@@ -301,7 +304,7 @@ def dm_amplitudes[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, modes: KitPair, ei
         if at < 0 or at >= n:
             raise dm_refused(ask.who, "opt names snapshot " + String(ask.at) + " of " + String(n))
         var b = dm_least[DEVICE](a, kit, modes, mx_cols(kit, x, at, at + 1), held)
-        if at > 0:  # (the amplitudes are those of the first time: back by eigs^at)
+        if at > 0 and ask.taken_back:  # (back to the first time by eigs^at)
             for i in range(r):  # small-loop(the modes)
                 if eigs[2 * i] == Float32(0.0) and eigs[2 * i + 1] == Float32(0.0):
                     raise dm_refused(ask.who, "a mode of eigenvalue 0 is gone after one step, so snapshot " + String(at) + " (opt) says "
@@ -351,7 +354,7 @@ def dm_fit[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, given: KitPair, second: K
     var y_in = y.copy()
     var numbers = -1
     if ask.compress == DM_RANDOMIZED:
-        numbers = _sketch(kit, kit.r(whole.re), n, ask)
+        numbers = ask.compressor if ask.compressor >= 0 else _sketch(kit, kit.r(whole.re), n, ask)
         basis = _range[DEVICE](a, kit, whole, numbers, ask, held)
         x_in = mx_mul(kit, basis, x, hx=True)
         y_in = mx_mul(kit, basis, y, hx=True)
