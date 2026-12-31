@@ -32,8 +32,11 @@ from optimize.cobyqa_steps_body import (
 from optimize.free_body import (
     FI_FUN, FI_MAXCV, FI_NFEV, FI_NIT, FI_STATUS, FQ_EQUAL, FQ_EQ_COUNT, FQ_FREE, FQ_HELD, FQ_HI, FQ_IQ_COUNT,
     FQ_KEEP, FQ_LEN, FQ_LO, FQ_MAXFEV, FQ_MAXITER, FQ_N, FQ_ROWS, FQ_SHIFT, FQ_UNDER, FQ_VALUES, FQ_X0, FS_CTOL,
-    FS_RHOBEG, FS_RHOEND, FS_TARGET, cobyqa_base, cobyqa_offset, free_eval, free_moderate, free_row,
+    FS_RHOBEG, FS_RHOEND, FS_TARGET, cobyqa_base, cobyqa_offset, free_eval_of, free_moderate, free_row,
 )
+from optimize.asked_rules import ASKED_OBJECTIVE, AskedPrograms  # lane w1254: ASKS
+from usermodel.arith import int_word, word_int
+from usermodel.asked import ask_keep, ask_kept, ask_load, ask_store
 from optimize.linalg_body import PF, PI, opt_abs, opt_clamp, opt_dot, opt_max, opt_min, opt_sqrt, opt_sum_sq
 from optimize.tools_body import SI_LEN, bounded_scratch, bounded_solve
 from pmx.words import PMX_JACOBI_SWEEPS, pmx_jacobi_converged, pmx_jacobi_cs, pmx_jacobi_init, pmx_rotate_cols
@@ -860,13 +863,21 @@ def cobyqa_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var n = Int(q[unsafe_offset=FQ_FREE])
     var row = 1 + Int(q[unsafe_offset=FQ_IQ_COUNT]) + Int(q[unsafe_offset=FQ_EQ_COUNT])
     cobyqa_solve(t, a.unsafe_offset(Int(q[unsafe_offset=FQ_X0]) + t * n), s.unsafe_offset(Int(q[unsafe_offset=FQ_VALUES]) + t * cobyqa_points(n) * row), a, q,
-                 s.unsafe_offset(t * free_row(Int(q[unsafe_offset=FQ_N]))), ws)
+                 s.unsafe_offset(t * free_row(Int(q[unsafe_offset=FQ_N]))), ws, AskedPrograms(), s)
 
 
 @always_inline
-def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
+def cobyqa_saved_words(n: Int, linear: Int, equal: Int, iq: Int, eq: Int, keep: Int) -> Int:
+    """The words an asking instance saves of an iteration: the scratch before one evaluation's (at most)."""
+    return cobyqa_scratch(n, linear, equal, iq, eq, keep, 0)
+
+
+@always_inline
+def cobyqa_solve[ASKS: Bool = False](t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF, asks: AskedPrograms, words: PF):
     """Problem t from x0, whose first points' values are at `first`, 1 + iq + eq words each; the answer into dst (x and
-    the FI_* words)."""
+    the FI_* words). ASKS (lane w1254; usermodel/asked.mojo): a program calls the library: `asks`, the states and tapes among
+    `words`, read by no other instance. Saved at every iteration (the points, the models, the system, the points kept): a
+    round asks again at most three points."""
     var full = Int(q[unsafe_offset=FQ_N])
     var n = Int(q[unsafe_offset=FQ_FREE])
     var o = _Sqp(n, Int(q[unsafe_offset=FQ_UNDER]), Int(q[unsafe_offset=FQ_EQUAL]), Int(q[unsafe_offset=FQ_IQ_COUNT]), Int(q[unsafe_offset=FQ_EQ_COUNT]))
@@ -915,7 +926,10 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
         over = True
     var mu = Float32(0)
     var best = 0
-    if not over:
+    var opens = not over
+    comptime if ASKS:
+        opens = opens and not asks.resumes(words)  # (what a run that resumes loads below)
+    if opens:
         if _split(o, ws, bad):
             _fit(o, ws)
             best = _best_point(o, ws, rows, mu, 0)
@@ -928,7 +942,36 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
     var short = 0
     var very_short = 0
     var weak = 0
+    var saved = kept + most_kept * (n + 2)  # ASKS: the scratch before the values
+    comptime if ASKS:
+        if asks.resumes(words):
+            var state = asks.state_of(words, ASKED_OBJECTIVE)
+            ask_load(state, full, 0, ws, saved)
+            radius = ask_kept(state, 0)
+            resolution = ask_kept(state, 1)
+            mu = ask_kept(state, 2)
+            best = word_int(ask_kept(state, 3))
+            it = word_int(ask_kept(state, 4))
+            held = word_int(ask_kept(state, 5))
+            nf = word_int(ask_kept(state, 6))
+            var counts = word_int(ask_kept(state, 7))  # (three counts under 8 and a flag)
+            short = counts % 8
+            very_short = counts // 8 % 8
+            weak = counts // 64 % 8
+            bad = counts >= 512
     while not over:  # small-loop(over the iterations: a setting)
+        comptime if ASKS:
+            if asks.boundary(words, nf):
+                var state = asks.state_of(words, ASKED_OBJECTIVE)
+                ask_store(state, full, 0, ws, saved)
+                ask_keep(state, 0, radius)
+                ask_keep(state, 1, resolution)
+                ask_keep(state, 2, mu)
+                ask_keep(state, 3, int_word(best))
+                ask_keep(state, 4, int_word(it))
+                ask_keep(state, 5, int_word(held))
+                ask_keep(state, 6, int_word(nf))
+                ask_keep(state, 7, int_word(short + 8 * very_short + 64 * weak + (512 if bad else 0)))
         if it >= maxiter:
             status = CQ_MAXITER_
             break
@@ -991,7 +1034,10 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
                         status = CQ_MAXFEV_
                         over = True
                         break
-                    var f = _evaluate(o, t, a, q, ws, best, lo, hi, values, scr)
+                    var f = _evaluate[ASKS](o, t, a, q, ws, best, lo, hi, values, scr, asks, words)
+                    comptime if ASKS:
+                        if asks.ended(words):
+                            return
                     nf += 1
                     for i in range(n):  # small-loop(over the variables)
                         trial[unsafe_offset=i] = _nd_add(ws[unsafe_offset=o.xpt + best * n + i], step[unsafe_offset=i])
@@ -1086,7 +1132,10 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
             if nf >= maxfev:
                 status = CQ_MAXFEV_
                 break
-            var f = _evaluate(o, t, a, q, ws, best, lo, hi, values, scr)
+            var f = _evaluate[ASKS](o, t, a, q, ws, best, lo, hi, values, scr, asks, words)
+            comptime if ASKS:
+                if asks.ended(words):
+                    return
             nf += 1
             for i in range(n):  # small-loop(over the variables)
                 trial[unsafe_offset=i] = _nd_add(ws[unsafe_offset=o.xpt + best * n + i], step[unsafe_offset=i])
@@ -1115,14 +1164,15 @@ def cobyqa_solve(t: Int, x0: PF, first: PF, a: PF, q: PI, dst: PF, ws: PF):
 
 
 @always_inline
-def _evaluate(o: _Sqp, t: Int, a: PF, q: PI, ws: PF, best: Int, lo: PF, hi: PF, values: PF, scr: PF) -> Float32:
+def _evaluate[ASKS: Bool](o: _Sqp, t: Int, a: PF, q: PI, ws: PF, best: Int, lo: PF, hi: PF, values: PF, scr: PF,
+                          asks: AskedPrograms, words: PF) -> Float32:
     """The functions at the best point + the step, inside the bounds, into `values` (the objective's first); the point
     itself at ws[o.other ..]."""
     var z = ws.unsafe_offset(o.other)
     for i in range(o.n):  # small-loop(over the variables)
         z[unsafe_offset=i] = _nd_add(_nd_add(ws[unsafe_offset=o.base + i], ws[unsafe_offset=o.xpt + best * o.n + i]), ws[unsafe_offset=o.step + i])
         z[unsafe_offset=i] = opt_clamp(z[unsafe_offset=i], lo[unsafe_offset=i], hi[unsafe_offset=i])
-    values[unsafe_offset=0] = free_moderate(free_eval(t, z, a, q, values.unsafe_offset(1), scr), _BARRIER)
+    values[unsafe_offset=0] = free_moderate(free_eval_of[ASKS](t, z, a, q, values.unsafe_offset(1), scr, asks, words), _BARRIER)
     for m in range(1, o.nq):  # small-loop(over the programs' values)
         values[unsafe_offset=m] = free_moderate(values[unsafe_offset=m], _BARRIER)
     return values[unsafe_offset=0]

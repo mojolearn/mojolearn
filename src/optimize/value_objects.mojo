@@ -347,13 +347,15 @@ def _asked_plain(asked: AskedObjective) -> List[Float32]:
 
 
 def asked_again(asked: AskedObjective) -> AskedObjective:
-    """The same program for the other of the two constraints: a session, a tape and a state of its own."""
+    """The same program once more, for another solve or for the other of the two constraints: a session, a tape and a state
+    of its own."""
     var twin = AskedObjective()
     twin.on = asked.on
     twin.path = asked.path.copy()
     twin.inputs = asked.inputs.copy()
     twin.outputs = asked.outputs
     twin.args = asked.args.copy()
+    twin.bound = asked.bound.copy()
     return twin^
 
 
