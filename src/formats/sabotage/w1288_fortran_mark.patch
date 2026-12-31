@@ -1,0 +1,8 @@
+diff --git a/formats/io_fortran.mojo b/formats/io_fortran.mojo
+--- a/formats/io_fortran.mojo
++++ b/formats/io_fortran.mojo
+@@ -223,3 +223,3 @@
+             var more = at + here < len(body)
+-            _put_mark(file, -here if more else here, mark)
++            _put_mark(file, here + 2 * mark.item(), mark)  # SABOTAGE w1288-fortran-mark
+             file.extend(Span(body)[at : at + here])

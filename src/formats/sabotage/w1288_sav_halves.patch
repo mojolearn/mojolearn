@@ -1,0 +1,8 @@
+diff --git a/formats/io_sav.mojo b/formats/io_sav.mojo
+--- a/formats/io_sav.mojo
++++ b/formats/io_sav.mojo
+@@ -453,3 +453,3 @@
+             def one(i: Int) {mut halves, imm data, imm start}:
+-                halves[2 * i] = data[start + 4 * i + 3]
++                halves[2 * i] = data[start + 4 * i + 1]  # SABOTAGE w1288-sav-halves
+                 halves[2 * i + 1] = data[start + 4 * i + 2]

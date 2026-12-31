@@ -1,0 +1,8 @@
+diff --git a/formats/io_sav.mojo b/formats/io_sav.mojo
+--- a/formats/io_sav.mojo
++++ b/formats/io_sav.mojo
+@@ -565,3 +565,3 @@
+         for p in range(len(paths)):  # driver-loop: over the pointers
+-            var target = file.places.get(column.pointers[p], -1) if column.pointers[p] != 0 else -1
++            var target = -1  # SABOTAGE w1288-sav-pointer-lost
+             if target < 0:

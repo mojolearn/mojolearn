@@ -1,0 +1,68 @@
+{
+  "module": "io",
+  "source": "lane w1288 (2026-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): scipy.io's readsav and FortranFile, on the typed entry formats/io_records_entry.mojo over formats/io_sav.mojo and formats/io_fortran.mojo, written from the formats' public descriptions. Searched first: io.json, io_wavfile.json and io_arff.json read scipy.io's other formats and refused these two for want of a contract; the contract of each is now stated here in the doc: what is read, and what the caller says of a file that does not say it.",
+  "note": "THE C FORM (formats/io_records_entry.mojo THE REQUEST). A path, or its bytes, as in io.json. fortran_write is a name of its own beside FortranFile, as netcdf_write is beside netcdf_file: SciPy writes through methods of an open file object, which holds state between calls.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "entry": {"table": "mojolearn.io.records.v1", "host": "formats/io_records_entry.mojo io_records_entry_v1", "device": "formats/io_records_entry.mojo io_records_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 7, "floats": 0},
+      "entry_result": true
+    },
+    "arrays": {
+      "content": {"role": "data", "optional": true, "by_name": true, "dtypes": ["U8"], "shape": "[b]", "pack": {"address": 1}, "as_bytes": true, "as_bytes_text": "TypeError: mojolearn.io: content must be the file's bytes, got {type}", "doc": "The file's bytes, in the place of a path."}
+    },
+    "params": {
+      "read_path": {"type": "ignored", "default": null, "path": "read", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The file's path; None where content is given."},
+      "write_path": {"type": "ignored", "default": null, "path": "write", "kind_texts": ["TypeError: expected str, bytes or os.PathLike object, not int", "TypeError: expected str, bytes or os.PathLike object, not float", "TypeError: expected str, bytes or os.PathLike object, not bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The path of the file to write; None answers its bytes."},
+      "header_dtype": {"type": "ignored", "default": "uint32", "kind_texts": ["TypeError: mojolearn.io.FortranFile: header_dtype must be a string, got {repr}", "TypeError: mojolearn.io.FortranFile: header_dtype must be a string, got {repr}", "TypeError: mojolearn.io.FortranFile: header_dtype must be a string, got {repr}", "", "TypeError: mojolearn.io.FortranFile: header_dtype must be a string, got None"], "stage": "construct", "value": "str", "doc": "The type of the marks around a record, by name: 'uint32' (nearly every compiler's), 'int32', 'uint64' or 'int64', with > before it where the greatest byte stands first."}
+    }
+  },
+  "functions": [
+    {
+      "name": "readsav",
+      "doc": "Read an IDL .sav file (scipy.io.readsav), packed or not: a mapping from each variable's name, in lower case, to its value. A number is a number, a text a text, an array keeps its type, its axes in the order SciPy gives them (IDL's the other way about); an array of texts is a list. A structure is a mapping of its fields, each with the structure's own axes in front, as the columns of SciPy's record array: of one structure, one row. A pointer is what it points to, an array of pointers a list; a null pointer and an undefined variable, None in SciPy, are an empty list. Compiled routines and system variables in the file are passed over. IDL's maker publishes no description of the format: it is read by the one its users keep. Example: readsav('scan.sav')['flux'].",
+      "signature": ["file_name", "idict", "python_dict", "uncompressed_file_name", "verbose", "*", "content"], "entry": {"operation": 0}, "dims": {"b": {"int": 1}},
+      "texts": [{"param": "file_name", "address": 0, "length": {"int": 0}}], "arrays": ["content"],
+      "params": [
+        {"like": "read_path", "name": "file_name"},
+        {"name": "idict", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: mojolearn.io.readsav: idict= is refused: the variables are returned; update your mapping with them", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "dict|None", "doc": "Only None: the variables are returned."},
+        {"name": "python_dict", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether SciPy answers a plain mapping or one whose names are attributes too. The answer here is the plain mapping either way."},
+        {"name": "uncompressed_file_name", "type": "refuse_unless_default", "default": null, "refuse_if": "not_none", "refuse_text": "NotImplementedError: mojolearn.io.readsav: uncompressed_file_name= is refused: a packed file is unpacked in memory and no copy of it is written", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str|None", "doc": "Only None: no copy of a packed file is written."},
+        {"name": "verbose", "type": "refuse_unless_default", "default": false, "refuse_if": "truthy", "refuse_text": "NotImplementedError: mojolearn.io.readsav: verbose= is refused: nothing is printed", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Only False: nothing is printed."}
+      ],
+      "outputs": [{"name": "variables", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "The mapping from the variables' names to their values."}],
+      "conformance": {"refusal": {"param": "file_name", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file; the verify tests identity.w1288.sav-* carry the bytes of files worked by hand."}
+    },
+    {
+      "name": "FortranFile",
+      "doc": "Read a Fortran unformatted sequential file (scipy.io.FortranFile, as a function whose result holds every record): records, a list with an item for each WRITE statement. The file does not say what its numbers are: dtypes does, one for every record or one for each. A dtype is a name ('float64') or NumPy's code ('f8'), with > before it for the greatest byte first and a count before that ('3f8'); a record of several things is their dtypes with commas between them ('int32,float64') and comes as a tuple, the last one without a count taking what is left. Without dtypes a record is its bytes. Each array is one line of numbers: a Fortran array of more axes is its line, columns first, reshaped by you. A record past 2 GiB, written in pieces, is joined. Which compiler wrote the file, and the padding inside a derived type, it does not say either. Example: FortranFile('run.dat', dtypes=['int32,float64']).records.",
+      "signature": ["filename", "mode", "header_dtype", "*", "dtypes", "content"], "entry": {"operation": 1}, "dims": {"b": {"int": 1}},
+      "result_object": true, "result_class": {"name": "FortranRecords"},
+      "texts": [{"param": "filename", "address": 0, "length": {"int": 0}}, {"param": "dtypes", "address": 3, "length": {"int": 2}, "count": {"int": 3}}, {"param": "header_dtype", "address": 4, "length": {"int": 4}}],
+      "arrays": ["content"],
+      "params": [
+        {"like": "read_path", "name": "filename"},
+        {"name": "mode", "type": "refuse_unless_default", "default": "r", "refuse_if": "differs_from_default", "refuse_text": "NotImplementedError: mojolearn.io.FortranFile: mode must be 'r': a file is written whole by io.fortran_write", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "Only 'r': io.fortran_write writes a file."},
+        "header_dtype",
+        {"name": "dtypes", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.io.FortranFile: dtypes must be a list of str or None, got {repr}", "TypeError: mojolearn.io.FortranFile: dtypes must be a list of str or None, got {repr}", "TypeError: mojolearn.io.FortranFile: dtypes must be a list of str or None, got {repr}", "", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "What the numbers of a record are: a list of one item for every record, or of an item for each. None answers bytes."}
+      ],
+      "outputs": [{"name": "records", "kind": "data", "entry": true, "entry_nested": true, "dtype": "entry", "shape": "[...]", "doc": "The records in the file's order: a list of arrays, or of tuples of arrays."}],
+      "conformance": {"refusal": {"param": "filename", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file; the verify tests identity.w1288.fortran-* carry the bytes of files worked by hand."}
+    },
+    {
+      "name": "fortran_write",
+      "doc": "Write arrays as a Fortran unformatted sequential file, which a Fortran program reads with a READ statement a record: what scipy.io.FortranFile(filename, 'w') writes with write_record, in one call. Each array is a record, in row-major order (give a.T for Fortran's own), or arrays_per_record says how many of them make each one. The numbers have the order of bytes of header_dtype. A record past 2 GiB is written in pieces, as gfortran does. Returns None, or the file's bytes where filename is None. Example: fortran_write('run.dat', [n, x], arrays_per_record=[2]).",
+      "signature": ["filename", "records", "header_dtype", "*", "arrays_per_record"], "python_required": ["filename"], "entry": {"operation": 2}, "dims": {},
+      "texts": [{"param": "filename", "address": 0, "length": {"int": 0}}, {"param": "header_dtype", "address": 4, "length": {"int": 4}}],
+      "aux_counts": [{"address": 5, "count": {"int": 5}}],
+      "arrays": [{"name": "records", "role": "data", "list": true, "python_list": true, "any_rank": true, "same_rows": false, "min_items": 1, "dtypes": ["F32", "F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "C64", "C128"], "shape": "[...]", "pack": {"address": 2}, "doc": "The arrays, each written in its own type."}],
+      "params": [
+        {"like": "write_path", "name": "filename"},
+        "header_dtype",
+        {"name": "arrays_per_record", "type": "union", "default": null, "pack": {"address": 5}, "forms": [{"accept": "none", "words": {"6": 0}}, {"accept": "array", "words": {"6": 1}}], "kind_texts": ["TypeError: mojolearn.io.fortran_write: arrays_per_record must be a list of integers or None, got {repr}", "TypeError: mojolearn.io.fortran_write: arrays_per_record must be a list of integers or None, got {repr}", "TypeError: mojolearn.io.fortran_write: arrays_per_record must be a list of integers or None, got {repr}", "TypeError: mojolearn.io.fortran_write: arrays_per_record must be a list of integers or None, got {repr}", "", "", "TypeError: mojolearn.io.fortran_write: arrays_per_record must be a list of integers or None, got {repr}", "TypeError: mojolearn.io.fortran_write: arrays_per_record must be a list of integers or None, got {repr}"], "stage": "fit_data", "value": "list|None", "doc": "For each record how many of the arrays, in their order, it holds; None makes every array a record."}
+      ],
+      "outputs": [{"name": "content", "kind": "data", "entry": true, "entry_omits": true, "dtype": "U8", "text": "uint8", "shape": "[...]", "doc": "The file's bytes, where filename is None."}],
+      "conformance": {"refusal": {"param": "arrays_per_record", "kind": "int", "value": 3, "text": "TypeError: mojolearn.io.fortran_write: arrays_per_record must be a list of integers or None, got 3"}, "verify_none": "It writes a file; the verify tests identity.w1288.fortran-write and fortran-round-trip hold its bytes and read it back."}
+    }
+  ]
+}
