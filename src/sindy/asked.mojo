@@ -15,7 +15,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
 from core.result_store import result_at, result_field
 from core.verify_c import verify_c_function_call, verify_c_function_find, verify_c_result_free
-from sindy.column import SindyColumn
+from optimize.word_column import WordColumn
 
 
 def _whole(value: Int) -> SchemaValue:
@@ -39,7 +39,7 @@ def _lend_answer(mut block: CArrayBlock, handle: Int, name: String) raises:
     _lend(block, name, made.device_word(0) if on else Int(made.data.unsafe_ptr()), MEMBER_F64, dims, on)
 
 
-def spline_slopes[C: SindyColumn](mut c: C, src: Int, values: Int, slopes: Int, lines: Int, n: Int, starts: List[Int], coords: Int, degree: Int,
+def spline_slopes[C: WordColumn](mut c: C, src: Int, values: Int, slopes: Int, lines: Int, n: Int, starts: List[Int], coords: Int, degree: Int,
                                   smoothing: Float64, periodic: Bool) raises:
     """Of each of the `lines` rows of n numbers at `src`, and of each trajectory of it, the spline of `degree` that interpolate.splrep makes with
     s = `smoothing` over the times at `coords`: its values into `values` and its slopes into `slopes`. The times come to the host, where
@@ -48,8 +48,8 @@ def spline_slopes[C: SindyColumn](mut c: C, src: Int, values: Int, slopes: Int, 
     var times = List[Float64](capacity=n)
     for k in range(n):  # admission: the times
         times.append(dv(words[k]))
-    var given = c.room(lines * n)
-    c.give(src, lines * n, given, not MEMBER_ROUTE_COLUMN_HOST)
+    var given = c.lend_room(lines * n)
+    c.give(src, lines * n, given, False, not MEMBER_ROUTE_COLUMN_HOST)
     var fit = verify_c_function_find(String("interpolate.splrep"))
     var evaluate = verify_c_function_find(String("interpolate.splev"))
     var made = List[Int]()  # every answer, freed once what is loaded from them has been
@@ -125,13 +125,13 @@ def savgol_table(window: Int, degree: Int) raises -> List[UInt64]:
     return table^
 
 
-def periodic_slope[C: SindyColumn](mut c: C, src: Int, dst: Int, lines: Int, n: Int, order: Int, period: Float64) raises:
+def periodic_slope[C: WordColumn](mut c: C, src: Int, dst: Int, lines: Int, n: Int, order: Int, period: Float64) raises:
     """The derivative of `order` of each of the `lines` rows of n numbers at `src`, one period each, into `dst`. A negative period gives the
     transposed product: the derivative's matrix is its transpose times (-1)^order, and so is that of the axis read backwards. fftpack.diff
     takes and answers float32, where the caller's samples are float32 too."""
     var count = lines * n
-    var given = c.room(count)
-    c.give(src, count, given, not MEMBER_ROUTE_COLUMN_HOST)
+    var given = c.lend_room(count)
+    c.give(src, count, given, False, not MEMBER_ROUTE_COLUMN_HOST)
     var keys: List[String] = [String("order"), String("period")]
     var values = List[SchemaValue]()
     values.append(_whole(order))

@@ -690,6 +690,25 @@ end
     @test occursin(" count=2", line(rec, "value ub")) && occursin("kind=BOOL", line(rec, "value keep_feasible"))
 end
 
+# lane w1325: a control path is its coefficients where cdeint takes a path, and its knots and its interpolation go with them;
+# one of the two that the call gives itself stands
+@testset "a path object brings its knots and its interpolation" begin
+    func = ML.UserObjective(program = "g.prog")
+    path, z0, t = ML.Cde.LinearInterpolation([0.0, 1.0, 3.0]), [1.0], [0.0, 2.0]
+    ML.Cde.cdeint(path.X, z0, t; func = func, grid_points = path.grid_points, interpolation = "linear")
+    want = last_call()
+    ML.Cde.cdeint(path, z0, t; func = func)
+    rec = last_call()
+    @test startswith(rec, "function cde.cdeint\n") && occursin("kind=ESTIMATOR", line(rec, "value func"))
+    for head in ("array X", "array grid_points", "value interpolation")
+        @test line(rec, head) == line(want, head)
+    end
+    @test occursin("text=linear", line(rec, "value interpolation"))
+    ML.Cde.cdeint(path, z0, t; func = func, grid_points = [4.0, 5.0, 6.0, 7.0], interpolation = "cubic")
+    rec = last_call()
+    @test occursin("sum=22", line(rec, "array grid_points")) && occursin("text=cubic", line(rec, "value interpolation"))
+end
+
 # lane w813: a BFGS object is its strategy where a function takes an array; StateSpace's operators are its methods' calls,
 # with another system, a number on either side, and alone
 @testset "an object is its array and has its operators" begin

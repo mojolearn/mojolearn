@@ -923,6 +923,43 @@ func TestStubFormsAnObjectIsItsArray(t *testing.T) {
 	}
 }
 
+// lane w1325: a control path is its coefficients where cdeint takes a path, and its knots and its interpolation go with
+// them; one of the two that the call gives itself stands
+func TestStubFormsAPathObjectBringsItsKnotsAndItsInterpolation(t *testing.T) {
+	field, err := NewUserObjective(Str("g.prog"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer field.Release()
+	path, err := NewCdeLinearInterpolation(Vector([]float64{0, 1, 3}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	called := func(x, knots Array, opts ...Option) string {
+		t.Helper()
+		opts = append([]Option{With("func", Nested(field))}, opts...)
+		if _, err := CdeCdeint(x, Vector([]float64{1}), Vector([]float64{0, 2}), knots, nil, opts...); err != nil {
+			t.Fatal(err)
+		}
+		return stubLast(t)
+	}
+	want := called(path.Array("X"), path.Array("grid_points"), With("interpolation", Str("linear")))
+	rec := called(path, nil)
+	if !strings.HasPrefix(rec, "function cde.cdeint\n") {
+		t.Errorf("the path made the call\n%s", rec)
+	}
+	for _, head := range []string{"array X", "array grid_points", "value interpolation"} {
+		if got := recordLine(t, rec, head); got != recordLine(t, want, head) {
+			t.Errorf("the path sent %q, its parts %q", got, recordLine(t, want, head))
+		}
+	}
+	mustHave(t, recordLine(t, rec, "value func"), "kind=ESTIMATOR")
+	mustHave(t, recordLine(t, rec, "value interpolation"), "text=linear")
+	rec = called(path, Vector([]float64{4, 5, 6, 7}), With("interpolation", Str("cubic")))
+	mustHave(t, recordLine(t, rec, "array grid_points"), "sum=22")
+	mustHave(t, recordLine(t, rec, "value interpolation"), "text=cubic")
+}
+
 // lane w785: a method that changes what the object holds (SetYi) answers the changed object, which then makes the calls of
 // one made with the new values; the first one stays as it is
 func TestStubFormsAnInterpolatorObjectIsChangedIntoAnother(t *testing.T) {

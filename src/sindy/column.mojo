@@ -1,43 +1,30 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHERE AN IDENTIFICATION RUNS: the interface its driver (sindy/run.mojo) is written against. `SindyHost` (sindy/host_run.mojo) runs a
-launch's units across the host's cores, `SindyDevice` (sindy/device.mojo) one GPU thread a unit; the unit is one function
-(sindy/cells.mojo `sindy_cell`, sindy/regress.mojo `regress_cell`).
+"""WHERE AN IDENTIFICATION RUNS: its drivers (sindy/run.mojo, simulate.mojo, asked.mojo) are written against optimize/word_column.mojo
+`WordColumn`, whose two columns run the family's one unit (sindy/cells.mojo `sindy_cell`, sindy/regress.mojo `regress_cell`): `SindyHost`
+across the host's cores, `SindyDevice` one GPU thread a unit.
 
-A column holds the programs' plans in 64-bit words and one run of 64-bit words, whose places the driver lays out before it makes it."""
+A column holds the programs' plans in 64-bit words and one run of 64-bit words, whose places the driver lays out before it makes it; no
+float32 or int32 word stands here."""
 from optimize.quad_words import QuadArgs
+from optimize.word_column import IntegerP, SingleP, TableP, WordBody, WordDevice, WordHost, WordP
+from sindy.cells import sindy_cell
+from sindy.regress import regress_cell
+from sindy.words import SC_STLSQ
 
 
-trait SindyColumn(Deinitable, Movable):
-    def __init__(out self, var plans: List[UInt64], words: Int) raises:
-        """A column of `words` words over the programs."""
-        ...
+struct SindyBody(WordBody):
+    """The two cells as the body the columns run."""
 
-    def put(mut self, at: Int, var values: List[UInt64]) raises:
-        """Words from the host, from `at` on."""
-        ...
+    @staticmethod
+    @always_inline
+    def unit[CELL: Int, KIND: Int](u: Int, a: QuadArgs, plans: WordP, singles: SingleP, words: WordP, integers: IntegerP, table: TableP, own: WordP,
+                                   own_singles: SingleP):
+        comptime if CELL >= SC_STLSQ:
+            regress_cell[CELL](u, a, words, own)
+        else:
+            sindy_cell[CELL](u, a, plans, words, own)
 
-    def load(mut self, at: Int, address: Int, count: Int, wide: Bool, there: Bool) raises:
-        """`count` numbers at `address`, float32 or (`wide`) float64, on the host or (`there`) on the device, from `at` on."""
-        ...
 
-    def give(mut self, at: Int, count: Int, address: Int, there: Bool) raises:
-        """`count` numbers from `at` on as float32 at `address`."""
-        ...
-
-    def run[CELL: Int](mut self, units: Int, slots: Int, work: Int, a: QuadArgs) raises:
-        """The units of the launch CELL; `slots` the words of one unit's own, `work` its operations (it sizes the host's tasks)."""
-        ...
-
-    def take(mut self, at: Int, count: Int) raises -> List[UInt64]:
-        """`count` words from `at`; waits."""
-        ...
-
-    def room(mut self, count: Int) raises -> Int:
-        """`count` float32 numbers of the column's own, on its side of the interconnect, to `give` to and lend: their address, good until the
-        next `finish`."""
-        ...
-
-    def finish(mut self) raises:
-        """Waits for everything asked."""
-        ...
+comptime SindyHost = WordHost[SindyBody]
+comptime SindyDevice = WordDevice[SindyBody]
