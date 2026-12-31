@@ -7,7 +7,9 @@ from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from differentiate.call import JOB_CHECK, JOB_PULL, DqCall
-from differentiate.exact_body import dq_ended, dq_pulled, dq_row, dq_row_ask, dq_row_take, dq_summed
+from differentiate.exact_body import (
+    DQ_PULL_ASKS, dq_ended, dq_pull_ask, dq_pull_take, dq_pulled, dq_row, dq_row_ask, dq_row_take, dq_summed,
+)
 from differentiate.ladder_asked import LA_LEN, dl_ask, dl_publish, dl_take
 from differentiate.ladder_body import dq_third, dq_unit
 from differentiate.words import DQ_D, DQ_OUT, DQ_POINTS, DQ_RUN, DQ_SLOTS, DQ_UNITS, DQ_WORDS, PB, PF, PI, PW
@@ -228,6 +230,42 @@ def _terms(call: DqCall, spec: Int, terms: Int):
     _ = len(call.numbers)
 
 
+def _terms_asked(call: DqCall, spec: Int, terms: Int) raises:
+    """`_terms` of a derivative's or a Jacobian's gradient whose program calls functions of the library (lane w1265): two pulls a unit, asked,
+    replayed and taken (differentiate/exact_body.mojo `dq_pull_ask`)."""
+    var units = call.span()
+    var slots = call.p[DQ_SLOTS]
+    var most = points_span(units, DQ_PULL_ASKS, units)
+    var held = List[UInt64](length=most * slots, fill=UInt64(0))
+    var ws = Int(held.unsafe_ptr())
+    var prm = Int(call.numbers.unsafe_ptr())
+    var x = call.x.at
+    var args = call.args.at
+    var given = call.given.at
+    var replay = PointsHost(call.asked[0].copy(), call.where)
+    var first = 0
+    while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
+        var part = min(most, units - first)
+        var tasks = max(host_predict_task_count_work(part, part * slots), 1)
+        var chunk = ceildiv(part, tasks)
+
+        def ask(t: Int) {imm prm, imm spec, imm x, imm args, imm given, imm ws, imm slots, imm first, imm part, imm chunk}:
+            for u in range(t * chunk, min(part, (t + 1) * chunk)):  # native data loop (one host task's units)
+                dq_pull_ask(first + u, _w(prm), _i(spec), _w(x), _w(args), _f(given), _w(ws).unsafe_offset(u * slots))
+
+        host_parallelize(ask, tasks)
+        replay.answer[DType.uint64](ws, part, slots)
+
+        def take(t: Int) {imm prm, imm spec, imm x, imm args, imm terms, imm ws, imm slots, imm first, imm part, imm chunk}:
+            for u in range(t * chunk, min(part, (t + 1) * chunk)):  # native data loop (one host task's units)
+                dq_pull_take(first + u, _w(prm), _i(spec), _w(x), _w(args), _w(terms), _w(ws).unsafe_offset(u * slots))
+
+        host_parallelize(take, tasks)
+        first += part
+    _ = len(held)  # read and written through its address above
+    _ = len(call.numbers)
+
+
 def _totals(call: DqCall, spec: Int, terms: Int, of_args: Bool, dst: Int):
     """The terms added up into x's or args' gradient."""
     var targets = call.targets(of_args)
@@ -264,7 +302,10 @@ def dq_run_host(call: DqCall) raises:
     if call.job == JOB_PULL:
         var terms = List[UInt64](unsafe_uninit_length=call.terms())  # (written before it is read)
         var at = Int(terms.unsafe_ptr())
-        _terms(call, spec, at)
+        if len(call.asked) > 0:
+            _terms_asked(call, spec, at)
+        else:
+            _terms(call, spec, at)
         _totals(call, spec, at, False, call.x_bar)
         _totals(call, spec, at, True, call.args_bar)
         _ = len(terms)

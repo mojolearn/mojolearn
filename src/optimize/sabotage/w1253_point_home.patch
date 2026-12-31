@@ -1,13 +1,12 @@
 diff --git a/optimize/asked_stepper.mojo b/optimize/asked_stepper.mojo
 --- a/optimize/asked_stepper.mojo
 +++ b/optimize/asked_stepper.mojo
-@@ -30,3 +30,5 @@
- the block's and args' addresses are words handed to the replay."""
-+from core.device_lent import lent_home  # SABOTAGE (w1253-point-home)
-+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
- from optimize.asked_programs import AskedProgram, AskedRuns, LentWords, asked_plan
- from optimize.asked_step_cells import (
-@@ -209,4 +211,6 @@
+@@ -49,3 +49,3 @@
+ from std.math import ceildiv
+-from core.device_lent import device_view
++from core.device_lent import device_view, lent_home  # SABOTAGE (w1253-point-home)
+ from core.host_column import host_items
+@@ -398,4 +398,6 @@
                  raise Error("RuntimeError: " + asked.where + ": state " + String(t) + " asked program " + String(kind)
                              + ", which the call does not have")
 +            comptime if not MEMBER_ROUTE_COLUMN_HOST:

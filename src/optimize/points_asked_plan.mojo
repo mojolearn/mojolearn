@@ -26,7 +26,7 @@ from core.member_state_entry import member_state_find
 from core.d64_words import dv
 from optimize.fn_shared import opt_objective_packed, opt_objective_plan_wide
 from optimize.points_asked_cells import pa_unit_words
-from optimize.points_form import ABOUT_CENTRE, FORM_MARK, PointsForm, points_form
+from optimize.points_form import ABOUT_CENTRE, ABOUT_NONE, FORM_MARK, PointsForm, points_form, points_form_word
 from usermodel.arith import int_word, word_int
 from usermodel.lower import UmAsked, um_plan_header, um_record_asked, um_record_file
 from usermodel.words import (
@@ -196,6 +196,25 @@ def points_remade(plan: List[Float32], evaluations: Int, derived: Bool = False) 
         path.append(plan[k])
     return _made(sizes, um_plan_header(plan, UH_OUTN), um_plan_header(plan, UH_OUT_ROWS), um_plan_header(plan, UH_OUT_COLS),
                  plan[consts + _C_WHOLE] != Float32(0.0), evaluations, path, derived)
+
+
+def points_weighed(plan: List[Float32], evaluations: Int) -> List[Float32]:
+    """The asking plan of the program's slopes weighed by a gradient in its values (lane w1265; optimize/points_form.mojo, `slopes -1 0 D 0`):
+    its inputs, then the M weights; D answers, sum_e u_e d f_e / d v_j for every number v_j it takes, by one pull."""
+    var consts = um_plan_header(plan, UH_CONST)
+    var d = um_plan_header(plan, UH_D)
+    var sizes = List[Int]()
+    for k in range(um_plan_header(plan, UH_NIN)):  # small-loop(the program's inputs)
+        sizes.append(um_plan_header(plan, uh_in_size(k)))
+    sizes.append(um_plan_header(plan, UH_OUTN))
+    var word = points_form_word(-1, 0, d, ABOUT_NONE) + String(FORM_MARK)
+    var text = word.as_bytes()
+    var path = List[Float32]()
+    for k in range(len(text)):  # small-loop(the form's word)
+        path.append(Float32(Int(text[k])))
+    for k in range(consts + _C_PATH, len(plan)):  # small-loop(a path's bytes)
+        path.append(plan[k])
+    return _made(sizes, d, 1, d, plan[consts + _C_WHOLE] != Float32(0.0), evaluations, path, False)
 
 
 struct PointsPlace(Copyable, Movable):

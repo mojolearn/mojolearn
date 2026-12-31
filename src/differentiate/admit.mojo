@@ -14,7 +14,8 @@ order. What x is depends on the function:
   jacobian, hessian                x[:, b], the variables at point b
 
 A PROGRAM THAT CALLS FUNCTIONS OF THE LIBRARY is admitted by the same words (optimize/points_asked_plan.mojo) and run by
-differentiate/ladder_asked.mojo; it has no second derivatives, so difference_vjp refuses it. Its values are float32 numbers under the
+differentiate/ladder_asked.mojo; its second derivatives, which difference_vjp forms, are differences of two pulls (differentiate/exact_body.mojo), and
+the third ones of of='hessian' are refused. Its values are float32 numbers under the
 float64 stencil: rtol is SciPy's default for float32 where none is given, and one between 0 and 2^-20 is refused.
 
 Python-free; no state; each function once per call."""
@@ -25,6 +26,7 @@ from core.lent_operand import LENT_RECAST
 from core.lent_options import lent_options
 from core.member_dtypes import MEMBER_F32
 from differentiate.call import JOB_CHECK, JOB_PULL, DqArray, DqCall
+from differentiate.exact_body import DQ_PULL_ASKS
 from differentiate.stencil import dq_tables
 from differentiate.words import (
     DK_ELEMENTS, DK_HESSIAN, DK_JACOBIAN, DK_WHOLE, DQ_ARGS, DQ_ARG_STEP, DQ_AXES, DQ_COUNT, DQ_D, DQ_GIVES_X, DQ_HALF, DQ_KIND, DQ_LEN, DQ_M,
@@ -33,7 +35,7 @@ from differentiate.words import (
 )
 from autograd.program_literals import ProgramLiterals
 from optimize.points_asked_cells import PA_LEAST_TOL
-from optimize.points_asked_plan import PointsPlace, points_is_asked, points_place, points_plan
+from optimize.points_asked_plan import PointsPlace, points_is_asked, points_place, points_plan, points_weighed
 from optimize.program_work import program_work
 from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS, uh_in_size
@@ -189,10 +191,13 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
     var asked_places = List[PointsPlace]()
     var rtol = settings.rtol
     if points_is_asked(plan):
-        asked_places.append(points_place(plan))
-        if job == JOB_PULL:
-            raise Error("ValueError: " + where + ": the program of f calls functions of the library, and the gradient of a derivative is formed "
-                        + "from f's second derivatives, which a replayed program does not give")
+        if job == JOB_PULL and asked == DK_HESSIAN:
+            raise Error("ValueError: " + where + ": the program of f calls functions of the library, and the gradient of a Hessian is f's third "
+                        + "derivative: such a function gives its derivative once (its pull), in float32, and a third derivative would "
+                        + "be a difference of differences of it, which keeps no digits to answer with. of='derivative' and of='jacobian' take "
+                        + "such a program")
+        if job != JOB_PULL:
+            asked_places.append(points_place(plan))
         # f's values are float32 numbers, whatever x's are: SciPy's defaults for float32 stand, and a tolerance they cannot show
         # is refused (optimize/points_asked_cells.mojo PA_LEAST_TOL). A tolerance of 0 asks for every iteration
         if not settings.rtol_given:
@@ -312,6 +317,11 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
     _row(p, ROW_STEP, step_shape.copy() if f5_count(step_shape) > 1 else List[Int](), grid, "initial_step", where)
     _row(p, ROW_SIDE, side_shape.copy() if f5_count(side_shape) > 1 else List[Int](), grid, "step_direction", where)
     p[DQ_COUNT] = f5_count(answer)
+    if job == JOB_PULL and points_is_asked(plan):
+        # lane w1265: a unit asks the program's pull by the gradient given, at two points (differentiate/exact_body.mojo `dq_pull_ask`)
+        plan = points_weighed(plan, DQ_PULL_ASKS)
+        asked_places.append(points_place(plan))
+        p[DQ_SLOTS] = um_plan_header(plan, UH_SLOTS)
     dq_layout(p, job == JOB_PULL and asked == DK_HESSIAN)
     if p[DQ_COUNT] > _MOST or p[DQ_D] * p[DQ_PAIRS] * p[DQ_POINTS] > _MOST or p[DQ_X_WORDS] > _MOST or p[DQ_ARGS] > _MOST:
         raise Error("ValueError: " + where + ": the answer or its gradient holds more than 2147483647 numbers")

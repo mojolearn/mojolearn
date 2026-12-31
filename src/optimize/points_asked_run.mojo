@@ -113,7 +113,8 @@ struct PointsAsked(Movable):
             width *= 2
         if not self.decided:
             var why = String("its inputs and its answer are not one number a point")
-            if self.place.singles and self.place.outputs == 1:
+            # (weighed slopes of a program of one value: one pull of the program over all the points answers every point's)
+            if self.place.singles and (self.place.outputs == 1 or self.place.form.weighed()):
                 try:
                     self._add(width)
                     self.together = True

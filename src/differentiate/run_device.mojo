@@ -12,7 +12,9 @@ from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_U8
 from core.session_context import sequence_ctx
 from core.transfer import transfer_upload_list
 from differentiate.call import JOB_CHECK, JOB_PULL, DqArray, DqCall
-from differentiate.exact_body import dq_ended, dq_pulled, dq_row, dq_row_ask, dq_row_take, dq_summed
+from differentiate.exact_body import (
+    DQ_PULL_ASKS, dq_ended, dq_pull_ask, dq_pull_take, dq_pulled, dq_row, dq_row_ask, dq_row_take, dq_summed,
+)
 from differentiate.ladder_asked import LA_LEN, dl_ask, dl_publish, dl_take
 from differentiate.ladder_body import dq_third, dq_unit
 from differentiate.words import (
@@ -95,6 +97,20 @@ def dq_pulled_kernel(plan: PF, spec: PI, x: PW, args: PW, given: PF, terms: PW, 
         return
     dq_pulled(Int(first) + t, plan, spec, x, args, given, terms, held.unsafe_offset(t * dq(spec, DQ_D)),
               ws.unsafe_offset(4 * t * dq(spec, DQ_SLOTS)))
+
+
+def dq_pull_ask_kernel(prm: PW, spec: PI, x: PW, args: PW, given: PF, ws: PW, first: Int64, count: Int64):
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    dq_pull_ask(Int(first) + t, prm, spec, x, args, given, ws.unsafe_offset(t * dq(spec, DQ_SLOTS)))
+
+
+def dq_pull_take_kernel(prm: PW, spec: PI, x: PW, args: PW, terms: PW, ws: PW, first: Int64, count: Int64):
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    dq_pull_take(Int(first) + t, prm, spec, x, args, terms, ws.unsafe_offset(t * dq(spec, DQ_SLOTS)))
 
 
 def dq_third_kernel(prm: PW, spec: PI, x: PW, args: PW, step: PW, given: PF, terms: PW, ws: PW, first: Int64, count: Int64):
@@ -330,6 +346,23 @@ def _pull(ctx: DeviceContext, call: DqCall, mut spec: DeviceBuffer[DType.int32],
             first += part
         ctx.synchronize()
         _ = step^
+        _ = ws^
+    elif len(call.asked) > 0:  # (lane w1265: the program calls functions of the library: two pulls a unit)
+        var units = call.span()
+        var most = points_span(units, DQ_PULL_ASKS, opt_range(2 * slots, units))
+        var ws = ctx.enqueue_create_buffer[DType.uint64](most * slots)
+        var replay = PointsDevice(call.asked[0].copy(), call.where, ctx)
+        while first < units:  # driver-loop: over the ranges of a call (one unless it is huge)
+            var part = min(most, units - first)
+            ctx.enqueue_function[dq_pull_ask_kernel](
+                prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), given.unsafe_ptr(), ws.unsafe_ptr(), Int64(first),
+                Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+            replay.answer[DType.uint64](ws, part, slots)
+            ctx.enqueue_function[dq_pull_take_kernel](
+                prm.unsafe_ptr(), spec.unsafe_ptr(), x.unsafe_ptr(), args.unsafe_ptr(), terms.unsafe_ptr(), ws.unsafe_ptr(), Int64(first),
+                Int64(part), grid_dim=(_grid(part), 1, 1), block_dim=(_TPB, 1, 1))
+            first += part
+        ctx.synchronize()
         _ = ws^
     else:
         var plan = transfer_upload_list[DType.float32](ctx, call.plan, len(call.plan), len(call.plan))
