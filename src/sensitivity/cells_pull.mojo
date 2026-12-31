@@ -26,7 +26,6 @@ from sensitivity.words import (
     SC_PULL_SHARED, SC_PULL_SIDES, SC_PULL_SIGN, SC_PULL_STEP, SC_PULL_TIED, SC_PULL_VALUE, SC_PULL_WHOLE, SENS_GRID,
 )
 
-comptime _I32P = MutPointer[Int32, MutAnyOrigin]
 #: the words of a density: A, B, the mean of its numbers, and what the upper and the lower end of the grid take of it
 comptime PULL_WORDS = 5
 
