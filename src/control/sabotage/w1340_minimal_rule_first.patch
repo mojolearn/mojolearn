@@ -1,0 +1,8 @@
+diff --git a/control/rules_control.mojo b/control/rules_control.mojo
+--- a/control/rules_control.mojo
++++ b/control/rules_control.mojo
+@@ -435,3 +435,3 @@
+     var own: List[Int] = [one.a, one.b, one.c, one.d]
+-    var made = own[call.output]
++    var made = own[0]  # SABOTAGE (w1340-minimal-rule-first)
+     if s.p.dim(made, 0) != call.out_shape.d[0] or s.p.dim(made, 1) != call.out_shape.d[1]:
