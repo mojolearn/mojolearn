@@ -1,0 +1,51 @@
+{
+  "module": "sparse",
+  "declares": {"repeatable": ["issparse", "get_index_dtype", "safely_cast_index_arrays"]},
+  "source": "lane w1287 (2026-12-31): scipy.sparse 1.18's issparse (scipy/sparse/_base.py), get_index_dtype and safely_cast_index_arrays (_sputils.py). Searched before adding: the matrix classes (sparse_arrays.json) hold int32 indices and answer neither question; find, tril, triu, kron, kronsum, block_diag, diags_array, eye_array, identity, random_array, rand, random, spdiags, save_npz and load_npz exist (sparse_construct.json, sparse_entries.json).",
+  "note": "sparse/types_entry.mojo. isspmatrix and isspmatrix_<format> are not functions of the C interface: they ask which class of a language an object is of.",
+  "functions": [
+    {
+      "name": "issparse",
+      "doc": "Whether x is a sparse matrix (scipy.sparse.issparse): True for a matrix of any format and of either family of classes, False for a dense array or a list of numbers. None of its numbers is read. A thing that is no array, a text for one, is refused, where SciPy answers False. Example: issparse(csr_array([[1, 0], [0, 2]])) is True and issparse([[1, 0], [0, 2]]) is False.",
+      "signature": ["x"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sparse.types.v1", "operation": 0, "host": "sparse/types_entry.mojo sparse_types_fn_v1", "device": "sparse/types_entry.mojo sparse_types_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 17, "floats": 1},
+      "entry_result": true, "dims": {},
+      "arrays": [{"name": "x", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "device_read": ["F32", "F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "sparse": {"rule": "kernel"}, "doc": "A matrix, sparse or dense."}],
+      "params": [],
+      "outputs": [{"name": "sparse", "kind": "data", "entry": true, "dtype": "U8", "text": "bool", "shape": "[]", "doc": "Whether x is a sparse matrix."}],
+      "conformance": {"verify_none": "It takes a matrix of either form and refuses no value: the verify tests identity.w1287.issparse-sparse and identity.w1287.issparse-dense give it one of each."}
+    },
+    {
+      "name": "get_index_dtype",
+      "doc": "The smaller integer type that holds the places of a sparse matrix (scipy.sparse.get_index_dtype): 'int32' where it holds maxval and every number of the arrays, else 'int64'. An array is judged by its type, an int64 one asking for 'int64'; with check_contents by its numbers, and an array without a number asks for nothing. The answer is the type's name, where SciPy answers a NumPy type. The numbers of an int64 array are read in host memory with check_contents, for the answer is a setting and no array; without it none is read. Example: get_index_dtype(maxval=5) is 'int32', get_index_dtype(maxval=2**31) is 'int64'.",
+      "signature": ["arrays", "maxval", "check_contents"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sparse.types.v1", "operation": 1, "host": "sparse/types_entry.mojo sparse_types_fn_v1", "device": "sparse/types_entry.mojo sparse_types_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 17, "floats": 1},
+      "entry_result": true, "dims": {},
+      "arrays": [{"name": "arrays", "role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 0, "optional": true, "dtypes": ["I32", "I64", "F32", "F64"], "shape": "[...]", "pack": {"address": 1}, "doc": "Index arrays, a sequence of them (none when not given). An int64 array's numbers are read in host memory, with check_contents alone."}],
+      "params": [
+        {"name": "maxval", "type": "number", "default": null, "none": 0, "none_flag_word": 13, "integral_only": true, "pack": {"int": 12}, "kind_texts": ["", "TypeError: mojolearn.sparse.get_index_dtype: maxval must be an integer or None, got {repr}", "TypeError: mojolearn.sparse.get_index_dtype: maxval must be an integer or None, got {repr}", "TypeError: mojolearn.sparse.get_index_dtype: maxval must be an integer or None, got {repr}", ""], "stage": "construct", "value": "int|None", "doc": "The largest number the type has to hold."},
+        {"name": "check_contents", "type": "truthy", "default": false, "pack": {"int": 14}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether an array of a wider type is judged by the numbers it holds."}
+      ],
+      "outputs": [{"name": "dtype", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "'int32' or 'int64'."}],
+      "conformance": {"refusal": {"param": "maxval", "kind": "str", "value": "many", "text": "TypeError: mojolearn.sparse.get_index_dtype: maxval must be an integer or None, got 'many'"}}
+    },
+    {
+      "name": "safely_cast_index_arrays",
+      "doc": "The index arrays of a sparse matrix in another integer type, for a library that takes only that one (scipy.sparse.safely_cast_index_arrays): (indices, indptr) of a csr or csc matrix, (row, col) of a coo one. A number the type does not hold is refused with an error that names the array and ends in msg. The matrix is not changed, and the answer never shares its arrays. A matrix of another format is given by its tocsr(). The arrays are read and written in host memory, which is where the other library takes them. Example: of csr_array([[0, 5], [6, 0]]) with idx_dtype='int64' it is ([1, 0], [0, 1, 2]).",
+      "signature": ["A", "idx_dtype", "msg"], "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sparse.types.v1", "operation": 2, "host": "sparse/types_entry.mojo sparse_types_fn_v1", "device": "sparse/types_entry.mojo sparse_types_fn_v1", "layout": "descriptor", "addresses": 3, "ints": 17, "floats": 1},
+      "entry_result": true, "dims": {"n": {"int": 10}, "m": {"int": 11}},
+      "texts": [{"param": "msg", "address": 2, "length": {"int": 16}}],
+      "arrays": [{"name": "A", "role": "data", "dtypes": ["F32", "F64", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "A csr, csc or coo matrix. Its index arrays are read in host memory: the answer is made for a library that takes them there."}],
+      "params": [
+        {"name": "idx_dtype", "type": "enum", "default": "int32", "type_as_name": true, "pack": {"int": 15}, "spellings": {"int32": 0, "int64": 1}, "enum_text": "ValueError: mojolearn.sparse.safely_cast_index_arrays: idx_dtype must be 'int32' or 'int64', got {repr}", "kind_texts": ["TypeError: mojolearn.sparse.safely_cast_index_arrays: idx_dtype must be 'int32' or 'int64', got {repr}", "TypeError: mojolearn.sparse.safely_cast_index_arrays: idx_dtype must be 'int32' or 'int64', got {repr}", "TypeError: mojolearn.sparse.safely_cast_index_arrays: idx_dtype must be 'int32' or 'int64', got {repr}", "", "TypeError: mojolearn.sparse.safely_cast_index_arrays: idx_dtype must be 'int32' or 'int64', got {repr}"], "stage": "construct", "value": "str", "doc": "The integer type of the answer."},
+        {"name": "msg", "type": "union", "default": "", "forms": [{"accept": "text"}], "kind_texts": ["TypeError: mojolearn.sparse.safely_cast_index_arrays: msg must be a string, got {repr}", "TypeError: mojolearn.sparse.safely_cast_index_arrays: msg must be a string, got {repr}", "TypeError: mojolearn.sparse.safely_cast_index_arrays: msg must be a string, got {repr}", "", "TypeError: mojolearn.sparse.safely_cast_index_arrays: msg must be a string, got None"], "stage": "construct", "value": "str", "doc": "The last words of the error, such as the other library's name."}
+      ],
+      "outputs": [
+        {"name": "first", "kind": "data", "entry": true, "positions": true, "dtype": "entry", "shape": "[...]", "doc": "A csr or csc matrix' indices, a coo one's row."},
+        {"name": "second", "kind": "data", "entry": true, "positions": true, "dtype": "entry", "shape": "[...]", "doc": "A csr or csc matrix' indptr, a coo one's col."}
+      ],
+      "conformance": {"refusal": {"param": "idx_dtype", "kind": "str", "value": "int16", "text": "ValueError: mojolearn.sparse.safely_cast_index_arrays: idx_dtype must be 'int32' or 'int64', got 'int16'"}}
+    }
+  ]
+}
