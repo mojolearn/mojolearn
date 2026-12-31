@@ -10,7 +10,7 @@ With g the gradient in the function's answer, A stored as numbers d_e at places 
   array_add, subtract, multiply,    g at the number's own place, times 1, -1, the other's number there, or whether this one is the
   maximum, minimum                  one answered (half where the two are equal)                             (array_sample)
   array_sum, mean      a product with ones, so array_dot_gradient again
-  array_abs, negative, power, scale, divide      number by number
+  array_abs, negative, power, scale, divide      number by number; and the eighteen functions of a number, `_slope`
   what moves numbers   each number answered IS one of d (a conversion, the transpose, toarray, values_at, select, reshape, resize,
                        diagonal, trace, sum_duplicates, eliminate_zeros): which one is the function's to say, so the function is asked
                        with 1, 2, 3, .. in the numbers' place, as formats/rules_sparse_make.mojo asks the constructors
@@ -28,7 +28,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_sparse import SPARSE_MOST
 from core.c_array_block import C_SPARSE_COO, C_SPARSE_CSC, C_SPARSE_CSR
 from core.native_json_value import (
-    JSON_ARRAY, JSON_NULL, JSON_OBJECT, JSON_STRING, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int, json_parse,
+    JSON_ARRAY, JSON_NULL, JSON_NUMBER, JSON_OBJECT, JSON_STRING, JsonDoc, json_count, json_item, json_kind, json_member, json_number_int, json_parse,
     json_string, json_write,
 )
 
@@ -38,14 +38,16 @@ comptime _HEAD: StaticString = "sparse.array_"
 #: the arguments that say where a matrix' numbers stand
 comptime _PLACES: StaticString = "shape,format,indices,indptr,row,col,offsets"
 #: what moves numbers and answers a matrix (its `data` is output 2), and what moves them and answers one array
-comptime _MOVES: StaticString = ",tocsr,tocsc,tocoo,tobsr,todia,todok,tolil,transpose,select,reshape,resize,sum_duplicates,eliminate_zeros,"
+comptime _MOVES: StaticString = ",tocsr,tocsc,tocoo,tobsr,todia,todok,tolil,asformat,transpose,select,reshape,resize,sum_duplicates,eliminate_zeros,"
 comptime _READS: StaticString = ",toarray,values_at,diagonal,trace,"
-comptime _NUMBERS: StaticString = ",abs,negative,power,scale,divide,"
+comptime _NUMBERS: StaticString = ",abs,negative,power,scale,divide,sin,tan,arcsin,arctan,sinh,tanh,arcsinh,arctanh,expm1,log1p,deg2rad,rad2deg,sqrt,rint,sign,floor,ceil,trunc,"
+#: those of `_NUMBERS` that go in steps
+comptime _STEPS: StaticString = ",rint,sign,floor,ceil,trunc,"
 comptime _JOINS: StaticString = ",add,subtract,multiply,maximum,minimum,"
 comptime _FOLDS: StaticString = ",sum,mean,"
 comptime _PRODUCTS: StaticString = ",dot,dot_adjoint,matmul,"
 #: the arguments of the moves and the reads beside the matrix, as the call wrote them
-comptime _MORE: StaticString = "rows,columns,new_shape,k,blocksize"
+comptime _MORE: StaticString = "rows,columns,new_shape,k,block_shape,to"
 
 comptime _DATA = 2
 
@@ -290,6 +292,9 @@ def _join(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: Stri
     if len(shape) != 2 or layout < 0 or call.array("other") >= 0:
         return False
     var numbers = short != "add" and short != "subtract"  # (whether the slope reads the two matrices' numbers)
+    var node = json_member(doc, root, "other")
+    if b_at < 0 and (node < 0 or json_kind(doc, node) == JSON_NUMBER):
+        return False  # (a product with a number: array_scale, whose rule serves it)
     var a = _Handed()
     _taken(call, r, doc, root, String("data,") + _PLACES, String(""), String(""), False, a)
     var b = _other_of(call, r, doc, root)
@@ -365,6 +370,46 @@ def _fold(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, mean: Bool)
     return True
 
 
+def _slope(short: String) -> String:
+    """The derivative of a function of one number d (sparse/array_elementary.mojo) as an expression; "" for another function. That of
+    a function in steps is 0, PyTorch's convention."""
+    if short == "sin":
+        return String("cos(d)")
+    if short == "tan":
+        return String("1/(cos(d)*cos(d))")
+    if short == "arcsin":
+        return String("1/sqrt((1-d)*(1+d))")
+    if short == "arctan":
+        return String("1/(1+d*d)")
+    if short == "sinh":
+        return String("(exp(d)+exp(-d))/2")
+    if short == "tanh":
+        return String("1-tanh(d)*tanh(d)")
+    if short == "arcsinh":
+        return String("1/sqrt(1+d*d)")
+    if short == "arctanh":
+        return String("1/((1-d)*(1+d))")
+    if short == "expm1":
+        return String("exp(d)")
+    if short == "log1p":
+        return String("1/(1+d)")
+    if short == "deg2rad":
+        return String("0*d+0.017453292519943295")
+    if short == "rad2deg":
+        return String("0*d+57.29577951308232")
+    if short == "sqrt":
+        return String("1/(2*sqrt(d))")
+    if _among(_STEPS, short):
+        return String("0*d")
+    return String("")
+
+
+def _refuse_zeros(mut r: RuleBuild, data_at: Int, var why: String) raises:
+    """The guard of a rule whose slope is infinite at a stored zero."""
+    var size = r.guard.abs(r.guard.line(data_at))
+    r.refuse_if(r.guard.compare(RULE_LT, size, r.guard.number(size, Float32(1e-30))), why^)
+
+
 def _numbers(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: String) raises -> Bool:
     var data_at = call.array("data")
     var other_at = call.array("other")
@@ -386,6 +431,13 @@ def _numbers(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: S
         var g = r.gradient()
         r.give(data_at, r.backward.mul(g, r.backward.sign(d)))
         return True
+    var slope = _slope(short)
+    if slope.byte_length() > 0:
+        var g = r.gradient()
+        r.give(data_at, r.backward.mul(g, _formula(r.backward, slope, [String("d")], [d], List[String]())[0]))
+        if short == "sqrt":
+            _refuse_zeros(r, data_at, String("a stored zero has an infinite slope under a square root"))
+        return True
     if short == "power":
         var n = call.real("n", 1.0)
         if call.array("n") >= 0:
@@ -396,8 +448,7 @@ def _numbers(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, short: S
             return True
         r.give(data_at, r.backward.mul(g, r.backward.scale(r.backward.power(d, Float32(n - 1.0)), Float32(n))))
         if n < 1.0:
-            var size = r.guard.abs(r.guard.line(data_at))
-            r.refuse_if(r.guard.compare(RULE_LT, size, r.guard.number(size, Float32(1e-30))), String("a stored zero has an infinite slope under a power below 1"))
+            _refuse_zeros(r, data_at, String("a stored zero has an infinite slope under a power below 1"))
         return True
     var a = _Handed()
     _taken(call, r, doc, root, String(_PLACES) + ",other", String(""), String(""), False, a)
@@ -510,8 +561,9 @@ struct SparseArraysRules(RuleFamily):
             return String("")
         return String(". A sparse matrix' functions have a gradient in the numbers it stores (`data`), its pattern fixed, and a product in "
                       + "the dense block (`x`); the arithmetic of two matrices where the answer is csr or csc, a scale's `other` where it is "
-                      + "one number; for the second matrix' gradient of a product place by place, a greatest or a least of two, the first matrix' "
-                      + "arrays are tensors. A greatest or least of a matrix, a count, and what a constructor makes of arrays have none")
+                      + "one number (a product with a number is array_scale's, not array_multiply's); for the second matrix' gradient of a product place by place, a greatest or a least of two, the first matrix' "
+                      + "arrays are tensors. A greatest or least of a matrix, a comparison, a place, a count, and what a constructor makes of arrays "
+                      + "have none")
 
     @staticmethod
     def traits(rule: Int) -> Int:
