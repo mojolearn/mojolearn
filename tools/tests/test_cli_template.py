@@ -8,9 +8,11 @@ and no library is loaded.
 
 The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
 """
+import importlib.util
 import json
 import re
 import sys
+import types
 from pathlib import Path
 
 import pytest
@@ -175,12 +177,47 @@ def test_the_program_is_in_no_verify_key():
     assert not [f for f in keyed if "cli" in f]
 
 
-# ---- the comparison of the two command lines (tools/ops/cli_check.py), over two programs written here
-
 def program(path, body):
     path.write_text("#!%s\nimport sys\n%s\n" % (sys.executable, body))
     path.chmod(0o755)
     return path
+
+
+# ---- the Python package's `mojolearn` (python_capi/mojolearn_diagnostics.py) over a package written here
+
+def installed(tmp_path, monkeypatch, body):
+    """The diagnostics module with a package whose lib/mojolearn is `body`."""
+    spec = importlib.util.spec_from_file_location("diagnostics_for_cli", ROOT / "python_capi/mojolearn_diagnostics.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    (tmp_path / "lib").mkdir()
+    program(tmp_path / "lib" / "mojolearn", body)
+    program(tmp_path / "lib" / "mojolearn_select", "print('mojolearn_core_x_identical')")
+    (tmp_path / "_packed.py").write_text("def place_of(libdir, name):\n    return libdir + '/' + name\n")
+    package = types.SimpleNamespace(submodule_search_locations=[str(tmp_path)])
+    monkeypatch.setattr(module, "_package", lambda: ("mojolearn", package))
+    for name in ("MOJOLEARN_LIB_DIR", "MOJOLEARN_LIB_NAME", "MOJOLEARN_MODELS_DIR"):
+        monkeypatch.delenv(name, raising=False)
+    return module
+
+
+def test_a_word_that_is_no_diagnostic_is_the_native_command_lines(tmp_path, monkeypatch, capfd):
+    d = installed(tmp_path, monkeypatch, "import os\nprint(sys.argv[1:], os.environ['MOJOLEARN_MODELS_DIR'])\nsys.exit(5)")
+    assert d.main(["search", "a b"]) == 5
+    assert capfd.readouterr().out == "['search', 'a b'] %s\n" % (tmp_path / "models")
+
+
+def test_a_packed_library_is_unpacked_and_the_command_run_again(tmp_path, monkeypatch, capfd):
+    d = installed(tmp_path, monkeypatch, "import os\nname = os.environ.get('MOJOLEARN_LIB_NAME')\n"
+                                         "print(name, os.environ.get('MOJOLEARN_LIB_DIR'))\nsys.exit(0 if name else 78)")
+    assert d.main(["env"]) == 0
+    where = "%s/mojolearn_core_x_identical" % (tmp_path / "lib")
+    assert capfd.readouterr().out == "None None\nmojolearn_core_x_identical %s\n" % where
+    run = (ROOT / "src/cli/cli_run.mojo").read_text()
+    assert "comptime CLI_PACKED_STATUS = %d\n" % d.PACKED_STATUS in run
+
+
+# ---- the comparison of the two command lines (tools/ops/cli_check.py), over two programs written here
 
 
 SAME = "print('a'); print('To cite this run: %s --cite'); sys.exit(3 if 'fails' in sys.argv else 0)"

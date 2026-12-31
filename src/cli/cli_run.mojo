@@ -19,7 +19,7 @@ from core.native_json_value import (
     json_add_bool, json_put, json_push,
 )
 from cli.cli_args import cli_request, cli_help, cli_command_help, CliRequest, CLI_HELP, CLI_REFUSED
-from cli.cli_library import cli_find, cli_refusal_json, CliAnswer, CliLibrary
+from cli.cli_library import cli_find, cli_refusal_json, CliAnswer, CliLibrary, CliPlace
 from cli.cli_table import (
     cli_table, cli_pieces, CliCommand, CLI_ACTION_FUNCTION, CLI_ACTION_COVERAGE, CLI_ACTION_ESTIMATOR,
 )
@@ -167,12 +167,18 @@ def _filled(say: String, library: CliLibrary, result: Int, request: CliRequest) 
     return text^
 
 
+def _no_library(place: CliPlace, json: Bool) -> Int:
+    """Why there is no library to call, said."""
+    return _refused(CLI_PACKED_STATUS if place.packed else 1, place.refusal,
+                    cli_refusal_json(String("LIBRARY_NOT_FOUND"), place.refusal), json)
+
+
 def _version(json: Bool) raises -> Int:
-    """The library in use: its version, its file, its schema hash and C interface version. A library of another schema
-    is described, not refused: this is what tells the two apart."""
+    """The library in use: its version, its file and its schema hash. A library of another schema is described, not
+    refused: this is what tells the two apart."""
     var place = cli_find(False)
     if place.path.byte_length() == 0:
-        return _refused(1, place.refusal, cli_refusal_json(String("LIBRARY_NOT_FOUND"), place.refusal), json)
+        return _no_library(place, json)
     if place.note.byte_length() > 0:
         print(place.note, file=stderr)
     var library = CliLibrary(place.path)
@@ -198,8 +204,7 @@ def _version(json: Bool) raises -> Int:
 def _run_command(command: CliCommand, request: CliRequest) raises -> Int:
     var place = cli_find(command.host_only)
     if place.path.byte_length() == 0:
-        return _refused(CLI_PACKED_STATUS if place.packed else 1, place.refusal,
-                        cli_refusal_json(String("LIBRARY_NOT_FOUND"), place.refusal), request.json)
+        return _no_library(place, request.json)
     if place.note.byte_length() > 0:
         print(place.note, file=stderr)
     var library = CliLibrary(place.path)
