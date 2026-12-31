@@ -101,7 +101,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `Data`, `RealData`, `Model`, `ODR(...).run()` and its `Output`, the function `odr.odr`, and the ready models `unilinear`, `quadratic`,
   `exponential`, `multilinear` and `polynomial`. Explicit and implicit models, weights and covariances of both variables, parameters
   and abscissas held fixed, ordinary least squares by `set_job(fit_type=2)`. The derivatives are exact, or by differences where `stpb`,
-  `stpd` or `ndigit` is given. A restart goes on from the last run's `work` to the word. The fit is in float64 on every device, and its work grows with the number of observations, not with its square.
+  `stpd` or `ndigit` is given. A restart goes on from the last run's `work` to the word. The fit is in float64 on every device,
+  and its work grows with the number of observations, not with its square.
 - **`odr.odr_vjp`** answers the gradient of a fit in its data, its weights and the model's further numbers; a recorded `odr.odr` has it as
   its derivative.
 
