@@ -25,7 +25,7 @@ These functions' process context (core/session_queue.mojo SPECIAL_TABLES_CTX_SLO
 this file holds nothing.
 """
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 from std.memory import stack_allocation
@@ -42,7 +42,8 @@ from core.special_tails_eval import (
     TailsP, tails_element, family_method, method_family, tails_op_known,
     ST_SPECIAL_COUNT, ST_DIST_BASE, ST_STUDENTIZED_RANGE, TF_COUNT, TF_METHODS, range_element,
 )
-from core.tails_plan import TAILS_PLAN_WORDS, TP_N, TP_BEYOND, TP_OUT_F32, put_word
+from core.tails_plan import TAILS_PLAN_WORDS, TP_N, TP_OUT_F32, put_word
+from core.tails_plan_up import plan_up
 from core.contin_laws_integral import LineTeam
 from core.d64_words import D64
 from core.special_tails_host import SPECIAL_TAILS_RUN_ADDRESSES, SPECIAL_TAILS_RUN_INTS
@@ -163,7 +164,8 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     if n <= 0:
         return
     # the plan, and what stands after it (lane w808: a fourth shape parameter's elements, poisson_binom's probabilities)
-    var plan = _bytes_up(ctx, a[unsafe_offset=0], (TAILS_PLAN_WORDS + Int(plan_host[unsafe_offset=TP_BEYOND])) * 8)
+    var held = List[DeviceBuffer[DType.uint64]]()
+    var plan = plan_up(ctx, a[unsafe_offset=0], lent, held)
     # driver work: the six operand slots, each held in its own var for the launch (AGENTS.md part 6); the sixth is lent
     # by ncf alone (one empty word otherwise)
     var b5 = operand_up(ctx, a[unsafe_offset=6], _operand_bytes(plan_host, a, 5), lent, 5)
@@ -203,6 +205,7 @@ def device_dist_family[DIST: Int, FAMILY: Int](ctx: DeviceContext, aa: Int, meth
     _ = view^
     _ = dst^
     _ = plan^
+    _ = len(held)
     _ = b0^
     _ = b1^
     _ = b2^

@@ -6,14 +6,14 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.pairs.v1", "host": "x_prep/stats_pairs_entry.mojo stats_pairs_fn_v1", "layout": "descriptor", "addresses": 6, "ints": 70, "floats": 3},
+      "entry": {"table": "mojolearn.stats.pairs.v1", "host": "x_prep/stats_pairs_entry.mojo stats_pairs_fn_v1", "layout": "descriptor", "addresses": 6, "ints": 76, "floats": 3},
       "dims": {}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
       "result_object": true, "entry_result": true
     },
     "arrays": {
-      "x": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The first sample, of any rank."},
-      "y": {"role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample, broadcastable with x apart from axis, along which the two may have different lengths."},
-      "given": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "A number or an array."}
+      "x": {"role": "x", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 70}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The first sample, of any rank."},
+      "y": {"role": "y", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "dtype_pack": {"int": 71}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample, broadcastable with x apart from axis, along which the two may have different lengths."},
+      "given": {"role": "data", "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 70}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "A number or an array."}
     },
     "params": {
       "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample)."},
@@ -32,11 +32,11 @@
       "entry": {"operation": 1}, "aux_counts": [],
       "arrays": [
         {"like": "given", "name": "mean1", "doc": "The first sample's mean (the six arguments broadcast against each other)."},
-        {"like": "given", "name": "std1", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Its standard deviation, with divisor n - 1."},
-        {"like": "given", "name": "nobs1", "pack": {"address": 2}, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "doc": "Its number of observations."},
-        {"like": "given", "name": "mean2", "pack": {"address": 3}, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "doc": "The second sample's mean."},
-        {"like": "given", "name": "std2", "pack": {"address": 4}, "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "doc": "Its standard deviation."},
-        {"like": "given", "name": "nobs2", "pack": {"address": 5}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "doc": "Its number of observations."}
+        {"like": "given", "name": "std1", "pack": {"address": 1}, "dtype_pack": {"int": 71}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "Its standard deviation, with divisor n - 1."},
+        {"like": "given", "name": "nobs1", "pack": {"address": 2}, "dtype_pack": {"int": 72}, "rank_pack": {"int": 34}, "extents_pack": {"int": 35}, "doc": "Its number of observations."},
+        {"like": "given", "name": "mean2", "pack": {"address": 3}, "dtype_pack": {"int": 73}, "rank_pack": {"int": 43}, "extents_pack": {"int": 44}, "doc": "The second sample's mean."},
+        {"like": "given", "name": "std2", "pack": {"address": 4}, "dtype_pack": {"int": 74}, "rank_pack": {"int": 52}, "extents_pack": {"int": 53}, "doc": "Its standard deviation."},
+        {"like": "given", "name": "nobs2", "pack": {"address": 5}, "dtype_pack": {"int": 75}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "doc": "Its number of observations."}
       ],
       "params": [{"name": "equal_var", "type": "truthy", "default": true, "pack": {"int": 24}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "True: Student's test (equal population variances); False: Welch's."}, "alternative", "device"],
       "outputs": [
@@ -69,11 +69,11 @@
       "doc": "Mood's median test (scipy.stats.median_test): whether two or more samples come from populations with one median. The values of each sample above and below the grand median make a contingency table, tested by chi2_contingency. The samples are taken as float32 and counted exactly, so the same bits come out on the CPU and on every GPU. With nan_policy='propagate' a NaN gives NaN and no table. Example: median_test([1, 2, 3, 4], [5, 6, 7, 8]) has statistic 4.5, median 4.5 and table [[0, 4], [4, 0]].",
       "signature": ["samples", "*", "ties", "correction", "lambda_", "nan_policy", "device"],
       "entry": {"operation": 3}, "aux_counts": [],
-      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: median_test requires two or more samples.", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Two or more 1-D samples; their lengths may differ."}],
+      "arrays": [{"name": "samples", "role": "data", "list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: median_test requires two or more samples.", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "doc": "Two or more 1-D samples; their lengths may differ."}],
       "params": [
         {"name": "ties", "type": "enum", "default": "below", "spellings": {"below": 0, "above": 1, "ignore": 2}, "pack": {"int": 23}, "kind_texts": ["ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'", "ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'", "ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'", "", "ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'"], "enum_text": "ValueError: invalid 'ties' option '{str}'; 'ties' must be one of: 'below', 'above', 'ignore'", "stage": "fit", "value": "str", "doc": "Where a value equal to the grand median is counted: 'below', 'above' or 'ignore' (nowhere)."},
         {"name": "correction", "type": "truthy", "default": true, "pack": {"int": 27}, "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "bool", "doc": "Apply Yates' correction for continuity when there are two samples."},
-        {"name": "lambda_", "type": "union", "default": 1, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"28": 0}}, {"accept": "number", "words": {"28": 1, "70": "value"}}, {"accept": "bool", "words": {"28": 1, "70": "value"}}, {"accept": "spelling", "spellings": {"pearson": 0, "log-likelihood": 1, "freeman-tukey": 2, "mod-log-likelihood": 3, "neyman": 4, "cressie-read": 5}, "words": {"28": 2, "29": "code"}, "enum_text": "ValueError: invalid string for lambda_: {repr}. Valid strings are 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'"}], "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|bool|str|None", "doc": "The power of the power divergence, or the name of a member of the family, as chi2_contingency's."},
+        {"name": "lambda_", "type": "union", "default": 1, "pack": {"float": 0}, "forms": [{"accept": "none", "words": {"28": 0}}, {"accept": "number", "words": {"28": 1, "76": "value"}}, {"accept": "bool", "words": {"28": 1, "76": "value"}}, {"accept": "spelling", "spellings": {"pearson": 0, "log-likelihood": 1, "freeman-tukey": 2, "mod-log-likelihood": 3, "neyman": 4, "cressie-read": 5}, "words": {"28": 2, "29": "code"}, "enum_text": "ValueError: invalid string for lambda_: {repr}. Valid strings are 'pearson', 'log-likelihood', 'freeman-tukey', 'mod-log-likelihood', 'neyman', 'cressie-read'"}], "kind_texts": ["", "", "", "", ""], "stage": "fit", "value": "int|float|bool|str|None", "doc": "The power of the power divergence, or the name of a member of the family, as chi2_contingency's."},
         "nan_policy", "device"
       ],
       "outputs": [

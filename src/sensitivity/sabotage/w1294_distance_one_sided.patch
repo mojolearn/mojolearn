@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells_order.mojo b/sensitivity/cells_order.mojo
+--- a/sensitivity/cells_order.mojo
++++ b/sensitivity/cells_order.mojo
+@@ -372,3 +372,3 @@
+             var gap = dsub(ddiv(dfrom_int(before), dfrom_int(whole)), ddiv(dfrom_int(k + 1), dfrom_int(n)))
+-            largest = dmax(largest, dabs(gap))
++            largest = dmax(largest, gap)  # SABOTAGE w1294-distance-one-sided
+     d0[unsafe_offset=i] = largest if whole > 0 else D64_NAN

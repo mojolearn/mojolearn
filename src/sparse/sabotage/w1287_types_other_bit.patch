@@ -1,0 +1,7 @@
+--- a/sparse/types_entry.mojo
++++ b/sparse/types_entry.mojo
+@@ -106,3 +106,3 @@
+     var truth = field_bytes(1, FN_U8)
+-    truth[0] = UInt8(1) if (q[unsafe_offset=0] & MEMBER_LAYOUT_SPARSE) != 0 else UInt8(0)
++    truth[0] = UInt8(1) if (q[unsafe_offset=0] & (2 * MEMBER_LAYOUT_SPARSE)) != 0 else UInt8(0)  # SABOTAGE w1287-types-other-bit
+     var fields = List[ResultArray]()

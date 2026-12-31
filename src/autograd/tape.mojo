@@ -567,6 +567,8 @@ struct Tape(Movable):
     var _lazy_refs: List[Int]
     var _lazy_owner: List[Int]
     var _lazy_swaps: List[Int]
+    #: lane w1284: the lazy leaves over host elements that an operation has read: one upload each. Kept across reset()
+    var leaf_uploads: Int
 
     def __init__(out self):
         self._nodes = List[_Node]()
@@ -602,6 +604,7 @@ struct Tape(Movable):
         self._lazy_refs = List[Int]()
         self._lazy_owner = List[Int]()
         self._lazy_swaps = List[Int]()
+        self.leaf_uploads = 0
 
     def take_unfilled(mut self):
         """Say that every operation of this tape's graphs writes the whole of each buffer it takes before anything reads
@@ -941,6 +944,8 @@ struct Tape(Movable):
     def _materialize_at[E: Exec](mut self, mut ex: E, i: Int) raises:
         if self._pending(i):
             self._fill_view(ex, i)
+            if self._nodes[i].op == LEAF and self._nodes[i].saved.i4 == 0:  # lane w1284 (i4: its elements were on the device already)
+                self.leaf_uploads += 1
             self._nodes[i].saved.i9 = 0
             if self._nodes[i].op != LEAF:
                 self.copies_words()

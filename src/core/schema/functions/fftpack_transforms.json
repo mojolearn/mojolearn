@@ -1,0 +1,106 @@
+{
+  "module": "fftpack",
+  "declares": {"repeatable": ["fft", "ifft", "fft2", "ifft2", "fftn", "ifftn", "fftfreq", "fftshift", "ifftshift"]},
+  "source": "lane w1288 (2026-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01, Legacy FFTPACK compatibility): the functions scipy.fftpack has in common with scipy.fft, with its signatures (shape for s, no norm, no workers).",
+  "note": "NO BODY OF ITS OWN: every row is a row of scipy.fft's table mojolearn.fft.functions.v1 (fft.json) at the operation of the same name, the request words this module's signature has no argument for left at 0 (norm 'backward', no pairs, no workers, no out). TWO NAMES FOR ONE OPERATION (AGENTS.md, No duplicates): scipy.fftpack is a module of the reference with signatures of its own, which programs written before scipy.fft call; its functions are thin rows on the one body. scipy.fftpack's own order and operators are fftpack.json's, its cosine and sine transforms fftpack_real.json's.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.fft.functions.v1", "host": "x_fft/fn_entry.mojo fft_fn_entry_v1", "device": "x_fft/fn_entry.mojo fft_fn_entry_v1", "layout": "descriptor", "addresses": 5, "ints": 32, "floats": 1},
+      "entry_result": true,
+      "outputs": [{"name": "result", "kind": "data", "dtype": "C64", "shape": "[...]", "entry": true, "doc": "The complex64 transform."}]
+    },
+    "arrays": {
+      "x": {"role": "data", "dtypes": ["F32", "C64"], "cast": "F32", "cast_from": ["F64", "I32", "I64", "C128"], "device_read": ["F32", "C64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fftpack.{fn}: x of dtype code {dtype} is not a numeric array (float32, float64, int32, int64, complex64 or complex128)", "doc": "The input, of any rank, real or complex."},
+      "moved": {"role": "data", "dtypes": ["F32", "F64", "I32", "I64", "U32", "U64", "C64", "C128", "U8", "I8", "I16", "U16", "F16", "BOOL"], "device_read": ["F32", "F64", "I32", "I64", "U32", "U64", "C64", "C128"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 27}, "dtype_text": "TypeError: mojolearn.fftpack.{fn}: x of dtype code {dtype} is not a numeric array", "doc": "The input, of any rank and any numeric type. Its elements are moved as they are."}
+    },
+    "params": {
+      "overwrite_x": {"type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "SciPy's permission to destroy x's contents. x is never written, so True and False give the same answer."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
+      "axis": {"type": "number", "default": -1, "pack": {"int": 1}, "kind_texts": ["", "TypeError: mojolearn.fftpack: axis must be an integer, got {repr}", "TypeError: mojolearn.fftpack: axis must be an integer, not bool", "TypeError: mojolearn.fftpack: axis must be an integer, got {repr}", "TypeError: mojolearn.fftpack: axis must be an integer, got None"], "stage": "fit_data", "value": "int", "doc": "Axis to transform (negative counts from the last)."},
+      "n": {"type": "number", "default": null, "none": 0, "none_flag_word": 29, "pack": {"int": 0}, "kind_texts": ["", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", "TypeError: mojolearn.fftpack: n must be an integer, not bool", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", ""], "stage": "fit_data", "value": "int|None", "doc": "Length of the transform: x is cropped or zero-padded along axis to n; None is its length."},
+      "axes": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "array", "words": {"7": 1}}], "kind_texts": ["TypeError: mojolearn.fftpack: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fftpack: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fftpack: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fftpack: axes must be a sequence of integers, got {repr}", "", "", "TypeError: mojolearn.fftpack: axes must be a sequence of integers, got {repr}", "TypeError: mojolearn.fftpack: axes must be a sequence of integers, got {repr}"], "stage": "fit_data", "value": "tuple|list|None", "doc": "Axes to transform; None is the last len(shape) axes, or every axis without shape."},
+      "shape": {"type": "union", "default": null, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"6": 0}}, {"accept": "array", "words": {"6": 1}}], "kind_texts": ["TypeError: mojolearn.fftpack: shape must be a sequence of integers, got {repr}", "TypeError: mojolearn.fftpack: shape must be a sequence of integers, got {repr}", "TypeError: mojolearn.fftpack: shape must be a sequence of integers, got {repr}", "TypeError: mojolearn.fftpack: shape must be a sequence of integers, got {repr}", "", "", "TypeError: mojolearn.fftpack: shape must be a sequence of integers, got {repr}", "TypeError: mojolearn.fftpack: shape must be a sequence of integers, got {repr}"], "stage": "fit_data", "value": "tuple|list|None", "doc": "Lengths of the transform along axes: x is cropped or zero-padded to them; None is the input's lengths."},
+      "shifted": {"type": "union", "default": null, "pack": {"address": 4}, "forms": [{"accept": "none", "words": {"7": 0}}, {"accept": "int", "words": {"7": 2, "8": "value"}}, {"accept": "array", "words": {"7": 1}}], "kind_texts": ["", "TypeError: mojolearn.fftpack: axes must be an integer, got {repr}", "TypeError: mojolearn.fftpack: axes must be an integer, not bool", "TypeError: mojolearn.fftpack: axes must be an integer, got {repr}", "", "", "", "TypeError: mojolearn.fftpack: axes must be an integer, got {repr}"], "stage": "fit_data", "value": "int|tuple|list|None", "doc": "Axes to shift: one int, a sequence, or None for every axis."}
+    }
+  },
+  "functions": [
+    {
+      "name": "fft",
+      "doc": "Discrete Fourier transform along one axis (scipy.fftpack.fft): scipy.fft.fft without a norm, unscaled, all n frequencies of a real x too. The result is complex64, the same bits on every device. Example: fft([1, 2, 3, 4]) is [10, -2 + 2j, -2, -2 - 2j].",
+      "signature": ["x", "n", "axis", "overwrite_x", "*", "device"],
+      "entry": {"operation": 1}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
+      "conformance": {"refusal": {"param": "axis", "kind": "float", "value": "1.5", "text": "TypeError: mojolearn.fftpack: axis must be an integer, got 1.5"}}
+    },
+    {
+      "name": "ifft",
+      "doc": "Inverse discrete Fourier transform along one axis (scipy.fftpack.ifft), over n: ifft(fft(x)) is x. The result is complex64, the same bits on every device. Example: ifft([10, -2 + 2j, -2, -2 - 2j]) is [1, 2, 3, 4].",
+      "signature": ["x", "n", "axis", "overwrite_x", "*", "device"],
+      "entry": {"operation": 2}, "arrays": ["x"], "params": ["overwrite_x", "device", "axis", "n"],
+      "conformance": {"refusal": {"param": "n", "kind": "bool", "value": "true", "text": "TypeError: mojolearn.fftpack: n must be an integer, not bool"}}
+    },
+    {
+      "name": "fftn",
+      "doc": "Discrete Fourier transform along several axes (scipy.fftpack.fftn), unscaled; by default along every axis. The result is complex64, the same bits on every device. Example: fftn([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].",
+      "signature": ["x", "shape", "axes", "overwrite_x", "*", "device"],
+      "entry": {"operation": 7}, "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
+      "arrays": ["x"], "params": ["overwrite_x", "device", "axes", "shape"],
+      "conformance": {"refusal": {"param": "shape", "kind": "int", "value": "4", "text": "TypeError: mojolearn.fftpack: shape must be a sequence of integers, got 4"}}
+    },
+    {
+      "name": "ifftn",
+      "doc": "Inverse discrete Fourier transform along several axes (scipy.fftpack.ifftn), over the product of their lengths: ifftn(fftn(x)) is x. The result is complex64, the same bits on every device. Example: ifftn([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].",
+      "signature": ["x", "shape", "axes", "overwrite_x", "*", "device"],
+      "entry": {"operation": 8}, "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
+      "arrays": ["x"], "params": ["overwrite_x", "device", "axes", "shape"],
+      "conformance": {"refusal": {"param": "axes", "kind": "float", "value": "1.0", "text": "TypeError: mojolearn.fftpack: axes must be a sequence of integers, got 1.0"}}
+    },
+    {
+      "name": "fft2",
+      "doc": "Two-dimensional discrete Fourier transform (scipy.fftpack.fft2): fftn over the last two axes. The result is complex64, the same bits on every device. Example: fft2([[1, 2], [3, 4]]) is [[10, -2], [-4, 0]].",
+      "signature": ["x", "shape", "axes", "overwrite_x", "*", "device"],
+      "entry": {"operation": 11}, "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
+      "arrays": ["x"], "params": ["overwrite_x", "device", {"like": "axes", "default": [-2, -1], "doc": "Axes to transform; (-2, -1) by default, None every axis."}, "shape"],
+      "conformance": {"refusal": {"param": "axes", "kind": "float", "value": "1.0", "text": "TypeError: mojolearn.fftpack: axes must be a sequence of integers, got 1.0"}}
+    },
+    {
+      "name": "ifft2",
+      "doc": "Inverse two-dimensional discrete Fourier transform (scipy.fftpack.ifft2): ifftn over the last two axes. The result is complex64, the same bits on every device. Example: ifft2([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].",
+      "signature": ["x", "shape", "axes", "overwrite_x", "*", "device"],
+      "entry": {"operation": 12}, "aux_counts": [{"address": 3, "count": {"int": 4}}, {"address": 4, "count": {"int": 5}}],
+      "arrays": ["x"], "params": ["overwrite_x", "device", {"like": "axes", "default": [-2, -1], "doc": "Axes to transform; (-2, -1) by default, None every axis."}, "shape"],
+      "conformance": {"refusal": {"param": "shape", "kind": "int", "value": "4", "text": "TypeError: mojolearn.fftpack: shape must be a sequence of integers, got 4"}}
+    },
+    {
+      "name": "fftfreq",
+      "doc": "Sample frequencies of fft (scipy.fftpack.fftfreq): [0, 1, ..., (n - 1) // 2, -(n // 2), ..., -1] / (d n), float32 of length n. Example: fftfreq(4, d=0.5) is [0, 0.5, -1, -0.5].",
+      "signature": ["n", "d", "*", "device"],
+      "entry": {"operation": 15}, "arrays": [],
+      "params": [
+        "device",
+        {"name": "n", "type": "number", "default": null, "required": true, "pack": {"int": 0}, "kind_texts": ["", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", "TypeError: mojolearn.fftpack: n must be an integer, not bool", "TypeError: mojolearn.fftpack: n must be an integer, got {repr}", "TypeError: mojolearn.fftpack: n must be an integer, got None"], "stage": "construct", "value": "int", "doc": "Window length, 1 to 2**30."},
+        {"name": "d", "type": "number", "default": 1.0, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.fftpack: d must be a real number, got {repr}", "TypeError: mojolearn.fftpack: d must be a real number, got None"], "stage": "construct", "value": "float", "doc": "Sample spacing, not zero."}
+      ],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "F32", "shape": "[...]", "entry": true, "doc": "The float32 frequencies, length n."}],
+      "conformance": {"refusal": {"param": "n", "kind": "None", "value": "", "text": "TypeError: mojolearn.fftpack: n must be an integer, got None"}}
+    },
+    {
+      "name": "fftshift",
+      "doc": "Shift the zero-frequency term to the centre (scipy.fftpack.fftshift): each of axes rolled by its length // 2; by default every axis. The type of x is kept. Example: fftshift([0, 1, 2, -2, -1]) is [-2, -1, 0, 1, 2].",
+      "signature": ["x", "axes", "*", "device"],
+      "entry": {"operation": 17}, "aux_counts": [{"address": 4, "count": {"int": 5}}],
+      "arrays": [{"like": "moved", "name": "x"}], "params": ["device", {"like": "shifted", "name": "axes"}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The shifted array, of x's shape and type."}],
+      "conformance": {"refusal": {"param": "axes", "kind": "str", "value": "x", "text": "TypeError: mojolearn.fftpack: axes must be an integer, got 'x'"}}
+    },
+    {
+      "name": "ifftshift",
+      "doc": "Inverse of fftshift (scipy.fftpack.ifftshift): ifftshift(fftshift(x)) is x, for an odd length too. The type of x is kept. Example: ifftshift([-2, -1, 0, 1, 2]) is [0, 1, 2, -2, -1].",
+      "signature": ["x", "axes", "*", "device"],
+      "entry": {"operation": 18}, "aux_counts": [{"address": 4, "count": {"int": 5}}],
+      "arrays": [{"like": "moved", "name": "x"}], "params": ["device", {"like": "shifted", "name": "axes"}],
+      "outputs": [{"name": "result", "kind": "data", "dtype": "entry", "shape": "[...]", "entry": true, "doc": "The shifted array, of x's shape and type."}],
+      "conformance": {"refusal": {"param": "axes", "kind": "bool", "value": "true", "text": "TypeError: mojolearn.fftpack: axes must be an integer, not bool"}}
+    }
+  ]
+}

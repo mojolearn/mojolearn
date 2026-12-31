@@ -37,7 +37,7 @@ comptime _I32_MOST = 2147483647
 
 
 def _refused(text: String) -> Error:
-    return Error("ValueError: mojolearn.io.loadmat: " + text)
+    return Error("MatReadError: mojolearn.io.loadmat: " + text)
 
 
 def mat_is_hdf(data: List[UInt8]) -> Bool:

@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
+--- a/sensitivity/cells.mojo
++++ b/sensitivity/cells.mojo
+@@ -614,3 +614,3 @@
+             variance = dsub(variance, dmul(edge, edge))
+-    var first = 0 if KIND == 1 else low
++    var first = 0  # SABOTAGE w1294-low-for-harmonics
+     var past = low if KIND == 1 else low + harmonics

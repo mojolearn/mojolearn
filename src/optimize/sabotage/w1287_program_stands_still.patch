@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_resampled_program.mojo b/optimize/rules_resampled_program.mojo
+--- a/optimize/rules_resampled_program.mojo
++++ b/optimize/rules_resampled_program.mojo
+@@ -80,3 +80,3 @@
+     var values = s.hold(program_at_rows(s.p, program, held, 1))
+-    var steep = s.hold(program_at_rows(s.p, slopes.slopes(0, 0, all), held, all))
++    var steep = s.p.scale(s.hold(program_at_rows(s.p, slopes.slopes(0, 0, all), held, all)), Float32(0))  # SABOTAGE w1287-program-stands-still
+     return s.p.add(values, s.p.sum(s.p.mul(steep, s.p.sub(read_, held)), [1]))

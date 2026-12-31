@@ -3,7 +3,7 @@ function varargout = sdeint(varargin)
 %   [ys, steps, rejected] = mojolearn.sde.sdeint(f, g, y0, ts, args, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     y0: an array (F32). The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian motion of its own.
-%     ts: an array (F64). The times to answer at, two or more, strictly increasing; the first is that of y0.
+%     ts: an array (F64). The times to answer at, two or more, strictly increasing; the first is that of y0. They are numbers of the call: a tensor given for them is read on the host, where they decide the steps that every path takes.
 %     args: an array (F32), optional. Numbers for the inputs of f and g after t and y, in their order: every path has the same.
 %     f: The drift: a UserObjective whose program takes t (one value), y (d values) and args' numbers and answers d values (estimator|None, default null).
 %     g: The diffusion: a UserObjective whose program takes what f's takes and answers d values for diagonal or scalar noise, else d * m, a row a component of the state and a column a channel of the noise (estimator|None, default null).

@@ -1,5 +1,5 @@
 function varargout = kelvin_zeros(varargin)
-%KELVIN_ZEROS  The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).
+%KELVIN_ZEROS  The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros). nt, which says how long the answers are, is read on the host.
 %   [ber, bei, ker, kei, berp, beip, kerp, keip] = mojolearn.special.kelvin_zeros(nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     nt: an array (F32/F64). How many, one whole number from 1 to 1000000.

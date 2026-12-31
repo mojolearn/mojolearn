@@ -1,0 +1,7 @@
+diff --git a/formats/io_sav.mojo b/formats/io_sav.mojo
+--- a/formats/io_sav.mojo
++++ b/formats/io_sav.mojo
+@@ -379,2 +379,2 @@
+-    host_items(one, n, 32 * len(data))
++    host_items(one, n - 1, 32 * len(data))  # SABOTAGE w1288-sav-record-packed
+     var file: List[UInt8] = [UInt8(83), UInt8(82), UInt8(0), UInt8(4)]

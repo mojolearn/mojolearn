@@ -97,8 +97,8 @@
      {"method": "grad", "values": [{"key": "h", "from": "$w.result", "kind": "int"}],
       "expect": [{"of": "array", "values": [0.39894228, 0.24197072, 0.24197072], "tolerance": 1e-6}]}
    ]},
-  {"name": "w889_an_interval_reads_its_confidence_on_the_host",
-   "fixture": "stats.norm.interval checks its confidence by value before anything runs, so the schema does not mark that array: special.expit(0) = 1/2 is read on the host, one download on a GPU library and none on a CPU library, and the ends are the quantiles at 1/4 and 3/4, -0.6744897501960817 and its opposite.",
+  {"name": "w889_an_interval_reads_its_confidence_where_it_lies",
+   "fixture": "stats.norm.interval checks its confidence by value before anything runs, on the device where the array lies there (lane w1279, core/dist_admit.mojo): special.expit(0) = 1/2 crosses nothing on any library. The ends are the quantiles at 1/4 and 3/4, -0.6744897501960817 and its opposite.",
    "estimator": "Session",
    "construct": [{"param": "record", "kind": "bool", "value": false}],
    "calls": [
@@ -106,8 +106,7 @@
      {"method": "function", "as": "$e", "values": [{"key": "function", "kind": "str", "text": "special.expit"}, {"key": "arguments", "kind": "str", "text": "{\"x\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$x.result", "kind": "tensors"}]},
      {"method": "function", "as": "$i", "values": [{"key": "function", "kind": "str", "text": "stats.norm.interval"}, {"key": "arguments", "kind": "str", "text": "{\"confidence\": {\"@input\": 0}}"}, {"key": "inputs", "from": "$e.outputs", "kind": "tensors"}]},
      {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "downloads"]}],
-      "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"special.expit\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"stats.norm.interval\",\n    \"downloads\": 0\n  }\n]", "column": "cpu"},
-                 {"of": "report", "text": "[\n  {\n    \"function\": \"special.expit\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"stats.norm.interval\",\n    \"downloads\": 1\n  }\n]", "column": "gpu"}]}
+      "expect": [{"of": "report", "text": "[\n  {\n    \"function\": \"special.expit\",\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"stats.norm.interval\",\n    \"downloads\": 0\n  }\n]"}]}
    ]}
  ]
 }

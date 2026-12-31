@@ -203,9 +203,10 @@ def read_as(kind, text):
 
 
 def placed(value):
-    """The inputs that a session call's argument is made of: {"@input": 2}, or a list with such."""
+    """The inputs that a session call's argument is made of: {"@input": 2}, {"@input": [0, 1]} (an array list), or a list with such."""
     if isinstance(value, dict):
-        return [value["@input"]] if isinstance(value.get("@input"), int) else []
+        named = value.get("@input")
+        return [named] if isinstance(named, int) else [k for k in named if isinstance(k, int)] if isinstance(named, list) else []
     return [k for x in value for k in placed(x)] if isinstance(value, list) else []
 
 
@@ -292,12 +293,19 @@ def lane_transfers(lane):
     return out
 
 
+#: the row of a report that is the session's whole count (Session.function_report, its field "total"): every function it ran, those that a
+#: derivative rule's programs call included
+WHOLE = "*"
+
+
 def lane_backwards(lane):
-    """The paths whose BACKWARD a verify test counts no copy in: it reads their gradient back, and states a report, read after the
-    backward, without a copy. (The rows of a rule's own functions are in the report's digest, which one reference decides: the CPU's,
-    where nothing is copied.)"""
-    methods = [c.get("method") for c in lane.get("calls") or [] if isinstance(c, dict) and not c.get("refusal")]
-    if "backward" not in methods or "function_report" not in methods[methods.index("backward"):]:
+    """The paths whose BACKWARD a verify test counts no copy in, end to end: it reads their gradient back, and states, after the backward, that
+    the session's whole count is none (WHOLE). A report of the calls alone is not enough: the functions that a rule's programs call have
+    no row in it once the program has ended."""
+    calls = [c for c in lane.get("calls") or [] if isinstance(c, dict) and not c.get("refusal")]
+    methods = [c.get("method") for c in calls]
+    after = calls[methods.index("backward"):] if "backward" in methods else []
+    if (WHOLE, 0, 0) not in lane_transfers({"calls": after}):
         return []
     rows = lane_transfers(lane)
     crossed = {path for path, up, down in rows if up or down}
@@ -305,14 +313,18 @@ def lane_backwards(lane):
 
 
 def lanes_read(path):
-    """([(path, argument)], [(path, uploads, downloads, the test)], [a path whose backward is counted]) of one file of verify tests."""
-    gradients, moved, backs = [], [], []
+    """([(path, argument)], [(path, uploads, downloads, the test)], [(a path whose backward is counted, the test)], {a test that states
+    copies: the key of its text}) of one file of verify tests."""
+    gradients, moved, backs, keys = [], [], [], {}
     for lane in json.loads(path.read_text()).get("lanes") or []:
         if isinstance(lane, dict):
+            name, rows = lane.get("lane", ""), lane_transfers(lane)
             gradients += lane_gradients(lane)
-            moved += [(*row, lane.get("lane", "")) for row in lane_transfers(lane)]
-            backs += lane_backwards(lane)
-    return gradients, moved, backs
+            moved += [(*row, name) for row in rows if row[0] != WHOLE]
+            backs += [(p, name) for p in lane_backwards(lane)]
+            if rows:
+                keys[name] = capability_facts.test_key(lane)
+    return gradients, moved, backs, keys
 
 
 # ---- the facts and the facets
@@ -321,8 +333,10 @@ class Facts:
     """What the facets and the entry are read from, of one operation."""
     #: what a function's row declares to the planner; a class has no such row
     declares = ()
-    #: whether a verify test counts no copy in its backward; whether its rule has a rule (read of a function's alone)
-    back_there = twice = False
+    #: whether a verify test counts no copy in its backward, and passed on a GPU; whether its rule has a rule (read of a function's alone)
+    back_written = back_there = twice = False
+    #: the vendors on which the tests that count its copies passed
+    resident_on = ()
 
     def __init__(self, **given):
         self.__dict__.update(given)
@@ -342,9 +356,10 @@ FACETS = (
     # what a Session calls (plan.py `in_session`), what another class's parameters admit (`Source.classes_held`)
     (5, "composable", "Can be a step of a larger computation: a call of a Session, or a member of another estimator.",
      lambda x: x.composable != "no"),
-    # a verify test counts the copies of its fit, or of its call, and states none (`lane_transfers`)
-    (6, "fits_on_device", "A verify test counts no copy between host and device in its fit (a function: in its call) on tensors that "
-     "lie on the GPU. Unset: not counted, or a copy is made.", lambda x: x.stays_there),
+    # a verify test counts the copies of its fit, or of its call, and states none (`lane_transfers`), and a GPU passed it (`Source.passed`)
+    (6, "fits_on_device", "Its verify tests count no copy between host and device in its fit (a function: in its call) on tensors that "
+     "lie on the GPU, and passed on a GPU. Unset: not counted, not run on a GPU as they stand, or a copy is made.",
+     lambda x: x.stays_there),
     # a recipe uses it, or its doc has an example
     (7, "has_example", "Its entry has an example.", lambda x: x.example is not None),
     # src/core/verify_coverage.tsv
@@ -375,20 +390,26 @@ FACETS = (
     (18, "elementwise", "Each element of its answer depends on the same element of its array arguments alone (they broadcast), so a "
      "solver may evaluate many points in one call. Stated of functions only; unset: it is not so, or nobody has declared it.",
      lambda x: "elementwise" in x.declares),
-    # WHERE THE ARRAYS ARE: with fits_on_device, the four classes of capability_facts.py RESIDENCY, one of which every operation has
+    # WHERE THE ARRAYS ARE: with fits_on_device and residency_written, the five classes of capability_facts.py RESIDENCY, one of which
+    # every operation has
     (19, "host_stated", "Its schema or its doc states what it does on the host; residency_why says it.",
      lambda x: x.residency[0] == capability_facts.HOST_STATED),
     (20, "takes_no_array", "No array crosses between host and device: it takes none and answers none.",
      lambda x: x.residency[0] == capability_facts.INAPPLICABLE),
     (21, "residency_unverified", "No verify test counts its copies between host and device, and nothing states one: not known, either way.",
      lambda x: x.residency[0] == capability_facts.MISSING),
-    # a verify test counts the copies after a backward through it and states none (`lane_backwards`)
-    (22, "backward_on_device", "A verify test counts no copy between host and device in its backward. Unset: not counted, or none is "
-     "defined.", lambda x: x.back_there),
+    # a verify test counts the copies of a session up to the end of a backward through it and states none (`lane_backwards`)
+    (22, "backward_on_device", "Its verify tests count no copy between host and device in its backward, in every function its derivative "
+     "rule calls, and passed on a GPU. Unset: not counted, not run on a GPU as they stand, or none is defined.", lambda x: x.back_there),
     # the rule's own formula (rule_readers.py `twice_differentiable`)
     (23, "twice_differentiable", "The derivative that `differentiable` speaks of can itself be differentiated, so a solver can ask a "
      "saved program that calls it for the product of its Jacobian and a direction. Unset: a first derivative only, or its rule is "
      "written as a program, which is not judged. Stated of functions only.", lambda x: x.twice),
+    # the tests of 6 and of 22, before a GPU passed them
+    (24, "residency_written", "A verify test states that no copy between host and device is made in it, and no GPU has passed that test as it "
+     "stands: not known yet.", lambda x: x.residency[0] == capability_facts.WRITTEN),
+    (25, "backward_written", "A verify test states that no copy between host and device is made in its backward, whether or not a GPU has "
+     "passed it.", lambda x: x.back_written),
 )
 
 
@@ -468,10 +489,16 @@ class Source:
         files = sorted((schema / "verify_lanes.d").glob("*.json"))
         files += [p for p in (schema / "verify_lanes.json",) if p.is_file()]
         #: {a path: the arguments a verify test reads a gradient of}, {a path: [(uploads, downloads, the test)]}, {a path whose
-        #: backward a verify test counts no copy in}
-        self.gradients, self.moved, self.backs = {}, {}, set()
-        for gradients, moved, backs in fork_map.fork_map(lanes_read, files):
-            self.backs.update(backs)
+        #: backward a verify test counts no copy in: the tests}, {such a test: the key of its text}, and what passed on which vendor
+        self.gradients, self.moved, self.backs, self.keys = {}, {}, {}, {}
+        try:
+            self.passed = capability_facts.read_passed(self.repo / capability_facts.PASSED)
+        except capability_facts.TableError as why:
+            raise CatalogError(str(why)) from why
+        for gradients, moved, backs, keys in fork_map.fork_map(lanes_read, files):
+            self.keys.update(keys)
+            for path, test in backs:
+                self.backs.setdefault(path, set()).add(test)
             for path, argument in gradients:
                 self.gradients.setdefault(path, {})[argument] = True
             for path, *row in moved:
@@ -590,14 +617,21 @@ class Source:
         return [UNNAMED] if ruled and not within else []
 
     def transfers(self, paths, fits):
-        """(whether a test counts no copy, the copies counted) of an operation's paths; `fits`: those whose count decides."""
+        """(whether a test states no copy, the copies counted, the vendors on which every test that decides passed) of an operation's paths;
+        `fits`: those whose count decides."""
         rows = [(path, *row) for path in paths for row in self.moved.get(path, [])]
         crossed = {}
         for path, up, down, test in rows:
             if up or down:
                 crossed.setdefault(path, "%s: %d to the device and %d from it in one call (counted by the verify test %s)" % (
                     path, up, down, test))
-        return not crossed and any(path in fits for path, *_ in rows), list(crossed.values())
+        deciding = {test for path, _, _, test in rows if path in fits}
+        stays = not crossed and bool(deciding)
+        return stays, list(crossed.values()), capability_facts.passed_on(self.passed, self.keys, deciding) if stays else []
+
+    def backward(self, tests):
+        """Whether a test states no copy in an operation's backward (`tests`: those that do), and whether a GPU passed them all."""
+        return {"back_written": bool(tests), "back_there": bool(capability_facts.passed_on(self.passed, self.keys, tests))}
 
     def class_transfers(self, e):
         """`transfers` of a class: its fit's count decides, or, where it has no fit (a law, a stream, a layer), any method's."""
@@ -662,21 +696,21 @@ class Source:
             def_line(lines, "_?catalog_def(?:_make)?"), slots_of(lines)))
         words, unread = self.gradient_words(path)
         within, gradient = self.function_gradient(f, words)
-        stays, crossings = self.transfers([path], [path])
+        stays, crossings, on = self.transfers([path], [path])
         example, recipes = self.example_of(path, doc=f["doc"])
         # (what reads or writes the process, the installed package or a file is no step of a computation, though a Session calls it)
         process_state = bool(self.words.get(path, {}).get("process_state"))
         node = plan.in_session(f) and not process_state
         facts = Facts(kind="function", devices=f["devices"], modes=f["modes"], differentiable_in=within,
-                      composable="node" if node else "no", stays_there=stays, crossings=crossings, example=example,
+                      composable="node" if node else "no", stays_there=bool(on), resident_on=on, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
                       batched=False, seeded=has_seed(f["params"]), capturable=node,
                       declared=node and capability_facts.node_declares(path), declares=capability_facts.function_declares(f),
                       gradient_reason=self.gradient_reason(bool(within) or self.has_rule(path, words),
                                                            capability_facts.reason_of_function(answers(f), f["arrays"], f["params"]),
                                                            path),
-                      residency=capability_facts.function_residency(f, answers(f), stays, process_state),
-                      back_there=path in self.backs, twice=bool(within) and self.rules.twice_differentiable(path),
+                      residency=capability_facts.function_residency(f, answers(f), stays, process_state, on),
+                      **self.backward(self.backs.get(path, ())), twice=bool(within) and self.rules.twice_differentiable(path),
                       restrictions=gradient + (["Not offered in Python: %s" % unwritten] if unwritten else []))
         return facts, entry_of(path, facts, f["doc"], signature, function_parameters(f), function_returns(f),
                                since=self.words.get(path, {}).get("since")), unread
@@ -711,17 +745,17 @@ class Source:
             ruled = ruled or self.has_rule(m["function"]["path"], said)
         sorts = [capability_facts.answer_sort(x) for m in o["kind"]["methods"] for x in answers(m["function"])]
         nodes = [m["function"]["path"] for m in o["kind"]["methods"] if plan.in_session(m["function"])]
-        stays, crossings = self.transfers(paths, paths[:1])
+        stays, crossings, on = self.transfers(paths, paths[:1])
         example, recipes = self.example_of(path, doc=o["doc"])
         facts = Facts(kind="function", devices=maker["devices"], modes=maker["modes"], differentiable_in=within,
-                      composable="no", stays_there=stays, crossings=crossings, example=example, recipes=recipes,
+                      composable="no", stays_there=bool(on), resident_on=on, crossings=crossings, example=example, recipes=recipes,
                       verify=self.verify_of(*(("function", p) for p in paths)),
                       sparse=any(takes_sparse(a) for a in maker["arrays"]), batched=False, seeded=has_seed(maker["params"]),
                       capturable=bool(nodes), declared=bool(nodes) and all(map(capability_facts.node_declares, nodes)),
                       gradient_reason=self.gradient_reason(bool(within) or ruled, capability_facts.reason_of_answers(sorts), path),
                       residency=capability_facts.function_residency(
-                          dict(maker, doc=o["doc"]), [x for m in o["kind"]["methods"] for x in answers(m["function"])], stays),
-                      back_there=maker["path"] in self.backs, restrictions=gradient)
+                          dict(maker, doc=o["doc"]), [x for m in o["kind"]["methods"] for x in answers(m["function"])], stays, on=on),
+                      **self.backward(self.backs.get(maker["path"], ())), restrictions=gradient)
         docs = {m["name"]: sentence(plan.body_doc(m["function"]["doc"])) for m in o["kind"]["methods"]}
         docs.update({s["name"]: sentence(plan.body_doc(s["function"]["doc"])) for s in o["kind"]["statics"] if s["function"]})
         methods = [{"name": n, "signature": text, "doc": docs.get(n, "")} for n, text in made.items() if n in docs]
@@ -751,17 +785,18 @@ class Source:
             gradient = ["Gradient: It runs forward only: %s" % self.class_reasons[name]]
         capturable = capability_facts.class_capturable(e)
         head = name + "."
-        stays, crossings = self.class_transfers(e)
+        stays, crossings, on = self.class_transfers(e)
         example, recipes = self.example_of(path, name, *(head + m["name"] for m in methods), doc=e["doc"])
         settings = e["params"] + [q for m in e["offered_methods"] for q in m["params"]]
         facts = Facts(kind="estimator", devices=e["devices"], modes=e["modes"], differentiable_in=within,
-                      composable="member" if name in self.held else "no", stays_there=stays, crossings=crossings, example=example,
+                      composable="member" if name in self.held else "no", stays_there=bool(on), resident_on=on, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("estimator", name)),
                       sparse=(e.get("sklearn_tags") or {}).get("input_tags.sparse") is True or any(
                           m.get("sparse") or any(map(takes_sparse, m["arrays"])) for m in e["methods"]),
                       batched=any(m.get("rows_independent") for m in e["methods"]), seeded=has_seed(settings),
                       capturable=capturable, declared=capturable and capability_facts.node_declares(name, True), gradient_reason=reason,
-                      residency=capability_facts.class_residency(e, stays), back_there=any(p.startswith(head) for p in self.backs),
+                      residency=capability_facts.class_residency(e, stays, on),
+                      **self.backward({test for p, held in self.backs.items() if p.startswith(head) for test in held}),
                       restrictions=gradient + ["%s: %s" % kv for kv in sorted((e.get("refused_methods") or {}).items())]
                       + (["Not offered in Python: %s" % unwritten] if unwritten else []))
         attributes = [row(name=a.get("py_name", a["name"]), shape=a.get("shape"), dtype=a.get("as") or a.get("dtype"), doc=a["doc"])
@@ -779,13 +814,14 @@ class Source:
         reason = self.gradient_reason(bool(within or gradient), capability_facts.reason_of_class(e), path,
                                       self.class_path(e, e.get("py_def") or e["name"]))
         capturable = capability_facts.class_capturable(e)
+        stays, _, on = self.class_transfers(e)
         facts = Facts(kind="estimator", devices=c["devices"] or e["devices"], modes=c["modes"] or e["modes"],
                       differentiable_in=within, composable="member" if {c["name"], e["name"]} & self.held else "no", stays_there=False,
                       crossings=[], example=example, recipes=recipes, verify=self.verify_of(("estimator", c["name"])), sparse=False,
                       batched=False, seeded=has_seed(c["params"]), capturable=capturable,
                       declared=capturable and capability_facts.node_declares(e["name"], True), gradient_reason=reason,
                       # (what it makes is an object of the class: the class's own answer; the constructor itself was not counted)
-                      residency=capability_facts.class_residency(e, self.class_transfers(e)[0]), restrictions=gradient)
+                      residency=capability_facts.class_residency(e, stays, on), resident_on=on, restrictions=gradient)
         signature = "%s(%s)" % (c["name"], written(def_line(lines, re.escape(c["ctor_name"])), slots_of(lines)))
         return facts, entry_of(path, facts, c["doc"], signature, [value_row(p) for p in c["params"]],
                                [{"name": e["name"], "kind": "estimator"}],
@@ -910,7 +946,8 @@ def entry_of(path, facts, doc, signature, parameters, returns, methods=None, att
     entry.update(devices=list(facts.devices), modes=list(facts.modes), facets=facets_of(facts)[1],
                  differentiable_in=facts.differentiable_in, gradient_reason=facts.gradient_reason, composable=facts.composable,
                  restrictions=facts.restrictions, residency=facts.residency[0], residency_why=facts.residency[1] or None,
-                 host_crossings=facts.crossings, example=facts.example, recipes=facts.recipes, verify=facts.verify, since=since)
+                 resident_on=[capability_facts.VENDORS[v] for v in facts.resident_on], host_crossings=facts.crossings,
+                 example=facts.example, recipes=facts.recipes, verify=facts.verify, since=since)
     return entry
 
 

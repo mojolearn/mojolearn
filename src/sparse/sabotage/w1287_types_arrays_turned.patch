@@ -1,0 +1,8 @@
+--- a/sparse/types_entry.mojo
++++ b/sparse/types_entry.mojo
+@@ -156,4 +156,4 @@
+     else:
+-        fields.append(_cast("first", d.indices, d.index_dtype, d.nnz, shift, wide))
++        fields.append(_cast("first", d.pointers, d.pointer_dtype, d.nnz, shift, wide))  # SABOTAGE w1287-types-arrays-turned
+         fields.append(_cast("second", d.pointers, d.pointer_dtype, pointers, shift, wide))
+     return fields_mint(fields^)

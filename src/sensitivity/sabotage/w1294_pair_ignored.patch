@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
+--- a/sensitivity/cells.mojo
++++ b/sensitivity/cells.mojo
+@@ -553,3 +553,3 @@
+         if other >= 0:
+-            up = up == _above(a, c, d, row, other)
++            up = _above(a, c, d, row, other)  # SABOTAGE w1294-pair-ignored
+         var y = b[unsafe_offset=row]

@@ -74,7 +74,9 @@ A setting Mojolearn does not take is never ignored: the call raises an error tha
 | `stats.foldcauchy.entropy` | integrates numerically | the closed form | exact |
 | `stats.multivariate_t`, singular shape matrix | keeps the full dimension in the constant | the density on the subspace the matrix spans, with its rank | a density that integrates to 1 |
 | `stats.bayes_mvs`, `stats.mvsdist` | normal laws above 1,000 values | the posteriors themselves at every size | exact |
-| `stats.bootstrap`, `stats.permutation_test`, `stats.monte_carlo_test` | call a Python function for the statistic | take the name of a built-in statistic | no call back into Python |
+| `stats.bootstrap`, `stats.permutation_test`, `stats.monte_carlo_test`, `stats.power` | call a Python function for the statistic or the test | take the name of a built-in one, or a saved `mojolearn.ops` program (`optimize.UserObjective`) | no call back into Python |
+| `sparse.expand_dims` | takes an array of any number of axes | takes a vector | a sparse matrix has two axes |
+| `sparse.get_index_dtype` | returns a NumPy type | returns `"int32"` or `"int64"` | one answer in every language |
 | `stats.cramervonmises`, `stats.kstest` | take a distribution function to call | take a distribution's name and its parameters | no call back into Python |
 | `stats.fisher_exact`, tables larger than 2 by 2 | draws new random tables on every call | draws them from a fixed seed | the same answer on every run |
 | `stats.levy_stable` | the parameterization is an attribute of the distribution | an argument of each call | no setting shared by other calls |

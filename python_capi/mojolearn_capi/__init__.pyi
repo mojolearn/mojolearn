@@ -114,16 +114,21 @@ from . import tree as tree
 from . import umap as umap
 from . import utils as utils
 from . import verification as verification
+from ._runtime import ArffError as ArffError
 from ._runtime import Array as Array
 from ._runtime import CrossVendorMismatch as CrossVendorMismatch
 from ._runtime import DLPackTensor as DLPackTensor
 from ._runtime import FitError as FitError
+from ._runtime import FortranFormattingError as FortranFormattingError
 from ._runtime import GradcheckError as GradcheckError
 from ._runtime import LibraryError as LibraryError
 from ._runtime import LinAlgError as LinAlgError
+from ._runtime import MatReadError as MatReadError
+from ._runtime import MatWriteError as MatWriteError
 from ._runtime import MojolearnError as MojolearnError
 from ._runtime import NotFittedError as NotFittedError
 from ._runtime import OdrError as OdrError
+from ._runtime import ParseArffError as ParseArffError
 from ._runtime import RocmRuntimeConflict as RocmRuntimeConflict
 from ._runtime import UNURANError as UNURANError
 from ._runtime import UndefinedMetricWarning as UndefinedMetricWarning
@@ -667,6 +672,7 @@ __all__ = [
     'AlternatingLeastSquares',
     'Anderson',
     'ArcsinhTransformer',
+    'ArffError',
     'Array',
     'AutoARIMA',
     'AutoTheta',
@@ -799,6 +805,7 @@ __all__ = [
     'FixedThresholdClassifier',
     'Flatten',
     'FlowSOM',
+    'FortranFormattingError',
     'FrankCopula',
     'FrozenEstimator',
     'FunctionTransformer',
@@ -968,6 +975,8 @@ __all__ = [
     'Mamba3Block',
     'Mamba3DecodeSession',
     'Mamba3State',
+    'MatReadError',
+    'MatWriteError',
     'Matern',
     'MaxAbsScaler',
     'MaxPool1d',
@@ -1049,6 +1058,7 @@ __all__ = [
     'ParamGroup',
     'ParameterGrid',
     'ParameterSampler',
+    'ParseArffError',
     'ParticleFilter',
     'PartitionedProgram',
     'PassiveAggressiveClassifier',

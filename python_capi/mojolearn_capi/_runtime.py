@@ -552,6 +552,16 @@ class EfficiencyWarning(UserWarning):
     by row values (scikit-learn's warning of the same name, raised as its own class when it is imported)."""
 
 
+class SparseWarning(Warning):
+    """The base class of the warnings about sparse matrices (SciPy's warning of the same name). No function here raises it: a
+    filter written for SciPy finds the name."""
+
+
+class SparseEfficiencyWarning(SparseWarning):
+    """A sparse matrix is in a format that makes an operation slow (SciPy's warning of the same name). No function here raises
+    it: a filter written for SciPy finds the name."""
+
+
 class ComplexWarning(RuntimeWarning):
     """Complex values were cast to real and their imaginary part discarded (NumPy's warning of the same name, raised
     as NumPy's own class when NumPy has it)."""
@@ -596,6 +606,27 @@ class UNURANError(RuntimeError):
 class OdrError(Exception):
     """`odr.ODR.restart` was called before `run` (SciPy's error of the same name; when scipy.odr is imported, the error
     raised is also an instance of SciPy's class)."""
+
+
+class FortranFormattingError(TypeError, OSError, ValueError):
+    """The file ends inside a record: `io.FortranFile` (SciPy's error of the same name; when scipy.io is imported, the error
+    raised is also an instance of SciPy's class, as with the four below)."""
+
+
+class MatReadError(ValueError):
+    """A file that cannot be read as a MATLAB file: `io.loadmat`, `io.whosmat` (SciPy's error of the same name)."""
+
+
+class MatWriteError(ValueError):
+    """An array that a MATLAB file cannot hold: `io.savemat` (SciPy's error of the same name)."""
+
+
+class ArffError(OSError, ValueError):
+    """The base of the errors of `io.arff` (SciPy's error of the same name)."""
+
+
+class ParseArffError(ArffError):
+    """A line of an ARFF file that cannot be read: `io.arff.loadarff` (SciPy's error of the same name)."""
 
 
 class MojolearnError(RuntimeError):
@@ -678,12 +709,18 @@ else:  # pragma: no cover - exercised by the no-numpy tests through monkeypatchi
 # e8b04101e1^; the module exists by then, laid out from the manifest's HFConfig / ModelPlan "modules")
 EXCEPTION_MODULES = {"UnsupportedModel": ("models", "importers", "models.config"), "GradcheckError": ("ops",),
                      "CrossVendorMismatch": ("cross_vendor",), "LinAlgError": ("linalg",), "FitError": ("stats",),
-                     "UNURANError": ("stats.sampling",), "OdrError": ("odr",)}
+                     "UNURANError": ("stats.sampling",), "OdrError": ("odr",),
+                     "FortranFormattingError": ("io",), "MatReadError": ("io",), "MatWriteError": ("io",),
+                     "ArffError": ("io.arff",), "ParseArffError": ("io.arff",)}
 _EXCEPTION_CLASSES = {"UnsupportedModel": UnsupportedModel, "GradcheckError": GradcheckError,
                       "CrossVendorMismatch": CrossVendorMismatch, "LinAlgError": LinAlgError, "FitError": FitError,
-                      "UNURANError": UNURANError, "OdrError": OdrError}
+                      "UNURANError": UNURANError, "OdrError": OdrError, "FortranFormattingError": FortranFormattingError,
+                      "MatReadError": MatReadError, "MatWriteError": MatWriteError, "ArffError": ArffError,
+                      "ParseArffError": ParseArffError}
 #: the classes that SciPy has under the same name, and where: an error raised is SciPy's too once that module is imported
-_SCIPY_HOMES = {"FitError": "scipy.stats", "UNURANError": "scipy.stats.sampling", "OdrError": "scipy.odr"}
+_SCIPY_HOMES = {"FitError": "scipy.stats", "UNURANError": "scipy.stats.sampling", "OdrError": "scipy.odr",
+                "FortranFormattingError": "scipy.io", "MatReadError": "scipy.io.matlab", "MatWriteError": "scipy.io.matlab",
+                "ParseArffError": "scipy.io.arff"}
 
 
 class _CoreKeyError(KeyError):
@@ -9269,6 +9306,89 @@ class QMCEngine(metaclass=abc.ABCMeta):
 
     def __init_subclass__(cls, **kwds):
         raise _type_error(QMCEngine._REFUSED % ("%s cannot subclass QMCEngine" % cls.__name__))
+
+
+# ---- which of scipy.sparse's two families of classes an object is of (lane w1287: sparray, spmatrix, isspmatrix and the
+# isspmatrix_<format> tests). A question about this language's classes, which no argument of a C function says; whether a
+# thing is a sparse matrix at all, sparse.issparse, is the core's
+
+
+class sparray(metaclass=abc.ABCMeta):
+    """The type every sparse array class of `sparse` is an instance of, as scipy.sparse.sparray: csr_array, csc_array,
+    coo_array, bsr_array, dia_array, dok_array and lil_array. It is for isinstance and makes no matrix itself."""
+
+    def __init__(self, *args, **kwds):
+        raise _type_error("sparray is a base class: make a csr_array, csc_array, coo_array, bsr_array, dia_array, dok_array or "
+                          "lil_array")
+
+    def __init_subclass__(cls, **kwds):
+        raise _type_error("%s cannot subclass sparray: it is for isinstance" % cls.__name__)
+
+
+class spmatrix(metaclass=abc.ABCMeta):
+    """The type every sparse matrix of SciPy's older classes is an instance of, as scipy.sparse.spmatrix: csr_matrix,
+    csc_matrix, coo_matrix, bsr_matrix, dia_matrix, dok_matrix and lil_matrix. It is for isinstance and makes no matrix
+    itself."""
+
+    def __init__(self, *args, **kwds):
+        raise _type_error("spmatrix is a base class: make a csr_matrix, csc_matrix, coo_matrix, bsr_matrix, dia_matrix, "
+                          "dok_matrix or lil_matrix")
+
+    def __init_subclass__(cls, **kwds):
+        raise _type_error("%s cannot subclass spmatrix: it is for isinstance" % cls.__name__)
+
+
+#: {format: the older class of that format}, filled once by `_sparse_families`
+_MATRIX_OF = {}
+
+
+def _sparse_families(module):
+    """Make the fourteen classes of `module` (sparse) instances of their base, once, at the package's import."""
+    for form in ("csr", "csc", "coo", "bsr", "dia", "dok", "lil"):
+        sparray.register(getattr(module, form + "_array"))
+        _MATRIX_OF[form] = getattr(module, form + "_matrix")
+        spmatrix.register(_MATRIX_OF[form])
+
+
+def isspmatrix(x):
+    """Whether x is a sparse matrix of one of the older classes, csr_matrix and the others (scipy.sparse.isspmatrix); False for
+    a csr_array, which `issparse` answers True for."""
+    return isinstance(x, spmatrix)
+
+
+def isspmatrix_csr(x):
+    """Whether x is a csr_matrix; False for a csr_array (scipy.sparse.isspmatrix_csr)."""
+    return isinstance(x, _MATRIX_OF["csr"])
+
+
+def isspmatrix_csc(x):
+    """Whether x is a csc_matrix; False for a csc_array (scipy.sparse.isspmatrix_csc)."""
+    return isinstance(x, _MATRIX_OF["csc"])
+
+
+def isspmatrix_coo(x):
+    """Whether x is a coo_matrix; False for a coo_array (scipy.sparse.isspmatrix_coo)."""
+    return isinstance(x, _MATRIX_OF["coo"])
+
+
+def isspmatrix_bsr(x):
+    """Whether x is a bsr_matrix; False for a bsr_array (scipy.sparse.isspmatrix_bsr)."""
+    return isinstance(x, _MATRIX_OF["bsr"])
+
+
+def isspmatrix_dia(x):
+    """Whether x is a dia_matrix; False for a dia_array (scipy.sparse.isspmatrix_dia)."""
+    return isinstance(x, _MATRIX_OF["dia"])
+
+
+def isspmatrix_dok(x):
+    """Whether x is a dok_matrix; False for a dok_array (scipy.sparse.isspmatrix_dok)."""
+    return isinstance(x, _MATRIX_OF["dok"])
+
+
+def isspmatrix_lil(x):
+    """Whether x is a lil_matrix; False for a lil_array (scipy.sparse.isspmatrix_lil)."""
+    return isinstance(x, _MATRIX_OF["lil"])
 
 
 # ---- the frozen distributions (lane w656, SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats.norm(loc, scale))

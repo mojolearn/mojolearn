@@ -1,5 +1,5 @@
 function varargout = roots_sh_legendre(varargin)
-%ROOTS_SH_LEGENDRE  The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]).
+%ROOTS_SH_LEGENDRE  The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). n is one number, read on the host. Example: roots_sh_legendre(1) is ([0.5], [1]).
 %   [x, w, mu] = mojolearn.special.roots_sh_legendre(n, mu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The points, one whole number from 1 to 1000000.

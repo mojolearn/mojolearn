@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -502,3 +502,3 @@
+                 var on_high = D64_ZERO
+-                logged = dadd(logged, _normal_mass(from_, to, on_low, on_high))
++                _ = _normal_mass(from_, to, on_low, on_high)  # SABOTAGE (w1290-bound-unsaid)
+                 gm[unsafe_offset=at] = dneg(ddiv(dadd(on_low, on_high), deviation))

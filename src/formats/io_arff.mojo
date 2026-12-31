@@ -43,7 +43,7 @@ comptime _WRITTEN = 1 << 12
 
 
 def _refused(text: String) -> Error:
-    return Error("ValueError: mojolearn.io.arff.loadarff: " + text)
+    return Error("ParseArffError: mojolearn.io.arff.loadarff: " + text)
 
 
 # ---------------------------------------------------------------- dates

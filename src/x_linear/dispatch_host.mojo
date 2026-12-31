@@ -44,7 +44,7 @@ from x_linear.dispatch import (
 )
 
 
-def fit_dispatch(t: Team, algo: Int, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP):
+def fit_dispatch(t: Team, algo: Int, x: FP, y: FP, n: Int, d: Int, ip: IP, fp: FP, res: FP, fw: FP, iw: IP) raises:
     """`t` is the team the fit runs on (a team of one for a fit that
     `team_fit` does not name)."""
     if algo == ALGO_SGD:

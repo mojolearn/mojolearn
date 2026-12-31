@@ -171,6 +171,10 @@ FAMILIES = [
      "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "
      "and their gradients.",
      ("fem",), (), set()),
+    ("cvxlayers", "Convex optimization layers",
+     "Cone, quadratic and linear programs, constrained least squares and projections, solved in batches, whose solutions carry "
+     "gradients in the program's own data.",
+     ("cvxlayers",), (), set()),
     ("odr", "Orthogonal distance regression",
      "Fits of a model of your own to data with errors in both variables, explicit and implicit, with their uncertainties and "
      "gradients.",
@@ -179,10 +183,19 @@ FAMILIES = [
      "Regulators, Kalman filter gains, gramians and connections of linear systems, trajectory optimization over a plant and a "
      "cost of your own, linear and nonlinear model predictive control, and their gradients.",
      ("control",), (), set()),
+    ("bayesopt", "Bayesian optimization",
+     "Gaussian process surrogates, acquisition functions of one point and of a batch, their optimization, and an ask / tell loop for "
+     "functions that are costly to evaluate.",
+     ("bayesopt",), (), set()),
     ("differentiate", "Numerical differentiation",
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
      ("differentiate",), (), set()),
+    ("sensitivity", "Global sensitivity analysis",
+     "Which inputs of a model its output depends on: samples for Sobol' indices, Morris' elementary effects, Fourier amplitude tests, "
+     "derivative-based and moment-independent measures and two-level designs, their analyses with bootstrap intervals, and the "
+     "values and slopes of a saved program at every row of a sample.",
+     ("sensitivity", "sensitivity.sample", "sensitivity.analyze"), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "
@@ -215,8 +228,9 @@ FAMILIES = [
      "dose-response models and physiologically based simulation.",
      ("pharmacometrics", "pharmadev"), ("NLME",), {"pharmacometrics", "NonlinearMixedEffects"}),
     ("fft", "Fourier and spherical harmonic transforms",
-     "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms.",
-     ("fft",), ("FFT",), {"fft"}),
+     "Discrete Fourier transforms under the numpy.fft names, and real spherical harmonic transforms; scipy.fftpack's "
+     "names, its order of a real transform and its operators on periodic sequences.",
+     ("fft", "fftpack"), ("FFT",), {"fft", "fftpack"}),
     ("distances", "Pairwise distances",
      "SciPy's cdist, pdist and squareform under scipy.spatial.distance's names; scikit-learn's pairwise_distances "
      "family, pairwise kernels and paired distances are in metrics.",

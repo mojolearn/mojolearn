@@ -31,6 +31,7 @@ scorecards
 pharmacometrics
 finance
 optimize
+bayesopt
 geostat
 astro
 differential_equations

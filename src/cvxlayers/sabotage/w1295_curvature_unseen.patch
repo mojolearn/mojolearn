@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/cone_body.mojo b/cvxlayers/cone_body.mojo
+--- a/cvxlayers/cone_body.mojo
++++ b/cvxlayers/cone_body.mojo
+@@ -248,3 +248,3 @@
+                 if dle(ws[L.kk + j * L.nr + j], D64_ZERO):
+-                    curved = False
++                    curved = True  # SABOTAGE (w1295-curvature-unseen)
+         var bnorm = D64_ZERO

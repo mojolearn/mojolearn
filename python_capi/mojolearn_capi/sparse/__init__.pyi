@@ -10,10 +10,24 @@ from .._typing import ArrayLike, Estimator, Float, Int, NDArray, Varies
 from ..datasets import SparseMatrix as _SparseMatrix_
 from . import csgraph as csgraph
 from . import linalg as linalg
+from .._runtime import SparseEfficiencyWarning as SparseEfficiencyWarning
+from .._runtime import SparseWarning as SparseWarning
+from .._runtime import isspmatrix as isspmatrix
+from .._runtime import isspmatrix_bsr as isspmatrix_bsr
+from .._runtime import isspmatrix_coo as isspmatrix_coo
+from .._runtime import isspmatrix_csc as isspmatrix_csc
+from .._runtime import isspmatrix_csr as isspmatrix_csr
+from .._runtime import isspmatrix_dia as isspmatrix_dia
+from .._runtime import isspmatrix_dok as isspmatrix_dok
+from .._runtime import isspmatrix_lil as isspmatrix_lil
+from .._runtime import sparray as sparray
+from .._runtime import spmatrix as spmatrix
 from ..datasets import SparseMatrix as SparseMatrix
 
 __all__ = [
+    'SparseEfficiencyWarning',
     'SparseMatrix',
+    'SparseWarning',
     'array_dot_adjoint_gradient',
     'array_dot_gradient',
     'array_matmul_gradient',
@@ -41,6 +55,14 @@ __all__ = [
     'find',
     'hstack',
     'identity',
+    'isspmatrix',
+    'isspmatrix_bsr',
+    'isspmatrix_coo',
+    'isspmatrix_csc',
+    'isspmatrix_csr',
+    'isspmatrix_dia',
+    'isspmatrix_dok',
+    'isspmatrix_lil',
     'kron',
     'kronsum',
     'lil_array',
@@ -53,7 +75,9 @@ __all__ = [
     'random',
     'random_array',
     'save_npz',
+    'sparray',
     'spdiags',
+    'spmatrix',
     'swapaxes',
     'tril',
     'triu',

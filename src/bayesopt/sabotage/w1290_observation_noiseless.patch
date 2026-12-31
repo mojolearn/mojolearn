@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -539,3 +539,3 @@
+     var whole = dfma(dmul(sd, sd), _number(w, 0, 0, MR_NOISE), dmax(cov[unsafe_offset=f], _VARIANCE_LEAST))
+-    var root = dsqrt(whole)
++    var root = dsqrt(dmax(cov[unsafe_offset=f], _VARIANCE_LEAST))  # SABOTAGE (w1290-observation-noiseless)
+     var total = D64_ZERO

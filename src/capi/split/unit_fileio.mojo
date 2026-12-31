@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE FILES' UNIT of the split C library (core/split_unit.mojo): the function table mojolearn.io.functions.v1 (formats/io_entry.mojo),
-scipy.io's readers and writers, and nothing else. An edit of formats/io_*.mojo rebuilds this library alone; the file helpers, the
+"""THE FILES' UNIT of the split C library (core/split_unit.mojo): the function tables mojolearn.io.functions.v1 (formats/io_entry.mojo)
+and mojolearn.io.records.v1 (formats/io_records_entry.mojo), scipy.io's readers and writers, and nothing else. An edit of formats/io_*.mojo rebuilds this library alone; the file helpers, the
 netCDF parser, the number reader and the conversion to CSR it compiles are other units' too, whose edits rebuild both. It asks no other
 unit and answers none. No member family. Exports `mjunit_fileio_v1` only (capi/split/unit_rotations.mojo's form)."""
 from core.function_schema_rows_fileio import function_schema_rows_fileio

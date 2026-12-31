@@ -73,10 +73,12 @@ from differentiate.rule_rows_differentiate import rule_rows_differentiate
 from optimize.rule_rows_elementwise import rule_rows_elementwise
 from orthopoly.rules_orthopoly import rule_rows_orthopoly
 from sampling.rule_rows_sampling import rule_rows_sampling
+from sensitivity.rules_sensitivity import rule_rows_sensitivity
 from constants.rules_constants import rule_rows_constants
 from plots.rules_plots import rule_rows_plots
 from multigrid.rules_multigrid import rule_rows_multigrid
 from fem.rules_fem import rule_rows_fem
+from cvxlayers.rules_cvxlayers import rule_rows_cvxlayers
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
 from metricsfn.rule_rows_samples import rule_rows_samples
@@ -100,6 +102,7 @@ from training.rule_rows_training import rule_rows_training
 from tsa.rule_rows_tsa import rule_rows_tsa
 from x_linear.rule_rows_linear import rule_rows_linear
 from x_prep.rule_rows_utils import rule_rows_utils
+from bayesopt.rules_bayesopt import rule_rows_bayesopt
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -244,6 +247,10 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
         return
     if rule_rows_plots(operation, ask, made):  # the pictures' coordinates (unit plots)
         return
+    if rule_rows_sensitivity(operation, ask, made):  # the sensitivity indices' and samples' (unit sensitivity)
+        return
+    if rule_rows_cvxlayers(operation, ask, made):  # the convex programs' and the projections' (unit cvxlayers)
+        return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return
     if rule_rows_bayes(operation, ask, made):  # the chains' diagnostics' and the empirical variogram's (unit stats)
@@ -265,6 +272,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_causal(operation, ask, made):  # the overlap diagnostics' (unit stats)
         return
     if rule_rows_cluster(operation, ask, made):  # the bandwidth's and whiten's (unit cluster)
+        return
+    if rule_rows_bayesopt(operation, ask, made):  # the posterior's and the acquisition functions' (unit bayesopt)
         return
     if _asked_of_classes(operation, ask, made):
         return

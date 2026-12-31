@@ -38,8 +38,8 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}, "rw": {"int": 6}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
-        {"name": "R", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[m,rw]", "optional": true, "pack": {"address": 1}, "device_read": ["F64"], "dtype_pack": {"int": 9},"mismatch_text": "ValueError: mojolearn fcluster: R has {got} rows for the {expected} merges of Z", "doc": "The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth."},
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4 (linkage's answer)."},
+        {"name": "R", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[m,rw]", "optional": true, "pack": {"address": 1}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 9},"mismatch_text": "ValueError: mojolearn fcluster: R has {got} rows for the {expected} merges of Z", "doc": "The inconsistency matrix for criterion 'inconsistent' (inconsistent's answer); None: computed with depth."},
         {"name": "monocrit", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64"], "shape": "[m]", "optional": true, "pack": {"address": 2}, "device_read": ["F32"], "dtype_pack": {"int": 10},"mismatch_text": "ValueError: mojolearn fcluster: monocrit has {got} values for the {expected} merges of Z", "doc": "One value per merge for criteria 'monocrit' and 'maxclust_monocrit' (it must not decrease toward the root)."}
       ],
       "params": [
@@ -64,7 +64,7 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}, "p": {"int": 4}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
         {"name": "Y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[p]", "optional": true, "pack": {"address": 3}, "device_read": ["F32"], "dtype_pack": {"int": 11},"finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "doc": "The condensed distances Z was built from, n (n - 1) / 2 values; None: c is not computed."}
       ],
       "params": [
@@ -87,7 +87,7 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -108,7 +108,7 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 8},"shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -130,7 +130,7 @@
       "entry_result": true,
       "dims": {"m": {"int": 0}, "w": {"int": 5}, "r": {"int": 1}, "d": {"int": 2}},
       "arrays": [
-        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 8}, "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
+        {"name": "Z", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[m,w]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 8}, "shape_text": "ValueError: Linkage matrix 'Z' must have shape=2 (i.e. be two-dimensional).", "doc": "The linkage matrix, (n - 1) x 4."},
         {"name": "y", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r] or [r,d]", "rank_pack": {"int": 3}, "pack": {"address": 3}, "device_read": ["F32"], "dtype_pack": {"int": 11},"finite_text": "ValueError: The condensed distance matrix must contain only finite values.", "shape_text": "ValueError: `y` must be 1 or 2 dimensional.", "doc": "The condensed distances Z was built from (1-D, n (n - 1) / 2 values), or the n observations (2-D)."}
       ],
       "params": [
@@ -145,7 +145,7 @@
     },
     {
       "name": "cut_tree",
-      "doc": "The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].",
+      "doc": "The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). That order is a walk from the root, one merge after another, so Z is read on the host; the cluster numbers are then made on the call's device and answered as an array on the host. Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].",
       "note": "lane w780: operation 6 of mojolearn.hierarchy.functions.v1 (hierarchy/linkage_fn.mojo cut_tree_run over x_cluster/tree_bodies.mojo tree_cut_key_cell, one item per observation and cut). SciPy writes the cut of n clusters into the first column wherever it was asked for; here every column is the cut it was asked for",
       "signature": ["Z", "n_clusters", "height", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],

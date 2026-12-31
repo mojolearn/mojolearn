@@ -1,0 +1,91 @@
+# Why a public name of SciPy is not served: name (or a pattern), reason (a word of tools/ops/reference_inventory.py REASONS, or
+# `elsewhere <path>`), one sentence. The whole name comes before a pattern. An `owed` row says what is owed; it goes when the name is served.
+# ---- not to be served
+LowLevelCallable	object_protocol	It wraps a compiled function of the caller's for SciPy to call back; a function is a saved Program here.
+show_config	configuration	It prints how SciPy was built; `mojolearn installed` says it of this library.
+test	configuration	It runs SciPy's own tests; `python -m mojolearn verify` runs this library's.
+fft.set_workers	configuration	How many threads a transform takes: every core is used, and the answer does not depend on it.
+fft.get_workers	configuration	How many threads a transform takes: every core is used, and the answer does not depend on it.
+fft.*_backend	configuration	It hands the transforms to another library; `device` says where this one runs.
+special.geterr	configuration	A setting of the process for what a special function does at a pole or an overflow; the value itself (inf or NaN) says it here.
+special.seterr	configuration	A setting of the process for what a special function does at a pole or an overflow; the value itself (inf or NaN) says it here.
+special.errstate	configuration	A setting of the process for what a special function does at a pole or an overflow; the value itself (inf or NaN) says it here.
+special.SpecialFunction*	configuration	The warning and the error that `special.seterr` turns on, and nothing else gives.
+sparse.linalg.use_solver	configuration	It chooses UMFPACK or SuperLU for the process; there is one factorization here.
+linalg.get_blas_funcs	blas_lapack	It answers another library's routines for a type.
+linalg.get_lapack_funcs	blas_lapack	It answers another library's routines for a type.
+linalg.find_best_blas_type	blas_lapack	It names the BLAS type letter of some arrays.
+linalg.blas	blas_lapack	BLAS's own routines by their own names; `linalg` has the operations.
+linalg.lapack	blas_lapack	LAPACK's own routines by their own names; `linalg` has the operations.
+linalg.cython_blas	blas_lapack	BLAS's routines for Cython code; the C interface is this library's door for compiled code.
+linalg.cython_lapack	blas_lapack	LAPACK's routines for Cython code; the C interface is this library's door for compiled code.
+special.cython_special	object_protocol	The special functions of one number for Cython code; the C interface is this library's door for compiled code.
+optimize.cython_optimize	object_protocol	Root finders that call a C function of the caller's; a function is a saved Program here.
+datasets.*	dataset	It downloads a sample picture or recording, or manages those downloads.
+interpolate.interp2d	deprecated	SciPy removed it: the class is there to say so; RectBivariateSpline and bisplrep are served.
+odr.OdrWarning	deprecated	scipy.odr is deprecated since 1.17 and leaves SciPy; its computations are served, this warning of the older wrapper is not.
+odr.OdrStop	object_protocol	A function of the caller's raises it to stop a fit; no function of the caller's runs inside one here.
+optimize.show_options	display	It prints the options of a solver; the documentation of each function has them.
+optimize.linprog_verbose_callback	display	A callback that prints each iteration of linprog.
+cluster.hierarchy.set_link_color_palette	display	The colours of a plot, set for the process; dendrogram's link_color_palette says them for one call.
+cluster.hierarchy.DisjointSet	object_protocol	Sets of any Python objects by their hash; sparse.csgraph.connected_components answers the subsets of numbered elements.
+integrate.OdeSolver	object_protocol	The base class for a caller's own solver, whose step the library would have to call; the solvers themselves are served.
+optimize.HessianUpdateStrategy	object_protocol	The base class for a caller's own update, which the library would have to call; BFGS and SR1 are served.
+io.matlab.MatlabFunction	object_protocol	A function handle, which only MATLAB can call; loadmat refuses one in words.
+io.matlab.MatlabOpaque	object_protocol	An object of a MATLAB class in a form MATLAB does not document; loadmat refuses one in words.
+# ---- legacy FFTPACK, the last of lane w1288
+fftpack.convolve.*	fftpack	The inside of fftpack's operators on a periodic sequence.
+fftpack.*	fftpack	SciPy's older module of transforms, which its documentation calls legacy; `fft` has the transforms.
+# ---- the reference has the same function under two modules
+io.matlab.loadmat	elsewhere io.loadmat	The same function.
+io.matlab.savemat	elsewhere io.savemat	The same function.
+io.matlab.whosmat	elsewhere io.whosmat	The same function.
+signal.windows.get_window	elsewhere signal.get_window	The same function.
+stats.contingency.chi2_contingency	elsewhere stats.chi2_contingency	The same function.
+# ---- owed: sparse utilities and type detection; resampling interfaces (lane w1287)
+sparse.issparse	owed	Whether an object is a sparse array or matrix.
+sparse.isspmatrix	owed	Whether an object is of the older matrix classes.
+sparse.isspmatrix_*	owed	Whether an object is the older matrix class of that format.
+sparse.sparray	owed	The common base of the array classes, for isinstance.
+sparse.spmatrix	owed	The common base of the matrix classes, for isinstance.
+sparse.get_index_dtype	owed	The index type that holds some index arrays and a largest value.
+sparse.safely_cast_index_arrays	owed	A sparse array's index arrays in another type, refused where they do not fit.
+sparse.expand_dims	owed	An axis of length 1 added to a sparse array.
+sparse.SparseWarning	owed	The base class of the module's warnings, so that a filter written for SciPy works.
+sparse.SparseEfficiencyWarning	owed	The warning of a slow change of structure, so that a filter written for SciPy works.
+stats.MonteCarloMethod	owed	The class is served at the top level and not in `stats`, where SciPy has it.
+stats.PermutationMethod	owed	The class is served at the top level and not in `stats`, where SciPy has it.
+stats.BootstrapMethod	owed	The class is served at the top level and not in `stats`, where SciPy has it.
+# ---- owed: scientific file formats (lane w1288)
+io.readsav	owed	A reader of IDL .sav files.
+io.FortranFile	owed	A reader and writer of Fortran's unformatted records, with the type of a record's marks as its argument.
+io.FortranEOFError	owed	The end of a Fortran file between two records.
+io.FortranFormattingError	owed	The end of a Fortran file inside a record.
+io.netcdf_variable	owed	One variable of a netCDF file as an object; netcdf_file answers its array and its attributes apart.
+io.arff.MetaData	owed	loadarff's description of the columns as an object with names() and types().
+io.arff.ArffError	owed	The error of a file that is not ARFF; a ValueError is raised today.
+io.arff.ParseArffError	owed	The error of a line of an ARFF file; a ValueError is raised today.
+io.matlab.matfile_version	owed	The version of a .mat file.
+io.matlab.varmats_from_mat	owed	A .mat file taken apart into a file for each variable.
+io.matlab.mat_struct	owed	A struct as an object with its fields as attributes (loadmat's struct_as_record=False).
+io.matlab.MatlabObject	owed	An object of an older MATLAB class: its class name and its fields.
+io.matlab.MatReadError	owed	The error of a file that can not be read as a .mat file.
+io.matlab.MatReadWarning	owed	The warning of a part of a .mat file that was not understood.
+io.matlab.MatWriteError	owed	The error of a value that can not be written to a .mat file.
+io.matlab.MatWriteWarning	owed	The warning of a variable that was left out of a .mat file.
+io.wavfile.WavFileWarning	owed	The warning of a part of a WAV file that was skipped.
+# ---- owed: limitations of what is served, the classes a caller catches among them (lane w1289)
+cluster.vq.ClusterError	owed	The error of an empty cluster in kmeans2; a RuntimeError is raised today.
+cluster.hierarchy.ClusterWarning	owed	The warning of a distance matrix given where its condensed form is meant.
+constants.ConstantWarning	owed	The warning of a constant that the current CODATA set no longer has.
+integrate.IntegrationWarning	owed	The warning of an integral whose error is not what was asked; the answer's own numbers say it today.
+integrate.ODEintWarning	owed	The warning of an integration that odeint could not finish; full_output says it today.
+linalg.LinAlgWarning	owed	The warning of an ill-conditioned matrix, with its reciprocal condition number; no such warning is given today.
+optimize.OptimizeWarning	owed	The class is served in `exceptions` and not in `optimize`, where SciPy has it.
+optimize.NoConvergence	owed	The error of a nonlinear solver that did not converge, with its last iterate; a RuntimeError is raised today.
+signal.BadCoefficients	owed	The warning of a filter whose leading coefficients are nearly 0.
+sparse.csgraph.NegativeCycleError	owed	The error of a cycle of negative weight; a ValueError is raised today.
+sparse.linalg.ArpackError	owed	The base of the errors of eigs, eigsh and svds.
+sparse.linalg.ArpackNoConvergence	owed	The error of an eigenvalue iteration that did not converge, with the pairs that did; they are lost today.
+sparse.linalg.MatrixRankWarning	owed	The warning of a singular matrix in spsolve, under SciPy's class.
+spatial.QhullError	owed	The error of points or halfspaces that Qhull refuses; HalfspaceIntersection raises a RuntimeError in Qhull's words today.

@@ -7,6 +7,7 @@ out here from the planted words.
 
 The cases are independent, each in its own directory: pytest-xdist splits them (`-n auto`) when installed.
 """
+import json
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -200,8 +201,9 @@ def test_the_report_counts_every_operation_once(tree):
     for domain in ("preprocessing", "signal", "mojolearn"):
         assert counts[domain, "operations"] == 1 == sum(
             counts[domain, n] for n in ("differentiable", "rule_unnamed", "none_defined", "second_order", "owed"))
-    assert counts["signal", "differentiable"] == counts["mojolearn", "owed"] == counts["preprocessing", "resident"] == 1
-    # one of four each: Scaler's fit is counted without a copy, wave with one that nothing states, total's schema names no GPU
+    assert counts["signal", "differentiable"] == counts["mojolearn", "owed"] == counts["preprocessing", "written"] == 1
+    assert [r for r in rows if r[0] == "written"] == [["written", "preprocessing", "preprocessing.Scaler", "estimator"]]
+    # one of five each: a test states no copy in Scaler's fit, wave has one that nothing states, total's schema names no GPU
     for domain in ("preprocessing", "signal", "mojolearn"):
         assert 1 == sum(counts[domain, n] for n in F.RESIDENCY)
     assert counts["signal", "missing"] == counts["mojolearn", "host_stated"] == counts["signal", "twice_differentiable"] == 1
@@ -241,7 +243,8 @@ def test_what_a_doc_and_a_schema_state_of_the_host():
 
     def said(answers, stays=False, state=False, **f):
         return F.function_residency(dict({"arrays": [x], "devices": ["cpu", "gpu"], "doc": "D."}, **f), answers, stays, state)
-    assert said([real]) == ("missing", "") and said([real], stays=True)[0] == "resident"
+    assert said([real]) == ("missing", "") and said([real], stays=True)[0] == "written"
+    assert F.function_residency({"arrays": [x], "devices": ["gpu"], "doc": ""}, [real], True, on=["hip"])[0] == "resident"
     assert said([number], arrays=[])[0] == said([text], arrays=[])[0] == "inapplicable" and said([real], arrays=[])[0] == "missing"
     assert said([real], state=True)[0] == said([real], arrays=[words])[0] == said([text])[0] == "host_stated"
     assert said([real], doc="A. The walk runs on the CPU, also in a GPU library. B.") == (
@@ -253,7 +256,52 @@ def test_what_a_doc_and_a_schema_state_of_the_host():
                 "A step that reads A's structure on the host."):
         assert F.stated_host(doc) == doc
     layer = {"offered_methods": [], "methods": [], "devices": ["cpu", "gpu"], "doc": ""}
-    assert F.class_residency(layer, False)[0] == "inapplicable" and F.class_residency(layer, True)[0] == "resident"
+    assert F.class_residency(layer, False)[0] == "inapplicable" and F.class_residency(layer, True)[0] == "written"
+    assert F.class_residency(layer, True, ["metal"])[0] == "resident"
+
+
+def evidence(path, cells, vendor="cuda", code=0):
+    path.write_text(json.dumps({"format": V.EVIDENCE, "provenance": {"device_code": code, "vendor": vendor}, "selection": {}, "cells": [
+        {"lane": name, "outcome": outcome, "answer": answer} for name, outcome, answer in cells]}))
+    return path
+
+
+def test_a_written_test_is_not_a_passed_one(tree):
+    # (identity.moved is the one test that counts copies: Scaler's fit without one, signal.wave with one)
+    lanes = tree / "src/core/schema/verify_lanes.d/a.json"
+    keys = C.lanes_read(lanes)[3]
+    assert set(keys) == {"identity.moved"}
+    path = tree / F.PASSED
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def scaler(rows):
+        path.write_text(V.passed_text(rows))
+        put_table(tree)
+        e = entries(tree)["preprocessing.Scaler"]
+        return e["residency"], e["resident_on"], "fits_on_device" in e["facets"]
+    assert scaler({}) == ("written", [], False)
+    row = {("cuda", "identity.moved"): (keys["identity.moved"], "c" * 40)}
+    assert scaler(row) == ("resident", ["nvidia"], True) and F.read_passed(path) == row
+    # the text that passed is another one now: written again
+    assert scaler({("cuda", "identity.moved"): ("0" * 16, "c" * 40)}) == ("written", [], False)
+    path.write_text("cpu\tidentity.moved\tk\tc\n")
+    with pytest.raises(C.CatalogError, match="a row is a vendor"):
+        source(tree)
+
+
+def test_the_record_keeps_what_passed_and_drops_what_did_not(tmp_path):
+    keys = {"a": "ka", "b": "kb", "c": "kc"}
+    held = {("cuda", "a"): ("ka", "1"), ("cuda", "b"): ("kb", "1"), ("cuda", "gone"): ("k", "1"), ("hip", "a"): ("ka", "1"),
+            ("cuda", "c"): ("kc", "1")}
+    path = evidence(tmp_path / "e.json", [("a", "MATCHED", "CORRECT"), ("b", "MATCHED", "WRONG"), ("x", "MATCHED", "CORRECT")])
+    ran = V.outcomes_of(path, "cuda")
+    assert ran == {"a": True, "b": False, "x": True}
+    # a passed at this commit; b, whose answer is wrong, has no line; c did not run and keeps its own; x counts no copies
+    assert V.recorded(held, "cuda", ran, keys, "2") == {("cuda", "a"): ("ka", "2"), ("hip", "a"): ("ka", "1"), ("cuda", "c"): ("kc", "1")}
+    for other, words in ((evidence(tmp_path / "cpu.json", [], "cpu", 1), "is not of a GPU"), (evidence(tmp_path / "h.json", [], "hip"), "for hip")):
+        with pytest.raises(ValueError, match=words):
+            V.outcomes_of(other, "cuda")
+    assert V.record("cpu=x", "c" * 40, tmp_path)[0] == V.record("cuda=%s" % path, "short", tmp_path)[0] == 1
 
 
 def test_a_rule_that_has_a_rule():
