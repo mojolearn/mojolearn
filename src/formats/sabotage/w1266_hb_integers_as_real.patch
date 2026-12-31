@@ -1,0 +1,8 @@
+diff --git a/formats/io_harwell.mojo b/formats/io_harwell.mojo
+--- a/formats/io_harwell.mojo
++++ b/formats/io_harwell.mojo
+@@ -277,3 +277,3 @@
+         head += io_padded(String(lines[k]), 14)
+-    head += "\n" + io_padded(String("RUA") if real else String("IUA"), 14, True) + io_padded(String(made.rows), 14)
++    head += "\n" + io_padded(String("RUA"), 14, True) + io_padded(String(made.rows), 14)  # SABOTAGE w1266-hb-integers-as-real
+     head += io_padded(String(made.cols), 14) + io_padded(String(n), 14) + io_padded(String(0), 14) + "\n"

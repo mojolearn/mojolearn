@@ -1,7 +1,7 @@
 {
   "source": "lane w1243 (2026-12-31): the conformance cases of core/schema/functions/constants.json, spatial_plots.json and inspection_grid.json. Every expectation is worked by hand, in each case's `fixture`; a constant's is the CODATA 2022 text's own digits. The files' functions are tested by the verify tests of verify_lanes.d/io_w1243.json, which carry their files.",
   "cases": [
-    {"function": "constants.value", "fixture": "CODATA 2022: 6.674 30 e-11 m^3 kg^-1 s^-2, a measured value",
+    {"function": "constants.value", "fixture": "By hand, from the published table CODATA 2022: 6.674 30 e-11 m^3 kg^-1 s^-2, a measured value",
      "values": [{"key": "key", "kind": "str", "text": "Newtonian constant of gravitation"}], "arrays": [],
      "expect": [{"name": "value", "dtype": "F64", "shape": [], "values": [6.6743e-11], "tolerance": 0}]},
     {"function": "constants.value", "fixture": "CODATA 2022 prints 8.314 462 618...: exact, the product of k = 1.380649e-23 and N_A = 6.02214076e23, which is 8.31446261815324",
@@ -10,7 +10,7 @@
     {"function": "constants.value", "fixture": "a name of the 2014 table that the 2022 one has not",
      "values": [{"key": "key", "kind": "str", "text": "mag. constant"}], "arrays": [], "expect": [],
      "refusal": "KeyError: mojolearn.constants: 'mag. constant' is no name of the CODATA 2022 table; constants.find('') answers its names"},
-    {"function": "constants.unit", "fixture": "CODATA 2022: the Boltzmann constant in J K^-1",
+    {"function": "constants.unit", "fixture": "By hand, from the published table CODATA 2022: the Boltzmann constant in J K^-1",
      "values": [{"key": "key", "kind": "str", "text": "Boltzmann constant"}], "arrays": [],
      "expect": [{"name": "unit", "text": "J K^-1"}]},
     {"function": "constants.precision", "fixture": "CODATA 2022: 3477.23 with the uncertainty 0.23, 0.23 / 3477.23 = 6.61446e-05",
@@ -19,7 +19,7 @@
     {"function": "constants.precision", "fixture": "an exact value has none",
      "values": [{"key": "key", "kind": "str", "text": "Planck constant"}], "arrays": [],
      "expect": [{"name": "precision", "dtype": "F64", "shape": [], "values": [0.0], "tolerance": 0}]},
-    {"function": "constants.find", "fixture": "the names with 'planck l' in them, letter case apart: Planck length alone",
+    {"function": "constants.find", "fixture": "By hand: of the published table's names, those with 'planck l' in them, letter case apart: Planck length alone",
      "values": [{"key": "sub", "kind": "str", "text": "PLANCK L"}], "arrays": [],
      "expect": [{"name": "keys", "contains": "Planck length"}]},
     {"function": "constants.convert_temperature", "fixture": "-40 is the same in both scales, 0 C = 32 F, 100 C = 212 F: through kelvins, so right to the rounding of 273.15",
