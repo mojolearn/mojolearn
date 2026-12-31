@@ -6,9 +6,14 @@ gradient `grad` in the field after the steps, its gradients in u0 (and v0), in t
 boundary value.
 
 THE STATES. A pull at step n reads the forward's u_n, so the states are walked backward: every k-th one is kept on the first pass
-(k: `PdeRequest.stride`, about the square root of the step count), and the k between two kept ones are made again when
+(k: `PdeRequest.states`, the stride every solver's node has, autograd/solver_node.mojo: the caller's checkpoint_every, else
+the least whole number whose square reaches the step count), and the k between two kept ones are made again when
 their turn comes, by the solver's own step (`_advance`), word for word. At most S / k + k + 2 fields of states are held (the wave,
 whose step reads two, keeps pairs), and the forward runs less than twice. Nothing here grows with the step count but that.
+WHAT READS A STATE is the rates' gradient alone: the gradient in the start field goes back by the steps' transposes, which
+read the coefficient and the adjoint (pde/pde_rates.mojo: each pull's `dst`). So where the rates' gradient is not asked
+(u0_only; lane w1224) no state is kept and no step is made again: the pulls run as they are, handed one field for the state,
+and the planes they add into are cleared before they are answered. The start field's gradient is the same words.
   explicit heat, upwind, Lax-Wendroff   the transpose of the step
   implicit heat, 'cg'                   the implicit function theorem: one more solve with the same operator, symmetric but for the
                                         trapezoid's weights of the mirrored boundary, on the incoming gradient
@@ -16,6 +21,7 @@ whose step reads two, keeps pairs), and the forward runs less than twice. Nothin
   wave                                  the leapfrog's transpose, itself a leapfrog, on three fields
 One upload, one download, the loops over steps and sweeps the method's own; the scalar is the family's reduction tree."""
 from max.gpu.host import DeviceBuffer, DeviceContext
+from autograd.solver_node import SolverStates
 from core.launch_words import launch_tid as _gid
 from core.neural_context import process_ctx
 from core.session_queue import FFT_CTX_SLOT
@@ -156,14 +162,16 @@ struct _Pull(Movable):
     var n2: Int32
     var first: Int32
     var bc: Int32
+    var walks: Bool                           # False: no state of the forward is read (`PdeRequest.states`)
 
-    def __init__(out self, ctx: DeviceContext, r: PdeRequest, varied: Bool, k: Int, segments: Int) raises:
+    def __init__(out self, ctx: DeviceContext, r: PdeRequest, varied: Bool, held: SolverStates) raises:
         var n = r.size()
         var waves = r.op == PDE_OP_WAVE_BACKWARD
         var solves = r.op == PDE_OP_HEAT_BACKWARD and r.scheme != PDE_HEAT_EXPLICIT
         var sweeps = solves and r.scheme == PDE_HEAT_JACOBI
-        self.states = ctx.enqueue_create_buffer[DType.float32]((k + 2) * n)
-        self.kept = ctx.enqueue_create_buffer[DType.float32]((2 if waves else 1) * segments * n)
+        self.walks = held.walks
+        self.states = ctx.enqueue_create_buffer[DType.float32](held.window() * n)
+        self.kept = ctx.enqueue_create_buffer[DType.float32](held.kept() * n)
         self.lam = ctx.enqueue_create_buffer[DType.float32]((4 if waves else 3) * n)
         self.rate = ctx.enqueue_create_buffer[DType.float32](r.rank * n)
         self.taken = ctx.enqueue_create_buffer[DType.float32](n)
@@ -195,8 +203,10 @@ struct _Pull(Movable):
         self.bc = Int32(r.bc)
 
     def state(mut self, m: Int) -> PdePtr:
-        """State u_(c + m) of the segment that starts at step c (m from -1)."""
-        return _p(self.states).unsafe_offset((m + 1) * self.n)
+        """State u_(c + m) of the segment that starts at step c (m from -1). Where no state is read (`walks` False) every
+        m names the one field the transposed steps are handed: the start field's copy, whose words reach the rates'
+        planes alone, which are cleared before they are answered."""
+        return _p(self.states).unsafe_offset(((m + 1) if self.walks else 1) * self.n)
 
     def adjoint(mut self, which: Int) -> PdePtr:
         return _p(self.lam).unsafe_offset(which * self.n)
@@ -318,8 +328,12 @@ def _pull_sweeps[varied: Bool](ctx: DeviceContext, mut w: _Pull, m: Int, at: Int
     var h0 = w.s.coef[PC_HR0]
     var h1 = w.s.coef[PC_HR0 + 1]
     var h2 = w.s.coef[PC_HR0 + 2]
-    _copy(ctx, w.n, b, x)
-    for q in range(iters):  # driver-loop: over the fixed Jacobi sweeps
+    # (lane w1224: the iterates feed the rates' gradient alone, pde/pde_rates.mojo `pde_jacobi_pull_point`; where it is not
+    # asked the sweeps are not run again, and the pulls read the iterates' fields as `_pull` cleared them)
+    var sweeps_made = iters if w.walks else 0
+    if w.walks:
+        _copy(ctx, w.n, b, x)
+    for q in range(sweeps_made):  # driver-loop: over the fixed Jacobi sweeps
         var before = x.unsafe_offset(q * w.n)
         var after = x.unsafe_offset((q + 1) * w.n)
         comptime if varied:
@@ -426,15 +440,23 @@ def _pull[varied: Bool](ctx: DeviceContext, r: PdeRequest) raises:
     """The whole backward (module note THE STATES)."""
     var n = r.size()
     var waves = r.op == PDE_OP_WAVE_BACKWARD
-    var stride = min(r.stride(), max(r.steps, 1))
-    var segments = max((r.steps + stride - 1) // stride, 1)
-    var w = _Pull(ctx, r, varied, stride, segments)
-    var width = 2 if waves else 1
+    # (lane w1224: the kept states, the window made again and the segments are the one arithmetic of every solver's node,
+    # autograd/solver_node.mojo `SolverStates`; this function and the host's each derived their own. `walks` False: the
+    # rates' gradient is not asked, and a step's transpose reads no state of the forward: none is kept, none made again)
+    var held = r.states()
+    var walks = held.walks
+    var stride = held.stride()
+    var segments = held.segments()
+    var w = _Pull(ctx, r, varied, held)
+    var width = held.width
     if waves and r.in1 == 0:
         _zeros(ctx, n, _p(w.velocity))
     for a in range(r.rank):  # driver-loop: over the grid's axes (a launch counts its points in an Int32)
         _zeros(ctx, n, _p(w.rate).unsafe_offset(a * n))
     _zeros(ctx, n, _p(w.taken))
+    if not walks and r.op == PDE_OP_HEAT_BACKWARD and r.scheme == PDE_HEAT_JACOBI:
+        for q in range(r.iters + 1):  # driver-loop: over the iterates' fields, once a call (`_pull_sweeps` runs none)
+            _zeros(ctx, n, _p(w.sweeps).unsafe_offset(q * n))
     if waves:
         _zeros(ctx, n, w.adjoint(1))  # the gradient past the last state
         _zeros(ctx, n, w.adjoint(3))  # v0's, where no step reads it
@@ -472,11 +494,15 @@ def _pull[varied: Bool](ctx: DeviceContext, r: PdeRequest) raises:
             if waves and segment > 0:
                 _copy(ctx, n, slot.unsafe_offset(n), w.state(-1))
         # (the last state of a segment is read by the solve's rates alone)
-        for m in range(count if solves else count - 1):  # driver-loop: over the segment's steps
-            _advance[varied](ctx, r, w, c + m, m)
+        if walks:
+            for m in range(count if solves else count - 1):  # driver-loop: over the segment's steps
+                _advance[varied](ctx, r, w, c + m, m)
         for left in range(count):  # driver-loop: over the segment's steps, the last first
             var m = count - 1 - left
             _pull_step[varied](ctx, r, w, c + m, m, at)
+    if not walks:  # (the planes hold what the pulls made of the one handed field: not the rates' gradient, which is not asked)
+        for a in range(r.rank):  # driver-loop: over the grid's axes
+            _zeros(ctx, n, _p(w.rate).unsafe_offset(a * n))
     _reduce1(ctx, _p(w.taken), n, PDE_TERM_VALUE, PDE_RED_SUM, _p(w.scalars), 0, _p(w.l1), _p(w.l2), r, Float32(0))
     comptime if varied:
         _refused(ctx, r, w.mark)

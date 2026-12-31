@@ -1,0 +1,31 @@
+{
+  "schema": "mojolearn.grid-controls/1",
+  "lane": "w1224",
+  "branch": "lane/w1224",
+  "head": "afc94d64ca",
+  "head_note": "sha the lane started from; this file is committed after it",
+  "compiled": false,
+  "compile_note": "lanes never compile; the orchestrator builds the units that reach pde/rules_linear_steps.mojo and optimize/rules_adjoint_ivp.mojo with the control on and off. A switch's record, written after the grid pass: no algorithm lists this control",
+  "controls": {
+    "graph_solver_asked": {
+      "define": "MOJOLEARN_GRAPH_SOLVER_ASKED_OFF",
+      "kind": "switch",
+      "arms": {
+        "off": [
+          "MOJOLEARN_GRAPH_SOLVER_ASKED_OFF=1"
+        ],
+        "on": []
+      },
+      "default": "on",
+      "source": [
+        "autograd/solver_node.mojo SOLVER_ASKED_ONLY"
+      ],
+      "binding": [],
+      "bits_change": true,
+      "status": "default by construction (removes work only); timing to be recorded at the next measurement",
+      "note": "a solver's backward does the work of the asked gradients alone: pde's keeps no state where no coefficient's gradient is asked (the same words in u0); the continuous adjoint carries the state and its adjoint alone where args' gradient is not asked (bits change for y0's gradient of such a call: other steps of the backward integration). docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_SOLVER_ASKED_OFF.",
+      "grid": "exclude"
+    }
+  },
+  "removed": []
+}

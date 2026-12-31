@@ -3,6 +3,7 @@
 """THE WORDS OF ONE CALL of the stochastic differential equations' solvers, a leaf: the call's ints (SP_*), its float block
 (PC_*, then the parts the ints place), a path's ints (IS_*), and where a path's workspace holds what (`SdPlace`). Written by
 sde/sde_entry.mojo, read by the bodies on every column."""
+from autograd.solver_node import solver_segments
 from usermodel.arith import UF32P
 
 comptime IPtr = MutPointer[Int32, MutAnyOrigin]
@@ -33,7 +34,8 @@ comptime SP_NT = 21           # the times of ts
 comptime SP_LAUNCH = 22       # the steps one launch takes of a path
 comptime SP_KEEP = 23         # the states kept for the gradient (0: none)
 comptime SP_PATHS = 24        # the call's paths
-comptime SP_HEAD = 25
+comptime SP_STRIDE = 25       # the gradient: every SP_STRIDE-th state is kept, the others made again (0 or 1: every one)
+comptime SP_HEAD = 26
 #: from SP_HEAD on: the ticks of ts (SP_NT), then the steps between each two of them (SP_NT - 1; not adaptive)
 
 # ---------------------------------------------------------------- the float block's head
@@ -56,7 +58,9 @@ comptime IS_FLOOR = 7         # steps taken at the shortest length though their 
 comptime IS_ROWS = 8          # the states kept
 comptime IS_ROW = 9           # the backward pass: the kept state it stands at
 comptime IS_BRIDGE = 10       # the path's two ints (sde/brownian.mojo)
-comptime IS_LEN = 12
+comptime IS_BASE = 12         # the backward pass with a stride: the kept state its window starts at (-1: none yet)
+comptime IS_MADE = 13         # and the states of the window made so far, the kept one first
+comptime IS_LEN = 14
 
 comptime SD_RUNNING = 0
 comptime SD_DONE = 1
@@ -107,7 +111,9 @@ struct SdPlace(Copyable, Movable):
     var lam: Int       # d
     var next: Int      # d
     var theta: Int     # k
-    var kept: Int      # SP_KEEP x d
+    var kept: Int      # the kept states, d words each: SP_KEEP of them, or every `stride`-th
+    var made: Int      # with a stride: `stride` states, the window a segment's states are made again in
+    var stride: Int    # 1: every state is kept
     var words: Int
 
 
@@ -143,5 +149,16 @@ def sd_place(spec: IPtr, tree_words: Int) -> SdPlace:
     var next = lam + (d if pulls else 0)
     var theta = next + (d if pulls else 0)
     var rows = theta + (k if pulls else 0)
+    # THE KEPT STATES (lane w1224; the one arithmetic of every solver's node, autograd/solver_node.mojo `solver_segments`:
+    # plain whole numbers, since a device thread runs this).
+    # Of the SP_KEEP states a path may pass through (SP_KEEP - 1 steps) the forward keeps rows 0, k, 2 k, ..: one a
+    # segment and the one a last whole segment ends on; the backward makes a segment's k states again in the window.
+    # k = 1 (every caller before the lane, and the default): SP_KEEP states and no window, the words there were.
+    var stride = sp(spec, SP_STRIDE)
+    if stride < 1:
+        stride = 1
+    var slots = (solver_segments(kept - 1, stride) + 1) if pulls else 0
+    var window = stride if (pulls and stride > 1) else 0
+    var made = rows + slots * d
     return SdPlace(d, m, k, wide, stages, sp(spec, SP_TAB), y, whole, half, both, parts, area, inner, weight, spare, along, x,
-                   ends, scr_f, scr_g, tree, bars, lam, next, theta, rows, rows + kept * d)
+                   ends, scr_f, scr_g, tree, bars, lam, next, theta, rows, made, stride, made + window * d)

@@ -674,7 +674,7 @@ def um_record_value(text: String, texts: List[String]) raises -> UmRecord:
         return um_record_file(text)
     if len(texts) != 2:
         raise Error("TypeError: a program is the path it was saved to (a str), or a derived form of one, the list "
-                    + "[form, path] with form 'rot', 'dot', 'rot+dot', 'adjoint' or 'adjoint:y'; got a list of "
+                    + "[form, path] with form 'rot', 'dot', 'rot+dot', 'adjoint', 'adjoint:y', 'costate' or 'costate:y'; got a list of "
                     + String(len(texts)) + " strs")
     return um_derived_record(um_record_file(texts[1]), texts[0])
 
@@ -683,13 +683,15 @@ def um_derived_record(var record: UmRecord, form: String) raises -> UmRecord:
     """The derived form `form` ("rot", "dot" or "rot+dot": `_derive_record`; lane w1100: "adjoint" or "adjoint:y":
     `_adjoint_record`) of a program's record, read from its file or given by its words (lane w1098: a loaded program
     holds the models it solves by value)."""
-    if form == "adjoint" or form == "adjoint:y":
+    var costate = form == "costate" or form == "costate:y"  # (lane w1224: the adjoint form without args' part)
+    if form == "adjoint" or form == "adjoint:y" or costate:
         # (the two lists the form adds to are taken out and put back: no two fields of `record` are lent at once)
         var floats = List[Float32]()
         var params = List[Float32]()
         swap(floats, record.floats)
         swap(params, record.params)
-        var augmented = _adjoint_record(record.ints, floats, params, form == "adjoint:y", record.what)
+        var augmented = _adjoint_record(record.ints, floats, params, form == "adjoint:y" or form == "costate:y",
+                                        not costate, record.what)
         record.ints = augmented^
         swap(floats, record.floats)
         swap(params, record.params)
@@ -698,7 +700,7 @@ def um_derived_record(var record: UmRecord, form: String) raises -> UmRecord:
     var contract = form == "dot" or form == "rot+dot"
     if not rotate and not contract:
         raise Error("ValueError: '" + form + "' names no form of a saved program (the forms are 'rot', 'dot', "
-                    + "'rot+dot', 'adjoint' and 'adjoint:y')")
+                    + "'rot+dot', 'adjoint', 'adjoint:y', 'costate' and 'costate:y')")
     record.ints = _derive_record(record.ints, rotate, contract, record.what)
     return record^
 
@@ -1421,10 +1423,13 @@ def um_pull_plan(record: UmRecord, n_out: Int) raises -> List[Float32]:
 
 
 def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List[Float32], state_first: Bool,
-                    what: String) raises -> List[Int64]:
+                    carried: Bool, what: String) raises -> List[Int64]:
     """The ADJOINT FORM of a program record (the note above): the record's words; `floats` gains the float words of the
     nodes added and `params` the constant matrices. `state_first`: the record's input 0 is the state and its input 1 the
-    time; the derived record's inputs are the time, z and args' under either order."""
+    time; the derived record's inputs are the time, z and args' under either order. `carried` False (lane w1224, the
+    forms 'costate' and 'costate:y'): args' part q is not carried: z is [y | a], 2 n words, and the answer
+    [ f | -(df/dy)^T a ]: what a backward integration needs where no gradient of args is asked
+    (autograd/solver_node.mojo THE GRADIENT ASKED). args stay inputs: f reads them."""
     var r = _Words()
     var version = r.take(xi, what)
     _need(version == 1 or version == 2 or version == 3, what, -1, "an unknown program record version "
@@ -1457,7 +1462,8 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
     var state_shape = b.shapes[state_at]
     var n = state_shape.count()
     var k_total = 0
-    for k in range(2, n_in):  # small-loop(args' inputs)
+    var q_stop = n_in if carried else 2  # (args' inputs whose part of the adjoint is carried: all of them, or none)
+    for k in range(2, q_stop):  # small-loop(args' inputs)
         k_total += b.shapes[k].count()
     var big = 2 * n + k_total
     var kinds = List[Int64]()
@@ -1480,7 +1486,7 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
     added.append(UmShape(2, big, n))
     added.append(UmShape(2, big, n))
     var behind = 2 * n
-    for k in range(2, n_in):  # small-loop(args' inputs)
+    for k in range(2, q_stop):  # small-loop(args' inputs)
         cut_q.append(-(n_p + 3 + (k - 2)))
         added.append(UmShape(2, big, b.shapes[k].count()))
         offsets.append(behind)
@@ -1520,7 +1526,7 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
         var pulled = b.scaled(state_column, Float32(-1.0))
         var placed = b.product(cut_a, pulled)
         result = b.two(_OPS_ADD, result, placed)
-    for k in range(2, n_in):  # small-loop(args' inputs)
+    for k in range(2, q_stop):  # small-loop(args' inputs)
         if adj[k] < 0:
             continue
         var held_here = b.shapes[k].count()

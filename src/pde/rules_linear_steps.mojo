@@ -53,6 +53,7 @@ from core.native_json_value import (
 from autograd.function_rule_kit import RuleProgram, RuleCall, RuleBuild, rule_mark
 from autograd.function_rule_steps import _counting
 from autograd.rule_again import rule_again as _again, rule_run_again as _run  # the function called once more (lane w1110b)
+from autograd.solver_node import SOLVER_ASKED_ONLY
 
 #: the rule's number in the table of autograd/function_rules.mojo: the last of 8960 .. 8967, which no other module took
 comptime FN_RULE_STEPS = 8967
@@ -224,7 +225,16 @@ def _by_rates(call: RuleCall, mut r: RuleBuild, doc: JsonDoc, root: Int, dims: L
     var g_in = r.gradient()
     ref p = r.backward
     var g = p.reshape(g_in, dims)
-    var x_bar = _run(p, call.name + "_backward", again, [g], [String("grad")], String(""), dims)
+    # THE GRADIENT ASKED DECIDES THE WORK (lane w1224; autograd/solver_node.mojo): the rates' gradient is what reads the
+    # forward's states. Where neither the setting's nor the field's gradient is wanted (a coefficient that is data beside
+    # a start field that is learned) the backward is asked for the start fields' and the boundary value's alone: it
+    # keeps no state and makes no step again, and those gradients are the same words (pde/device/pde_adjoint.mojo WHAT
+    # READS A STATE)
+    var asked = String("")
+    comptime if SOLVER_ASKED_ONLY:
+        if not (r.wants(s) or r.wants(f)):
+            asked = String(", \"u0_only\": true")
+    var x_bar = _run(p, call.name + "_backward", again, [g], [String("grad")], asked, dims)
     var v_bar = -1
     if waves and r.wants(v):
         v_bar = p.output(x_bar, 1, dims)

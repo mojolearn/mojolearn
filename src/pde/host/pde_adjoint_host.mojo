@@ -5,6 +5,7 @@
 steps are the solvers' own (pde/host/pde_host.mojo `host_*_step`). Every step is split across the host's cores in the family's
 chunks of points; the loops over steps and sweeps are the method's own order."""
 from core.host_parallel import host_parallelize
+from autograd.solver_node import SolverStates
 from pde.pde_body import PdePtr, PDE_BC_DIRICHLET, PDE_BC_NEUMANN, PDE_RED_SUM, PDE_TERM_VALUE, pde_fill_point
 from pde.pde_plan import (
     PdeRequest, PdeStep, PDE_OP_HEAT_BACKWARD, PDE_OP_ADVECTION_BACKWARD, PDE_OP_WAVE_BACKWARD, PDE_HEAT_EXPLICIT, PDE_HEAT_JACOBI,
@@ -197,14 +198,16 @@ struct _Pull(Movable):
     var work: List[Float32]
     var sweeps: List[Float32]
     var n: Int
+    var walks: Bool  # False: no state of the forward is read (pde/pde_plan.mojo `PdeRequest.states`)
 
-    def __init__(out self, r: PdeRequest, k: Int, segments: Int):
+    def __init__(out self, r: PdeRequest, held: SolverStates):
         var n = r.size()
         var waves = r.op == PDE_OP_WAVE_BACKWARD
         var solves = r.op == PDE_OP_HEAT_BACKWARD and r.scheme != PDE_HEAT_EXPLICIT
         var sweeps = solves and r.scheme == PDE_HEAT_JACOBI
-        self.states = List[Float32](length=(k + 2) * n, fill=Float32(0))
-        self.kept = List[Float32](length=(2 if waves else 1) * segments * n, fill=Float32(0))
+        self.walks = held.walks
+        self.states = List[Float32](length=held.window() * n, fill=Float32(0))
+        self.kept = List[Float32](length=held.kept() * n, fill=Float32(0))
         self.lam = List[Float32](length=3 * n, fill=Float32(0))
         self.taken = List[Float32](length=n, fill=Float32(0))
         self.velocity = List[Float32](length=n if waves and r.in1 == 0 else 1, fill=Float32(0))
@@ -213,8 +216,9 @@ struct _Pull(Movable):
         self.n = n
 
     def state(mut self, m: Int) -> PdePtr:
-        """State u_(c + m) of the segment that starts at step c (m from -1)."""
-        return _list_ptr(self.states).unsafe_offset((m + 1) * self.n)
+        """State u_(c + m) of the segment that starts at step c (m from -1); where no state is read, the one field the
+        transposed steps are handed (pde/device/pde_adjoint.mojo `_Pull.state`)."""
+        return _list_ptr(self.states).unsafe_offset(((m + 1) if self.walks else 1) * self.n)
 
     def adjoint(mut self, which: Int) -> PdePtr:
         return _list_ptr(self.lam).unsafe_offset(which * self.n)
@@ -258,8 +262,12 @@ def _pull_sweeps[varied: Bool](r: PdeStep, k: PdePtr, mut w: _Pull, rate: PdePtr
     var x = _list_ptr(w.sweeps)
     var share = x.unsafe_offset((r.iters + 1) * n)
     var rhs = x.unsafe_offset((r.iters + 2) * n)
-    _host_copy(b, x, n)
-    for q in range(r.iters):  # driver-loop: over the fixed Jacobi sweeps
+    # (lane w1224: the iterates feed the rates' gradient alone; where it is not asked the sweeps are not run again and the
+    # pulls read the iterates' words as they were made, zeros: pde/device/pde_adjoint.mojo `_pull_sweeps`)
+    var sweeps_made = r.iters if w.walks else 0
+    if w.walks:
+        _host_copy(b, x, n)
+    for q in range(sweeps_made):  # driver-loop: over the fixed Jacobi sweeps
         host_jacobi_sweep[varied, False](r, k, k, b, x.unsafe_offset(q * n), x.unsafe_offset((q + 1) * n), r.coef[PC_G])
     _clear(rhs, n)
     var lam = w.adjoint(at)
@@ -321,10 +329,13 @@ def _pull[varied: Bool](r: PdeRequest) raises:
     """The whole backward (pde/device/pde_adjoint.mojo THE STATES)."""
     var n = r.size()
     var waves = r.op == PDE_OP_WAVE_BACKWARD
-    var stride = min(r.stride(), max(r.steps, 1))
-    var segments = max((r.steps + stride - 1) // stride, 1)
-    var w = _Pull(r, stride, segments)
-    var width = 2 if waves else 1
+    # (lane w1224: the one arithmetic of every solver's node, autograd/solver_node.mojo; the device's `_pull` says the rest)
+    var held = r.states()
+    var walks = held.walks
+    var stride = held.stride()
+    var segments = held.segments()
+    var w = _Pull(r, held)
+    var width = held.width
     var u0 = _ptr(r.in0)
     var k = host_coefficient(r, u0)
     var now = r.step()
@@ -372,11 +383,15 @@ def _pull[varied: Bool](r: PdeRequest) raises:
             if waves and segment > 0:
                 _host_copy(slot.unsafe_offset(n), w.state(-1), n)
         # (the last state of a segment is read by the solve's rates alone)
-        for m in range(count if solves else count - 1):  # driver-loop: over the segment's steps
-            _advance[varied](now, k, vel, w, c + m, m)
+        if walks:
+            for m in range(count if solves else count - 1):  # driver-loop: over the segment's steps
+                _advance[varied](now, k, vel, w, c + m, m)
         for left in range(count):  # driver-loop: over the segment's steps, the last first
             var m = count - 1 - left
             _pull_step[varied](now, k, w, rate, of_v, c + m, m, at)
+    if not walks:  # (the planes hold what the pulls made of the one handed field: not the rates' gradient, which is not asked)
+        for a in range(r.rank):  # driver-loop: over the grid's axes
+            _clear(rate.unsafe_offset(a * n), n)
     var taken = _list_ptr(w.taken)
     var gr = host_grid(now)
     var of_edge = _ptr(r.out_t)
