@@ -2185,6 +2185,36 @@ workflow, the wheel sizes and the freeze WAIT, as each line says.
   import above names that module, and `core_reach.py --budget write` records the smaller row. (Found by reading the import
   lines; the run in `~/mojolearn-evidence/w967/needs.txt` part D measures what is left.)
 
+## Andrew's directions of 2026-12-31 (afternoon): what 0.9.2 still takes in, and what waits until after it
+
+Andrew: "there are several things i want to finish up. we started adding some algos.... i'd liek to finish doing that.
+they should have verify and fault injection exposed to other languages etc. we are working on composition and doing it
+in an extensible way. i would like to continue that. we are doing optimization and auto differentiation and iwant to
+continue with that. ... making mojolearn friendly to ai agents ... i want to continue with that. ... there are a lot of
+things i want to still add to and include in 0.9.2 BEFORE renaming". Then: "ok please do everything. do what you think
+is best. use up to 2 fable subagents at a time. ... I want to see if we can get the max code out of this release. so
+maybe have a lane investigate that. ... if we can do things in parallel i think we should."
+
+| Item | Lane | State |
+|---|---|---|
+| The regen101 list (generator problem, fault patch, merge checks, agent tool tests) | w1226 (Opus) | started 2026-12-31 |
+| Optimizer: every switch judged (default on where it is obviously right: AGENTS.md part 5 "Fable judges the optimizer's switches"); `Program.fit(checkpoint_every=)` ADDED (the same word the PDE solvers and `Session.scan` use); constant fold across calls; the Sequential chain in training | w1223 (Fable) | started 2026-12-31 |
+| Optimizer track E: solver gradients as nodes of the one step record (item 7 of the ten) | w1224 (Fable) | started 2026-12-31 |
+| MAX in this release: what of Modular's MAX our source imports and our packages carry, what each would take to remove, and the removals that are confined | w1225 (Opus) | started 2026-12-31 |
+| Parameter gradients still taken as numbers: `astro` (`mu`, `j2`, drag) | w1227 (Opus) | started 2026-12-31 |
+| Parameter gradients still taken as numbers: `signal.whittaker_henderson` `lamb`, `signal.freqs` / `freqs_zpk` `worN`, `ndimage` Gaussian `sigma` | w1228 (Opus) | started 2026-12-31 |
+| The new families (operators, SDE, multigrid, DAE, DDE, PDE gradients): every public name has a verify test, a fault arm, every language, the member interface and the optimizer's declared properties; method coverage 7 owed, 4 with no test | w1229 (Opus) | started 2026-12-31 |
+| Template refactor ("a new language is five things") | after w1226 merges | owed |
+| Finite elements | - | held by Andrew (2026-12-30) until the families above have run |
+
+### AFTER 0.9.2, and only then: isoml.org, the rename and the repository move
+
+Andrew, 2026-12-31: "we eventually BUT NOT IMMEDIATELY want to migrate to isoml.org and rename and move repo but i want
+to do that AFTER 0.9.2 AFTER AFTER AFTER." Nothing of it is done before 0.9.2 is released: no name, domain, package,
+import, repository or documentation change. The lookups another session made on 2026-12-31 (DNS, mail, site, package
+names) are in `~/mojolearn-evidence/isoml-*`, `iso-first.*`, `pypi-lookup.*` and `publisher-lookup.*`; they changed
+nothing in this repository.
+
 ## After 0.9.2 (Andrew, 2026-12-30: "add this to our plan and any leftovers to our plan maybe for post release")
 
 Collected by lane w1158 from the records of lanes w1100 to w1154. None is needed for the release to be right. Where a row says an
@@ -2482,5 +2512,5 @@ Order from here: fix wave merged -> integration job until green -> real catalog 
 exports switch applied -> integration job -> push -> ONE compile on the CPU box (main + fast pass; the sm_89
 identical library built there; recipes; R install check; type checkers) -> NVIDIA device column -> one fix wave.
 
-Waiting on Andrew: `Program.fit(checkpoint_every=)` (a new public parameter; not added); an AMD bug-finding pass
+Waiting on Andrew: (`Program.fit(checkpoint_every=)`: answered 2026-12-31, added by lane w1223); an AMD bug-finding pass
 (needs his word to rent); whether a coarsest multigrid level's P and R should be empty (as now) or absent.

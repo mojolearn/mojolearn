@@ -1516,3 +1516,13 @@ Replaced by Andrew's "reduce number of fable subagents at a time to 1" (2026-12-
 >   generator or script, on the laptop or on any box (2026-12-21: "NO AGENT SHOULD BE DOING ANY OF THAT"): the
 >   orchestrator alone runs things, locally and remotely. A lane that ran anything says so in its reply.
 >   Every brief and spawn prompt carries these limits.
+
+### How many lanes at once: Fable count replaced 2026-12-31
+
+Replaced by Andrew's "use up to 2 fable subagents at a time. but use judicioulously only for complicated things"
+(2026-12-31). The earlier text, verbatim:
+
+> - **How many lanes at once (Andrew, 2026-12-30).** At most TEN Opus lanes, "judicious about it": a lane is started only
+>   when its files are its own (no other running lane writes them) and the orchestrator can read its report and merge
+>   it without a queue forming; at most ONE Fable lane, for work that is very difficult, performance-critical or needs
+>   the best judgment. A subagent starts no subagents. Lanes in flight are never interrupted to meet the count.

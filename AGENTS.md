@@ -1289,7 +1289,8 @@ count. "The library's public functions" means the C functions the library export
   down with every session.
 - **How many lanes at once (Andrew, 2026-12-30).** At most TEN Opus lanes, "judicious about it": a lane is started only
   when its files are its own (no other running lane writes them) and the orchestrator can read its report and merge
-  it without a queue forming; at most ONE Fable lane, for work that is very difficult, performance-critical or needs
+  it without a queue forming; at most TWO Fable lanes (Andrew, 2026-12-31: "use up to 2 fable subagents at a time.
+  but use judicioulously only for complicated things"), for work that is very difficult, performance-critical or needs
   the best judgment. A subagent starts no subagents. Lanes in flight are never interrupted to meet the count.
 - **Only Fable does optimization work (Andrew, 2026-12-30: "add agents.md rule that only fable does optimization
   work").** The optimizer for composed programs and automatic differentiation in composition (graph passes, kernel
@@ -1299,6 +1300,17 @@ count. "The library's public functions" means the C functions the library export
   change an optimizer pass. An Opus lane already writing one when this rule was given finishes (lanes in flight
   are never interrupted) and its work is then read by a Fable lane before it merges. The count of Fable lanes at
   once is the count rule above; it is Andrew's to raise.
+- **Fable judges the optimizer's switches; not everything waits for a measurement (Andrew, 2026-12-31: "FABLE
+  SHOULD JUDGE DON"T LEAVE THINGS TOBE TESTED ALWAYS. let fable agent decide where appropritate to just TURN ON the
+  ... optimizer because sometimes it is obvious and SOMETIMES fable can make apprpirate judgment without measuring
+  and i want to do that for the optimizer").** For the optimizer of the bullet above, a Fable lane decides each
+  pass's default by its own judgment: where a pass is obviously right (it removes work, or it performs the same
+  operations in the same order, and its proof is read through) the lane makes it the DEFAULT, with a `_OFF` define
+  and the reasoning written beside the switch, and no A/B is owed for it. A pass stays off behind its define only
+  where the lane names the specific doubt a machine must decide, with the run that decides it. This narrows
+  "Experiments" (default off until an A/B) for optimizer passes only. It does not change the identity contract (a
+  pass on in `identical` is on for every vendor and the host column together; a pass that changes arithmetic is
+  `fast` only), and it does not let a measured winner be deleted on reasoning.
 - **Only the orchestrator merges (Andrew, 2026-12-30).** A lane commits in its own worktree and stops there. Every
   merge into the integration branch, every conflict resolution on it and every push is the orchestrator's. A lane may
   merge the LOCAL integration branch INTO its own branch to stay current; it never merges another lane's branch, and
