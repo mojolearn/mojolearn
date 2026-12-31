@@ -1,7 +1,7 @@
 diff --git a/training/rules_optimizer_steps.mojo b/training/rules_optimizer_steps.mojo
 --- a/training/rules_optimizer_steps.mojo
 +++ b/training/rules_optimizer_steps.mojo
-@@ -123,2 +123,3 @@
+@@ -150,2 +150,3 @@
  def _square(mut s: RuleStatement, beta: Int, before: Int, g: Int) raises -> Int:
 +    return _f(s, String("b*v+(1-b)*g*g"), String("b,v,g"), [beta, before, s.hold(g)])  # SABOTAGE w1250-second-moment-still
      return _f(s, String("b*v+(1-b)*g*g"), String("b,v,g"), [beta, before, g])
