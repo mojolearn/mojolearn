@@ -103,6 +103,27 @@ def test_check_fails_on_a_collision():
     assert not chk.check_identifiers("go", [rows[0], ("type:KMeans", "method", "fitPredict", "FitPredict")])
 
 
+def test_python_one_name_over_an_array_form_and_a_tensor_form():
+    """Python writes forward and forward_tensor as two private defs under one method: three names, no collision; two array
+    forms of one name are no such pair."""
+    template = chk.template_of("python")
+    array = {"name": "forward", "public": "forward", "op": "TRANSFORM", "inputs": [{"name": "X"}], "params": []}
+    tensor = {"name": "forward_tensor", "public": "forward", "admit": True, "arrays": [], "inputs": [],
+              "params": [{"name": "x", "reading": "tensor", "required": True}]}
+    first, place = template.tensor_first, template.tensor_place
+    try:
+        template.tensor_first = lambda m: "x" if m is tensor else None
+        template.tensor_place = lambda m: (0, "x")
+        renamed, one_names = template.one_name_forms([array, tensor])
+        assert template.one_name_forms([array, dict(array)]) == ({}, [])
+    finally:
+        template.tensor_first, template.tensor_place = first, place
+    assert renamed == {id(array): "_forward_array", id(tensor): "_forward_tensor"} and one_names == [("forward", (0, "x"))]
+    rows = [("class:Conv2d", "method", "forward", "forward"), ("class:Conv2d", "method", "forward", renamed[id(array)]),
+            ("class:Conv2d", "method", "forward_tensor", renamed[id(tensor)])]
+    assert not chk.check_identifiers("python", rows)
+
+
 def test_check_folds_case_in_a_file_scope():
     rows = [("file:+mojolearn", "function", "Fft", "Fft"), ("file:+mojolearn", "function", "fft", "fft")]
     assert chk.check_identifiers("matlab", rows)

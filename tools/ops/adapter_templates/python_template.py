@@ -983,6 +983,24 @@ def tensor_place(m):
     return names.index(tensor_first(m)), tensor_first(m)
 
 
+def one_name_forms(methods):
+    """The array form and the tensor form of one Python name (Conv2d's forward and forward_tensor): ({id(method): its private
+    def's name}, [(the one name, `tensor_place` of its tensor form)]). `class_lines` writes the two private defs and the one
+    method that chooses between them; `identifiers` names the same three."""
+    by_def = {}
+    for m in methods:
+        by_def.setdefault(def_name(m), []).append(m)
+    renamed, dispatch = {}, []
+    for pname, ms in by_def.items():
+        tensor = [m for m in ms if tensor_first(m)]
+        if len(ms) == 2 and len(tensor) == 1:
+            other = ms[0] if ms[1] is tensor[0] else ms[1]
+            renamed[id(tensor[0])] = "_%s_tensor" % pname
+            renamed[id(other)] = "_%s_array" % pname
+            dispatch.append((pname, tensor_place(tensor[0])))
+    return renamed, dispatch
+
+
 def def_name(m):
     """The name of a method's def: its protocol's dunder, else its public name (offer.public_name: MCMC's fit is
     Python's `run`)."""
@@ -2497,17 +2515,7 @@ def _class_body(e):
     # lane adapt2 (nn-graph2 W3): two methods of one Python name, one taking a session tensor first (forward_tensor's
     # python_name "forward"): each its private def, and Python's one method dispatching on the first argument (a tensor
     # id: the tensor form, nothing downloaded; anything else: the array form)
-    by_def = {}
-    for m in e["offered_methods"]:
-        by_def.setdefault(def_name(m), []).append(m)
-    renamed, dispatch = {}, []
-    for pname, ms in by_def.items():
-        tensor = [m for m in ms if tensor_first(m)]
-        if len(ms) == 2 and len(tensor) == 1:
-            other = ms[0] if ms[1] is tensor[0] else ms[1]
-            renamed[id(tensor[0])] = "_%s_tensor" % pname
-            renamed[id(other)] = "_%s_array" % pname
-            dispatch.append((pname, tensor_place(tensor[0])))
+    renamed, dispatch = one_name_forms(e["offered_methods"])
     # lane adapt2 (lm3c: CausalLM.blocks): a method Python exposes as a TUPLE PROPERTY of its items (manifest
     # "python_tuple_property": {"count": <the attribute giving the item count>}): the method private, the property the
     # tuple of its calls over range(count)
@@ -4590,12 +4598,16 @@ def identifiers(plans):
         for p in e["params"]:
             yield scope, "param", p["name"], p["name"]
             yield "def:%s.__init__" % cls, "param", p["name"], p["name"]
+        renamed, one_names = one_name_forms(e["offered_methods"])
+        for pname, _place in one_names:
+            yield scope, "method", pname, pname  # (the one method over an array form and a tensor form, each a private def)
         for m in e["offered_methods"]:
             if m.get("protocol") is not None:
                 continue
-            yield scope, "method", m["name"], def_name(m)
+            written = renamed.get(id(m)) or def_name(m)
+            yield scope, "method", m["name"], written
             for p in m.get("params", []):
-                yield "def:%s.%s" % (cls, def_name(m)), "keyword", p["name"], p["name"]
+                yield "def:%s.%s" % (cls, written), "keyword", p["name"], p["name"]
         for a in e["offered_attributes"]:
             yield scope, "attribute", a["name"], a.get("py_name", a["name"])
         for c in e.get("named_ctors") or ():
