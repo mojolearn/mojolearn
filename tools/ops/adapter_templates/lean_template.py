@@ -826,7 +826,7 @@ def method_doc(e, m):
     # (2026-12-16: the method's own text, the schema's method "doc", before the text of its standard name; then its
     # keywords' and outputs' texts, `method_values_doc`, which Lean's hover shows with it)
     # (audit w660a: an escaped binder says which core argument it is, `binder_note`; "" for every other method)
-    return doc((m.get("doc") or METHOD_DOCS[pname]) + method_forms_doc(m) + table_doc(e, m) + split
+    return doc((m.get("doc") or METHOD_DOCS[pname]) + "".join(plan.method_notes(m, METHOD_NOTES)) + table_doc(e, m) + split
                + note + binder_note(m) + method_values_doc(m))
 
 
@@ -855,17 +855,12 @@ def table_doc(e, m):
     return ""
 
 
-def method_forms_doc(m):
-    """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in Lean's words."""
-    extra = ""
-    if m.get("x_rank4"):
-        # "x_rank4" (MOJOLEARN_INPUT_X4): a rank-4 NDArray is the core's n x (c * h * w) C-order matrix as it is
-        extra += " `X` may be images: an NDArray of shape #[n, c, h, w]."
-    if m.get("fit_keywords_of"):
-        extra += " Other `kwargs` are the fit keywords of the estimator given as `%s`." % m["fit_keywords_of"]
-    if m.get("label_sets"):
-        extra += " `y` is one NDArray of labels (numbers or texts) per sample."
-    return extra
+#: what a method also takes, a sentence each (plan.method_notes)
+METHOD_NOTES = {
+    "x_rank4": " `X` may be images: an NDArray of shape #[n, c, h, w].",
+    "fit_keywords_of": " Other `kwargs` are the fit keywords of the estimator given as `%s`.",
+    "label_sets": " `y` is one NDArray of labels (numbers or texts) per sample.",
+}
 
 
 # (Deleted, lane mlb-fix: `label_sets`, this template's own reading of the manifest's "python_ragged" (8 lines). The
@@ -1749,11 +1744,11 @@ def one_state(f):
     """audit w632a: (its class or None, the output's name) when the function's one output is ONE new state (kind
     "state"); None for any other function. The class is the output's declared class (kind_name) when the estimator
     parts write it, else None: the generic `Estimator`."""
-    outs = f.get("outputs") or []
-    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+    one = plan.one_state(f)
+    if one is None:
         return None
-    cls = outs[0].get("kind_name")
-    return (cls if cls in CLASSES else None), outs[0]["name"]
+    cls = one.get("kind_name")
+    return (cls if cls in CLASSES else None), one["name"]
 
 
 def outputs_states(f):

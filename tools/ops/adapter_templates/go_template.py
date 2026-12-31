@@ -329,21 +329,6 @@ def sentence(text):
     return t + "." if t else ""
 
 
-def py_literal(v):
-    """A value as Python writes it (for the docs only)."""
-    if v is None:
-        return "None"
-    if v is True:
-        return "True"
-    if v is False:
-        return "False"
-    if isinstance(v, str):
-        return "'%s'" % v
-    if isinstance(v, list):
-        return "(%s)" % ", ".join(py_literal(x) for x in v)
-    return repr(v)
-
-
 class Names:
     """Every Go identifier the package declares: the runtime's and the generated ones; a second taker is refused."""
 
@@ -756,13 +741,13 @@ def fit_method(e):
 def param_doc(p):
     text = sentence(p.get("doc"))
     if p.get("choices"):
-        text += " One of %s." % ", ".join(py_literal(c) for c in p["choices"])
+        text += " One of %s." % ", ".join(plan.python_text(c) for c in p["choices"])
     if p.get("required"):
         text += " Required."
     elif p["has_default_number"]:
         text += " Default: %s." % p["default_number"]
     else:
-        text += " Default: %s." % py_literal(p.get("default"))
+        text += " Default: %s." % plan.python_text(p.get("default"))
     return text.strip()
 
 
@@ -988,7 +973,7 @@ def field_default(p):
         return ""
     if p["has_default_number"]:
         return str(p["default_number"])
-    return py_literal(p.get("default"))
+    return plan.python_text(p.get("default"))
 
 
 def field_doc(p):
@@ -997,7 +982,7 @@ def field_doc(p):
     Python writes it. One line (a trailing comment)."""
     text = sentence(p.get("doc"))
     if p.get("choices"):
-        text += " One of %s." % ", ".join(py_literal(c) for c in p["choices"])
+        text += " One of %s." % ", ".join(plan.python_text(c) for c in p["choices"])
     if p.get("required"):
         text += " Required."
     if p.get("positions"):
@@ -1210,7 +1195,7 @@ def method_help_go(go, m):
     if keys:
         out.append("// Keyword options (Keyword(name, value)):")
         for p in keys:  # driver-loop: over the method's keywords (generation time)
-            default = "required" if p.get("required") else "default %s" % py_literal(p.get("default"))
+            default = "required" if p.get("required") else "default %s" % plan.python_text(p.get("default"))
             out += comment_wrap("%s: %s (%s%s)." % (p["name"], sentence(p["doc"]).rstrip("."), default,
                                                     list_help_go(p)), "//   - ", "//     ")
         out.append("//")
@@ -1223,6 +1208,17 @@ def method_help_go(go, m):
     return out
 
 
+#: what a method also takes, a sentence each (plan.method_notes; runtime_table.go: a *Table is an Array)
+METHOD_NOTES = {
+    "x_table": " X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent "
+               "for the call.",
+    "x_rank4": " X may be a rank-4 *Tensor (n x c x h x w, a CNN's images): it goes as n rows of c*h*w values in C "
+               "order (MOJOLEARN_INPUT_X4).",
+    "fit_keywords_of": " Keyword(name, v) passes a fit keyword of the estimator given as %s (Python's **fit_params): the "
+                       "core forwards it and refuses an unknown name in that estimator's words.",
+}
+
+
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): what the caller hands over;
     the runtime adds nothing (a rank-4 Tensor is already n rows of c*h*w in C order: Tensor.view). (The method's own
@@ -1231,21 +1227,7 @@ def method_forms_doc(m):
     if m.get("go_taken"):
         # lane left-rust (the naming rule's step 2, go_offered)
         out += " Its Go name: %s is another member's of this type (the package's names rule)." % m["go_taken"]
-    if m.get("x_table"):
-        # lane forms-c (plan.TABLE_FORM, method key x_table): the X of rows may be THE TABLE X (runtime_table.go: a
-        # *Table is an Array, MOJOLEARN_X_TABLE), its columns lent for the call
-        out += (" X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent "
-                "for the call.")
-    if m.get("x_rank4"):
-        # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word
-        out += (" X may be a rank-4 *Tensor (n x c x h x w, a CNN's images): it goes as n rows of c*h*w values in C "
-                "order (MOJOLEARN_INPUT_X4).")
-    if m.get("fit_keywords_of"):
-        # the nested estimator's fit keywords (Python's **fit_params), forwarded by the core by that estimator's names
-        out += (" Keyword(name, v) passes a fit keyword of the estimator given as %s (Python's **fit_params): the "
-                "core forwards it and refuses an unknown name in that estimator's words." % m["fit_keywords_of"])
-    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
-    return out
+    return out + "".join(plan.method_notes(m, METHOD_NOTES))
 
 
 def method_go(t, m, var, call_options, record=None):
@@ -2676,10 +2658,10 @@ def one_state_type(names, f):
     """audit w632a: the Go type a function returns when its one output is ONE new state (kind "state"): the generated
     type of its declared class (`*SingleCellData`, when estimators_go made it), else `Estimator`; None for any other
     function (it returns its Outputs)."""
-    outs = f.get("outputs") or []
-    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+    one = plan.one_state(f)
+    if one is None:
         return None
-    cls = outs[0].get("kind_name")
+    cls = one.get("kind_name")
     return "*%s" % type_name(cls) if cls and cls in names.wrapped else "Estimator"
 
 

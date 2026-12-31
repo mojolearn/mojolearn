@@ -1172,6 +1172,13 @@ def mojo_doc_text(text):
     return " ".join(str(text).split()).replace("\\", "\\\\").replace('"', '\\"')
 
 
+#: what a method also takes, a sentence each (plan.method_notes)
+METHOD_NOTES = {
+    "x_rank4": " Images (n, c, h, w) go as x of rows n and cols c * h * w, C order.",
+    "fit_keywords_of": " fit_params_keys / fit_params_values: the fit keywords of the estimator given as %s.",
+}
+
+
 def mojo_forms_doc(m):
     """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in Mojo's words ("" for none).
     First the method's own text (the schema's method "doc", 2026-12-16), its keywords' (name, default, text) and its
@@ -1194,14 +1201,7 @@ def mojo_forms_doc(m):
             for o in m.get("outputs") or [] if o.get("doc")]
     if outs:
         extra += " Outputs: " + "; ".join(outs) + "."
-    if m.get("x_rank4"):
-        # "x_rank4" (MOJOLEARN_INPUT_X4): X is the C form already: n rows of c * h * w values in C order
-        extra += " Images (n, c, h, w) go as x of rows n and cols c * h * w, C order."
-    if m.get("fit_keywords_of"):
-        extra += (" fit_params_keys / fit_params_values: the fit keywords of the estimator given as %s."
-                  % m["fit_keywords_of"])
-    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core lays exog out)
-    return extra
+    return extra + "".join(plan.method_notes(m, METHOD_NOTES))
 
 
 def _method_variant(m, weighted, labels, fit_params, no_y=False):

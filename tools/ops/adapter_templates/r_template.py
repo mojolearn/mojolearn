@@ -409,16 +409,10 @@ def constructor_formals(e):
     return text
 
 
-def column_doc(e, p):
-    """The manifest's devices / modes (ABI 7) said beside the `device` and `numeric_mode` parameters: what the
-    estimator's family has kernels for; the installed library runs one column and mode of them."""
-    if p["name"] == "device":
-        return (" Kernels exist for: %s; this package runs on the column of the core library it was installed "
-                "against (mojolearn_column())." % ", ".join(e["devices"]))
-    if p["name"] == "numeric_mode":
-        return (" Kernels exist for: %s; the installed core library runs one of them (mojolearn_column())."
-                % ", ".join(e["modes"]))
-    return ""
+#: what is said beside `device` and `numeric_mode` (plan.column_doc)
+COLUMN_DOC = {"device": " Kernels exist for: %s; this package runs on the column of the core library it was installed "
+                        "against (mojolearn_column()).",
+              "numeric_mode": " Kernels exist for: %s; the installed core library runs one of them (mojolearn_column())."}
 
 
 #: (2026-12-16) said on the man page of every parameter or array the manifest marks "positions": R gives them as R
@@ -470,7 +464,7 @@ def estimator_positions_doc(e):
 
 
 def param_doc(e, p):
-    return "%s%s%s" % (doc_line(p["doc"]), position_doc(p), column_doc(e, p))
+    return "%s%s%s" % (doc_line(p["doc"]), position_doc(p), plan.column_doc(e, p["name"], COLUMN_DOC))
 
 
 def default_doc(p):
@@ -2459,7 +2453,7 @@ def rd_page(name, title, description, usages, arguments, value, aliases=(), exam
 def table_doc(e):
     """lane forms-c (plan TABLE_FORM): the man page's sentence on THE TABLE X for an estimator whose family reads text
     columns (`text_x`) and whose methods take a table (`x_table`); "" for any other."""
-    if not e.get("text_x") or not any(plan.method_of(m).get("x_table") for m in e["offered_methods"]):
+    if plan.table_x(e, e["offered_methods"]) != "text":
         return ""
     return (" X may be a data frame with character and factor columns: those named by cat_features are read as "
             "categories (a factor by its codes and levels, NA the missing category); the fitted model keeps its "

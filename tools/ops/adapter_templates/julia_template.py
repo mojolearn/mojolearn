@@ -944,26 +944,21 @@ def slot_name(e, m):
     return slot_of("_M_", e["name"], m["name"])
 
 
-def column_doc(e, p):
-    if p["name"] == "device":
-        return " Kernels exist for: %s; the package runs on the column of the library it loaded (mojolearn_column())." % (
-            ", ".join(e["devices"]))
-    if p["name"] == "numeric_mode":
-        return " Kernels exist for: %s; the loaded library runs one of them (mojolearn_column())." % (
-            ", ".join(e["modes"]))
-    if p.get("positions"):
-        # (2026-12-16) the core takes Julia's 1 from a position it is given (src/core/index_base.mojo)
-        return " A position, counted from 1 as Julia counts (0 and negative values are refused)."
-    return ""
+#: what is said beside `device` and `numeric_mode` (plan.column_doc)
+COLUMN_DOC = {"device": " Kernels exist for: %s; the package runs on the column of the library it loaded (mojolearn_column()).",
+              "numeric_mode": " Kernels exist for: %s; the loaded library runs one of them (mojolearn_column())."}
+#: and beside a position: the core takes Julia's 1 from one it is given (src/core/index_base.mojo)
+POSITION_DOC = " A position, counted from 1 as Julia counts (0 and negative values are refused)."
 
 
 def table_doc(e):
     """lane forms-c (plan TABLE_FORM): the docstring's lines on THE TABLE X, read from the plans: an estimator whose
     family reads text columns (`text_x`) says so; one whose methods take a table (`x_table`) of numbers says that; none
     for an estimator whose methods take no table."""
-    if not any(plan.method_of(m).get("x_table") for m in e["offered_methods"]):
+    table = plan.table_x(e, e["offered_methods"])
+    if table is None:
         return []
-    if e.get("text_x"):
+    if table == "text":
         return ["`X` may also be a table: a NamedTuple of column vectors (a Tables.jl column table, as "
                 "`Tables.columntable(df)` gives it). Number columns are read as they are; text columns (strings, "
                 "with `missing`) and CategoricalArrays are categories, read where `cat_features` names them.", ""]
@@ -1028,7 +1023,8 @@ def estimator_doc_parts(e):
         for p in e["params"]:
             choices = " One of: %s." % ", ".join(json.dumps(c) for c in p["choices"]) if p.get("choices") else ""
             kws.append("- `%s` (%s): %s%s%s" % (p["name"], default_doc(p), doc_line(p["doc"]), choices,
-                                                 column_doc(e, p)))
+                                                 plan.column_doc(e, p["name"], COLUMN_DOC)
+                                                 or (POSITION_DOC if p.get("positions") else "")))
         tail.append("")
     tail.append("# Methods")
     shown_methods = [m for m in e["offered_methods"] if not m.get("julia_hidden")]

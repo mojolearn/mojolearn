@@ -658,17 +658,17 @@ def value_type(p):
             + ("|positions" if p.get("positions") or p.get("position") else ""))
 
 
+#: what is said beside `device` and `numeric_mode` (plan.column_doc)
+COLUMN_DOC = {"device": " Kernels exist for: %s; the loaded library runs one column (mojolearn.Model.column()).",
+              "numeric_mode": " Kernels exist for: %s."}
+
+
 def param_doc(devices, modes, p):
     """A value plan's doc line; `devices` / `modes` the estimator's (a function's: none)."""
     default = "required" if p["required"] else (
         "default %s" % (SPECIAL.get(str(p["default_number"]).lower(), str(p["default_number"]))
                         if p["has_default_number"] else json.dumps(p["default"])))
-    extra = ""
-    if p["name"] == "device" and devices:
-        extra = " Kernels exist for: %s; the loaded library runs one column (mojolearn.Model.column())." % ", ".join(
-            devices)
-    if p["name"] == "numeric_mode" and modes:
-        extra = " Kernels exist for: %s." % ", ".join(modes)
+    extra = plan.column_doc({"devices": devices, "modes": modes}, p["name"], COLUMN_DOC)
     if p["named_value"]:
         # lane forms-b (plan "named_value": MultiLabelBinarizer classes): the gateway sends the value as MATLAB holds
         # it, by its "array" type: a cell of texts as TEXTS, an integer-class array as INTEGERS (exact), numbers as ARRAY
@@ -685,7 +685,7 @@ def method_doc(m):
     if m.get("doc"):
         # (2026-12-16) the method's own text (the schema's method "doc"), after the line naming it
         text += " " + doc_line(m["doc"])
-    return text + method_forms_doc(m)
+    return text + "".join(plan.method_notes(m, METHOD_NOTES))
 
 
 def method_value_help(m, indent="            "):
@@ -709,17 +709,18 @@ def method_value_help(m, indent="            "):
     return lines
 
 
-def method_forms_doc(m):
-    """Lane forms-b round 2 (wiring-core's method keys): what the method also takes, in MATLAB's words."""
-    extra = ""
-    if m.get("x_rank4"):
-        # "x_rank4" (MOJOLEARN_INPUT_X4): the gateway passes an n x c x h x w X as n rows of c*h*w in C order
-        extra += " X may be an n x c x h x w array of images."
-    if m.get("fit_keywords_of"):
-        # "fit_keywords_of" (RFE.fit(**fit_params)): any other name-value pair goes to that estimator's fit
-        extra += " Other name-value pairs are the fit keywords of the estimator given as %s." % m["fit_keywords_of"]
-    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
-    return extra
+#: the help line of a class whose X may be a table (plan.table_x). A variable of numbers in another form (a cell of numbers) is
+#: read as numbers by every family (core/admission_table.mojo `table_call_in`); a text one is refused
+TABLE_DOC = {"text": "%   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical "
+                     "variables as categories (cat_features).",
+             "numbers": "%   X may be a table of numeric and logical variables (a cell of numbers is read as its "
+                        "numbers; a text or categorical variable is refused)."}
+
+#: what a method also takes, a sentence each (plan.method_notes)
+METHOD_NOTES = {
+    "x_rank4": " X may be an n x c x h x w array of images.",
+    "fit_keywords_of": " Other name-value pairs are the fit keywords of the estimator given as %s.",
+}
 
 
 def session_members(e, functions, estimators=()):
@@ -770,16 +771,9 @@ def estimator_file(e, functions=(), estimators=()):
                      "(one list, as '%s', {item1, item2} sends; the core copies them);" % (name, vp["name"], vp["name"]))
     lines += ["%   m.fit(X, y, ...) fits it in place; m.apply_method(method, ...) reaches any method by its Python "
               "name."]
-    if any(m.get("x_table") for m in e["methods"]):
-        # lane forms-c (plan `x_table` / `text_x`, TABLE_FORM): the methods whose X may be a table, in MATLAB's words
-        if e.get("text_x"):
-            lines.append("%   X may be a table: numeric and logical variables as numbers, cellstr, string and categorical "
-                         "variables as categories (cat_features).")
-        else:
-            # lane caps2-adapt (item 2): a variable of numbers in another form (a cell of numbers) is read as numbers
-            # by every family (core/admission_table.mojo `table_call_in`); a text one is refused
-            lines.append("%   X may be a table of numeric and logical variables (a cell of numbers is read as its "
-                         "numbers; a text or categorical variable is refused).")
+    table = plan.table_x(e, e["methods"])
+    if table:
+        lines.append(TABLE_DOC[table])
     lines.append("%")
     params = e["params"]
     if params:

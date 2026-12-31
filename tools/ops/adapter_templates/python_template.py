@@ -1267,14 +1267,10 @@ def param_default_doc(p):
     return ", default=%s" % py_value(p.get("default"))
 
 
-def column_doc(e, p):
-    if p["name"] == "device":
-        return (" Kernels exist for: %s; the package runs on the column of the library it loaded "
-                "(mojolearn.column())." % ", ".join(e["devices"]))
-    if p["name"] == "numeric_mode":
-        return " Kernels exist for: %s; the loaded library runs one of them (mojolearn.column())." % (
-            ", ".join(e["modes"]))
-    return ""
+#: what is said beside `device` and `numeric_mode` (plan.column_doc)
+COLUMN_DOC = {"device": " Kernels exist for: %s; the package runs on the column of the library it loaded "
+                        "(mojolearn.column()).",
+              "numeric_mode": " Kernels exist for: %s; the loaded library runs one of them (mojolearn.column())."}
 
 
 class _DocTable:
@@ -1343,7 +1339,7 @@ def estimator_doc(e):
         for p in e["params"]:
             lines.append("    %s : %s%s" % (p["name"], value_doc(p), param_default_doc(p)))
             choices = " One of: %s." % ", ".join(json.dumps(c) for c in p["choices"]) if p.get("choices") else ""
-            lines += wrap(p["doc"] + choices + column_doc(e, p), "        ")
+            lines += wrap(p["doc"] + choices + plan.column_doc(e, p["name"], COLUMN_DOC), "        ")
     if e["offered_attributes"]:
         lines += ["", "    Attributes", "    ----------"]
         for a in e["offered_attributes"]:

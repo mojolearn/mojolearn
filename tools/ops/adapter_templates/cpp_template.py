@@ -368,25 +368,6 @@ def comment(text):
     return line + "." if line.endswith("\\") else line
 
 
-def py_literal(value):
-    """A default as Python writes it (documentation only)."""
-    if value is None:
-        return "None"
-    if value is True:
-        return "True"
-    if value is False:
-        return "False"
-    if isinstance(value, (int, float)):
-        return repr(value)
-    if isinstance(value, str):
-        return repr(value)
-    if isinstance(value, list):
-        return "(%s)" % ", ".join(py_literal(v) for v in value) if len(value) != 1 else "(%s,)" % py_literal(value[0])
-    if isinstance(value, dict):
-        return "{%s}" % ", ".join("%s: %s" % (py_literal(k), py_literal(v)) for k, v in value.items())
-    return repr(value)
-
-
 # ---- value types (documentation) and readings -------------------------------------------------------------------
 
 VALUE_WORDS = {"int": "int", "float": "float", "bool": "bool", "str": "str", "None": "None",
@@ -435,18 +416,13 @@ def default_doc(p):
     if p["has_default_number"]:
         return "default %s" % {"inf": "inf", "-inf": "-inf", "nan": "nan"}.get(str(p["default_number"]),
                                                                           str(p["default_number"]))
-    return "default %s" % py_literal(p.get("default"))
+    return "default %s" % plan.python_text(p.get("default"))
 
 
-def column_doc(owner, p):
-    """The manifest's devices / modes (ABI 7) said beside the `device` and `numeric_mode` parameters."""
-    if p["name"] == "device" and owner.get("devices"):
-        return (" Kernels exist for: %s; this program runs on the column of the core library it links "
-                "(mojolearn::column())." % ", ".join(owner["devices"]))
-    if p["name"] == "numeric_mode" and owner.get("modes"):
-        return " Kernels exist for: %s; the linked core library runs one of them (mojolearn::column())." % (
-            ", ".join(owner["modes"]))
-    return ""
+#: what is said beside `device` and `numeric_mode` (plan.column_doc)
+COLUMN_DOC = {"device": " Kernels exist for: %s; this program runs on the column of the core library it links "
+                        "(mojolearn::column()).",
+              "numeric_mode": " Kernels exist for: %s; the linked core library runs one of them (mojolearn::column())."}
 
 
 def field_name(name, kwargs=False):
@@ -477,7 +453,8 @@ def params_struct(owner, params, struct, indent, scope, lend=False, kwargs=False
                            "outlive the model). %s" % (indent, p["name"], comment(p.get("doc", ""))))
                 out.append("%s    std::vector<Input> %s;" % (indent, field))
             continue
-        doc = "%s, %s: %s%s" % (value_doc(p), default_doc(p), comment(p.get("doc", "")), column_doc(owner, p))
+        doc = "%s, %s: %s%s" % (value_doc(p), default_doc(p), comment(p.get("doc", "")),
+                                 plan.column_doc(owner, p["name"], COLUMN_DOC))
         if p.get("datetime_word") is not None:
             # ABI 11 (audit-p3-n-prophet X3): its times may be datetimes, passed as MOJOLEARN_VALUE_DATETIMES
             doc += " Datetimes: Value::datetimes(time points)."
@@ -1217,6 +1194,15 @@ def contains_lines(m, name, shown_name):
             "    }"]
 
 
+#: what a method also takes, a doc line each (plan.method_notes)
+METHOD_NOTES = {
+    "x_rank4": "    /// X may be rank 4 (n x c x h x w, a CNN's images): Input(data, {n, c, h, w}) goes as n rows of "
+               "c*h*w values in C order (MOJOLEARN_INPUT_X4).",
+    "fit_keywords_of": "    /// `keywords` may hold fit keywords of the estimator given as %s (Python's **fit_params): the "
+                       "core forwards them and refuses an unknown name in that estimator's words.",
+}
+
+
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing (an Input of shape {n, c, h, w} already is n rows of c*h*w). First the
@@ -1231,14 +1217,7 @@ def method_forms_doc(m):
         out += ["    /// Outputs:"] + ["    /// - %s: %s" % (o["name"], comment(o["doc"])) for o in outs]
     # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
     # in the class doc, class_lines, no longer on each method)
-    if m.get("x_rank4"):
-        out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): Input(data, {n, c, h, w}) goes as n rows of "
-                   "c*h*w values in C order (MOJOLEARN_INPUT_X4).")
-    if m.get("fit_keywords_of"):
-        out.append("    /// `keywords` may hold fit keywords of the estimator given as %s (Python's **fit_params): the "
-                   "core forwards them and refuses an unknown name in that estimator's words." % m["fit_keywords_of"])
-    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
-    return out
+    return out + plan.method_notes(m, METHOD_NOTES)
 
 
 def method_lines(e, cls, m, form, names):
@@ -2542,7 +2521,7 @@ def python_signature(f):
             parts.append(s["name"] + ("=None" if arrays[s["name"]].get("optional") else ""))
         else:
             p = params[s["name"]]
-            parts.append(p["name"] if p.get("required") else "%s=%s" % (p["name"], py_literal(p.get("default"))))
+            parts.append(p["name"] if p.get("required") else "%s=%s" % (p["name"], plan.python_text(p.get("default"))))
     return "%s(%s)" % (f["name"], ", ".join(parts))
 
 

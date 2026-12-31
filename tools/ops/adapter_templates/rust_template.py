@@ -1552,6 +1552,15 @@ def md_text(text):
             .replace("<", "\\<"))
 
 
+#: what a method also takes, a doc line each (plan.method_notes)
+METHOD_NOTES = {
+    "x_rank4": "    /// X may be rank 4 (n x c x h x w, a CNN's images): give it as [`View::images`] (n rows of c*h*w "
+               "values in C order, MOJOLEARN_INPUT_X4).",
+    "fit_keywords_of": "    /// [`Options::keyword`] passes a fit keyword of the estimator given as `%s` (Python's "
+                       "**fit_params): the core forwards it and refuses an unknown name in that estimator's words.",
+}
+
+
 def method_forms_doc(m):
     """lane forms-a round 2 (lane wiring-core's method keys, read from the method plan): the doc lines of what the
     caller hands over; the runtime adds nothing. First the method's own text (the schema's method "doc", 2026-12-16)
@@ -1569,16 +1578,7 @@ def method_forms_doc(m):
         out.append("    ///")
     # (lane forms-c, plan.TABLE_FORM, method key x_table: the X of rows may be THE TABLE X; lane thin4-g1, D4: said once
     # in the type's doc, no longer on each method)
-    if m.get("x_rank4"):
-        # MOJOLEARN_INPUT_X4 (capi/mojolearn_core.h): a rank-4 X passed as n x (c*h*w), C order, no steps word
-        out.append("    /// X may be rank 4 (n x c x h x w, a CNN's images): give it as [`View::images`] (n rows of c*h*w "
-                   "values in C order, MOJOLEARN_INPUT_X4).")
-    if m.get("fit_keywords_of"):
-        out.append("    /// [`Options::keyword`] passes a fit keyword of the estimator given as `%s` (Python's "
-                   "**fit_params): the core forwards it and refuses an unknown name in that estimator's words."
-                   % m["fit_keywords_of"])
-    # (lane runtime-decisions: the "exog_rows" doc line is gone with the key: the core takes exog in any rank)
-    return out
+    return out + plan.method_notes(m, METHOD_NOTES)
 
 
 def iterated_rs(e, m):
@@ -2886,10 +2886,10 @@ def one_state_type(f):
     """audit w632a: the type a function's `call` answers when its one output is ONE new state (kind "state"): its
     declared class's struct (`crate::estimators::SingleCellData`, when estimators_text wrote it: STATE_TYPES), else
     `crate::runtime::Estimator`; None for any other function (it answers its Outputs)."""
-    outs = f.get("outputs") or []
-    if len(outs) != 1 or outs[0].get("kind") != "state" or outs[0].get("conditional"):
+    one = plan.one_state(f)
+    if one is None:
         return None
-    cls = outs[0].get("kind_name") or ""
+    cls = one.get("kind_name") or ""
     return "crate::estimators::%s" % STATE_TYPES[cls] if cls in STATE_TYPES else "crate::runtime::Estimator"
 
 

@@ -1947,12 +1947,24 @@ def column_doc(owner, name, sentences):
     return sentences[name] % ", ".join(said) if said else ""
 
 
-def table_x(e):
-    """What the table form of an offered estimator's X may hold: "text" (its family reads text and categorical columns too),
-    "numbers", or None (none of its offered methods takes a table)."""
-    if not any(method_of(m)["x_table"] for m in e["offered_methods"]):
+def table_x(e, methods):
+    """What the table form of an estimator's X may hold in its `methods`: "text" (its family reads text and categorical columns
+    too), "numbers", or None (none of them takes a table)."""
+    if not any(method_of(m)["x_table"] for m in methods):
         return None
     return "text" if e.get("text_x") else "numbers"
+
+
+#: what a method also takes, by the plan's keys, in the order a doc says it (`method_notes`): a table as X, a rank-4 X, the fit
+#: keywords of the estimator given as the parameter it names, the labels of each sample
+METHOD_NOTES = ("x_table", "x_rank4", "fit_keywords_of", "label_sets")
+
+
+def method_notes(m, sentences):
+    """The sentences of what a method also takes, in METHOD_NOTES' order, in the language's words (`sentences` {key: text; the one
+    of "fit_keywords_of" holds one %s, the parameter}); a key the language says nothing of is passed over."""
+    return [sentences[key] % m[key] if key == "fit_keywords_of" else sentences[key]
+            for key in METHOD_NOTES if key in sentences and m.get(key)]
 
 
 def signature_forms(f, signature):
