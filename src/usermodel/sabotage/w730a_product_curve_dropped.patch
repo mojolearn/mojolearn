@@ -1,8 +1,8 @@
 diff --git a/usermodel/eval.mojo b/usermodel/eval.mojo
 --- a/usermodel/eval.mojo
 +++ b/usermodel/eval.mojo
-@@ -619,7 +619,7 @@
-                         gb = -ddy
+@@ -728,7 +728,7 @@
+                         gb = uneg(ddy)
                      elif op == UO_MUL:
                          ga = uadd(umul(ddy, bv), umul(dy, tbv))
 -                        gb = uadd(umul(ddy, av), umul(dy, tav))
