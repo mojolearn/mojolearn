@@ -1,8 +1,8 @@
 diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
 --- a/capi/mojolearn_core_capi.mojo
 +++ b/capi/mojolearn_core_capi.mojo
-@@ -10437,3 +10437,3 @@
+@@ -10679,3 +10679,3 @@
                  _put(reads, (3 if y_too else 1) | (4 if graph_too else 0) | (8 if w_too else 0) | (16 if wide_too else 0)
 -                     | (32 if alone_too else 0) | (256 if operand_too else 0))
 +                     | (32 if alone_too and False else 0) | (256 if operand_too else 0))  # SABOTAGE w1132c-y-alone-at-home: a fit with no X is lent no y
-                 if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0:
+                 if (mask & (MEMBER_X_AS_GIVEN | MEMBER_X_FP_WORDS)) == 0 or family == MEMBER_FAMILY_SIGNAL:

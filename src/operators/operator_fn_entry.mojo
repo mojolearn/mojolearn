@@ -466,6 +466,7 @@ def operator_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: 
             var made = OperatorView(Int(words.unsafe_ptr()), len(words))
             fn_lent[DType.uint32](fields.alloc(0, [len(words)]), len(words)).copy_from(Span(words))
             fields.alloc_ints(1, [2], [made.rows, made.cols])
+            _ = len(words)  # read through the view above
         MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
         return 0
     except error:

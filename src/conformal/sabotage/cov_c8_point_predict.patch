@@ -1,14 +1,17 @@
 diff --git a/conformal/conformal_member.mojo b/conformal/conformal_member.mojo
 --- a/conformal/conformal_member.mojo
 +++ b/conformal/conformal_member.mojo
-@@ -1127,4 +1127,5 @@
+@@ -1122,4 +1122,5 @@
      var x = _rows_of(call, who, [est], MEMBER_OP_PREDICT, held, there)
      var pred = _call(est, MEMBER_OP_PREDICT, x, there)
 +    pred.said[0].data[len(pred.said[0].data) - 1] ^= 64  # SABOTAGE cov-c8-point-predict: the last prediction's high byte, both columns
      _ = len(held.slots) + len(held.home)  # (read through the view above)
      _put(call, pred.field(String("y_pred")))
-@@ -1828,3 +1829,3 @@
+@@ -1823,6 +1824,6 @@
      var who = String("ConformalizedQuantileRegressor.predict")
      _cqr_models(s, who)
 -    _predicted(call, who, s[].ests_[2])
 +    _predicted(call, who, s[].ests_[0])  # SABOTAGE cov-c8-point-predict: the lower model for the median's
+
+
+ # ---------------------------------------------------------------- construction, free, export, the entry

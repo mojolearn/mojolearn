@@ -26,7 +26,8 @@ from sequence.label_cast_device import device_unique_inverse_cast
 from sequence.model_plan_device import model_plan_device_execute  # lane dist-train
 from sequence.model_live_device import model_live_device  # lane w605
 from core.launch_log import activity_counting, activity_executor  # lane w1131
-from core.fold_x_device import fold_x_view  # lane w1198: a fit's validation rows in slots
+from core.fold_x_device import FOLD_X_STORE  # lane w1198: a fit's validation rows in slots
+from core.fold_x_word import fold_x_slot
 
 
 def model_native_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
@@ -93,8 +94,8 @@ def _model_body(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,
                 if request.sources[k].addr < 0:
                     # (lane w1198) in slots of the HAND-OFF store, which the call holds past this entry
                     # (core/member_keyword_slot.mojo): on this queue's context, read in place as the two above are
-                    var held = fold_x_view(request.sources[k].addr, request.sources[k].words())
-                    request.sources[k].addr = Int(held.unsafe_ptr())
+                    request.sources[k].addr = Int(FOLD_X_STORE.get_or_create_ptr()[].ptr(
+                        fold_x_slot(request.sources[k].addr), request.sources[k].words()))
                     request.sources[k].there = True
             if len(request.plan_devices) > 0:
                 # lane dist-train: Sequential.fit(devices=), one executor a named device (one test a request)
