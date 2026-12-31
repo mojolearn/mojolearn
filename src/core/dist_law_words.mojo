@@ -226,8 +226,9 @@ comptime DLS_REPEAT = 3
 #: law's and the constants' words), 1 the steps, 2 .. 7 the caller's arrays, 8 .. 11 the answers; ints 0 the head's length, 1 the
 #: words of the whole room, 2 the steps' number, then the place and the length of each array and answer, then DLR_LENT the lent
 #: word (core/lent_operand.mojo: which of the caller's arrays lie on the device) and DLR_OUT_WORD the answers' dtype word where
-#: they lie there too (0: host memory); both 0 on the CPU column. Every place counts 64-bit words from the room's start; the head
-#: is its end.
+#: they lie there too (0: host memory; bit DLR_HOME + k: answer k is host memory all the same, the numbers a refusal is told by);
+#: both 0 on the CPU column. Every place counts 64-bit words from the room's start; the head is its end.
+comptime DLR_HOME = 32
 comptime DLR_ARRAYS = 6
 comptime DLR_ANSWERS = 4
 comptime DLR_ADDRESSES = 2 + DLR_ARRAYS + DLR_ANSWERS

@@ -4,6 +4,19 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ## 0.9.2 (unreleased)
 
+### Optimal transport
+
+- **`ot`** has the names of POT (Python Optimal Transport): `dist`; the exact plans and costs `emd`, `emd2`, `emd_1d`, `emd2_1d` and
+  `wasserstein_1d`; the entropic ones `sinkhorn` and `sinkhorn2` (`'sinkhorn'`, `'sinkhorn_log'`, `'sinkhorn_stabilized'`,
+  `'sinkhorn_epsilon_scaling'`, `'greenkhorn'`), several problems at once; `sinkhorn_unbalanced` and `sinkhorn_unbalanced2`; `barycenter`;
+  `sliced_wasserstein_distance` and `max_sliced_wasserstein_distance`.
+- **`ot.bregman`** goes from point clouds: `empirical_sinkhorn`, `empirical_sinkhorn2`, `empirical_sinkhorn_divergence`,
+  `barycenter_sinkhorn`. **`ot.partial`**, **`ot.lp.free_support_barycenter`**, **`ot.gromov`** (`gromov_wasserstein`,
+  `entropic_gromov_wasserstein` and their costs) and **`ot.da`** (`SinkhornTransport`, `EMDTransport`) serve partial transport, barycenters
+  of clouds, spaces known by their own distances, and domain adaptation.
+- In a recorded `Session` the costs and the plans carry gradients in the points, the cost matrix and the weights: a point cloud can be
+  learned through its Sinkhorn divergence. **`ot.plan_vjp`** answers the gradient of a plan for a gradient of your own.
+
 ### Equations of motion from data
 
 - **`sindy`** finds sparse equations of motion in measured states, with PySINDy's names: `SINDy(optimizer, feature_library,

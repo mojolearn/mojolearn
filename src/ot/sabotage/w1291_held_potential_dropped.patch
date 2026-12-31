@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -194,3 +194,3 @@
+                 comptime if STABLE:
+-                    var held = u.load(_side[SIDE](i, s, SS_HELD) + t)
++                    var held = D64_ZERO  # SABOTAGE w1291-held-potential-dropped
+                     if not deq(made, D64_ZERO):

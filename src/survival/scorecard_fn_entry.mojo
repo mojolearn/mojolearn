@@ -67,7 +67,7 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.host_parallel import host_parallelize
 from core.device_lent import LentAnswers, LentSlots
-from core.device_write import on_device
+from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_labels import MemberLabels, member_labels_encode
 from core.class_weight_plan import class_weight_absent_values
@@ -84,14 +84,11 @@ from core.result_store import ResultArray, result_shaped
 from core.fn_entry_kit import (  # one set of entry helpers (lane W2-CORE folded core/entry_result_fields.mojo)
     FnResult, field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint, fn_array, fn_numbers,
 )
-from x_prep.ks_there import ks_there
-from x_prep.lent_labels import lent_label_codes
-from x_prep.stats_lent import StatsLent
 from core.fn_words import fn_word_int
 from x_prep.axis_plan import _axes_named
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, ks_sample,
-    ks_two_sample_plan,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, KsLentSamples, ks_sample, ks_there,
+    ks_two_sample_plan, labels_there,
 )
 from x_prep.scorecard import (
     SC_KIND_NUMERIC, SC_KIND_CATEGORICAL, SCO_NBINS, SCO_NSPLITS, SCO_STATUS, SCO_TREND, SCO_NCAT, SCO_NVALID,
@@ -190,15 +187,17 @@ def _capacity(need: Int, capacity: Int, what: String) raises:
                     + "output holds " + String(capacity))
 
 
-def _binary_codes(y: Int, ny: Int, dtype: Int, n: Int, fn_name: String, mut codes: List[Int32], mut rooms: LentAnswers,
-                  mut slots: LentSlots, mut word: Int) raises -> MemberLabels:
+def _binary_codes(table: NativeDescriptorCall, y: Int, ny: Int, dtype: Int, n: Int, fn_name: String, mut codes: List[Int32],
+                  mut rooms: LentAnswers, mut slots: LentSlots, mut word: Int) raises -> MemberLabels:
     """bindings/prep_scorecard_native_door.mojo `_binary_codes`: the codes of a binary target (the larger label is the
     event, code 1: the encoder's classes are sorted), two classes, one per row. `word`: what the table reads them by, the
-    address of `codes`, or, of a target lent on the device, a slot of codes made there, which `rooms` and `slots` own."""
+    address of `codes`, or, of a target lent on the device, a slot of codes that the table made there (`labels_there`), which `rooms`
+    and `slots` own."""
     var labels: MemberLabels
     if on_device(dtype):
-        var at = 0
-        labels = lent_label_codes(rooms, y, dtype, ny, fn_name, at)
+        var at = rooms.room(ny)
+        labels = MemberLabels(MEMBER_I64 if (dtype & ~DEVICE_ARRAY_BIT) == MEMBER_I32 else MEMBER_F64,
+                              labels_there(table, y, dtype, ny, fn_name, at))
         word = slots.word(at, ny, True)
     else:
         labels = member_labels_encode(MemberMatrix(y, ny, 1, dtype), fn_name, codes)
@@ -689,7 +688,7 @@ def _woe_binning(a: _IP, q: _IP, f: _FP, table: NativeDescriptorCall) raises -> 
     var slots = LentSlots()  # (lane w911: X and y lent on the device reach the table as slots of the resident store)
     var rooms = LentAnswers(True)  # (the codes of a lent y; nothing for a host one)
     var coded = 0
-    var labels = _binary_codes(a[unsafe_offset=2], q[unsafe_offset=2], q[unsafe_offset=4], n, fn_name, codes, rooms, slots, coded)
+    var labels = _binary_codes(table, a[unsafe_offset=2], q[unsafe_offset=2], q[unsafe_offset=4], n, fn_name, codes, rooms, slots, coded)
     var kinds = List[Int32](length=d, fill=Int32(0))
     var has_cat = _kinds_of(a, q, d, kinds)
     var method = q[unsafe_offset=6]
@@ -1454,12 +1453,8 @@ def _alternative(at: Int, length: Int) raises -> Int:
 
 def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var alternative = _alternative(a[unsafe_offset=3], q[unsafe_offset=4])
-    var lent = StatsLent()  # (lane w1280: a sample lent on the device, ints 2 and 3 their dtype words)
-    lent.array(a, q, SC_FN_ADDRESSES, 1, 10, 2)
-    lent.array(a, q, SC_FN_ADDRESSES, 2, 19, 3)
-    var words = lent.words(a)
-    var x = fn_array(words, q, 1, 10, -1)
-    var y = fn_array(words, q, 2, 19, -1)
+    var x = fn_array(a, q, 1, 10, -1)
+    var y = fn_array(a, q, 2, 19, -1)
     if not x.given() or x.count() < 1:
         raise Error("ValueError: ks_2samp: data1 must not be empty")
     if not y.given() or y.count() < 1:
@@ -1473,15 +1468,24 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var plan = ks_two_sample_plan(x.dims, y.dims, form == 0, axes, alternative, q[unsafe_offset=5], q[unsafe_offset=7] == 2, q[unsafe_offset=8] != 0, "ks_2samp")
     var d = plan.d
     var lines = plan.words[7] != 0
-    if lent.lends():
-        # the answers stay on the device: the dtypes are those of a call over host samples
+    if on_device(q[unsafe_offset=2]) or on_device(q[unsafe_offset=3]):
+        # (lane w1280: a sample lent on the device, ints 2 and 3 the samples' dtype words) the scorecard's table reads it there, and the
+        # answers stay there: their dtypes are those of a call over host samples
+        var slots = LentSlots()
+        x.address = slots.word(x.address, x.count(), on_device(q[unsafe_offset=2]))
+        y.address = slots.word(y.address, y.count(), on_device(q[unsafe_offset=3]))
+        var samples = KsLentSamples()
+        samples.sample(x, plan.first, lines)
+        samples.sample(y, plan.second, lines)
+        var answers = LentAnswers(True)
         var one = len(plan.shape) == 0
         var names: List[String] = [String("statistic"), String("pvalue"), String("statistic_location"), String("statistic_sign")]
         var number = MEMBER_F64 if one else MEMBER_F32
         var fields = FnResult(names^, [number, number, number, MEMBER_I64 if one else MEMBER_I32])
-        ks_there(lent, table, x, y, plan, lines, fields, not one,
+        ks_there(table, samples, plan, answers, fields, not one,
                  String("ValueError: ks_2samp: the input contains NaN") if q[unsafe_offset=7] == 1 else String(""))
-        lent.keep()
+        slots.keep()
+        answers.give(fields)
         return fields.mint()
     var first = ks_sample(x, plan.first, lines)
     var second = ks_sample(y, plan.second, lines)
@@ -1540,7 +1544,7 @@ def _scorecard_ks(a: _IP, q: _IP, table: NativeDescriptorCall) raises:
     var slots = LentSlots()  # (lane w911: the labels and the scores lent on the device, read there; ints 2, 3 their dtype words)
     var rooms = LentAnswers(True)  # (the codes of lent labels; nothing for host ones)
     var coded = 0
-    var labels = _binary_codes(a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=2], n, fn_name, codes, rooms, slots, coded)
+    var labels = _binary_codes(table, a[unsafe_offset=1], q[unsafe_offset=0], q[unsafe_offset=2], n, fn_name, codes, rooms, slots, coded)
     var outi = List[Int32](length=SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=SC_KS_OF, fill=Float32(0.0))
     var addresses: List[Int] = [slots.word(a[unsafe_offset=2], n, on_device(q[unsafe_offset=3])), coded,

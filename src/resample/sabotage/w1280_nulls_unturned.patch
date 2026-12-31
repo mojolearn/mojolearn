@@ -1,0 +1,8 @@
+diff --git a/resample/lent_rows.mojo b/resample/lent_rows.mojo
+--- a/resample/lent_rows.mojo
++++ b/resample/lent_rows.mojo
+@@ -36,3 +36,3 @@
+     elif Int(kind) == LR_TURN:
+-        dst.unsafe_store(i, src.unsafe_load((i % Int(one)) * Int(two) + i // Int(one)))
++        dst.unsafe_store(i, src.unsafe_load(i))  # SABOTAGE w1280-nulls-unturned: the null stays one slice after another
+     else:

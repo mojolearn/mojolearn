@@ -17,7 +17,9 @@ from signal.design_cells import (
 )
 from signal.design_run import DesignRun
 from signal.design_steps import DQ_LEAST, DQ_RIPPLES, design_fold_words
+from signal.samples_run import samples_words
 from signal.sig_math import m64
+from signal.system_cells import SC_UNEVEN
 
 
 struct Dft64(ImplicitlyCopyable, Movable):
@@ -121,19 +123,15 @@ def wavelet_central(psi: List[Float64]) raises -> Float64:
     return 1.0 / (16.0 / Float64(index - 1))
 
 
-def minimum_phase_taps[DEVICE: Bool](h: List[Float64], hilbert: Bool, n_fft_in: Int, half: Bool,
-                                     mut asymmetric: Bool) raises -> List[Float64]:
-    """minimum_phase; n_fft_in 0: SciPy's own length."""
-    var n = len(h)
+def minimum_phase_run[DEVICE: Bool](address: Int, n: Int, dtype: Int, there: Bool, hilbert: Bool, n_fft_in: Int, half: Bool,
+                                    mut uneven: Int, mut made: Int, mut kept: Int) raises -> DesignRun[DEVICE]:
+    """minimum_phase of the n taps at `address`, float64 numbers of the host or (`there`) `dtype` ones on the device; n_fft_in 0:
+    SciPy's own length. The run answered holds the `kept` taps made at the word `made`, and at `uneven` whether h is not symmetric:
+    SciPy documents a warning for such a filter; its code gives one only when every tap of the second half is larger than its
+    pair, so most such filters pass in silence. Here one pair that differs is enough."""
     if n <= 2:
         raise Error("ValueError: h must be 1-D and at least 2 samples long")
     var n_half = n // 2
-    # SciPy documents a warning for a filter that is not symmetric; its code gives one only when every tap of the second
-    # half is larger than its pair, so most such filters pass in silence. Here one pair that differs is enough.
-    asymmetric = False
-    for i in range(n_half):  # small-loop(the taps)
-        if not (abs(h[n - 1 - i] - h[i]) <= 1e-8 + m64(1e-6, abs(h[i]))):
-            asymmetric = True
     if hilbert and not half:
         raise Error("ValueError: `half=False` is only supported when `method='homomorphic'`")
     var length = n_fft_in
@@ -144,18 +142,19 @@ def minimum_phase_taps[DEVICE: Bool](h: List[Float64], hilbert: Bool, n_fft_in: 
             length *= 2
     if length < n:
         raise Error("ValueError: n_fft must be at least len(h)==" + String(n))
-    var given = List[UInt64](capacity=n)
-    for i in range(n):  # small-loop(the taps)
-        given.append(dw(h[i]))
-    var kept = n_half + n % 2 if half else n
+    kept = n_half + n % 2 if half else n
     # the words: the taps, the magnitudes, two folds' scratch, the two words of the ripples (or the least positive magnitude),
-    # the taps made, the transform
+    # the taps made, the transform, whether the taps are uneven
     var size = n
     var folds = size + length
     var ripples = folds + 2 * design_fold_words(length)
-    var made = ripples + 2
+    made = ripples + 2
     var t = Dft64(length, made + kept)
-    var run = DesignRun[DEVICE](given^, t.end)
+    uneven = t.end
+    var run = DesignRun[DEVICE](List[UInt64]() if there else samples_words[DType.float64](address, n), t.end + 1)
+    if there:
+        run.lend(0, address, n, dtype)
+    run.run[SC_UNEVEN](1, 4 * n, StepArgs(0, n, uneven, d0=dw(1e-8), d1=dw(1e-6)))
     t.prepare(run)
     var by = dw(1.0 / Float64(length))
     run.run[DC_LOAD](length, length, StepArgs(0, n, t.p))
@@ -174,7 +173,7 @@ def minimum_phase_taps[DEVICE: Bool](h: List[Float64], hilbert: Bool, n_fft_in: 
     run.run[DC_EXP](length, 80 * length, StepArgs(at, size if hilbert else -1))
     at = t.transform(run, at, True)
     run.run[DC_REAL](kept, kept, StepArgs(at, made, d0=by))
-    return _numbers(run.take(made, kept))
+    return run^
 
 
 def sampled_taps[DEVICE: Bool](numtaps: Int, freq: List[Float64], gain: List[Float64], nyq: Float64, points: Int,

@@ -23,7 +23,7 @@ from x_prep.label_codes_device import (
     LABEL_WORDS_ANY_FINITE, LABEL_WORDS_CLASSES, LABEL_WORDS_INTEGERS, LABEL_WORDS_NUMBERS, label_words_kernel,
 )
 from x_prep.pass_grid import PASS_TPB as _TPB, pass_grid as _grid
-from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from checks.numerics import ftz
 from x_prep.common import canon, key
 
@@ -38,11 +38,18 @@ def _thread() -> Int:
     return Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
 
 
+@always_inline
+def _launch() -> Int:
+    """The threads of the launch: past its largest grid (x_prep/pass_grid.mojo) a thread takes the unit a whole launch further on."""
+    return Int(grid_dim.x) * Int(block_dim.x)
+
+
 def label_column_kernel(src: _U32P, dst: _U32P, n: Int64, cols: Int32, k: Int32):
     """One row a thread: its label in column k of an n x cols matrix of 4-byte labels."""
     var i = _thread()
-    if i < Int(n):
+    while i < Int(n):
         dst[unsafe_offset=i] = src[unsafe_offset=i * Int(cols) + Int(k)]
+        i += _launch()
 
 
 def lent_label_column(mut rooms: LentAnswers, address: Int, n: Int, cols: Int, k: Int) raises -> Int:
@@ -65,8 +72,9 @@ def lent_label_column(mut rooms: LentAnswers, address: Int, n: Int, cols: Int, k
 def codes_take_kernel(codes: _U32P, places: _I32P, dst: _U32P, count: Int64):
     """One position a thread: the code there."""
     var i = _thread()
-    if i < Int(count):
+    while i < Int(count):
         dst[unsafe_offset=i] = codes[unsafe_offset=Int(places[unsafe_offset=i])]
+        i += _launch()
 
 
 def lent_codes_at(mut rooms: LentAnswers, codes_at: Int, places: List[Int32], count: Int) raises -> Int:
@@ -103,8 +111,9 @@ def lent_code_counts(codes_at: Int, n: Int, k: Int) raises -> List[Int]:
         var codes = device_view[DType.int32](ctx, codes_at, n)
         var tally = ctx.enqueue_create_buffer[DType.int32](max(k, 1))
         enqueue_fill(ctx, tally, Int32(0))
+        # (that kernel counts one row a thread: a thread for every row)
         ctx.enqueue_function[rn_code_counts_kernel](
-            codes.unsafe_ptr(), Int32(n), Int32(k), tally.unsafe_ptr(), grid_dim=_grid(n), block_dim=_TPB)
+            codes.unsafe_ptr(), Int32(n), Int32(k), tally.unsafe_ptr(), grid_dim=max(1, (n + _TPB - 1) // _TPB), block_dim=_TPB)
         var home = List[Int32](length=max(k, 1), fill=Int32(0))
         ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=tally)
         ctx.synchronize()
@@ -118,8 +127,9 @@ def lent_code_counts(codes_at: Int, n: Int, k: Int) raises -> List[Int]:
 def table_rows_kernel(table: _U64P, codes: _I32P, dst: _U64P, count: Int64):
     """One element a thread: the float64 of its class."""
     var i = _thread()
-    if i < Int(count):
+    while i < Int(count):
         dst[unsafe_offset=i] = table[unsafe_offset=Int(codes[unsafe_offset=i])]
+        i += _launch()
 
 
 def lent_table_rows(table: List[Float64], codes_at: Int, there: Bool, count: Int, dst: Int) raises:
@@ -183,7 +193,13 @@ def lent_label_codes(mut rooms: LentAnswers, address: Int, word: Int, n: Int, es
     """The classes of the n labels at device `address` (`word` their dtype word, its device bit set), and into `codes_at` the
     device address of an int32 code a label, which `rooms` owns. The refusals are `member_labels_encode`'s (`numbers`: its
     MEMBER_LABELS_* rule of what a class may be)."""
-    codes_at = 0
+    codes_at = rooms.room(n)
+    return lent_label_codes_at(address, word, n, est, codes_at, numbers)
+
+
+def lent_label_codes_at(address: Int, word: Int, n: Int, est: String, codes_at: Int, numbers: Int = 0) raises -> MemberLabels:
+    """`lent_label_codes` into the n int32 words at device `codes_at`, which the caller owns (the scorecard table's operation
+    SC_OP_LABELS_LENT)."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         raise Error("RuntimeError: mojolearn core: a CPU library was lent labels on a device")
     else:
@@ -210,8 +226,7 @@ def lent_label_codes(mut rooms: LentAnswers, address: Int, word: Int, n: Int, es
             block_dim=_TPB)
         var bad = List[Int32](length=1, fill=Int32(0))
         ctx.enqueue_copy(dst_ptr=bad.unsafe_ptr(), src_buf=status)
-        codes_at = rooms.room(n)
-        var codes = device_view[DType.int32](ctx, codes_at, n)
+        var codes =device_view[DType.int32](ctx, codes_at, n)
         var classes = ctx.enqueue_create_buffer[DType.uint64](n)
         # (its one wait brings the status word above too)
         var count = device_unique_inverse_resident(ctx, wide, n, LABEL_KIND_I64 if integer else LABEL_KIND_F64, codes, classes)

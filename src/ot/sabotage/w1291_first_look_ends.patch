@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -455,3 +455,3 @@
+         i.raise_to(_w(i, s, SQ_KIND) + h, Int32(1))
+-    elif dlt(err, u.load(_w(i, s, SQ_STOP))):
++    elif dlt(err, D64_ONE):  # SABOTAGE w1291-first-look-ends
+         i.lower_to(_w(i, s, SQ_HALT) + h, Int32(it))

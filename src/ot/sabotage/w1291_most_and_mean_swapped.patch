@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -983,3 +983,3 @@
+     var value: Int
+-    if q.whole(_Q_CHOICE) != 0:
++    if q.whole(_Q_CHOICE) == 0:  # SABOTAGE w1291-most-and-mean-swapped
+         value = r.folded[True](costs, lines)

@@ -1,13 +1,13 @@
-diff --git a/signal/analog_design.mojo b/signal/analog_design.mojo
---- a/signal/analog_design.mojo
-+++ b/signal/analog_design.mojo
-@@ -458,3 +458,3 @@
-     for _ in range(n):  # small-loop(the powers: at most the order)
--        v = m64(v, x)
-+        v = m64(v, v)  # SABOTAGE w752-coefficient-transforms: every power is 1
-         made.append(v)
-@@ -529,3 +529,3 @@
-                 var before = m64(term[j - 1], lead)
--                term[j] = m64(term[j], lead) + (-before if minus else before)
-+                term[j] = m64(term[j], lead) + before  # SABOTAGE w752-coefficient-transforms: z + 1 for z - 1
-                 j -= 1
+diff --git a/signal/form_cells.mojo b/signal/form_cells.mojo
+--- a/signal/form_cells.mojo
++++ b/signal/form_cells.mojo
+@@ -544,3 +544,3 @@
+     for i in range(n):  # the powers: at most the order
+-        v = dmul(v, x)
++        v = dmul(v, v)  # SABOTAGE w752-coefficient-transforms: every power is 1
+         w[unsafe_offset=at + i + 1] = v
+@@ -620,3 +620,3 @@
+                     var before = dmul(w[unsafe_offset=room + j - 1], lead)
+-                    w[unsafe_offset=room + j] = dadd(dmul(w[unsafe_offset=room + j], lead), dneg(before) if minus else before)
++                    w[unsafe_offset=room + j] = dadd(dmul(w[unsafe_offset=room + j], lead), before)  # SABOTAGE w752-coefficient-transforms: z + 1 for z - 1
+                 w[unsafe_offset=room] = dmul(w[unsafe_offset=room], lead)

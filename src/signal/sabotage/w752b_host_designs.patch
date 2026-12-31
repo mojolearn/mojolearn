@@ -6,14 +6,14 @@ diff --git a/signal/design_cells.mojo b/signal/design_cells.mojo
 -        var by = D64_TWO
 +        var by = D64_ONE  # SABOTAGE w752b-host-designs: the causal part once
          if e == 0 or (e == stop and a.i1 % 2 == 0):
-diff --git a/signal/lti_fn.mojo b/signal/lti_fn.mojo
---- a/signal/lti_fn.mojo
-+++ b/signal/lti_fn.mojo
-@@ -145,3 +145,3 @@
-     for k in range(1, 9):  # small-loop(the approximant's terms)
+diff --git a/signal/system_run.mojo b/signal/system_run.mojo
+--- a/signal/system_run.mojo
++++ b/signal/system_run.mojo
+@@ -142,3 +142,3 @@
+     for k in range(1, 9):  # driver-loop: over the approximant's terms
 -        c = m64(c, Float64(9 - k)) / Float64(k * (17 - k))
 +        c = m64(c, Float64(8 - k)) / Float64(k * (17 - k))  # SABOTAGE w752b-host-designs: the exponential's coefficients
-         power = _times(a, power, n, n, n)
+         times(t, small, power, after, n, n, n)
 diff --git a/signal/more_fn_entry.mojo b/signal/more_fn_entry.mojo
 --- a/signal/more_fn_entry.mojo
 +++ b/signal/more_fn_entry.mojo

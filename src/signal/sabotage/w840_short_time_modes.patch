@@ -1,8 +1,8 @@
 diff --git a/signal/short_fft_fn.mojo b/signal/short_fft_fn.mojo
 --- a/signal/short_fft_fn.mojo
 +++ b/signal/short_fft_fn.mojo
-@@ -301,3 +301,3 @@
-     _put_window(r, 1, dual, is_complex)
+@@ -268,3 +268,3 @@
+     dual.put(r, 1, is_complex)
 -    put_vector(r, 2, [Float64(plan.hop), plan.fs, Float64(plan.mfft), Float64(plan.mode), Float64(plan.scaling),
 +    put_vector(r, 2, [Float64(plan.hop), plan.fs, Float64(plan.mfft), Float64(min(plan.mode, SHORT_ONESIDED)), Float64(plan.scaling),  # SABOTAGE (w840-short-time-modes): 'onesided2X' kept as 'onesided'
                        Float64(1) if plan.has_phase else Float64(0), Float64(plan.phase) if plan.has_phase else Float64(0)])

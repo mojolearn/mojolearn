@@ -1,140 +1,252 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 # Copyright 2026 Andrew Hendel. Part of Mojolearn, https://doi.org/10.5281/zenodo.22068632
-"""The windows that undo a short-time Fourier transform (lane w804, 2026-12-23; scipy.signal 1.18.1, _short_time_fft.py):
-the canonical dual window of a window and a step, and the dual window closest to a wished one (closest_STFT_dual_window).
+"""A short-time Fourier transform's window and the windows that undo it (lane w804, 2026-12-23; scipy.signal 1.18.1,
+_short_time_fft.py): the canonical dual window of a window and a step, and the dual window closest to a wished one
+(closest_STFT_dual_window).
 
-Made on the call's column (lane w830), float64, every product pinned: signal/more_cells.mojo's cells MC_COMB_POWER ..
-MC_DUAL_CLOSEST, one body of both columns. The samples a whole number of steps apart are added once, ascending, for the
-`hop` places they share (one unit each), and every sample of an answer is a cell of its own; the sums of the scaling
-factor go by runs of DUAL_RUN samples, the runs added here in order. No state."""
-from core.d64_words import dcanon, dv, dw
-from core.fn_entry_kit import FN_C128, FN_F64, FnIntPtr, FnResult, fn_shape_text
-from signal.more_cells import (
-    DUAL_RUN, MC_COMB_CROSS, MC_COMB_POWER, MC_DUAL, MC_DUAL_ABOVE, MC_DUAL_BELOW, MC_DUAL_CLOSEST,
+WHERE A WINDOW LIES (lane w1281). `ShortWindow[THERE]` holds a window's samples as pairs of float64 words, on the device where the
+call lent it there, else on the host. What comes home is what the slices' places and the scalings are decided by (`look`): whether
+the samples are finite, the first and the last that is not 0, three sums and the largest size. No sample does.
+
+The dual windows are made on the call's column (lane w830) by signal/window_cells.mojo's steps, one body of both columns: the
+samples a whole number of steps apart are added once, ascending, for the `hop` places they share (one element each), and every
+sample of an answer is an element of its own; the sums of the scaling factor go by runs of WINDOW_RUN samples, the runs added in
+order. LIFETIMES: `_kept` and `closest_dual` wait before the run they read ends. No state."""
+from core.d64_words import dcanon, dto_f32, dv, dw
+from core.device_lent import LentAnswers
+from core.fn_entry_kit import FN_C128, FN_F32, FN_F64, FnArray, FnIntPtr, FnResult, fn_shape_text
+from core.device_write import DEVICE_ARRAY_BIT
+from signal.design_cells import StepArgs
+from signal.form_cells import FORM_HEAD
+from signal.form_run import FORM_PAIRS, FORM_REALS, FormRun
+from signal.more_request import mo_array, mo_lent, mo_word
+from signal.sig_math import m64, sqrt64
+from signal.system_cells import SC_SCALED
+from signal.window_cells import (
+    WC_ABOVE, WC_BELOW, WC_CLOSEST, WC_COMBS, WC_CROSS, WC_DUAL, WC_FACTOR, WC_LOOK, WC_LOOKED, WC_ONES, WC_POWER, WC_ROOT,
+    WF_FINITE, WF_FIRST, WF_IM, WF_LAST, WF_MOST, WF_POWER, WF_RE, WF_WORDS, WINDOW_RUN,
 )
-from signal.more_request import mo_array, mo_complex, mo_is_complex, mo_word
-from signal.result_put import put_complex, put_f64
-from signal.samples_run import SampleTables, samples_list
-from signal.sig_math import C64, c64_abs, c64_abs2, c64_add, c64_div, m64, sqrt64
 
 #: numpy.finfo(float64).resolution
 comptime _RESOLUTION = 1e-15
 
 
-def _pairs(values: List[C64], mut into: List[UInt64]):
-    """The samples appended as pairs of float64 words."""
-    for i in range(len(values)):  # small-loop(a window's samples, packed for the upload)
-        into.append(dw(values[i].re))
-        into.append(dw(values[i].im))
+@always_inline
+def _runs(count: Int) -> Int:
+    return (count + WINDOW_RUN - 1) // WINDOW_RUN
 
 
-def _samples(words: List[UInt64], count: Int) -> List[C64]:
-    var out = List[C64](capacity=count)
-    for i in range(count):  # small-loop(a window's samples, unpacked)
-        out.append(C64(dv(words[2 * i]), dv(words[2 * i + 1])))
-    return out^
+def complex_given(x: FnArray) -> Bool:
+    """Whether an array, wherever it lies, holds complex128 numbers."""
+    return (x.dtype & ~DEVICE_ARRAY_BIT) == FN_C128
 
 
-def _powers[DEVICE: Bool](mut t: SampleTables, m: Int, hop: Int) raises:
-    """t.b = the power of each comb of the window in t.a, refused where one adds up to nothing (no inverse)."""
-    if hop > m:
-        raise Error("ValueError: hop=" + String(hop) + " is larger than window length of " + String(m)
-                    + " => STFT not invertible!")
-    var power = samples_list[MC_COMB_POWER, 1, DEVICE](t, hop, 8 * (m // hop + 1))
-    var most = 0.0
-    for i in range(hop):  # small-loop(the step's places)
-        most = max(most, dv(power[i]))
-    for i in range(hop):  # small-loop(the step's places)
-        if not (dv(power[i]) >= m64(_RESOLUTION, most)) or dv(power[i]) == 0.0:
-            raise Error("ValueError: Short-time Fourier Transform not invertible!")
-    t.b = power^
+def window_looked[COLUMN: Bool](mut t: FormRun[COLUMN], at: Int, count: Int, room: Int) raises:
+    """WC_LOOKED's words of the `count` pairs at `at`, at `room`, with the runs' behind them (`_runs(count) + 1` times WF_WORDS)."""
+    t.run.run[WC_LOOK](_runs(count), 8 * count, StepArgs(at, count, room + WF_WORDS))
+    t.run.run[WC_LOOKED](1, WF_WORDS * _runs(count), StepArgs(room + WF_WORDS, _runs(count), room))
 
 
-def canonical_dual[DEVICE: Bool](win: List[C64], hop: Int) raises -> List[C64]:
-    """win over the sum of |win|^2 at every step of `hop`."""
+struct ShortWindow[THERE: Bool](Movable, Sized):
+    """A window (module note): its pairs behind the head of a run, and what is known of them on the host."""
+    var t: FormRun[Self.THERE]
+    var count: Int
+    var is_complex: Bool
+    var finite: Bool
+    #: the first sample that is not 0, and the one after the last
+    var first: Int
+    var last: Int
+    var re: Float64
+    var im: Float64
+    var power: Float64
+    #: the largest size
+    var most: Float64
+
+    def __init__(out self, count: Int, is_complex: Bool) raises:
+        """`count` samples that are laid behind this, then looked at."""
+        self.t = FormRun[Self.THERE](FORM_HEAD + 2 * count + WF_WORDS * (_runs(count) + 1), count)
+        self.count = count
+        self.is_complex = is_complex
+        self.finite = True
+        self.first = 0
+        self.last = count
+        self.re = 0.0
+        self.im = 0.0
+        self.power = 0.0
+        self.most = 0.0
+
+    def __init__(out self, x: FnArray, what: String) raises:
+        """The window a call gives, refused unless it is 1-D and finite."""
+        if x.rank() != 1 or x.count() < 1:
+            raise Error("ValueError: Parameter " + what + " must be 1d, but " + what + ".shape=" + fn_shape_text(x.dims) + "!")
+        self = Self(x.count(), complex_given(x))
+        self.t.pairs(FORM_HEAD, x)
+        self.look()
+        if not self.finite:
+            raise Error("ValueError: Parameter " + what + " must have finite entries!")
+
+    def __len__(self) -> Int:
+        return self.count
+
+    def look(mut self) raises:
+        """The host's numbers of the samples as they are now; waits."""
+        var room = FORM_HEAD + 2 * self.count
+        window_looked(self.t, FORM_HEAD, self.count, room)
+        var words = self.t.run.take(room, WF_WORDS)
+        self.finite = words[WF_FINITE] != 0
+        self.first = Int(words[WF_FIRST])
+        self.last = Int(words[WF_LAST])
+        self.re = dv(words[WF_RE])
+        self.im = dv(words[WF_IM])
+        self.power = dv(words[WF_POWER])
+        self.most = sqrt64(dv(words[WF_MOST]))
+
+    def scale(mut self, by: Float64) raises:
+        """Every sample times `by`; the host's numbers are the old ones until the next `look`."""
+        self.t.run.run[SC_SCALED](2 * self.count, 2 * self.count, StepArgs(FORM_HEAD, FORM_HEAD, d0=dw(by)))
+
+    def floats(mut self) raises -> List[Float32]:
+        """The samples as float32 pairs on the host."""
+        var words = self.t.run.take(FORM_HEAD, 2 * self.count)
+        var made = List[Float32](capacity=len(words))
+        for i in range(len(words)):  # small-loop(a window's samples)
+            made.append(dto_f32(dcanon(words[i])))
+        return made^
+
+    def floats(mut self, address: Int) raises:
+        """The samples as float32 pairs at device `address`; waits."""
+        self.t.run.land(FORM_HEAD, 2 * self.count, address, FN_F32)
+
+    def put(mut self, mut r: FnResult, which: Int, is_complex: Bool) raises:
+        """The samples as the field `which`."""
+        if is_complex:
+            r.dtypes[which] = FN_C128
+        self.t.answer(r, which, FORM_HEAD, [self.count], FORM_PAIRS if is_complex else FORM_REALS)
+
+
+def _laid[DEVICE: Bool, THERE: Bool](mut t: FormRun[DEVICE], at: Int, mut win: ShortWindow[THERE]) raises:
+    """A window's pairs as the words of a run on the call's column from `at` on."""
+    comptime if THERE:
+        t.run.lend(at, win.t.run.address(FORM_HEAD), 2 * len(win), FN_F64)
+    else:
+        t.run.put(at, win.t.run.take(FORM_HEAD, 2 * len(win)))
+
+
+def _kept[DEVICE: Bool, THERE: Bool](mut t: FormRun[DEVICE], at: Int, count: Int, is_complex: Bool) raises -> ShortWindow[THERE]:
+    """The `count` pairs at `at` as a window of its own, looked at; waits."""
+    var made = ShortWindow[THERE](count, is_complex)
+    comptime if THERE:
+        made.t.run.lend(FORM_HEAD, t.run.address(at), 2 * count, FN_F64)
+    else:
+        made.t.run.put(FORM_HEAD, t.run.take(at, 2 * count))
+    made.look()
+    return made^
+
+
+def twin[THERE: Bool](mut win: ShortWindow[THERE]) raises -> ShortWindow[THERE]:
+    """The same window once more."""
+    return _kept[THERE, THERE](win.t, FORM_HEAD, len(win), win.is_complex)
+
+
+def _dual_made[DEVICE: Bool, THERE: Bool](mut win: ShortWindow[THERE], hop: Int, root: Bool) raises -> ShortWindow[THERE]:
+    """The window over the sum of its squared sizes at every step of `hop`, or (`root`) over that sum's root."""
     var m = len(win)
-    var words = List[UInt64](capacity=2 * m)
-    _pairs(win, words)
-    var t = SampleTables(words^, List[UInt64](), List[UInt64](), [Int64(m), Int64(hop)], holds_a=True)
-    _powers[DEVICE](t, m, hop)
-    return _samples(samples_list[MC_DUAL, 2, DEVICE](t, m, 4), m)
-
-
-def unit_combs[DEVICE: Bool](win: List[C64], hop: Int) raises -> List[C64]:
-    """win over the norm of its samples a whole number of steps apart (ShortTimeFFT.from_win_equals_dual)."""
-    var m = len(win)
-    var words = List[UInt64](capacity=2 * m)
-    _pairs(win, words)
-    var t = SampleTables(words^, List[UInt64](), List[UInt64](), [Int64(m), Int64(hop)], holds_a=True)
-    var power = samples_list[MC_COMB_POWER, 1, DEVICE](t, hop, 8 * (m // hop + 1))
-    var most = 0.0
-    for i in range(m):  # admission: a window's samples
-        most = max(most, sqrt64(c64_abs2(win[i])))
-    for i in range(hop):  # small-loop(the step's places)
-        var norm = sqrt64(dv(power[i]))
-        if not (norm > m64(_RESOLUTION, most)):
+    var powers = FORM_HEAD + 2 * m
+    var enough = powers + hop
+    var made = enough + 1
+    var t = FormRun[DEVICE](made + 2 * m, 1)
+    _laid(t, FORM_HEAD, win)
+    var args = StepArgs(FORM_HEAD, m, hop, 0, powers, 0, made)
+    t.run.run[WC_POWER](hop, 8 * (m + hop), args)
+    t.run.run[WC_COMBS](1, 4 * hop, StepArgs(powers, hop, enough, 1 if root else 0, d0=dw(_RESOLUTION),
+                                             d1=dw(m64(_RESOLUTION, win.most))))
+    if t.run.take(enough, 1)[0] == 0:
+        if root:
             raise Error("ValueError: Parameter desired_win does not have valid STFT dual window for hop=" + String(hop) + "!")
-        power[i] = dw(norm)
-    t.b = power^
-    return _samples(samples_list[MC_DUAL, 2, DEVICE](t, m, 4), m)
+        raise Error("ValueError: Short-time Fourier Transform not invertible!")
+    if root:
+        t.run.run[WC_ROOT](hop, 8 * hop, StepArgs(powers, powers))
+    t.run.run[WC_DUAL](m, 8 * m, args)
+    var kept = _kept[DEVICE, THERE](t, made, m, win.is_complex)
+    _ = t^  # its words are read by the copy in `_kept`, which is done
+    return kept^
+
+
+def canonical_dual[DEVICE: Bool, THERE: Bool](mut win: ShortWindow[THERE], hop: Int) raises -> ShortWindow[THERE]:
+    """win over the sum of |win|^2 at every step of `hop`; refused where one adds up to nothing (no inverse)."""
+    if hop > len(win):
+        raise Error("ValueError: hop=" + String(hop) + " is larger than window length of " + String(len(win))
+                    + " => STFT not invertible!")
+    return _dual_made[DEVICE, THERE](win, hop, False)
+
+
+def unit_combs[DEVICE: Bool, THERE: Bool](mut win: ShortWindow[THERE], hop: Int) raises -> ShortWindow[THERE]:
+    """win over the norm of its samples a whole number of steps apart (ShortTimeFFT.from_win_equals_dual)."""
+    return _dual_made[DEVICE, THERE](win, hop, True)
 
 
 def closest_dual[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """closest_STFT_dual_window: arrays 0 win, 1 desired_dual (not given: ones); words 0 hop, 1 scaled."""
+    """closest_STFT_dual_window: arrays 0 win, 1 desired_dual (not given: ones); words 0 hop, 1 scaled. Of a call lent a window on
+    the device both are read there and both answers stay there."""
     var wx = mo_array(a, q, 0)
     var dx = mo_array(a, q, 1)
     if wx.rank() != 1 or (dx.address != 0 and (dx.rank() != 1 or dx.count() != wx.count())):
         raise Error("ValueError: Parameters `win` and `desired_dual` are not 1d arrays of equal length (win.shape="
                     + fn_shape_text(wx.dims) + ", desired_dual.shape=" + fn_shape_text(dx.dims) + ")!")
-    var win = mo_complex(wx, String("win"))
-    var m = len(win)
-    var wished = mo_complex(dx, String("desired_dual")) if dx.address != 0 else List[C64](length=m, fill=C64(1.0, 0.0))
-    for i in range(m):  # admission: a window's samples
-        if win[i].re - win[i].re != 0.0 or win[i].im - win[i].im != 0.0:
-            raise Error("ValueError: Parameter win must have finite entries!")
-        if wished[i].re - wished[i].re != 0.0 or wished[i].im - wished[i].im != 0.0:
-            raise Error("ValueError: Parameter desired_dual must have finite entries!")
+    var m = wx.count()
     var hop = mo_word(q, 0)
+    var runs = _runs(m)
+    var win = FORM_HEAD
+    var wished = win + 2 * m
+    # (the two windows' looks: the numbers the host reads of each, and their runs')
+    var looks = wished + 2 * m
+    var looks_size = WF_WORDS * (runs + 1)
+    var enough = looks + 2 * looks_size
+    var factor = enough + 1
+    var powers = factor + 2
+    var places = max(min(hop, m), 0)
+    var cross = powers + places
+    var above = cross + 2 * places
+    var below = above + 2 * runs
+    var made = below + runs
+    var t = FormRun[DEVICE](made + 2 * m, m)
+    t.stay = LentAnswers(mo_lent(q))
+    t.pairs(win, wx)
+    if dx.address != 0:
+        t.pairs(wished, dx)
+    else:
+        t.run.run[WC_ONES](m, 2 * m, StepArgs(wished))
+    if m > 0:
+        window_looked(t, win, m, looks)
+        window_looked(t, wished, m, looks + looks_size)
+        if t.run.take(looks + WF_FINITE, 1)[0] == 0:
+            raise Error("ValueError: Parameter win must have finite entries!")
+        if t.run.take(looks + looks_size + WF_FINITE, 1)[0] == 0:
+            raise Error("ValueError: Parameter desired_dual must have finite entries!")
     if hop < 1 or hop > m:
         raise Error("ValueError: Parameter hop=" + String(hop) + " is not an integer between 1 and len(win)=" + String(m) + "!")
-    var words = List[UInt64](capacity=4 * m)
-    _pairs(win, words)
-    _pairs(wished, words)
-    var t = SampleTables(words^, List[UInt64](), List[UInt64](), [Int64(m), Int64(hop)], holds_a=True)
-    _powers[DEVICE](t, m, hop)
+    t.run.run[WC_POWER](hop, 8 * (m + hop), StepArgs(win, m, hop, 0, powers))
+    t.run.run[WC_COMBS](1, 4 * hop, StepArgs(powers, hop, enough, 0, d0=dw(_RESOLUTION)))
+    if t.run.take(enough, 1)[0] == 0:
+        raise Error("ValueError: Short-time Fourier Transform not invertible!")
     # the wished window's part that is a dual window's is the dual times each comb's sum of conj(win) wished
-    var cross = samples_list[MC_COMB_CROSS, 2, DEVICE](t, hop, 8 * (m // hop + 1))
-    for i in range(2 * hop):  # small-loop(the step's places)
-        t.b.append(cross[i])
-    var alpha = C64(1.0, 0.0)
+    t.run.run[WC_CROSS](hop, 8 * (m + hop), StepArgs(win, m, hop, wished, powers, cross))
     if mo_word(q, 1) != 0:
-        var runs = (m + DUAL_RUN - 1) // DUAL_RUN
-        var above_runs = samples_list[MC_DUAL_ABOVE, 2, DEVICE](t, runs, 24 * DUAL_RUN)
-        var below_runs = samples_list[MC_DUAL_BELOW, 1, DEVICE](t, runs, 16 * DUAL_RUN)
-        var above = C64(0.0, 0.0)
-        var below = 0.0
-        for r in range(runs):  # small-loop(the runs' sums)
-            above = c64_add(above, C64(dv(above_runs[2 * r]), dv(above_runs[2 * r + 1])))
-            below += dv(below_runs[r])
-        if not (c64_abs(above) > 0.0 and below > _RESOLUTION):
+        t.run.run[WC_ABOVE](runs, 24 * m, StepArgs(win, m, hop, wished, powers, cross, above))
+        t.run.run[WC_BELOW](runs, 16 * m, StepArgs(win, m, hop, wished, powers, cross, below))
+        t.run.run[WC_FACTOR](1, 4 * runs, StepArgs(above, runs, below, factor, enough, d0=dw(_RESOLUTION)))
+        if t.run.take(enough, 1)[0] == 0:
             raise Error("ValueError: Unable to calculate scaled closest dual window due to numerically unstable scaling factor! "
                         + "Try setting parameter `scaled` to False.")
-        alpha = c64_div(above, C64(below, 0.0))
-    var factor: List[UInt64] = [dcanon(dw(alpha.re)), dcanon(dw(alpha.im))]
-    t.c = factor^
-    var made = _samples(samples_list[MC_DUAL_CLOSEST, 2, DEVICE](t, m, 24), m)
-    var pair = mo_is_complex(wx) or mo_is_complex(dx)
+    else:
+        t.run.run[WC_ONES](1, 1, StepArgs(factor))
+    t.run.run[WC_CLOSEST](m, 24 * m, StepArgs(win, m, hop, wished, powers, cross, made, factor))
+    var pair = complex_given(wx) or complex_given(dx)
     var names: List[String] = [String("dual_win"), String("alpha")]
     var kinds = List[Int](length=2, fill=FN_C128 if pair else FN_F64)
     var fields = FnResult(names^, kinds^)
-    if pair:
-        put_complex(fields, 0, made, [m])
-        put_complex(fields, 1, [alpha], List[Int]())
-        return fields^
-    var real = List[Float64](capacity=m)
-    for i in range(m):  # small-loop(a window's samples)
-        real.append(made[i].re)
-    put_f64(fields, 0, real, [m])
-    put_f64(fields, 1, [alpha.re], List[Int]())
+    t.answer(fields, 0, made, [m], FORM_PAIRS if pair else FORM_REALS)
+    t.answer(fields, 1, factor, List[Int](), FORM_PAIRS if pair else FORM_REALS)
+    t.give(fields)
     return fields^

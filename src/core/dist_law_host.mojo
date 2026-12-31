@@ -11,7 +11,7 @@ a search repeats them) and the summaries in core/stats_dist_host.mojo (through c
 the bodies those tables run, so the bits never depend on the core count. The cell and the law are chosen once per step. No
 state."""
 from core.dist_law_cells import (
-    law_cell, law_cell_known, DLC_BLOCKS, DLC_COUNT, DLC_FOLD, DLC_HIST_BUILD, DLC_HIST_ENTROPY, DLC_HIST_EXPECT,
+    law_cell, law_cell_known, DLC_BLOCKS, DLC_BREAKS, DLC_COUNT, DLC_FOLD, DLC_HIST_BUILD, DLC_HIST_ENTROPY, DLC_HIST_EXPECT,
     DLC_HIST_MOMENT, DLC_PEAK, DLC_POINTS_ENTROPY, DLC_POINTS_EXPECT, DLC_POINTS_MOMENT, DLC_POINTS_PLACE, DLC_POINTS_SUM,
     DLC_REDUCE,
 )
@@ -66,7 +66,7 @@ struct SummaryLoops(Movable):
 
 def _long(cell: Int) -> Bool:
     """(compile time) A cell whose unit reads thousands of words."""
-    return (cell == DLC_REDUCE or cell == DLC_PEAK or cell == DLC_BLOCKS or cell == DLC_FOLD or cell == DLC_HIST_BUILD
+    return (cell == DLC_REDUCE or cell == DLC_PEAK or cell == DLC_BLOCKS or cell == DLC_BREAKS or cell == DLC_FOLD or cell == DLC_HIST_BUILD
             or cell == DLC_POINTS_PLACE or cell == DLC_POINTS_SUM or cell == DLC_HIST_MOMENT or cell == DLC_POINTS_MOMENT
             or cell == DLC_HIST_ENTROPY or cell == DLC_POINTS_ENTROPY or cell == DLC_HIST_EXPECT
             or cell == DLC_POINTS_EXPECT)
