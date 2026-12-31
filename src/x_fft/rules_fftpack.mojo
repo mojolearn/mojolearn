@@ -15,7 +15,10 @@ in x, so its gradient is the transposed map of the answer's.
         real A itself (ss_diff, cc_diff, diff of an even order), where it is imaginary -A (tilbert, itilbert, hilbert, ihilbert,
         cs_diff, sc_diff, diff of an odd order), and shift(x, a) goes back by -a.
   convolve.convolve   (22523)   y = Q (omega (P x)), Q = n irfft = P^T (1 / w): with weights place by place its map is its own
-        transpose, so the gradient in x is convolve(G, omega); in omega it is (1 / w) (P G) (P x), summed over the lines.
+        transpose, so the gradient in x is convolve(G, omega); in omega it is (1 / w) (P G) (P x), summed over the lines. With
+        swap_real_imag the weights are followed by the exchange E of the two parts of each frequency, its own transpose, which
+        leaves 1 / w as it is: the same two formulas with H, P H = E P G, for G: H = convolve(G, 1 / n everywhere, swap_real_imag).
+        convolve_z is the sum of one of each.
 
 rfftfreq and fftfreq have a rule in d (x_fft/rules_grids.mojo).
 
@@ -43,7 +46,7 @@ def fn_pack_find(name: String) -> Int:
         return -1
     if name == "fftpack.rfft" or name == "fftpack.irfft":
         return _ORDERED
-    if name == "fftpack.convolve.convolve":
+    if name == "fftpack.convolve.convolve" or name == "fftpack.convolve.convolve_z":
         return _WEIGHTED
     if (name == "fftpack.diff" or name == "fftpack.tilbert" or name == "fftpack.itilbert" or name == "fftpack.hilbert"
             or name == "fftpack.ihilbert" or name == "fftpack.cs_diff" or name == "fftpack.sc_diff" or name == "fftpack.ss_diff"
@@ -60,8 +63,6 @@ def fn_pack_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if fn_pack_find(name) == _OPERATOR and name != "fftpack.hilbert" and name != "fftpack.ihilbert":
         return String(". Its rule serves x: the operator's own numbers are settings")
-    if name == "fftpack.convolve.convolve":
-        return String(". Its rule serves x and omega without swap_real_imag")
     return String("")
 
 
@@ -102,29 +103,43 @@ def _as_fft(call: RuleCall) -> RuleCall:
 
 
 def _weighted(call: RuleCall, mut r: RuleBuild) raises -> Bool:
-    """convolve without swap_real_imag (module note)."""
+    """convolve and convolve_z (module note): a term for each array of weights."""
     var ix = call.array("x")
-    var iw = call.array("omega")
-    if ix < 0 or iw < 0 or call.output != 0 or call.complex or call.truth("swap_real_imag", False) or call.in_ids[ix] or call.in_ids[iw]:
+    var both = call.name == "fftpack.convolve.convolve_z"
+    var weights: List[Int] = [call.array("omega_real" if both else "omega")]
+    var turned: List[Bool] = [not both and call.truth("swap_real_imag", False)]
+    if both:
+        weights.append(call.array("omega_imag"))
+        turned.append(True)
+    if ix < 0 or call.output != 0 or call.complex or call.in_ids[ix] or call.in_shapes[ix].ndim < 1:
         return False
+    var kept = List[Int]()
+    var of_weights = False
+    for k in range(len(weights)):  # small-loop(at most two)
+        if weights[k] < 0 or call.in_ids[weights[k]] or call.in_shapes[weights[k]].ndim != 1:
+            return False
+        of_weights = of_weights or r.wants(weights[k])
+        kept.append(r.keep_input(weights[k]) if r.wants(ix) else -1)
+    var x = r.keep_input(ix) if of_weights else -1
     var rank = call.in_shapes[ix].ndim
-    if rank < 1 or call.in_shapes[iw].ndim != 1:
-        return False
-    var n = call.in_shapes[iw].d[0]
-    var weights = r.keep_input(iw) if r.wants(ix) else -1
-    var x = r.keep_input(ix) if r.wants(iw) else -1
+    var n = call.in_shapes[ix].d[rank - 1]
     var g = r.gradient()
     var shape = r.backward.dims(g)
-    if r.wants(ix):
-        r.give(ix, r.backward.call(String("fftpack.convolve.convolve"), [g, weights],
-                                   rule_mark(String("x"), 0) + ", " + rule_mark(String("omega"), 1), shape))
-    if r.wants(iw):
-        var of_g = r.backward.call(String("fftpack.rfft"), [g], rule_mark(String("x"), 0), shape)
-        var of_x = r.backward.call(String("fftpack.rfft"), [x], rule_mark(String("x"), 0), shape)
-        var v = r.backward.mul(of_g, of_x)
-        if n > 1:
-            v = r.backward.ends(v, rank - 1, Float32(1), Float32(2), Float32(1) if n % 2 == 0 else Float32(2))
-        r.give(iw, v)
+    var named = rule_mark(String("x"), 0) + ", " + rule_mark(String("omega"), 1)
+    var of_x = r.backward.call(String("fftpack.rfft"), [x], rule_mark(String("x"), 0), shape) if of_weights else -1
+    for k in range(len(weights)):  # small-loop(as above)
+        var h = g
+        if turned[k]:
+            var one = r.backward.full([n], Float32(1.0 / Float64(n)))
+            h = r.backward.call(String("fftpack.convolve.convolve"), [g, one], named + ", \"swap_real_imag\": true", shape)
+        if r.wants(ix):
+            r.give(ix, r.backward.call(String("fftpack.convolve.convolve"), [h, kept[k]], named, shape))
+        if r.wants(weights[k]):
+            var of_h = r.backward.call(String("fftpack.rfft"), [h], rule_mark(String("x"), 0), shape)
+            var v = r.backward.mul(of_h, of_x)
+            if n > 1:
+                v = r.backward.ends(v, rank - 1, Float32(1), Float32(2), Float32(1) if n % 2 == 0 else Float32(2))
+            r.give(weights[k], v)
     return True
 
 
