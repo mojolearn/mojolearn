@@ -75,6 +75,7 @@ State: `FnNodes.member_tensors`, `member_classes` and `composed`, a session's ow
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
+from autograd.function_bind import FN_CROSSED as _CROSSED, FN_SHUFFLED as _SHUFFLED  # lane w1250
 from autograd.function_node import OPS_FUNCTION, OPS_FUNCTION_OUTPUT, FnRefusal, fn_node_words
 from autograd.rule_door import RULE_FIT_NAMED as MEMBER_FIT_NAMED  # lane w1250
 from autograd.rule_text import rule_cut, rule_row  # lane w1110: the table's text, of no rule (was function_rules_expr's)
@@ -102,10 +103,8 @@ comptime _STATE_AND_X: StaticString = "{\"@state\": {\"@input\": 0}, \"X\": {\"@
 
 comptime _STATE_X_AND_Y: StaticString = "{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}}"
 
-#: the two functions this module takes apart (lane w1250), the most shuffled copies, or fits, it runs again, and the stream of the
-#: importances' shuffles (ensemble/meta_more_run.mojo MORE_STREAM_REPEAT)
-comptime _SHUFFLED = "inspection.permutation_importance"
-comptime _CROSSED = "model_selection.permutation_test_score"
+#: of the two functions this module takes apart (lane w1250; autograd/function_bind.mojo FN_SHUFFLED, FN_CROSSED) the most shuffled
+#: copies, or fits, it runs again, and the stream of the importances' shuffles (ensemble/meta_more_run.mojo MORE_STREAM_REPEAT)
 comptime _MOST_SHUFFLED = 256
 comptime _STREAM_REPEAT = 3
 
@@ -356,12 +355,6 @@ def _laid_as[E: Exec & Movable & Deinitable](
     for k in range(other.ndim):  # small-loop(as above)
         ints.append(other.d[k])
     return _session(s, OPS_RESHAPE_N, [h], ints, made)
-
-
-def member_compose_function(name: String) -> Bool:
-    """Whether `name` is a function over an estimator that this module takes apart (lane w1250): its path is no estimator's member,
-    so no signature holds the answer; two compares of a name, for a function of modules that begin with the same letter."""
-    return name == _SHUFFLED or name == _CROSSED
 
 
 def member_compose_serves[E: Exec & Movable & Deinitable](

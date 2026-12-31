@@ -131,8 +131,8 @@ from autograd.function_args import (
     FN_STATE_MARK, FN_ARG_WRITTEN, FN_ARG_WRITTEN_ITEM, FN_ARG_PAIRS, FN_ARG_STATE_HELD, FN_ARG_MARKED, FN_ARG_WIDE,
 )
 from autograd.function_bind import (
-    FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_signature, fn_member_call, fn_member_signature,
-    fn_signature_states,
+    COMPOSED_YES, FnBinding, FnBlock, FnSignature, PATH_FUNCTION, fn_bind, fn_composed_word, fn_signature, fn_member_call,
+    fn_member_signature, fn_signature_states,
 )
 from autograd.function_lend import fn_disown  # lane w880: a device answer the executor named as its own
 from sequence.exec_trait import Exec
@@ -923,8 +923,12 @@ struct FnNodes(Movable):
     var draws: Dict[Int, Int]
     #: the saved forms of the caller's own estimators given as values (`bind`), each written as text once per value it has
     var saved_texts: MemberTexts
+    #: the function or method `bind` bound last is also run as the nodes of the estimators it is over (`FnSignature.composed`):
+    #: autograd/session_member.mojo reads it after the bind, one word a call
+    var composes: Bool
 
     def __init__(out self):
+        self.composes = False
         self.saved_texts = MemberTexts()
         self.crossings_at = 0
         self.draws = Dict[Int, Int]()
@@ -961,14 +965,18 @@ struct FnNodes(Movable):
             var text = String("")
             var path = verify_c_member_signature(name, text)
             if path == PATH_FUNCTION:
-                self.signatures[name] = fn_signature(verify_c_function_signature(verify_c_function_find(name)))
+                var made = fn_signature(verify_c_function_signature(verify_c_function_find(name)))
+                made.composed = fn_composed_word(name)
+                self.signatures[name] = made^
             else:
                 self.signatures[name] = fn_member_signature(path, text)
-        if self.signatures[name].path != PATH_FUNCTION:
-            fn_member_call(name, self.signatures[name], positional, arguments)
+        ref sig = self.signatures[name]  # (lane w1250: read once a call; before, twice, and a third time for a member)
+        self.composes = sig.composed == COMPOSED_YES
+        if sig.path != PATH_FUNCTION:
+            fn_member_call(name, sig, positional, arguments)
         var b = FnBinding(name.copy(), listed^, block)
         swap(b.saved, self.saved_texts)  # (a refused call drops them: the next one writes them again)
-        fn_bind(name, self.signatures[name], positional^, arguments^, b)
+        fn_bind(name, sig, positional^, arguments^, b)
         swap(b.saved, self.saved_texts)
         swap(inputs, b.inputs)
         return fn_words_of(name, b.body)
