@@ -24,13 +24,12 @@ from checks.numerics import _nd_inf
 from control.answers import ControlAnswers
 from control.horizon import HW_A, HW_B, HW_CU, HW_CX, HW_P, HW_PLAN, HW_Q, HW_R, HW_UHI, HW_ULO, HW_UR, HW_X, HW_X0, HW_XHI, HW_XLO, HW_XR, HorizonAsk, HorizonRun
 from control.linear_run import LinearRun
-from core.d64_words import dv, dw
+from control.sampling import sampled_step
 from core.device_write import on_device
 from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_ints, f5_rank_shape, f5_shape_text, f5_singles
 from core.member_dtypes import MEMBER_C64
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.special_elem_d64 import sx_sincos
 
 comptime LIN_FN_ABI = "mojolearn.control.linear.v1"
 comptime LIN_FN_LQR = 1
@@ -347,8 +346,7 @@ def _c2d(mut c: _Call, result: Int) raises:
     if warp != 0.0:
         if method != C2D_BILINEAR or not (warp > 0.0):
             raise Error("ValueError: " + c.where + ": prewarp_frequency is a positive frequency of method='bilinear'")
-        var turned = sx_sincos(dw(warp * step / 2.0))
-        step = 2.0 * (dv(turned[0]) / dv(turned[1])) / warp
+        step = sampled_step(step, warp)
         if not (step > 0.0):
             raise Error("ValueError: " + c.where + ": prewarp_frequency must be below the Nyquist frequency, pi / Ts")
     if method == C2D_ZOH:

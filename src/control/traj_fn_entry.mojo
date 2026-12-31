@@ -13,7 +13,8 @@ The dynamics and the costs are UserObjectives over saved mojolearn.ops programs 
 language is called. A program that calls functions of the library is replayed (control/asked_cells.mojo).
 
 THE REQUEST (TRAJ_FN_ADDRESSES, _INTS, _FLOATS):
-  addresses 0 x0, 1 u_init, 2 args, 3 u_lower, 4 u_upper, 5 and 6 the gradients given in the states and in the controls (float32)
+  addresses 0 x0, 1 u_init, 2 args, 3 u_lower, 4 u_upper, 5 and 6 the gradients given in the states and in the controls, 7 mpc_step's last_plan,
+            the controls it starts from in u_init's place (float32)
   ints      k array k's rank, 8 + 8 k .. its extents, 72 + k its dtype word; 80 the dynamics' handle, 81 the cost's, 82 the terminal cost's;
             83 the method (0 iLQR, 1 DDP), 84 lqr_iter, 85 max_linesearch_iter, 86 full_output, 87 n_steps
   floats    0 eps, 1 linesearch_decay
@@ -47,7 +48,7 @@ comptime TRAJ_FN_SIMULATE = 4
 comptime TRAJ_FN_SIMULATE_VJP = 5
 comptime TRAJ_FN_OPERATION_COUNT = 6  # one past the highest code
 comptime TRAJ_FN_OPERATIONS = "1 ilqr -;2 ilqr_vjp -;3 mpc_step -;4 mpc_simulate -;5 mpc_simulate_vjp -"
-comptime TRAJ_FN_ADDRESSES = 7
+comptime TRAJ_FN_ADDRESSES = 8
 comptime TRAJ_FN_INTS = 88
 comptime TRAJ_FN_FLOATS = 2
 
@@ -58,6 +59,7 @@ comptime _A_LOW = 3
 comptime _A_HIGH = 4
 comptime _A_GRAD_X = 5
 comptime _A_GRAD_U = 6
+comptime _A_LAST = 7
 comptime _I_DTYPE = 72
 comptime _I_PROGRAMS = 80    # the dynamics, the cost, the terminal cost
 comptime _I_METHOD = 83
@@ -224,7 +226,14 @@ struct _Call(Movable):
         var run = TrajectoryRun(ask^, where)
         var stage = self.ask.horizon * self.ask.m
         run.load(a[unsafe_offset=_A_X0], self.ask.problems * self.ask.n, _there(q, _A_X0), CW_X0)
-        run.spread(a[unsafe_offset=_A_U], f5_count(opt_shape(q, _A_U)), _there(q, _A_U), CW_U, self.ask.problems * stage)
+        var start = _A_U
+        if a[unsafe_offset=_A_LAST] != 0:
+            var last = opt_shape(q, _A_LAST)
+            if not _same(last, [self.ask.horizon, self.ask.m]) and not _same(last, [self.ask.problems, self.ask.horizon, self.ask.m]):
+                raise Error("ValueError: " + where + ": last_plan holds the u_next of the step before, for x0's " + String(self.ask.problems)
+                            + " problems and u_init's stages and controls, got shape " + f5_shape_text(last))
+            start = _A_LAST
+        run.spread(a[unsafe_offset=start], f5_count(opt_shape(q, start)), _there(q, start), CW_U, self.ask.problems * stage)
         if self.ask.count > 0 and a[unsafe_offset=_A_ARGS] != 0:
             run.load(a[unsafe_offset=_A_ARGS], self.ask.rows * self.ask.count, _there(q, _A_ARGS), CW_ARGS)
         if bounded:
