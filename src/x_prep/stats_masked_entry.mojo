@@ -1,0 +1,1768 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+# Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
+"""THE TYPED ENTRY OF THE STATISTICS OF MASKED ARRAYS (lane w1241, 2026-12-31): scipy.stats.mstats, on the table
+"mojolearn.stats.mstats.v1", one Python-free `NativeDescriptorCall` (metricsfn/function_rows_f2a.mojo routes it beside the other
+tables of scipy.stats). core/schema/functions/stats_mstats.json describes the functions.
+
+WHY NOTHING EXISTING TOOK THESE NAMES (AGENTS.md "No duplicates"). Searched the schema for `mstats`, `mask`, `quantiles`, `trim`,
+`winsor`, `fourths`, `plotting`: the functions of scipy.stats take no mask; ndimage's and the elementwise functions' masks choose where an
+answer is written. scipy.stats.mstats is SciPy's own second module of these names (AGENTS.md "Two references, two names, one body"), and
+each name below runs a body the library has.
+
+WHICH BODY EACH NAME RUNS. FILLED (x_prep/stats_masked.mojo): the function of scipy.stats of the same name, by its own entry, over the
+array with NaN where it is masked, with nan_policy='omit':
+  gmean hmean moment skew kurtosis variation zmap mode      x_prep/stats_summary_entry.mojo (zscore: zmap of the array by itself, in
+  zscore                                                    float64)
+  tmean tvar tsem tmin tmax                                 the same, what is outside the limits masked first (trima's stage)
+  describe sem spearmanr kendalltau f_oneway                x_prep/stats_measures_entry.mojo
+  ttest_1samp ttest_rel ttest_ind mannwhitneyu              x_prep/stats_entry.mojo
+  pearsonr pointbiserialr linregress theilslopes siegelslopes brunnermunzel    x_prep/stats_pairs_entry.mojo (pearsonr by
+                                                            pointbiserialr's stages: r and its two-sided p-value are the same numbers)
+  ks_1samp ks_2samp skewtest kurtosistest normaltest kruskal friedmanchisquare    x_prep/stats_ktests_entry.mojo
+  chisquare                                                 x_prep/stats_shares_entry.mojo
+SORTED, by the library's stages over sorted lines:
+  mquantiles scoreatpercentile mquantiles_cimj              x_prep/stats_nulls.mojo SN_QUANTILE (scipy.stats.quantile's), its two
+                                                            plotting positions given
+  hdquantiles hdmedian                                      SN_DAVIS (scipy.stats.quantile's 'harrell-davis')
+  mjci                                                      the same sum under Maritz and Jarrett's beta law (SN_JARRETT)
+  hdquantiles_sd idealfourths median_cihs compare_medians_ms rsh plotting_positions meppf find_repeats count_tied_groups rankdata
+  sen_seasonal_slopes trimr trimboth trimtail winsorize     the units of x_prep/stats_masked.mojo
+WEIGHTED: trimmed_mean trimmed_var trimmed_std trimmed_stde over SN_SUM's sums; kendalltau_seasonal's sums of signs.
+OTHERS: obrientransform x_prep/stats_transforms_entry.mojo `obrien_stages`; trima, msign and argstoarray one pass over the values.
+
+THE REQUEST (descriptor; every word borrowed for the call; the words named "as the measures'" are read by
+x_prep/stats_measures_entry.mojo's functions at the same places):
+  addresses (MA_FN_ADDRESSES): 0 the first array, or the sample list; 1 the second array, or the list of the samples' masks; 2 numbers:
+    the probabilities, popmean's float32 values or a law's `args`; 3 axis's sequence (as the measures'); 4 the first array's mask;
+    5 the second's; 6 moment's orders; 7 the column's scorecard operations entry (the route row's companion: ks_2samp's)
+  ints (MA_FN_INTS): 0 .. 8 the first array's rank and extents, 9 .. 17 the second's, 18 axis's form, 19 axis, 20 alternative, 21
+    nan_policy, 22 the method, 23 .. 25 a function's own words (`_Q_ONE`, `_Q_TWO`; 25 is 0), 26 and 27 a lower and an upper limit given,
+    28 and 29 each inclusive, 30 how many numbers address 2 (moment: 6) has, 32 axis's sequence count, 33 relative, or the
+    law's code, 34 tail or moment's order form, 35 .. 43 and 44 .. 52 the two masks' ranks and extents, 53 .. 56 the dtype words of the
+    first array, its mask, the second array and its mask (core/device_write.mojo DEVICE_ARRAY_BIT: lent on the device), 57 whether the
+    numbers at 2 were given
+  floats (MA_FN_FLOATS): 0 the lower limit, 1 the upper, 2 ddof, 3 and 4 a function's own numbers, 5 moment's order
+THE RESULT: a RESULT this entry mints, or the one the function of scipy.stats minted. Where SciPy answers a masked array the fields are
+its values and its mask, a float32 1 or 0 a value.
+
+A NaN THAT IS NOT MASKED counts. A slice that has one answers NaN, as SciPy's sums do, unless the function's own words below say
+another thing. An answer SciPy masks (a slice whose every value is masked) is NaN.
+
+THE GPU PATH. One x_prep program reads the arrays; a filled array stays on the device for the function that reads it
+(x_prep/stats_masked_run.mojo). ks_2samp's table takes host arrays alone, so its two filled samples cross once each way.
+
+CARE: everything here runs once per call. State: none: a second binary compiling this file holds nothing."""
+from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dmul, dsub, dw
+from core.device_write import on_device
+from core.fn_entry_kit import (
+    FN_F32, FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_item_bytes, fn_lent, fn_numbers,
+)
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
+from core.result_store import result_at, result_field
+from core.special_d64 import sd_ndtri
+from x_prep.axis_plan import _Plan, _count, _plan_of
+from x_prep.fn_prog_run import fn_prog_run_kept, fn_select_plan
+from x_prep.prep_encode_prog_run import EncProgram, enc_sel
+from x_prep.preprocessing_program import prep_program_stage
+from x_prep.sc_prep import SP_ORDER_GATHER
+from x_prep.stats_entry import (
+    STATS_FN_ADDRESSES, STATS_FN_FLOATS, STATS_FN_INTS, STATS_FN_MANNWHITNEYU, STATS_FN_METHOD_ASYMPTOTIC, STATS_FN_TTEST_1SAMP,
+    STATS_FN_TTEST_IND, STATS_FN_TTEST_REL, stats_fn_entry_v1,
+)
+from x_prep.stats_ktests_entry import (
+    SK_FN_ADDRESSES, SK_FN_FLOATS, SK_FN_FRIEDMAN, SK_FN_INTS, SK_FN_KRUSKAL, SK_FN_KSTEST, SK_FN_KS_1SAMP, SK_FN_KURTOSISTEST,
+    SK_FN_NORMALTEST, SK_FN_SKEWTEST, SK_FN_TABLE_SLOT, _fill, _nan64, stats_ktests_fn_v1,
+)
+from x_prep.stats_masked import (
+    MA_APART, MA_BLANK, MA_BOUND, MA_CUT, MA_DAVIS_VAR, MA_ENDS, MA_FILL_WIDE, MA_FOURTHS, MA_GROUPS, MA_HIGH, MA_HIGH_OPEN,
+    MA_HISTOGRAM, MA_HOLE, MA_JARRETT_FIN, MA_LEAVE, MA_LEAVE_FIN, MA_LEAVE_MIX, MA_LEAVE_TERMS, MA_LOW, MA_LOW_OPEN, MA_MEAN, MA_MEDIAN_CI,
+    MA_MEDIAN_ERROR, MA_MEDIANS, MA_NAN_OUTSIDE, MA_POSITION, MA_RANK, MA_REPLACE, MA_ROUND_HIGH, MA_ROUND_LOW, MA_ROW, MA_RUNS,
+    MA_RUN_TAKE, MA_SEASON, MA_SEASON_ALL, MA_SEASON_COV, MA_SEASON_FIN, MA_SEASON_PAIR, MA_SIGN, MA_SLOPE, MA_SPREAD, MA_STD, MA_STDE,
+    MA_TIES, MA_TILE, MA_VAR,
+)
+from x_prep.stats_masked_run import (
+    Lines, Masked, MaskedCall, Sorted, lines_of, masks_agree, moments_of, quantiles_of, sorted_keys, sorted_of, spread_over, unlaid,
+
+)
+from x_prep.stats_measures_entry import (
+    SM_FN_ADDRESSES, SM_FN_DESCRIBE, SM_FN_FLOATS, SM_FN_F_ONEWAY, SM_FN_INTS, SM_FN_KENDALLTAU, SM_FN_SEM, SM_FN_SPEARMANR,
+    _LIST_WORDS, _Request, _axis_form, _copy_words, _first_array, _laid, _list_count, _list_item, _mint,
+    _read_d, _second_array, _single_plan, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE, stats_measures_fn_v1,
+)
+from x_prep.stats_nulls import SN_CUM, SN_DAVIS, SN_DAVIS_FIN, SN_JARRETT, SN_MASKED, SN_SUM, SNQ_GIVEN, SNQ_LINEAR
+from x_prep.stats_nulls_run import line_sums, widened
+from x_prep.stats_pairs_entry import (
+    SV_FN_ADDRESSES, SV_FN_BRUNNERMUNZEL, SV_FN_FLOATS, SV_FN_INTS, SV_FN_LINREGRESS, SV_FN_POINTBISERIALR, SV_FN_SIEGELSLOPES,
+    SV_FN_THEILSLOPES, stats_pairs_fn_v1,
+)
+from x_prep.stats_shares_entry import SW_FN_ADDRESSES, SW_FN_CHISQUARE, SW_FN_FLOATS, SW_FN_INTS, stats_shares_fn_v1
+from x_prep.stats_summary import SU_FORM, SU_REC, SUF_MEAN, SUT_SUM
+from core.prep_stage_words import SU_BASE
+from x_prep.stats_summary_entry import (
+    SU_FN_ADDRESSES, SU_FN_FLOATS, SU_FN_GMEAN, SU_FN_HMEAN, SU_FN_INTS, SU_FN_KURTOSIS, SU_FN_MODE, SU_FN_MOMENT, SU_FN_SKEW,
+    SU_FN_TMAX, SU_FN_TMEAN, SU_FN_TMIN, SU_FN_TSEM, SU_FN_TVAR, SU_FN_VARIATION, SU_FN_ZMAP, _blocks_of, _paired_plan, _two_plans,
+    stats_summary_fn_v1,
+)
+from x_prep.stats_transforms_entry import obrien_stages
+
+comptime MA_FN_ABI = "mojolearn.stats.mstats.v1"
+comptime MA_FN_GMEAN = 0
+comptime MA_FN_HMEAN = 1
+comptime MA_FN_MOMENT = 2
+comptime MA_FN_SKEW = 3
+comptime MA_FN_KURTOSIS = 4
+comptime MA_FN_VARIATION = 5
+comptime MA_FN_TMEAN = 6
+comptime MA_FN_TVAR = 7
+comptime MA_FN_TSEM = 8
+comptime MA_FN_TMIN = 9
+comptime MA_FN_TMAX = 10
+comptime MA_FN_ZMAP = 11
+comptime MA_FN_ZSCORE = 12
+comptime MA_FN_DESCRIBE = 13
+comptime MA_FN_SEM = 14
+comptime MA_FN_MODE = 15
+comptime MA_FN_TTEST_1SAMP = 16
+comptime MA_FN_TTEST_REL = 17
+comptime MA_FN_TTEST_IND = 18
+comptime MA_FN_MANNWHITNEYU = 19
+comptime MA_FN_PEARSONR = 20
+comptime MA_FN_POINTBISERIALR = 21
+comptime MA_FN_LINREGRESS = 22
+comptime MA_FN_THEILSLOPES = 23
+comptime MA_FN_SIEGELSLOPES = 24
+comptime MA_FN_BRUNNERMUNZEL = 25
+comptime MA_FN_SPEARMANR = 26
+comptime MA_FN_KENDALLTAU = 27
+comptime MA_FN_KS_1SAMP = 28
+comptime MA_FN_KS_2SAMP = 29
+comptime MA_FN_SKEWTEST = 30
+comptime MA_FN_KURTOSISTEST = 31
+comptime MA_FN_NORMALTEST = 32
+comptime MA_FN_CHISQUARE = 33
+comptime MA_FN_KRUSKAL = 34
+comptime MA_FN_F_ONEWAY = 35
+comptime MA_FN_FRIEDMAN = 36
+comptime MA_FN_OBRIEN = 37
+comptime MA_FN_ARGSTOARRAY = 38
+comptime MA_FN_TRIM = 39
+comptime MA_FN_TRIMA = 40
+comptime MA_FN_TRIMR = 41
+comptime MA_FN_TRIMBOTH = 42
+comptime MA_FN_TRIMTAIL = 43
+comptime MA_FN_WINSORIZE = 44
+comptime MA_FN_TRIMMED_MEAN = 45
+comptime MA_FN_TRIMMED_VAR = 46
+comptime MA_FN_TRIMMED_STD = 47
+comptime MA_FN_TRIMMED_STDE = 48
+comptime MA_FN_MQUANTILES = 49
+comptime MA_FN_SCOREATPERCENTILE = 50
+comptime MA_FN_HDQUANTILES = 51
+comptime MA_FN_HDMEDIAN = 52
+comptime MA_FN_HDQUANTILES_SD = 53
+comptime MA_FN_IDEALFOURTHS = 54
+comptime MA_FN_PLOTTING_POSITIONS = 55
+comptime MA_FN_MEPPF = 56
+comptime MA_FN_RANKDATA = 57
+comptime MA_FN_MEDIAN_CIHS = 58
+comptime MA_FN_MJCI = 59
+comptime MA_FN_MQUANTILES_CIMJ = 60
+comptime MA_FN_COMPARE_MEDIANS = 61
+comptime MA_FN_RSH = 62
+comptime MA_FN_FIND_REPEATS = 63
+comptime MA_FN_COUNT_TIED = 64
+comptime MA_FN_MSIGN = 65
+comptime MA_FN_SEN = 66
+comptime MA_FN_KT_SEASONAL = 67
+comptime MA_FN_OPERATION_COUNT = 68
+comptime MA_FN_OPERATIONS = "0 gmean -;1 hmean -;2 moment moment;3 skew -;4 kurtosis -;5 variation ddof;6 tmean limits;7 tvar limits;8 tsem limits;9 tmin lowerlimit;10 tmax upperlimit;11 zmap ddof;12 zscore ddof;13 describe ddof;14 sem ddof;15 mode -;16 ttest_1samp -;17 ttest_rel -;18 ttest_ind -;19 mannwhitneyu -;20 pearsonr -;21 pointbiserialr -;22 linregress -;23 theilslopes alpha;24 siegelslopes -;25 brunnermunzel -;26 spearmanr -;27 kendalltau -;28 ks_1samp -;29 ks_2samp -;30 skewtest -;31 kurtosistest -;32 normaltest -;33 chisquare ddof;34 kruskal -;35 f_oneway -;36 friedmanchisquare -;37 obrientransform -;38 argstoarray -;39 trim limits;40 trima limits;41 trimr limits;42 trimboth proportiontocut;43 trimtail proportiontocut;44 winsorize limits;45 trimmed_mean limits;46 trimmed_var limits;47 trimmed_std limits;48 trimmed_stde limits;49 mquantiles alphap;50 scoreatpercentile per;51 hdquantiles -;52 hdmedian -;53 hdquantiles_sd -;54 idealfourths -;55 plotting_positions alpha;56 meppf alpha;57 rankdata -;58 median_cihs alpha;59 mjci -;60 mquantiles_cimj alpha;61 compare_medians_ms -;62 rsh -;63 find_repeats -;64 count_tied_groups -;65 msign -;66 sen_seasonal_slopes -;67 kendalltau_seasonal -"
+comptime MA_FN_ADDRESSES = 8
+comptime MA_FN_INTS = 58
+comptime MA_FN_FLOATS = 6
+#: the scorecard operations entry's address slot (metricsfn/function_rows_f2a.mojo fills it)
+comptime MA_FN_TABLE_SLOT = 7
+
+comptime _A_NUMBERS = 2
+comptime _A_AXES = 3
+comptime _A_MASK = 4
+comptime _A_ORDERS = 6
+comptime _Q_AXIS_FORM = 18
+comptime _Q_AXIS = 19
+comptime _Q_ALT = 20
+comptime _Q_NAN_POLICY = 21
+comptime _Q_METHOD = 22
+comptime _Q_ONE = 23
+comptime _Q_TWO = 24
+comptime _Q_LOW = 26
+comptime _Q_HIGH = 27
+comptime _Q_LOW_CLOSED = 28
+comptime _Q_HIGH_CLOSED = 29
+comptime _Q_NUMBERS = 30
+comptime _Q_AXES_COUNT = 32
+comptime _Q_CODE = 33
+comptime _Q_WORD = 34
+comptime _Q_DTYPE = 53
+comptime _Q_NUMBERS_GIVEN = 57
+comptime _F_LOW = 0
+comptime _F_HIGH = 1
+comptime _F_DDOF = 2
+comptime _F_FIRST = 3
+comptime _F_SECOND = 4
+comptime _F_ORDER = 5
+
+#: the words the other tables of scipy.stats have at one place (as the measures'): the alternative, nan_policy, the method, keepdims
+comptime _T_ALT = 20
+comptime _T_POLICY = 21
+comptime _T_METHOD = 22
+comptime _T_KEEPDIMS = 25
+#: x_prep/stats_entry.mojo's nan_policy
+comptime _TT_POLICY = 7
+#: the most slopes sen_seasonal_slopes sorts, as theilslopes
+comptime _MOST_SLOPES = 268435456
+
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+# ================================================================================================ another entry's request
+
+
+struct _Ask(Movable):
+    """The request of a function of another table of scipy.stats, its words 0 until they are written."""
+    var a: List[Int]
+    var q: List[Int]
+    var f: List[Float64]
+
+    def __init__(out self, addresses: Int, ints: Int, floats: Int):
+        self.a = List[Int](length=addresses, fill=0)
+        self.q = List[Int](length=ints, fill=0)
+        self.f = List[Float64](length=floats, fill=0.0)
+
+    def extents(mut self, x: FnArray, at: Int):
+        """An array's rank and extents at ints `at` .. (as the measures')."""
+        self.q[at] = len(x.dims)
+        for k in range(len(x.dims)):  # small-loop(the axes)
+            self.q[at + 1 + k] = x.dims[k]
+
+    def shared(mut self, a: FnIntPtr, q: FnIntPtr) raises:
+        """What this request and the asked one have at the same places: both arrays' extents, the axis, the alternative, nan_policy."""
+        for k in range(18):  # small-loop(two ranks and their extents)
+            self.q[k] = q[unsafe_offset=k]
+        self.q[_Q_AXIS_FORM] = q[unsafe_offset=_Q_AXIS_FORM]
+        self.q[_Q_AXIS] = q[unsafe_offset=_Q_AXIS]
+        self.q[_Q_ALT] = q[unsafe_offset=_Q_ALT]
+        self.q[_Q_NAN_POLICY] = q[unsafe_offset=_Q_NAN_POLICY]
+        self.q[_Q_AXES_COUNT] = q[unsafe_offset=_Q_AXES_COUNT]
+        self.a[_A_AXES] = a[unsafe_offset=_A_AXES]
+
+
+def _missing_everywhere(handle: Int) raises:
+    """Every float64 answer of a RESULT NaN: the few numbers of one test with a NaN in its samples."""
+    var held = result_at(handle)
+    for k in range(len(held[].arrays)):  # small-loop(the answer's fields)
+        if held[].arrays[k].dtype == FN_F64:
+            _fill(Int(held[].arrays[k].data.unsafe_ptr()), held[].arrays[k].count(), _nan64())
+
+
+struct _Blanks(Movable):
+    """By which slices an answer of one value a slice is NaN where a NaN counts: each array's plan. `scores`: the answer has a value for
+    every one of the first array's instead, and the slices are those of the last array (what the scores are taken by; a NaN among the
+    scored values is one score's)."""
+    var plans: List[_Plan]
+    var scores: Bool
+
+    def __init__(out self, var plans: List[_Plan], scores: Bool = False):
+        self.plans = plans^
+        self.scores = scores
+
+    def reads(self, k: Int) -> Bool:
+        """Whether a NaN of array k makes a slice of the answer NaN."""
+        return not self.scores or k == len(self.plans) - 1
+
+
+def _blanked(handle: Int, a: FnIntPtr, q: FnIntPtr, union: Bool, wide: Bool, b: _Blanks) raises:
+    """The float64 answers of `handle` with NaN for every slice that has a NaN that counts (only a call that has one comes here): the
+    mean of each slice's words of MA_HOLE, NaN there and 0 elsewhere, by the summary statistics' stages. `wide`: the call's arrays are
+    binary64."""
+    var d = b.plans[0].d
+    if d == 1:
+        _missing_everywhere(handle)
+        return
+    var m = MaskedCall()
+    var arrays = List[Masked]()
+    for k in range(len(b.plans)):  # small-loop(the call's arrays: at most two)
+        arrays.append(m.array(a, q, k, wide))
+    var bad = List[Int]()
+    for k in range(len(arrays)):  # small-loop(as above)
+        if not b.reads(k):
+            continue
+        var beside = arrays[1 - k].mask if union and len(arrays) == 2 else -1
+        var hole = m.prog.work(arrays[k].count)
+        prep_program_stage(m.prog.program, SN_MASKED + MA_HOLE, arrays[k].count, arrays[k].x, arrays[k].mask, beside, 1 if wide else 0, hole)
+        var n = b.plans[k].n
+        var lines = _laid(m.prog, hole, arrays[k].dims, b.plans[k], True)
+        var nb = _blocks_of(n)
+        var par = _words(m.prog, List[D64](length=7, fill=D64_ZERO))
+        var rec = m.prog.work(2 * SU_REC * d * nb)
+        prep_program_stage(m.prog.program, SU_BASE + SUT_SUM, d * nb, lines, n, nb, -1, rec, 0, par, 0, 0, 1)
+        var words = m.prog.work(2 * d)
+        prep_program_stage(m.prog.program, SU_FORM + SUF_MEAN, d, rec, nb, 0, par, 0, words)
+        bad.append(words)
+    var tests = d
+    if b.scores:
+        # (the kept axes of both arrays are the same)
+        tests = _count(b.plans[0].tgt)
+        var over = m.prog.work(2 * tests)
+        spread_over(m.prog, bad[0], b.plans[0], over)
+        bad[0] = over
+    if len(bad) < 2:
+        bad.append(-1)
+    var held = result_at(handle)
+    var ats = List[Int]()
+    var tos = List[Int]()
+    var words = List[Int]()
+    for k in range(len(held[].arrays)):  # small-loop(the answer's fields)
+        var count = held[].arrays[k].count()
+        if held[].arrays[k].dtype != FN_F64 or count == 0:
+            continue
+        var to = Int(held[].arrays[k].data.unsafe_ptr())
+        var src = m.own(to, 2 * count, 0)
+        var o = m.prog.alloc(2 * count)
+        prep_program_stage(m.prog.program, SN_MASKED + MA_BLANK, count, src, bad[0], bad[1], o, tests)
+        ats.append(o)
+        tos.append(to)
+        words.append(2 * count)
+    var ran = fn_prog_run_kept(fn_select_plan().route, m.prog, m.owners, m.lent.sources, m.lent.kept)
+    for k in range(len(ats)):  # small-loop(the answer's fields)
+        _copy_words(tos[k], ran.address(), ats[k], words[k])
+    _ = ran^  # read above
+    m.keep()
+
+
+def _raise_missing() raises:
+    raise Error("ValueError: The input contains nan values")
+
+
+def _filled_call(entry: NativeDescriptorCall, operation: Int, mut ask: _Ask, policy_at: Int, policy: Int, arrays: Int, union: Bool,
+                 wide: Bool, a: FnIntPtr, q: FnIntPtr, b: _Blanks) raises -> Int:
+    """The RESULT of function `operation` of `entry` over the call's first arrays (one or two), filled (module note FILLED). `union`: the
+    two are paired value by value, and a masked value takes the one beside it with it. `wide`: the function reads binary64."""
+    var m = MaskedCall()
+    if a[unsafe_offset=_A_MASK] == 0 and a[unsafe_offset=_A_MASK + 1] == 0:
+        # no mask: the function itself, over the caller's own arrays
+        for k in range(arrays):  # small-loop(the arrays)
+            var x = fn_array(a, q, k, 9 * k, -1)
+            var words = x.count() * (2 if wide else 1)
+            ask.a[k] = m.lent.slots.word(x.address, words, on_device(q[unsafe_offset=_Q_DTYPE + 2 * k]))
+        ask.q[policy_at] = policy
+        var plain = native_descriptor_call(entry, operation, ask.a, ask.q, ask.f)
+        m.keep()
+        return plain
+    var given = List[Masked]()
+    for k in range(arrays):  # small-loop(the arrays)
+        given.append(m.array(a, q, k, wide))
+    var paired = union and arrays == 2
+    if paired:
+        masks_agree(given[0].count, given[1].count)
+    for k in range(arrays):  # small-loop(the arrays)
+        _ = m.filled(given[k], given[1 - k].mask if paired else -1, wide)
+    m.run()
+    var missing = 0
+    for k in range(arrays):  # small-loop(the arrays)
+        ask.a[k] = m.words[k] if given[k].count > 0 else a[unsafe_offset=k]
+        if b.reads(k) or policy == _NP_RAISE:
+            missing += m.missing(k)
+    if missing > 0 and policy == _NP_RAISE:
+        _raise_missing()
+    ask.q[policy_at] = _NP_OMIT
+    var handle = native_descriptor_call(entry, operation, ask.a, ask.q, ask.f)
+    m.keep()
+    if missing > 0 and policy != _NP_OMIT:
+        _blanked(handle, a, q, paired, wide, b)
+    return handle
+
+
+@always_inline
+def _give(result: Int, handle: Int):
+    """The call's RESULT word."""
+    MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
+
+
+# ================================================================================================ the summaries and scores
+
+
+def _summary(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """gmean(a, axis=0, dtype=None, weights=None, *, nan_policy), hmean, moment(a, moment=1, axis=0), skew(a, axis=0, bias=True),
+    kurtosis(a, axis=0, fisher=True, bias=True), variation(a, axis=0, ddof=0), mode(a, axis=0) and zmap(scores, compare, axis=0,
+    ddof=0, nan_policy='propagate')."""
+    var ask = _Ask(SU_FN_ADDRESSES, SU_FN_INTS, SU_FN_FLOATS)
+    ask.shared(a, q)
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    var arrays = 2 if ya.given() else 1
+    ask.f[3] = f[unsafe_offset=_F_DDOF]
+    var asked: Int
+    var union = False
+    var plans = List[_Plan]()
+    if operation == MA_FN_GMEAN or operation == MA_FN_HMEAN:
+        asked = SU_FN_GMEAN if operation == MA_FN_GMEAN else SU_FN_HMEAN
+        union = arrays == 2 and _same(xa.dims, ya.dims)
+        if arrays == 2:
+            plans.append(_paired_plan(a, q, xa.dims, ya.dims))
+            plans.append(plans[0].copy())
+    elif operation == MA_FN_MOMENT:
+        asked = SU_FN_MOMENT
+        ask.f[2] = f[unsafe_offset=_F_ORDER]
+        ask.a[2] = a[unsafe_offset=_A_ORDERS]
+        ask.q[29] = q[unsafe_offset=_Q_WORD]
+        ask.q[30] = q[unsafe_offset=_Q_NUMBERS]
+    elif operation == MA_FN_SKEW or operation == MA_FN_KURTOSIS:
+        asked = SU_FN_SKEW if operation == MA_FN_SKEW else SU_FN_KURTOSIS
+        ask.q[26] = q[unsafe_offset=_Q_ONE]
+        ask.q[27] = q[unsafe_offset=_Q_TWO]
+    elif operation == MA_FN_VARIATION:
+        asked = SU_FN_VARIATION
+    elif operation == MA_FN_MODE:
+        asked = SU_FN_MODE
+        ask.q[_T_KEEPDIMS] = 0 if _axis_form(q) == _AXIS_NONE else 1
+    else:
+        asked = SU_FN_ZMAP
+        var two = _two_plans(a, q, xa.dims, ya.dims, "operands could not be broadcast together", True)
+        plans.append(two.x.copy())
+        plans.append(two.y.copy())
+    if len(plans) == 0:
+        plans.append(_single_plan(a, q, xa.dims))
+    var handle = _filled_call(stats_summary_fn_v1, asked, ask, _T_POLICY, q[unsafe_offset=_Q_NAN_POLICY], arrays, union, False, a, q,
+                              _Blanks(plans^, operation == MA_FN_ZMAP))
+    _give(result, handle)
+
+
+def _same(x: List[Int], y: List[Int]) -> Bool:
+    if len(x) != len(y):
+        return False
+    for k in range(len(x)):  # small-loop(the axes)
+        if x[k] != y[k]:
+            return False
+    return True
+
+
+def _measures(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """describe(a, axis=0, ddof=0, bias=True), sem(a, axis=0, ddof=1), spearmanr(x,
+    y=None, use_ties=True, axis=None, nan_policy='propagate', alternative='two-sided') and kendalltau(x, y, use_ties=True,
+    use_missing=False, method='auto', alternative='two-sided')."""
+    var ask = _Ask(SM_FN_ADDRESSES, SM_FN_INTS, SM_FN_FLOATS)
+    ask.shared(a, q)
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    var arrays = 2 if ya.given() else 1
+    ask.f[3] = f[unsafe_offset=_F_DDOF]
+    var asked: Int
+    var plans = List[_Plan]()
+    var union = False
+    if operation == MA_FN_SPEARMANR or operation == MA_FN_KENDALLTAU:
+        # one test, or the matrix of every pair: a NaN that counts makes the whole answer NaN, as SciPy's does
+        var every: List[Bool] = [True]
+        plans.append(_plan_of([xa.count()], every, -1))
+        if arrays == 2:
+            plans.append(_plan_of([ya.count()], every, -1))
+            union = _same(xa.dims, ya.dims) or operation == MA_FN_KENDALLTAU
+        asked = SM_FN_SPEARMANR
+        if operation == MA_FN_KENDALLTAU:
+            asked = SM_FN_KENDALLTAU
+            _need_pairs(xa.count(), ya.count(), "kendalltau")
+            ask.q[_T_METHOD] = q[unsafe_offset=_Q_METHOD]
+            ask.q[_Q_ONE] = 0 if q[unsafe_offset=_Q_ONE] != 0 else 2
+    else:
+        plans.append(_single_plan(a, q, xa.dims))
+        asked = SM_FN_SEM
+        if operation == MA_FN_DESCRIBE:
+            asked = SM_FN_DESCRIBE
+            ask.q[24] = q[unsafe_offset=_Q_ONE]
+    var handle = _filled_call(stats_measures_fn_v1, asked, ask, _T_POLICY, q[unsafe_offset=_Q_NAN_POLICY], arrays, union, False, a, q,
+                              _Blanks(plans^))
+    _give(result, handle)
+
+
+def _own_scores(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """zscore(a, axis=0, ddof=0, nan_policy='propagate'): zmap of the array by itself, over one filled array."""
+    var ask = _Ask(SU_FN_ADDRESSES, SU_FN_INTS, SU_FN_FLOATS)
+    ask.shared(a, q)
+    for k in range(9):  # small-loop(a rank and its extents)
+        ask.q[9 + k] = ask.q[k]
+    ask.f[3] = f[unsafe_offset=_F_DDOF]
+    var policy = q[unsafe_offset=_Q_NAN_POLICY]
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, False)
+    _ = m.filled(x, -1, False)
+    m.run()
+    var missing = m.missing(0)
+    if missing > 0 and policy == _NP_RAISE:
+        _raise_missing()
+    ask.a[0] = m.words[0] if x.count > 0 else a[unsafe_offset=0]
+    ask.a[1] = ask.a[0]
+    ask.q[_T_POLICY] = _NP_OMIT
+    var handle = native_descriptor_call(stats_summary_fn_v1, SU_FN_ZMAP, ask.a, ask.q, ask.f)
+    m.keep()
+    if missing > 0 and policy != _NP_OMIT:
+        var plans: List[_Plan] = [_single_plan(a, q, x.dims)]
+        _blanked(handle, a, q, False, False, _Blanks(plans^, True))
+    _give(result, handle)
+
+
+def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """tmean(a, limits=None, inclusive=(True, True), axis=None), tvar and tsem(..., axis=0, ddof=1), tmin(a, lowerlimit=None, axis=0,
+    inclusive=True) and tmax(a, upperlimit=None, axis=0, inclusive=True): the statistic of what trima leaves. The limits are compared
+    with the values in float64; the function of scipy.stats reads them in float32."""
+    var ask = _Ask(SU_FN_ADDRESSES, SU_FN_INTS, SU_FN_FLOATS)
+    ask.shared(a, q)
+    ask.f[3] = f[unsafe_offset=_F_DDOF]
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    if x.count > 0:
+        x.mask = _outside(m.prog, x, q, f, 0)
+    _ = m.filled(x, -1, False)
+    m.run()
+    ask.a[0] = m.words[0] if x.count > 0 else a[unsafe_offset=0]
+    ask.q[_T_POLICY] = _NP_OMIT
+    var asked = SU_FN_TMEAN
+    if operation == MA_FN_TSEM:
+        asked = SU_FN_TSEM
+    elif operation == MA_FN_TMIN:
+        asked = SU_FN_TMIN
+    elif operation == MA_FN_TMAX:
+        asked = SU_FN_TMAX
+    elif operation == MA_FN_TVAR:
+        asked = SU_FN_TVAR
+    var handle = native_descriptor_call(stats_summary_fn_v1, asked, ask.a, ask.q, ask.f)
+    var missing = m.missing(0)
+    m.keep()
+    if missing > 0:
+        var plans: List[_Plan] = [_single_plan(a, q, x.dims)]
+        _blanked(handle, a, q, False, True, _Blanks(plans^))
+    _give(result, handle)
+
+
+# ================================================================================================ tests of one and two samples
+
+
+def _need_pairs(x: Int, y: Int, who: String) raises:
+    if x != y:
+        raise Error("ValueError: " + who + ": x and y must have the same number of values (their masks counted), got " + String(x)
+                    + " and " + String(y))
+
+
+def _t_tests(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """ttest_1samp(a, popmean, axis=0, alternative='two-sided'), ttest_rel(a, b, axis=0, alternative), ttest_ind(a, b, axis=0,
+    equal_var=True, alternative), and mannwhitneyu(x, y, use_continuity=True), the larger of both samples' U and its normal
+    p-value."""
+    var ask = _Ask(STATS_FN_ADDRESSES, STATS_FN_INTS, STATS_FN_FLOATS)
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    var one = operation == MA_FN_TTEST_1SAMP
+    var whitney = operation == MA_FN_MANNWHITNEYU
+    var who = String("ttest_ind")
+    if one:
+        who = "ttest_1samp"
+    elif operation == MA_FN_TTEST_REL:
+        who = "ttest_rel"
+    var plans = List[_Plan]()
+    for k in range(1 if one else 2):  # small-loop(the samples)
+        var dims = xa.dims.copy() if k == 0 else ya.dims.copy()
+        if whitney:
+            dims = [_count(dims)]
+        elif len(dims) > 2:
+            raise Error("ValueError: " + who + ": a sample has at most two dimensions, got " + String(len(dims)))
+        ask.q[2 * k] = dims[0] if len(dims) > 0 else 1
+        ask.q[2 * k + 1] = dims[1] if len(dims) == 2 else 1
+        ask.q[4 + k] = max(len(dims), 1)
+        plans.append(_single_plan(a, q, dims))
+    ask.q[6] = q[unsafe_offset=_Q_ALT]
+    ask.q[8] = q[unsafe_offset=_Q_AXIS]
+    ask.q[13] = 0 if _axis_form(q) == _AXIS_NONE else 1
+    var asked = STATS_FN_TTEST_IND
+    if one:
+        asked = STATS_FN_TTEST_1SAMP
+        ask.a[1] = a[unsafe_offset=_A_NUMBERS]
+        ask.q[2] = q[unsafe_offset=_Q_NUMBERS]
+        ask.q[3] = 1
+        ask.q[5] = 1
+    elif whitney:
+        asked = STATS_FN_MANNWHITNEYU
+        ask.q[10] = STATS_FN_METHOD_ASYMPTOTIC
+        ask.q[11] = q[unsafe_offset=_Q_ONE]
+    elif operation == MA_FN_TTEST_REL:
+        asked = STATS_FN_TTEST_REL
+    else:
+        ask.q[11] = q[unsafe_offset=_Q_ONE]
+    var union = operation == MA_FN_TTEST_REL and _same(xa.dims, ya.dims)
+    if not whitney:
+        _give(result, _filled_call(stats_fn_entry_v1, asked, ask, _TT_POLICY, 0, 1 if one else 2, union, False, a, q, _Blanks(plans^)))
+        return
+    # both samples' counts decide the larger U: the filling program always runs
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, False)
+    var y = m.array(a, q, 1, False)
+    if x.count == 0 or y.count == 0:
+        raise Error("ValueError: mannwhitneyu: `x` and `y` must be of nonzero size.")
+    _ = m.filled(x, -1, False)
+    _ = m.filled(y, -1, False)
+    m.run()
+    ask.a[0] = m.words[0]
+    ask.a[1] = m.words[1]
+    ask.q[_TT_POLICY] = _NP_OMIT
+    var handle = native_descriptor_call(stats_fn_entry_v1, asked, ask.a, ask.q, ask.f)
+    var missing = m.missing(0) + m.missing(1)
+    var pairs = Float64(m.counted(0) * m.counted(1))
+    m.keep()
+    if missing > 0:
+        _missing_everywhere(handle)
+    else:
+        var held = result_at(handle)
+        var u = _F64P(unsafe_from_address=Int(held[].arrays[result_field(held, "statistic")].data.unsafe_ptr()))
+        u[] = max(u[], pairs - u[])
+    _give(result, handle)
+
+
+def _pairs(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """pearsonr(x, y), pointbiserialr(x, y), linregress(x, y=None), theilslopes(y, x=None, alpha=0.95, method='separate'), siegelslopes(y,
+    x=None, method='hierarchical') and brunnermunzel(x, y, alternative='two-sided', distribution='t'), each array as one line."""
+    var ask = _Ask(SV_FN_ADDRESSES, SV_FN_INTS, SV_FN_FLOATS)
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    var arrays = 2 if ya.given() else 1
+    ask.q[0] = 1
+    ask.q[1] = xa.count()
+    if arrays == 2:
+        ask.q[9] = 1
+        ask.q[10] = ya.count()
+    ask.q[_T_ALT] = q[unsafe_offset=_Q_ALT]
+    ask.q[_T_METHOD] = q[unsafe_offset=_Q_METHOD]
+    ask.q[_Q_ONE] = q[unsafe_offset=_Q_ONE]
+    ask.f[1] = f[unsafe_offset=_F_FIRST]
+    var asked = SV_FN_POINTBISERIALR
+    var name = String("pearsonr")
+    if operation == MA_FN_POINTBISERIALR:
+        name = "pointbiserialr"
+    elif operation == MA_FN_LINREGRESS:
+        asked = SV_FN_LINREGRESS
+        name = "linregress"
+    elif operation == MA_FN_THEILSLOPES:
+        asked = SV_FN_THEILSLOPES
+        name = "theilslopes"
+    elif operation == MA_FN_SIEGELSLOPES:
+        asked = SV_FN_SIEGELSLOPES
+        name = "siegelslopes"
+    elif operation == MA_FN_BRUNNERMUNZEL:
+        asked = SV_FN_BRUNNERMUNZEL
+    var paired = operation != MA_FN_BRUNNERMUNZEL
+    if operation == MA_FN_LINREGRESS and arrays == 1:
+        _give(result, _line_of_rows(a, q, ask))
+        return
+    if paired and arrays == 2:
+        _need_pairs(xa.count(), ya.count(), name)
+    var every: List[Bool] = [True]
+    var plans: List[_Plan] = [_plan_of([xa.count()], every, -1)]
+    if arrays == 2:
+        plans.append(_plan_of([ya.count()], every, -1))
+    # (pointbiserialr leaves a NaN out as if it were masked: SciPy's fix_invalid)
+    var policy = _NP_OMIT if operation == MA_FN_POINTBISERIALR else 0
+    _give(result, _filled_call(stats_pairs_fn_v1, asked, ask, _T_POLICY, policy, arrays, paired, False, a, q, _Blanks(plans^)))
+
+
+def _line_of_rows(a: FnIntPtr, q: FnIntPtr, mut ask: _Ask) raises -> Int:
+    """linregress of one array of two rows, or of two columns: x and y."""
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, False)
+    if len(x.dims) != 2 or (x.dims[0] != 2 and x.dims[1] != 2):
+        raise Error("ValueError: If only `x` is given as input, it has to be of shape (2, N) or (N, 2)")
+    var rows = x.dims[0] == 2
+    var n = x.count // 2
+    for k in range(2):  # small-loop(x, then y)
+        # the values and the masks of one row or column, read through its stride, and the mask of the other
+        var step = 1 if rows else 2
+        var first = k * (n if rows else 1)
+        var other = (1 - k) * (n if rows else 1)
+        var part = Masked(_strided(m.prog, x.x, first, n, step), -1, n, [n], False)
+        var beside = -1
+        if x.mask != -1:
+            part.mask = _strided(m.prog, x.mask, first, n, step)
+            beside = _strided(m.prog, x.mask, other, n, step)
+        _ = m.filled(part, beside, False)
+    m.run()
+    ask.a[0] = m.words[0] if n > 0 else a[unsafe_offset=0]
+    ask.a[1] = m.words[1] if n > 0 else a[unsafe_offset=0]
+    ask.q[1] = n
+    ask.q[9] = 1
+    ask.q[10] = n
+    ask.q[_T_POLICY] = _NP_OMIT
+    var handle = native_descriptor_call(stats_pairs_fn_v1, SV_FN_LINREGRESS, ask.a, ask.q, ask.f)
+    var missing = m.missing(0) + m.missing(1)
+    m.keep()
+    if missing > 0:
+        _missing_everywhere(handle)
+    return handle
+
+
+def _strided(mut prog: EncProgram, src: Int, first: Int, n: Int, step: Int) -> Int:
+    """The n float32 words at src + first, `step` apart, side by side."""
+    var o = prog.work(n)
+    if n > 0:
+        prep_program_stage(prog.program, SP_ORDER_GATHER, n, src + first, prog.put_ints([1, n, step]), o)
+    return o
+
+
+def _distances(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """ks_1samp(x, cdf, args=(), alternative='two-sided', method='auto') and ks_2samp(data1, data2, alternative, method), each sample as one
+    line; skewtest(a, axis=0, alternative), kurtosistest(a, axis=0, alternative) and normaltest(a, axis=0)."""
+    var ask = _Ask(SK_FN_ADDRESSES, SK_FN_INTS, SK_FN_FLOATS)
+    var xa = _first_array(a, q)
+    ask.q[_T_ALT] = q[unsafe_offset=_Q_ALT]
+    ask.q[_T_METHOD] = q[unsafe_offset=_Q_METHOD]
+    if operation != MA_FN_KS_2SAMP:
+        var asked = SK_FN_KS_1SAMP
+        var plans = List[_Plan]()
+        if operation == MA_FN_KS_1SAMP:
+            ask.a[2] = a[unsafe_offset=_A_NUMBERS]
+            ask.q[23] = q[unsafe_offset=_Q_CODE]
+            ask.q[24] = q[unsafe_offset=_Q_NUMBERS]
+            ask.q[0] = 1
+            ask.q[1] = xa.count()
+            var every: List[Bool] = [True]
+            plans.append(_plan_of([xa.count()], every, -1))
+        else:
+            asked = SK_FN_NORMALTEST
+            if operation == MA_FN_SKEWTEST:
+                asked = SK_FN_SKEWTEST
+            elif operation == MA_FN_KURTOSISTEST:
+                asked = SK_FN_KURTOSISTEST
+            ask.shared(a, q)
+            plans.append(_single_plan(a, q, xa.dims))
+        _give(result, _filled_call(stats_ktests_fn_v1, asked, ask, _T_POLICY, 0, 1, False, False, a, q, _Blanks(plans^)))
+        return
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, False)
+    var y = m.array(a, q, 1, True)
+    if x.count == 0 or y.count == 0:
+        raise Error("ValueError: ks_2samp: data1 and data2 must not be empty")
+    _ = m.filled(x, -1, False, True)
+    _ = m.filled(y, -1, True, True)
+    m.run()
+    ask.a[0] = m.words[0]
+    ask.a[1] = m.words[1]
+    ask.a[SK_FN_TABLE_SLOT] = a[unsafe_offset=MA_FN_TABLE_SLOT]
+    ask.q[0] = 1
+    ask.q[1] = x.count
+    ask.q[9] = 1
+    ask.q[10] = y.count
+    ask.q[28] = 2
+    ask.q[29] = y.count
+    ask.q[_T_POLICY] = _NP_OMIT
+    if m.counted(0) == 0 or m.counted(1) == 0:
+        raise Error("ValueError: ks_2samp: every value of data1 or of data2 is masked")
+    var handle = native_descriptor_call(stats_ktests_fn_v1, SK_FN_KSTEST, ask.a, ask.q, ask.f)
+    var missing = m.missing(0) + m.missing(1)
+    m.keep()
+    if missing > 0:
+        _missing_everywhere(handle)
+    _give(result, handle)
+
+
+def _chisquare(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """chisquare(f_obs, f_exp=None, ddof=0, axis=0, *, sum_check=True)."""
+    var ask = _Ask(SW_FN_ADDRESSES, SW_FN_INTS, SW_FN_FLOATS)
+    var xa = _first_array(a, q)
+    var ya = _second_array(a, q)
+    ask.shared(a, q)
+    ask.q[24] = q[unsafe_offset=_Q_ONE]
+    ask.f[1] = f[unsafe_offset=_F_DDOF]
+    var arrays = 2 if ya.given() else 1
+    var pl = _paired_plan(a, q, xa.dims, ya.dims) if arrays == 2 else _single_plan(a, q, xa.dims)
+    var plans: List[_Plan] = [pl.copy()]
+    if arrays == 2:
+        plans.append(pl.copy())
+    # (another array stands at the axis's sequence's place there: this function takes no sequence)
+    ask.a[_A_AXES] = 0
+    var union = arrays == 2 and _same(xa.dims, ya.dims)
+    _give(result, _filled_call(stats_shares_fn_v1, SW_FN_CHISQUARE, ask, _T_POLICY, 0, arrays, union, True, a, q, _Blanks(plans^)))
+
+
+# ================================================================================================ sample lists
+
+
+struct _Samples(Movable):
+    """The arrays of a `*args` call in its program, and their masks."""
+    var given: List[Masked]
+    var longest: Int
+
+    def __init__(out self):
+        self.given = List[Masked]()
+        self.longest = 0
+
+
+def _read_samples(mut m: MaskedCall, a: FnIntPtr, wide: Bool, who: String) raises -> _Samples:
+    """Every sample, each one line, with its mask from the second list, which is empty or as long as the first."""
+    var k = _list_count(a[unsafe_offset=0])
+    var masks = _list_count(a[unsafe_offset=1])
+    if masks != 0 and masks != k:
+        raise Error("ValueError: " + who + ": masks holds one mask a sample, got " + String(masks) + " for " + String(k) + " samples")
+    var s = _Samples()
+    for j in range(k):  # driver-loop: over the samples (the call's arrays)
+        var dims = List[Int]()
+        var address = _list_item(a[unsafe_offset=0], j, FN_F64 if wide else FN_F32, dims)
+        var x = FnArray(address, FN_F32, [_count(dims)])
+        var mask = FnArray(0, FN_F32, List[Int]())
+        if masks != 0:
+            var extents = List[Int]()
+            var at = _list_item(a[unsafe_offset=1], j, FN_F32, extents)
+            mask = FnArray(at, FN_F32, [_count(extents)])
+        s.given.append(m.pair(x, mask, 0, 0, wide))
+        s.longest = max(s.longest, x.count())
+    return s^
+
+
+def _sample_tests(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """kruskal(*args), f_oneway(*args) and friedmanchisquare(*args): a masked value left out, and for the last with every sample's value
+    of the same row."""
+    var who = String("kruskal")
+    if operation == MA_FN_F_ONEWAY:
+        who = "f_oneway"
+    elif operation == MA_FN_FRIEDMAN:
+        who = "friedmanchisquare"
+    var m = MaskedCall()
+    var s = _read_samples(m, a, False, who)
+    var k = len(s.given)
+    if operation == MA_FN_FRIEDMAN:
+        if k < 3:
+            raise Error("ValueError: Less than 3 levels.  Friedman test not appropriate")
+        for j in range(1, k):  # driver-loop: over the samples
+            if s.given[j].count != s.given[0].count:
+                raise Error("ValueError: friedmanchisquare: the samples must have one length, their masked values counted")
+    for j in range(k):  # driver-loop: over the samples (one filled array each)
+        _ = m.filled(s.given[j], -1, False)
+    m.run()
+    # the sample list again, each sample where it was left
+    var shapes = List[Int64]()
+    var table = List[Int64](length=1 + k * _LIST_WORDS, fill=Int64(0))
+    table[0] = Int64(k)
+    for j in range(k):  # driver-loop: over the samples
+        shapes.append(1)
+        shapes.append(Int64(s.given[j].count))
+    var missing = 0
+    for j in range(k):  # driver-loop: over the samples
+        var at = 1 + j * _LIST_WORDS
+        table[at] = Int64(m.words[j])
+        table[at + 1] = 0
+        table[at + 2] = Int64(FN_F32)
+        table[at + 3] = Int64(Int(shapes.unsafe_ptr()) + 16 * j)
+        missing += m.missing(j)
+    var handle: Int
+    if operation == MA_FN_F_ONEWAY:
+        var ask = _Ask(SM_FN_ADDRESSES, SM_FN_INTS, SM_FN_FLOATS)
+        ask.a[0] = Int(table.unsafe_ptr())
+        ask.q[_T_POLICY] = _NP_OMIT
+        ask.q[26] = 1
+        handle = native_descriptor_call(stats_measures_fn_v1, SM_FN_F_ONEWAY, ask.a, ask.q, ask.f)
+    else:
+        var ask = _Ask(SK_FN_ADDRESSES, SK_FN_INTS, SK_FN_FLOATS)
+        ask.a[0] = Int(table.unsafe_ptr())
+        ask.q[_T_POLICY] = _NP_OMIT
+        handle = native_descriptor_call(stats_ktests_fn_v1, SK_FN_KRUSKAL if operation == MA_FN_KRUSKAL else SK_FN_FRIEDMAN, ask.a,
+                                        ask.q, ask.f)
+    _ = len(table)  # read by the call above, through its address
+    _ = len(shapes)
+    m.keep()
+    if missing > 0:
+        _missing_everywhere(handle)
+    _give(result, handle)
+
+
+def _sample_arrays(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """argstoarray(*args): a row a sample, as long as the longest, what a sample has not and what is no finite number masked; and
+    obrientransform(*args): a column a sample, O'Brien's transform of its values."""
+    var obrien = operation == MA_FN_OBRIEN
+    var who = String("obrientransform") if obrien else String("argstoarray")
+    var m = MaskedCall()
+    var s = _read_samples(m, a, True, who)
+    var k = len(s.given)
+    var width = s.longest
+    var total = k * width
+    var fields = _two_named("result", "mask", FN_F32)
+    var shape: List[Int] = [k, width]
+    if obrien:
+        shape = [width, k]
+    var shapes: List[List[Int]] = [shape.copy(), shape.copy()]
+    if total == 0:
+        _no_values(fields, shapes, result)
+        return
+    var values = m.prog.alloc(2 * total)
+    var masks = m.prog.alloc(total)
+    var tallies = List[Int]()
+    for j in range(k):  # driver-loop: over the samples (one row or column each)
+        var x = s.given[j].copy()
+        var at = x.x
+        if obrien and x.count > 0:
+            tallies.append(m.tally(x, -1))
+            var held = m.prog.work(2 * x.count)
+            at = m.prog.work(2 * x.count)
+            prep_program_stage(m.prog.program, SN_MASKED + MA_FILL_WIDE, x.count, x.x, x.mask, -1, held)
+            _ = obrien_stages(m.prog, held, x.count, at)
+        prep_program_stage(m.prog.program, SN_MASKED + MA_ROW, width, at, x.mask, x.count, values, masks, j if obrien else j * width,
+                           k if obrien else 1, 0 if obrien else 1)
+    var ats: List[Int] = [values, masks]
+    if len(tallies) > 0:
+        # (SciPy's check: the transformed values' means are the variances, which a NaN breaks)
+        var ran = fn_prog_run_kept(fn_select_plan().route, m.prog, m.owners, m.lent.sources, m.lent.kept)
+        for t in range(len(tallies)):  # driver-loop: over the samples (one integer each)
+            if Int(_read_d(ran.address(), tallies[t] + 2)) > 0:
+                raise Error("ValueError: Lack of convergence in obrientransform.")
+        for t in range(2):  # small-loop(the two answers)
+            _copy_words(fields.alloc(t, shapes[t]), ran.address(), ats[t], total * (2 if t == 0 else 1))
+        _ = ran^  # read above
+        m.keep()
+        _mint(result, fields)
+        return
+    _own_answer(m, fields, ats, shapes, result)
+
+
+# ================================================================================================ the answers of this entry's own programs
+
+
+def _two_named(first: String, second: String, second_dtype: Int) -> FnResult:
+    var names: List[String] = [first.copy(), second.copy()]
+    var dtypes: List[Int] = [FN_F64, second_dtype]
+    return FnResult(names^, dtypes^)
+
+
+def _one_named(name: String) -> FnResult:
+    var names: List[String] = [name.copy()]
+    var dtypes: List[Int] = [FN_F64]
+    return FnResult(names^, dtypes^)
+
+
+def _own_answer(mut m: MaskedCall, mut fields: FnResult, ats: List[Int], shapes: List[List[Int]], result: Int) raises:
+    """The one run of the call's program, its answers the words at arena `ats`, on the device where an array was lent there."""
+    var tos = List[Int]()
+    var words = List[Int]()
+    for k in range(len(ats)):  # small-loop(the call's answers)
+        words.append(_count(shapes[k]) * fn_item_bytes(fields.dtypes[k]) // 4)
+        tos.append(m.lent.answer(fields, k, shapes[k], ats[k]))
+    var ran = m.lent.run(fn_select_plan().route, m.prog, m.owners, fields)
+    for k in range(len(ats)):  # small-loop(the call's answers)
+        m.lent.land(ran, ats[k], tos[k], words[k])
+    _ = ran^  # read above
+    m.keep()
+    _mint(result, fields)
+
+
+def _no_values(mut fields: FnResult, shapes: List[List[Int]], result: Int) raises:
+    """The answers of an array without a value: NaN, or nothing where they have no value either."""
+    for k in range(len(shapes)):  # small-loop(the call's answers)
+        var to = fields.alloc(k, shapes[k])
+        if fields.dtypes[k] == FN_F64:
+            _fill(to, _count(shapes[k]), _nan64())
+        else:
+            var masks = fn_lent[DType.float32](to, _count(shapes[k]))
+            for i in range(len(masks)):  # driver-loop: over the answer's words (a constant: no data read)
+                masks[i] = 1
+    _mint(result, fields)
+
+
+# ================================================================================================ trims
+
+
+def _outside(mut prog: EncProgram, x: Masked, q: FnIntPtr, f: FnF64Ptr, more: Int) raises -> Int:
+    """The array's mask with every value outside the call's limits masked too (`more`: further flags of MA_BOUND); its own where no limit
+    is given."""
+    var flags = 0
+    if q[unsafe_offset=_Q_LOW] != 0:
+        flags |= MA_LOW if q[unsafe_offset=_Q_LOW_CLOSED] != 0 else MA_LOW | MA_LOW_OPEN
+    if q[unsafe_offset=_Q_HIGH] != 0:
+        flags |= MA_HIGH if q[unsafe_offset=_Q_HIGH_CLOSED] != 0 else MA_HIGH | MA_HIGH_OPEN
+    if flags == 0:
+        return x.mask
+    var ends: List[D64] = [dw(f[unsafe_offset=_F_LOW]), dw(f[unsafe_offset=_F_HIGH])]
+    var o = prog.work(x.count)
+    prep_program_stage(prog.program, SN_MASKED + MA_BOUND, x.count, x.x, x.mask, _words(prog, ends), flags | more, o)
+    return o
+
+
+def _share_check(q: FnIntPtr, f: FnF64Ptr) raises:
+    """SciPy's refusals of a share that is none."""
+    var low = f[unsafe_offset=_F_LOW]
+    var high = f[unsafe_offset=_F_HIGH]
+    if q[unsafe_offset=_Q_LOW] != 0 and not (low >= 0.0 and low <= 1.0):
+        raise Error("ValueError: The proportion to cut from the beginning should be between 0. and 1. (got " + String(low) + ").")
+    if q[unsafe_offset=_Q_HIGH] != 0 and not (high >= 0.0 and high <= 1.0):
+        raise Error("ValueError: The proportion to cut from the end should be between 0. and 1. (got " + String(high) + ").")
+
+
+def _cut_lines(mut prog: EncProgram, x: Masked, pl: _Plan, q: FnIntPtr, f: FnF64Ptr, more: Int) raises -> Lines:
+    """The array's lines once the call's shares of each are cut from its ends (MA_CUT; `more`: MA_REPLACE)."""
+    var given = lines_of(prog, x, pl)
+    var s = sorted_of(prog, given)
+    var total = pl.d * pl.n
+    var flags = more
+    if q[unsafe_offset=_Q_LOW] != 0:
+        flags |= MA_LOW if q[unsafe_offset=_Q_LOW_CLOSED] != 0 else MA_LOW | MA_ROUND_LOW
+    if q[unsafe_offset=_Q_HIGH] != 0:
+        flags |= MA_HIGH if q[unsafe_offset=_Q_HIGH_CLOSED] != 0 else MA_HIGH | MA_ROUND_HIGH
+    var shares: List[D64] = [dw(f[unsafe_offset=_F_LOW]), dw(f[unsafe_offset=_F_HIGH])]
+    var values = prog.work(2 * total)
+    var masks = prog.work(total)
+    prep_program_stage(prog.program, SN_MASKED + MA_CUT, total, s.keys, s.places, pl.n, s.kept, _words(prog, shares), flags, given.x, values,
+                       masks)
+    return Lines(values, masks, pl.n, pl.d)
+
+
+def _by_shares(operation: Int, q: FnIntPtr) -> Bool:
+    """Whether the call's limits are shares of the sorted values, not values."""
+    return operation >= MA_FN_TRIMR and operation <= MA_FN_WINSORIZE or operation == MA_FN_TRIMMED_STDE or (
+        operation != MA_FN_TRIMA and q[unsafe_offset=_Q_CODE] != 0)
+
+
+def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """trim(a, limits=None, inclusive=(True, True), relative=False, axis=None), trima(a, limits=None, inclusive), trimr(a, limits=None,
+    inclusive, axis=None), trimboth(data, proportiontocut=0.2, inclusive, axis=None), trimtail(data, proportiontocut=0.2, tail='left',
+    inclusive, axis=None) and winsorize(a, limits=None, inclusive, inplace=False, axis=None, nan_policy='propagate')."""
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    var fields = _two_named("result", "mask", FN_F32)
+    var shapes: List[List[Int]] = [x.dims.copy(), x.dims.copy()]
+    var shares = _by_shares(operation, q)
+    if shares:
+        _share_check(q, f)
+    if x.count == 0:
+        _no_values(fields, shapes, result)
+        return
+    var values = m.prog.alloc(2 * x.count)
+    var masks = m.prog.alloc(x.count)
+    var winsor = operation == MA_FN_WINSORIZE
+    if not shares:
+        var one = _plan_of([x.count], [True], -1)
+        var kept = Masked(x.x, _outside(m.prog, x, q, f, 0), x.count, [x.count], True)
+        _copy_masked(m.prog, kept, one, values, masks)
+    else:
+        var pl = _single_plan(a, q, x.dims)
+        var given = x.copy()
+        var policy = q[unsafe_offset=_Q_NAN_POLICY]
+        if winsor and policy == _NP_OMIT:
+            # a NaN takes no part and stays: masked for the sort, and as it was in the answer (its mask is the array's own)
+            given.mask = _nan_masked(m.prog, x)
+        var cut = _cut_lines(m.prog, given, pl, q, f, MA_REPLACE if winsor else 0)
+        unlaid(m.prog, cut.x, pl, 2, values)
+        if winsor:
+            _mask_words(m.prog, x, masks)
+        else:
+            unlaid(m.prog, cut.mask, pl, 1, masks)
+        if winsor and policy == _NP_RAISE:
+            var tally = m.tally(x, -1)
+            var ran = fn_prog_run_kept(fn_select_plan().route, m.prog, m.owners, m.lent.sources, m.lent.kept)
+            if Int(_read_d(ran.address(), tally + 2)) > 0:
+                _raise_missing()
+            _copy_words(fields.alloc(0, shapes[0]), ran.address(), values, 2 * x.count)
+            _copy_words(fields.alloc(1, shapes[1]), ran.address(), masks, x.count)
+            _ = ran^  # read above
+            m.keep()
+            _mint(result, fields)
+            return
+    _own_answer(m, fields, [values, masks], shapes, result)
+
+
+def _nan_masked(mut prog: EncProgram, x: Masked) raises -> Int:
+    """The array's mask with every NaN masked too."""
+    var none: List[D64] = [D64_ZERO, D64_ZERO]
+    var o = prog.work(x.count)
+    prep_program_stage(prog.program, SN_MASKED + MA_BOUND, x.count, x.x, x.mask, _words(prog, none), MA_NAN_OUTSIDE, o)
+    return o
+
+
+def _mask_words(mut prog: EncProgram, x: Masked, dst: Int) raises:
+    """The array's mask as 1 and 0, 0 where it has none."""
+    var none: List[D64] = [D64_ZERO, D64_ZERO]
+    prep_program_stage(prog.program, SN_MASKED + MA_BOUND, x.count, x.x, x.mask, _words(prog, none), 0, dst)
+
+
+def _copy_masked(mut prog: EncProgram, x: Masked, pl: _Plan, values: Int, masks: Int) raises:
+    """A flattened array's values and masks into the answer's words."""
+    unlaid(prog, x.x, pl, 2, values)
+    _mask_words(prog, x, masks)
+
+
+def _trimmed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """trimmed_mean(a, limits=(0.1, 0.1), inclusive=(1, 1), relative=True, axis=None), trimmed_var and trimmed_std(..., ddof=0), and
+    trimmed_stde(a, limits=(0.1, 0.1), inclusive=(1, 1), axis=None), the standard error of the trimmed mean by the winsorized values."""
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    var shares = _by_shares(operation, q)
+    if shares:
+        _share_check(q, f)
+    var pl = _single_plan(a, q, x.dims)
+    var fields = _one_named("result")
+    var shapes: List[List[Int]] = [pl.shape.copy()]
+    if x.count == 0 or pl.d == 0:
+        _no_values(fields, shapes, result)
+        return
+    var error = operation == MA_FN_TRIMMED_STDE
+    var cut: Lines
+    if shares:
+        # (winsorized lines keep their own masks: what counted before counts)
+        cut = _cut_lines(m.prog, x, pl, q, f, MA_REPLACE if error else 0)
+    else:
+        x.mask = _outside(m.prog, x, q, f, 0)
+        cut = lines_of(m.prog, x, pl)
+    var o = m.prog.alloc(2 * pl.d)
+    var form = MA_MEAN
+    var par: List[D64] = [dw(f[unsafe_offset=_F_DDOF]), D64_ZERO]
+    if operation == MA_FN_TRIMMED_VAR:
+        form = MA_VAR
+    elif operation == MA_FN_TRIMMED_STD:
+        form = MA_STD
+    elif error:
+        form = MA_STDE
+        par[0] = D64_ONE
+        var low = f[unsafe_offset=_F_LOW] if q[unsafe_offset=_Q_LOW] != 0 else 0.0
+        var high = f[unsafe_offset=_F_HIGH] if q[unsafe_offset=_Q_HIGH] != 0 else 0.0
+        var none = q[unsafe_offset=_Q_LOW] == 0 and q[unsafe_offset=_Q_HIGH] == 0
+        par[1] = dw(-1.0) if none else dsub(dsub(D64_ONE, dw(low)), dw(high))
+        if not none and low + high > 1.0:
+            raise Error("ValueError: trimmed_stde: limits cut more than every value")
+    var sums = moments_of(m.prog, cut, form != MA_MEAN)
+    if form == MA_MEAN:
+        unlaid(m.prog, sums.mean, _plan_of([pl.d], [True], -1), 2, o)
+    else:
+        prep_program_stage(m.prog.program, SN_MASKED + MA_SPREAD, pl.d, sums.squares, sums.count, _words(m.prog, par), form, o, pl.n)
+    _own_answer(m, fields, [o], shapes, result)
+
+
+# ================================================================================================ quantiles
+
+
+def _numbers_or(a: FnIntPtr, q: FnIntPtr, var default: List[Float64]) -> List[Float64]:
+    """The call's numbers at address 2, or `default` where it gives none."""
+    if q[unsafe_offset=_Q_NUMBERS_GIVEN] == 0:
+        return default^
+    return fn_numbers(a[unsafe_offset=_A_NUMBERS], q[unsafe_offset=_Q_NUMBERS])
+
+
+def _quarters() -> List[Float64]:
+    return [0.25, 0.5, 0.75]
+
+
+def _repeated(mut prog: EncProgram, values: List[Float64], d: Int) raises -> Int:
+    """The numbers once a line, binary64 words."""
+    var one = List[D64](capacity=len(values))
+    for v in values:  # small-loop(the probabilities)
+        one.append(dw(v))
+    var m = len(values)
+    var o = prog.work(2 * d * m)
+    prep_program_stage(prog.program, SP_ORDER_GATHER, 2 * d * m, _words(prog, one), prog.put_ints([2, d, 2 * m, 0, 1]), o)
+    return o
+
+
+def _reduced_axis(pl: _Plan) -> Int:
+    """The axis an answer's own extents stand at, among the kept ones: how many of those come before it."""
+    var before = 0
+    for k in range(len(pl.tgt)):  # small-loop(the axes)
+        if pl.red[k]:
+            break
+        before += 1
+    return before
+
+
+def _placed(mut prog: EncProgram, src: Int, pl: _Plan, inner: List[Int], strides: List[Int], per_line: Int, mut shape: List[Int]) -> Int:
+    """The host words of an answer of `per_line` binary64 values a line at `src`, its own axes `inner` (read at `strides`, in values) in the
+    place of the reduced one, as numpy.apply_along_axis leaves them; `shape` its extents."""
+    var before = _reduced_axis(pl)
+    var kept = List[Int]()
+    for k in range(len(pl.tgt)):  # small-loop(the axes)
+        if not pl.red[k]:
+            kept.append(pl.tgt[k])
+    var steps = List[Int](length=len(kept), fill=0)
+    var acc = 2 * per_line
+    for kk in range(len(kept)):  # small-loop(the axes)
+        var k = len(kept) - 1 - kk
+        steps[k] = acc
+        acc *= kept[k]
+    shape = List[Int]()
+    var by = List[Int]()
+    for k in range(len(kept) + 1):  # small-loop(the kept axes, the answer's own between them)
+        if k == before:
+            for j in range(len(inner)):  # small-loop(the answer's own axes)
+                shape.append(inner[j])
+                by.append(2 * strides[j])
+        if k < len(kept):
+            shape.append(kept[k])
+            by.append(steps[k])
+    var desc: List[Int] = [len(shape) + 1]
+    for k in range(len(shape)):  # small-loop(the axes)
+        desc.append(shape[k])
+    desc.append(2)
+    for k in range(len(by)):  # small-loop(the axes)
+        desc.append(by[k])
+    desc.append(1)
+    var total = 2 * _count(shape)
+    var o = prog.alloc(total)
+    if total > 0:
+        prep_program_stage(prog.program, SP_ORDER_GATHER, total, src, prog.put_ints(desc), o)
+    return o
+
+
+def _line_plan(a: FnIntPtr, q: FnIntPtr, x: Masked, who: String) raises -> _Plan:
+    """The lines of a function that takes an array of at most two dimensions and one axis, or None."""
+    if len(x.dims) > 2:
+        raise Error("ValueError: " + who + ": Array should be 2D at most !")
+    return _single_plan(a, q, x.dims)
+
+
+def _davis_sums(mut prog: EncProgram, s: Sorted, line: Int, valid: Int, d: Int, probs: Int, m: Int) -> Int:
+    """Harrell and Davis' quantiles of the d lines of n words at `line` (scipy.stats.quantile's stages)."""
+    var nb = _blocks_of(s.n)
+    var rec = prog.work(2 * d * m * nb)
+    prep_program_stage(prog.program, SN_DAVIS, d * m * nb, line, s.n, valid, probs, m, nb, rec)
+    var o = prog.work(2 * d * m)
+    prep_program_stage(prog.program, SN_DAVIS_FIN, d * m, rec, nb, valid, probs, m, o)
+    return o
+
+
+def _jarrett(mut prog: EncProgram, s: Sorted, probs: Int, m: Int) -> Int:
+    """Maritz and Jarrett's standard errors of the m quantiles of every line (`mjci`)."""
+    var nb = _blocks_of(s.n)
+    var squares = prog.work(2 * s.d * s.n)
+    prep_program_stage(prog.program, SN_MASKED + MA_APART, s.d * s.n, s.values, s.n, -1, 1, squares)
+    var one = prog.work(2 * s.d * m * nb)
+    var two = prog.work(2 * s.d * m * nb)
+    prep_program_stage(prog.program, SN_JARRETT, s.d * m * nb, s.values, s.n, s.valid, probs, m, nb, one)
+    prep_program_stage(prog.program, SN_JARRETT, s.d * m * nb, squares, s.n, s.valid, probs, m, nb, two)
+    var o = prog.work(2 * s.d * m)
+    prep_program_stage(prog.program, SN_MASKED + MA_JARRETT_FIN, s.d * m, one, two, nb, o)
+    return o
+
+
+def _quantiles(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """mquantiles(a, prob=(.25, .5, .75), alphap=.4, betap=.4, axis=None, limit=()), scoreatpercentile(data, per, limit=(), alphap=.4,
+    betap=.4), mjci(data, prob=(.25, .5, .75), axis=None) and mquantiles_cimj(data, prob=(.25, .5, .75), alpha=0.05, axis=None)."""
+    var one = operation == MA_FN_SCOREATPERCENTILE
+    var who = String("mquantiles")
+    if one:
+        who = "scoreatpercentile"
+    elif operation == MA_FN_MJCI:
+        who = "mjci"
+    elif operation == MA_FN_MQUANTILES_CIMJ:
+        who = "mquantiles_cimj"
+    var probs: List[Float64]
+    if one:
+        var per = f[unsafe_offset=_F_ORDER]
+        if not (per >= 0.0 and per <= 100.0):
+            raise Error("ValueError: The percentile should be between 0. and 100. ! (got " + String(per) + ")")
+        probs = [per / 100.0]
+    else:
+        probs = _numbers_or(a, q, _quarters())
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    var pl = _line_plan(a, q, x, who)
+    var many = len(probs)
+    var interval = operation == MA_FN_MQUANTILES_CIMJ
+    var fields = _two_named("lower", "upper", FN_F64) if interval else _one_named("result")
+    var inner: List[Int] = [many]
+    var steps: List[Int] = [1]
+    if one:
+        inner = List[Int]()
+        steps = List[Int]()
+    var shapes = List[List[Int]]()
+    if x.count == 0 or pl.d == 0 or many == 0:
+        var shape = List[Int]()
+        var idle = EncProgram(True)
+        _ = _placed(idle, 0, pl, inner, steps, many, shape)
+        shapes.append(shape.copy())
+        if interval:
+            shapes.append(shape.copy())
+        _no_values(fields, shapes, result)
+        return
+    if operation == MA_FN_MQUANTILES or one:
+        # limit=(low, high) leaves what is strictly between them, and no NaN
+        x.mask = _outside(m.prog, x, q, f, MA_NAN_OUTSIDE)
+    var s = sorted_of(m.prog, lines_of(m.prog, x, pl))
+    var probw = _repeated(m.prog, probs, pl.d)
+    var total = pl.d * many
+    var ats = List[Int]()
+    var shape = List[Int]()
+    if operation == MA_FN_MJCI:
+        ats.append(_placed(m.prog, _jarrett(m.prog, s, probw, many), pl, inner, steps, many, shape))
+    else:
+        var positions: List[D64] = [D64_ZERO, D64_ZERO]
+        if not interval:
+            positions = [dw(f[unsafe_offset=_F_FIRST]), dw(f[unsafe_offset=_F_SECOND])]
+        var o = m.prog.work(2 * total)
+        quantiles_of(m.prog, s, probw, many, SNQ_GIVEN, _words(m.prog, positions), o)
+        if interval:
+            var alpha = f[unsafe_offset=_F_FIRST]
+            alpha = min(alpha, 1.0 - alpha)
+            var z: List[D64] = [sd_ndtri(dsub(D64_ONE, dmul(D64_HALF, dw(alpha))))]
+            var ends = m.prog.work(4 * total)
+            prep_program_stage(m.prog.program, SN_MASKED + MA_ENDS, total, o, _jarrett(m.prog, s, probw, many), _words(m.prog, z), ends,
+                               total)
+            ats.append(_placed(m.prog, ends, pl, inner, steps, many, shape))
+            ats.append(_placed(m.prog, ends + 2 * total, pl, inner, steps, many, shape))
+        else:
+            ats.append(_placed(m.prog, o, pl, inner, steps, many, shape))
+    for _ in range(len(ats)):  # small-loop(the answers)
+        shapes.append(shape.copy())
+    _own_answer(m, fields, ats, shapes, result)
+
+
+def _davis(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """hdquantiles(data, prob=(.25, .5, .75), axis=None, var=False), hdmedian(data, axis=-1, var=False) and hdquantiles_sd(data,
+    prob=(.25, .5, .75), axis=None)."""
+    var middle = operation == MA_FN_HDMEDIAN
+    var errors = operation == MA_FN_HDQUANTILES_SD
+    var probs: List[Float64] = [0.5]
+    if not middle:
+        probs = _numbers_or(a, q, _quarters())
+    var both = not errors and q[unsafe_offset=_Q_ONE] != 0
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    var pl = _line_plan(a, q, x, "hdquantiles_sd" if errors else ("hdmedian" if middle else "hdquantiles"))
+    var many = len(probs)
+    var total = pl.d * many
+    var inner = List[Int]()
+    var steps = List[Int]()
+    if both:
+        inner.append(2)
+        steps.append(total)
+    if not middle:
+        inner.append(many)
+        steps.append(1)
+    var fields = _one_named("result")
+    var shape = List[Int]()
+    if x.count == 0 or total == 0:
+        var idle = EncProgram(True)
+        _ = _placed(idle, 0, pl, inner, steps, many, shape)
+        _no_values(fields, [shape.copy()], result)
+        return
+    var s = sorted_of(m.prog, lines_of(m.prog, x, pl))
+    var probw = _repeated(m.prog, probs, pl.d)
+    var tiled = m.prog.work(2 * total)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_TILE, total, s.valid, many, tiled)
+    var o = m.prog.work(4 * total if both else 2 * total)
+    if errors:
+        _left_out(m.prog, s, probw, many, tiled, o)
+    else:
+        var mean = _davis_sums(m.prog, s, s.values, s.valid, pl.d, probw, many)
+        var spread = -1
+        if both:
+            # the weights' sum of the squares about each quantile: a line of squares a quantile, by the same stages
+            var squares = m.prog.work(2 * total * pl.n)
+            prep_program_stage(m.prog.program, SN_MASKED + MA_APART, total * pl.n, s.values, pl.n, mean, many, squares)
+            spread = _davis_sums(m.prog, s, squares, tiled, total, probw, 1)
+        prep_program_stage(m.prog.program, SN_MASKED + MA_DAVIS_VAR, total, mean, spread, tiled, probw, o, total, 1 if both else 0)
+    var at = _placed(m.prog, o, pl, inner, steps, many, shape)
+    _own_answer(m, fields, [at], [shape.copy()], result)
+
+
+def _left_out(mut prog: EncProgram, s: Sorted, probs: Int, m: Int, tiled: Int, dst: Int):
+    """hdquantiles_sd: the jackknife's standard error of each quantile, from the quantiles without one value each. The sums of the
+    weighted values before and after the one left out are running sums (SN_CUM), so a line costs its length."""
+    var n = s.n
+    var rows = s.d * m
+    var cdf = prog.work(2 * rows * n)
+    prep_program_stage(prog.program, SN_MASKED + MA_LEAVE, rows * n, n, tiled, probs, cdf)
+    var one = prog.work(2 * rows * n)
+    var two = prog.work(2 * rows * n)
+    prep_program_stage(prog.program, SN_MASKED + MA_LEAVE_TERMS, rows * n, cdf, s.values, n, m, tiled, one, two)
+    var nb = _blocks_of(n)
+    var sums = List[Int]()
+    for k in range(2):  # small-loop(the terms before, and after)
+        var terms = one if k == 0 else two
+        var rec = prog.work(2 * rows * nb)
+        prep_program_stage(prog.program, SN_SUM, rows * nb, terms, n, nb, rec, -1, -1, -1, -1)
+        var cum = prog.work(2 * rows * n)
+        prep_program_stage(prog.program, SN_CUM, rows * nb, terms, n, nb, rec, cum)
+        sums.append(cum)
+    var left = prog.work(2 * rows * n)
+    prep_program_stage(prog.program, SN_MASKED + MA_LEAVE_MIX, rows * n, sums[0], sums[1], n, tiled, left)
+    var mean = line_sums(prog, left, -1, -1, -1, n, rows, True, tiled)
+    var squares = line_sums(prog, left, left, mean, mean, n, rows, False, tiled)
+    prep_program_stage(prog.program, SN_MASKED + MA_LEAVE_FIN, rows, squares, tiled, dst)
+
+
+def _line_pairs(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """idealfourths(data, axis=None) and median_cihs(data, alpha=0.05, axis=None): two numbers a line."""
+    var fourths = operation == MA_FN_IDEALFOURTHS
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    var pl = _line_plan(a, q, x, "idealfourths" if fourths else "median_cihs")
+    var fields = _one_named("result")
+    var shape = List[Int]()
+    var inner: List[Int] = [2]
+    var steps: List[Int] = [pl.d]
+    if x.count == 0 or pl.d == 0:
+        var idle = EncProgram(True)
+        _ = _placed(idle, 0, pl, inner, steps, 1, shape)
+        _no_values(fields, [shape.copy()], result)
+        return
+    var s = sorted_of(m.prog, lines_of(m.prog, x, pl))
+    var o = m.prog.work(4 * pl.d)
+    if fourths:
+        prep_program_stage(m.prog.program, SN_MASKED + MA_FOURTHS, pl.d, s.values, pl.n, s.valid, o, pl.d)
+    else:
+        var level: List[D64] = [dw(f[unsafe_offset=_F_FIRST])]
+        prep_program_stage(m.prog.program, SN_MASKED + MA_MEDIAN_CI, pl.d, s.values, pl.n, s.valid, _words(m.prog, level), o, pl.d)
+    var at = _placed(m.prog, o, pl, inner, steps, 1, shape)
+    _own_answer(m, fields, [at], [shape.copy()], result)
+
+
+def _median_of(mut prog: EncProgram, x: Masked, pl: _Plan) raises -> Int:
+    """The median of each line, then McKean and Schrader's standard error of each, binary64 words."""
+    var s = sorted_of(prog, lines_of(prog, x, pl))
+    var o = prog.work(4 * pl.d)
+    quantiles_of(prog, s, _repeated(prog, [0.5], pl.d), 1, SNQ_LINEAR, 0, o)
+    prep_program_stage(prog.program, SN_MASKED + MA_MEDIAN_ERROR, pl.d, s.values, s.n, s.valid, o + 2 * pl.d)
+    return o
+
+
+def _compare_medians(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """compare_medians_ms(group_1, group_2, axis=None)."""
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    var y = m.array(a, q, 1, True)
+    var px = _single_plan(a, q, x.dims)
+    var py = _single_plan(a, q, y.dims)
+    if px.d != py.d:
+        raise Error("ValueError: compare_medians_ms: the groups must have the same extents apart from axis")
+    var fields = _one_named("result")
+    if x.count == 0 or y.count == 0 or px.d == 0:
+        _no_values(fields, [px.shape.copy()], result)
+        return
+    var one = _median_of(m.prog, x, px)
+    var two = _median_of(m.prog, y, py)
+    var o = m.prog.alloc(2 * px.d)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_MEDIANS, px.d, one, one + 2 * px.d, two, two + 2 * px.d, o)
+    _own_answer(m, fields, [o], [px.shape.copy()], result)
+
+
+def _histogram(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """rsh(data, points=None)."""
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    if len(x.dims) != 1:
+        raise Error("AttributeError: The input array should be 1D only !")
+    var given = _second_array(a, q).given()
+    var points = m.array(a, q, 1, True) if given else x.copy()
+    var fields = _two_named("result", "mask", FN_F32)
+    var shape: List[Int] = [points.count]
+    var shapes: List[List[Int]] = [shape.copy(), shape.copy()]
+    if x.count == 0 or points.count == 0:
+        _no_values(fields, shapes, result)
+        return
+    var pl = _plan_of([x.count], [True], -1)
+    var s = sorted_of(m.prog, lines_of(m.prog, x, pl))
+    var fourths = m.prog.work(4)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_FOURTHS, 1, s.values, s.n, s.valid, fourths, 1)
+    var values = m.prog.alloc(2 * points.count)
+    var masks = m.prog.alloc(points.count)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_HISTOGRAM, points.count, s.values, s.valid, fourths, points.x, points.mask, values, masks)
+    _own_answer(m, fields, [values, masks], shapes, result)
+
+
+# ================================================================================================ ranks, ties, signs
+
+
+def _orders(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+    """rankdata(data, axis=None, use_missing=False), plotting_positions(data, alpha=0.4, beta=0.4) (meppf is SciPy's second name of it) and
+    msign(x)."""
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    var plot = operation == MA_FN_PLOTTING_POSITIONS or operation == MA_FN_MEPPF
+    if operation == MA_FN_MSIGN:
+        var fields = _one_named("result")
+        if x.count == 0:
+            _no_values(fields, [x.dims.copy()], result)
+            return
+        var o = m.prog.alloc(2 * x.count)
+        prep_program_stage(m.prog.program, SN_MASKED + MA_SIGN, x.count, x.x, x.mask, o)
+        _own_answer(m, fields, [o], [x.dims.copy()], result)
+        return
+    if plot:
+        var fields = _two_named("result", "mask", FN_F32)
+        var shape: List[Int] = [x.count]
+        var shapes: List[List[Int]] = [shape.copy(), shape.copy()]
+        if x.count == 0:
+            _no_values(fields, shapes, result)
+            return
+        var s = sorted_of(m.prog, lines_of(m.prog, x, _plan_of([x.count], [True], -1)))
+        var values = m.prog.alloc(2 * x.count)
+        var masks = m.prog.alloc(x.count)
+        var pair: List[D64] = [dw(f[unsafe_offset=_F_FIRST]), dw(f[unsafe_offset=_F_SECOND])]
+        prep_program_stage(m.prog.program, SN_MASKED + MA_POSITION, x.count, s.places, s.kept, _words(m.prog, pair), values)
+        _mask_words(m.prog, x, masks)
+        _own_answer(m, fields, [values, masks], shapes, result)
+        return
+    var fields = _one_named("result")
+    if x.count == 0:
+        _no_values(fields, [x.dims.copy()], result)
+        return
+    var pl = _single_plan(a, q, x.dims)
+    var ranks = _ranks_of(m.prog, sorted_of(m.prog, lines_of(m.prog, x, pl)), q[unsafe_offset=_Q_ONE] != 0)
+    var o = m.prog.alloc(2 * x.count)
+    unlaid(m.prog, ranks, pl, 2, o)
+    _own_answer(m, fields, [o], [x.dims.copy()], result)
+
+
+def _ranks_of(mut prog: EncProgram, s: Sorted, filled: Bool) -> Int:
+    """The average ranks of the lines' values, in the lines' own order; a masked value's 0, or (`filled`) the mean rank."""
+    var ranks = prog.work(2 * s.d * s.n)
+    prep_program_stage(prog.program, SN_MASKED + MA_RANK, s.d * s.n, s.keys, s.places, s.n, s.kept, 1 if filled else 0, ranks)
+    return ranks
+
+
+@fieldwise_init
+struct _Runs(Copyable, Movable):
+    """The runs of equal values of one sorted line: their values and lengths (64-bit words), and the int word that counts them."""
+    var values: Int
+    var counts: Int
+    var found: Int
+
+
+def _runs_of(mut prog: EncProgram, s: Sorted, least: Int) -> _Runs:
+    """The runs of at least `least` equal values, ascending: their first places picked out in order (x_prep/py2mojo.mojo's selection)."""
+    var starts = prog.work(s.n)
+    prep_program_stage(prog.program, SN_MASKED + MA_RUNS, s.n, s.keys, s.n, s.kept, least, starts)
+    var places = prog.work(s.n)
+    var found = enc_sel(prog, starts, s.n, 1, 1, places)
+    var values = prog.alloc(2 * s.n)
+    var counts = prog.alloc(2 * s.n)
+    prep_program_stage(prog.program, SN_MASKED + MA_RUN_TAKE, s.n, s.keys, s.n, s.kept, places, found, values, counts)
+    return _Runs(values, counts, found)
+
+
+def _repeats(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """find_repeats(arr): the values that stand more than once and how often; count_tied_groups(x, use_missing=False): how many groups of
+    equal values have each size, the masked ones one more group of theirs with use_missing."""
+    var groups = operation == MA_FN_COUNT_TIED
+    var m = MaskedCall()
+    var x = m.array(a, q, 0, True)
+    var names: List[String] = [String("values"), String("counts")]
+    var dtypes: List[Int] = [FN_F64, FN_I64]
+    if groups:
+        names = [String("size"), String("groups")]
+        dtypes = [FN_I64, FN_I64]
+    var fields = FnResult(names^, dtypes^)
+    if x.count == 0:
+        var none: List[Int] = [0]
+        _ = fields.alloc(0, none)
+        _ = fields.alloc(1, none)
+        _mint(result, fields)
+        return
+    var runs = _runs_of(m.prog, sorted_of(m.prog, lines_of(m.prog, x, _plan_of([x.count], [True], -1))), 2)
+    if groups:
+        # the same of the sizes found, every one of which counts from the first
+        var keys = m.prog.work(2 * (x.count + 1))
+        prep_program_stage(m.prog.program, SN_MASKED + MA_GROUPS, x.count + 1, runs.counts, runs.found, _count_masked(m.prog, x),
+                           q[unsafe_offset=_Q_ONE], keys, x.count)
+        runs = _runs_of(m.prog, sorted_keys(m.prog, keys, x.count + 1, 1), 1)
+    var ran = fn_prog_run_kept(fn_select_plan().route, m.prog, m.owners, m.lent.sources, m.lent.kept)
+    var many = Int(fn_lent[DType.int32](ran.address() + 4 * runs.found, 1)[0])
+    var shape: List[Int] = [many]
+    var to = fields.alloc(0, shape)
+    if groups:
+        var sizes = fn_lent[DType.int64](to, many)
+        for i in range(many):  # small-loop(the sizes a tied group has: their squares' sum is below twice the values)
+            sizes[i] = Int64(Int(_F64P(unsafe_from_address=ran.address() + 4 * runs.values)[unsafe_offset=i]))
+    else:
+        _copy_words(to, ran.address(), runs.values, 2 * many)
+    _copy_words(fields.alloc(1, shape), ran.address(), runs.counts, 2 * many)
+    _ = ran^  # read above
+    m.keep()
+    _mint(result, fields)
+
+
+def _count_masked(mut prog: EncProgram, x: Masked) raises -> Int:
+    """How many of the array's values are masked, a binary64 word: SN_SUM's sum of the ones among them (exact)."""
+    var ones = prog.work(x.count)
+    _mask_words(prog, x, ones)
+    return line_sums(prog, widened(prog, ones, x.count), -1, -1, -1, x.count, 1, False, -1)
+
+
+# ================================================================================================ seasons
+
+
+def _seasons(a: FnIntPtr, q: FnIntPtr, mut m: MaskedCall, who: String) raises -> Masked:
+    """A season a column: a vector is one row (numpy's ndmin=2)."""
+    var x = m.array(a, q, 0, True)
+    if len(x.dims) > 2:
+        raise Error("ValueError: " + who + ": x must have at most two dimensions, got " + String(len(x.dims)))
+    if len(x.dims) < 2:
+        x.dims = [1, x.count]
+    return x^
+
+
+def _sen(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """sen_seasonal_slopes(x): the median of the slopes of every two values of a season, and of all of them."""
+    var m = MaskedCall()
+    var x = _seasons(a, q, m, "sen_seasonal_slopes")
+    var pl = _plan_of(x.dims, [True, False], -1)
+    var n = pl.n
+    var d = pl.d
+    var fields = _two_named("intra_slope", "inter_slope", FN_F64)
+    var each: List[Int] = [d]
+    var shapes: List[List[Int]] = [each.copy(), List[Int]()]
+    if d == 0 or n < 2:
+        _no_values(fields, shapes, result)
+        return
+    var width = n * (n - 1) // 2
+    if n > 23170 or d * width > _MOST_SLOPES:
+        raise Error("ValueError: sen_seasonal_slopes: at most " + String(_MOST_SLOPES) + " slopes are sorted in one call; " + String(n)
+                    + " rows and " + String(d) + " seasons have " + String(d * width))
+    var lines = lines_of(m.prog, x, pl)
+    var slopes = m.prog.work(2 * d * width)
+    var masks = m.prog.work(d * width)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_SLOPE, d * width, lines.x, lines.mask, n, width, slopes, masks)
+    var ats: List[Int] = [m.prog.alloc(2 * d), m.prog.alloc(2)]
+    for k in range(2):  # small-loop(by season, then over every one)
+        var rows = d if k == 0 else 1
+        var s = sorted_of(m.prog, Lines(slopes, masks, width if k == 0 else d * width, rows))
+        quantiles_of(m.prog, s, _repeated(m.prog, [0.5], rows), 1, SNQ_LINEAR, 0, ats[k])
+    _own_answer(m, fields, ats, shapes, result)
+
+
+def _kendall_seasonal(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """kendalltau_seasonal(x): Hirsch and Slack's test of a trend in every season (a column) and in all of them."""
+    var m = MaskedCall()
+    var x = _seasons(a, q, m, "kendalltau_seasonal")
+    var pl = _plan_of(x.dims, [True, False], -1)
+    var n = pl.n
+    var d = pl.d
+    var names: List[String] = [
+        String("seasonal_tau"), String("seasonal_pvalue"), String("global_tau"), String("global_tau_alt"), String("global_pvalue_indep"),
+        String("global_pvalue_dep"), String("chi2_total"), String("chi2_trend"),
+    ]
+    var fields = FnResult(names^, List[Int](length=8, fill=FN_F64))
+    var each: List[Int] = [d]
+    var shapes: List[List[Int]] = [each.copy(), each.copy()]
+    for _ in range(6):  # small-loop(the six numbers over every season)
+        shapes.append(List[Int]())
+    if x.count == 0:
+        _no_values(fields, shapes, result)
+        return
+    if d > 4096:
+        raise Error("ValueError: kendalltau_seasonal: at most 4096 seasons, got " + String(d))
+    var tally = m.tally(x, -1)
+    var lines = lines_of(m.prog, x, pl)
+    var s = sorted_of(m.prog, lines)
+    var ranks = _ranks_of(m.prog, s, True)
+    # by season: the sum of the signs, and the ties' correction
+    var signs = m.prog.work(2 * d * n)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_SEASON, d * n, lines.x, lines.mask, n, signs)
+    var sums = line_sums(m.prog, signs, -1, -1, -1, n, d, False, -1)
+    var ties = line_sums(m.prog, _ties_of(m.prog, s), -1, -1, -1, n, d, False, -1)
+    # by pair of seasons: the covariance of their sums
+    var cells = d * d
+    var pairs = m.prog.work(2 * cells * n)
+    var products = m.prog.work(2 * cells * n)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_SEASON_PAIR, cells * n, lines.x, lines.mask, ranks, n, d, pairs, products)
+    var together = line_sums(m.prog, pairs, -1, -1, -1, n, cells, False, -1)
+    var ranked = line_sums(m.prog, products, -1, -1, -1, n, cells, False, -1)
+    var cov = m.prog.work(2 * cells)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_SEASON_COV, cells, together, ranked, s.kept, n, d, cov)
+    var tau = m.prog.alloc(2 * d)
+    var pv = m.prog.alloc(2 * d)
+    var under = m.prog.work(2 * d)
+    var z = m.prog.work(2 * d)
+    var variances = m.prog.work(2 * d)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_SEASON_FIN, d, sums, ties, s.kept, cov, d, tau, pv, under, z, variances)
+    # over every season
+    var flat = Masked(x.x, x.mask, x.count, [x.count], True)
+    var all = sorted_of(m.prog, lines_of(m.prog, flat, _plan_of([x.count], [True], -1)))
+    var all_ties = line_sums(m.prog, _ties_of(m.prog, all), -1, -1, -1, x.count, 1, False, -1)
+    var o = m.prog.alloc(12)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_SEASON_ALL, 6, _sum_of(m.prog, sums, -1, d), _sum_of(m.prog, under, -1, d),
+                       _sum_of(m.prog, z, -1, d), _sum_of(m.prog, z, z, d), all_ties, all.kept, _sum_of(m.prog, cov, -1, cells),
+                       _sum_of(m.prog, variances, -1, d), d, o)
+    var ran = fn_prog_run_kept(fn_select_plan().route, m.prog, m.owners, m.lent.sources, m.lent.kept)
+    var arena = ran.address()
+    var missing = Int(_read_d(arena, tally + 2)) > 0
+    for k in range(8):  # small-loop(the answers)
+        var to = fields.alloc(k, shapes[k])
+        var count = d if k < 2 else 1
+        if missing:
+            _fill(to, count, _nan64())
+        else:
+            _copy_words(to, arena, tau if k == 0 else (pv if k == 1 else o + 2 * (k - 2)), 2 * count)
+    _ = ran^  # read above
+    m.keep()
+    _mint(result, fields)
+
+
+def _ties_of(mut prog: EncProgram, s: Sorted) -> Int:
+    var o = prog.work(2 * s.d * s.n)
+    prep_program_stage(prog.program, SN_MASKED + MA_TIES, s.d * s.n, s.keys, s.n, s.kept, o)
+    return o
+
+
+def _sum_of(mut prog: EncProgram, x: Int, y: Int, n: Int) -> Int:
+    """The sum of n words, or of their products with n others."""
+    return line_sums(prog, x, y, -1, -1, n, 1, False, -1)
+
+
+# ================================================================================================ the entry
+
+
+def stats_masked_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+                       sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.stats.mstats.v1" (module note)."""
+    try:
+        if (na != MA_FN_ADDRESSES or np != MA_FN_INTS or nf != MA_FN_FLOATS or not aa or not pp or not ff or not result):
+            raise Error("RuntimeError: stats mstats entry: the request layout differs")
+        var r = _Request(aa, pp, ff)
+        var a = r.a
+        var q = r.q
+        var f = r.f
+        if operation >= MA_FN_TMEAN and operation <= MA_FN_TMAX:
+            _limited(operation, a, q, f, result)
+        elif operation == MA_FN_DESCRIBE or operation == MA_FN_SEM or operation == MA_FN_SPEARMANR or operation == MA_FN_KENDALLTAU:
+            _measures(operation, a, q, f, result)
+        elif operation == MA_FN_ZSCORE:
+            _own_scores(a, q, f, result)
+        elif operation >= MA_FN_GMEAN and operation <= MA_FN_MODE:
+            _summary(operation, a, q, f, result)
+        elif operation >= MA_FN_TTEST_1SAMP and operation <= MA_FN_MANNWHITNEYU:
+            _t_tests(operation, a, q, result)
+        elif operation >= MA_FN_PEARSONR and operation <= MA_FN_BRUNNERMUNZEL:
+            _pairs(operation, a, q, f, result)
+        elif operation >= MA_FN_KS_1SAMP and operation <= MA_FN_NORMALTEST:
+            _distances(operation, a, q, result)
+        elif operation == MA_FN_CHISQUARE:
+            _chisquare(a, q, f, result)
+        elif operation >= MA_FN_KRUSKAL and operation <= MA_FN_FRIEDMAN:
+            _sample_tests(operation, a, q, result)
+        elif operation == MA_FN_OBRIEN or operation == MA_FN_ARGSTOARRAY:
+            _sample_arrays(operation, a, q, result)
+        elif operation >= MA_FN_TRIM and operation <= MA_FN_WINSORIZE:
+            _trims(operation, a, q, f, result)
+        elif operation >= MA_FN_TRIMMED_MEAN and operation <= MA_FN_TRIMMED_STDE:
+            _trimmed(operation, a, q, f, result)
+        elif operation == MA_FN_MQUANTILES or operation == MA_FN_SCOREATPERCENTILE or operation == MA_FN_MJCI or operation == MA_FN_MQUANTILES_CIMJ:
+            _quantiles(operation, a, q, f, result)
+        elif operation >= MA_FN_HDQUANTILES and operation <= MA_FN_HDQUANTILES_SD:
+            _davis(operation, a, q, result)
+        elif operation == MA_FN_IDEALFOURTHS or operation == MA_FN_MEDIAN_CIHS:
+            _line_pairs(operation, a, q, f, result)
+        elif operation == MA_FN_COMPARE_MEDIANS:
+            _compare_medians(a, q, result)
+        elif operation == MA_FN_RSH:
+            _histogram(a, q, result)
+        elif operation == MA_FN_FIND_REPEATS or operation == MA_FN_COUNT_TIED:
+            _repeats(operation, a, q, result)
+        elif operation == MA_FN_SEN:
+            _sen(a, q, result)
+        elif operation == MA_FN_KT_SEASONAL:
+            _kendall_seasonal(a, q, result)
+        elif operation == MA_FN_PLOTTING_POSITIONS or operation == MA_FN_MEPPF or operation == MA_FN_RANKDATA or operation == MA_FN_MSIGN:
+            _orders(operation, a, q, f, result)
+        else:
+            raise Error("RuntimeError: unknown stats mstats function " + String(operation))
+        return 0
+    except problem:
+        native_descriptor_report(problem, context, sink)
+        return 1

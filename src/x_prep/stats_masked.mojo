@@ -44,7 +44,7 @@ comptime MA_CUT = 10
 comptime MA_HELD = 11
 comptime MA_WEIGHT = 12
 comptime MA_SPREAD = 13
-comptime MA_PACK = 14
+comptime MA_ENDS = 14
 comptime MA_RANK = 15
 comptime MA_TIES = 16
 comptime MA_RUNS = 17
@@ -151,8 +151,9 @@ def ma_hole_unit(t: Int, f: FP, q: IP):
 
 
 def ma_blank_unit(t: Int, f: FP, q: IP):
-    """q = [SRC, BAD, BAD2, DST]; t = answer: NaN where the word of BAD (or BAD2, unless -1) beside it is NaN."""
-    var bad = disnan(_get_d(f, p(q, 1) + 2 * t)) or (p(q, 2) != -1 and disnan(_get_d(f, p(q, 2) + 2 * t)))
+    """q = [SRC, BAD, BAD2, DST, d]; t = answer: NaN where the word of BAD (or BAD2, unless -1) for its test, t mod d, is NaN."""
+    var c = t % p(q, 4)
+    var bad = disnan(_get_d(f, p(q, 1) + 2 * c)) or (p(q, 2) != -1 and disnan(_get_d(f, p(q, 2) + 2 * c)))
     _put_d(f, p(q, 3) + 2 * t, D64_NAN if bad else _get_d(f, p(q, 0) + 2 * t))
 
 
@@ -212,14 +213,14 @@ def ma_unkey_unit(t: Int, f: FP, q: IP):
 
 def ma_groups_unit(t: Int, f: FP, q: IP):
     """q = [COUNTS, FOUND, MASKED, EXTRA, KEYS, last]; t = place 0 .. last of a line one longer than COUNTS: the t-th of the FOUND counts
-    (64-bit integers) as the key of a number, masked past them. The last place holds the count MASKED where that is asked for
+    (64-bit integers) as the key of a number, masked past them. The last place holds the count MASKED (a binary64 word) where that is asked for
     (EXTRA) and above 0."""
     var u = _MASKED
     if t < ldi(f, p(q, 1)):
         u = _get_d(f, p(q, 0) + 2 * t)
         u = dfrom_int(Int(u)) | _SIGN
     elif t == p(q, 5) and p(q, 3) != 0:
-        var none = Int(_get_d(f, p(q, 2)))
+        var none = dto_int(_get_d(f, p(q, 2)))
         if none > 0:
             u = dfrom_int(none) | _SIGN
     _put_raw(f, p(q, 4) + 2 * t, u)
@@ -317,18 +318,17 @@ def ma_spread_unit(t: Int, f: FP, q: IP):
     if form >= MA_STD:
         r = dsqrt(r)
     if form == MA_STDE:
-        r = ddiv(r, dmul(_get_d(f, p(q, 2) + 2), dsqrt(dfrom_int(p(q, 5)))))
+        var share = _get_d(f, p(q, 2) + 2)
+        r = ddiv(r, dsqrt(many) if dlt(share, D64_ZERO) else dmul(share, dsqrt(dfrom_int(p(q, 5)))))
     _put_d(f, p(q, 4) + 2 * t, r)
 
 
-def ma_pack_unit(t: Int, f: FP, q: IP):
-    """q = [M, count, DST]; t = 32-bit word: four values' masks as four bytes, 0 or 1 each."""
-    var w = 0
-    for k in range(4):  # small-loop(the bytes of a word)
-        var i = 4 * t + k
-        if i < p(q, 1) and _masked(f, p(q, 0), i):
-            w |= 1 << (8 * k)
-    sti(f, p(q, 2) + t, w)
+def ma_ends_unit(t: Int, f: FP, q: IP):
+    """q = [MIDDLE, ERROR, Z, DST, total]; t = value: the ends middle - z error, at DST[t], and middle + z error, at DST[total + t]."""
+    var middle = _get_d(f, p(q, 0) + 2 * t)
+    var width = dmul(_get_d(f, p(q, 2)), _get_d(f, p(q, 1) + 2 * t))
+    _put_d(f, p(q, 3) + 2 * t, dsub(middle, width))
+    _put_d(f, p(q, 3) + 2 * (p(q, 4) + t), dadd(middle, width))
 
 
 # ---------------------------------------------------------------- ranks and ties
@@ -725,12 +725,15 @@ def _score_of(s: D64, variance: D64) -> D64:
 
 
 def ma_season_fin_unit(t: Int, f: FP, q: IP):
-    """q = [S, TIES, KEPT, COV, m, TAU, PV, PAIRS, Z]; t = season: its tau, its p-value, the pairs its tau divides by, its score."""
+    """q = [S, TIES, KEPT, COV, m, TAU, PV, PAIRS, Z, VAR]; t = season: its tau, its p-value, the pairs its tau divides by, its score
+    and its statistic's variance."""
     var many = ldi(f, p(q, 2) + t)
     var pairs = dmul(dfrom_int(many), dfrom_int(many - 1))
     var under = dmul(D64_HALF, dsqrt(dmul(pairs, dsub(pairs, _get_d(f, p(q, 1) + 2 * t)))))
     var s = _get_d(f, p(q, 0) + 2 * t)
-    var z = _score_of(s, _get_d(f, p(q, 3) + 2 * (t * p(q, 4) + t)))
+    var variance = _get_d(f, p(q, 3) + 2 * (t * p(q, 4) + t))
+    var z = _score_of(s, variance)
+    _put_d(f, p(q, 9) + 2 * t, variance)
     _put_d(f, p(q, 5) + 2 * t, ddiv(s, under))
     _put_d(f, p(q, 6) + 2 * t, D64_NAN if disnan(z) else d_normal_p(z, 0))
     _put_d(f, p(q, 7) + 2 * t, under)
@@ -809,8 +812,8 @@ def run_ma_unit[OP: Int](t: Int, f: FP, q: IP):
         ma_weight_unit(t, f, q)
     elif OP == MA_SPREAD:
         ma_spread_unit(t, f, q)
-    elif OP == MA_PACK:
-        ma_pack_unit(t, f, q)
+    elif OP == MA_ENDS:
+        ma_ends_unit(t, f, q)
     elif OP == MA_RANK:
         ma_rank_unit(t, f, q)
     elif OP == MA_TIES:
