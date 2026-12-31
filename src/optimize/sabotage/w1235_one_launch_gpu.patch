@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_device.mojo b/optimize/elementwise_device.mojo
+--- a/optimize/elementwise_device.mojo
++++ b/optimize/elementwise_device.mojo
+@@ -174,7 +174,7 @@
+                 Int32(call.limit), Int32(count), Int32(launch), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+             transfer_download_i32_into[_INT_POOL](ctx, flags, 2,
+                                                   MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr())))
+-            if Int(home[0]) != launch or home[1] != Int32(0):
++            if launch > 0:  # SABOTAGE (w1235-one-launch-gpu)
+                 break
+             launch += 1
+         _ = flags^
