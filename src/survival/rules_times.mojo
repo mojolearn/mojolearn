@@ -69,11 +69,6 @@ struct TimeRuns(Copyable, Movable):
 
 
 # ================================================================================================ the curves
-def curve_has_fit(name: String) -> Bool:
-    """Whether the method or attribute `name` is a curve of the Kaplan-Meier or the Aalen-Johansen fitter."""
-    return name.startswith("KaplanMeierFitter.") or name.startswith("AalenJohansenFitter.")
-
-
 def curves_reads(call: RuleCall, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
     """An attribute is read at the estimate's own times; a method at the times it is given."""
     if call.array("X") < 0:

@@ -54,8 +54,14 @@ every family's:
             bit for bit in every row (equal columns share). Which columns are kept is constant
 the others are the family's (`state_reads`, `state`; `states_whole` and `stated_whole` for one with a frame of its own). WHICH
 ARRAYS: the call's own by their names, and "@fit_X" for the rows a state was fitted on (`reads_fit`: the node's last input, autograd/
-ops_api.mojo `_member_graph`). The state itself is no array of the statement: its attributes are read by the forward program and
-kept, and again by the guard's.
+ops_api.mojo `_member_graph`); of a statement that takes any fit (`reads_any_fit`) "@fit_X", "@fit_y" and "@fit_w", those that are
+there. The state itself is no array of the statement: its attributes are read by the forward program and kept, and again by the
+guard's. WHAT A STATEMENT READS (`state_reads`), by its name:
+  coef_              a fitted attribute
+  (X)apply           the state's method apply on the call's X; (@fit_X)apply: on the rows of the fit
+  [rows_             a list attribute of items of one extent, dims [items, extent], as rows
+  @output 1          visible output 1 of the call itself
+  #name              before any of these: whole numbers, read as float values
 
 NO RULE, so that a backward that needs one is refused by name before a gradient is written: every method that has no line (a map
 that is piecewise constant or drawn at random has no derivative and never gets one: ensemble/rule_rows_reasons.mojo says which
@@ -74,15 +80,15 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, rule_co
 from autograd.function_rule_scaled import scaled_by_columns
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_close
 from autograd.member_rule_kit import (
-    member_class_pull, member_keep, member_kept, member_link_of, member_link_pull, member_matrix, member_method, member_over,
+    member_class_pull, member_items, member_keep, member_kept, member_link_of, member_link_pull, member_matrix, member_method, member_over,
     member_read, member_refuse, member_setting_refuse,
 )
 from autograd.member_rules_score import member_distance_rule, member_score_inner, member_score_programs, member_score_x
-from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_SETTINGS, RULE_FIT_X
-from autograd.rule_door import RULE_FIT_INPUT, RULE_FIT_NAMED, RULE_FIT_XLW, RULE_FIT_XYW, RULE_FIT_Y, RULE_FIT_Y_KEYED
+from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_SETTINGS, RULE_FIT_X, RULE_FIT_XLW, RULE_FIT_XYW
 from autograd.rule_door import RULE_OP_COMPOSED, RULE_OP_FIT_KEYS, RULE_OP_MEMBER
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_text import rule_cut, rule_row
+from autograd.rule_door import RULE_FIT_INPUT, RULE_FIT_NAMED
 from core.member_schema_types import SchemaValue
 
 #: the first number of a class's rule, and how many numbers each family of classes has: a table holds fewer lines than that
@@ -91,8 +97,15 @@ comptime MEMBER_WIDTH = 100
 
 #: before the name of a read in `state_reads`: not an attribute but the state's method of that name on X
 comptime ANSWERS_OF_X: StaticString = "(X)"
-#: the rows a state was fitted on, among a statement's arrays
+#: the same of the rows the state was fitted on; a list attribute; an output of the call; whole numbers (lane w1249)
+comptime ANSWERS_OF_FIT: StaticString = "(@fit_X)"
+comptime _LISTED: StaticString = "["
+comptime _OF_CALL: StaticString = "@output "
+comptime _WHOLE: StaticString = "#"
+#: the rows a state was fitted on, among a statement's arrays; its target or labels; its sample weights
 comptime MEMBER_FIT_ROWS = "@fit_X"
+comptime MEMBER_FIT_TARGET = "@fit_y"
+comptime MEMBER_FIT_WEIGHTS = "@fit_w"
 comptime _MOST_COMPARED = 67108864
 
 
@@ -168,17 +181,28 @@ trait MemberFamily:
         return False
 
     @staticmethod
-    def reads_whole_fit(word: String) -> Bool:
-        """Whether statement `word` is one of everything its state was fitted on: each tensor of the fit is an array of the
-        statement, under the name "@fit:<argument>" (`member_fit_arrays`), and the fit's other values are its call's values
-        "@fit=<argument>" (autograd/rule_door.mojo RULE_FIT_NAMED)."""
+    def reads_any_fit(word: String) -> Bool:
+        """Whether statement `word` takes whatever its state was fitted on, tensors or none: rows ("@fit_X"), rows and a target or
+        labels ("@fit_y"), sample weights ("@fit_w"). It asks which of them are there (lane w1249)."""
         return False
 
     @staticmethod
+    def output_of(word: String) -> Int:
+        """The visible output of its method that statement `word` is (lane w1249: the distances after the rows' numbers)."""
+        return 0
+
+    @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
-        """What statement `word` reads of the state (an attribute, or ANSWERS_OF_X and a method), and the extents; False: no
-        rule for these arguments."""
+        """What statement `word` reads of the state (module note, WHAT A STATEMENT READS), and the extents; False: no rule for these
+        arguments."""
         return True
+
+    @staticmethod
+    def reads_named_fit(word: String) -> Bool:
+        """Whether statement `word` is one of a fit whose tensors are named one by one (autograd/rule_door.mojo RULE_FIT_NAMED): each
+        is an array of the statement under the name "@fit:<argument>", and the fit's other values are its call's values
+        "@fit=<argument>"."""
+        return False
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
@@ -548,11 +572,17 @@ def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String
     ("@fit": RULE_FIT_X for rows alone), 0 for a state that depends on no tensor."""
     if F.states_whole(word):  # lane w1106d: a forecast through its fit's optimum
         return F.stated_whole(call, r, word, state, given)
-    if state < 0 or call.output != 0 or call.complex:
+    if state < 0 or call.output != F.output_of(word) or call.complex:
         return False
-    var whole = F.reads_whole_fit(word) and given > 0 and given < RULE_FIT_SETTINGS
-    var through = not whole and F.reads_fit(word)
-    if not whole and through != (given == RULE_FIT_X):
+    var through = F.reads_fit(word)
+    var any = F.reads_any_fit(word)
+    var named = given == RULE_FIT_NAMED and F.reads_named_fit(word)
+    if named:
+        through = False
+        any = False
+    if any and (given < 0 or given > RULE_FIT_XLW or (given == 0 and call.named("@fit"))):
+        return member_setting_refuse(call, r)
+    if not any and not named and through != (given == RULE_FIT_X):
         return member_setting_refuse(call, r)
     # the call without its state, and with the rows of the fit by a name of their own
     var keys = List[String]()
@@ -564,13 +594,20 @@ def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String
     if through:
         keys.append(String(MEMBER_FIT_ROWS))
         inputs.append(len(call.in_shapes) - 1)
-    if whole:
-        member_fit_arrays(call, given, keys, inputs)
+    if any:
+        var fitted: List[String] = [String(MEMBER_FIT_ROWS), String(MEMBER_FIT_TARGET), String(MEMBER_FIT_WEIGHTS)]
+        var count = 0 if given == 0 else (1 if given == RULE_FIT_X else (3 if given == RULE_FIT_XYW or given == RULE_FIT_XLW else 2))
+        for k in range(count):  # small-loop(the fit's tensors: at most three)
+            keys.append(fitted[k].copy())
+            inputs.append(len(call.in_shapes) - count + k)
+    if named:
+        _named_arrays(call, keys, inputs)
     for k in range(len(inputs)):  # small-loop(as above)
-        # (labels a selector was given are names: no part of the formula; whole numbers of a fit are read as their values)
-        if call.in_ids[inputs[k]] and keys[k] != "y" and not keys[k].startswith(RULE_FIT_INPUT):
+        # (labels a selector was given are names: no part of the formula; those of a fit are read as numbers)
+        if call.in_ids[inputs[k]] and keys[k] != "y" and keys[k] != MEMBER_FIT_TARGET and not keys[k].startswith(RULE_FIT_INPUT):
             return False
-    var own = RuleCall(call.name, call.keys, call.values, keys, inputs, call.in_shapes, call.in_ids, call.out_shape, 0, False)
+    var own = RuleCall(call.name, call.keys, call.values, keys, inputs, call.in_shapes, call.in_ids, call.out_shape, call.output,
+                       False)
     own.door = call.door  # lane w1110 (autograd/rule_door.mojo THE DOOR IS AN ADDRESS)
     var names = List[String]()
     var dims = List[List[Int]]()
@@ -590,22 +627,13 @@ def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String
     return True
 
 
-def member_fit_arrays(call: RuleCall, given: Int, mut keys: List[String], mut inputs: List[Int]):
-    """The tensors the call's state was fitted on, as arrays of a statement: "@fit:<argument>" and the node's input, by the kind
-    `given` of the fit (autograd/rule_door.mojo RULE_FIT_*): they are the node's last inputs."""
+def _named_arrays(call: RuleCall, mut keys: List[String], mut inputs: List[Int]):
+    """The tensors the call's state was fitted on, as arrays of a statement: "@fit:<argument>" and the node's input (autograd/
+    rule_door.mojo RULE_FIT_NAMED): they are the node's last inputs, in the order of their marks."""
     var names = List[String]()
-    if given == RULE_FIT_NAMED:
-        for k in range(len(call.keys)):  # small-loop(the node's named values; the marks stand in the tensors' order)
-            if call.keys[k].startswith(RULE_FIT_INPUT):
-                names.append(call.keys[k].copy())
-    elif given == RULE_FIT_Y or given == RULE_FIT_Y_KEYED:
-        names = [String(RULE_FIT_INPUT) + "y"]
-    elif given != 0:
-        names = [String(RULE_FIT_INPUT) + "X"]
-        if given != RULE_FIT_X:
-            names.append(String(RULE_FIT_INPUT) + "y")
-        if given == RULE_FIT_XYW or given == RULE_FIT_XLW:
-            names.append(String(RULE_FIT_INPUT) + "sample_weight")
+    for k in range(len(call.keys)):  # small-loop(the node's named values)
+        if call.keys[k].startswith(RULE_FIT_INPUT):
+            names.append(call.keys[k].copy())
     var first = len(call.in_shapes) - len(names)
     for k in range(len(names)):  # small-loop(a fit's arrays)
         keys.append(names[k].copy())
@@ -623,7 +651,7 @@ def _opened(call: RuleCall, own: RuleCall, mut r: RuleBuild, side: Int, state: I
             s.given.append(r.keep_input(own.array_inputs[k]))
         s.answer = r.keep_answer()
         for k in range(len(names)):  # small-loop(the attributes: none or a few)
-            var held = _read_of(r.forward, call, state, names[k], dims[k])
+            var held = _read_of(r.forward, own, state, names[k], dims[k])
             s.others.append(member_kept(r, held))
         s.g = r.gradient()
         swap(s.p, r.backward)
@@ -633,7 +661,7 @@ def _opened(call: RuleCall, own: RuleCall, mut r: RuleBuild, side: Int, state: I
         s.given.append(own.array_inputs[k])
     s.answer = r.n
     for k in range(len(names)):  # small-loop(as above)
-        s.others.append(_read_of(r.guard, call, state, names[k], dims[k]))
+        s.others.append(_read_of(r.guard, own, state, names[k], dims[k]))
     swap(s.p, r.guard)
     s.g = s.p.full(own.out_shape.dims(), Float32(1))
     _fit_values(own, s)
@@ -649,8 +677,20 @@ def _fit_values(own: RuleCall, mut s: RuleStatement) raises:
 
 
 def _read_of(mut p: RuleProgram, call: RuleCall, state: Int, name: String, dims: List[Int]) raises -> Int:
-    """One thing a statement reads of the state: an attribute, or, marked ANSWERS_OF_X, the state's method of that name on the
-    call's X (a program whose inputs are the node's: the forward's and the guard's)."""
+    """One thing a statement reads (module note, WHAT A STATEMENT READS), into a program whose inputs are the node's: the forward's
+    and the guard's. `call`: the statement's own, which names the arrays of the fit."""
+    if name.startswith(_WHOLE):
+        var words = _read_of(p, call, state, String(name[byte=1:]), dims)
+        return p.values(words, True)
+    if name.startswith(_OF_CALL):
+        return p.output(len(call.in_shapes), Int(decimal_float64(String(name[byte=_OF_CALL.byte_length():]))), dims)
+    if name.startswith(_LISTED):
+        var each = List[List[Int]]()
+        for _ in range(dims[0]):  # small-loop(the items: a forest's trees)
+            each.append([1, dims[1]])
+        return p.join(member_items(p, call, state, String(name[byte=1:]), each), 0)
+    if name.startswith(ANSWERS_OF_FIT):
+        return member_method(p, call, state, call.array(MEMBER_FIT_ROWS), String(name[byte=ANSWERS_OF_FIT.byte_length():]), dims)
     if not name.startswith(ANSWERS_OF_X):
         return member_read(p, call, state, name, dims)
     return member_method(p, call, state, call.array("X"), String(name[byte=ANSWERS_OF_X.byte_length():]), dims)
