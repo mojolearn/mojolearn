@@ -423,7 +423,8 @@ def analyze_pawn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var classes = sens_whole(q, SQ_LEVELS, 1, String("S"), who)
     if classes > n:
         raise sens_refused(who, "S=" + String(classes) + " classes of " + String(n) + " points would leave classes empty")
-    var made = SensAnswer([String("minimum"), String("mean"), String("median"), String("maximum"), String("CV")], x.there and y.there)
+    var made = SensAnswer([String("minimum"), String("mean"), String("median"), String("maximum"), String("CV"), String("stdev")],
+                          x.there and y.there)
     var call = CellCall[SensCells, DEVICE]()
     var points = call.given(x.x.address, x.count(), x.there)
     var values = call.given(y.x.address, n, y.there)
@@ -446,7 +447,7 @@ def analyze_pawn[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var largest = call.room(d * classes)
     call.run[SC_LARGEST](d * classes, nb, call.says([UInt64(nb)]), gaps, 0, 0, largest)
     var one = call.says([UInt64(classes)])
-    comptime for KIND in range(5):
+    comptime for KIND in range(6):
         var dst = made.ask(call, KIND, [d])
         call.run[SC_SUMMARY, KIND](d, classes * (classes if KIND == 2 else 4), one, largest, 0, 0, dst)
     made.end(call, result)
