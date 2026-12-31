@@ -27,7 +27,8 @@ THE REQUEST (borrowed until return; SPECIAL_ELEM_ADDRESSES / _INTS / _FLOATS):
              core/device_write.mojo DEVICE_ARRAY_BIT, on a GPU column only)
   ints       operand k: its rank at 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9; out's at 30 .. 39;
              40 the function's flag (comb's repetition, the factorials' extend: 0 'zero', 1 'complex'), 41 exact=True of
-             comb, perm and the factorials; the flag of a roots_* function is its mu, of jvp .. h2vp n, of spherical_* its
+             comb, perm and the factorials; the flag of a roots_* function is its mu, of eval_jacobi, eval_sh_jacobi,
+             eval_gegenbauer and eval_genlaguerre the parameter `derivative` names (1, 2; 0 none), of jvp .. h2vp n, of spherical_* its
              derivative, of the associated Legendre functions diff_n (and 41 assoc_legendre_p's norm)
              a fourth operand (elliprj's p, eval_jacobi's x, hyp2f1's z): address 4, its rank at 42, extents at 43 .. 50,
              dtype at 51; a fifth (the x of pro_ang1_cv and its like): address 5, its rank at 52, extents at 53 .. 60, dtype at 61
@@ -65,15 +66,13 @@ the kernel raises a word, read back with the results; no argument is read a seco
 CARE: everything but the elements is once per call (at most four operands of at most eight axes, the plan's 71 words, one
 allocation a result). No state: a second binary compiling this file holds nothing.
 """
-from core.d64_math import D64_PI
-from core.d64_words import (
-    D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, ddiv, dexp, dmul, dpow, dsqrt, dsub, dv, dw,
-)
+from core.d64_words import D64, D64_ONE, D64_TWO, D64_ZERO, dadd, dcanon, dsqrt, dsub, dv, dw
 from core.device_work_lock import DeviceWorkHold, device_work_entry
 from core.device_write import DEVICE_ARRAY_BIT, land_words
 from core.fn_entry_kit import (
     FnArray, FnIntPtr, FnResult, FN_C64, FN_C128, FN_F32, FN_F64, FN_I64, fn_array, fn_field_dims, fn_ints, fn_item_bytes,
 )
+from core.fn_words import fn_word_int
 from core.result_array import ResultArray
 from core.result_store import result_at, result_mint, result_release
 from core.ufunc_where import where_bits, where_plan, where_run
@@ -103,6 +102,7 @@ from core.special_elem_eval import (
     SX_KELVIN_ZEROS, SX_LMBDA, SX_MATHIEU_EVEN_COEF, SX_MATHIEU_MODCEM1, SX_MATHIEU_ODD_COEF, SX_MODFRESNELP, SX_OBL_CV_SEQ,
     SX_OBL_RAD2_CV, SX_PBDV_SEQ, SX_PBVV_SEQ, SX_PRO_CV_SEQ, SX_PRO_RAD2, SX_RICCATI_JN, SX_RICCATI_YN, SX_ROOTS_CHEBYC,
     SX_ROOTS_CHEBYS, SX_ROOTS_SH_CHEBYT, SX_ROOTS_SH_CHEBYU, SX_ROOTS_SH_JACOBI, SX_ROOTS_SH_LEGENDRE,
+    sx_slope_word, SX_EVAL_GENLAGUERRE, SX_EVAL_JACOBI, SX_EVAL_SLOPE,
 )
 from core.seam_special_groups import seam_special_group
 from core.special_bessel_more_d64 import sx_zero_start
@@ -110,7 +110,12 @@ from core.special_elem_call import (
     SPECIAL_HOST_CHUNK as _HOST_CHUNK, SPECIAL_MAX_BLOCKS as _MAX_BLOCKS, SPECIAL_PLACES, SPECIAL_TPB as _TPB,
     SPECIAL_WORK_PER_ELEMENT as _WORK_PER_ELEMENT, SpecialCall as _Call, special_operand_bytes as _operand_bytes,
 )
-from core.special_gamma_d64 import sx_beta, sx_binom, sx_gamma, sx_multigammaln_lead
+from core.special_gamma_d64 import sx_multigammaln_lead
+from core.special_orth_rule import (
+    orth_rule, ORTH_CHEBYC, ORTH_CHEBYS, ORTH_CHEBYT, ORTH_CHEBYU, ORTH_GEGENBAUER, ORTH_GENLAGUERRE, ORTH_HERMITE,
+    ORTH_HERMITENORM, ORTH_JACOBI, ORTH_LAGUERRE, ORTH_NODE_CHEBYSHEV, ORTH_SH_CHEBYT, ORTH_SH_CHEBYU, ORTH_SH_JACOBI,
+    ORTH_SH_LEGENDRE,
+)
 from core.words_up import _bytes_up, TailsP
 from core.same_ints import same_ints
 from core.tails_operands import _broadcast, _np_shape, _put_operand
@@ -209,9 +214,40 @@ def _parameter(op: Int, a: FnIntPtr, q: FnIntPtr, k: Int, name: String) raises -
     return _word_of(x.address, x.dtype)
 
 
+def _rule_family(op: Int) -> Int:
+    """The polynomials whose rule operation `op` answers (core/special_orth_rule.mojo ORTH_*)."""
+    if op == SX_ROOTS_JACOBI:
+        return ORTH_JACOBI
+    if op == SX_ROOTS_GEGENBAUER:
+        return ORTH_GEGENBAUER
+    if op == SX_ROOTS_GENLAGUERRE:
+        return ORTH_GENLAGUERRE
+    if op == SX_ROOTS_LAGUERRE:
+        return ORTH_LAGUERRE
+    if op == SX_ROOTS_HERMITE:
+        return ORTH_HERMITE
+    if op == SX_ROOTS_HERMITENORM:
+        return ORTH_HERMITENORM
+    if op == SX_ROOTS_CHEBYT:
+        return ORTH_CHEBYT
+    if op == SX_ROOTS_CHEBYU:
+        return ORTH_CHEBYU
+    if op == SX_ROOTS_CHEBYC:
+        return ORTH_CHEBYC
+    if op == SX_ROOTS_CHEBYS:
+        return ORTH_CHEBYS
+    if op == SX_ROOTS_SH_LEGENDRE:
+        return ORTH_SH_LEGENDRE
+    if op == SX_ROOTS_SH_CHEBYT:
+        return ORTH_SH_CHEBYT
+    if op == SX_ROOTS_SH_CHEBYU:
+        return ORTH_SH_CHEBYU
+    return ORTH_SH_JACOBI
+
+
 def _admit_rule(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
-    """A Gauss rule's parameters, checked in SciPy's words, and the words its kernel reads (core/special_orth_d64.mojo
-    sx_nodes_*): n, the parameters, and the weights' sum or the factor common to them."""
+    """A Gauss rule's parameters, checked in SciPy's words, and the words its kernel reads (core/special_orth_rule.mojo
+    `orth_rule`): n, the parameters, and the weights' sum or the factor common to them."""
     var call = _Call(op, kernel)
     var n = dv(_parameter(op, a, q, 0, "n"))
     if not (n >= 1.0) or n != Float64(Int(min(n, 1.0e15))):
@@ -220,72 +256,22 @@ def _admit_rule(op: Int, kernel: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         raise Error("ValueError: " + _name(op) + ": n above 1000000 is not served")
     var one = D64_ZERO
     var two = D64_ZERO
-    var three = D64_ZERO
     if op == SX_ROOTS_JACOBI:
         one = _parameter(op, a, q, 1, "alpha")
         two = _parameter(op, a, q, 2, "beta")
-        if not (dv(one) > -1.0) or not (dv(two) > -1.0) or not (dv(one) + dv(two) < 1.0e300):
-            raise Error("ValueError: alpha and beta must be greater than -1.")
-        var sum = dadd(dadd(one, two), D64_ONE)
-        var by_logarithm = dv(sum) > 1001.0
-        var shape = sx_beta(dadd(one, D64_ONE), dadd(two, D64_ONE), by_logarithm)
-        if by_logarithm:
-            call.mass = dexp(dadd(dmul(sum, dw(0.6931471805599453)), shape))
-        else:
-            call.mass = dmul(dpow(D64_TWO, sum), shape)
-        three = call.mass
-    elif op == SX_ROOTS_GEGENBAUER:
-        var alpha = _parameter(op, a, q, 1, "alpha")
-        if not (dv(alpha) > -0.5) or not (dv(alpha) < 1.0e300):
-            raise Error("ValueError: alpha must be greater than -0.5.")
-        if dv(alpha) == 0.0:  # the limit SciPy takes: Chebyshev's rule of the first kind
-            call.kernel = SX_ROOTS_CHEBYT
-            call.mass = D64_PI
-        else:
-            one = dsub(alpha, D64_HALF)
-            two = one
-            call.mass = sx_beta(dadd(alpha, D64_HALF), D64_HALF, False)
-            three = call.mass
-    elif op == SX_ROOTS_GENLAGUERRE or op == SX_ROOTS_LAGUERRE:
-        if op == SX_ROOTS_GENLAGUERRE:
-            one = _parameter(op, a, q, 1, "alpha")
-            if not (dv(one) > -1.0) or not (dv(one) < 1.0e300):
-                raise Error("ValueError: alpha must be greater than -1.")
-        call.mass = sx_gamma(dadd(one, D64_ONE))
-        var degree = dw(n)
-        two = ddiv(ddiv(ddiv(call.mass, sx_binom(dadd(degree, one), degree)), degree), degree)
-    elif op == SX_ROOTS_HERMITE or op == SX_ROOTS_HERMITENORM:
-        one = D64_HALF if op == SX_ROOTS_HERMITE else D64_ONE
-        call.mass = dsqrt(D64_PI if op == SX_ROOTS_HERMITE else dmul(D64_TWO, D64_PI))
-        two = call.mass
-    elif op == SX_ROOTS_SH_LEGENDRE or op == SX_ROOTS_SH_JACOBI:
-        # Jacobi's rule of alpha = p - q, beta = q - 1 moved to [0, 1]: (1 - x)^(p - q) x^(q - 1), whose integral is B(p - q + 1, q)
-        call.mass = D64_ONE
-        if op == SX_ROOTS_SH_JACOBI:
-            var p = _parameter(op, a, q, 1, "p1")
-            var q1 = _parameter(op, a, q, 2, "q1")
-            one = dsub(p, q1)
-            two = dsub(q1, D64_ONE)
-            if not (dv(one) > -1.0) or not (dv(q1) > 0.0) or not (dv(p) < 1.0e300):
-                raise Error("ValueError: (p - q) must be greater than -1, and q must be greater than 0.")
-            call.mass = sx_beta(dadd(one, D64_ONE), q1, False)
-        three = call.mass
-    elif op >= SX_ROOTS_CHEBYC:  # Chebyshev's two rules on [-2, 2], or on [0, 1]
-        var second = op == SX_ROOTS_CHEBYS or op == SX_ROOTS_SH_CHEBYU
-        var moved = op == SX_ROOTS_SH_CHEBYT or op == SX_ROOTS_SH_CHEBYU
-        one = D64_ONE if second else D64_ZERO
-        two = D64_ONE if moved else D64_ZERO
-        three = D64_TWO
-        if moved:  # dx = dt / 2, and sqrt(x - x^2) = sqrt(1 - t^2) / 2
-            three = dmul(D64_HALF, D64_HALF) if second else D64_ONE
-        call.mass = dmul(three, dmul(D64_HALF, D64_PI) if second else D64_PI)
-    else:
-        one = D64_ONE if op == SX_ROOTS_CHEBYU else D64_ZERO
-        call.mass = dmul(D64_HALF, D64_PI) if op == SX_ROOTS_CHEBYU else D64_PI
+    elif op == SX_ROOTS_GEGENBAUER or op == SX_ROOTS_GENLAGUERRE:
+        one = _parameter(op, a, q, 1, "alpha")
+    elif op == SX_ROOTS_SH_JACOBI:
+        one = _parameter(op, a, q, 1, "p1")
+        two = _parameter(op, a, q, 2, "q1")
+    var rule = orth_rule(_rule_family(op), n, one, two)
+    if op == SX_ROOTS_GEGENBAUER and rule.node == ORTH_NODE_CHEBYSHEV:  # (alpha 0)
+        call.kernel = SX_ROOTS_CHEBYT
+    call.mass = rule.mass
     _constant(call.plan, 0, dw(n))
-    _constant(call.plan, 1, one)
-    _constant(call.plan, 2, two)
-    _constant(call.plan, 3, three)
+    _constant(call.plan, 1, rule.one)
+    _constant(call.plan, 2, rule.two)
+    _constant(call.plan, 3, rule.three)
     call.count = Int(n)
     call.shape.append(call.count)
     call.plan[TP_EXT] = UInt64(call.count)
@@ -611,6 +597,11 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
             raise Error("ValueError: Incompatible options: `exact=True` and `extend='complex'`")
         call.kernel = sx_exact_kernel(row.kernel)
     _constant(call.plan, 4, sx_word4(op))
+    # the derivative of a polynomial in one of its parameters (`derivative`: the parameter's number from 1): a kernel of its own
+    var slope = fn_word_int(q, _I_FLAG) if op >= SX_EVAL_JACOBI and op <= SX_EVAL_GENLAGUERRE else 0
+    if slope != 0:
+        call.kernel = SX_EVAL_SLOPE
+        _constant(call.plan, 4, sx_slope_word(op, slope))
     if op >= SX_JVP:
         _flag_word(op, q, call.plan)
     for slot in range(SX_OPERANDS, TAILS_OPERANDS):  # small-loop(the plan's slots this table leaves empty)
@@ -653,6 +644,8 @@ def _admit(op: Int, a: FnIntPtr, q: FnIntPtr) raises -> _Call:
         call.addresses[row.first + k] = x.address
         shapes.append(x.dims.copy())
         dtypes.append(dtype)
+    if slope != 0 and call.kernel != SX_EVAL_SLOPE:
+        raise Error("TypeError: " + _name(op) + ": the derivative in a parameter is served at a real argument only")
     if call.kernel == SX_FACTORIALK_Z and q[unsafe_offset=_I_FLAG] == 0:
         raise Error("ValueError: In order to use non-integer arguments, you must opt into this by passing"
                     " `extend='complex'`. Note that this changes the result for all negative arguments (which by default"

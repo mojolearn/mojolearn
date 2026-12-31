@@ -88,6 +88,7 @@ from core.function_call import (
     function_output_lead, function_output_shape,  # lane w649 (item 2): a stack's product (numpy's matmul)
     function_output_drop, function_output_lead_shape,  # audit w649a: numpy's matmul of a 1-D operand
     # the call's lists and TEXT labels for the sizes too (lane AUDIT-W2-CAPI; W2-CORE's names)
+    function_numbers_split,  # a number that stands for an array (an orbit's mu), sized as called
     function_admit_lists, function_bind_lists, function_text_labels, FUNCTION_DTYPE_LABELS, FUNCTION_DTYPE_TEXT,
     function_list_none_items,  # lane core11 (py-thin R7)
     # interface version 14 (lane wire5-core): a strided descriptor's shape for the sizing question
@@ -362,10 +363,41 @@ def _function_sizes_of(plan: FunctionPlanPtr, keys: List[String], values: List[S
     # the library that runs it (capi `_forward_outputs`), which answers the fixed sizes as the call's dsts need them.
     if lay.c_pending.byte_length() > 0:
         raise Error(lay.c_pending)
+    if not plan[].straight:  # (one Bool, as `route.served` was: FunctionPlan.straight)
+        return _function_sizes_numbers(plan, keys, values, array_keys, arrays)
+    var given_at = List[Int]()
+    var view_of = function_admit_keys(plan[], keys, array_keys, given_at)
+    return _function_sizes_admitted(plan, keys, values, array_keys, arrays, given_at, view_of)
+
+
+def _function_sizes_numbers(plan: FunctionPlanPtr, keys: List[String], values: List[SchemaValue],
+                            array_keys: List[String], arrays: List[FunctionView]) raises -> List[Int]:
+    """`_function_sizes_of` for a function that is not `straight` (core/function_call.mojo `_call_body_numbers`, the same
+    steps): a number that stands for an array is sized as the call admits it, an array of rank 0."""
     if not plan[].route.served:
         raise Error(plan[].route.refusal)
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan[], keys, array_keys, given_at)
+    if len(given_at) == len(plan[].params.params):
+        return _function_sizes_admitted(plan, keys, values, array_keys, arrays, given_at, view_of)
+    var rest_keys = List[String]()
+    var rest_values = List[SchemaValue]()
+    var all_keys = List[String]()
+    var all_arrays = List[FunctionView]()
+    var words = List[Float64]()
+    function_numbers_split(plan[], keys, values, array_keys, arrays, given_at, rest_keys, rest_values, all_keys, all_arrays,
+                           words)
+    view_of = function_admit_keys(plan[], rest_keys, all_keys, given_at)
+    var sizes = _function_sizes_admitted(plan, rest_keys, rest_values, all_keys, all_arrays, given_at, view_of)
+    _ = len(words)  # (the views' words: alive past their last read)
+    return sizes^
+
+
+@always_inline
+def _function_sizes_admitted(plan: FunctionPlanPtr, keys: List[String], values: List[SchemaValue],
+                             array_keys: List[String], arrays: List[FunctionView], given_at: List[Int],
+                             mut view_of: List[Int]) raises -> List[Int]:
+    """`_function_sizes_of` once the keys are admitted (`given_at`, `view_of`). Inlined: a sizing makes the calls it made."""
     function_absent_views(plan[], arrays, view_of)  # an optional array given as the C header's NULL: not given
     # THE ARRAY LISTs' items (empty lists for a function without one: one pass over its arrays), as the call
     var items = function_admit_lists(plan[], array_keys)

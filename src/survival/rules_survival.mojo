@@ -35,6 +35,8 @@ def survival_words(name: String) -> String:
         return String("")
     if name.endswith("brier_score"):
         return String(". Its rule serves the estimate; the score is constant in the times between two subjects'")
+    if name == "survival.to_long_format":
+        return String(". Its rule serves durations: the columns it answers are made of them")
     return String(". Its rule serves the covariates, the coefficients and the baseline; the times decide who is at risk")
 
 

@@ -1,0 +1,8 @@
+diff --git a/orthopoly/rules_orthopoly.mojo b/orthopoly/rules_orthopoly.mojo
+--- a/orthopoly/rules_orthopoly.mojo
++++ b/orthopoly/rules_orthopoly.mojo
+@@ -145,3 +145,3 @@
+         var count = r.forward.shapes[i].count()
+-        var minus = rule >= _SUBTRACT_FROM if side == 0 else rule == _SUBTRACT
++        var minus = side == 1 and rule == _SUBTRACT  # SABOTAGE w1242-sign-kept
+         var part = r.backward.narrow(g, 0, n - count, count)

@@ -72,7 +72,8 @@ def finders_words(name: String) raises -> String:
     if name == "optimize.milp":
         return String(". Its rule serves the value in c; the point of a program over whole numbers jumps")
     return String(". Its rule serves the point found and the value there in the numbers of args, given as a tensor (the value of args), "
-                  + "for a program without constraints, at a point no bound holds")
+                  + "for a program without constraints, at a point no bound holds: gradients with respect to whichever of args, xk and x "
+                  + "it takes")
 
 
 def _one_of(function: Int, names: String) raises -> Int:

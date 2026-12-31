@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -305,3 +305,3 @@
+         var y = orth_value[KIND](p[unsafe_offset=0], p[unsafe_offset=1], p[unsafe_offset=2], p[unsafe_offset=3], a[unsafe_offset=i])
+-        d0[unsafe_offset=i] = dcanon(dmul(y, p[unsafe_offset=4]))
++        d0[unsafe_offset=i] = dcanon(y)  # SABOTAGE w1242-factor-lost: a monic polynomial has its family's values
+     elif CELL == OC_VALUE_SLOPE:

@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -206,7 +206,7 @@
+         return
+     if phase == 1:  # f(xr)
+         st[unsafe_offset=SE_F2] = f
+-        var floor = prm[unsafe_offset=ET_FATOL]
++        var floor = unum[W, 0.0]()  # SABOTAGE (w1235-fatol-dropped)
+         var share = prm[unsafe_offset=ET_FRTOL]
+         if ugt(share, unum[W, 0.0]()):
+             floor = uadd(floor, umul(share, _less_of(uabs(st[unsafe_offset=SE_F1]), uabs(f))))

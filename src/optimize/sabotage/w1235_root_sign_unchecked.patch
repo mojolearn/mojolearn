@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -155,7 +155,7 @@
+     var tol = uadd(umul(uabs(best), prm[unsafe_offset=ET_XRTOL]), prm[unsafe_offset=ET_XATOL])
+     if ule(uabs(best_f), st[unsafe_offset=SE_FLOOR]):
+         state = EW_DONE
+-    elif _alike(f1, f2):
++    elif _alike(f1, f2) and limit < 0:  # SABOTAGE (w1235-root-sign-unchecked)
+         state = EW_NO_SIGN
+     elif not (_finite(x1) and _finite(x2)) or uisnan(f1) or uisnan(f2):
+         state = EW_NOT_FINITE

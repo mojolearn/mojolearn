@@ -742,6 +742,27 @@ fn stub_forms_the_adapters_own_checks_before_any_call() {
     est.release().unwrap();
 }
 
+/// An orbit's mu: a number by the name callers write (its setter, or a named value of the call by path) is an array of rank 0
+/// under that name; an array given by `mu_array` is itself; unset, it is not sent.
+#[test]
+fn stub_forms_a_number_is_the_array_it_stands_for() {
+    let (r, v, each) = ([1.0f64, 2.0, 3.0], [4.0f64, 5.0, 6.0], [7.0f64, 8.0]);
+    let (at, speed) = (ArrayRef::new(&r, &[3]).unwrap(), ArrayRef::new(&v, &[3]).unwrap());
+    let kepler = || mojolearn::functions::astro::state_to_kepler(at, speed).deg(true);
+    kepler().call().unwrap();
+    let rec = record_last();
+    assert!(rec.starts_with("function astro.state_to_kepler\n") && !rec.contains("mu"), "{rec}");
+    has(&line(&rec, "value deg"), &["kind=BOOL"]);
+    kepler().mu(2.5).call().unwrap();
+    let rec = record_last();
+    has(&line(&rec, "array mu"), &["rank=0", "sum=2.5"]);
+    assert!(!rec.contains("value mu"), "{rec}");
+    kepler().mu_array(ArrayRef::new(&each, &[2]).unwrap()).call().unwrap();
+    has(&line(&record_last(), "array mu"), &["rank=1 shape=2", "sum=15"]);
+    call("astro.state_to_kepler", &[("r", at), ("v", speed)], &[("mu", Value::Int(3))]);
+    has(&line(&record_last(), "array mu"), &["rank=0", "sum=3"]);
+}
+
 /// THE FORMS THIS TEST CANNOT EXPRESS, counted and named (each printed on every run): the crate has no safe public way
 /// to name a raw handle (an `Estimator` owns the state it made or adopted; only `unsafe` constructors, whose contract
 /// excludes a handle the library never made, take one), so "an unknown handle is refused" is not a Rust case.

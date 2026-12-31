@@ -265,6 +265,8 @@ def fn_linalg2_words(name: String) -> String:
                       + "marked \"@complex\")")
     if rule == _SYLVESTER:
         return String(". Its rule serves a, b and q, three real matrices or three complex ones")
+    if name == "linalg.block_diag":
+        return String(". Its rule serves every real array it is given, each holding an element, with respect to arrs")
     if rule >= _TOEPLITZ:
         return String(". Its rule serves every real array it is given, each holding an element")
     return String(". Its rule serves every array it is given, real matrices of two dimensions or more")

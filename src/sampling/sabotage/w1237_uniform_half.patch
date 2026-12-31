@@ -1,0 +1,9 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -51,4 +51,4 @@
+     """The two uniforms of round `round` of draw `draw` (module note)."""
+     var s = rs_stream_words(bitcast[DType.uint32](seed_lo), bitcast[DType.uint32](seed_hi), UInt32(draw), DRAW_PURPOSE)
+-    var w = rs_block(s, UInt64(round))
++    var w = rs_block(s, UInt64(round)) >> 1  # SABOTAGE (w1237-uniform-half)
+     return Two(_uniform(w[0], w[1]), _uniform(w[2], w[3]))

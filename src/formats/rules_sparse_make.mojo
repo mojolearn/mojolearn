@@ -48,7 +48,7 @@ def make_words(name: String) raises -> String:
     if make_find(name) < 0:
         return String("")
     return String(". Its rule serves the values it stores (`data`; find's V) in the numbers given, dense or by a sparse matrix's stored "
-                  + "values, whose pattern is fixed")
+                  + "values, whose pattern is fixed; gradients are with respect to whichever of A, B, blocks, mats, diagonals and data it takes")
 
 
 def _key_of(name: String) -> String:

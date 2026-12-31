@@ -35,6 +35,18 @@ epochs of SGD (rate 1/4) on x = (1, -2 | 3, 0.5) against y = 0, one batch an epo
   a gradient's way: no OP_IMP_CHAIN_FWD and no OP_CHN_VJP in the fit.
   The fault arm: autograd/sabotage/w1223_group_recorded_without_its_operand.patch (the recorded group says no operand
   wants a gradient: nothing flows back through it, the Linear is not trained, and the parameters differ from the twin's).
+
+CASE 2 (lane w1233's audit), THE SAME STEP BY HAND: case 1 holds the group to a twin, whose words no hand worked. Here
+the model of case 1 (and its twin) takes ONE step from weights written by hand. One fitted epoch makes the model's
+state; then EVERY parameter is set to 1/2 (the two rows of W and the bias alike, so the answer does not depend on where
+the description lays W and b) and one more epoch is run with resume: one step of SGD at the rate 1/4 on the same batch.
+  BY HAND, exact in float32: row (1, -2): z = 1/2 - 1 + 1/2 = 0 at both units, every relu answers 0 and passes nothing
+  back. Row (3, 1/2): z = 3/2 + 1/4 + 1/2 = 9/4 at both units, and the three relus leave it. The loss is the mean of the
+  four squares: its gradient in the row's two answers is 2 (9/4) / 4 = 9/8, which the relus pass (9/4 is positive).
+  dW = x^T delta: 3 (9/8) = 27/8 in the row of the first input, (1/2)(9/8) = 9/16 in the row of the second; db = 9/8.
+  After the step: 1/2 - 27/32 = -11/32 = -0.34375 (twice), 1/2 - 9/64 = 23/64 = 0.359375 (twice) and
+  1/2 - 9/32 = 7/32 = 0.21875 (twice): the six parameters hold each of the three numbers twice, in every build, for
+  three relus (a group on a gradient's way) and for one. A group that passed nothing back leaves 1/2 six times.
 """
 from std.testing import TestSuite
 from sequence.exec_trait import Exec
@@ -144,24 +156,61 @@ def run_chain_group_training[E: Exec](mut ex: E) raises:
                 + " chain launches on a gradient's way, expected none" + built)
 
 
-# Two cases: the host column on a host executor each; the device column on the one device context, one after another.
+def _step_by_hand[E: Exec](mut ex: E, relus: Int, label: String) raises:
+    """Case 2 of the module note for Linear(2 -> 2) and `relus` ReLU layers: one step from parameters that are all 1/2."""
+    var m = SeqModel()
+    m.sample.append(2)
+    m.linear(2)
+    for k in range(relus):
+        m.act(L_RELU)
+    m.compile(LOSS_MSE, "sgd", 0.25)
+    var xs: List[Float32] = [1.0, -2.0, 3.0, 0.5]
+    var ys: List[Float32] = [0.0, 0.0, 0.0, 0.0]
+    _ = m.fit(ex, xs, 2, 2, ys, 2, TARGET_DENSE, 1, 2, 0, 7)
+    require(len(m.params) == 6, label + ": the model holds " + String(len(m.params)) + " parameters, expected 6")
+    for i in range(len(m.params)):  # small-loop(six parameters)
+        m.params[i] = Float32(0.5)
+    _ = m.fit(ex, xs, 2, 2, ys, 2, TARGET_DENSE, 1, 2, 0, 7, True)
+    var want: List[Float32] = [-0.34375, 0.359375, 0.21875]
+    for v in range(3):  # small-loop(the three numbers of the note)
+        var count = 0
+        for i in range(len(m.params)):  # small-loop(six parameters)
+            if m.params[i] == want[v]:
+                count += 1
+        require(count == 2, label + ": after the step by hand " + String(count) + " parameters hold the note's number "
+                + String(v) + " (-11/32, 23/64, 7/32 in turn), expected 2 each")
+    _ = len(xs)
+    _ = len(ys)
+
+
+def run_chain_group_by_hand[E: Exec](mut ex: E) raises:
+    """Case 2 of the module note: the group in training, and its twin, each against the numbers worked by hand."""
+    _step_by_hand(ex, 3, "sequential chain group, by hand, three relus")
+    _step_by_hand(ex, 1, "sequential chain group, by hand, one relu")
+
+
+# Three cases: the host column on a host executor each; the device column on the one device context, one after another.
 def test_sequential_chain_group() raises:
     comptime if CPU_COLUMN_BUILD:
         def host_case(which: Int) raises:
             var host = HostExec()
             if which == 0:
                 run_chain_group(host)
-            else:
+            elif which == 1:
                 run_chain_group_training(host)
-        check_cases("sequential_chain_group", 2, host_case)
+            else:
+                run_chain_group_by_hand(host)
+        check_cases("sequential_chain_group", 3, host_case)
     else:
         def device_case(which: Int) raises:
             var dev = DeviceExec()
             if which == 0:
                 run_chain_group(dev)
-            else:
+            elif which == 1:
                 run_chain_group_training(dev)
-        check_cases_serial("sequential_chain_group", 2, device_case)
+            else:
+                run_chain_group_by_hand(dev)
+        check_cases_serial("sequential_chain_group", 3, device_case)
 
 
 def main() raises:

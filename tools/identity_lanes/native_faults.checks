@@ -3308,6 +3308,19 @@ checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1218_fold_sta
 # w1218-fold-written-parameter (lane w1218; both columns; every build): a parameter an operation of the program may write
 # in place is taken for a constant. autograd_constant_fold case 4 FAILS (entry 0 is 2, expected 0)
 checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1218_fold_written_parameter.patch
+# THE CONSTANTS OF ONE LOOP'S CALL (lane w1223; kept in the loop's own storage by lane w1233; both columns; the default
+# build: the fold is on). w1223-loop-constant-not-kept: autograd/program_control.mojo _loop_fold counts no kept constant,
+# so a loop's component runs as captured. autograd_loop_constants case 0 FAILS ("the body keeps 0 constants, expected 1";
+# without that line, "the scale was launched 3 times ... expected 1")
+checks/native_tests/autograd_loop_constants.mojo	autograd/sabotage/w1223_loop_constant_not_kept.patch
+# w1233-loop-other-component-write-missed: _loop_fold takes a parameter the loop's OTHER component writes in place for
+# one nothing writes. autograd_loop_constants case 3 FAILS ("the condition keeps 1 constants, expected none"; the loop
+# itself would run 3 iterations for 1)
+checks/native_tests/autograd_loop_constants.mojo	autograd/sabotage/w1233_loop_other_component_write_missed.patch
+# WHAT A FUNCTION NODE DECLARES (lane w1233; host words; every build). w1233-function-state-mark-unread:
+# autograd/op_declared.mojo op_function_lifetime does not look for the "@state" mark, so a method that takes an
+# estimator's state is declared a reader that writes nothing. autograd_function_declared FAILS ("case 2")
+checks/native_tests/autograd_function_declared.mojo	autograd/sabotage/w1233_function_state_mark_unread.patch
 # AUTOMATIC CHECKPOINTING OF A STEP (lane w1200b; the decision is a function of the description in every build, so the
 # default build fails both; both columns).
 # w1200b-checkpoint-two-values-cross: autograd/program_optimize.mojo checkpoint_segments cuts a segment where a value made

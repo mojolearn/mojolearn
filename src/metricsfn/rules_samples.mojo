@@ -78,6 +78,8 @@ def fn_samples_words(name: String) raises -> String:
     if name.endswith("quantile") or name.endswith("percentile") or name.endswith("median") or name == "stats.iqr":
         return (String(". Its rule serves the values at one quantile given as a number, with method 'linear', 'lower', 'higher' or ")
                 + "'midpoint', no weights and no NaN")
+    if name == "stats.gstd":
+        return String(". Its rule serves a, with nan_policy='propagate'")
     if name == "stats.boxcox_normmax":
         return String(". Its rule serves method='mle'")
     if name == "stats.anderson":

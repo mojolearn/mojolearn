@@ -31,6 +31,15 @@ def forwards_find(name: String) raises -> Int:
     return TRAINING_FORWARD if rule_row(FORWARDS, name, row) >= 0 else -1
 
 
+def forwards_words(name: String) raises -> String:
+    """What the refusal of an argument without a rule adds. Error path only."""
+    if forwards_find(name) < 0:
+        return String("")
+    if name == "training.embedding_forward":
+        return String(". Its rule serves weight, the table; input is places in it")
+    return String(". Its rule gives gradients with respect to whichever of values, residual, input, weight and bias it takes")
+
+
 def forwards_rule(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of a layer's forward into `r`; False: no rule for these arguments."""
     if call.output != 0 or call.complex or not rule_reads_all(call):

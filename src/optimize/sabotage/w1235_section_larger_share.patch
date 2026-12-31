@@ -1,0 +1,11 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -292,6 +292,6 @@
+         if ule(uabs(usub(q1, x2)), tol):  # (too near to x2 to tell: a tolerance away from it, in the larger interval)
+             x = uadd(x2, tol) if ugt(x32, unum[W, 0.0]()) else usub(x2, tol)
+     else:
+-        x = uadd(x2, umul(_section[W](), x32))
++        x = uadd(x2, umul(usub(unum[W, 1.0](), _section[W]()), x32))  # SABOTAGE (w1235-section-larger-share)
+     st[unsafe_offset=SE_Q0] = q1
+     st[unsafe_offset=SE_ASK] = x

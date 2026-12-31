@@ -1,0 +1,8 @@
+diff --git a/autograd/function_rules_special.mojo b/autograd/function_rules_special.mojo
+--- a/autograd/function_rules_special.mojo
++++ b/autograd/function_rules_special.mojo
+@@ -363,3 +363,3 @@
+ eval_sh_jacobi.q|1-eq(n,floor(n))*gt(p-q,-1)*gt(q,0)|the derivative in q is served at whole degrees n, at p - q above -1 and at q above 0
+-eval_gegenbauer.alpha|1-eq(n,floor(n))|the derivative in alpha is served at whole degrees n
++eval_gegenbauer.alpha|0*n|the derivative in alpha is served at whole degrees n
+ eval_genlaguerre.alpha|1-eq(n,floor(n))*gt(alpha,-1)|the derivative in alpha is served at whole degrees n and at alpha above -1

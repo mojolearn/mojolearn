@@ -72,12 +72,15 @@ def sparse_words(name: String) raises -> String:
     if sparse_find(name) < 0:
         return String("")
     if name.endswith(".eigsh") or name.endswith(".eigs") or name.endswith(".svds") or name.endswith(".lobpcg"):
-        return String(". Its rule serves the values of a standard problem (no M, B or Y), and the vectors for an order of at most 512")
+        return String(". Its rule serves the values of a standard problem (no M, B or Y), and the vectors for an order of at most 512, "
+                      + "with respect to A")
     if name.endswith(".splu") or name.endswith(".factorized"):
-        return String(". Its rule serves the values of L and U in the stored values of A, for an order of at most 2048")
+        return String(". Its rule serves the values of L and U in the stored values of A, for an order of at most 2048: gradients with "
+                      + "respect to A")
     if name.endswith(".norm"):
-        return String(". Its rule serves every ord but 0, which counts")
-    return String(". Its rule serves the first answer, in the stored values of A (its pattern is fixed) and a dense right side")
+        return String(". Its rule serves every ord but 0, which counts, with respect to x")
+    return String(". Its rule serves the first answer, in the stored values of A (its pattern is fixed) and a dense right side: gradients "
+                  + "with respect to whichever of A, L, U, B, b, rhs and x it takes")
 
 
 def sparse_times(mut s: RuleStatement, a: SparseArg, x: Int, turned: Bool) raises -> Int:

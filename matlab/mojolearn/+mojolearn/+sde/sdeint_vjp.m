@@ -17,6 +17,7 @@ function varargout = sdeint_vjp(varargin)
 %     atol: With adaptive=True: the absolute tolerance (float, default 0.0001).
 %     dt_min: With adaptive=True: the shortest step, which is taken whatever its error; a warning counts them (float, default 1e-05).
 %     levy_steps: For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument (int|None, default null).
+%     checkpoint_every: For the gradient: how many steps apart the states of a path are kept; those between are made again from the kept ones by the solver's own step, on the same Brownian path. None keeps every state. With k, a path of R states holds about R / k + k of them, fewest near the square root of R, for fewer than R more steps. The gradients are the same for every value. The solve itself keeps no state and does not read it (int|None, default null).
 %     random_state: The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence (int|None|estimator, default null).
 %     numeric_mode: Numeric mode of this call: None or this library's own (str|None, default null).
 %     device: Where the computation runs: None uses this library's device (str|None, default null).

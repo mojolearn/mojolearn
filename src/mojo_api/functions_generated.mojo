@@ -9285,3 +9285,23 @@ comptime CROSS_VENDOR_PROTOCOL: StaticString = "mojolearn.cross-vendor.v1"
 comptime CROSS_VENDOR_PROTOCOL_V2: StaticString = "mojolearn.cross-vendor.v2"
 #: Every function output that is a state handle (the manifest's "handle_family"), one "<path> <output>" per line: a new object each call, so two equal calls answer two different handles.
 comptime FN_STATE_HANDLE_OUTPUTS: StaticString = "causal.compute_propensity_score p_model\nlm_corpus.prepare corpus\nlm_corpus.require_vocabulary tokenizer\nlm_corpus.tokenizer_for tokenizer\nmetrics.get_scorer scorer\nmetrics.check_scoring scorer\nmodel_selection.check_cv cv"
+
+
+def number_arrays(path: String) -> List[String]:
+    """The arrays of the function at `path` that may be given as one named number."""
+    if path == "astro.kepler_to_state":
+        var names: List[String] = ["mu"]
+        return names^
+    if path == "astro.state_to_kepler":
+        var names: List[String] = ["mu"]
+        return names^
+    if path == "astro.kepler_propagate":
+        var names: List[String] = ["mu"]
+        return names^
+    if path == "astro.propagate_orbits":
+        var names: List[String] = ["mu", "j2", "r_eq", "ballistic_coefficient", "rho0", "h0", "scale_height", "omega"]
+        return names^
+    if path == "astro.ballistic_trajectory":
+        var names: List[String] = ["g", "ballistic_coefficient", "rho0", "h0", "scale_height"]
+        return names^
+    return List[String]()

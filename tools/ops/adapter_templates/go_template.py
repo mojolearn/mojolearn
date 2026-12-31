@@ -139,6 +139,7 @@ RUNTIME_NAMES = {
     "DeviceWord", "LoadOn", "newModelBlock", "CheckResultObject", "BoolVector",
     # lane forms-a (runtime_forms.go: containers, folds, lent float32, the ABI 15 reads, the record sent as its parts)
     # (lane thin6-g1: itemOf, tupleOf, rowWidth, rowsOf, tupleRowsOf and containerOf deleted, thin6-core M1)
+    "numberArray", "callNumbers", "withArray",
     "FoldPair", "FoldPairs", "Float32Value", "Record", "RecordOf", "convertAll", "elementsOf", "textsOf",
     "attributeTexts", "keysAs", "outputForm", "applyForms", "valueF32Kind", "timesUnitNS", "wholeOf", "partOf",
     # lane adapters-thin (THE CORE FORMS: the one nested reader, the list form, digest's tree)
@@ -338,6 +339,7 @@ class Names:
         # estimator); estimators_go forgets those of an estimator it LEFTs (their declaration went with it)
         self.records = {}
         self.wrapped = []  # the estimator types made (estimatorWrappers)
+        self.functions = {}  # {path: its wrapper's name} (take_function_name)
         # lane adapter-names (identifiers()): the wrapper being written ("type:<T>" / "func:<path>"), every argument
         # go_arg gave in it, and every field of a struct of reads
         self.current = "package"
@@ -436,10 +438,11 @@ def type_name(name):
     """An estimator's Go type: its Python class name as it is (KMeans); a core name that is not a Go type name
     (make_scorer, a dotted name) is Pascal of it (MakeScorer), and its type's doc says its core name
     (names.renamed_doc). (Lane w513: the one class with a leading underscore, the core's `_IterableCV`, is no public
-    name and not in the manifest.)"""
+    name and not in the manifest.) A class with the name of a runtime's (GEE's `Nested`, beside the runtime's Nested value)
+    takes the suffix "Estimator" (was LEFT)."""
     name = str(name)
     if IDENT.match(name):
-        return name
+        return name + "Estimator" if name in RUNTIME_NAMES else name
     return go_name(pascal(name), "type")
 
 
@@ -853,6 +856,13 @@ def option_funcs(names, prefix, owner, params, kind, ctor):
             out.append("func %s(v Value) %s { return %s(%s, v) }" % (name, kind, ctor, key))
             out.append("")
             continue
+        if p.get("array_form") and p["value"] == "array":
+            # an optional array the schema marks "by_name" (plan.numbers_named): its own option, no positional argument
+            out.append("// %s sets %s, an array (%s): %s" % (name, p["name"], "/".join(p["array_form"]["dtypes"]),
+                                                             sentence(p.get("doc"))))
+            out.append("func %s(a Array) %s { return withArray(%s, a) }" % (name, kind, key))
+            out.append("")
+            continue
         one = single_type(p)
         if one is not None:
             gotype, conv = GO_SINGLE[one]
@@ -869,6 +879,12 @@ def option_funcs(names, prefix, owner, params, kind, ctor):
             out.append("// %s sets %s: %s" % (name, p["name"], param_text))
             out.append("func %s(v %s) %s { return %s(%s, %s) }" % (name, gotype, kind, ctor, key, conv))
             out.append("")
+            if p.get("array_form"):
+                array = names.take(name + "Array", "%s parameter %s (an array)" % (owner, p["name"]))
+                out.append("// %s sets %s to an array (%s), in the place of the one number of %s." % (
+                    array, p["name"], "/".join(p["array_form"].get("dtypes") or []), name))
+                out.append("func %s(a Array) %s { return withArray(%s, a) }" % (array, kind, key))
+                out.append("")
             if p.get("lent_text"):
                 # lane adapt2 (nn2b2 W2): an integer beyond int64, as its decimal text
                 big = names.take(name + "Decimal", "%s parameter %s (its decimal text)" % (owner, p["name"]))
@@ -2645,6 +2661,21 @@ def function_name(f):
     return go_name(pascal(f["module"]) + pascal(f["name"]) if f.get("module") else pascal(f["name"]), "function")
 
 
+def take_function_name(names, f):
+    """The Go name of a function's wrapper, taken. NAMING RULE: a function whose name an option has already
+    (linear_model.lars_path_gram beside lars_path's parameter `Gram`: LinearModelLarsPathGram) takes the suffix "Function";
+    its doc line names the core function, as every wrapper's does. The option keeps its name: callers wrote it first (a later
+    option that meets a function's name takes its own suffix, option_funcs). `names.functions` has it by path: a view of one
+    function (describe_view) is given the names of the whole package there."""
+    go = names.functions.get(f["path"])
+    if go is None:
+        go = function_name(f)
+        if " parameter " in names.seen.get(go, ""):  # (what `option_funcs` says of a name it takes)
+            go += "Function"
+        names.functions[f["path"]] = go
+    return names.take(go, "function %s" % f["path"])
+
+
 def one_state_type(names, f):
     """audit w632a: the Go type a function returns when its one output is ONE new state (kind "state"): the generated
     type of its declared class (`*SingleCellData`, when estimators_go made it), else `Estimator`; None for any other
@@ -2666,7 +2697,7 @@ def body_go(names, f):
 
 
 def function_go(names, f):
-    go = names.take(function_name(f), "function %s" % f["path"])
+    go = take_function_name(names, f)
     names.current = "func:%s" % f["path"]
     var = names.take("fn" + go, "function %s (its data)" % f["path"])
     FORMS["vars"][f["path"]] = var
@@ -2742,13 +2773,20 @@ def function_go(names, f):
         # nested and sizes outputs (the core's: no dst; Items / Map), handles, states, presented once per call
         # (runtime_forms.go applyForms)
         words = ", forms: " + forms
+    if f["numbers"]:
+        # the options the core takes among the arrays (plan.numbers_named: an orbit's mu, one number or one a body)
+        words += ", numbers: []string{%s}" % ", ".join(map(go_str, f["numbers"]))
     # (thin-g1 audit: no `lists` word: a list output is one nested Output the core answers, read like any other)
     out = ["var %s = &function{path: %s%s}" % (var, go_str(f["path"]), words), "",
            "// %s is %s: %s" % (go, f["path"], sentence(f["doc"]))]
     if docs:
         out.append("// Its arrays: %s." % "; ".join(docs))
+    # the option of each array that is one (plan.numbers_named): beside its number's, or alone
+    array_options = {p["name"]: made[p["name"]] + ("Array" if p["value"] == "float" else "") for p in f["params"]
+                     if p.get("array_form")}
     if made:
-        out.append("// Its options: %s." % ", ".join(made.values()))
+        out.append("// Its options: %s." % ", ".join(
+            list(made.values()) + [o for o in array_options.values() if o not in made.values()]))
     # audit w632a (read_h5ad's adata, import_model's program, importers.onnx.read's graph): a function that answers ONE
     # new state returns the caller's model of the output's declared class (its generated type, *SingleCellData; else
     # the Estimator of its class), as Python returns it: `d, err := AdaptersH5adReadH5ad(...); d.Get(...)`. Made once
@@ -2793,6 +2831,11 @@ def function_go(names, f):
         out.append("\tarrays_ := make([]fnArray, 0, %d)" % len(steps))
         out += steps
         call = "%s.call(arrays_, %s)" % (var, given)
+    if f["numbers"]:
+        if answer is not None:
+            raise ValueError("go_template: function %s answers an object and has a named number that is an array (%s)" % (
+                f["path"], ", ".join(f["numbers"])))
+        call = call.replace(".call(", ".callNumbers(", 1)
     if answer is not None:
         # (runtime_objects.go answeredCall: this same call, and the object of what it answers)
         out += ["\theld_, err_ := answeredCall(%s, %s)" % (object_row(answer), call.replace(".call(", ", ", 1)[:-1]),
@@ -2806,7 +2849,7 @@ def function_go(names, f):
     out.append("")
     # the forms test's typed call (forms_typed_go): the wrapper's name, its arrays in its formal order, each option's
     # function by core name
-    FORMS["functions"][f["path"]] = {"go": go, "arrays": order, "options": made,
+    FORMS["functions"][f["path"]] = {"go": go, "arrays": order, "options": made, "array_options": array_options,
                                      "params": {p["name"]: p for p in f["params"]}}
     return out + options, var
 
@@ -2958,7 +3001,9 @@ def frozen_go(names, functions):
             # (lane w805, SciPy's make_distribution(stats.gamma): the function's own first argument is a name in Go)
             o = law["object"]
             rec = FORMS["functions"][o["fit"]["path"]]
-            source = {target: n for n, target in law["names"]}
+            # (a held VALUE, levy_stable's parameterization, is among the held options, no array: its KeyError left every
+            # frozen form out of the Go adapter)
+            source = {target: n for n, target in law["names"] if n in stems}
             arrays = ["d.%s_" % stems[source[a]] if a in source else "nil" for a in rec["arrays"]]
             out += ["// Law is %s of this distribution: the object with its parameters, shift and scale." % rec["go"],
                     "func (d %s) Law() (%s, error) {" % (typ, object_type(OBJECT_ANSWERS[o["fit"]["path"]])),
@@ -3486,6 +3531,8 @@ def forms_typed_go(plans):
         for n, kind, v, _req in c["values"]:
             p = r["params"][n]
             args.append("%s(%s)" % (r["options"][n], _go_value(_go_option_type(p), kind, v, "state_")))
+        by_name = [n for n in sent if n in r["array_options"]]
+        args += ["%s(typedArray(%d, %d))" % (r["array_options"][n], sent[n], c["offsets"][n]) for n in by_name]
         body += ["\t\t\t_, err := %s(%s)" % (r["go"], ", ".join(args)) if not body else
                  "\t\t\t_, err = %s(%s)" % (r["go"], ", ".join(args)), "\t\t\treturn err"]
         out += ["\t\t{%s, func() error {" % go_str(c["path"])] + body + ["\t\t}, %s}," % expect_go(c["expect"])]
@@ -3493,7 +3540,8 @@ def forms_typed_go(plans):
             # lane w885: the same function called in a session, a tensor for each array
             args = ["x_" if n in sent else "nil" for n in r["arrays"]]
             args += ["%s(%s)" % (r["options"][n], _go_value(_go_option_type(r["params"][n]), kind, v, ""))
-                     for n, kind, v, _req in c["values"]] + ["InSession(s_)"]
+                     for n, kind, v, _req in c["values"]]
+            args += ["%s(x_)" % r["array_options"][n] for n in by_name] + ["InSession(s_)"]
             out += ["\t\t{%s, func() error {" % go_str(c["path"] + " in a session"),
                     "\t\t\ts_, err := %s(%s{})" % (session["new"], session["struct"]), "\t\t\tif err != nil {",
                     "\t\t\t\treturn err", "\t\t\t}", "\t\t\tdefer s_.Release()",
@@ -3929,8 +3977,8 @@ def render(manifest, conformance, function_conformance=None):
     """The Go files; `function_conformance` is conformance.cases' X records, handed over by gen_adapters.py
     (lane P3-W1B: its cases inline; this template reads no file itself)."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
-    # the manifest is read once (plan.build_plans); everything below renders plans
-    plans = plan.build_plans(manifest, conformance, function_conformance)
+    # the manifest is read once (plan.language_plans); everything below renders plans
+    plans = plan.language_plans(LANG, manifest, conformance, function_conformance)
     FORMS.start()
     names = Names()
     estimators = estimators_go(plans, names)
@@ -3996,7 +4044,7 @@ def view_entries(plans):
     out = views.entries(plans, {e["name"]: e for e in estimators if e["name"] not in names.left_estimators},
                         {f["path"]: f for f in functions if f["path"] in made}, left + functions_left,
                         plan.method_bodies(functions), views.object_rows(functions))
-    return [dict(entry, wrapped=names.wrapped, text=objects) for entry in out]
+    return [dict(entry, wrapped=names.wrapped, functions=names.functions, text=objects) for entry in out]
 
 
 def _view_given(arguments, optional=(), fields=""):
@@ -4041,8 +4089,10 @@ def describe_view(entry):
     names = Names()
     names.wrapped = list(entry["wrapped"])
     if entry["kind"] == "function":
+        names.functions = dict(entry["functions"])
         try:
-            go, text = function_name(p), function_go(names, p)[0]
+            text = function_go(names, p)[0]
+            go = names.functions[p["path"]]
         except (ValueError, KeyError, TypeError):
             return None  # (functions_go leaves it out too, with its reason)
         found = views.head(where, text, r"^func %s\(" % re.escape(go))

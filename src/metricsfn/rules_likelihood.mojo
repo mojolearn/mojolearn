@@ -107,6 +107,12 @@ def fn_likelihood_find(name: String) raises -> Int:
 def fn_likelihood_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     var rule = fn_likelihood_find(name)
+    if rule == _NNLF or rule == _FIT:
+        var row = String("")
+        _ = rule_row(LAW_RULES, rule_cut(name, ord("."))[1], row)
+        if rule_cut(row, ord("|"))[2] == "none":  # (both read the log density's derivatives: `_nnlf`, `_fit`)
+            return (String(". The derivative of this distribution's density has no closed form in the library's functions: ")
+                    + "its rule serves no argument")
     if rule == _NNLF:
         return String(". Its rule serves x, and theta where the log density has a derivative in every shape parameter")
     if rule == _MOMENT:
@@ -117,7 +123,7 @@ def fn_likelihood_words(name: String) raises -> String:
                 + "the whole support of x and x squared")
     if rule == _FIT:
         return (String(". Its rule serves uncensored data fitted by maximum likelihood, where the log density has second derivatives ")
-                + "in the free parameters")
+                + "in the free parameters, with respect to data")
     return String("")
 
 

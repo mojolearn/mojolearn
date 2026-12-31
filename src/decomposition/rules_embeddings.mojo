@@ -53,7 +53,7 @@ def embeddings_words(name: String) raises -> String:
     if name == "manifold.locally_linear_embedding":
         return String(". Its rule serves X of at most 511 rows, with method='standard'")
     if name == "manifold.spectral_embedding":
-        return String(". Its rule serves a precomputed adjacency of at most 511 rows")
+        return String(". Its rule serves a precomputed adjacency of at most 511 rows, with respect to adjacency")
     if name == "manifold.smacof":
         return String(". Its rule serves metric dissimilarities, of at most 500 coordinates")
     if name == "decomposition.randomized_svd":
