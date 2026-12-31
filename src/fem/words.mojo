@@ -209,11 +209,6 @@ def put32(i: StepInt32s, at: Int, x: D64):
 
 
 @always_inline
-def fem_is_matrix_form(step: Int) -> Bool:
-    return step == FE_MASS or step == FE_STIFFNESS or step == FE_ADVECTION or step == FE_ELASTICITY or step == FE_ROBIN
-
-
-@always_inline
 def fem_scratch_words(nb: Int) -> Int:
     """A cell's own 64-bit words: J, its inverse (9 each), the gradients of its functions (3 each), what reached them (3 each;
     of a form over facets the images of a facet's two tangents), the velocity at the point (3), a row of three numbers."""

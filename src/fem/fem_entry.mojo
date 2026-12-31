@@ -34,11 +34,12 @@ from core.sparse_admit import SPARSE_CSR, SPARSE_LAYOUT_BIT, sparse_admit_csr32,
 from fem.reference import (
     FK_HEXAHEDRON, FK_INTERVAL, FK_QUADRILATERAL, FK_TETRAHEDRON, FK_TRIANGLE, fem_cell_shape, fem_children,
     fem_default_degree, fem_dim, fem_element, fem_facet_children, fem_facet_vertices, fem_gauss_count, fem_grid_cells,
-    fem_is_simplex, fem_kind_name, fem_kind_of, fem_rule, fem_vertices,
+    fem_inner_children, fem_is_simplex, fem_kind_name, fem_kind_of, fem_rule, fem_vertices,
 )
 from fem.run import FemMatrix, FemPart, FemRun, fem_sized
 from fem.words import (
-    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_NUMBER, FB_VOLUME, FE_ADVECTION, FE_ADVECTION_PULL,
+    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME,
+    FE_ADVECTION, FE_ADVECTION_PULL,
     FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_GRID_CELLS, FE_GRID_POINTS, FE_MASS,
     FE_MASS_PULL, FE_MOST, FE_NEUMANN, FE_NEUMANN_PULL, FE_ORIENT, FE_ROBIN, FE_ROBIN_PULL, FE_SOURCE, FE_SOURCE_PULL,
     FE_STIFFNESS, FE_STIFFNESS_PULL, FE_TABULATE, FM_CELL, FM_CONSTANT, FM_NONE, FM_VERTEX, FQ_BOX, FQ_BS, FQ_CBAR,
@@ -127,7 +128,7 @@ def _arr(a: FnIntPtr, q: FnIntPtr, k: Int) raises -> FnArray:
 
 
 def _checked(mut r: FemRun, who: String) raises:
-    """The flags the steps raised, in words. Reads eight numbers."""
+    """The flags the steps raised, in words. Reads FB_COUNT numbers."""
     var flags = r.flags()
     if flags[FB_INDEX] != 0:
         raise Error("IndexError: mojolearn.fem." + who + ": a cell, a facet, dofmap or dofs names a vertex or an unknown that "
@@ -147,11 +148,30 @@ def _checked(mut r: FemRun, who: String) raises:
         raise _refused(who, "a facet with the tag is no facet of a cell, or is given twice")
     if flags[FB_DIAGONAL] != 0:
         raise _refused(who, "A stores no diagonal entry in the row of an unknown of dofs")
+    if flags[FB_REPEATED] != 0:
+        raise _refused(who, "dofs names an unknown twice")
+    if flags[FB_UNUSED] != 0:
+        raise _refused(who, "a point is no cell's vertex: its unknown would have an empty row in every matrix; leave it out")
 
 
-def _rule_degree(q: FnIntPtr, kind: Int, degree: Int, who: String) raises -> Int:
+def _by_vertices(a: FnIntPtr, q: FnIntPtr, k: Int, vertices: Int, cells: Int) raises -> Bool:
+    """Whether coefficient array k is given a number (a row) a vertex, by its length (`_field` refuses what is unclear)."""
+    var x = _arr(a, q, k)
+    if not x.given() or x.rank() < 1 or q[unsafe_offset=_Q_ON] == 1:
+        return False
+    return x.dims[0] == vertices and x.count() > 1 and (x.dims[0] != cells or q[unsafe_offset=_Q_ON] == 2)
+
+
+def _rule_degree(a: FnIntPtr, q: FnIntPtr, kind: Int, degree: Int, vertices: Int, cells: Int, who: String) raises -> Int:
+    """The degree the call's rules are exact to: the caller's, or the form's own (fem/reference.mojo `fem_default_degree`)."""
     if q[unsafe_offset=_Q_RULE_GIVEN] == 0:
-        return fem_default_degree(kind, degree)
+        var form = q[unsafe_offset=_Q_FORM]  # (0 of a function without a form, which gives no coefficient)
+        var more = 0
+        if form == _F_ADVECTION:
+            more = 1 if _by_vertices(a, q, _A_COEF, vertices, cells) and _by_vertices(a, q, _A_VEL, vertices, cells) else 0
+        elif (form == _F_MASS or form == _F_ROBIN) and fem_is_simplex(kind):
+            more = 1 if _by_vertices(a, q, _A_COEF, vertices, cells) else 0
+        return fem_default_degree(kind, degree, more)
     var asked = q[unsafe_offset=_Q_RULE]
     if asked < 0 or asked > _RULE_MOST:
         raise _refused(who, "quadrature_degree is from 0 to " + String(_RULE_MOST) + ", got " + String(asked))
@@ -192,7 +212,7 @@ def _open(a: FnIntPtr, q: FnIntPtr, who: String, degree: Int, bs: Int) raises ->
     fem_sized(who, count * nv)
     var el = fem_element(kind, degree)
     var geo = fem_element(kind, 1)
-    var r = FemRun(el, geo, bs, _rule_degree(q, kind, degree, who))
+    var r = FemRun(el, geo, bs, _rule_degree(a, q, kind, degree, vertices, count, who))
     var points_at = r.take(points.address, vertices * d, points_there)
     var cells_at = r.take(cells.address, count * nv, cells_there)
     r.mesh(points_at, vertices, cells_at, count)
@@ -308,8 +328,9 @@ def _create_mesh(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var who = String("create_mesh")
     var r = _open(a, q, who, 1, 1)
     var cells = r.get(FQ_CELLS_N)
-    if fem_is_simplex(r.get(FQ_KIND)):
-        r.step[FE_ORIENT](cells, 64 * cells, r.get(FQ_CELLS))
+    # (a simplex put in order; a quadrilateral or hexahedron looked at in every corner)
+    r.step[FE_ORIENT](cells, 64 * cells * (1 if fem_is_simplex(r.get(FQ_KIND)) else r.get(FQ_NV)), r.get(FQ_CELLS))
+    r.all_used()
     var edge = r.boundary(False)
     _checked(r, who)
     return _mesh_answer(r, FemPart(r.get(FQ_POINTS), r.get(FQ_VERTS_N) * r.get(FQ_D)),
@@ -364,6 +385,8 @@ def _refine(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var el = fem_element(kind, 2)
     var cut = fem_children(el)
     var per = len(cut) // nv
+    if kind == FK_TETRAHEDRON:
+        cut.extend(Span(fem_inner_children()))
     var cut_at = r.put_ints(_narrow(cut))
     r.set(FQ_CHILD, cut_at)
     r.set(FQ_NCHILD, per)
@@ -414,8 +437,10 @@ def _space(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String, degree: Int) ra
         r.step[FE_CHECK_INDEX](cells, 2 * cells * r.nb, at, r.nb, 2147483647)
         var most = r.zeros(1)
         r.step[FE_MOST](cells * r.nb, cells * r.nb, at, most)
+        var nodes = Int(r.m.run.ints(most, 1)[0]) + 1
+        fem_sized(who, nodes * r.get(FQ_BS))
         r.set(FQ_DOFMAP, at)
-        r.set(FQ_NODES_N, Int(r.m.run.ints(most, 1)[0]) + 1)
+        r.set(FQ_NODES_N, nodes)
     elif degree == 2:
         r.number()
         _ = r.nodes()
@@ -450,15 +475,21 @@ def _tagged(mut r: FemRun, a: FnIntPtr, q: FnIntPtr, who: String) raises:
     var every = q[unsafe_offset=_Q_TAG_GIVEN] == 0
     if not every and a[unsafe_offset=_A_TAGS] == 0:
         raise _refused(who, "tag names facets by facet_tags, which is None")
-    r.tagged(r.get(FQ_FACETS), r.get(FQ_FACETS_N), r.get(FQ_TAGS), q[unsafe_offset=_Q_TAG], every)
+    var tag = 0 if every else q[unsafe_offset=_Q_TAG]
+    if tag < -2147483648 or tag > 2147483646:  # (it is compared as an int32 word)
+        raise _refused(who, "tag is a number facet_tags can hold, an int32, got " + String(tag))
+    r.tagged(r.get(FQ_FACETS), r.get(FQ_FACETS_N), r.get(FQ_TAGS), tag, every)
 
 
 def _locate(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var who = String("locate_dofs")
     var degree = q[unsafe_offset=_Q_DEGREE]
     var bs = q[unsafe_offset=_Q_BS]
+    if bs < 1 or bs > 8:
+        raise _refused(who, "block_size is from 1 to 8, got " + String(bs))
     var r = _open(a, q, who, degree, 1)
     _space(r, a, q, who, degree)
+    fem_sized(who, r.get(FQ_NODES_N) * bs)
     _tagged(r, a, q, who)
     var component = q[unsafe_offset=_Q_COMPONENT] if q[unsafe_offset=_Q_COMPONENT_GIVEN] != 0 else -1
     if component >= bs:
@@ -809,6 +840,8 @@ def _assemble_vjp(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     var grad_at = r.take(grad.address, wanted, grad_there)
     r.step[FE_CHECK_NUMBERS](wanted, wanted, grad_at)
     _pull_of(r, form, grad_at)
+    if over_facets:
+        r.hits()
     var args_bar = FemPart(0, 0)
     if r.get(FQ_PROGRAM) != 0:
         args_bar = r.program_back(over_facets)
@@ -882,8 +915,6 @@ def _dirichlet(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     r.step[FE_CHECK_NUMBERS](nnz, nnz, data)
     var made = r.constrained(FemMatrix(indptr, indices, data, nnz, n), b_at, FemPart(dofs_at, count), values_at, given)
     _checked(r, who)
-    if Int(r.m.run.ints(r.most_at, 1)[0]) > 1:
-        raise _refused(who, "dofs names an unknown twice")
     var names: List[String] = [String("data"), String("b")]
     var dtypes: List[Int] = [FN_F32, FN_F32]
     var fields = FnResult(names^, dtypes^)
