@@ -6,6 +6,7 @@ INTERFACE): `rule_rows_drawn(operation, ask, made)`.
 
   resample.resample, utils.shuffle, model_selection.train_test_split   each row answered IS a row given: the function is asked with the
                                           rows' numbers in their place (21113)
+  resample.monte_carlo_integrate          in the corners of its box (22307): resample/rules_box.mojo
 
 WHICH UNIT COMPILES IT: `meta`, the one that holds the table mojolearn.resample.functions.v1 (conformal/function_rows_f6a.mojo);
 train_test_split's table is mojolearn.msel.functions.v1 (unit metricsfn), and its rule is this one:
@@ -17,9 +18,10 @@ CARE: once per node, output and set of shapes; the loops are over a call's argum
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, stated_checked, stated_reads_all
 from autograd.function_rule_steps import _counting, _index
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_door import RuleAsk, RuleMade, RULE_T_VALUES
 from autograd.rule_family import RuleFamily, rule_rows_of
 from autograd.rule_text import rule_value_text as _value_text
+from resample.rules_box import BOX_RULE, box_state, box_words
 
 comptime DRAWN_RULE = 21113
 
@@ -68,18 +70,24 @@ def _drawn(call: RuleCall, mut s: RuleStatement) raises -> Int:
 struct DrawnRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
+        if name == "resample.monte_carlo_integrate":
+            return BOX_RULE
         var found = name == "resample.resample" or name == "utils.shuffle" or name == "model_selection.train_test_split"
         return DRAWN_RULE if found else -1
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == DRAWN_RULE
+        return rule == DRAWN_RULE or rule == BOX_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
-        if DrawnRules.find(name) < 0:
-            return String("")
+        if DrawnRules.find(name) != DRAWN_RULE:
+            return box_words(name)
         return String(". Its rule serves the arrays whose rows it answers, with respect to arrays")
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        return RULE_T_VALUES if rule == BOX_RULE else 0  # (a corner of the box, given as a tensor)
 
     @staticmethod
     def stated(rule: Int) -> Bool:
@@ -91,7 +99,7 @@ struct DrawnRules(RuleFamily):
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        return _drawn(call, s)
+        return box_state(call, s) if rule == BOX_RULE else _drawn(call, s)
 
 
 def rule_rows_drawn(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
