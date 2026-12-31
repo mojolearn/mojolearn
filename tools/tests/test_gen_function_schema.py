@@ -1151,6 +1151,10 @@ def test_w2_entry_result_and_any_rank(repo):
                  '    var o0 = FunctionOutputSpec(String("out"), 2, 11, FUNCTION_RANK_ANY, -1)', "    o0.by_entry = True",
                  "    lay.entry_result = True"):
         assert want in layout, want
+    # "or_number" is a word of the call layout, on the row that has it alone (FunctionArraySpec.or_number)
+    assert "    a0.or_number = True" not in layout
+    assert "    a0.or_number = True" in fn.layout_lines(
+        gen, 0, dict(f, arrays=[dict(f["arrays"][0], or_number=True)] + f["arrays"][1:]), ABI, NamedTexts())
     m = fn.manifest_function(gen, f)
     assert m["entry_result"] is True and m["arrays"][0]["rank"] == "any"
     assert m["outputs"][0]["rank"] == "any" and m["outputs"][1]["list"] is True

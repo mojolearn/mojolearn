@@ -73,8 +73,10 @@ An array argument that also takes one number (an orbit's `mu`: the schema's `"or
   holds the array's entry in `"array_form"`. The array is offered beside it: C++ in the same field (`Value::array_item`),
   Go `<Option>Array`, Rust `<name>_array`, Lean in the same `Arg`. The Mojo adapter's call takes the named value or the array
   under its key (`functions_generated.mojo` `number_arrays`).
-- Each runtime sends a number as an array of rank 0, among the arrays, and nothing for a default left as it is. The core is
-  not told: to it the argument is an array. C has no adapter, so a C program passes the array itself.
+- Each runtime sends a number as an array of rank 0, among the arrays, and nothing for a default left as it is.
+- A C program names the number (`mojolearn_function_call`'s values) or passes the array. The core lends a named number to
+  the function as its array of rank 0 (`core/function_call.mojo` `function_numbers_split`): the row's `or_number` is in the
+  call layout, and `FunctionPlan.straight`, decided once per function, keeps every other function's call as it was.
 
 An optional array that a function gains after a release (`pde.heat`'s `coefficient`, `linalg.eigh`'s `b`) is marked
 `"by_name": true`. C++ and Go (`plan.POSITIONAL`) give optional arrays their places among the positional arguments, so there it

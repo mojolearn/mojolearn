@@ -333,9 +333,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # lane w779 (manifest only): an ARRAY LIST that is mostly ONE array: an adapter takes one array itself, or its
               # language's tuple of arrays (SciPy's xi: points (..., D), or a tuple of D coordinate arrays)
               "or_array",
-              # (manifest only) an optional array that also takes ONE NUMBER, its default a number ("default_python"): an
+              # an optional array that also takes ONE NUMBER, its default a number ("default_python"): an
               # orbit's constants (mu=GM_EARTH). A typed language offers it as the named number, and the array beside it
-              # (adapter_templates/plan.py `numbers_named`); the core gets an array of rank 0
+              # (adapter_templates/plan.py `numbers_named`); the core gets an array of rank 0, or the named number from C
+              # (FunctionArraySpec.or_number)
               "or_number",
               # (manifest only) an optional array a function gained after its callers wrote it (pde.heat's coefficient): C++ and
               # Go, which give optional arrays their places among the positional arguments, offer it by its name alone
@@ -3685,6 +3686,9 @@ def layout_lines(gen, i, f, abi, texts):
             out.append("    %s.positions = True" % v)  # (2026-12-16; FunctionArraySpec.positions)
         if a.get("positions_none"):
             out.append("    %s.positions_none = True" % v)  # (w408a; FunctionArraySpec.positions_none)
+        if a.get("or_number"):
+            # a named number given for this array is the array, of rank 0 (core/function_call.mojo `function_numbers_split`)
+            out.append("    %s.or_number = True" % v)
         if a.get("list"):
             # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; FunctionArraySpec, W2-CORE)
             out.append("    %s.list = True" % v)
@@ -4567,7 +4571,7 @@ def c_text(gen, functions, digest):
                                                      "; every output in the RESULT" if f.get("result_object") else ""))
         for a in f["arrays"]:
             out.append(" *   array  %-20s %-10s %s %s%s" % (a["name"], a["role"], "/".join(a["dtypes"]), a["shape"],
-                                                          " (optional; one number is an array of rank 0)" if a.get("or_number")
+                                                          " (optional; one number may be a named value)" if a.get("or_number")
                                                           else " (optional)" if a.get("optional") else ""))
         for p in f["params"]:
             out.append(" *   value  %-20s %-22s %-9s default %s" % (p["name"], p["type"], p["stage"],
