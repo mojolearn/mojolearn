@@ -190,6 +190,16 @@ def _slots_inputs[E: Exec & Movable & Deinitable](
             raise Error("TypeError: input " + String(k) + " of the program holds integer ids; a program evaluated on "
                         + "lent slots takes float32 values")
         if inputs[k].count == p.in_shapes[k].count():
+            if p.in_shapes[k].ndim == 0 and slots_points(s, pi):
+                # audit w1260a's note for this lane: A NUMBER WITHOUT AN AXIS beside a call's Python number is computed
+                # by the function in float64, an ARRAY of float32 in float32: one point alone and the same point among
+                # many would differ in their last bits. A program that may be replayed over many points therefore takes
+                # its point as the array the many-point form uses, (1,), ALSO WHEN IT IS ONE: the same kind of operand,
+                # the same width, the same bits. (Bits change for the one-point replay of such a program; a program
+                # that is not elementwise is never batched and is replayed as it was captured.)
+                var one_point: List[Int] = [1]
+                shapes.append(ShapeN.of(one_point))
+                continue
             shapes.append(p.in_shapes[k])
             continue
         if p.in_shapes[k].count() != 1 or inputs[k].count < 1:

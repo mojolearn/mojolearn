@@ -1,7 +1,7 @@
 diff --git a/autograd/program_slots.mojo b/autograd/program_slots.mojo
 --- a/autograd/program_slots.mojo
 +++ b/autograd/program_slots.mojo
-@@ -198,4 +198,4 @@
+@@ -208,4 +208,4 @@
          over = True
          var dims = List[Int](capacity=max(p.in_shapes[k].ndim, 1))
 -        dims.append(inputs[k].count)
