@@ -62,8 +62,9 @@ from autograd.session_parts import (
     SESSION_Q_PROGRAM_FREE, SESSION_Q_PROGRAM_DESCRIBE, SESSION_Q_PROGRAM_IO_LAYOUT, session_part_open,
     session_call_arrays, session_call_sink, session_call_answer, _session_ptr, _owner_slot, _program_of_handle,
     _program_component, _source_of_handle, _need_sealed, _fit_parameters, _program_inputs, _shape_field, _json_text,
-    _execution_profile_json,
+    _execution_profile_json, _sized_alone, vmap_made_free,
 )
+from autograd.program_vmap_open import vmap_component, vmap_sized  # lane w1341: vmap without axis_size
 from autograd.session_store import _STORE, _SlotPtr
 from autograd.session_words import SESSION_KIND_SESSION, SESSION_KIND_IMPORTED
 
@@ -614,24 +615,29 @@ def _device_words_copy[E: Exec](mut ex: E, dst: FP, src_ex: E, src: FP, n: Int) 
         _ = from_view^
 
 
-def _component_id(handle: Int, owner: Int, what: String) raises -> Int:
+def _component_id[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], handle: Int, owner: Int, what: String, arrays: SessionArrays,
+) raises -> Int:
     """The program id of a component of the same session as the program it is given to (its kept plan serves the call);
-    0 for one brought from another session. Once per component (lane w1130)."""
-    var slot = _program_of_handle(handle, what)
-    return slot[].pid if slot[].owner == owner else 0
+    0 for one brought from another session. Once per component (lane w1130). `arrays`: `_component`'s."""
+    var slot = _program_of_handle(handle, what, True)
+    return vmap_sized[E](s, slot, arrays, 0, arrays.count) if slot[].owner == owner else 0
 
 
 def _component[E: Exec & Movable & Deinitable](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], handle: Int, owner: Int, what: String, mut brought: List[Int],
+    arrays: SessionArrays,
 ) raises -> OpsProgram:
     """The program a condition or an otherwise is, its parameters tensors of session `s`. One of the same session as the
     program it is given to: its description, as before. Lane w1106i: ONE OF ANOTHER SESSION, which was refused, so that two
     imported models, or two programs loaded for a node of another session (each of which has a session of its own), could not
     be a loop and its condition: its description with every parameter copied into `s` for this call, their tensors into
-    `brought`, which the caller frees. Carried state written in place belongs to its session and is still refused."""
-    var slot = _program_of_handle(handle, what)
+    `brought`, which the caller frees. Carried state written in place belongs to its session and is still refused.
+    `arrays` (lane w1341): the call's, which say the count of units of a component mapped by vmap without axis_size."""
+    var slot = _program_of_handle(handle, what, True)
     if slot[].owner == owner:
-        return s[].program(slot[].pid)
+        return s[].program(vmap_sized[E](s, slot, arrays, 0, arrays.count))
+    _sized_alone(slot, what + " of another Session")
     var other = _session_ptr[E](_owner_slot(slot))
     var p = other[].program(slot[].pid)
     # lane w1122 (the planner's inventory, A2): BOTH SESSIONS HOLD THE PARAMETER ON THE DEVICE. Where their executors run
@@ -680,6 +686,11 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
     over typed values). The Program's `*arrays` are the array block (C54 variadic, in capture order), then the
     named arrays of the method (`targets`, the validation set) after them."""
     if query == SESSION_Q_PROGRAM_FREE:
+        if slot[].pid != 0 and len(slot[].vmap_steps) > 0:
+            # lane w1341: with the programs made for the counts of units met (none where its session is closed: they went)
+            var home = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
+            if home[].addr != 0:
+                vmap_made_free[E](Pointer[OpsSession[E], MutUntrackedOrigin](unsafe_from_address=home[].addr), slot)
         if slot[].pid != 0:
             var owner = _SlotPtr(unsafe_from_address=_STORE.lookup(slot[].owner))
             if owner[].addr != 0:
@@ -691,6 +702,15 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
     var s = _session_ptr[E](owner)
     var sid = owner[].sid
     var pid = slot[].pid
+    if len(slot[].vmap_steps) > 0 and query != SESSION_Q_TRANSFORM_FIRST:
+        # lane w1341: a Program mapped without axis_size (autograd/program_vmap_open.mojo): the program for the count of
+        # units this call's arrays say, where the call has the program's inputs; every other method is refused in words,
+        # but vmap, the first of the transforms. One length test a call of every other program
+        if not (query == SESSION_Q_PROGRAM_RUN or query == SESSION_Q_PROGRAM_PROFILE or query == SESSION_Q_PROGRAM_RUN_DYNAMIC
+                or query == SESSION_Q_PROGRAM_RUN_IF or query == SESSION_Q_PROGRAM_WHILE_LOOP
+                or query == SESSION_Q_PROGRAM_VJP_IF or query == SESSION_Q_PROGRAM_VJP_WHILE):
+            _sized_alone(slot, "this method of a Program")
+        pid = vmap_sized[E](s, slot, arrays, 0, arrays.count)
     if query == SESSION_Q_PROGRAM_RUN or query == SESSION_Q_PROGRAM_PROFILE or query == SESSION_Q_PROGRAM_RUN_DYNAMIC:
         var block = arrays
         var held = _NamedInputs()
@@ -797,7 +817,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         var iteration = False
         var brought = List[Int]()  # the parameters of a component of another session, for this call (`_component`)
         try:
-            var condition = _component[E](s, a.handle_of(0), slot[].owner, "condition", brought)
+            var condition = _component[E](s, a.handle_of(0), slot[].owner, "condition", brought, arrays)
             var other = body.copy()
             if loop:
                 limit = a.integer(1, "max_iterations", 0)
@@ -807,14 +827,14 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
             else:
                 if a.nil(1):
                     raise Error("TypeError: a conditional Program operation requires an otherwise Program")
-                other = _component[E](s, a.handle_of(1), slot[].owner, "otherwise", brought)
+                other = _component[E](s, a.handle_of(1), slot[].owner, "otherwise", brought, arrays)
                 optimize = a.truthy(2)
             var condition_id = 0
             var other_id = 0
             if optimize:  # lane w1130: the plans the programs keep; no plan is asked without optimize
-                condition_id = _component_id(a.handle_of(0), slot[].owner, "condition")
+                condition_id = _component_id[E](s, a.handle_of(0), slot[].owner, "condition", arrays)
                 if not loop:
-                    other_id = _component_id(a.handle_of(1), slot[].owner, "otherwise")
+                    other_id = _component_id[E](s, a.handle_of(1), slot[].owner, "otherwise", arrays)
             var plan = control_prepare_of(s, body^, condition^, other^, loop, True, limit, optimize, every if loop else 1,
                                           iteration, False, pid, condition_id, other_id)
             var inputs: List[ProgramInput]
@@ -867,7 +887,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         # max_iterations, seeds, parameters=None). The seeds are arrays after the inputs (one per output: the
         # array block's tail), `seeds` their count
         var loop = query == SESSION_Q_PROGRAM_VJP_WHILE
-        var condition = _program_component(a.handle_of(0), slot[].owner, "condition")
+        var condition = vmap_component[E](s, a.handle_of(0), slot[].owner, "condition", arrays)
         var other = 0
         var limit = 0
         var params_at = 2
@@ -876,7 +896,7 @@ def _program_method[E: Exec & Movable & Deinitable, KIND: Int](
         else:
             if a.nil(1):
                 raise Error("TypeError: a conditional Program operation requires an otherwise Program")
-            other = _program_component(a.handle_of(1), slot[].owner, "otherwise")
+            other = vmap_component[E](s, a.handle_of(1), slot[].owner, "otherwise", arrays)
         if not loop and arrays.own(0):
             # lane w1252: vjp_if on the library's own slots (a solver's gradient where its state lies); one bit test a
             # call on host arrays. It answers the outputs and the inputs' gradients, no parameter's. (A caller's device
@@ -963,11 +983,13 @@ def _session_run[E: Exec & Movable & Deinitable, KIND: Int](
     """ops door:821: Session.run(program, *arrays, dynamic_shapes=False, optimize=False); `slot` the Session's,
     `handle` its member handle."""
     var s = _session_ptr[E](slot)
-    var program = _program_of_handle(a.handle_of(0), "program")
+    var program = _program_of_handle(a.handle_of(0), "program", True)
     if program[].owner != handle:
         raise Error("ValueError: Program belongs to another Session")
-    var out_ids = _program_out_ids(s[], program[].pid, program[].ints)
-    _program_execute[E, KIND](s, slot[].sid, program[].pid, arrays, 0, arrays.count, a.truthy(1), a.truthy(2), False,
+    # (lane w1341: the program itself, or for one mapped without axis_size the program for the arrays' count of units)
+    var pid = vmap_sized[E](s, program, arrays, 0, arrays.count)
+    var out_ids = _program_out_ids(s[], pid, program[].ints)
+    _program_execute[E, KIND](s, slot[].sid, pid, arrays, 0, arrays.count, a.truthy(1), a.truthy(2), False,
                               False, sink, out_ids, program[].hs)
 
 

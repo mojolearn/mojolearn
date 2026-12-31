@@ -1621,7 +1621,8 @@ def _with_axis(s: ShapeN, axis: Int, size: Int) raises -> ShapeN:
 def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: Int, basis: Int = -1) raises -> VmapResult:
     """THE TRANSFORM (the module note). `in_axes`: one word an input of p: the axis of the mapped input that holds the
     units (negative: from the end), or VMAP_UNMAPPED. `out_axes`: one word an output: where the units' axis stands in
-    the mapped output. `size`: the count of units (JAX's axis_size; a program records its shapes, so it is given).
+    the mapped output. `size`: the count of units (JAX's axis_size; where a caller gives none, program_vmap_open.mojo
+    reads it from a run's arrays and calls this then).
     `basis` >= 0: that input of p is no input of the result; its units are the rows of the identity matrix of its
     element count, which `size` must equal."""
     if len(in_axes) != p.n_in:
@@ -1637,7 +1638,6 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
     var q = program_like(p)
     q.n_in = p.n_in - (1 if basis >= 0 else 0)
     var m = _Mapping(q^, size, values, values + len(p.params))
-    var some = basis >= 0
     for k in range(p.n_in):  # small-loop(the program's inputs)
         m.known[k] = True
         m.shapes[k] = p.in_shapes[k]
@@ -1645,12 +1645,11 @@ def program_vmap(p: OpsProgram, in_axes: List[Int], out_axes: List[Int], size: I
             continue
         var shape = p.in_shapes[k]
         if in_axes[k] != VMAP_UNMAPPED:
-            some = True
             shape = _with_axis(shape, rn_normalize_axis(in_axes[k], shape.ndim + 1), size)
         m.q.in_shapes.append(shape)
         m.q.in_kinds.append(p.in_kinds[k])
-    if not some:
-        raise Error("ValueError: vmap: no input is mapped (every in_axes is None): there is no axis to map over")
+    # (lane w1341: no input mapped, every in_axes None, is a program run once whose outputs are repeated to the units, as
+    # jax.vmap with axis_size given: the hoist copies every node and `lifted` repeats each output)
     for j in range(len(p.params)):  # small-loop(the program's parameters)
         m.known[values + j] = True
         m.shapes[values + j] = p.param_shapes[j]

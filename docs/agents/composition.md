@@ -88,7 +88,7 @@ and parameters are JAX's, with the program as the receiver:
 
 | Method | It answers the program of |
 |---|---|
-| `program.vmap(in_axes=0, out_axes=0, axis_size=n)` | the same computation on `n` units at once: one more axis on every mapped input and on every output |
+| `program.vmap(in_axes=0, out_axes=0, axis_size=None)` | the same computation on `axis_size` units at once (None: as many as each run's arrays hold): one more axis on every mapped input and on every output |
 | `program.grad(argnums=0)` | the gradient of the program's one number |
 | `program.jacrev(argnums=0)`, `program.jacfwd(argnums=0)` | the Jacobian, shape (output's, input's), by reverse or by forward mode |
 | `program.hessian(argnums=0)` | the second derivative, shape (output's, input's, input's) |
@@ -103,7 +103,10 @@ with ml.ops.Session(record=False) as s:
     print(f.vmap_report(axis_size=1000))              # which operation is batched how, before anything runs
 ```
 
-- `axis_size` is needed: a program records its shapes. `in_axes=[0, None]` maps the first input and keeps the second.
+- Without `axis_size` the count of units is read from the mapped inputs of each run, which must agree; such a program is run,
+  taken by `vjp_if`, `run_if` and the loops, and mapped again. Give `axis_size` for a program that is saved, inspected, fitted
+  or differentiated, for `vmap_report`, and where no input is mapped. `in_axes=[0, None]` maps the first input and keeps the
+  second.
 - What does not depend on a mapped input runs once, whatever the count of units.
 - `vmap_report` says the route of every operation: `a` elementwise and `b` an axis shifted (one launch for all units), `c`
   and `d` a library function that declares itself elementwise or batched, `e` written once a unit inside the one program.

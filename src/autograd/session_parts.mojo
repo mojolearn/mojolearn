@@ -176,9 +176,34 @@ def _owner_slot(program: _SlotPtr) raises -> _SlotPtr:
     return owner
 
 
-def _program_of_handle(handle: Int, what: String) raises -> _SlotPtr:
+def _sized_alone(slot: _SlotPtr, what: String) raises:
+    """Refuses, for the caller `what`, a Program mapped by vmap without axis_size (lane w1341): it has no recorded shapes
+    until a run's arrays say its count of units. One length test for every other program, once a public call."""
+    if len(slot[].vmap_steps) > 0:
+        raise Error("ValueError: " + what + ": this Program was mapped by vmap without axis_size, so its count of units is "
+                    + "read from the arrays of each run and it has no recorded shapes; give vmap axis_size for a Program "
+                    + "that is saved, inspected, differentiated or handed on")
+
+
+def vmap_made_free[E: Exec & Movable & Deinitable](s: Pointer[OpsSession[E], MutUntrackedOrigin], slot: _SlotPtr) raises:
+    """Frees the programs a Program mapped without axis_size made for the counts of units its runs met (lane w1341;
+    autograd/program_vmap_open.mojo). Once, at the Program's own free."""
+    var width = 1 + vmap_maps(slot)
+    for at in range(0, len(slot[].vmap_made), width):  # small-loop(the kept counts: a handful)
+        s[].program_free(slot[].vmap_made[at])
+    slot[].vmap_made.clear()
+
+
+def vmap_maps(slot: _SlotPtr) -> Int:
+    """How many maps stand on a Program mapped without axis_size: the first word of its steps (lane w1341)."""
+    return slot[].vmap_steps[0] if len(slot[].vmap_steps) > 0 else 0
+
+
+def _program_of_handle(handle: Int, what: String, unsized: Bool = False) raises -> _SlotPtr:
     """The Program slot a C state handle names (an ESTIMATOR value: `scan`'s cell, `custom_op`'s programs, a
-    condition): resolved through the C state table once per call, then this store (no lock of the C table)."""
+    condition): resolved through the C state table once per call, then this store (no lock of the C table).
+    `unsized` (lane w1341): the caller reads the count of units of a program mapped without axis_size from its arrays
+    (autograd/program_vmap_open.mojo `vmap_sized`); every other caller is refused such a program here, in words."""
     if handle == 0:
         raise Error("TypeError: " + what + " must be a Program")
     var entry = member_state_find(handle)
@@ -189,6 +214,8 @@ def _program_of_handle(handle: Int, what: String) raises -> _SlotPtr:
         raise Error("TypeError: " + what + " must be a Program")
     if slot[].pid == 0:
         raise Error("ValueError: " + what + ": the Program was freed")
+    if not unsized:
+        _sized_alone(slot, what)
     return slot
 
 
