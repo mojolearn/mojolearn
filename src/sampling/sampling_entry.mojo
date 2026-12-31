@@ -468,7 +468,7 @@ def _rvs(op: Int, mut c: _Call) raises:
     if kind == TABLE_HAT or kind == TABLE_RATIO:
         var f = c.density()
         f.need(ASK_PDF, "(the density the sampler was made of)")
-        rejection_draws(f, t, n, c.seed(), wanted)
+        rejection_draws(f, t, n, c.seed(), c.moved(), wanted)
     else:
         uniform_draws(t, n, c.seed(), c.moved(), wanted)
 

@@ -180,10 +180,10 @@ def seed_ints(seed: UInt64) -> List[Int32]:
     return made^
 
 
-def rejection_draws(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, wanted: Wanted) raises:
-    """`n` draws of a hat's or a ratio of uniforms' density (module note)."""
+def rejection_draws(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, moved: List[UInt64], wanted: Wanted) raises:
+    """`n` draws of a hat's or a ratio of uniforms' density (module note), shifted and scaled by `moved`."""
     var part = min(n, RANGE)
-    var words = List[UInt64]()
+    var words = moved.copy()  # (loc and scale are the first words)
     f.put(words, ASK_PDF)
     var held = len(words)
     var x = held + len(table)
@@ -220,6 +220,8 @@ def rejection_draws(mut f: Density, table: List[UInt64], n: Int, seed: UInt64, w
         if open > 0:
             raise Error("RuntimeError: " + f.where + ": " + String(open) + " draws were refused " + String(ROUNDS)
                         + " times each: the ratio of uniforms' box, or the hat, is far larger than the density's region")
+        if moved[0] != D64_ZERO or moved[1] != D64_ONE:
+            run.run[S_LINE](count, 2 * count, StepInts(a0=answers, a1=answers, a2=0))
         give(run, answers, count, wanted, first)
         first += count
 
