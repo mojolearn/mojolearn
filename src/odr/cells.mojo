@@ -25,7 +25,7 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_ONE, D64_ZERO, dabs, dadd, ddiv, deq, dfma, dfrom_int, dgt, disnan, dlt, dmax, dmul, dneg, dsqrt, dsub,
 )
 from odr.words import (
-    CK_WEIGHTS, NU_ALPHA, OC_BACK, OC_CHECK, OC_CORE, OC_COSTS, OC_COVARIANCE, OC_DIFFER, OC_FLAGS, OC_JOIN, OC_LEAF, OC_MATRIX, OC_NORMS,
+    CK_BEARS, CK_WEIGHTS, NU_ALPHA, OC_BACK, OC_CHECK, OC_CORE, OC_COSTS, OC_COVARIANCE, OC_DIFFER, OC_FLAGS, OC_JOIN, OC_LEAF, OC_MATRIX, OC_NORMS,
     OC_PLUS, OC_QUOTIENTS, OC_SCALE, OC_SLOPES, OC_SPAN, OC_SUM, OC_TRIAL, OC_VALUES, OC_WEIGHT, ODR_DEPENDENT, ODR_JOIN, ODR_RUN, OH_ARGS, OH_F, OH_FB,
     OH_FD, OH_FD_STEP, OH_LD, OH_LD_STEP, OH_LE, OH_LE_STEP, OH_M, OH_N, OH_NARGS, OH_NUM, OH_OUT, OH_P, OH_Q, OH_S, OH_S2, OH_SB, OH_SD,
     OH_SD_STEP, OH_SUMS, OH_T, OH_T2, OH_TRI, OH_V, OH_X, OH_Y, OU_CROSS, OU_DEFICIENT, OU_SIZE, OU_STEP, WF_DIAGONAL, WF_DIAGONALS,
@@ -260,12 +260,40 @@ def _matrix(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
+def _bears(i: Int, w: PW) -> Bool:
+    """Whether a derivative of observation i, weighted, in a free parameter or in a free number of x is not 0: the observations that the
+    degrees of freedom count (ODRPACK)."""
+    var p = oh(w, OH_P)
+    var q = oh(w, OH_Q)
+    var m = oh(w, OH_M)
+    var le = w.unsafe_offset(oh(w, OH_LE) + i * oh(w, OH_LE_STEP))
+    var fb = w.unsafe_offset(oh(w, OH_FB))
+    var fd = w.unsafe_offset(oh(w, OH_FD) + i * oh(w, OH_FD_STEP))
+    var f = w.unsafe_offset(oh(w, OH_F) + i * q * p)
+    var v = w.unsafe_offset(oh(w, OH_V) + i * q * m)
+    var some = False
+    for c in range(p + m):  # the parameters, then x's numbers
+        if (fb[unsafe_offset=c] if c < p else fd[unsafe_offset=c - p]) == UInt64(0):
+            continue
+        for r in range(q):  # the rows of L_e' F and L_e' V
+            var s = D64_ZERO
+            for b in range(q):  # the response
+                s = _sum_in(s, le[unsafe_offset=b * q + r], f[unsafe_offset=b * p + c] if c < p else v[unsafe_offset=b * m + c - p])
+            some = some or not deq(s, D64_ZERO)
+    return some
+
+
+@always_inline
 def _check(u: Int, a: QuadArgs, w: PW):
     """OC_CHECK. Run u of the i2 blocks of i1 words at i0: two counts into its sums. i3 CK_WEIGHTS: the blocks that start with NaN, and those
-    not all 0; else the words that are not positive and finite."""
+    not all 0; CK_BEARS: 0, and the observations `_bears` names; else the words that are not positive and finite."""
     var first = D64_ZERO
     var second = D64_ZERO
     for i in range(u * ODR_RUN, min((u + 1) * ODR_RUN, a.i2)):  # the run
+        if a.i3 == CK_BEARS:
+            if _bears(i, w):
+                second = dadd(second, D64_ONE)
+            continue
         var block = w.unsafe_offset(a.i0 + i * a.i1)
         var some = False
         for e in range(a.i1):  # the block
@@ -539,6 +567,19 @@ def _depends(tri: PW, k: Int, p: Int) -> Bool:
 
 
 @always_inline
+def _dropped(tri: PW, row: PW, p: Int):
+    """Each column that the ones before it determine taken out of the triangle: what its row holds of the columns after it is turned into
+    their rows, so that they are judged, and solved for, as if it were not there. Its own row is 0 from then on. row: p + 1 words."""
+    for k in range(p):  # the parameters
+        if not _depends(tri, k, p):
+            continue
+        for c in range(k, p + 1):  # the row
+            row[unsafe_offset=c] = tri[unsafe_offset=tri_at(k, c, p)]
+            tri[unsafe_offset=tri_at(k, c, p)] = D64_ZERO
+        _turn_in(tri, row, k + 1, p)
+
+
+@always_inline
 def _core(a: QuadArgs, w: PW, scr: PW):
     """OC_CORE. The parameters' part of the step from the one triangle left, i3: 0 the step, R s = -c; 1 H^-1 D^2 of it, R z = R^-T S^2 s - c. One
     that the ones before it determine is not moved."""
@@ -551,6 +592,7 @@ def _core(a: QuadArgs, w: PW, scr: PW):
     var s = w.unsafe_offset(oh(w, OH_S))
     var x = w.unsafe_offset(oh(w, OH_S2) if second else oh(w, OH_S))
     _held_rows(w, tri, scr, w[unsafe_offset=oh(w, OH_NUM) + NU_ALPHA])
+    _dropped(tri, scr, p)
     for k in range(p):  # the right-hand side, forward
         var t = D64_ZERO
         if second and not _depends(tri, k, p):
@@ -684,13 +726,16 @@ def _trial(u: Int, a: QuadArgs, w: PW):
 @always_inline
 def _covariance(a: QuadArgs, w: PW, scr: PW):
     """OC_COVARIANCE. (R'R)^-1 of the one triangle left, alpha 0, into i1 (p x p, 0 for a parameter that is held or not determined), then
-    1 / (|R| |R^-1|) in the largest column's sum, then an integer: how many are not determined."""
+    1 / (|R S^-1| |S R^-1|) in the largest column's sum, S the parameters' scales, over the parameters that are determined (0: none is), then an
+    integer: how many are not."""
     var p = oh(w, OH_P)
     var tri = w.unsafe_offset(oh(w, OH_TRI))
     var fb = w.unsafe_offset(oh(w, OH_FB))
+    var scale = w.unsafe_offset(oh(w, OH_SB))
     var dst = w.unsafe_offset(a.i1)
     var inverse = scr
     _held_rows(w, tri, scr.unsafe_offset(p * p), D64_ZERO)
+    _dropped(tri, scr.unsafe_offset(p * p), p)
     var deficient = 0
     var most = D64_ZERO
     var most_inverse = D64_ZERO
@@ -714,8 +759,8 @@ def _covariance(a: QuadArgs, w: PW, scr: PW):
                 t = trsm_term_d64(tri[unsafe_offset=tri_at(r, e, p)], inverse[unsafe_offset=e * p + c], t)
             t = trsm_pivot_d64(t, tri[unsafe_offset=tri_at(r, r, p)])
             inverse[unsafe_offset=r * p + c] = t
-            length_inverse = dadd(length_inverse, dabs(t))
-        most = dmax(most, length)
+            length_inverse = dadd(length_inverse, dmul(scale[unsafe_offset=r], dabs(t)))
+        most = dmax(most, ddiv(length, scale[unsafe_offset=c]))
         most_inverse = dmax(most_inverse, length_inverse)
     for r in range(p):  # R^-1 R^-T
         for c in range(r + 1):  # the lower triangle, and its mirror
@@ -724,8 +769,7 @@ def _covariance(a: QuadArgs, w: PW, scr: PW):
                 s = _sum_in(s, inverse[unsafe_offset=r * p + e], inverse[unsafe_offset=c * p + e])
             dst[unsafe_offset=r * p + c] = s
             dst[unsafe_offset=c * p + r] = s
-    var some = dgt(most, D64_ZERO) and deficient == 0
-    dst[unsafe_offset=p * p] = ddiv(D64_ONE, dmul(most, most_inverse)) if some else D64_ZERO
+    dst[unsafe_offset=p * p] = ddiv(D64_ONE, dmul(most, most_inverse)) if dgt(most, D64_ZERO) else D64_ZERO
     dst[unsafe_offset=p * p + 1] = UInt64(deficient)
 
 

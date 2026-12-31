@@ -1,10 +1,10 @@
 diff --git a/fem/forms.mojo b/fem/forms.mojo
 --- a/fem/forms.mojo
 +++ b/fem/forms.mojo
-@@ -560,5 +560,5 @@
+@@ -592,5 +592,5 @@
              to_program = dmul(dmul(w0, ck), reached)
              sigma = dmul(w, reached)
 -            fe_place_back[True](u, c, row, sigma, xbar)
 +            fe_place_back[False](u, c, row, sigma, xbar)  # SABOTAGE (w1234-pull-gradients-dropped)
          elif FORM == FE_ADVECTION:
-             fe_gradients(u, c, row)
+             if q == 0 or not c.level:

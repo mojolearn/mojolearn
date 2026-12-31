@@ -13,8 +13,10 @@ THE STEPS, with what each reads of `StepInts` (a0 .. a7; "at" a place in the int
   a format        MK_KEY_LINE / MK_KEY (of blocks) / MK_KEY_DIAGONAL, the sort, MK_HEAD, the scan, then MK_MERGE and MK_POINTERS (csr, csc),
                   MK_TO_DIAGONALS (dia) or MK_TO_BLOCKS (bsr)
 No allocation, launch or state."""
-from core.d64_words import D64_SIGN, dadd, dfrom_int, dmul
+from std.memory import bitcast
+from core.d64_words import D64_NAN, D64_SIGN, dabs, dadd, dcanon, dfrom_f32, dfrom_int, disnan, dlt, dmul, dto_f32, dto_int
 from core.philox import philox4x32_10
+from core.soft_f64 import sf64_from_i64
 from core.step_run import StepBody, StepInts
 from core.step_words import StepInt32s, StepUInt64s
 
@@ -54,6 +56,21 @@ comptime MK_ZERO_WORDS = 20  # a0 word at
 comptime MK_SCAN_PART = 21  # the counts at a0, a1 of them: SCAN_PART counts as offsets from the part's start, its total at a2 + the part
 comptime MK_SCAN_ADD = 22  # a1 + 1 items: a count's offset with those of the parts before it (offsets at a2); the last, the whole total
 comptime MK_KEY_LINE = 23  # MK_KEY of single lines, no division: a0 .. a3 as there
+comptime MK_LINES_OF = 24  # the line of entry t: a0 the offsets at, a1 the lines, a2 the lines' numbers at
+comptime MK_COPY = 25  # entry t: a0, a1 its row and column at, a2 its value word at, a3, a4, a5 where they go
+comptime MK_SPREAD = 26  # the one word at a0, at a1 and on
+# ---- arrays that a caller has on the device, into this call's words and out of them (core/device_lent.mojo; no host step runs them)
+comptime MK_DENSE_CELL = 27  # cell t of a dense matrix by rows: a0 its columns, a1 the row at, a2 the column at
+comptime MK_FROM_F32 = 28  # a float32's bits at a0 as the float64 word at a1
+comptime MK_FROM_I32 = 29  # an int32 at a0 as the integer word at a1
+comptime MK_REAL_OF = 30  # the integer word at a0 as a float64's at a1
+comptime MK_ROUND = 31  # the float64 word at a0 as the nearest float32's, at a1
+comptime MK_CUT = 32  # the float64 word at a0 cut to an integer, at a1
+comptime MK_WRAP = 33  # the integer word at a0 as an int32's, at a1
+comptime MK_TO_F32 = 34  # the float64 word at a0 as the bits of the nearest float32, at a1
+comptime MK_TO_I32 = 35  # the integer word at a0 as an int32, at a1
+comptime MK_CANON = 36  # the float64 word at a0, a NaN as the one quiet NaN, at a1
+comptime MK_COPY_WORDS = 37  # the word at a0, at a1
 
 comptime KEEP_VALID = 0  # the entries with a column
 comptime KEEP_LOWER = 1  # row + k >= column
@@ -66,6 +83,8 @@ comptime _DRAW_PLACE = UInt32(0x53504D41)
 comptime _DRAW_VALUE = UInt32(0x53505641)
 comptime _ROUNDS = 6
 comptime _TWO_POW_M53 = UInt64(0x3CA0000000000000)
+#: 9.2e18: a float64 below it in size has its whole part in an int64
+comptime _CUT_MOST = bitcast[DType.uint64](Float64(9.2e18))
 
 
 @always_inline
@@ -84,6 +103,20 @@ def scan_room(n: Int) -> Int:
         left = (left + SCAN_PART - 1) // SCAN_PART
         room += left + 1
     return room
+
+
+@always_inline
+def line_of(i: StepInt32s, at: Int, lines: Int, k: Int) -> Int:
+    """The line whose run of the ascending offsets at `at` holds k: the last one that begins at or before it."""
+    var lo = 0
+    var hi = lines
+    while hi - lo > 1:
+        var mid = (lo + hi) // 2
+        if Int(i.load(at + mid)) <= k:
+            lo = mid
+        else:
+            hi = mid
+    return lo
 
 
 @always_inline
@@ -294,6 +327,42 @@ struct MakeBody(StepBody):
                 i.store(k, run)
                 run += here
             i.store(q.a2 + t, run)
+        elif STEP == MK_LINES_OF:
+            i.store(q.a2 + t, Int32(line_of(i, q.a0, q.a1, t)))
+        elif STEP == MK_COPY:
+            i.store(q.a3 + t, i.load(q.a0 + t))
+            i.store(q.a4 + t, i.load(q.a1 + t))
+            u.store(q.a5 + t, u.load(q.a2 + t))
+        elif STEP == MK_SPREAD:
+            u.store(q.a1 + t, u.load(q.a0))
+        elif STEP == MK_DENSE_CELL:
+            var row = t // q.a0
+            i.store(q.a1 + t, Int32(row))
+            i.store(q.a2 + t, Int32(t - row * q.a0))
+        elif STEP == MK_FROM_F32:
+            u.store(q.a1 + t, dcanon(dfrom_f32(bitcast[DType.float32](i.load(q.a0 + t)))))
+        elif STEP == MK_FROM_I32:
+            u.store(q.a1 + t, UInt64(Int(i.load(q.a0 + t))))
+        elif STEP == MK_REAL_OF:
+            u.store(q.a1 + t, sf64_from_i64(Int(u.load(q.a0 + t).cast[DType.int64]())))
+        elif STEP == MK_ROUND:
+            var w = u.load(q.a0 + t)
+            u.store(q.a1 + t, D64_NAN if disnan(w) else dfrom_f32(dto_f32(w)))
+        elif STEP == MK_CUT:
+            # (formats/sparse_values.mojo `real_as`: what an int64 does not hold is 0)
+            var w = u.load(q.a0 + t)
+            u.store(q.a1 + t, UInt64(dto_int(w)) if dlt(dabs(w), _CUT_MOST) else UInt64(0))
+        elif STEP == MK_WRAP:
+            u.store(q.a1 + t, UInt64(Int(u.load(q.a0 + t).cast[DType.int32]())))
+        elif STEP == MK_TO_F32:
+            var w = u.load(q.a0 + t)
+            i.store(q.a1 + t, Int32(0x7FC00000) if disnan(w) else bitcast[DType.int32](dto_f32(w)))
+        elif STEP == MK_TO_I32:
+            i.store(q.a1 + t, u.load(q.a0 + t).cast[DType.int32]())
+        elif STEP == MK_COPY_WORDS:
+            u.store(q.a1 + t, u.load(q.a0 + t))
+        elif STEP == MK_CANON:
+            u.store(q.a1 + t, dcanon(u.load(q.a0 + t)))
         else:
             comptime assert STEP == MK_SCAN_ADD
             var before = i.load(q.a2 + (t // SCAN_PART if t < q.a1 else (q.a1 + SCAN_PART - 1) // SCAN_PART))

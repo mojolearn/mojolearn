@@ -15,7 +15,7 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.session_context import sequence_ctx
 from odr.observation import odr_observed
 from odr.packed import OdrData, OdrModel, data_of, model_of, ready_parameters, ready_plan, weight_form
-from odr.solve import ODR_PENALTY, OdrProblem
+from odr.solve import ODR_PENALTY, ODR_UNIT, OdrProblem
 from odr.words import (
     RM_PROGRAM, WF_DIAGONAL, WF_MATRICES, WF_MATRIX, WF_NONE, WF_NUMBER, WK_COVARIANCE, WK_DEVIATION, WK_WEIGHT, WR_ALPHA, WR_ITERATIONS, WR_LEN,
     WR_PENALTY, WR_RADIUS,
@@ -70,9 +70,8 @@ comptime _SSTOL = Float64(1.4901161193847656e-08)
 comptime _PARTOL = Float64(3.666852862501036e-11)
 comptime _PARTOL_IMPLICIT = Float64(6.055454452393343e-06)
 comptime ODR_MAXIT = 50
+comptime ODR_MAXIT_IMPLICIT = 100  # (of a restart too; SciPy's page says 50, ODRPACK's program takes 100)
 comptime ODR_MORE = 10
-#: the rounding unit of the programs' float64 values
-comptime _FCN_ERROR = Float64(2.220446049250313e-16)
 comptime _MOST_ITERATIONS = 16777216
 comptime _MOST = 2147483647
 
@@ -328,8 +327,8 @@ def _positive(values: List[Float64], name: String, where: String) raises:
 
 
 def _steps(a: F5IntPtr, q: F5IntPtr, model: OdrModel, central: Bool, mut g: OdrProblem, where: String) raises:
-    """stpb, stpd and ndigit: a derivative is taken by differences where its steps are given, or both where fcn's good digits are. The step
-    ndigit asks for is the one whose rounding and whose remainder are alike: the error's square root, or of a central difference its cube root."""
+    """stpb, stpd and ndigit: a derivative is taken by differences where its steps are given, or both where fcn's good digits are. The steps
+    ndigit asks for are ODRPACK's: 10^(-ndigit / 2 - 2), a hundredth of the error's square root, and of a central difference 10^(-ndigit / 3)."""
     g.central = central
     var digits = q[unsafe_offset=I_NDIGIT]
     var step = 0.0
@@ -337,8 +336,8 @@ def _steps(a: F5IntPtr, q: F5IntPtr, model: OdrModel, central: Bool, mut g: OdrP
         var power = 1.0
         for _ in range(min(digits, 16)):  # small-loop(the digits; 10^16 is exact)
             power *= 10.0
-        g.fcn_error = max(1.0 / power, _FCN_ERROR)
-        step = dv(dpow(dw(g.fcn_error), dw(1.0 / 3.0))) if central else dsqrt64(g.fcn_error)
+        g.fcn_error = max(1.0 / power, ODR_UNIT)
+        step = dv(dpow(dw(1.0 / power), dw(1.0 / 3.0))) if central else dsqrt64(1.0 / power) / 100.0
     if a[unsafe_offset=A_STPB] != 0:
         if g.given and model.given(1):
             raise Error("ValueError: " + where + ": stpb holds the steps of differences, and fjacb is the derivative in beta: give one of them")
@@ -399,13 +398,12 @@ def admit_state(a: F5IntPtr, q: F5IntPtr, k: Int, mut g: OdrProblem, where: Stri
 
 
 def admit_restart(a: F5IntPtr, q: F5IntPtr, mut g: OdrProblem, where: String) raises:
-    """restart_odr's own: iter more iterations, from the work of the last run or, without it, after the run of these arguments."""
+    """restart_odr's own: iter more iterations, from the work of the last run."""
+    if a[unsafe_offset=A_LAST_WORK] == 0:
+        raise Error("OdrError: cannot restart: run() has not been called before")
     var more = q[unsafe_offset=I_ITER] if q[unsafe_offset=I_ITER] >= 0 else ODR_MORE
     if more > _MOST_ITERATIONS:
         raise Error("ValueError: " + where + ": iter must be at most 16777216, got " + String(more))
-    if a[unsafe_offset=A_LAST_WORK] == 0:
-        g.more = more
-        return
     admit_state(a, q, A_LAST_WORK, g, where)
     g.maxit = more
 
@@ -473,7 +471,6 @@ def admit_problem(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed
         raise Error("ValueError: " + where + ": deriv 2 and 3 take fjacb and fjacd, and neither is given")
     if digits[3] == 1 and g.delta0_at == 0 and a[unsafe_offset=A_WORK] == 0:
         raise Error("ValueError: " + where + ": del_init 1 starts from the corrections given: give delta0, or work, whose first numbers they are")
-    g.fcn_error = _FCN_ERROR
     if not pulls:
         _steps(a, q, model, digits[1] == 1, g, where)
     if g.implicit:
@@ -496,7 +493,9 @@ def admit_problem(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, packed
     g.taufac = taufac if q[unsafe_offset=I_TAUFAC] != 0 and taufac > 0.0 and taufac <= 1.0 else 1.0
     g.sstol = _tolerance(q, f, I_SSTOL, F_SSTOL, _SSTOL)
     g.partol = _tolerance(q, f, I_PARTOL, F_PARTOL, _PARTOL_IMPLICIT if g.implicit else _PARTOL)
-    g.maxit = q[unsafe_offset=I_MAXIT] if q[unsafe_offset=I_MAXIT] >= 0 else (ODR_MORE if digits[4] == 1 else ODR_MAXIT)
+    g.maxit = q[unsafe_offset=I_MAXIT]
+    if g.maxit < 0:
+        g.maxit = ODR_MAXIT_IMPLICIT if g.implicit else (ODR_MORE if digits[4] == 1 else ODR_MAXIT)
     if g.maxit > _MOST_ITERATIONS:
         raise Error("ValueError: " + where + ": maxit must be at most 16777216, got " + String(g.maxit))
     if digits[4] == 1:

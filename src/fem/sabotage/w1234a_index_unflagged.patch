@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -119,5 +119,5 @@
+                 var v = Int(i.load(q.a1 + t * q.a2 + k))
+                 if v < 0 or v >= q.a3:
+-                    i.raise_to(sp(i, s, FQ_BAD) + FB_INDEX, Int32(1))
++                    i.raise_to(sp(i, s, FQ_BAD) + FB_INDEX, Int32(0))  # SABOTAGE (w1234a-index-unflagged)
+                     i.store(q.a1 + t * q.a2 + k, Int32(0))  # (the arena's own copy: the steps queued after this one read it)
+         elif STEP == FE_CHECK_NUMBERS:

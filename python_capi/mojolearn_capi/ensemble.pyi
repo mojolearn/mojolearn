@@ -117,6 +117,8 @@ class AdaBoostClassifier(_SavedEstimator):
         """The class probabilities of each row of X after each boosting round, float64 of shape (n_samples, rounds kept x n_classes): round s's probabilities are columns s n_classes to (s + 1) n_classes - 1."""
     def staged_decision_function(self, X: ArrayLike) -> NDArray:
         """The decision scores of each row of X after each boosting round, float64 of shape (n_samples, rounds kept x k), k 1 for two classes and n_classes for more: round s's scores are columns s k to (s + 1) k - 1."""
+    def staged_score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> NDArray:
+        """The mean accuracy on X and y after each boosting round: entry s is the (sample_weight-weighted) accuracy of the first s + 1 kept rounds, as score, float64 of length rounds kept."""
     def predict(self, X: ArrayLike) -> NDArray:
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0."""
     def score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> float:
@@ -161,6 +163,8 @@ class AdaBoostRegressor(_SavedEstimator):
         """The prediction of each row of X: the weighted median of the boosted regressors' predictions, weighted by estimator_weights_ (AdaBoost.R2)."""
     def staged_predict(self, X: ArrayLike) -> NDArray:
         """The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept)."""
+    def staged_score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> NDArray:
+        """The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept."""
     def score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> float:
         """The estimator's default score on `X` (and `y`): accuracy for a classifier, R^2 where the estimator serves it, the estimator's own score elsewhere."""
     feature_names_in_: NDArray

@@ -33,6 +33,8 @@ class DummyClassifier(_SavedEstimator):
         """The probability of each class for each row of X, shape (n_samples, n_classes) in the order of `classes_`; a list of such arrays, one an output, after a fit on several outputs."""
     def predict_log_proba(self, X: ArrayLike) -> NDArray | Varies:
         """The natural logarithm of predict_proba(X), of the same shape; -inf where a probability is 0."""
+    def score(self, X: ArrayLike | None, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> float:
+        """The accuracy of predict(X) against the labels `y`, weighted by `sample_weight` when given."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     def model_sha256(self) -> str:
@@ -72,6 +74,8 @@ class DummyRegressor(_SavedEstimator):
         """The learned value for each row of X, float32 of shape (n_samples,), or (n_samples, n_outputs) after a fit on several outputs."""
     def predict_std(self, X: ArrayLike) -> _DummyRegressor_predict_std:
         """The standard deviation of the prediction, zero everywhere, with the prediction: returns (std, mean), each of the shape predict returns."""
+    def score(self, X: ArrayLike | None, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> float:
+        """The coefficient of determination R^2 of predict(X) against `y`, weighted by `sample_weight` when given and averaged over the outputs: 0 for the mean of the same targets."""
     feature_names_in_: NDArray
     """Names of the features seen during fit (a DataFrame's string column names)."""
     def model_sha256(self) -> str:

@@ -28,6 +28,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Every error has a stable identifier** beside its words (`INVALID_ARGUMENT`, `NOT_FITTED`, `UNSUPPORTED_GRADIENT`, ...), with the
   operation, the argument and what is supported: `e.code` and `e.details` in Python, the same fields in every language. Warnings
   have them too: a fit that stopped early says `NOT_CONVERGED`.
+- **SciPy's own error classes keep their names**: `stats.sampling.UNURANError` (a density no sampler can be made of),
+  `odr.OdrError` (`restart` before `run`) and `stats.FitError`, which had reached its caller as a `ValueError`.
 - In Julia, R and MATLAB, which count from 1, the positions that graph, neighbour, assignment, sparse and image functions take and
   answer count from 1 too.
 
@@ -60,6 +62,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   nodes of an element; **`fem.locate_dofs`** finds the unknowns on tagged facets; **`fem.quadrature`** and **`fem.tabulate`** answer
   a cell's Gauss rule and an element's functions.
 - **`fem.dirichlet_bc`** holds unknowns of an assembled system at values and keeps a symmetric matrix symmetric.
+- The points of a refined mesh, of a function space and of a generated grid carry gradients in the points they are made from, so a shape is
+  differentiated through its refinement.
 - In a recording Session an assembled matrix and vector carry gradients in the coefficients, the source, the mesh's points and a
   program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
   gradient of a solution through the solve.
@@ -91,6 +95,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `_matrix` spellings: conversion between every pair, `dot`, `matmul`, `add`, `multiply`, `select`, `sum`, `max`, `diagonal`, `reshape` and
   the other methods of SciPy's types, computed on the device with the same bits on every one. In Python the operators and `A[rows, columns]`
   are those methods. A matrix is taken wherever a sparse matrix is: an estimator's `X`, the solvers, the functions of `sparse`.
+- Comparisons, `argmax`, `argmin`, `nonzero`, `asformat` and the functions of each number (`sin` to `sqrt`) are methods too. The older
+  `_matrix` spellings read `*` as the matrix product and `**` as the matrix power, as SciPy's do.
+- Inside a session a sparse matrix' arrays stay on the device from one operation to the next: conversions, products, arithmetic, reductions,
+  slices, stacks and Kronecker products copy nothing to the host and back.
 - A `dia` or `bsr` matrix multiplies by its own kernel, and `sparse.linalg.aslinearoperator` of one keeps it inside a solver.
 - A recorded product, conversion, sum or choice of rows has its gradient in the stored numbers, the pattern fixed.
 

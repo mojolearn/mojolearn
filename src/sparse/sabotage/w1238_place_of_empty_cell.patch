@@ -1,0 +1,7 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -397,3 +397,3 @@
+                     place = c
+-            if hi - lo < q.a3:  # (a zero there: it wins where it is better, or as good and before)
++            if hi - lo < 0 * q.a3:  # SABOTAGE w1238-place-of-empty-cell
+                 var first = hi == lo or num_beats[WHOLE, STEP == AR_LINE_ARGMAX](UInt64(0), best) or (
