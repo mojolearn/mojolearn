@@ -1,0 +1,8 @@
+diff --git a/ot/scaling.mojo b/ot/scaling.mojo
+--- a/ot/scaling.mojo
++++ b/ot/scaling.mojo
+@@ -369,3 +369,3 @@
+         var last = k == len(table)
+-        var word = r.number(ask.reg if last else table[k])
++        var word = r.number(2.0 * ask.reg if last else table[k])  # SABOTAGE w1291-last-reg-doubled
+         r.copied(word, f.words[SQ_REG], 1)

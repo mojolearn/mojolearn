@@ -158,3 +158,4 @@ HingeEmbeddingLoss
 MultiMarginLoss
 Nested
 _RawMinCovDet
+Sparsemax

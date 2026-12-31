@@ -75,6 +75,14 @@ def sides_there(mut x: SfArray) -> Bool:
     return True
 
 
+def sparse_lies(x: SfArray) -> Bool:
+    """Whether `x` is a sparse descriptor of at least one stored entry whose values lie on the device."""
+    if x.address == 0 or (x.dtype & SPARSE_LAYOUT_BIT) == 0:
+        return False
+    var given = _I64H(unsafe_from_address=x.address)
+    return on_device(Int(given[unsafe_offset=_DESC_DTYPE])) and given[unsafe_offset=_DESC_ENTRIES] > 0
+
+
 def sides_finite(address: Int, count: Int, wide: Bool) raises -> Bool:
     """Whether the `count` numbers at device `address` are all finite (`wide`: float64). Waits."""
     var ctx = process_ctx[TD_CTX_SLOT]()
@@ -215,6 +223,46 @@ def dense_triangle(address: Int, wide: Bool, n: Int, lower: Bool, unit: Bool, ot
         _triangle_found[DType.uint64](ctx, address, n, lower, unit, found, first)
     else:
         _triangle_found[DType.uint32](ctx, address, n, lower, unit, found, first)
+    _triangle_refused(ctx, found^, first^, other)
+
+
+def words_triangle_kernel(ptr: I32Ptr, idx: I32Ptr, val: StPtr, order: Int64, lower: Int64, unit: Int64, found: I32Ptr, first: I32Ptr):
+    """`triangle_kernel` of row r of a CSR matrix of float64 words, a stored zero being no number."""
+    var r = _gid()
+    if r >= Int(order):
+        return
+    var own = unit != 0
+    var outside = False
+    for e in range(Int(ptr.unsafe_load(r)), Int(ptr.unsafe_load(r + 1))):  # the row's entries
+        if (val.unsafe_load(e) << 1) == 0:
+            continue
+        var c = Int(idx.unsafe_load(e))
+        if c == r:
+            own = True
+        elif (c < r) != (lower != 0) and not outside:
+            outside = True
+            first.unsafe_store(r, Int32(c))
+            _ = Atomic.min(found.unsafe_offset(1), Int32(r))
+    if not own:
+        found.unsafe_store(0, Int32(1))
+
+
+def words_triangle(ptr: I32Ptr, idx: I32Ptr, val: StPtr, n: Int, lower: Bool, unit: Bool, other: String) raises:
+    """(audit w1303) `dense_triangle` of a CSR matrix of n rows whose words are a run's on the device. Waits."""
+    var ctx = process_ctx[TD_CTX_SLOT]()
+    var found = ctx.enqueue_create_buffer[DType.int32](2)
+    var first = ctx.enqueue_create_buffer[DType.int32](n)
+    ctx.enqueue_memset(found, Int32(2147483647))
+    ctx.enqueue_memset(first, Int32(0))
+    ctx.enqueue_function[words_triangle_kernel](
+        ptr, idx, val, Int64(n), Int64(1 if lower else 0), Int64(1 if unit else 0), found.unsafe_ptr(), first.unsafe_ptr(),
+        grid_dim=_grid(n), block_dim=GE_TPB)
+    _triangle_refused(ctx, found^, first^, other)
+
+
+def _triangle_refused(ctx: DeviceContext, var found: DeviceBuffer[DType.int32], var first: DeviceBuffer[DType.int32],
+                      other: String) raises:
+    """The refusals of a triangle's launch, from its words. Waits; the host reads two words, a third for a refusal."""
     var home = List[Int32](length=2, fill=Int32(0))
     ctx.enqueue_copy(dst_ptr=home.unsafe_ptr(), src_buf=found)
     ctx.synchronize()

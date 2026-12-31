@@ -27,6 +27,11 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
                       outi (i32 d x SC_KS_OI), outf (f32 d x SC_KS_OF)]
                    p [n1, n2, d, alternative, method, labelled, omit (NaNs left out), lines] (two samples of any
                       rank: `ks_two_sample_plan` and `ks_sample` below)
+  SC_OP_KS_LENT    a [s1, s2 (hand-off words of samples on the device, core/fold_x_word.mojo, or host words), then the device
+                      addresses of the answers: statistic, p-value, place, sign (d elements each)]
+                   p [SC_OP_KS's 8, the answers' size (1 float32 / int32, 2 binary64 / int64), 1 where a NaN is refused, then
+                      SC_KS_SAMPLE_WORDS a sample]. A GPU column's alone; answers 1 where a NaN refuses the call
+                      (`ks_there` below)
   SC_OP_LOGIT      a [x (f32 n x p), y (i32 n), beta (f32 k: the intercept first), out_vec (f32 6k), out_cov (f32 k^2),
                       out_sc (f32 10), status (i32 1)]
                    p [n, p, fit_intercept, cov_type]   f [l2 strength 1 / C (0 unpenalized), alpha]
@@ -46,9 +51,10 @@ layouts (a: addresses, p: Int words, f: Float64 words); x_prep/scorecard.mojo ha
                    p [m, method, maxiter, flags (1 is_sorted, 2 returnsorted), alpha, cm, sidak level, bonferroni
                       level (float64 bits)]
 Every call is synchronous; the caller keeps every addressed buffer alive until it returns and calls with the GIL
-released. A leaf of the prep family (no device import), so both columns and their callers read the one layout.
+released. A leaf of the prep family (the floor and axis_plan alone, no launch), so both columns and their callers read the one layout.
 """
-from core.fn_entry_kit import FnArray, FnF32, fn_as_f32, fn_strided_f32
+from core.device_lent import LentAnswers, is_lent_word
+from core.fn_entry_kit import FnArray, FnF32, FnResult, fn_as_f32, fn_strided_f32
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from x_prep.axis_plan import _Plan, _aligned, _axes_reduced, _broadcast, _count, _desc, _plan_of
@@ -66,7 +72,11 @@ comptime SC_OP_PADJUST = 7
 comptime SC_OP_MULTITEST = 8
 #: lane w1047 (2026-12-28): the inference of a class-weighted or multinomial logistic fit
 comptime SC_OP_MLOGIT = 9
-comptime SC_OPERATION_COUNT = 10
+#: lane w1280 (2026-12-31): SC_OP_KS of a call that was lent a sample on the device, whose answers stay there
+comptime SC_OP_KS_LENT = 10
+comptime SC_OPERATION_COUNT = 11
+#: a sample's words in SC_OP_KS_LENT's integers: its values, then `_desc`'s rank, extents and steps (rank 0: it stands as it is read)
+comptime SC_KS_SAMPLE_WORDS = 18
 
 
 def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int) raises:
@@ -97,6 +107,10 @@ def sc_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
     elif operation == SC_OP_KS:
         want_a = 4
         want_p = 8
+        want_f = 0
+    elif operation == SC_OP_KS_LENT:
+        want_a = 6
+        want_p = 10 + 2 * SC_KS_SAMPLE_WORDS
         want_f = 0
     elif operation == SC_OP_LOGIT:
         want_a = 7
@@ -197,6 +211,58 @@ def ks_sample(x: FnArray, target: _Plan, lines: Bool) raises -> FnF32:
         dims.append(desc[1 + k])
         steps.append(desc[1 + desc[0] + k])
     return fn_strided_f32(x, dims, steps)
+
+
+struct KsLentSamples(Movable):
+    """The two samples of a call of SC_OP_KS_LENT: their address words, their SC_KS_SAMPLE_WORDS integers, the host ones' words."""
+    var addresses: List[Int]
+    var ints: List[Int]
+    var held: List[FnF32]
+
+    def __init__(out self):
+        self.addresses = List[Int]()
+        self.ints = List[Int]()
+        self.held = List[FnF32]()
+
+    def stands(mut self, address: Int, count: Int):
+        """A sample of `count` values that lie as SC_OP_KS reads them."""
+        self.addresses.append(address)
+        self.ints.append(count)
+        for _ in range(SC_KS_SAMPLE_WORDS - 1):  # small-loop(no descriptor)
+            self.ints.append(0)
+
+    def sample(mut self, x: FnArray, target: _Plan, lines: Bool) raises:
+        """Sample `x`: laid out on the device by the operation where it lies there, else on the host, as `ks_sample` always does."""
+        if not is_lent_word(x.address):
+            self.held.append(ks_sample(x, target, lines))
+            self.stands(self.held[len(self.held) - 1].address, target.d * target.n)
+            return
+        var laid = False
+        var desc = _desc(x.dims, target, lines, laid)
+        self.stands(x.address, x.count())
+        if not laid:
+            for k in range(len(desc)):  # small-loop(the descriptor)
+                self.ints[len(self.ints) - SC_KS_SAMPLE_WORDS + 1 + k] = desc[k]
+
+
+def ks_there(table: NativeDescriptorCall, samples: KsLentSamples, plan: KsTwoSample, mut answers: LentAnswers, mut fields: FnResult,
+             narrow: Bool, refusal: String) raises:
+    """The two-sample test of a call that was lent a sample on the device, in one call of the column's table: `fields` 0 to 3 (the
+    statistic, its p-value, where it is attained, its sign) are `answers`' device words, float32 and int32 (`narrow`) or float64 and
+    int64. `refusal`: the words that refuse a NaN in a sample (none: it is answered). For stats.ks_2samp (survival/
+    scorecard_fn_entry.mojo), stats.kstest and stats.mstats' tests (x_prep/stats_ktests_entry.mojo, stats_masked_entry.mojo)."""
+    var addresses = samples.addresses.copy()
+    for k in range(4):  # small-loop(the four answers)
+        addresses.append(answers.alloc(fields, k, plan.shape))
+    if plan.d == 0:
+        return
+    var ints = plan.words.copy()
+    ints.append(1 if narrow else 2)
+    ints.append(1 if refusal.byte_length() > 0 else 0)
+    ints.extend(samples.ints.copy())
+    if native_descriptor_call(table, SC_OP_KS_LENT, addresses, ints, List[Float64]()) != 0:
+        raise Error(refusal)
+    _ = len(samples.held)  # the host samples, alive past the call
 
 
 def sc_call(entry: NativeDescriptorCall, operation: Int, addresses: List[Int], ints: List[Int],

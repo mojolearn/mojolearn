@@ -78,6 +78,7 @@ from sensitivity.rules_sensitivity import rule_rows_sensitivity
 from constants.rules_constants import rule_rows_constants
 from plots.rules_plots import rule_rows_plots
 from manifoldopt.rules_manifoldopt import rule_rows_manifoldopt
+from ot.rules_ot import rule_rows_ot
 from multigrid.rules_multigrid import rule_rows_multigrid
 from fem.rules_fem import rule_rows_fem
 from sindy.rules_sindy import rule_rows_sindy
@@ -264,6 +265,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_vi(operation, ask, made):  # variational inference's (unit vi)
         return
     if rule_rows_manifoldopt(operation, ask, made):  # optimization over manifolds' (unit manifoldopt)
+        return
+    if rule_rows_ot(operation, ask, made):  # optimal transport's (unit ot)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return

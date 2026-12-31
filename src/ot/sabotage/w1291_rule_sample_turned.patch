@@ -1,0 +1,8 @@
+diff --git a/ot/rules_ot.mojo b/ot/rules_ot.mojo
+--- a/ot/rules_ot.mojo
++++ b/ot/rules_ot.mojo
+@@ -793,3 +793,3 @@
+         var step = s.p.sub(_shared(s, held, image), known)
+-        made = s.p.add(x, _index(s.p, step, [nearest], [s.p.dim(x, 0)]))
++        made = s.p.add(s.p.sub(s.p.scale(s.hold(x), Float32(2)), x), _index(s.p, step, [nearest], [s.p.dim(x, 0)]))  # SABOTAGE w1291-rule-sample-turned
+     var answer = s.answer

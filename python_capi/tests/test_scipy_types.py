@@ -242,6 +242,24 @@ def test_fit_error_and_the_warnings():
         assert isinstance(error, getattr(module, word)) and isinstance(error, ValueError)
         assert str(error) == "the file is no such file" and error.code == "INVALID_ARGUMENT"
     assert issubclass(ml.io.arff.ParseArffError, ml.io.arff.ArffError) and issubclass(ml.io.arff.ArffError, OSError)
+    # what a caller of sparse.linalg, cluster.vq, sparse.csgraph, optimize and spatial catches by SciPy's name, and by the class before
+    for word, module, before, code in (
+            ("ArpackNoConvergence", ml.sparse.linalg, RuntimeError, "NOT_CONVERGED"),
+            ("ClusterError", ml.cluster.vq, RuntimeError, "NOT_CONVERGED"),
+            ("NegativeCycleError", ml.sparse.csgraph, ValueError, "INVALID_ARGUMENT"),
+            ("NoConvergence", ml.optimize, RuntimeError, "NOT_CONVERGED"),
+            ("QhullError", ml.spatial, RuntimeError, "INVALID_ARGUMENT")):
+        error = rt._exception(word + ": it is so")
+        assert isinstance(error, getattr(module, word)) and isinstance(error, before)
+        assert str(error) == "it is so" and error.code == code
+    assert issubclass(ml.sparse.linalg.ArpackNoConvergence, ml.sparse.linalg.ArpackError)
+    # a notice's category raises the class that SciPy has in that module
+    for number, module, name in ((9, ml.optimize, "OptimizeWarning"), (15, ml.sparse.linalg, "MatrixRankWarning"),
+                                 (16, ml.integrate, "IntegrationWarning"), (17, ml.integrate, "ODEintWarning"),
+                                 (18, ml.signal, "BadCoefficients"), (19, ml.io, "MatWriteWarning"),
+                                 (20, ml.io.wavfile, "WavFileWarning")):
+        found = rt._warning_class(number)
+        assert found.__name__ == name and issubclass(found, Warning) and issubclass(getattr(module, name), UserWarning)
     for name in ("ConstantInputWarning", "NearConstantInputWarning"):
         assert issubclass(getattr(ml.stats, name), ml.stats.DegenerateDataWarning)
     assert issubclass(ml.stats.DegenerateDataWarning, RuntimeWarning)

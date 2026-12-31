@@ -204,6 +204,11 @@ comptime IC_FILLED = 169     # how many places a row holds before the NaN that f
 comptime IC_PADE_ROW = 170   # the equations of a Pade denominator (interpolate/field_cells.mojo)
 comptime IC_PADE = 171       # the coefficients of the approximant
 comptime IC_RATIONAL_BACK = 172  # a node's weight at the node's own place
+# (Schoenberg and Whitney's condition, interpolate/knot_cells.mojo)
+comptime IC_SITES_HEAVY = 173  # how many sites of a run have a weight above 0
+comptime IC_SITES_BEFORE = 174  # those counts as the ones before each run
+comptime IC_SITES_OWN = 175  # the sites that one B-spline holds, by those counts
+comptime IC_SITES_DETERMINE = 176  # whether each B-spline has one of its own
 
 # ---- the knots of a spline through data
 comptime KNOTS_BETWEEN = 0   # no condition at the ends: the places without the first and last few

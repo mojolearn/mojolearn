@@ -491,3 +491,5 @@ infer.svi_update	owed	the derivative of one step in args and svi_state: a produc
 # ---- lane w1300: optimization over manifolds
 manifoldopt.random_*	draw	points and tangents drawn by a seed
 manifoldopt.typical_dist	undefined	it takes the sizes of a manifold
+# ---- lane w1291: optimal transport
+ot.da.transport_new	undefined	it takes nothing: the empty arrays a transport object holds before its fit

@@ -122,6 +122,29 @@ comptime DLC_BINOM_MODE = 123
 comptime DLC_AT_SCALE = 124
 comptime DLC_INSIDE = 125
 comptime DLC_NO_MASS = 126
+#: a censored value as a row (low, high), and the numbers or rows of a block that a refusal is told by (lane w1280: a call whose
+#: arrays lie on the device; core/censored_rows.mojo does the same over host memory)
+comptime DLC_ROW = 127
+comptime DLC_BREAKS = 128
+#: how a value becomes a row: known; known to lie below it; above it; above, or below, it where its flag is set, else known; the
+#: value and the other array's are the two ends; a row already. The last: a count as the int64 it is
+comptime ROW_KNOWN = 0
+comptime ROW_BELOW = 1
+comptime ROW_ABOVE = 2
+comptime ROW_FLAG_ABOVE = 3
+comptime ROW_FLAG_BELOW = 4
+comptime ROW_ENDS = 5
+comptime ROW_ITSELF = 6
+comptime ROW_COUNT = 7
+#: what is counted: of numbers, a NaN, one that is not finite, one outside [0, 1]; of rows, a NaN, both ends infinite, the first above
+#: the second, two ends that differ
+comptime BREAKS_NAN = 0
+comptime BREAKS_INFINITE = 1
+comptime BREAKS_OUTSIDE = 2
+comptime BREAKS_ROW_NAN = 3
+comptime BREAKS_ROW_INFINITE = 4
+comptime BREAKS_ROW_TURNED = 5
+comptime BREAKS_ROW_CENSORED = 6
 #: + a row of `corner_law`
 comptime DLC_CORNER = 130
 comptime CORNER_LAWS = 12
@@ -226,7 +249,7 @@ def law_cell_known(cell: Int) -> Bool:
         return op == DLO_AFFINE or op == DLO_TRUNC or op == DLO_ORDER or op == DLO_RECIP
     if cell > DLC_FORTH and cell <= DLC_FORTH + DLO_POWER:
         return cell != DLC_FORTH + DLO_ORDER and cell != DLC_FORTH + DLO_TRUNC_FAR
-    return cell >= DLC_BETWEEN and cell < DLC_COUNT and (cell <= DLC_NO_MASS or cell >= DLC_CORNER)
+    return cell >= DLC_BETWEEN and cell < DLC_COUNT and (cell <= DLC_BREAKS or cell >= DLC_CORNER)
 
 
 # ================================================================ small shared pieces
@@ -1200,6 +1223,57 @@ def _fold(b: Int, a: LawArgs, w: TailsP):
     w[unsafe_offset=a.i4 + b] = D64_NAN if disnan(w[unsafe_offset=a.i3 + b]) else dcanon(total)
 
 
+@always_inline
+def _row(i: Int, a: LawArgs, w: TailsP):
+    """Value i as a row (low, high): i0 the values, i1 the flags or the other ends, i2 the first row's place, i3 the kind (ROW_*)."""
+    if a.i3 == ROW_COUNT:
+        w[unsafe_offset=a.i2 + i] = UInt64(dto_int(w[unsafe_offset=a.i0 + i]))
+        return
+    var low: D64
+    var high: D64
+    if a.i3 == ROW_ITSELF:
+        low = w[unsafe_offset=a.i0 + 2 * i]
+        high = w[unsafe_offset=a.i0 + 2 * i + 1]
+    else:
+        low = w[unsafe_offset=a.i0 + i]
+        high = low
+        if a.i3 == ROW_ENDS:
+            high = w[unsafe_offset=a.i1 + i]
+        elif a.i3 == ROW_BELOW or (a.i3 == ROW_FLAG_BELOW and not deq(w[unsafe_offset=a.i1 + i], D64_ZERO)):
+            low = D64_NEG_INF
+        elif a.i3 == ROW_ABOVE or (a.i3 == ROW_FLAG_ABOVE and not deq(w[unsafe_offset=a.i1 + i], D64_ZERO)):
+            high = D64_INF
+    w[unsafe_offset=a.i2 + 2 * i] = low
+    w[unsafe_offset=a.i2 + 2 * i + 1] = high
+
+
+@always_inline
+def _breaks(c: Int, a: LawArgs, w: TailsP):
+    """How many numbers (or rows) of block c break a rule: i0 the numbers, i1 how many, i2 the rule (BREAKS_*), i3 the answer."""
+    var found = 0
+    for t in range(c * LAW_SUM_BLOCK, min((c + 1) * LAW_SUM_BLOCK, a.i1)):  # small-loop(one block's numbers)
+        var broken: Bool
+        if a.i2 <= BREAKS_OUTSIDE:
+            var v = w[unsafe_offset=a.i0 + t]
+            if a.i2 == BREAKS_OUTSIDE:
+                broken = dlt(v, D64_ZERO) or dgt(v, D64_ONE)
+            else:
+                broken = disnan(v) or (a.i2 == BREAKS_INFINITE and deq(dabs(v), D64_INF))
+        else:
+            var low = w[unsafe_offset=a.i0 + 2 * t]
+            var high = w[unsafe_offset=a.i0 + 2 * t + 1]
+            if a.i2 == BREAKS_ROW_NAN:
+                broken = disnan(low) or disnan(high)
+            elif a.i2 == BREAKS_ROW_INFINITE:
+                broken = deq(dabs(low), D64_INF) and deq(dabs(high), D64_INF)
+            elif a.i2 == BREAKS_ROW_TURNED:
+                broken = dgt(low, high)
+            else:
+                broken = not deq(low, high)
+        found += 1 if broken else 0
+    w[unsafe_offset=a.i3 + c] = dfrom_int(found)
+
+
 # ================================================================ the rest: one line of arithmetic a cell
 
 
@@ -1437,5 +1511,9 @@ def law_cell[CELL: Int](i: Int, a: LawArgs, w: TailsP):
     elif CELL == DLC_NO_MASS:
         # a continuous law's mass at a point: i0 its log density (NaN where it has none), i1 the answer, i2 1 for the logarithm
         w[unsafe_offset=a.i1 + i] = D64_NAN if disnan(w[unsafe_offset=a.i0 + i]) else (D64_NEG_INF if a.i2 != 0 else D64_ZERO)
+    elif CELL == DLC_ROW:
+        _row(i, a, w)
+    elif CELL == DLC_BREAKS:
+        _breaks(i, a, w)
     else:
         _corner[CELL - DLC_CORNER](i, a, w)

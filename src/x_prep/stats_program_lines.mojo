@@ -10,9 +10,12 @@ A line's samples stand one behind the other in one row, written by the statistic
 (x_prep/stats_nulls_run.mojo `simulated_lines`). The program of every row is evaluated side by side by the optimizers' unit in 64-bit
 words (optimize/program_over.mojo PROGRAM_SAMPLES, through optimize/seam_program_points.mojo). On a GPU library the rows are made and
 read in device memory: they are an answer of the statistics program that is copied into a buffer of this call's (x_prep/fn_prog_run.mojo
-`fn_prog_run_kept`) and never brought home; the program's answers, one a line, come home, for they are fields of the RESULT.
+`fn_prog_run_kept`) and never brought home; the program's answers, one a line, stay there too (`LineAnswers`), where the statistics program
+that forms the p-values reads them.
 
-CARE: once per call; one statistics program and one evaluation a batch of rows (PL_CELLS elements). State: none."""
+CARE: once per call; one statistics program, one evaluation and one copy of its answers a batch of rows (PL_CELLS elements). State: none."""
+from max.gpu.host import DeviceBuffer
+
 from core.d64_words import D64
 from core.device_lent import LentSlots
 from core.env_switches import xprep_r3
@@ -51,6 +54,49 @@ struct LineProgram(Movable):
         return self.first + self.second
 
 
+struct LineAnswers(Movable):
+    """The program's answers, a float64 word a line, at most `count`: in host memory, on a GPU library in a device buffer. Named after the
+    run that reads `owner`."""
+    var home: List[Float64]
+    var there: List[DeviceBuffer[DType.uint64]]  # the one buffer; none on the host, and none of no answers
+    var slots: LentSlots
+    var made: Int
+
+    def __init__(out self, count: Int) raises:
+        self.home = List[Float64]()
+        self.there = List[DeviceBuffer[DType.uint64]]()
+        self.slots = LentSlots()
+        self.made = 0
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self.home.reserve(count)
+        else:
+            if count > 0:
+                self.there.append(sequence_ctx().enqueue_create_buffer[DType.uint64](count))
+
+    def take(mut self, request: ProgramRequest, rows: Int) raises:
+        """The `rows` answers of a request that has run, behind those already here."""
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            self.home.extend(request.values.copy())
+        else:
+            var ctx = sequence_ctx()
+            var part = self.there[0].create_sub_buffer[DType.uint64](self.made, rows)
+            ctx.enqueue_copy(dst_buf=part, src_buf=request.device[1])
+            ctx.synchronize()
+            _ = part^
+        self.made += rows
+
+    def owner(mut self) raises -> Int:
+        """The owner word of the answers for the statistics program that reads them: their host address, or their slot's hand-off word."""
+        if len(self.there) == 0:
+            return Int(self.home.unsafe_ptr())
+        return self.slots.word(Int(self.there[0].unsafe_ptr()), 2 * self.made, True)
+
+    def keep(self):
+        """Named after the run that reads `owner`."""
+        self.slots.keep()
+        _ = len(self.home) + len(self.there)
+
+
 def placed_lines(mut prog: EncProgram, x: Int, n: Int, y: Int, m: Int, rows: Int) -> Int:
     """`rows` lines of n words at `x` and of m at `y` (m 0: none) as rows of n + m, in words the run hands on."""
     var made = prog.alloc(2 * rows * (n + m))
@@ -60,8 +106,8 @@ def placed_lines(mut prog: EncProgram, x: Int, n: Int, y: Int, m: Int, rows: Int
     return made
 
 
-def line_answers(p: LineProgram, mut prog: EncProgram, made: Int, rows: Int, owners: List[Int], mut values: List[Float64]) raises:
-    """Runs `prog`, whose rows `placed_lines` left at `made`, and appends the program's answer of each row to `values`."""
+def line_answers(p: LineProgram, mut prog: EncProgram, made: Int, rows: Int, owners: List[Int], mut values: LineAnswers) raises:
+    """Runs `prog`, whose rows `placed_lines` left at `made`, and puts the program's answer of each row behind those of `values`."""
     var cells = rows * p.each()
     var request = ProgramRequest(PROGRAM_SAMPLES, p.handle, p.name.copy(), p.where.copy(), cells, rows)
     request.lengths.append(p.first)
@@ -83,12 +129,14 @@ def line_answers(p: LineProgram, mut prog: EncProgram, made: Int, rows: Int, own
         slots.keep()
         _ = ran^
         request.device.append(there^)
+        request.keeps = True
         seam_program_over(request)
-    values.extend(request.values.copy())
+    values.take(request, rows)
+    _ = request^  # its answers, read above
 
 
-def drawn_answers(p: LineProgram, dist: Int, one: List[D64], two: List[D64], reps: Int, seed: UInt64, mut values: List[Float64]) raises:
-    """The program's answers of `reps` drawn lines, appended to `values`: the first sample from the law `dist` of the parameters `one`
+def drawn_answers(p: LineProgram, dist: Int, one: List[D64], two: List[D64], reps: Int, seed: UInt64, mut values: LineAnswers) raises:
+    """The program's answers of `reps` drawn lines, put behind those of `values`: the first sample from the law `dist` of the parameters `one`
     (x_prep/stats_ktests_entry.mojo `law_words`), the second of `two`."""
     var most = max(1, min(reps, PL_CELLS // max(1, p.each())))
     var first = 0

@@ -1,7 +1,7 @@
 diff --git a/formats/io_wave.mojo b/formats/io_wave.mojo
 --- a/formats/io_wave.mojo
 +++ b/formats/io_wave.mojo
-@@ -156,3 +156,3 @@
+@@ -171,3 +171,3 @@
      head.extend(String("RIFF").as_bytes())
 -    var after = 4 + 8 + (18 if real else 16) + (12 if real else 0) + 8 + bytes  # what follows the size
 +    var after = 12 + 8 + (18 if real else 16) + (12 if real else 0) + 8 + bytes  # SABOTAGE w1243-wav-size

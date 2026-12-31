@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -72,3 +72,3 @@
+                 acc = dadd(acc, dmul(u.load(at + 2 * p + 1), dexp(dsub(here, top))))
+-        return dadd(top, dlog(acc))
++        return top if dgt(acc, D64_ZERO) else D64_NEG_INF  # SABOTAGE w1291-top-alone
+     else:

@@ -11,6 +11,7 @@ on the host whatever device is given; the points of a transform and a filter of 
 signal/dual_window.mojo (a window's dual: on the column), signal/line_run.mojo (spline filters, smoother, ridge peaks,
 synchrony: on the column), signal/taps_back.mojo (upfirdn's gradient in its taps: on the column),
 signal/lti_fn.mojo (the responses of discrete systems: on the column). CARE: once per call. No state."""
+from core.device_lent import on_device_array
 from core.fn_entry_kit import (
     FN_C128, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnResult, field_text, fn_floats, fn_ints, fn_is_integer, fn_shape_text,
     fn_text,
@@ -18,12 +19,15 @@ from core.fn_entry_kit import (
 from core.member_dtypes import MEMBER_BOOL
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
+from signal.design_cells import StepArgs
 from signal.extra_design import (
-    GivenMatrix, band_stop_order, comb, gammatone_checks, gammatone_sections, gammatone_taps, notch_or_peak, plane_taps,
-    spiral_points, states_completed, zoom_points,
+    band_stop_order, comb, gammatone_checks, gammatone_sections, gammatone_taps, notch_or_peak, plane_taps, spiral_points,
+    zoom_points,
 )
-from signal.filter_forms import matrix_given
+from signal.filter_forms import matrix_shaped
 from signal.fn_entry import _fft_faster
+from signal.form_cells import FC_ROOTS, FC_SPACED, FC_SPAN, FH_COLS, FH_ROOTS, FORM_HEAD, form_roots_words
+from signal.form_run import FORM_WORDS, FormRun
 from signal.line_run import (
     bell_values, mirror_filter, ridge_peaks, spline_coefficients, spline_smoothed, spline_values, synchronies, whittaker,
 )
@@ -32,11 +36,10 @@ from signal.device.sig_device import _SIG_DEVCTX_SLOT
 from signal.more_request import MO_ADDRESSES, MO_FLOATS, MO_INTS, mo_array, mo_complex, mo_lent, mo_list, mo_one, mo_whole_list, mo_word
 from signal.dual_window import closest_dual
 from signal.pole_place import place_poles
-from signal.poly_math import poly_roots
-from signal.result_put import put_f64, put_number, put_vector
-from signal.samples_fn_entry import analog_frequencies
+from signal.result_put import put_number, put_vector
 from signal.short_fft_fn import SF_FIRST, SF_LAST, short_time
 from signal.sig_math import C64
+from signal.system_run import line_given, roots_refused
 from signal.taps_back import upfirdn_backward
 
 comptime SE_ABI = "mojolearn.signal.extra.v1"
@@ -123,35 +126,95 @@ def _filters(operation: Int, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     return made^
 
 
-def _completed(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """abcd_normalize: arrays 0 .. 3, each may be missing."""
-    var m = List[GivenMatrix](capacity=4)
-    var given = List[Bool](capacity=4)
+def _completed[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """abcd_normalize: arrays 0 .. 3, each may be missing: one that is stands as zeros of the shape the others say. THERE: one of
+    them lies on the device, and all four answers stay there."""
     var names: List[String] = [String("A"), String("B"), String("C"), String("D")]
+    var given = List[Bool](capacity=4)
+    var rows = List[Int](length=4, fill=0)
+    var cols = List[Int](length=4, fill=0)
     for k in range(4):  # small-loop(the four matrices)
-        var one = GivenMatrix()
         var x = mo_array(a, q, k)
         given.append(x.given() or x.rank() > 0)
         if given[k]:
-            var rows = 0
-            var cols = 0
-            one.values = matrix_given(x, names[k], rows, cols)
-            one.rows = rows
-            one.cols = cols
-        m.append(one^)
-    var s = states_completed(m[0], m[1], m[2], m[3], given)
+            var r = 0
+            var c = 0
+            matrix_shaped(x, names[k], r, c)
+            rows[k] = r
+            cols[k] = c
+    if not (given[0] or given[1] or given[2]):
+        raise Error("ValueError: Dimension n is undefined for parameters A = B = C = None!")
+    if not (given[1] or given[3]):
+        raise Error("ValueError: Dimension p is undefined for parameters B = D = None!")
+    if not (given[2] or given[3]):
+        raise Error("ValueError: Dimension q is undefined for parameters C = D = None!")
+    var n = rows[0] if rows[0] != 0 else (rows[1] if rows[1] != 0 else cols[2])
+    var p = cols[1] if cols[1] != 0 else cols[3]
+    var outputs = rows[2] if rows[2] != 0 else rows[3]
+    var high: List[Int] = [n, n, outputs, outputs]
+    var wide: List[Int] = [n, p, n, p]
+    var t = FormRun[THERE](FORM_HEAD + (n + outputs) * (n + p), 1)
+    var at = FORM_HEAD
+    var places = List[Int](capacity=4)
+    for k in range(4):  # small-loop(the four matrices)
+        places.append(at)
+        at += high[k] * wide[k]
+        if rows[k] * cols[k] == 0:
+            t.run.clear(places[k], high[k] * wide[k])  # (the host's words are 0 as they are)
+            continue
+        if rows[k] != high[k] or cols[k] != wide[k]:
+            raise Error("ValueError: Parameter " + names[k] + " has shape (" + String(rows[k]) + ", " + String(cols[k])
+                        + ") but should be (" + String(high[k]) + ", " + String(wide[k]) + ")!")
+        t.numbers(places[k], mo_array(a, q, k))
     var made = FnResult(names^, List[Int](length=4, fill=FN_F64))
-    put_f64(made, 0, s.a, [s.n, s.n])
-    put_f64(made, 1, s.b, [s.n, s.inputs])
-    put_f64(made, 2, s.c, [s.outputs, s.n])
-    put_f64(made, 3, s.d, [s.outputs, s.inputs])
+    for k in range(4):  # small-loop(the four matrices)
+        t.answer(made, k, places[k], [high[k], wide[k]], FORM_WORDS)
+    t.give(made)
+    return made^
+
+
+def _frequencies_found[THERE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """findfreqs: arrays 0 num, 1 den; words 0 N, 1 kind (0 'ba', 1 'zp')."""
+    var above = mo_array(a, q, 0)
+    var below = mo_array(a, q, 1)
+    var nb = line_given(above, String("num"))
+    var na = line_given(below, String("den"))
+    var count = mo_word(q, 0)
+    if count < 0:
+        raise Error("ValueError: Number of samples, " + String(count) + ", must be non-negative.")
+    var z = FORM_HEAD
+    var p = z + 2 * nb
+    var ends = p + 2 * na
+    var w = ends + 2
+    var longer = max(max(nb, na), 1)
+    var num = w + count
+    var den = num + 2 * nb
+    var room = den + 2 * na
+    var of_roots = mo_word(q, 1) != 0
+    var t = FormRun[THERE](room if of_roots else room + 2 * form_roots_words(longer), max(nb, na))
+    t.run.put(FH_COLS, [UInt64(nb), UInt64(na)])
+    t.pairs(z if of_roots else num, above)
+    t.pairs(p if of_roots else den, below)
+    if of_roots:
+        t.run.put(FH_ROOTS, [UInt64(nb), UInt64(na)])
+    else:
+        t.run.run[FC_ROOTS](2, 1000 * longer * longer, StepArgs(num, den, z, p, room, form_roots_words(longer)))
+    t.run.run[FC_SPAN](1, 400, StepArgs(z, p, ends))
+    t.run.run[FC_SPACED](count, 200 * count, StepArgs(ends, w, count))
+    roots_refused(t.head())
+    var made = mo_one(String("w"), FN_F64)
+    t.answer(made, 0, w, [count], FORM_WORDS)
+    t.give(made)
     return made^
 
 
 def _method_chosen(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """choose_conv_method: what convolve's method='auto' takes for these two; word 0 the mode (0 full, 1 same, 2 valid)."""
+    """choose_conv_method: what convolve's method='auto' takes for these two, by their shapes and kinds alone, wherever they lie;
+    word 0 the mode (0 full, 1 same, 2 valid)."""
     var x = mo_array(a, q, 0)
     var y = mo_array(a, q, 1)
+    _ = on_device_array(x)
+    _ = on_device_array(y)
     var mode = mo_word(q, 0)
     if x.rank() != y.rank():
         raise Error("ValueError: mojolearn.signal.choose_conv_method: in1 and in2 should have the same dimensionality")
@@ -199,18 +262,10 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation <= SE_GAMMATONE:
         return _filters(operation, q, f)
     if operation == SE_FINDFREQS:
-        # arrays 0 num, 1 den; words 0 N, 1 kind (0 'ba', 1 'zp')
-        var num = mo_complex(mo_array(a, q, 0), String("num"))
-        var den = mo_complex(mo_array(a, q, 1), String("den"))
-        var count = mo_word(q, 0)
-        if count < 0:
-            raise Error("ValueError: Number of samples, " + String(count) + ", must be non-negative.")
-        if mo_word(q, 1) == 0:
-            num = poly_roots(num)
-            den = poly_roots(den)
-        var made = mo_one(String("w"), FN_F64)
-        put_vector(made, 0, analog_frequencies(num, den, count))
-        return made^
+        comptime if DEVICE:
+            if mo_lent(q):
+                return _frequencies_found[True](a, q)
+        return _frequencies_found[False](a, q)
     if operation == SE_BAND_STOP_OBJ:
         # floats 0 wp, 1 gpass, 2 gstop; lists 0 passb, 1 stopb; words 0 ind, 1 type
         var made = mo_one(String("n"), FN_F64)
@@ -218,7 +273,10 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
                                             mo_word(q, 1)))
         return made^
     if operation == SE_ABCD_NORMALIZE:
-        return _completed(a, q)
+        comptime if DEVICE:
+            if mo_lent(q):
+                return _completed[True](a, q)
+        return _completed[False](a, q)
     if operation == SE_CHOOSE_CONV_METHOD:
         return _method_chosen(a, q)
     if operation == SE_CZT_POINTS or operation == SE_CZT_OBJECT_POINTS or operation == SE_ZOOM_OBJECT_POINTS:
@@ -240,7 +298,10 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) ra
     if operation == SE_WHITTAKER_HENDERSON:
         return whittaker[DEVICE](a, q, f)
     if operation == SE_DFREQRESP or operation == SE_DBODE:
-        return respond_steps_frequencies[DEVICE](a, q, operation == SE_DBODE)
+        comptime if DEVICE:
+            if mo_lent(q):
+                return respond_steps_frequencies[DEVICE, True](a, q, operation == SE_DBODE)
+        return respond_steps_frequencies[DEVICE, False](a, q, operation == SE_DBODE)
     if operation == SE_FIND_PEAKS_CWT:
         return ridge_peaks[DEVICE](a, q, f)
     if operation == SE_PLACE_POLES:

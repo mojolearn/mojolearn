@@ -46,7 +46,9 @@ splu_solve (the triangle's test, the nonzeros, the levels of the rows), matrix_p
 onenormest. The factorizations, spsolve, splu, spilu and factorized, leave its values there and bring its STRUCTURE home once,
 counted: the ordering and the elimination tree are made of it on the host, each pivot of an ordering following the ones
 before it, and splu's factors, a sparse answer, are packed there for the next solve's admission. A SPARSE matrix' values on
-the device come home once, counted: its index arrays are host arrays, and the admission sorts and sums the entries by them.
+the device are read there by all of these, by inv and by norm: its index arrays, host arrays, are put in order on the host, and
+the values follow them on the device. They come home once, counted, for expm and norm's ord 2 and -2, whose host lists hold
+them, for a sparse b of spsolve, and for one factor of splu_solve beside a host one.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import inf
@@ -63,13 +65,14 @@ from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
 from core.member_dtypes import MEMBER_I8, MEMBER_U32
-from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_MATRIX_RANK, MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.neural_context import process_ctx
 from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_desc_read
 from decomposition.laplacian_nd import (
-    Grid, GridModes, grid_csr, grid_dense, grid_fits, grid_product, grid_product_there, grid_values, grid_vectors,
+    Grid, GridModes, GridRows, grid_csr, grid_dense, grid_dense_fits, grid_dense_there, grid_fits, grid_product, grid_product_there,
+    grid_values, grid_vectors, whole_out,
 )
 from decomposition.operator_times import OperatorTimes
 from decomposition.sparse_algebra_run import SpMat, sp_expm, sp_power, sp_power_of
@@ -85,15 +88,16 @@ from decomposition.sparse_lu_run import LU_PANEL, LU_RAN_DEVICE, LU_RAN_HOST, LU
 from decomposition.sparse_matrix64 import (
     SpCsr, SpD64, SpI32, sp_admit, sp_fields, sp_given, sp_identity, sp_send, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
-from decomposition.sparse_series import dense_structure, dense_words, series_sides
+from decomposition.sparse_series import dense_structure, dense_words, series_sides, sparse_pair, sparse_structure, sparse_words
 from decomposition.sparse_sides import (
-    HomeSides, dense_reach, dense_triangle, places_out, sides_finite, sides_in, sides_nan, sides_out, sides_there,
+    HomeSides, dense_reach, dense_triangle, places_out, sides_finite, sides_in, sides_nan, sides_out, sides_there, sparse_lies,
+    words_triangle,
 )
 from decomposition.sparse_spectral_run import singular_value
 from decomposition.sparse_square_run import SquareSolver, factor_solve, factor_solve_there
 from decomposition.sparse_work_cells import FD_LEAST, FD_MOST
 from decomposition.sparse_work_run import (
-    OneNorm, WkFold, WkWords, expm_action, expm_shift, frobenius, line_norms, onenorm_estimate, onenorm_exact,
+    OneNorm, WkFold, WkWords, expm_action, expm_shift, frobenius, frobenius_word, line_norms, onenorm_estimate, onenorm_exact,
     onenorm_of_operator, onenorm_there, reach, tri_solve, tri_solve_there,
 )
 from decomposition.structured_fn_entry import SfArray, _array, _finite, _numbers, _wide
@@ -224,11 +228,13 @@ def _square(x: SfArray, text: String) raises -> Int:
 
 
 def _matrix[DEVICE: Bool](x: SfArray, there: Bool, who: String) raises -> SpCsr:
-    """A square matrix to factor: the host's admission, or (`there`) of a dense one on the device its structure, for the
-    ordering, with its values left there (decomposition/sparse_series.mojo `dense_structure`)."""
+    """A square matrix to factor: the host's admission, or of one whose values lie on the device (`there`: a dense one) its structure,
+    for the ordering, with its values left there (decomposition/sparse_series.mojo `dense_structure`, `sparse_structure`)."""
     comptime if DEVICE:
         if there:
             return dense_structure[DEVICE](_lying(x))
+        if sparse_lies(x):
+            return sparse_structure[DEVICE](x, who)
     return sp_admit(x, who)
 
 
@@ -244,11 +250,9 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     var b = _array(a, q, 1)
     var there = sides_there(b)
     var x_there = sides_there(x)
-    var home = HomeSides()  # (a sparse b's values: the admission sorts and sums them on the host; A's too)
-    var home_x = HomeSides()
+    var home = HomeSides()  # (a sparse b's values: the admission sorts and sums them on the host)
     comptime if DEVICE:
         home.take(b)
-        home_x.take(x)
     var n = _square(x, "ValueError: matrix must be square (has shape " + fn_shape_text(x.dims) + ")")
     if b.rank() < 1 or b.rank() > 2 or b.dims[0] != n:
         raise Error("ValueError: matrix - rhs dimension mismatch (" + fn_shape_text(x.dims) + " - "
@@ -256,7 +260,6 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     var k = b.dims[1] if b.rank() == 2 else 1
     var single = _single(x, who) and _single(b, who)
     var matrix = _matrix[DEVICE](x, x_there, who)
-    home_x.keep()
     if sp_given(b) and k != 1:
         # SciPy: a sparse solution of a sparse matrix of right sides
         var sides = sp_turned(sp_admit(b, who))
@@ -297,8 +300,8 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     _served[DEVICE](lu.ran)
     _ordered_here(fields, who)
     if lu.singular:
-        # SciPy: MatrixRankWarning, a UserWarning, and NaN
-        fields.notice(MEMBER_NOTICE_CATEGORY_USER, String("Matrix is exactly singular"))
+        # SciPy: MatrixRankWarning, and NaN
+        fields.notice(MEMBER_NOTICE_CATEGORY_MATRIX_RANK, String("Matrix is exactly singular"))
         comptime if DEVICE:
             if there:
                 sides_nan(dst, single, n * k)
@@ -480,9 +483,6 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
     var who = names[operation - SD_SPLU].copy()
     var x = _array(a, q, 0)
     var there = sides_there(x)
-    var home = HomeSides()
-    comptime if DEVICE:
-        home.take(x)
     var n = _square(x, String("ValueError: can only factor square matrices"))
     if n == 0:
         raise Error("ValueError: mojolearn." + who + ": the matrix is empty")
@@ -512,7 +512,6 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
             raise Error("ValueError: mojolearn." + who + ": fill_factor must be at least 1")
         _drop_rules(asked.rule.value().copy() if asked.rule else String("basic,area"), drop_tol, dropping)
         var matrix = _matrix[DEVICE](x, there, who)
-        home.keep()
         var made = column_lu[DEVICE](matrix, sp_turned(matrix), dropping)
         _served[DEVICE](made.ran)
         if made.singular:
@@ -531,7 +530,6 @@ def _factor[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr,
         swap(perm_c, made.perm_c)
     else:
         var matrix = _matrix[DEVICE](x, there, who)
-        home.keep()
         var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), rules)
         _served[DEVICE](lu.ran)
         if lu.singular:
@@ -638,20 +636,42 @@ def _solution[DEVICE: Bool](y: StWords[DType.uint64, DEVICE], n: Int, k: Int, ds
     sp_words(y, n * k, dst, single)
 
 
+def _words_there[DEVICE: Bool](x: SfArray, who: String, turned: Bool, mut entries: Int) raises -> List[WkWords[DEVICE]]:
+    """A matrix whose values lie on the device, dense (`x.there`) or sparse, as a run's words, how many entries; `turned`: its
+    transpose is the last of the list, behind the matrix itself where that is sparse, for `_triangle_there`. An infinity or a NaN is
+    refused, as by the host's admission."""
+    if turned and not x.there:
+        return sparse_pair[DEVICE](x, who, entries)
+    var made = List[WkWords[DEVICE]]()
+    if x.there:
+        made.append(dense_words[DEVICE](x, turned, entries))
+        return made^
+    var lines = SpCsr(1, 1, 0)
+    made.append(sparse_words[DEVICE](x, who, False, lines))
+    entries = lines.nnz()
+    return made^
+
+
+def _triangle_there[DEVICE: Bool](x: SfArray, words: WkWords[DEVICE], lower: Bool, unit: Bool, other: String) raises:
+    """`_triangle` of a matrix on the device: a dense one's own numbers, or a sparse one's `words`."""
+    if x.there:
+        dense_triangle(x.address, x.dtype == FN_F64, x.dims[0], lower, unit, other)
+    else:
+        words_triangle(words.ptr.at(), words.idx.at(), words.val.at(), x.dims[0], lower, unit, other)
+
+
 def _splu_solve_there[DEVICE: Bool](
     low: SfArray, up: SfArray, b: SfArray, there: Bool, perm_r: SpI32, perm_c: SpI32, turned: Bool, single: Bool,
-    mut fields: FnResult,
+    who: String, mut fields: FnResult,
 ) raises:
-    """`_splu_solve` with two dense factors that lie on the device: no number of them is read on the host."""
+    """`_splu_solve` with two factors whose values lie on the device: no number of them is read on the host."""
     var n = low.dims[0]
     var low_entries = 0
     var up_entries = 0
-    var l = dense_words[DEVICE](low, turned, low_entries)  # (each refuses infs and NaNs first, as the host's admission)
-    var u = dense_words[DEVICE](up, turned, up_entries)
-    dense_triangle(low.address, low.dtype == FN_F64, n, True, True,
-                   String("mojolearn.sparse.linalg.splu_solve: L is not lower triangular: L"))
-    dense_triangle(up.address, up.dtype == FN_F64, n, False, False,
-                   String("mojolearn.sparse.linalg.splu_solve: U is not upper triangular: U"))
+    var l = _words_there[DEVICE](low, who, turned, low_entries)
+    var u = _words_there[DEVICE](up, who, turned, up_entries)
+    _triangle_there[DEVICE](low, l[0], True, True, String("mojolearn.sparse.linalg.splu_solve: L is not lower triangular: L"))
+    _triangle_there[DEVICE](up, u[0], False, False, String("mojolearn.sparse.linalg.splu_solve: U is not upper triangular: U"))
     var k = b.dims[1] if b.rank() == 2 else 1
     var answers = LentAnswers(True)
     var dst = _answer_field(answers, fields, "x", FN_F32 if single else FN_F64, b.dims)
@@ -659,7 +679,7 @@ def _splu_solve_there[DEVICE: Bool](
         return
     var words = List[Float64]()
     var y = _sides[DEVICE](b, there, n, k, words)
-    _served[DEVICE](factor_solve_there[DEVICE](l, low_entries, u, up_entries, perm_r, perm_c, turned, y, k))
+    _served[DEVICE](factor_solve_there[DEVICE](l[len(l) - 1], low_entries, u[len(u) - 1], up_entries, perm_r, perm_c, turned, y, k))
     _ = len(words)  # read by the upload the waits ended
     _solution[DEVICE](y, n, k, dst, single, answers, fields)
 
@@ -674,11 +694,8 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     var there = sides_there(b)
     var l_there = sides_there(x)
     var u_there = sides_there(u)
-    var home_l = HomeSides()  # (a sparse factor's values: the admission orders them on the host)
+    var home_l = HomeSides()  # (one factor on the device beside a host one: it comes home to it)
     var home_u = HomeSides()
-    comptime if DEVICE:
-        home_l.take(x)
-        home_u.take(u)
     var n = _square(x, String("ValueError: mojolearn.sparse.linalg.splu_solve: L must be a square matrix"))
     if n == 0 or u.rank() != 2 or u.dims[0] != n or u.dims[1] != n:
         raise Error("ValueError: mojolearn.sparse.linalg.splu_solve: L and U must be square matrices of one order")
@@ -688,9 +705,12 @@ def _splu_solve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         raise Error("ValueError: b is of incompatible size")
     var single = _single(x, who) and _single(u, who) and b.dtype == FN_F32
     comptime if DEVICE:
-        if l_there and u_there:
-            _splu_solve_there[DEVICE](_lying(x), _lying(u), b, there, perm_r, perm_c, q[unsafe_offset=_Q] != 0, single, fields)
+        if (l_there or sparse_lies(x)) and (u_there or sparse_lies(u)):
+            _splu_solve_there[DEVICE](_lying(x) if l_there else x.copy(), _lying(u) if u_there else u.copy(), b, there, perm_r, perm_c,
+                                      q[unsafe_offset=_Q] != 0, single, who, fields)
             return
+        home_l.take(x)
+        home_u.take(u)
         if l_there:  # (one factor's levels are found with the other's, on one side)
             home_l.take_dense(x)
         if u_there:
@@ -724,22 +744,22 @@ def _spsolve_triangular[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnRe
     var b = _array(a, q, 1)
     var there = sides_there(b)
     var x_there = sides_there(x)
-    var home = HomeSides()
+    var dense = x_there
     comptime if DEVICE:
-        home.take(x)
+        x_there = x_there or sparse_lies(x)
     var n = _square(x, "ValueError: A must be a square matrix but its shape is " + fn_shape_text(x.dims) + ".")
     var lower = q[unsafe_offset=_Q] != 0
     var unit = q[unsafe_offset=_Q + 1] != 0
     var single = _single(x, who) and b.dtype == FN_F32
-    # (a dense triangle on the device, which has an element, is read there: its test, its nonzeros and its rows' levels)
+    # (a triangle on the device, which has an element, is read there: its test, its nonzeros and its rows' levels)
     var lying = List[WkWords[DEVICE]]()
     var entries = 0
     comptime if DEVICE:
         if x_there:
-            lying.append(dense_words[DEVICE](_lying(x), False, entries))
-            dense_triangle(x.address, x.dtype == FN_F64, n, lower, unit, String("A is not triangular: A"))
+            var given = _lying(x) if dense else x.copy()
+            lying = _words_there[DEVICE](given, who, False, entries)
+            _triangle_there[DEVICE](given, lying[0], lower, unit, String("A is not triangular: A"))
     var matrix = SpCsr(1, 1, 0) if x_there else sp_admit(x, who)
-    home.keep()
     if n > 0 and not x_there:
         _triangle(matrix, lower, unit, "A is not triangular: A")
     if b.rank() < 1 or b.rank() > 2:
@@ -775,7 +795,7 @@ def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     var single = _single(x, who)
     var solution = SpCsr(n, n, 0)
     if n > 0:
-        var matrix = sp_admit(x, who)
+        var matrix = _matrix[DEVICE](x, False, who)
         var lu = SquareSolver[DEVICE](matrix, sp_turned(matrix), LuRules(PERMC_AUTO))
         _served[DEVICE](lu.ran)
         if lu.singular:
@@ -844,9 +864,6 @@ def _matrix_power[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut field
     var who = String("sparse.linalg.matrix_power")
     var x = _array(a, q, 0)
     var there = sides_there(x)
-    var home = HomeSides()
-    comptime if DEVICE:
-        home.take(x)
     var n = _square(x, String("TypeError: sparse matrix is not square"))
     if not (abs(f[unsafe_offset=0]) < 9007199254740992.0) or f[unsafe_offset=0] != Float64(Int(f[unsafe_offset=0])):
         raise Error("ValueError: exponent must be an integer")
@@ -855,20 +872,22 @@ def _matrix_power[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut field
         raise Error("ValueError: exponent must be >= 0")
     var single = _single(x, who)
     comptime if DEVICE:
-        if there and power > 0:  # (the zeroth power is the identity, whatever A holds; a matrix on the device has an element)
+        if there or sparse_lies(x):  # (a matrix on the device has an element)
             var entries = 0
-            var words = dense_words[DEVICE](_lying(x), False, entries)
-            var made = sp_power_of[DEVICE](SpMat[DEVICE](words, n, entries), SpMat[DEVICE](words, n, entries), power)
+            var words = _words_there[DEVICE](_lying(x) if there else x.copy(), who, False, entries)
+            if power == 0:  # (the identity of A's order, whatever finite numbers A holds: a host's list, as a CPU's)
+                var ones = sp_identity(n)
+                sp_fields(fields, "Ap", ones, single)
+                return
+            var made = sp_power_of[DEVICE](SpMat[DEVICE](words[0], n, entries), SpMat[DEVICE](words[0], n, entries), power)
             _sparse_there[DEVICE](fields, "Ap", made, single)
+            _ = len(words)  # (the matrix' words, named past the waits)
             return
-        if there:
-            home.take_dense(x)
     var made = SpCsr(n, n, 0)
     if n > 0:
         var ran = 0
         made = sp_power[DEVICE](sp_admit(x, who), power, ran)
         _served[DEVICE](ran)
-    home.keep()  # (its words were read by the admission above)
     sp_fields(fields, "Ap", made, single)
 
 
@@ -925,6 +944,36 @@ def _axis_text(axes: List[Int], pair: Bool) -> String:
     return fn_shape_text(axes) if pair else "(" + String(axes[0]) + ",)"
 
 
+def _norms_there[DEVICE: Bool](found: StWords[DType.uint64, DEVICE], count: Int, shape: List[Int], mut fields: FnResult) raises:
+    """The run's first `count` words as the answer `n`, which stays on the device. Waits."""
+    var answers = LentAnswers(True)
+    sp_words(found, count, _answer_field(answers, fields, "n", FN_F64, shape), False, True)
+    answers.give(fields)
+
+
+def _matrix_norm_there[DEVICE: Bool](x: SfArray, who: String, squares: Bool, turned: Bool, most: Bool, mut fields: FnResult) raises:
+    """`_norm`'s number of a sparse matrix whose values lie on the device: the root of the sum of the squares (`squares`), or the largest
+    (`most`) or smallest sum of |x| over its rows, or `turned` its columns."""
+    var lines = SpCsr(1, 1, 0)
+    var run = sparse_words[DEVICE](x, who, turned and not squares, lines)
+    if squares:
+        var word = SpD64(1)
+        var total = frobenius_word[DEVICE](run, lines, word)
+        _norms_there[DEVICE](total, 1, List[Int](), fields)
+        word.keep()  # read by an upload the wait ended
+        _served[DEVICE](run.ran)  # (and the matrix named past the wait)
+        return
+    var sums = line_norms[DEVICE](run, lines, 1.0)
+    var fold = WkFold[DEVICE](lines.rows)
+    if most:
+        _ = fold.fold[FD_MOST](run, sums.at(), lines.rows)
+    else:
+        _ = fold.fold[FD_LEAST](run, sums.at(), lines.rows)
+    sums.keep()  # read by launches the wait ended
+    _norms_there[DEVICE](fold.answer, 1, List[Int](), fields)
+    _served[DEVICE](run.ran)
+
+
 def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnResult) raises:
     """30 ord's form (0 None, 1 a number, 2 'fro' or 'f'), 31 axis' form (0 None, 1 an int, 2 a list), 32 the int, 33 the
     list's length; float 0 ord."""
@@ -956,6 +1005,14 @@ def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
         # a vector norm of every row (axis 1) or column (axis 0)
         if form == 2 or order != order:
             raise Error("ValueError: Invalid norm order for vectors.")
+        comptime if DEVICE:
+            if sparse_lies(x):
+                var lines = SpCsr(1, 1, 0)
+                var run = sparse_words[DEVICE](x, who, first == 0, lines)
+                var found = line_norms[DEVICE](run, lines, 2.0 if form == 0 else order)
+                _norms_there[DEVICE](found, lines.rows, [lines.rows], fields)
+                _served[DEVICE](run.ran)  # (and the matrix named past the wait)
+                return
         var matrix = sp_admit(x, who)
         if first == 0:
             matrix = sp_turned(matrix)
@@ -976,8 +1033,17 @@ def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
         raise Error("ValueError: Invalid norm order for matrices.")
     if form == 1 and min(x.dims[0], x.dims[1]) == 0:
         raise Error("ValueError: zero-size array to reduction operation maximum which has no identity")
+    var spectral = form == 1 and abs(order) == 2.0 and min(x.dims[0], x.dims[1]) > 1
+    var home = HomeSides()
+    comptime if DEVICE:
+        if spectral:  # (a singular value's factorization orders the matrix on the host: its values come home, counted)
+            home.take(x)
+        elif sparse_lies(x):
+            _matrix_norm_there[DEVICE](x, who, form != 1 or abs(order) == 2.0, (second if infinite else first) == 0, order > 0.0, fields)
+            return
     var matrix = sp_admit(x, who)
-    if form == 1 and abs(order) == 2.0 and min(x.dims[0], x.dims[1]) > 1:
+    home.keep()
+    if spectral:
         var ran = 0
         var value = singular_value[DEVICE](matrix^, order > 0.0, ran)
         _served[DEVICE](ran)
@@ -1007,11 +1073,17 @@ def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
     _scalar(fields, "n", value)
 
 
-def _onenorm_lying[DEVICE: Bool](x: SfArray, t: Int, itmax: Int, want_w: Bool) raises -> OneNorm:
-    """onenormest of a dense matrix on the device: its nonzeros and its transpose's are made there."""
+def _onenorm_lying[DEVICE: Bool](x: SfArray, who: String, t: Int, itmax: Int, want_w: Bool) raises -> OneNorm:
+    """onenormest of a matrix whose values lie on the device, dense (`x.there`) or sparse: its entries and its transpose's are put in
+    order there."""
     comptime if DEVICE:
         var n = x.dims[0]
         var entries = 0
+        if not x.there:
+            var both = sparse_pair[DEVICE](x, who, entries)
+            var other = both.pop()
+            var given = both.pop()
+            return onenorm_there[DEVICE](given^, other^, n, entries, t, itmax, want_w)
         var straight = dense_words[DEVICE](x, False, entries)
         var turned = dense_words[DEVICE](x, True, entries)
         return onenorm_there[DEVICE](straight^, turned^, n, entries, t, itmax, want_w)
@@ -1041,10 +1113,9 @@ def _onenormest[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         else:
             acting.append(one)
     var there = sides_there(x)
-    var home = HomeSides()
+    var lies = False
     comptime if DEVICE:
-        if len(acting) == 0:
-            home.take(x)
+        lies = there or (len(acting) == 0 and sparse_lies(x))
     var n = _square(x, String("ValueError: expected the operator to act like a square matrix"))
     if n == 0:
         raise Error("ValueError: mojolearn.sparse.linalg.onenormest: the matrix is empty")
@@ -1057,17 +1128,16 @@ def _onenormest[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     if len(acting) > 0:
         operator_needs(acting[0], OW_BOTH, String("onenormest"), String("A"))
         found = onenorm_of_operator[DEVICE](acting[0], t, q[unsafe_offset=_Q + 1], String("onenormest"))
-    elif there:
-        found = _onenorm_lying[DEVICE](_lying(x), t, q[unsafe_offset=_Q + 1], q[unsafe_offset=_Q + 3] != 0)
+    elif lies:
+        found = _onenorm_lying[DEVICE](_lying(x) if there else x.copy(), who, t, q[unsafe_offset=_Q + 1], q[unsafe_offset=_Q + 3] != 0)
     else:
         var matrix = sp_admit(x, who)
-        _ = len(desc)  # read through its address above
-        home.keep()
         var turned = sp_turned(matrix)
         if t >= n:
             found = onenorm_exact[DEVICE](matrix, turned)
         else:
             found = onenorm_estimate[DEVICE](matrix, turned, t, q[unsafe_offset=_Q + 1])
+    _ = len(desc)  # (an operator's matrix: read through its address by either branch)
     _served[DEVICE](found.ran)
     _scalar(fields, "est", found.estimate)
     if q[unsafe_offset=_Q + 2] != 0:
@@ -1137,6 +1207,25 @@ def _laplacian[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, mut field
         elif k > 0:
             grid_product[DEVICE](grid, _wide(x), k, dst, single)
         return
+    comptime if DEVICE:
+        # (lent nothing: int 41 says that the caller, a session of the device, keeps the answer there: "device_answers")
+        if operation <= SD_LAPLACIAN_SPARSE and q[unsafe_offset=_Q + 11] != 0:
+            var answers = LentAnswers(True)
+            var dtype = _grid_dtype(q[unsafe_offset=_Q + 4])
+            if operation == SD_LAPLACIAN_DENSE:
+                grid_dense_fits(n)
+                grid_dense_there[DEVICE](grid, _answer_field(answers, fields, "L", dtype, [n, n]), dtype)
+                answers.give(fields)
+                return
+            var rows = GridRows[DEVICE](grid, True)
+            places_out(rows.ptr.at(), _answer_field(answers, fields, "L.indptr", FN_I64, [n + 1]), n + 1)
+            whole_out(rows.idx.at(), rows.entries, _answer_field(answers, fields, "L.indices", FN_I32, [rows.entries]), FN_I32)
+            whole_out(rows.val.at(), rows.entries, _answer_field(answers, fields, "L.data", dtype, [rows.entries]), dtype)
+            rows.keep()  # read by the launches the waits ended
+            answers.give(fields)
+            var shape: List[Int32] = [Int32(n), Int32(n)]
+            _store_as(fields, "L.shape", shape, [2], FN_I64)
+            return
     if operation == SD_LAPLACIAN_DENSE:
         _store_as(fields, "L", grid_dense[DEVICE](grid), [n, n], _grid_dtype(q[unsafe_offset=_Q + 4]))
     elif operation == SD_LAPLACIAN_SPARSE:

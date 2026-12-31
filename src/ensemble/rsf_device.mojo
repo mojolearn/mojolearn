@@ -37,7 +37,7 @@ from ensemble.decisiontree.batched_levelalgo.random_utils import fnv1a32_hash_se
 from core.philox import launch_uniform_int
 from survx.rsf_words import (
     FW_N, FW_D, FW_SLOTS, FW_TREES, FW_MAX_DEPTH, FW_MAX_LEAVES, FW_N_BINS, FW_MIN_LEAF, FW_MIN_SPLIT, FW_BOOTSTRAP,
-    FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
+    FW_SEED, FW_STREAMS, FW_BATCH, FW_NODE_BOUND, FW_TREE_START, FF_MAX_FEATURES, FF_MAX_SAMPLES, FF_MIN_IMPURITY, FI_NODES,
     PW_N, PW_D, PW_TREES, PW_SLOTS, PW_NODES, PW_OUTPUTS, RSF_OUT_RISK, RSF_OUT_CHF, RSF_OUT_SURV,
     RW_TREES, RW_SLOTS, RW_NODES, QW_N, QW_D, QW_TREES, QW_SLOTS, QW_NODES, QW_OUTPUTS, QW_HANDLE,
     OW_N, OW_D, OW_TREES, OW_SLOTS, OW_NODES, OW_SEED, OF_MAX_SAMPLES,
@@ -172,7 +172,7 @@ def rsf_fit_device(a: List[Int], p: List[Int], f: List[Float64]) raises -> Int:
     var dsw = ctx.enqueue_create_buffer[DType.float32](1)
     var rf_params = rsf_rf_params(p, f)
     var forest = fit_forest[RsfObjective, MISSING_SERVED=True](
-        ctx, dx, dy, dsw, n, d, 2 * slots, rf_params, weights_on_device=False, host_x_addr=0, tree_start=0,
+        ctx, dx, dy, dsw, n, d, 2 * slots, rf_params, weights_on_device=False, host_x_addr=0, tree_start=p[FW_TREE_START],
         oob_score=False, feature_importances=False, notices_to_stderr=False, missing=missing,
     )
     ctx.synchronize()

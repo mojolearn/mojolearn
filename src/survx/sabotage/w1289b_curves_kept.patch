@@ -1,0 +1,10 @@
+diff --git a/survx/survx_member.mojo b/survx/survx_member.mojo
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -1587,5 +1587,5 @@
+         forest.node_rows = List[Int32](unsafe_uninit_length=nodes)
+         unsafe_memcpy(dest=forest.node_rows.unsafe_ptr(), src=node_rows.unsafe_ptr(), count=nodes)
+-    if low_memory and slots > 2:
++    if low_memory and slots < 0:  # SABOTAGE w1289b-survival-curves-kept
+         _rsf_keep_risks(forest)
+     if held > 0:

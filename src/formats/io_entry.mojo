@@ -20,6 +20,7 @@ THE RESULT: the reader's fields; a writer with no path answers the file as `cont
 A path is None (address 0) where `content` is given. A file is read and written on the host on every column. Once per call; no state."""
 from core.fn_entry_kit import FnArray, FnIntPtr, fields_mint, fn_array, fn_text
 from core.host_ran import HOST_RAN_REPORTS
+from core.member_notice_category import MEMBER_NOTICE_CATEGORY_MAT_WRITE
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.result_array import result_ran_on_cpu
@@ -183,7 +184,7 @@ def _write(operation: Int, a: FnIntPtr, q: FnIntPtr, mut answer: IoAnswer) raise
         path = mat_path(path, q[unsafe_offset=21] != 0)
         for k in range(len(left)):  # small-loop(the names left out)
             answer.notices.append("Starting field name with a underscore (" + left[k] + ") is ignored")
-            answer.categories.append(1)
+            answer.categories.append(MEMBER_NOTICE_CATEGORY_MAT_WRITE)
     elif operation == IO_SAVEARFF:
         var named = _named_arrays(a[unsafe_offset=2], "arff.savearff")
         var names = List[String]()

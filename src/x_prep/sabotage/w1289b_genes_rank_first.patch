@@ -1,0 +1,8 @@
+diff --git a/x_prep/prep_scprep_run.mojo b/x_prep/prep_scprep_run.mojo
+--- a/x_prep/prep_scprep_run.mojo
++++ b/x_prep/prep_scprep_run.mojo
+@@ -729,3 +729,3 @@
+     var key = prog.work(d)
+-    if r.paper:
++    if r.paper and nb < 0:  # SABOTAGE w1289b-genes-rank-first: the order of 'seurat_v3'
+         # (lane w1289b) 'seurat_v3_paper': more batches first, then the smaller median rank: the batched selection's words

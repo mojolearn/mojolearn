@@ -110,7 +110,7 @@ from x_neighbors.csgraph_more import (
     csg_strong_components, csg_floyd_warshall, csg_breadth_first, csg_depth_first, CsgOrder,
 )
 from x_neighbors.csgraph_order import csg_reverse_cuthill_mckee
-from x_neighbors.csgraph_flow import FLOW_NOT_WHOLE, FLOW_PAST_FLOAT32, csg_maximum_flow, csg_maximum_flow_lent
+from x_neighbors.csgraph_flow import CsgFlow, FLOW_NOT_WHOLE, FLOW_PAST_FLOAT32, csg_maximum_flow, csg_maximum_flow_lent
 from x_neighbors.csgraph_match import (
     csg_full_matching, csg_full_matching_lent, csg_most_pairs, csg_most_pairs_lent, csg_pairs_lent,
 )
@@ -1999,8 +1999,12 @@ def _maximum_flow(a: _IP, q: _IP) raises:
         raise Error("ValueError: source and sink vertices must differ")
     if on_device(q[unsafe_offset=0]) and not _sparse(q[unsafe_offset=0]):
         var slots = LentSlots()
-        var there = csg_maximum_flow_lent(_lent_word(slots, a[unsafe_offset=0], n * n, q[unsafe_offset=0]), n, source, sink,
-                                          q[unsafe_offset=5])
+        var word = _lent_word(slots, a[unsafe_offset=0], n * n, q[unsafe_offset=0])
+        var there: CsgFlow
+        if (q[unsafe_offset=0] & 255) == MEMBER_I32:
+            there = csg_maximum_flow_lent[True](word, n, source, sink, q[unsafe_offset=5])
+        else:
+            there = csg_maximum_flow_lent[False](word, n, source, sink, q[unsafe_offset=5])
         slots.keep()
         var size: List[Int64] = [there.value]
         _put(a, result_words(String("flow_value"), size, 0))
@@ -2234,7 +2238,7 @@ def _spatial_more(operation: Int, a: _IP, q: _IP, ff: Int) raises:
             _put(a, result_words(String("sorted_regions"), answer.ordered))
             _put(a, _float64_field(String("areas"), answer.areas, 1, 0))
         except problem:
-            if String(problem).startswith("RuntimeError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
+            if String(problem).startswith("QhullError: QH6214"):  # (HULL_FEW_TEXT) SciPy's own words for such points
                 raise Error("ValueError: Rank of input points must be at least " + String(d))
             raise problem
     elif operation == GRAPH_FN_HALFSPACES:

@@ -2,7 +2,7 @@ diff --git a/optimize/root_fn_entry.mojo b/optimize/root_fn_entry.mojo
 --- a/optimize/root_fn_entry.mojo
 +++ b/optimize/root_fn_entry.mojo
 @@ -639,7 +639,7 @@
-             raise Error("RuntimeError: " + _method_word(method) + ": no convergence within " + String(s.limit)
+             raise Error("NoConvergence: " + _method_word(method) + ": no convergence within " + String(s.limit)
                          + " iterations")
      var fields = List[ResultArray]()
 -    s.rows(fields, "x", 0, n, List[Int](length=1, fill=n))

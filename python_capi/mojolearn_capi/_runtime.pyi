@@ -77,6 +77,54 @@ class OdrError(Exception):
     """`odr.ODR.restart` was called before `run`."""
 
 
+class FortranFormattingError(TypeError, OSError, ValueError):
+    """The file ends inside a record: `io.FortranFile`."""
+
+
+class MatReadError(ValueError):
+    """A file that cannot be read as a MATLAB file."""
+
+
+class MatWriteError(ValueError):
+    """An array that a MATLAB file cannot hold."""
+
+
+class ArffError(OSError, ValueError):
+    """The base of the errors of `io.arff`."""
+
+
+class ParseArffError(ArffError):
+    """A line of an ARFF file that cannot be read."""
+
+
+class ArpackError(RuntimeError):
+    """The base of the errors of `sparse.linalg`'s eigenvalue iterations."""
+
+
+class ArpackNoConvergence(ArpackError):
+    """The iteration of `sparse.linalg.eigsh`, `eigs` or `svds` ended before the wanted pairs were found."""
+
+    eigenvalues: Any
+    eigenvectors: Any
+    def __init__(self, message: str, eigenvalues: Any = ..., eigenvectors: Any = ...) -> None: ...
+
+
+class ClusterError(RuntimeError):
+    """A cluster without an observation: `cluster.vq.kmeans2` with missing='raise'."""
+
+
+class NegativeCycleError(ValueError):
+    """A graph with a cycle of negative weight has no shortest paths."""
+
+
+class NoConvergence(RuntimeError):
+    """`optimize.broyden1` and the solvers like it ended before the tolerance was reached."""
+
+
+class QhullError(RuntimeError):
+    """Points that span no hull, or an interior point that is not inside."""
+
+
 class UndefinedMetricWarning(UserWarning):
     """A metric is ill-defined for the given data."""
 
@@ -107,6 +155,30 @@ class NumericProfileSpeedWarning(UserWarning):
 
 class OptimizeWarning(UserWarning):
     """A notice of `optimize.minimize`."""
+
+
+class MatrixRankWarning(UserWarning):
+    """The matrix is exactly singular, and the solution is NaN: `sparse.linalg.spsolve`."""
+
+
+class IntegrationWarning(UserWarning):
+    """An integral's error is not what was asked."""
+
+
+class ODEintWarning(UserWarning):
+    """`integrate.odeint` stopped before the last time."""
+
+
+class BadCoefficients(UserWarning):
+    """The leading coefficients of a filter are nearly 0."""
+
+
+class MatWriteWarning(UserWarning):
+    """`io.savemat` left a variable out of the file."""
+
+
+class WavFileWarning(UserWarning):
+    """A part of a WAV file is not understood, or the file ends early."""
 
 
 class DegenerateDataWarning(RuntimeWarning):
@@ -323,50 +395,6 @@ class QMCEngine(metaclass=abc.ABCMeta):
     """The type every engine of `stats.qmc` is an instance of."""
 
     def __init__(self, *args: Any, **kwds: Any) -> None: ...
-
-
-class sparray(metaclass=abc.ABCMeta):
-    """The type every sparse array class of `sparse` is an instance of."""
-
-    def __init__(self, *args: Any, **kwds: Any) -> None: ...
-
-
-class spmatrix(metaclass=abc.ABCMeta):
-    """The type every sparse matrix of SciPy's older classes is an instance of."""
-
-    def __init__(self, *args: Any, **kwds: Any) -> None: ...
-
-
-def isspmatrix(x: Any) -> bool:
-    """Whether x is a sparse matrix of one of the older classes, csr_matrix and the others; False for a csr_array."""
-
-
-def isspmatrix_csr(x: Any) -> bool:
-    """Whether x is a csr_matrix; False for a csr_array."""
-
-
-def isspmatrix_csc(x: Any) -> bool:
-    """Whether x is a csc_matrix; False for a csc_array."""
-
-
-def isspmatrix_coo(x: Any) -> bool:
-    """Whether x is a coo_matrix; False for a coo_array."""
-
-
-def isspmatrix_bsr(x: Any) -> bool:
-    """Whether x is a bsr_matrix; False for a bsr_array."""
-
-
-def isspmatrix_dia(x: Any) -> bool:
-    """Whether x is a dia_matrix; False for a dia_array."""
-
-
-def isspmatrix_dok(x: Any) -> bool:
-    """Whether x is a dok_matrix; False for a dok_array."""
-
-
-def isspmatrix_lil(x: Any) -> bool:
-    """Whether x is a lil_matrix; False for a lil_array."""
 
 
 class _Frozen:

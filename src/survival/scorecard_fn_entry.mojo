@@ -84,12 +84,10 @@ from core.result_store import ResultArray, result_shaped
 from core.fn_entry_kit import (  # one set of entry helpers (lane W2-CORE folded core/entry_result_fields.mojo)
     FnResult, field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint, fn_array, fn_numbers,
 )
-from x_prep.ks_there import ks_there
-from x_prep.stats_lent import StatsLent
 from core.fn_words import fn_word_int
 from x_prep.axis_plan import _axes_named
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, ks_sample,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, KsLentSamples, ks_sample, ks_there,
     ks_two_sample_plan,
 )
 from x_prep.scorecard import (
@@ -1440,12 +1438,8 @@ def _alternative(at: Int, length: Int) raises -> Int:
 
 def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var alternative = _alternative(a[unsafe_offset=3], q[unsafe_offset=4])
-    var lent = StatsLent()  # (lane w1280: a sample lent on the device, ints 2 and 3 their dtype words)
-    lent.array(a, q, SC_FN_ADDRESSES, 1, 10, 2)
-    lent.array(a, q, SC_FN_ADDRESSES, 2, 19, 3)
-    var words = lent.words(a)
-    var x = fn_array(words, q, 1, 10, -1)
-    var y = fn_array(words, q, 2, 19, -1)
+    var x = fn_array(a, q, 1, 10, -1)
+    var y = fn_array(a, q, 2, 19, -1)
     if not x.given() or x.count() < 1:
         raise Error("ValueError: ks_2samp: data1 must not be empty")
     if not y.given() or y.count() < 1:
@@ -1459,15 +1453,24 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var plan = ks_two_sample_plan(x.dims, y.dims, form == 0, axes, alternative, q[unsafe_offset=5], q[unsafe_offset=7] == 2, q[unsafe_offset=8] != 0, "ks_2samp")
     var d = plan.d
     var lines = plan.words[7] != 0
-    if lent.lends():
-        # the answers stay on the device: the dtypes are those of a call over host samples
+    if on_device(q[unsafe_offset=2]) or on_device(q[unsafe_offset=3]):
+        # (lane w1280: a sample lent on the device, ints 2 and 3 the samples' dtype words) the scorecard's table reads it there, and the
+        # answers stay there: their dtypes are those of a call over host samples
+        var slots = LentSlots()
+        x.address = slots.word(x.address, x.count(), on_device(q[unsafe_offset=2]))
+        y.address = slots.word(y.address, y.count(), on_device(q[unsafe_offset=3]))
+        var samples = KsLentSamples()
+        samples.sample(x, plan.first, lines)
+        samples.sample(y, plan.second, lines)
+        var answers = LentAnswers(True)
         var one = len(plan.shape) == 0
         var names: List[String] = [String("statistic"), String("pvalue"), String("statistic_location"), String("statistic_sign")]
         var number = MEMBER_F64 if one else MEMBER_F32
         var fields = FnResult(names^, [number, number, number, MEMBER_I64 if one else MEMBER_I32])
-        ks_there(lent, table, x, y, plan, lines, fields, not one,
+        ks_there(table, samples, plan, answers, fields, not one,
                  String("ValueError: ks_2samp: the input contains NaN") if q[unsafe_offset=7] == 1 else String(""))
-        lent.keep()
+        slots.keep()
+        answers.give(fields)
         return fields.mint()
     var first = ks_sample(x, plan.first, lines)
     var second = ks_sample(y, plan.second, lines)

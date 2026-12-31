@@ -36,7 +36,10 @@ from cvxlayers.words import (
 )
 from optimize.simplex_body import VF, VI, VW
 
-#: 2^-20: a residual above this part of the right side is a system without a solution, below it the rounding of one with
+#: 2^-20: a residual above this part of the right side is a system without a solution, below it the rounding of one with. WHY: a singular system's
+#: residual is what the right side has along the directions it does not reach, which no refinement lessens; a right side made of float32
+#: gradients (each right to 2^-24) that should have nothing there has 2^-24 for each number of it, and 2^-20 allows sixteen of those at once.
+#: A regular system's falls by about 2^-30 times its condition at each of the three refinements, far below
 comptime _SINGULAR = UInt64(0x3EB0000000000000)
 
 # ---- the stages; (cells)

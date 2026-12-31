@@ -204,7 +204,8 @@ def _metric(call: RuleCall, mut s: RuleStatement, tp: Int, fp: Int, all_good: In
     two classes. Of the class 0 (pos_label) the roles are exchanged."""
     var name = call.text("metric_func", String(""))
     if name.startswith("metrics."):
-        name = String(name[byte=8:])
+        var short_name = String(name[byte=8:])  # (a temporary: a slice is not assigned back to its source)
+        name = short_name^
     var p = tp
     var q = fp
     var t = all_good

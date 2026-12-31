@@ -12,18 +12,19 @@ from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dadd, ddiv, deq, dexp, dfloor, dfrom_f32, dfrom_int, dge, dgt,
     disnan, dle, dlog, dlt, dmul, dneg, dsqrt, dsub, dto_int,
 )
-from core.prep_stage_words import FI_BASE, FI_KS_WORD, FI_WORDS
+from core.prep_stage_words import FI_BASE, FI_WORDS
 from core.tails_d64 import (
     D_TAIL_GREATER, D_TAIL_LESS, d_gammainccinv, d_gammaincinv, d_log_gamma_ratio, d_normal_p, d_stdtrit, d_student_p,
 )
 from x_prep.common import FP, IP, canonical_nan, is_nan, ldi, p, raw, st, sti
+from x_prep.stats_kde import kd_bandwidth
 from x_prep.stats_measures import _get_d, _put_d, _two_word, st_put64
 
 comptime FI_RANK = 0
 comptime FI_T = 1
 comptime FI_T_INTERVAL = 2
 comptime FI_SHARES = 3
-comptime FI_KS = FI_KS_WORD - FI_BASE
+comptime FI_ANY = 4
 comptime FI_COUNTS = 5
 comptime FI_WHOLE = 6
 comptime FI_PHI = 7
@@ -38,7 +39,11 @@ comptime FI_RISK = 15
 comptime FI_ODDS_GOAL = 16
 comptime FI_ODDS = 17
 comptime FI_ELSE = 18
-comptime FI_N = 19
+comptime FI_WITHIN = 19
+comptime FI_BANDWIDTH = 20
+comptime FI_ORDERED = 21
+comptime FI_OVER = 22
+comptime FI_N = 23
 
 #: the largest count a table's cell may hold, 2^53 (exact in binary64)
 comptime _MAX_COUNT = UInt64(0x4340000000000000)
@@ -133,25 +138,6 @@ def fi_shares_unit(t: Int, f: FP, q: IP):
             zero = Float32(1)
     st(f, p(q, 2) + t, outside)
     st(f, p(q, 2) + p(q, 3) + t, zero)
-
-
-def fi_ks_unit(t: Int, f: FP, q: IP):
-    """q = [SIGNS, NUMBERS, KI, KF, DST, d, SIZE]; t = test. The answers of SC_OP_KS's two records (x_prep/ks_record.mojo: KI int words and KF
-    floats a test): d statistics, p-values and places, then d signs, float32 and int32 (SIZE 1) or binary64 and 64-bit (SIZE 2)."""
-    var signs = p(q, 0) + p(q, 2) * t
-    var numbers = p(q, 1) + p(q, 3) * t
-    var size = p(q, 6)
-    var step = size * p(q, 5)
-    var dst = p(q, 4) + size * t
-    if size == 2:
-        for k in range(3):  # small-loop(the three numbers)
-            _put_d(f, dst + k * step, _wide(f, numbers + k))
-        st_put64(f, dst + 3 * step, ldi(f, signs))
-        return
-    for k in range(3):  # small-loop(the three numbers)
-        var v = raw(f, numbers + k)
-        f.unsafe_store(dst + k * step, canonical_nan() if is_nan(v) else v)
-    sti(f, dst + 3 * step, ldi(f, signs))
 
 
 def fi_counts_unit(t: Int, f: FP, q: IP):
@@ -397,6 +383,43 @@ def fi_else_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 3) + 2 * t, _get_d(f, p(q, 0) + 2 * t if deq(_get_d(f, p(q, 1) + 2 * t), D64_ZERO) else p(q, 2)))
 
 
+def fi_within_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, ENDS, DST, FLAGS]; t = value. Binary64 value t of SRC where it is a number in [low, high], the two words ENDS, else low,
+    and the float word FLAGS[t]: 1 where it is not (the entry then refuses the call)."""
+    var v = _get_d(f, p(q, 0) + 2 * t)
+    var low = _get_d(f, p(q, 1))
+    var inside = dge(v, low) and dle(v, _get_d(f, p(q, 1) + 2))
+    _put_d(f, p(q, 2) + 2 * t, v if inside else low)
+    st(f, p(q, 3) + t, Float32(0) if inside else Float32(1))
+
+
+def fi_bandwidth_unit(t: Int, f: FP, q: IP):
+    """q = [NEFF, d, METHOD, DST, FLAG]; t = 0. gaussian_kde's bandwidth factor by its rule (x_prep/stats_kde.mojo `kd_bandwidth`) for the
+    binary64 number of points at NEFF; the float word FLAG is 1 where that is not above 0."""
+    var neff = _get_d(f, p(q, 0))
+    _put_d(f, p(q, 3), kd_bandwidth(neff, p(q, 1), p(q, 2)))
+    st(f, p(q, 4), Float32(0) if dgt(neff, D64_ZERO) else Float32(1))
+
+
+def fi_ordered_unit(t: Int, f: FP, q: IP):
+    """q = [LOW, LSTEP, HIGH, HSTEP, FLAGS]; t = pair. The float word FLAGS[t]: 0 where binary64 word LSTEP t of LOW is below word HSTEP t
+    of HIGH (a step of 0: one number for every pair), else 1."""
+    var low = _get_d(f, p(q, 0) + 2 * p(q, 1) * t)
+    var high = _get_d(f, p(q, 2) + 2 * p(q, 3) * t)
+    st(f, p(q, 4) + t, Float32(0) if dlt(low, high) else Float32(1))
+
+
+def fi_over_unit(t: Int, f: FP, q: IP):
+    """q = [SRC, n, DST]; t = value. Binary64 value t over the whole number n."""
+    _put_d(f, p(q, 2) + 2 * t, ddiv(_get_d(f, p(q, 0) + 2 * t), dfrom_int(p(q, 1))))
+
+
+def fi_any_unit(t: Int, f: FP, q: IP):
+    """q = [ONE, OTHER, FLAG]; t = 0. The float word FLAG (`fi_gate_unit` reads it): 1 where one of the two 64-bit counts is not 0."""
+    var some = ldi(f, p(q, 0)) != 0 or ldi(f, p(q, 0) + 1) != 0 or ldi(f, p(q, 1)) != 0 or ldi(f, p(q, 1) + 1) != 0
+    st(f, p(q, 2), Float32(1) if some else Float32(0))
+
+
 @always_inline
 def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
     """The unit of word FI_BASE + OP."""
@@ -409,8 +432,6 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_t_interval_unit(t, f, q)
     elif OP == FI_SHARES:
         fi_shares_unit(t, f, q)
-    elif OP == FI_KS:
-        fi_ks_unit(t, f, q)
     elif OP == FI_COUNTS:
         fi_counts_unit(t, f, q)
     elif OP == FI_WHOLE:
@@ -439,3 +460,13 @@ def run_fi_unit[OP: Int](t: Int, f: FP, q: IP):
         fi_odds_unit(t, f, q)
     elif OP == FI_ELSE:
         fi_else_unit(t, f, q)
+    elif OP == FI_WITHIN:
+        fi_within_unit(t, f, q)
+    elif OP == FI_BANDWIDTH:
+        fi_bandwidth_unit(t, f, q)
+    elif OP == FI_ORDERED:
+        fi_ordered_unit(t, f, q)
+    elif OP == FI_OVER:
+        fi_over_unit(t, f, q)
+    elif OP == FI_ANY:
+        fi_any_unit(t, f, q)

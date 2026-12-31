@@ -248,7 +248,8 @@ def _low_rank_values(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var still = s.hold(a)
     var step = s.p.sub(a, still)
     var known = s.hold(s.answer)
-    var move = _down(s, s.p.mul(s.others[0], _times(s, step, s.others[1], pairs)), pairs)
+    var across_step = _times(s, step, s.others[1], pairs)  # (first: `s` is written by the call)
+    var move = _down(s, s.p.mul(s.others[0], across_step), pairs)
     if k < min(m, n):
         # r = A V - U S, (m, k): what the rank leaves out; against dA1 (A1^+ U)
         var wide: List[Int] = [1, k]

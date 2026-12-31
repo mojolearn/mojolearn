@@ -10,7 +10,7 @@ The rule, its reference (Bengio et al., NIPS 2003; Fowlkes et al., TPAMI
 This file runs steps 1 to 4 on the device: the fit's own `knn_search` for
 the nearest-neighbors affinity, the slots (one thread per query sorts its k
 neighbor indices, or takes them from the caller's distances; the dense
-affinity and the 'rbf' one are one thread per cell), one
+affinity and a kernel's are one thread per cell), one
 `nystrom_kernel` thread per query (the degree fold, the square root and the
 projection, each fold over the slots in ascending slot order seeded `+0.0`),
 then `kmeans_predict_device`, the fit's final assignment pass. `mu` is the
@@ -43,19 +43,20 @@ from spectral.impl.labels_device import IDN_SPECTRAL_LABELS_DEVICE, download_lab
 from spectral.impl.spectral_predict_common import (
     SPECTRAL_AFFINITY_NEAREST_NEIGHBORS,
     SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS,
-    SPECTRAL_AFFINITY_RBF,
     SPECTRAL_PREDICT_ONE_WAY_EDGE,
     SpectralPrediction,
     SpectralPredictionState,
     spectral_affinity_refused,
     spectral_distance_refusal,
     spectral_distance_slots,
+    spectral_is_kernel,
+    spectral_kernel_negative,
+    spectral_kernel_of,
     spectral_predict_check_state,
     spectral_predict_mu,
     spectral_predict_validate,
-    spectral_scale_of,
 )
-from kernel_methods.kernel_cells import rbf_rows_cell  # the fit's own cell (spectral/impl/rbf_affinity_device.mojo)
+from spectral.impl.kernel_affinity_device import kernel_cells_device  # the fit's own cells
 
 comptime SPECTRAL_PREDICT_TPB = 64
 comptime _SP_NONE = Int32(0x7FFFFFFF)
@@ -110,29 +111,6 @@ def spectral_slots_dense_kernel(
     var j = i - q * w
     if spectral_affinity_refused(affinity.unsafe_load(i)):
         _ = Atomic.min(bad, Int32(q))
-    cols.unsafe_store(i, Int32(j))
-
-
-def spectral_slots_rbf_kernel(
-    queries: MutPointer[Float32, MutAnyOrigin],
-    rows: MutPointer[Float32, MutAnyOrigin],
-    cols: MutPointer[Int32, MutAnyOrigin],
-    vals: MutPointer[Float32, MutAnyOrigin],
-    n_train_in: Int32,
-    d_in: Int32,
-    nq_in: Int32,
-    scale: Float32,
-):
-    """`spectral_slots_from_rbf`, one thread per cell `(q, j)`: slot `j` is training row `j` with the fit's own 'rbf'
-    cell of the two rows (spectral/impl/rbf_affinity_device.mojo)."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var w = Int(n_train_in)
-    if i >= Int(nq_in) * w:
-        return
-    var q = i // w
-    var j = i - q * w
-    var d = Int(d_in)
-    vals.unsafe_store(i, rbf_rows_cell(queries, q * d, rows, j * d, d, scale))
     cols.unsafe_store(i, Int32(j))
 
 
@@ -342,8 +320,9 @@ def spectral_predict_run(
         ctx.synchronize()
         _ = d_idx^
         _ = h_dist^
-    elif affinity == SPECTRAL_AFFINITY_RBF:
-        # (lane w1087) every row of the two sets by the other, where they lie: a slot, the kept copy, or one upload
+    elif spectral_is_kernel(affinity):
+        # (lane w1087; the other kernels: lane w1289) the fit's own cells, every row of the two sets by the other, where
+        # they lie: a slot, the kept copy, or one upload; then the slots of a given affinity
         if (not query_rows and len(input) < n_queries * n_features) or (
                 not train_rows and len(train_x) < n_train * n_features):
             raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
@@ -353,15 +332,14 @@ def spectral_predict_run(
         width = n_train
         d_cols = ctx.enqueue_create_buffer[DType.int32](cells)
         d_vals = ctx.enqueue_create_buffer[DType.float32](cells)
-        ctx.enqueue_function[spectral_slots_rbf_kernel](
-            d_query.unsafe_ptr(),
-            d_train.unsafe_ptr(),
-            d_cols.unsafe_ptr(),
+        kernel_cells_device(ctx, d_query, d_train, d_vals, n_queries, n_train, n_features,
+                            spectral_kernel_of(affinity, n_neighbors))
+        ctx.enqueue_function[spectral_slots_dense_kernel](
             d_vals.unsafe_ptr(),
+            d_cols.unsafe_ptr(),
+            bad.unsafe_ptr(),
             Int32(n_train),
-            Int32(n_features),
             Int32(n_queries),
-            spectral_scale_of(n_neighbors),
             grid_dim=((cells + tpb - 1) // tpb, 1, 1),
             block_dim=(tpb, 1, 1),
         )
@@ -486,6 +464,8 @@ def _spectral_refuse_slots(
                     "spectral_predict: the k-NN search returned training index " + String(j)
                     + " for n_train=" + String(n_train) + "; refused by name"
                 )
+    elif spectral_is_kernel(affinity):
+        raise Error("mojolearn SpectralClustering.predict: " + spectral_kernel_negative())
     else:
         for j in range(n_train if len(input) >= (q + 1) * n_train else 0):
             if spectral_affinity_refused(input[q * n_train + j]):

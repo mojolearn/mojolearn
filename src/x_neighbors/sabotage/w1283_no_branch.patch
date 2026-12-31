@@ -1,12 +1,11 @@
 diff --git a/x_neighbors/csgraph_tools.mojo b/x_neighbors/csgraph_tools.mojo
 --- a/x_neighbors/csgraph_tools.mojo
 +++ b/x_neighbors/csgraph_tools.mojo
-@@ -282,7 +282,7 @@
+@@ -291,6 +291,6 @@
              _ = Atomic.min(i32.unsafe_offset(WORD_RANGE), Int32(v))
          elif p == u and big.unsafe_load(at.table + t) == D64_INF:
              _ = Atomic.min(i32.unsafe_offset(WORD_FOUND), Int32(v))
 -        i32.unsafe_store(at.cells + t, Int32(0) if p == u else Int32(1))
 +        i32.unsafe_store(at.cells + t, Int32(1))  # SABOTAGE (w1283-no-branch): a tree without an edge
-     elif STEP == WAY_LENGTH:
-         var total = D64_ZERO
-         for k in range(t * n + 1, (t + 1) * n):  # the path's nodes, a negative one after its last
+     else:
+         comptime assert STEP == WAY_ROUND

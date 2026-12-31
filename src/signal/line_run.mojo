@@ -10,7 +10,8 @@ back once.
 The requests are signal/more_request.mojo's; each driver names its words. CARE: once per call. No state.
 
 A SIGNAL LENT ON THE DEVICE (lane w890): the spline filters, their values and gauss_spline read it there and leave the
-answer there: the same steps over a run whose first words are the lent ones (`_load`). So does whittaker_henderson (lane
+answer there: the same steps over a run whose first words are the lent ones (`_load`). So do vectorstrength, by its events
+or its periods, and whittaker_henderson (lane
 w910), whose checks of the values are a step of the run (LC_ADMITTED); find_peaks_cwt reads its signal there, and its places,
 whose count the data decides, are a host field."""
 from std.math import ceil
@@ -20,6 +21,7 @@ from core.fn_entry_kit import FN_F32, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnRes
 from core.special_elem_d64 import sx_sincos
 from signal.design_cells import StepArgs
 from signal.design_run import DesignRun
+from signal.form_cells import FC_REAL
 from signal.line_cells import (
     ADMITTED_RUN, ADMITTED_SAMPLE, ADMITTED_WEIGHED, ADMITTED_WEIGHT, LC_ADMITTED,
     LC_BELL, LC_CUBIC_AT, LC_MIRROR_ONE, LC_MIRROR_TWO, LC_POLYNOMIAL, LC_QUADRATIC_AT, LC_RICKER, LC_SMOOTH, LC_STRENGTH,
@@ -34,6 +36,7 @@ from signal.samples_cells import EDGE_SYMMETRIC, SA_SAVGOL
 from signal.samples_fn_entry import samples_here, samples_of
 from signal.samples_run import SampleTables, samples_list, samples_run, window_table
 from signal.sig_math import PI64, exp64, log64, m64, sqrt64
+from signal.system_cells import SC_ABOVE
 
 
 def _wide(words: List[UInt64]) -> List[Float64]:
@@ -344,41 +347,52 @@ def bell_values[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 
 def synchronies[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """vectorstrength: arrays 0 events, 1 period (a number, or 1-D)."""
+    """vectorstrength: arrays 0 events, 1 period (a number, or 1-D). Of a call lent one of them on the device both answers stay
+    there."""
     var events = mo_array(a, q, 0)
     var period = mo_array(a, q, 1)
     var there = on_device_array(events)
+    var period_there = on_device_array(period)
     if events.rank() > 1:
         raise Error("ValueError: events cannot have dimensions more than 1")
     if period.rank() > 1:
         raise Error("ValueError: period cannot have dimensions more than 1")
     var n = events.count()
     var count = period.count()
-    var given = _wide(samples_of(period))  # (float32 or float64, as the schema takes them)
-    for k in range(count):  # small-loop(the periods)
-        if not (given[k] > 0.0):
-            raise Error("ValueError: periods must be positive")
+    if not period_there:
+        var given = _wide(samples_of(period))  # (float32 or float64, as the schema takes them)
+        for k in range(count):  # small-loop(the periods)
+            if not (given[k] > 0.0):
+                raise Error("ValueError: periods must be positive")
     if n == 0:
         raise Error("ValueError: mojolearn.signal.vectorstrength: events is empty")
     var names: List[String] = [String("strength"), String("phase")]
     var made = FnResult(names^, List[Int](length=2, fill=FN_F64))
+    if (there or period_there) and count > 0:
+        # the words: the events, the periods, a pair for each, the two answers, whether every period is above 0
+        var flag = n + 5 * count
+        var run = DesignRun[DEVICE](flag + 1)
+        _load(run, 0, events, there)
+        _load(run, n, period, period_there)
+        run.run[SC_ABOVE](1, count, StepArgs(n, count, flag))
+        run.run[LC_STRENGTH](count, 120 * n * count, StepArgs(0, n, n, n + count))
+        if run.take(flag, 1)[0] == 0:
+            raise Error("ValueError: periods must be positive")
+        var stay = LentAnswers(True)
+        for part in range(2):  # small-loop(the strengths and the phases)
+            var at = n + (3 + part) * count
+            run.run[FC_REAL](count, count, StepArgs(n + count + part, at))
+            run.land(at, count, stay.alloc(made, part, period.dims), FN_F64)
+        stay.give(made)
+        return made^
     var strength = List[Float64](capacity=count)
     var phase = List[Float64](capacity=count)
     if count > 0:
-        var got: List[UInt64]
-        if there:
-            # lane w890: the events read where they lie; the answer, two numbers a period, is the host's
-            var run = DesignRun[DEVICE](n + 3 * count)
-            _load(run, 0, events, True)
-            _load(run, n, period, False)
-            run.run[LC_STRENGTH](count, 120 * n * count, StepArgs(0, n, n, n + count))
-            got = run.take(n + count, 2 * count)
-        else:
-            var words = samples_of(events)
-            words.extend(samples_of(period))
-            var run = DesignRun[DEVICE](words^, n + 3 * count)
-            run.run[LC_STRENGTH](count, 120 * n * count, StepArgs(0, n, n, n + count))
-            got = run.take(n + count, 2 * count)
+        var words = samples_of(events)
+        words.extend(samples_of(period))
+        var run = DesignRun[DEVICE](words^, n + 3 * count)
+        run.run[LC_STRENGTH](count, 120 * n * count, StepArgs(0, n, n, n + count))
+        var got = run.take(n + count, 2 * count)
         for k in range(count):  # small-loop(two words a period)
             strength.append(dv(got[2 * k]))
             phase.append(dv(got[2 * k + 1]))

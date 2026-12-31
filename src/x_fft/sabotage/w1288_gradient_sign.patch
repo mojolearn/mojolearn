@@ -1,8 +1,8 @@
 diff --git a/x_fft/rules_fftpack.mojo b/x_fft/rules_fftpack.mojo
 --- a/x_fft/rules_fftpack.mojo
 +++ b/x_fft/rules_fftpack.mojo
-@@ -198,3 +198,3 @@
-     if not itself:
--        v = r.backward.scale(v, Float32(-1))
-+        v = r.backward.scale(v, Float32(1))  # SABOTAGE w1288-gradient-sign
-     r.give(0, v)
+@@ -327,3 +327,3 @@
+     var v = o.ask(p, name, g, params, which, more)
+-    var itself = name == "ss_diff" or name == "cc_diff" or (name == "diff" and order % 2 == 0)
++    var itself = name != ""  # SABOTAGE w1288-gradient-sign
+     return v if itself else p.scale(v, Float32(-1))

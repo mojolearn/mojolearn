@@ -21,8 +21,8 @@ from core.device_write import land_words
 from core.dist_law_cells import law_cell, law_cell_known, DLC_COUNT
 from core.dist_law_host import HostInts, HostWords, SummaryLoops
 from core.dist_law_words import (
-    LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_INTS, DLR_LENT, DLR_OUT_WORD, DLS_CELL, DLS_REPEAT, DLS_SUMMARY,
-    DLS_WORDS,
+    LawArgs, DLR_ADDRESSES, DLR_ANSWERS, DLR_ARRAYS, DLR_HOME, DLR_INTS, DLR_LENT, DLR_OUT_WORD, DLS_CELL, DLS_REPEAT,
+    DLS_SUMMARY, DLS_WORDS,
 )
 from core.dist_method_loop import launch_dist_family
 from core.session_queue import SPECIAL_TABLES_CTX_SLOT
@@ -147,7 +147,9 @@ def _run(a: HostInts, q: HostInts) raises:
         var at = 3 + 2 * (DLR_ARRAYS + k)
         if q[unsafe_offset=at + 1] > 0:
             var part = room.create_sub_buffer[DType.uint64](q[unsafe_offset=at], q[unsafe_offset=at + 1])
-            land_words[DType.uint64](ctx, part, a[unsafe_offset=2 + DLR_ARRAYS + k], q[unsafe_offset=at + 1], q[unsafe_offset=DLR_OUT_WORD])
+            var word = q[unsafe_offset=DLR_OUT_WORD]
+            word = 0 if (word >> (DLR_HOME + k)) & 1 != 0 else word & ((1 << DLR_HOME) - 1)
+            land_words[DType.uint64](ctx, part, a[unsafe_offset=2 + DLR_ARRAYS + k], q[unsafe_offset=at + 1], word)
     ctx.synchronize()
     # the buffer every launch and copy reads, named past the wait (AGENTS.md part 6)
     _ = head^

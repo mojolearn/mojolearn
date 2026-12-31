@@ -68,6 +68,7 @@ comptime QC_AXIS = 20      # an answer with the points' axes in the middle, from
 # (21 .. 40 are solve_bvp's: optimize/bvp_cells.mojo BV_*)
 comptime QC_LOG_PEAK = 41  # qmc_quad(log=True): the largest of a run of values (optimize/quad_log_cells.mojo)
 comptime QC_LOG_LIFT = 42  # and one value over the largest of its estimate
+comptime QC_RISING = 55    # whether a run of a polynomial's breakpoints is finite and rises
 # (43 .. 54 are a density's: optimize/density_cells.mojo DN_*; from 256 on, past every sum of the two below, a program's over
 # an array: optimize/program_cells.mojo PG_*)
 comptime QC_LOGS = 64      # tanhsinh and nsum with log=True: a launch 7 .. 18 plus this, every value a logarithm

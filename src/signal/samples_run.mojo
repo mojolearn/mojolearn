@@ -49,12 +49,15 @@ struct SampleTables(Movable):
     #: a and b on the device: at most one buffer each
     var on_a: List[DeviceBuffer[DType.uint64]]
     var on_b: List[DeviceBuffer[DType.uint64]]
-    #: lane w910a: c, made on the device for `blocks_run` (`carry_run`); empty: the list `c`
+    #: lane w910a: c, made on the device (`carry_run`) or lent there whole (`lend_c_words`); empty: the list `c`
     var on_c: List[DeviceBuffer[DType.uint64]]
     #: lane w890: the addresses the runs write are device memory
     var there: Bool
     #: lane w910: a was lent (`lend_a`): the list `a` does not hold the samples
     var lent_a: Bool
+    #: lane w1277: words of c that are LENT ON THE DEVICE (`lend_c`), three Ints each: the word's place in c, the device address of
+    #: the number that is its value, and that number's member dtype (float32 or float64). Empty for every other call
+    var c_lent: List[Int]
 
     def __init__(out self, var a: List[UInt64], var b: List[UInt64], var c: List[UInt64], var q: List[Int64],
                  holds_a: Bool = False, holds_b: Bool = False):
@@ -69,6 +72,7 @@ struct SampleTables(Movable):
         self.on_c = List[DeviceBuffer[DType.uint64]]()
         self.there = False
         self.lent_a = False
+        self.c_lent = List[Int]()
         if len(self.a) == 0:
             self.a.append(0)
         if len(self.b) == 0:
@@ -89,6 +93,18 @@ struct SampleTables(Movable):
         """`lend_a` for b."""
         self.on_b.append(wide_words(address, count, dtype))
         self.holds_b = True
+
+    def lend_c(mut self, place: Int, address: Int, dtype: Int):
+        """Lane w1277: word `place` of c is the number of member dtype `dtype` at device `address` (a value of the call lent on the
+        device, core/function_call.mojo A VALUE LENT ON THE DEVICE, or a system's gain made there): each device run lays it into its
+        table there (`samples_run`); the list `c` keeps a stand-in at that place, which no run reads."""
+        self.c_lent.append(place)
+        self.c_lent.append(address)
+        self.c_lent.append(dtype)
+
+    def lend_c_words(mut self, address: Int, count: Int) raises:
+        """Lane w1281: c is the `count` float64 words at device `address`, and the list `c` is not read."""
+        self.on_c.append(wide_words(address, count, FN_F64))
 
 
 def wide_kernel(src: MutPointer[Float32, MutAnyOrigin], dst: DW, count: Int64):
@@ -206,7 +222,24 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
             t.on_a.append(transfer_upload_list[DType.uint64](ctx, t.a, len(t.a), len(t.a)))
         if len(t.on_b) == 0:
             t.on_b.append(transfer_upload_list[DType.uint64](ctx, t.b, len(t.b), len(t.b)))
-        var cb = transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c))
+        var held_c = len(t.on_c) > 0
+        if not held_c:
+            t.on_c.append(transfer_upload_list[DType.uint64](ctx, t.c, len(t.c), len(t.c)))
+        for k in range(0, len(t.c_lent), 3):  # small-loop(the words lent on the device: none for every other call)
+            # lane w1277: the lent number in its word of the table, on the device, before the run's launch (one queue: no
+            # wait); a float32 widened by `wide_kernel`, as every lent array of this family is
+            var word = t.on_c[0].create_sub_buffer[DType.uint64](t.c_lent[k], 1)
+            if t.c_lent[k + 2] == FN_F64:
+                var lent_wide = device_view[DType.uint64](ctx, t.c_lent[k + 1], 1)
+                ctx.enqueue_copy(dst_buf=word, src_buf=lent_wide)
+                _ = lent_wide^  # a view: the call owns the word the copy reads
+            else:
+                var lent_word = device_view[DType.float32](ctx, t.c_lent[k + 1], 1)
+                ctx.enqueue_function[wide_kernel](
+                    lent_word.unsafe_ptr(), word.unsafe_ptr(), Int64(1), grid_dim=(1, 1, 1), block_dim=(SIG_TPB, 1, 1),
+                )
+                _ = lent_word^  # a view: the session owns the word the launch reads
+            _ = word^  # a part of c, which the run's launch reads below
         var qb = transfer_upload_list[DType.int64](ctx, t.q, len(t.q), len(t.q))
         var made: DeviceBuffer[T]
         if t.there and not SPLIT:
@@ -215,8 +248,9 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
             made = ctx.enqueue_create_buffer[T](WORDS * total)
         var ap: DW = t.on_a[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         var bp: DW = t.on_b[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
+        var cp: DW = t.on_c[0].unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
         ctx.enqueue_function[samples_kernel[OP, T, WORDS, SPLIT]](
-            ap, bp, cb.unsafe_ptr(), qb.unsafe_ptr(), made.unsafe_ptr(), Int64(total),
+            ap, bp, cp, qb.unsafe_ptr(), made.unsafe_ptr(), Int64(total),
             grid_dim=((total + SIG_TPB - 1) // SIG_TPB, 1, 1), block_dim=(SIG_TPB, 1, 1),
         )
         comptime kind = FN_F32 if T == DType.uint32 else (FN_F64 if T == DType.uint64 else FN_I64)
@@ -249,8 +283,9 @@ def samples_run[OP: Int, T: DType, WORDS: Int, DEVICE: Bool, SPLIT: Bool = False
             t.on_a.clear()
         if not t.holds_b:
             t.on_b.clear()
-        _ = cb^  # read by the launch above
-        _ = qb^
+        if not held_c:
+            t.on_c.clear()
+        _ = qb^  # read by the launch above
         _ = made^
     else:
         var a = words_dw(t.a)
@@ -377,16 +412,17 @@ def carry_kernel(p: DW, f: DW, dst: DW, s: Int64, reach: Int64, total: Int64):
 
 
 def carry_run[DEVICE: Bool](mut t: SampleTables, var powers: List[UInt64], s: Int, blocks: Int, first: List[UInt64],
-                            wide: Bool, work: Int) raises:
+                            wide: Bool, work: Int, there: Int = 0, steps_there: Int = 0) raises:
     """Gives a simulation's tables (all but c set) the first states of its blocks 0 .. `blocks`, s states a row, as c, on the
     column (lane w910a: they passed through the host). `first`: block 0's; every other block's own part is the states of
     the block before it from rest (BLOCK_FORCED, `work` operations a block, `wide` as `blocks_run`'s WIDE). Then the scan:
     `powers` holds the system's s x s power over 1, 2, 4 .. blocks, as many as reach `blocks`, and each is one step over
     all the rows (`carried_state`), an element a thread. One upload of the powers, no download, the scan's launches queued
-    together."""
+    together. `there` (lane w1281): block 0's states and, behind them, the `steps_there` powers lie at this device address, and
+    the two lists are empty."""
     var rows = blocks + 1
     var total = rows * s
-    var steps = len(powers) // (s * s)
+    var steps = len(powers) // (s * s) if there == 0 else steps_there
     comptime if DEVICE:
         var ctx = process_ctx[_SIG_DEVCTX_SLOT]()
         var now = ctx.enqueue_create_buffer[DType.uint64](total)
@@ -395,8 +431,15 @@ def carry_run[DEVICE: Bool](mut t: SampleTables, var powers: List[UInt64], s: In
         _forced_into[DEVICE](t, s, blocks, wide, work, Int(now.unsafe_ptr()) + 8 * s)
         t.there = False
         var head = now.create_sub_buffer[DType.uint64](0, s)
-        ctx.enqueue_copy(dst_buf=head, src_ptr=first.unsafe_ptr())
-        var pb = transfer_upload_list[DType.uint64](ctx, powers, len(powers), len(powers))
+        var pb: DeviceBuffer[DType.uint64]
+        if there != 0:
+            var given = device_view[DType.uint64](ctx, there, s)
+            ctx.enqueue_copy(dst_buf=head, src_buf=given)
+            _ = given^  # a view: the caller owns the words the copy reads
+            pb = device_view[DType.uint64](ctx, there + 8 * s, steps * s * s)
+        else:
+            ctx.enqueue_copy(dst_buf=head, src_ptr=first.unsafe_ptr())
+            pb = transfer_upload_list[DType.uint64](ctx, powers, len(powers), len(powers))
         var pd: DW = pb.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()  # (the host branch's `pp` is the list's own)
         for k in range(steps):  # driver-loop: over the doublings of the reach (each reads the rows of the last)
             ctx.enqueue_function[carry_kernel](

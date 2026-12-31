@@ -16,7 +16,8 @@ THE REQUEST (descriptor; every word borrowed for the call):
     0: none), 4 the shape's numbers (float64), 5 y
   ints (OP_FN_INTS): 0 the dtype word of address 0, 1 its first extent (an operator's count of words), 2 its second, 3 its rank,
     4 the other operator's dtype, 5 its count, 6 x's dtype, 7 its rank, 8 .. 15 its extents, 16 how many numbers args has, 17
-    how many the shape has, 18 matvec's state, 19 rmatvec given, 20 its state, 21 n, 22 p, 23 the adjoint's product is asked, 24 args'
+    how many the shape has, 18 matvec's state, 19 rmatvec given, 20 its state, 21 n, 22 p, 23 the adjoint's product is asked (operations 1 and 3: the
+    caller keeps the RESULT), 24 args'
     dtype, 25 y's dtype, 26 its rank, 27 .. 34 its extents
   operator_from_matrix of a dia or bsr matrix (address 0 is 0): addresses 2 data (its words those of x), 4 shape (int64), 3
     offsets, 1 indices, 5 indptr (int32); ints 17, 16, 5 and 27 their counts
@@ -24,11 +25,13 @@ THE REQUEST (descriptor; every word borrowed for the call):
 THE RESULT: a RESULT this entry mints: `operator` (uint32 words) and `shape` (int64, 2); operator_apply's `y`.
 
 ON THE DEVICE. operator_apply reads x where a session has it and leaves y there. An operator's words are a host array, as a
-program's plan is: they are uploaded once a call. The numbers of a dense matrix or of a diagonal that lies on the device are
-not among them: they stay there, and the words name their slot (operators/held.mojo).
+program's plan is: they are uploaded once a call. The numbers of a dense matrix or of a diagonal that a session has on the device are
+not among them: they stay there, and the words name their slot (operators/held.mojo), which lives as long as the RESULT. A caller
+outside a session frees the RESULT once it has read it, so the operator it is given holds the numbers themselves, which come home for
+it (audit w1303: the operator was refused at its first use).
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
-from core.device_lent import LentAnswers, answer_land, answer_words, lent_words, on_device_array
+from core.device_lent import LentAnswers, answer_land, answer_words, lent_home, lent_words, on_device_array
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import (
     FN_F32, FN_I64, FN_U32, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_shape_text,
@@ -100,6 +103,9 @@ comptime _Q_RMATVEC = 20
 comptime _Q_N = 21
 comptime _Q_P = 22
 comptime _Q_ADJOINT = 23
+#: operator_from_matrix's and operator_diagonal's own: the caller keeps the RESULT (a session does: schema "device_answers"), which owns
+#: the numbers that an operator holds on the device
+comptime _Q_KEEPS = 23
 comptime _Q_ARGS_DTYPE = 24
 comptime _Q_Y_DTYPE = 25
 comptime _Q_Y_RANK = 26
@@ -160,8 +166,8 @@ def _new(a: FnIntPtr, q: FnIntPtr) raises -> List[UInt32]:
 
 
 def _from_matrix(a: FnIntPtr, q: FnIntPtr, mut held: List[ResultArray]) raises -> List[UInt32]:
-    """aslinearoperator's words (operators/from_matrix.mojo), or of a dense matrix on the device an operator whose numbers
-    stay there, in the field appended to `held` (operators/held.mojo). A dia or bsr matrix, which the C interface's sparse descriptor has no
+    """aslinearoperator's words (operators/from_matrix.mojo), or of a dense matrix that a session has on the device an operator whose
+    numbers stay there, in the field appended to `held` (operators/held.mojo). A dia or bsr matrix, which the C interface's sparse descriptor has no
     layout for, is given by its arrays in A's place: data, shape and offsets, or data, shape, indices and indptr."""
     if a[unsafe_offset=_A_FIRST] == 0:
         var data = fn_array(a, q, _A_X, _Q_X_RANK, _Q_X_DTYPE)
@@ -182,7 +188,12 @@ def _from_matrix(a: FnIntPtr, q: FnIntPtr, mut held: List[ResultArray]) raises -
         return words^
     if on_device(dtype):
         matrix_refusals(q[unsafe_offset=3], rows, cols, True, who)
-        return operator_held_of(HELD_DENSE, a[unsafe_offset=_A_FIRST], rows, cols, rows * cols, held)
+        if q[unsafe_offset=_Q_KEEPS] != 0:
+            return operator_held_of(HELD_DENSE, a[unsafe_offset=_A_FIRST], rows, cols, rows * cols, held)
+        var numbers = lent_home(a[unsafe_offset=_A_FIRST], rows * cols)
+        var words = operator_of_matrix(Int(numbers.unsafe_ptr()), MEMBER_F32, q[unsafe_offset=3], rows, cols, who)
+        _ = len(numbers)  # read through its address above
+        return words^
     return operator_of_matrix(a[unsafe_offset=_A_FIRST], dtype, q[unsafe_offset=3], rows, cols, who)
 
 
@@ -206,7 +217,12 @@ def _made(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut held: List[
         if count < 1:
             raise _refused("the diagonal must have at least one element")
         if on_device(q[unsafe_offset=_Q_DTYPE]):
-            return operator_held_of(HELD_DIAGONAL, first, count, count, count, held)
+            if q[unsafe_offset=_Q_KEEPS] != 0:
+                return operator_held_of(HELD_DIAGONAL, first, count, count, count, held)
+            var numbers = lent_home(first, count)
+            var words = operator_diagonal(Int(numbers.unsafe_ptr()), count)
+            _ = len(numbers)  # read through its address above
+            return words^
         return operator_diagonal(first, count)
     var one = _operator(first, count, String("operator"))
     if operation == OPF_SCALED:
