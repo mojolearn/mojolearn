@@ -50,8 +50,8 @@ WHY NO FLOAT CROSSES A THREAD BOUNDARY IN THIS FILE
 ----------------------------------------------------
 Every kernel below owns its output cell entirely. The RMSNorm fold is one
 thread per token row (contract S1: "one fold per row, no block fold"); the
-conv is one thread per (batch, channel) walking `l` ascending, which is MAX's
-`causal_conv1d.mojo:188-205` shape and the CUDA `causal_conv1d` kernel's;
+conv is one thread per (batch, position, channel) on a GPU and one per
+(batch, channel) walking `l` ascending on the CPU column, the same chain;
 every other seam is one thread per output cell. There is no shared memory, no
 warp primitive, no atomic and no cross-block reduction anywhere in this file.
 So clause (b) of contract section 8 (the same bits on 8 repeated launches) and
@@ -73,9 +73,9 @@ contract's; 722 and 723 are the scan file's. They are cited, not renumbered.
 **DEVIATION 725 -- the execution plan.** The reference is torch ops over whole
 tensors; there is no reference kernel decomposition for the
 elementwise seams. The plan here is one thread per output cell for every seam
-except S1 (one thread per token row, because the fold is per row) and S13
-(one thread per (batch, channel), because the conv chain is serial in `l` and
-that is MAX's and the CUDA kernel's shape). This is an EXECUTION plan quantity
+except S1 (one thread per token row, because the fold is per row) and, on the
+CPU column, S13 (one per (batch, channel), which walks `l`: each position's
+chain is its own, so both plans give the same bits). This is an EXECUTION plan quantity
 in `archive/plans/IDENTICAL_GEMM_PLAN.md`'s sense: it decides which thread computes a cell,
 never the sequence of values accumulated into it.
 
@@ -1014,8 +1014,8 @@ def mamba_a_from_a_log_kernel_cell(gid_: Int,
 # activation INSIDE this function and its output is the scan's `u`.
 #
 # The spelling is the bias-SEEDED accumulator with taps k = 0..3 ascending
-# (oldest first), which is MAX `causal_conv1d.mojo:190-205` and the CUDA
-# `causal_conv1d` kernel; DEVIATION 721 records that `Mamba.step`'s
+# (oldest first), this profile's own choice (contract section 5) and no
+# reference kernel's shape; DEVIATION 721 records that `Mamba.step`'s
 # "sum then + bias" order (mamba_simple.py:218-220) is NOT followed, because
 # two spellings would make gate D false by construction.
 # ===========================================================================
@@ -1047,8 +1047,8 @@ def causal_conv1d_fn_kernel_cell(gid_: Int,
     l_in: Int32,
     di_in: Int32,
 ):
-    """One thread per (batch, channel), walking `l` ascending. MAX's shape
-    (`causal_conv1d.mojo:188`) and the CUDA kernel's.
+    """One thread per (batch, channel), walking `l` ascending: the CPU column's
+    kernel. The GPU columns run `causal_conv1d_cell_kernel`, the same chain.
 
     The conv's input is column `d` of the HIDDEN half of `in_proj.out`
     (`chunk(2, dim=1)`, MM:396 -- DEVIATION 730 reads it at column offset 0

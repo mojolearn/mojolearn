@@ -32,16 +32,15 @@ that followed the branch would follow a bitwise fork. DEVIATION 732.
 ## The four departures from their spelling, numbered
 
 DEVIATION 721 -- THE BIAS SEED. Their step (:218-220) sums the conv taps
-first and adds `conv1d.bias` AFTER; the prefill kernels seed the
-accumulator WITH the bias (MAX `causal_conv1d.mojo:190-205`, and the CUDA
-`causal_conv1d` kernel likewise). Those are two different roundings of the
-same conv, and the reference's own two paths therefore disagree with each
-other. The profile takes the prefill kernels' bias SEED on BOTH paths,
-because keeping both spellings would make contract gate D (decode ==
+first and adds `conv1d.bias` AFTER; their prefill is `F.conv1d`, or a fused
+CUDA `causal_conv1d` kernel, and neither one's order was read. A sum that
+starts AT the bias and one that adds it last are two different roundings of
+the same conv. The profile's own choice is the bias SEED on BOTH paths,
+because two spellings would make contract gate D (decode ==
 prefill, bitwise, per token) false by construction -- a gate that can only
 be met by an accident of rounding is not a gate. This is the one place in
-this lane where "do what they do" is not available, because there is no
-single thing they do. Adopted at the narrowest possible width: only where
+this lane where "do what they do" is not available, because no
+single order of theirs is stated for both paths. Adopted at the narrowest possible width: only where
 the bias enters the accumulator moves; the tap order (k ascending, oldest
 first), the fusion (one fma per tap, contract S13), and the flush at every
 seam are all unchanged. `conv_step_upstream_bias_last` below is their

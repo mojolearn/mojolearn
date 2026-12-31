@@ -65,7 +65,8 @@ cross-lane stage folds at the HARDWARE lane width, 32 on Apple and NVIDIA and
 | the flatten to `[-1, vocab_size]` | :67-68 | same |
 | the upcast to FP32 before the loss | :58-59, `logits.float()` | same |
 | the loss itself | `torch.nn.functional.cross_entropy` into ATen | **NOT READ. There is no PyTorch checkout in `/Users/andrewhendel/CascadeProjects/upstream/`** |
-| the device kernel SHAPE for a row softmax | `max/kernels/src/nn/softmax.mojo::softmax_kernel` (:840-1015) | modular/modular `10d978e3c783ef940d1d30d0a10852b69fe285c8` |
+| the device kernels of a row's log-softmax | our own (`checks/loss.mojo`), not one softmax kernel: the row maximum alone is one block a row, its threads stepping through the row by the block's width and a halving tree in shared memory (`ce_row_max_kernel`, `pinned_block_fmax`); the exponentials are one thread a cell (`ce_shift_exp_kernel`), their sum is the GEMM's, the logarithm of it one thread a row (`ce_logdenom_kernel`) | this repository |
+| read beside them | `max/kernels/src/nn/softmax.mojo::softmax_kernel` (:840-1015): one block a row for the maximum too, and for the sum and the scale, which ours does not do | modular/modular `10d978e3c783ef940d1d30d0a10852b69fe285c8` |
 | every fold | `mojolearn.identical.gemm.fp32.v1`, row 40 | this repository |
 
 **The absent PyTorch checkout is the single largest evidential gap here**, and
