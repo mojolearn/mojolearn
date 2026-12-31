@@ -1,8 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""THE STEP OF A SAMPLED SYSTEM (lane w1296): what control.c2d and its derivative rule both read of Ts and prewarp_frequency, once. A leaf."""
+"""THE STEP AND THE METHOD OF A SAMPLED SYSTEM (lane w1296): what control.c2d and its derivative rule both read of Ts, prewarp_frequency and
+method, once. A leaf."""
 from core.d64_words import dv, dw
 from core.special_elem_d64 import sx_sincos
+
+
+def sampled_method(code: Int) -> String:
+    """signal.cont2discrete's word of c2d's method `code` (core/schema/functions/control.json)."""
+    var words: List[String] = ["zoh", "bilinear", "euler", "backward_diff", "gbt", "foh", "impulse"]
+    return words[code].copy()
 
 
 def sampled_step(step: Float64, warp: Float64) raises -> Float64:

@@ -1,0 +1,8 @@
+diff --git a/control/horizon.mojo b/control/horizon.mojo
+--- a/control/horizon.mojo
++++ b/control/horizon.mojo
+@@ -496,3 +496,3 @@
+         self._reached()
+-        if some and self._factored(results):
++        if some and step < 0:  # SABOTAGE (w1314-unheld-inexact)
+             self._flagged(idle)

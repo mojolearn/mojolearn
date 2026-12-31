@@ -1,8 +1,8 @@
 diff --git a/control/linear_fn_entry.mojo b/control/linear_fn_entry.mojo
 --- a/control/linear_fn_entry.mojo
 +++ b/control/linear_fn_entry.mojo
-@@ -274,3 +274,3 @@
-         var im = Float64(words[unsafe_offset=2 * k + 1])
--        var inside = re * re + im * im < 1.0 if discrete else re < 0.0
-+        var inside = re * re + im * im < 1.0 if discrete else re < 1e30  # SABOTAGE (w1296-unstable-served)
+@@ -285,3 +285,3 @@
+         var size = dv(dfma(dw(re), dw(re), dmul(dw(im), dw(im))))  # (one rounding each on every host)
+-        var inside = size < 1.0 if discrete else re < 0.0
++        var inside = size < 1.0 if discrete else re < 1e30  # SABOTAGE (w1296-unstable-served)
          if not inside:

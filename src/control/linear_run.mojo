@@ -7,20 +7,27 @@ device and no unit compiles another:
 
   the Riccati equations       linalg.solve_continuous_are, linalg.solve_discrete_are
   the Lyapunov equations      linalg.solve_continuous_lyapunov, linalg.solve_discrete_lyapunov
-  eigenvalues, exponentials   linalg.eigvals, linalg.expm;  a factor  linalg.cholesky;  a quadratic program  optimize.solve_qp
+  eigenvalues, a factor       linalg.eigvals, linalg.svd, linalg.cholesky;  a quadratic program  optimize.solve_qp
+  a system sampled, joined    signal.cont2discrete, signal.system_series, signal.system_parallel;  its response  signal.system_freqresp
 
 ON THE DEVICE a matrix goes from one to the next by a device copy: the kit's words into a buffer of the call's, lent to the function by address,
-and its answer, which stays there, into the kit. Nothing of a matrix comes home but what a function here decides by, and it says which.
+and its answer, which stays there, into the kit (signal's, in float64, by the library's one cast on the device). Nothing of a matrix comes home
+but what a function here decides by, and it says which.
 
 LIFETIMES. A lent buffer and a RESULT live until `close`; the caller's host arrays are read in place by the kit. No state outside the call.
 UNSAFE MEMORY OPERATIONS: the addresses the kit and the C functions take."""
 from std.memory import unsafe_memcpy
 from core.c_array_block import CArrayBlock
+from core.cast_in import f64_to_f32_bits
 from core.device_array_rule import device_lend_record, device_lend_word
-from core.device_lent import LentAnswers
-from core.member_dtypes import MEMBER_F32
+from core.device_lent import LentAnswers, words_home
+from core.lent_operand import _launch_recast
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SchemaValue
 from core.result_store import result_at
+from core.session_context import sequence_ctx
+from core.words_up import TailsP
 from core.verify_c import verify_c_function_call, verify_c_function_find, verify_c_result_free
 from core.entry_table import EntryRef, entry_ref_call
 from core.native_descriptor_abi import NativeDescriptorCall
@@ -58,6 +65,10 @@ struct LibraryCall(Movable):
         else:
             self.block.add(key, address, MEMBER_F32, shape)
 
+    def number(mut self, key: String, address: Int):
+        """The one float64 number at the host's `address`, which the caller keeps until the call has returned."""
+        self.block.add(key, address, MEMBER_F64, [1])
+
     def run(self) raises -> Int:
         """The function's RESULT, which the caller frees."""
         var handle = verify_c_function_call(verify_c_function_find(self.name), self.keys, self.values, self.block.keys, self.block.datas,
@@ -74,6 +85,20 @@ def library_field(handle: Int, name: String) raises -> Int:
         if made[].arrays[k].name == name:
             return k
     raise Error("RuntimeError: mojolearn.control: a function of the library answered no '" + name + "'")
+
+
+def library_words(handle: Int, name: String, count: Int) raises -> List[UInt64]:
+    """The first `count` 64-bit words of float64 field `name` on the host, wherever the field lies: what a function decides by."""
+    var made = result_at(handle)
+    var k = library_field(handle, name)
+    if made[].arrays[k].on_device():
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            var there = made[].arrays[k].device_word(0)
+            return words_home[DType.uint64](there, count)
+    var words = List[UInt64](length=max(count, 1), fill=UInt64(0))
+    if count > 0:
+        unsafe_memcpy(dest=words.unsafe_ptr(), src=TailsP(unsafe_from_address=Int(made[].arrays[k].data.unsafe_ptr())), count=count)
+    return words^
 
 
 struct LinearRun(Movable):
@@ -144,23 +169,29 @@ struct LinearRun(Movable):
         var both = self.kit.hstack2(one, two)
         return self.kit.reshape(both, rows, cols)
 
-    def rows(mut self, a: Int, first: Int, count: Int) raises -> Int:
-        """Rows first .. first + count - 1 of a: one run of its words."""
-        var cols = self.kit.c(a)
-        var line = self.kit.reshape(a, 1, self.kit.n(a))
-        var part = self.kit.take_cols(line, first * cols, (first + count) * cols)
-        return self.kit.reshape(part, count, cols)
+    def reordered(mut self, a: Int, first: Int, columns: Bool) raises -> Int:
+        """a with its rows, or its `columns`, from `first` on before the others: two blocks of states exchanged."""
+        var count = self.kit.c(a) if columns else self.kit.r(a)
+        var places = self.kit.zeros(1, count)
+        var p = self.kit.ptr(places)
+        for t in range(count):  # driver-loop: over the system's states
+            p[unsafe_offset=t] = Float32(t + first if t + first < count else t + first - count)
+        return self.kit.take_cols_m(a, places, count) if columns else self.kit.take_rows(a, places)
 
     # ---- the library's functions
 
+    def placed(mut self, m: Int) raises -> Int:
+        """Where a function reads the matrix m: device words of the call's own (one copy) on a library that has a device, else the kit's."""
+        if not self.kit.resident:
+            return self.kit.addr(m)
+        var at = self.rooms.room(self.kit.n(m))
+        self.kit.land(m, at)
+        return at
+
     def lend(mut self, mut call: LibraryCall, key: String, m: Int, shape: List[Int]) raises:
         """The matrix m as array `key` of a call, in `shape`."""
-        if self.kit.resident:
-            var at = self.rooms.room(self.kit.n(m))
-            self.kit.land(m, at)
-            call.array(key, at, True, shape)
-        else:
-            call.array(key, self.kit.addr(m), False, shape)
+        var at = self.placed(m)
+        call.array(key, at, self.kit.resident, shape)
 
     def called(mut self, name: String, keys: List[String], matrices: List[Int]) raises -> Int:
         """Function `name` of matrices; its RESULT, held for the call."""
@@ -181,6 +212,26 @@ struct LinearRun(Movable):
         if made[].arrays[k].on_device():
             return self.kit.lend(made[].arrays[k].device_word(0), rows, cols)
         return self.kit.borrow(Int(made[].arrays[k].data.unsafe_ptr()), rows, cols)
+
+    def answer_wide(mut self, handle: Int, name: String, rows: Int, cols: Int) raises -> Int:
+        """`answer` of a float64 field: each number rounded once, to the nearest float32."""
+        var made = result_at(handle)
+        var k = library_field(handle, name)
+        var count = rows * cols
+        if count > 0 and made[].arrays[k].on_device():
+            comptime if not MEMBER_ROUTE_COLUMN_HOST:
+                var at = self.rooms.room(count)
+                var ctx = sequence_ctx()
+                _launch_recast[False](ctx, made[].arrays[k].device_word(0), TailsP(unsafe_from_address=at), count)
+                ctx.synchronize()  # (the kit's copy below may stand on another queue)
+                return self.kit.lend(at, rows, cols)
+        var m = self.kit.zeros(rows, cols)
+        if count > 0:
+            var src = TailsP(unsafe_from_address=Int(made[].arrays[k].data.unsafe_ptr()))
+            var dst = self.kit.ptr(m).unsafe_bitcast[UInt32]()
+            for t in range(count):  # host-column: a system's numbers, the cast of the device's launch
+                dst[unsafe_offset=t] = f64_to_f32_bits(src[unsafe_offset=t])
+        return m
 
     def function(mut self, name: String, keys: List[String], matrices: List[Int], field: String, rows: Int, cols: Int) raises -> Int:
         """`called`, and its one answer."""
