@@ -137,25 +137,25 @@
     },
     {
       "name": "jn_zeros",
-      "doc": "The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].",
+      "doc": "The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. n and nt are single numbers, read on the host. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].",
       "signature": ["n", "nt", "*", "device"], "host_read": ["n"], "entry": {"operation": 119}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
       "name": "jnp_zeros",
-      "doc": "The first nt zeros above 0 of the derivative J_n' of a whole order, ascending, float64 (scipy.special.jnp_zeros). As jn_zeros. Example: jnp_zeros(1, 1) is [1.8411837813406593].",
+      "doc": "The first nt zeros above 0 of the derivative J_n' of a whole order, ascending, float64 (scipy.special.jnp_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: jnp_zeros(1, 1) is [1.8411837813406593].",
       "signature": ["n", "nt", "*", "device"], "host_read": ["n"], "entry": {"operation": 120}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
       "name": "yn_zeros",
-      "doc": "The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. Example: yn_zeros(0, 1) is [0.8935769662791675].",
+      "doc": "The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: yn_zeros(0, 1) is [0.8935769662791675].",
       "signature": ["n", "nt", "*", "device"], "host_read": ["n"], "entry": {"operation": 121}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
     {
       "name": "ynp_zeros",
-      "doc": "The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. Example: ynp_zeros(0, 1) is [2.197141326031017].",
+      "doc": "The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: ynp_zeros(0, 1) is [2.197141326031017].",
       "signature": ["n", "nt", "*", "device"], "host_read": ["n"], "entry": {"operation": 122}, "arrays": [{"name": "n", "role": "data", "dtypes": ["F32", "F64"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "dtype_pack": {"int": 19}, "dtype_text": "TypeError: mojolearn.special.{fn}: {name} must be a real number; got dtype {dtype_name}", "doc": "The order, one whole number."}, "nt"],
       "outputs": [{"name": "result", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros, (nt,)."}]
     },
@@ -172,7 +172,7 @@
     },
     {
       "name": "y0_zeros",
-      "doc": "The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).",
+      "doc": "The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. nt is one number, read on the host. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).",
       "signature": ["nt", "complex", "*", "device"], "entry": {"operation": 124}, "arrays": ["nt"], "params": ["complex", "device"],
       "outputs": [
         {"name": "z0n", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,), with imaginary parts 0."},
@@ -181,7 +181,7 @@
     },
     {
       "name": "y1_zeros",
-      "doc": "The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).",
+      "doc": "The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). nt is one number, read on the host. Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).",
       "signature": ["nt", "complex", "*", "device"], "entry": {"operation": 125}, "arrays": ["nt"], "params": ["complex", "device"],
       "outputs": [
         {"name": "z1n", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,), with imaginary parts 0."},
@@ -190,7 +190,7 @@
     },
     {
       "name": "y1p_zeros",
-      "doc": "The first nt real zeros of the derivative Y_1' and the value of Y_1 at each, two complex128 arrays, as SciPy returns them (scipy.special.y1p_zeros). Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).",
+      "doc": "The first nt real zeros of the derivative Y_1' and the value of Y_1 at each, two complex128 arrays, as SciPy returns them (scipy.special.y1p_zeros). nt is one number, read on the host. Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).",
       "signature": ["nt", "complex", "*", "device"], "entry": {"operation": 126}, "arrays": ["nt"], "params": ["complex", "device"],
       "outputs": [
         {"name": "z1pn", "kind": "data", "entry": true, "dtype": "C128", "shape": "[...]", "doc": "The zeros, (nt,), with imaginary parts 0."},
@@ -199,7 +199,7 @@
     },
     {
       "name": "ai_zeros",
-      "doc": "The first nt zeros a of the Airy function Ai and ap of its derivative, with Ai(ap) and Ai'(a), four float64 arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. Example: ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).",
+      "doc": "The first nt zeros a of the Airy function Ai and ap of its derivative, with Ai(ap) and Ai'(a), four float64 arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. nt is one number, read on the host. Example: ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).",
       "signature": ["nt", "*", "device"], "entry": {"operation": 127}, "arrays": ["nt"],
       "outputs": [
         {"name": "a", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of Ai, (nt,)."},
@@ -210,7 +210,7 @@
     },
     {
       "name": "bi_zeros",
-      "doc": "The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).",
+      "doc": "The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. nt is one number, read on the host. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).",
       "signature": ["nt", "*", "device"], "entry": {"operation": 128}, "arrays": ["nt"],
       "outputs": [
         {"name": "b", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The zeros of Bi, (nt,)."},
