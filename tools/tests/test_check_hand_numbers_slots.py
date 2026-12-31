@@ -96,6 +96,16 @@ def test_another_struct_whose_name_ends_a_private_one_moves_nothing(tmp_path):
     assert problems == [], problems
 
 
+def test_a_struct_named_as_a_generic_parameter_moves_nothing(tmp_path):
+    # regen105: ForestExportRegistry's field names its parameter `Self.Model`; odr's generated struct `Model` changed its hash
+    tree(tmp_path, fam_extra="    var held: List[Self.Model]\n")
+    check(tmp_path, record=True)
+    (tmp_path / "src" / "fam" / "other.mojo").write_text(
+        "struct Model(Movable):\n    var low: Int\n\n    def __init__(out self):\n        self.low = 0\n")
+    _rows, problems = check(tmp_path)
+    assert problems == [], problems
+
+
 def test_an_unconverted_store_still_fails_without_its_bump(tmp_path):
     tree(tmp_path)
     check(tmp_path, record=True)

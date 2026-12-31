@@ -1,5 +1,6 @@
 {
   "module": "utils.extmath",
+  "declares": {"repeatable": ["row_norms", "squared_norm", "density", "make_nonnegative", "svd_flip", "weighted_mode", "cartesian", "safe_sparse_dot", "softmax", "fast_logdet"]},
   "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the numerical helpers of sklearn.utils): scikit-learn 1.9.1 sklearn/utils/extmath.py, names, parameters, order and return forms. row_norms, squared_norm, density, make_nonnegative, svd_flip, weighted_mode, cartesian and safe_sparse_dot are operations 5 .. 11 and 20 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo); softmax is special.softmax's operation with axis 1; fast_logdet and randomized_range_finder are operations 12 and 13 of the decomposition functions (x_decomp/fn_entry.mojo), on linalg.slogdet's factor and randomized_svd's own lines.",
   "note": "Not here, and why: randomized_svd is decomposition.randomized_svd; stable_cumsum, deprecated by scikit-learn 1.8, is cumsum; safe_sqr is utils.safe_sqr. softmax beside special.softmax and safe_sparse_dot beside linalg.matmul: two references, two names (AGENTS.md 'No duplicates'). Everything but softmax is float32 (scikit-learn: the input's dtype, or float64).",
   "shared": {

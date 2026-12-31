@@ -1,0 +1,8 @@
+diff --git a/odr/packed.mojo b/odr/packed.mojo
+--- a/odr/packed.mojo
++++ b/odr/packed.mojo
+@@ -314,3 +314,3 @@
+         words[DA_WE] = UInt32(self.we)
+-        words[DA_WE_KIND] = UInt32(self.we_kind)
++        words[DA_WE_KIND] = UInt32(0)  # SABOTAGE w1262-weight-kind-lost
+         words[DA_WD] = UInt32(self.wd)

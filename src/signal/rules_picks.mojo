@@ -16,15 +16,17 @@ is chosen is constant between ties; the value moves with it.
   qspline1d_eval
   upfirdn_backward               sum of dy_t x_i over t down - i up = k: linear in each
 
+WHAT CHOOSES A SAMPLE (find_peaks' height, threshold, distance, prominence, width and wlen, an order filter's domain, the places peaks
+and bases) has no gradient and is refused by its name: signal/rules_roots.mojo `served_beside`.
 THE CONVENTIONS at a tie are PyTorch's (autograd/function_rule_state.mojo THE SINGULAR POINTS): the higher of two equal bases gets half
 each; a sum that is exactly 0 takes no gradient; a crossing exactly on a sample moves along the line towards the peak.
 CARE: signal/rules_roots.mojo's; the loops are over a window's places and, for the change points, the samples (at most
 _MOST_STEPS). State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, rule_mark
-from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_beside as _beside
+from autograd.function_rule_state import RuleStatement, STATED_WHOLE
 from autograd.function_rule_steps import _add_at, _counting, _index
 from autograd.rule_text import rule_cut, rule_row
-from signal.rules_roots import given_setting, setting
+from signal.rules_roots import given_setting, served_beside, setting
 from signal.rules_signal2 import _value_text
 from signal.rules_spectra import _as_lines, _axis_at, _from_lines
 
@@ -104,7 +106,7 @@ def fn_picks_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         made = _taps_back(call, s)
     else:
         made = _spline(call, s, name == "qspline1d_eval")
-    return -1 if made < 0 else _beside(s, made)
+    return -1 if made < 0 else served_beside(s, made, PICKS_SERVES, call.name)
 
 
 # ================================================================================================ peaks

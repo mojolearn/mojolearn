@@ -1,5 +1,6 @@
 {
   "module": "utils",
+  "declares": {"elementwise": ["safe_sqr"], "repeatable": ["gen_batches", "gen_even_slices", "compute_class_weight", "compute_sample_weight"]},
   "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, scikit-learn's names still absent): scikit-learn 1.9.1 sklearn/utils/_chunking.py gen_batches and gen_even_slices, class_weight.py compute_class_weight and compute_sample_weight, extmath.py safe_sqr (sklearn.utils' own name), _indexing.py shuffle. Operations 0 .. 4 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo); shuffle is resample's operation 4 with replace=False, as scikit-learn's shuffle is.",
   "note": "Out of scope, and why: check_array, check_X_y, as_float_array, assert_all_finite, column_or_1d, check_consistent_length, check_scalar, check_symmetric, check_random_state, indexable, safe_mask, Bunch, Tags, get_tags, deprecated, all_estimators and estimator_html_repr are tools for writing estimators in Python, which this library does not host: every call here admits its own arrays.",
   "shared": {

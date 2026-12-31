@@ -1,0 +1,7 @@
+diff --git a/signal/rules_picks.mojo b/signal/rules_picks.mojo
+--- a/signal/rules_picks.mojo
++++ b/signal/rules_picks.mojo
+@@ -298,2 +298,2 @@
+-    var made = s.p.add(known, s.p.mul(s.p.sub(sums, before), on))
++    var made = s.p.add(known, s.p.mul(sums, on))  # SABOTAGE w1246a-reset-forgotten: a running sum keeps what came before it was last 0
+     return _from_lines(s, made, dims, axis)

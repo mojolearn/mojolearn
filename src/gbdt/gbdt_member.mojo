@@ -4689,12 +4689,17 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     hold their nodes (`gbdt_text_leaf_nodes`), widened to float64 by the device's apply link
     (gbdt/models/kernel/resident_link.mojo `apply_link_kernel`; the host column's twin), one download straight into
     the answer (lane w520-s4a: no host pass over the downloaded rows); one column per tree the fit grew, in the
-    answer's (stage, class) order."""
-    if _sk_family(slot) != _SK_GB:
+    answer's (stage, class) order. Of GradientBoosting and OrderedRMSE, whose reference is CatBoost, it is
+    calc_leaf_indexes: the same traversal, each leaf holding its place among its tree's leaves."""
+    var booster = slot[].kind == _KIND_BOOSTER or slot[].kind == _KIND_ORDERED  # (lane w1249: calc_leaf_indexes)
+    if not booster and _sk_family(slot) != _SK_GB:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _sk_name(slot) + " member has no query " + String(GB_QUERY_APPLY))
-    _require_fitted(slot, "apply()")
+    _require_fitted(slot, "calc_leaf_indexes()" if booster else "apply()")
     _x(slot, call)
     _sk_trees(slot)
+    if booster and slot[].tree_outputs != 1:
+        raise Error("NotImplementedError: mojolearn: calc_leaf_indexes reads a model of one output per row; this one has "
+            + String(slot[].tree_outputs))
     var rows = call[].x.rows
     var trees = len(slot[].tree_offsets) - 1
     # every tree has its own column: the one tree of a stage, or (lane w707) each class's own, K a stage
@@ -4705,7 +4710,18 @@ def _apply_leaves(slot: _SlotPtr, call: _CallPtr) raises:
     if rows == 0 or trees == 0:
         return
     var dim = slot[].tree_outputs
-    var marked = gbdt_text_leaf_nodes(gbdt_string_at(_text_address(slot), _text_bytes(slot)),
+    # CatBoost's calc_leaf_indexes numbers the LEAVES of a tree, 0 first, in the order get_leaf_values answers them (a symmetric
+    # tree: the first split is the lowest bit); scikit-learn's apply the nodes. Once a call, over the model's leaves
+    var marked: String
+    if booster:
+        var places = List[Int32](capacity=len(slot[].tree_leaf_node))
+        for t in range(len(slot[].tree_leaf_offsets) - 1):  # driver-loop: over the model's trees
+            for i in range(Int(slot[].tree_leaf_offsets[t + 1]) - Int(slot[].tree_leaf_offsets[t])):  # driver-loop: over its leaves
+                places.append(Int32(i))
+        marked = gbdt_text_leaf_nodes(gbdt_string_at(_text_address(slot), _text_bytes(slot)),
+                                      places, slot[].tree_leaf_offsets, dim, slot[].class_trees)
+    else:
+        marked = gbdt_text_leaf_nodes(gbdt_string_at(_text_address(slot), _text_bytes(slot)),
                                       slot[].tree_leaf_node, slot[].tree_leaf_offsets, dim, slot[].class_trees)
     var entry = entry_ref_gil_free(call[].route.entry)
     var cm = _column_major(call[].x.data, rows, call[].x.cols)
@@ -5043,6 +5059,9 @@ def _query(slot: _SlotPtr, call: _CallPtr) raises:
         return
     if which == GB_QUERY_APPLY and (kind == _KIND_CLASSIFIER or kind == _KIND_REGRESSOR):
         _apply_leaves(slot, call)  # the GradientBoosting pair's apply (lane w520-s4a)
+        return
+    if which == GB_QUERY_APPLY and (kind == _KIND_BOOSTER or kind == _KIND_ORDERED):
+        _apply_leaves(slot, call)  # calc_leaf_indexes, CatBoost's name for it (lane w1249)
         return
     raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + _sk_name(slot) + " member has no query " + String(which))
 
@@ -5753,6 +5772,19 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
         var asked_block = call[].block
         var staged_query = (asked_block == GB_QUERY_STAGED or asked_block == GB_QUERY_STAGED_PROBA
                             or asked_block == GB_QUERY_STAGED_DECISION or asked_block == GB_QUERY_APPLY)
+        if asks_query and asked_block == GB_QUERY_APPLY and (kind == _KIND_BOOSTER or kind == _KIND_ORDERED):
+            # (lane w1249) calc_leaf_indexes: one column a tree of the fitted model
+            if call[].state == 0:
+                raise Error("NotFittedError: mojolearn: calc_leaf_indexes() before fit(): this estimator is not fitted yet")
+            var held = _SlotPtr(unsafe_from_address=_STORE.lookup(call[].state))
+            _require_fitted(held, "calc_leaf_indexes()")
+            var grown = _sk_tree_count(held)
+            call[].dst.rows = call[].x.rows
+            call[].value = Float64(max(grown, 1))
+            call[].out_cols = grown
+            call[].out_dtype = MEMBER_F64
+            call[].classes = classes
+            return 0
         if asks_query and sk_kind and staged_query:
             if call[].state == 0:
                 raise Error("NotFittedError: mojolearn: staged_predict() before fit(): this estimator is not fitted yet")

@@ -1231,6 +1231,127 @@ def test_w998_signature_marks_states_and_device_answers(repo):
     assert not checked(entry_fn(kept_output={"int": 0, "field": "spectra"}))[0]  # (int 0 is the array's rank word)
 
 
+def declared_fn(**kw):
+    """`entry_fn` as a map of elements: one array of any shape in, one out."""
+    return entry_fn(**dict({"outputs": [entry_fn()["outputs"][0]]}, **kw))
+
+
+def test_w1260_a_row_declares_repeatable_and_elementwise(repo):
+    # what mojolearn_function_describe answers the planner (core/function_call.mojo FUNCTION_REPEATABLE, _ELEMENTWISE):
+    # a row with neither key, with the one, with both
+    for keys, flags in (({}, []), ({"repeatable": True}, ["repeatable"]),
+                        ({"repeatable": True, "elementwise": True}, ["repeatable", "elementwise"])):
+        f = declared_fn(**keys)
+        ok, found = checked(f)
+        assert ok and found == [], found
+        layout = fn.layout_lines(gen, 0, f, ABI, NamedTexts())
+        assert [x for x in layout if "lay.repeatable" in x or "lay.elementwise" in x] == ["    lay.%s = True" % x for x in flags]
+        manifest = fn.manifest_function(gen, f)
+        assert [x for x in ("repeatable", "elementwise") if x in manifest] == flags and all(manifest[x] is True for x in flags)
+        # the packed row carries them, by the struct's own two fields
+        packing = fn.FunctionPacking(gen)
+        texts, pool = gen.Texts("_T"), packing.pr.Pool()
+        lines = fn.layout_lines(gen, 0, f, ABI, texts)
+        texts.prove()
+        _, _, ops = packing.unpacked_layout(packing.layout_row(lines, gen.text_resolver(texts), pool), pool.packed())
+        assert [key for key, held in ops if key in ("repeatable", "elementwise") and held is True] == flags
+
+
+R = {"repeatable": True}
+RE = {"repeatable": True, "elementwise": True}
+SEEDED = [value(name="random_state", type="number", default=None, none=0.0, value="int|None",
+                kind_texts=["", "TypeError: p", "TypeError: p", "TypeError: p", ""], pack={"int": 7})]
+DECLARED_WRONG = [
+    ("a malformed repeatable", {"repeatable": "yes"}, "repeatable takes true"),
+    ("false is left out", {"repeatable": False}, "repeatable takes true"),
+    ("a malformed elementwise", {"repeatable": True, "elementwise": 1}, "elementwise takes true"),
+    ("elementwise alone", {"elementwise": True}, "elementwise needs repeatable"),
+    ("process state", dict(R, process_state=True), "repeatable and process_state exclude each other"),
+    ("a seed", dict(R, params=SEEDED, signature=["x", "random_state"]), "takes random_state, which a draw is seeded by"),
+    ("a generator by another name", dict(R, params=[dict(SEEDED[0], name="qrng")], signature=["x", "qrng"]),
+     "takes qrng, which a draw is seeded by"),
+    ("an object", dict(R, params=[{"name": "model", "type": "estimator", "stage": "construct"}], signature=["x", "model"]),
+     "model takes an object"),
+    ("an object in a union", dict(R, params=[{"name": "f", "type": "union", "forms": [{"accept": "none"}, {"accept": "estimator"}],
+                                              "stage": "construct"}], signature=["x", "f"]), "f takes an object"),
+    ("an array written by every call", dict(R, arrays=[dict(entry_fn()["arrays"][0], inplace=True)]),
+     "every call writes the array x in place"),
+    ("a state answered", dict(R, outputs=[{"name": "made", "kind": "state"}]), "the output made is an object"),
+    ("a handle answered", dict(R, outputs=[{"name": "cv", "kind": "scalar", "dtype": "I64", "handle_of": "KFold"}]),
+     "the output cv is an object"),
+    ("a rank that is stated", dict(RE, dims={"n": None}, arrays=[dict(entry_fn()["arrays"][0], shape="[n]")]),
+     "elementwise: x has the shape [n], not [...]"),
+    ("one number answered", dict(RE, outputs=[dict(entry_fn()["outputs"][0], shape="[]")]),
+     "elementwise: out has the shape [], not [...]"),
+    ("no array taken", dict(RE, arrays=[], signature=[]), "elementwise: the function takes no array"),
+]
+
+
+@pytest.mark.parametrize("what,change,want", DECLARED_WRONG, ids=[c[0] for c in DECLARED_WRONG])
+def test_w1260_what_the_row_says_against_its_declaration_is_refused(repo, what, change, want):
+    # (`check_declared` alone: the same rows break other rules of `check_function` too)
+    del gen._PROBLEMS[:]
+    fn.check_declared(gen, declared_fn(**change), "row")
+    assert any(want in x for x in gen._PROBLEMS), gen._PROBLEMS
+
+
+def test_w1260_the_whole_check_reaches_the_declaration(repo):
+    assert any("elementwise needs repeatable" in x for x in checked(declared_fn(elementwise=True))[1])
+    assert any("repeatable takes true" in x for x in checked(declared_fn(repeatable=0))[1])
+
+
+def test_w1260_an_optional_array_to_write_is_no_write_of_every_call(repo):
+    # (a ufunc's out=: a node that is given one says "@inplace" in its own words and is never stamped)
+    written = dict(entry_fn()["arrays"][0], name="out_", optional=True, inplace=True)
+    del gen._PROBLEMS[:]
+    fn.check_declared(gen, declared_fn(**dict(RE, arrays=[entry_fn()["arrays"][0], written], signature=["x", "out_"])), "row")
+    assert gen._PROBLEMS == []
+
+
+def test_w1260_a_file_declares_by_the_names_of_its_functions():
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    doc = {"module": "m", "functions": [{"name": "f"}, {"name": "g"}, {"name": "h"}],
+           "declares": {"elementwise": ["f"], "repeatable": ["g"]}}
+    out = fsf.expand(doc)
+    assert "declares" not in out and "declares" in doc
+    # h was added and nobody has read it: it declares nothing
+    assert out["functions"] == [{"name": "f", "repeatable": True, "elementwise": True}, {"name": "g", "repeatable": True},
+                                {"name": "h"}]
+    # beside the file's shared words
+    shared = fsf.expand(dict(doc, shared={"function": {"devices": ["cpu"]}}))["functions"]
+    assert shared[0] == {"name": "f", "devices": ["cpu"], "repeatable": True, "elementwise": True} and "repeatable" not in shared[2]
+    for said, want in (({"repeatable": ["lost"]}, "names lost, which is no function of the file"),
+                       ({"elementwise": ["f"], "repeatable": ["f"]}, "names f twice"),
+                       ({"repeatable": []}, "declares is"), ({"pure": ["f"]}, "declares is"), (["f"], "declares is"),
+                       ({"repeatable": "f"}, "declares is")):
+        with pytest.raises(ValueError, match=want):
+            fsf.expand(dict(doc, declares=said))
+    with pytest.raises(ValueError, match="names f, whose own row states it"):
+        fsf.expand(dict(doc, functions=[{"name": "f", "repeatable": True}], declares={"repeatable": ["f"]}))
+
+
+def test_w1260_the_distributions_declare_by_their_template():
+    sys.path.insert(0, str(OPS))
+    import function_schema_file as fsf
+    folder = OPS.parents[1] / "src/core/schema/functions"
+
+    def held(name):
+        found = fsf.expand(json.loads((folder / name).read_text(encoding="utf-8")))["functions"]
+        return ({f["name"] for f in found if f.get("elementwise")},
+                {f["name"] for f in found if f.get("repeatable") and not f.get("elementwise")},
+                {f["name"] for f in found if not f.get("repeatable")})
+    maps = {"pdf", "logpdf", "cdf", "logcdf", "sf", "logsf", "ppf", "isf", "mean", "var", "std", "median", "support", "stats",
+            "entropy", "expect"}
+    # confidence and order are read by value, for the whole call; a draw declares nothing
+    assert held("stats_expon.json") == (maps, {"interval", "moment"}, {"rvs"})
+    assert held("stats_expon_fit.json") == (set(), {"fit", "nnlf"}, set())
+    discrete = {"pmf", "logpmf", "cdf", "sf", "ppf", "mean", "var", "std", "stats"}
+    assert held("stats_zipf.json") == (discrete, set(), set())
+    # (its p is a list of trials along the last axis: an element of the answer reads the whole list)
+    assert held("stats_poisson_binom.json") == (set(), discrete, set())
+
+
 def test_per_item_names_an_array_list_only(repo):
     # lane w630a (2026-12-23): the genfix4 "fields by key" form (per_item naming an earlier entry TEXT output, whose one
     # row was read_h5ad's `elements`) is deleted with that row (read_h5ad answers a SingleCellData, task L7): such a

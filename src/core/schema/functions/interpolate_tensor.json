@@ -1,5 +1,6 @@
 {
   "module": "interpolate",
+  "declares": {"repeatable": ["ndbspline_fit", "ndbspline", "ndbspline_derivative", "ndbspline_design_matrix", "ndppoly_fit", "ndppoly", "ndppoly_derivative", "ndppoly_antiderivative", "ndppoly_integrate", "ndppoly_integrate_1d"]},
   "source": "lane w806 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.interpolate still absent): scipy.interpolate 1.18.1's NdBSpline (_ndbspline.py) and NdPPoly (_interpolate.py): tensor products in several dimensions, as objects over the functions they call.",
   "note": "interpolate/tensor_entry.mojo over interpolate/tensor_run.mojo, behind interpolate_functions.json's entry and request. The knots (breakpoints) of several axes are one array an axis, or one array with a row an axis filled up with NaN, which is how an object holds them (SciPy's NdBSpline does so inside) and how a derivative answers them.",
   "shared": {

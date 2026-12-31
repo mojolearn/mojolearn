@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF training's FUNCTIONS (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE
 RULE INTERFACE): `rule_rows_training(operation, ask, made)`, the answers of the derivative rules of the losses and the
-backwards of training (training/rules_backwards.mojo, 22000 and 22002) and of its layers (training/rules_forwards.mojo, 8960), as autograd/rule_family.mojo asks a family for them.
+backwards of training (training/rules_backwards.mojo, 22000 and 22002) and of its layers (training/rules_forwards.mojo, 8960), and of clip_grad_norm_'s norm (training/rules_norms.mojo, 22345), as autograd/rule_family.mojo asks a family for them.
 
 WHICH UNIT COMPILES IT: `nnsession`, the one that holds the table mojolearn.training.functions.v1
 (training/function_rows_nn2b.mojo); the single library calls it from autograd/rule_rows.mojo.
@@ -16,6 +16,7 @@ from training.rules_backwards import (
     BACKWARDS_ANSWERED, BACKWARDS_FORMULA, backwards_find, backwards_others, backwards_rule, backwards_state, backwards_words,
 )
 from training.rules_forwards import TRAINING_FORWARD, forwards_find, forwards_rule, forwards_words
+from training.rules_norms import NORMS_RULE, norms_find, norms_state, norms_words
 
 #: THE ARGUMENTS AN ANSWER DOES NOT DEPEND ON (lane w1106i): of a backward's answers, "path#k" for its output k
 comptime TRAINING_CONSTANTS: StaticString = """
@@ -31,15 +32,17 @@ struct TrainingRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
         var rule = backwards_find(name)
+        if rule < 0:
+            rule = norms_find(name)
         return rule if rule >= 0 else forwards_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == BACKWARDS_FORMULA or rule == BACKWARDS_ANSWERED or rule == TRAINING_FORWARD
+        return rule == BACKWARDS_FORMULA or rule == BACKWARDS_ANSWERED or rule == TRAINING_FORWARD or rule == NORMS_RULE
 
     @staticmethod
     def words(name: String) raises -> String:
-        return backwards_words(name) + forwards_words(name)
+        return backwards_words(name) + forwards_words(name) + norms_words(name)
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -53,7 +56,8 @@ struct TrainingRules(RuleFamily):
             return forwards_rule(call, r)
         if not family_stated[TrainingRules](rule, call, r):
             return False
-        backwards_others(call, r)
+        if rule == BACKWARDS_FORMULA:
+            backwards_others(call, r)
         return True
 
     @staticmethod
@@ -62,7 +66,7 @@ struct TrainingRules(RuleFamily):
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        return backwards_state(call, s)
+        return norms_state(call, s) if rule == NORMS_RULE else backwards_state(call, s)
 
 
 def rule_rows_training(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

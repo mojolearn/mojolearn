@@ -1,5 +1,6 @@
 {
   "module": "utils.graph",
+  "declares": {"repeatable": ["single_source_shortest_path_length"]},
   "source": "lane w530-t7 (2026-12-20; w523-result.md: sklearn.utils.graph.single_source_shortest_path_length, carried by w522 task T7): scikit-learn's function (sklearn/utils/graph.py) beside SciPy's shortest paths, a second name the references themselves have (AGENTS.md 'Two references, two names, one body'): the unweighted directed Dijkstra row of sparse.csgraph.dijkstra(unweighted=True, indices=source, limit=cutoff), the graph function entry's op 21 (x_neighbors/graph_fn_entry.mojo) on the one shortest-path body (x_decomp/graph_cells.mojo sp_row). scikit-learn's breadth-first levels are exactly those distances.",
   "note": "scikit-learn returns a dict {node: length}; the C interface returns the length of every node as one int64 array, -1 for a node not reached (within cutoff): {v: d for v, d in enumerate(paths) if d >= 0} is scikit-learn's dict.",
   "functions": [

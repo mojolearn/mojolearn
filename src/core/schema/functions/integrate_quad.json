@@ -1,5 +1,6 @@
 {
   "module": "integrate",
+  "declares": {"repeatable": ["newton_cotes", "lebedev_rule"]},
   "source": "lane w751 (2026-12-23; capability task C16 of docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.integrate's quadrature of functions (scipy 1.18.1: _quadpack_py.py, _quad_vec.py, _cubature.py, _tanhsinh.py, _quadrature.py, _lebedev.py), the table mojolearn.integrate.functions.v1 (optimize/quad_fn_entry.mojo) in the stats unit, beside solve_ivp, whose program form it uses.",
   "note": "THE FUNCTION is a UserObjective's state handle (core/schema/optimize_objective.json), as minimize's fun and solve_ivp's: the program takes the variables of integration in SciPy's order, then args' numbers. The entry is one instance a column: a GPU library's launches run on that GPU, or the call is refused. THE REQUEST: optimize/quad_fn_entry.mojo's module note.",
   "shared": {

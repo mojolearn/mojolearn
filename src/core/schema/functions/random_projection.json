@@ -1,5 +1,6 @@
 {
   "module": "random_projection",
+  "declares": {"repeatable": ["johnson_lindenstrauss_min_dim"]},
   "source": "lane w520-s3 (2026-12-20, docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md top ten item 2): scikit-learn's sklearn.random_projection.johnson_lindenstrauss_min_dim, moved from the top level (functions/decomposition.json, lane P3-F3b: bindings/mojolearn/_decomp_jl.py johnson_lindenstrauss_min_dim :13) to the module a scikit-learn user imports it from, and only there (no top-level alias). The same entry and words: x_decomp/fn_entry.mojo (mojolearn.decomposition.functions.v1), the x_decomp table of the library's column (decomposition/function_rows_f3b.mojo). Refusal texts and order: bindings/jl_scalar_pyapi_unpack.mojo :99-140.",
   "functions": [
     {

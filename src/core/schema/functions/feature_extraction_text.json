@@ -1,5 +1,6 @@
 {
   "module": "feature_extraction.text",
+  "declares": {"repeatable": ["strip_accents_unicode", "strip_accents_ascii", "strip_tags"]},
   "source": "lane w550-a17 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md row A17): scikit-learn 1.9.1's sklearn/feature_extraction/text.py strip_accents_unicode, strip_accents_ascii and strip_tags, on the bodies the vectorizers use (tokenizer/text_features.mojo; the tokenizer's NFKD and combining classes, tokenizer/impl/unicode_nfc.mojo). Entry tokenizer/text_features_fn_entry.mojo (table mojolearn.feature_extraction.text.v1, routed by tokenizer/function_rows_textfeat.mojo in the lmtok unit). Each answer is ONE JSON string (the result text).",
   "functions": [
     {

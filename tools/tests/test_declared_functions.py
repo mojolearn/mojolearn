@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What the schema's rows DECLARE to the planner, held to what a declaration means (lane w1260; tools/ops/gen_function_schema.py
+`check_declared`, src/autograd/program_calls.mojo). A wrong "elementwise" lets a solver batch points that interact, a wrong
+"repeatable" makes two calls one that differ: both are wrong answers, so each has a test a wrong declaration fails.
+
+  elementwise   src/capi/tests/function_conformance_w1260.json states f([a]), f([b]) and f([a, b]) of functions of every domain that
+                declares any, and the third answer is the first two, one after the other: the integration build's function check
+                (capi/tests/function_smoke.c) calls all three. This file holds the cases to that form and to the declarations
+  repeatable    no declared function has a seed or a generator among its names, an object, process state or an array that every
+                call writes (`check_declared`, over the repository's own rows)
+
+    python3 -m pytest -q tools/tests/test_declared_functions.py
+
+The cases are independent: pytest-xdist splits them (`-n auto`) when it is installed.
+"""
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools" / "ops"))
+import function_schema_file as schema_file  # noqa: E402
+import gen_function_schema as fn  # noqa: E402
+import gen_member_schema as gen  # noqa: E402
+
+FUNCTIONS = ROOT / "src" / "core" / "schema" / "functions"
+CASES = ROOT / "src" / "capi" / "tests" / "function_conformance_w1260.json"
+
+
+def rows():
+    """{a function's path: its row, written out}."""
+    found = {}
+    for path in sorted(FUNCTIONS.glob("*.json")):
+        doc = schema_file.expand(json.loads(path.read_text(encoding="utf-8")))
+        for f in doc["functions"]:
+            found[(doc["module"] + "." if doc["module"] else "") + f["name"]] = f
+    return found
+
+
+ROWS = rows()
+DECLARED = {word: {path for path, f in ROWS.items() if f.get(word)} for word in ("repeatable", "elementwise")}
+CALLS = json.loads(CASES.read_text(encoding="utf-8"))["calls"]
+
+
+def groups():
+    return [CALLS[k:k + 3] for k in range(0, len(CALLS), 3)]
+
+
+def test_the_cases_cover_twenty_functions_and_every_domain_that_declares_one():
+    paths = [g[0][0] for g in groups()]
+    assert len(CALLS) % 3 == 0 and len(set(paths)) == len(paths) >= 20
+    assert {p.split(".")[0] for p in paths} == {p.split(".")[0] for p in DECLARED["elementwise"]}
+
+
+@pytest.mark.parametrize("group", groups(), ids=lambda g: g[0][0])
+def test_the_answer_at_two_elements_is_the_answers_at_each(group):
+    one, other, both = group
+    assert len({row[0] for row in group}) == 1 and one[0] in DECLARED["elementwise"]
+    # (the same options and the same tolerance: the elements alone differ)
+    assert one[3] == other[3] == both[3] and one[5] == other[5] == both[5] and one[5] <= 1e-6
+    for part in (2, 4):  # its arrays, its answers
+        assert set(one[part]) == set(other[part]) == set(both[part]) and one[part]
+        for name in both[part]:
+            assert len(one[part][name]) == len(other[part][name]) == 1
+            assert both[part][name] == one[part][name] + other[part][name]
+    # the two points and the two answers differ, or the case would pass whatever element each answer were of
+    assert one[2] != other[2] and one[4] != other[4]
+
+
+def test_what_is_elementwise_is_repeatable():
+    assert DECLARED["elementwise"] and DECLARED["elementwise"] < DECLARED["repeatable"]
+
+
+def test_no_row_speaks_against_its_own_declaration():
+    del gen._PROBLEMS[:]
+    for path in sorted(DECLARED["repeatable"]):
+        fn.check_declared(gen, ROWS[path], path)
+    found = list(gen._PROBLEMS)
+    del gen._PROBLEMS[:]
+    assert found == []
+
+
+@pytest.mark.parametrize("path", [
+    "stats.norm.rvs", "stats.levy_stable.rvs", "datasets.make_blobs", "utils.shuffle", "sparse.random",  # draws
+    "stats.multivariate_normal.cdf", "stats.permutation_test",  # an integral and a test by draws
+    "optimize.brentq", "integrate.quad", "sparse.linalg.operator_apply", "sparse.linalg.cg",  # a program, perhaps a saved file's
+    "set_numeric_profile", "io.mmread", "pharmacometrics.read_nmtran", "ops.BatchSource.seal",  # the process, a file
+    "nn.init.zeros_", "clip_grad_norm_"])  # an array that every call writes
+def test_what_draws_reads_or_writes_declares_nothing(path):
+    assert path in ROWS and path not in DECLARED["repeatable"]
+
+
+@pytest.mark.parametrize("path", [
+    "special.softmax", "special.logsumexp", "special.sph_harm_y",  # a reduction, a sum over an axis, an axis added
+    "special.poly1d_value", "stats.poisson_binom.pmf", "interpolate.interp",  # an array of coefficients, trials, samples
+    "stats.gamma.interval", "stats.gamma.moment", "special.multigammaln",  # a value that decides for the whole call
+    "mcrisk.black_scholes", "stats.zscore", "cumsum"])  # an option for each element in a list, a mean, a running sum
+def test_what_reads_more_than_its_element_is_repeatable_alone(path):
+    assert path in DECLARED["repeatable"] and path not in DECLARED["elementwise"]

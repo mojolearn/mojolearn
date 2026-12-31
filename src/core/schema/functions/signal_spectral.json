@@ -1,5 +1,6 @@
 {
   "module": "signal",
+  "declares": {"repeatable": ["lombscargle", "lombscargle_model", "psd_array_multitaper", "multitaper_ftest"]},
   "source": "lane new-signal (2026-12-06; scipy.signal.windows.dpss moved to core/schema/functions/signal_windows.json, module signal.windows, by lane w671, 2026-12-23, no alias): scipy.signal.lombscargle (SciPy 1.15 signatures and refusal texts), mne.time_frequency.psd_array_multitaper (MNE 1.8), astropy.timeseries.LombScargle.model / false_alarm_probability (astropy 6.1); entry signal/spectral_entry.mojo (request layout in its module note)",
   "note": "Times and frequencies are float64 (the entry reads binary64 words); the multitaper estimates are float32 like the rest of the signal family. psd_array_multitaper's and multitaper_ftest's kept frequencies f and kept tapers k are dims the entry decides in the SIZE CALL before any buffer exists (audit-p3-f6b SN-SIZE: \"sizes\" {\"address\": 5}, signal/spectral_entry.mojo `spectral_size`; audit-new-csp: they were c_pending); complex results are complex64 (MOJOLEARN_DTYPE_C64, audit-p3-f3b SN4), capacities count elements.",
   "functions": [

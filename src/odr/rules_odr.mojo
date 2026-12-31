@@ -13,18 +13,26 @@ taken out by themselves, so its cost grows with n alone.
 The start, the scales, the steps of differences, what is held and delta0 shape the way to the answer and not the answer, so they have no gradient:
 refused by name. The product takes the exact derivatives, whatever steps the fit took its own with.
 
+A MODEL'S VALUES (odr.model_values, what Model.fcn answers), in beta and x: one call of odr.model_beta_jacobian and one of
+odr.model_x_jacobian, each only where its gradient is asked, and the sum of their columns weighed by the gradient that reached the values.
+The model's array is of whole-number words above 2^24, which no float32 tensor holds: it is read from the node's arguments, and a model
+that an earlier call of the program made is refused.
+
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.native_json_value import JSON_OBJECT, JsonDoc, json_count, json_item, json_kind, json_member, json_write
 from autograd.function_rule_kit import RuleBuild, RuleCall, rule_mark
 from optimize.rule_arguments import rule_named_only, rule_opened
 
 comptime ODR_RULE = 21939
+comptime ODR_MODEL_RULE = 21940
 comptime _BETA = 0  # the places among odr's answers
 comptime _DELTA = 3
 comptime _NOT_FINITE = "the fit's answer is not finite, and has no derivative there"
 
 
 def odr_rule_find(name: String) -> Int:
+    if name == "odr.model_values":
+        return ODR_MODEL_RULE
     return ODR_RULE if name == "odr.odr" else -1
 
 
@@ -33,6 +41,8 @@ def odr_rule_words(name: String) -> String:
     if name == "odr.odr":
         return String(". Its rule serves the answers beta and delta, in x, y, we, wd and extra_args; the start, the scales and the arguments that "
                       + "hold a parameter or a number of x fixed have no gradient")
+    if name == "odr.model_values":
+        return String(". Its rule is the model's own derivatives, for a model given as its array: gradients with respect to beta and x")
     if name == "odr.odr_vjp":
         return String(". It is itself a gradient, and a second derivative of the fit is not offered")
     return String("")
@@ -46,6 +56,62 @@ def _passed_over(name: String) -> Bool:
         if name == left[k]:
             return True
     return False
+
+
+def odr_model_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
+    """The rule of a model's values (module note). False: none for these arguments."""
+    var b_at = call.array("beta")
+    var x_at = call.array("x")
+    if call.output != 0 or b_at < 0 or x_at < 0 or call.in_ids[b_at] or call.in_ids[x_at]:
+        return False
+    var doc = JsonDoc()
+    var root = rule_opened(arguments, doc)
+    if root < 0:
+        return False
+    var model = json_member(doc, root, "model")
+    if model < 0 or (json_kind(doc, model) == JSON_OBJECT and json_member(doc, model, "@input") >= 0):
+        return False
+    var bytes = List[UInt8]()
+    json_write(doc, model, bytes)
+    var kept: List[Int] = [r.keep_input(b_at), r.keep_input(x_at)]
+    var members = (rule_mark(String("beta"), 0) + ", " + rule_mark(String("x"), 1) + ", \"model\": "
+                   + String(from_utf8=Span(bytes)))
+    var g = r.gradient()
+    ref p = r.backward
+    var across = p.dims(kept[1])  # x's extents: (n,) or (m, n)
+    var n = across[len(across) - 1]
+    var count = p.shapes[kept[0]].count()
+    var lead = List[Int]()  # the responses, where there is more than one
+    if p.rank(g) == 2:
+        lead.append(p.dim(g, 0))
+    var weight_dims = lead.copy()
+    weight_dims.append(1)
+    weight_dims.append(n)
+    var weight = p.reshape(g, weight_dims)  # ([q,] 1, n)
+    for k in range(2):  # small-loop(beta, x)
+        var at = b_at if k == 0 else x_at
+        if not r.wants(at):
+            continue
+        var rows = count if k == 0 else (across[0] if len(across) == 2 else 1)
+        var dims = lead.copy()
+        if k == 0 or len(across) == 2:
+            dims.append(rows)
+        dims.append(n)
+        var slope = r.backward.call(String("odr.model_beta_jacobian") if k == 0 else String("odr.model_x_jacobian"), kept, members, dims)
+        var whole = lead.copy()
+        whole.append(rows)
+        whole.append(n)
+        var part = r.backward.mul(r.backward.reshape(slope, whole), weight)
+        var axes = List[Int]()
+        if len(lead) == 1:
+            axes.append(0)
+        if k == 0:
+            axes.append(len(lead) + 1)
+        if len(axes) > 0:
+            part = r.backward.sum(part, axes)
+        r.give(at, r.backward.reshape(part, call.in_shapes[at].dims()))
+    r.refuse_answer(False, String("a value of the model is not finite, and has no derivative there"))
+    return True
 
 
 def odr_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:

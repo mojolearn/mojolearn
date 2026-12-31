@@ -1,5 +1,6 @@
 {
   "module": "special",
+  "declares": {"repeatable": ["roots_legendre"]},
   "source": "lane w751 (2026-12-23; the Gauss nodes of capability tasks C16 and C19c, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): scipy.special's roots_legendre (scipy 1.18.1: special/_orthogonal.py), the rule integrate.fixed_quad applies, exposed. The other roots_* families are task C19c's.",
   "note": "Operation 10 of mojolearn.integrate.functions.v1 (optimize/quad_fn_entry.mojo `_roots_legendre`): the body is core/special_orth_d64.mojo `sx_nodes_legendre`, which integrate.fixed_quad's rule, roots_jacobi at alpha = beta = 0 and the Gauss grid of the spherical harmonic transforms call too; one node a unit on the column, float64 words.",
   "functions": [

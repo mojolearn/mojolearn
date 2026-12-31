@@ -1,7 +1,7 @@
 diff --git a/signal/rules_windows.mojo b/signal/rules_windows.mojo
 --- a/signal/rules_windows.mojo
 +++ b/signal/rules_windows.mojo
-@@ -252,2 +252,2 @@
+@@ -254,2 +254,2 @@
 -    var moved = s.p.add(tapers, s.p.reshape(s.p.narrow(solved, 1, 0, m), [count, m]))
 +    var moved = s.p.add(tapers, s.hold(s.p.reshape(s.p.narrow(solved, 1, 0, m), [count, m])))  # SABOTAGE w1246-taper-held: the Slepian taper does not move with NW
      if call.output == 2:

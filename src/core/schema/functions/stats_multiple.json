@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["tukey_hsd", "tukey_hsd_confidence_interval", "dunnett_confidence_interval"]},
   "source": "lane w765b (2026-12-23): scipy.stats' multiple comparisons (tukey_hsd, dunnett) and the confidence_interval of their results, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_multiple_entry.mojo (table mojolearn.stats.multiple.v1).",
   "note": "THE C FORM: x_prep/stats_multiple_entry.mojo THE REQUEST. The samples are float32 (cast once by the core); every sum, quadrature and answer float64. An interval takes the fields of the result back, as ttest_confidence_interval does.",
   "shared": {

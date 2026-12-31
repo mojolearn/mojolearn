@@ -1,5 +1,6 @@
 {
   "module": "chem",
+  "declares": {"repeatable": ["read_smiles", "morgan_fingerprint", "path_fingerprint", "molecular_descriptors", "butina_clustering"]},
   "source": "lane P3-F6B FN-BAYESCHEM (2026-12-06): the six functions of bindings/mojolearn/chem.py, served through the typed entry chem/host_entry.mojo (the door's sequence of bindings/chem_door.mojo moved into core over chem/'s bodies). chem.DESCRIPTOR_NAMES is a manifest constant (core/schema/constants/constants.json).",
   "note": "SMILES pass as a TEXT array (audit-p3-f6b-RESULT.md SHARED NEED S-TEXT, the ABI's one TEXT buffer form, MOJOLEARN_DTYPE_TEXT): rows the strings, cols the buffer's byte count (every NUL included, as a TEXT attribute is read), each string NUL-ended (one str is one row). Python's graph-record form of `molecules` (read_smiles' record; audit-p3-f6b-RESULT.md SN-GRAPH, lane parity-large-a) is its int32 arrays, each `part_of` molecules (addresses 16 .. 26, the last its chirality, which a record may leave out; lengths gm / ga / gb at ints 12 .. 14), read by chem/host_entry.mojo `_graph` (origin/main `_graph_batch` + `host_check`); the adapter lays a record's fields out as those arrays. Packed fingerprints are uint8 (F9 SN5 / SN6 and SN-U8IN); counts are uint32 as Python's (SN-U32).",
   "functions": [

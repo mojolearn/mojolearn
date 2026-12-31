@@ -1,0 +1,12 @@
+diff --git a/x_prep/rules_sparsefuncs.mojo b/x_prep/rules_sparsefuncs.mojo
+--- a/x_prep/rules_sparsefuncs.mojo
++++ b/x_prep/rules_sparsefuncs.mojo
+@@ -87,7 +87,7 @@
+         if weights < 0 or s.p.shapes[weights].count() != a.rows or call.output != 0 or s.wants(String("X")) or s.wants(String("X.data")):
+             return -1
+         var there = s.hold(s.p.compare(RULE_NE, sparse_table(s, a), s.p.full([1, 1], Float32(0))))
+-        var each = s.p.mul(there, s.p.reshape(weights, [a.rows, 1]))
++        var each = s.p.mul(there, s.p.reshape(s.p.sub(s.p.scale(weights, Float32(2)), s.hold(weights)), [a.rows, 1]))  # SABOTAGE w1249-counted-twice
+         if call.at("axis") < 0:
+             return s.total(each)
+         var axis = call.whole("axis", 0)

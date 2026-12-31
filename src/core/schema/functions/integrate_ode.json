@@ -1,5 +1,6 @@
 {
   "module": "integrate",
+  "declares": {"repeatable": ["ode_solution_evaluate", "ode_solution_ends", "ode_new", "ode_integrator", "ode_initial_value", "ode_f_params", "ode_jac_params", "ode_solout", "ode_successful", "ode_return_code"]},
   "source": "lane w813 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.integrate still absent): scipy.integrate 1.18.1's OdeSolution (_ivp/common.py), ode and complex_ode (_ode.py).",
   "note": "optimize/ode_class_entry.mojo (its module note states the words) over solve_ivp's own integrations. ode's set_solout takes a caller's function that the integration would have to call: refused in words (lane w819). The state an ode holds (settings, y, t, f_params, jac_params, code, and the integrator's words, counts and origin) is made by ode_new and changed by the functions its methods are.",
   "shared": {

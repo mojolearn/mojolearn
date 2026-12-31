@@ -1,5 +1,6 @@
 {
   "module": "linalg",
+  "declares": {"repeatable": ["matrix_balance"]},
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.linalg still absent): scipy.linalg 1.18.1's matrix_balance (_basic.py; LAPACK's gebal).",
   "note": "decomposition/structured_fn_entry.mojo operation 31 over decomposition/matrix_balance.mojo, float64 on the library's column (lane w842). Not here, and why: find_best_blas_type, get_blas_funcs and get_lapack_funcs hand out another library's routines; LinAlgError is this module's exception (mojolearn.linalg.LinAlgError) and LinAlgWarning a warning class.",
   "functions": [

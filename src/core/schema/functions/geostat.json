@@ -1,5 +1,6 @@
 {
   "module": "",
+  "declares": {"repeatable": ["standard_bins"]},
   "source": "lane P3-F6B FN-BAYESCHEM (2026-12-06): vario_estimate and standard_bins of bindings/mojolearn/geostat.py (top-level names), served through the typed entry geostat/host_entry.mojo (the door's sequence of bindings/geostat_door.mojo moved into core over geostat/door_run.mojo and geostat/run.mojo). The estimator classes of the same file are lane N-GEO's (core/schema/geostat.json).",
   "note": "pos is GSTools' (dim, n_points), rank 2 in C (a one-dimensional pos is (1, n)); direction is (n_directions, dim), rank 2 (one direction: (1, dim)). gamma and counts are (groups, n_bins) in C, groups 1 for the isotropic variogram (Python returns (n_bins,) there: the same values). The bin count and the groups are decided by the entry's size call (p3-f6b-RESULT.md SHARED NEED S-SIZE, the \"sizes\" key).",
   "functions": [

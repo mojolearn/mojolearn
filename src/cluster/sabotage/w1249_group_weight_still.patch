@@ -1,0 +1,12 @@
+diff --git a/cluster/rules_groups.mojo b/cluster/rules_groups.mojo
+--- a/cluster/rules_groups.mojo
++++ b/cluster/rules_groups.mojo
+@@ -90,7 +90,7 @@
+     var column = s.p.reshape(w, [n, 1])
+     var at = s.p.line(labels)
+     var above = _add_at(s.p, [k, s.p.dim(x, 1)], [at], [n], s.p.mul(x, column))
+-    return s.p.div(above, _add_at(s.p, [k, 1], [at], [n], column))
++    return s.p.div(above, s.hold(_add_at(s.p, [k, 1], [at], [n], column)))  # SABOTAGE w1249-group-weight-still
+
+
+ def groups_state(call: RuleCall, mut s: RuleStatement) raises -> Int:

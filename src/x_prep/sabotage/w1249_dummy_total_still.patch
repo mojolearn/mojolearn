@@ -1,0 +1,12 @@
+diff --git a/x_prep/rules_fitted_tables.mojo b/x_prep/rules_fitted_tables.mojo
+--- a/x_prep/rules_fitted_tables.mojo
++++ b/x_prep/rules_fitted_tables.mojo
+@@ -167,7 +167,7 @@
+         var table = s.p.reshape(y, [m, t])
+         var strategy = call.text("strategy", String("mean"))
+         if strategy == "mean":
+-            one = s.p.div(s.p.sum(s.p.mul(table, column), [0]), s.total(w))
++            one = s.p.div(s.p.sum(s.p.mul(table, column), [0]), s.hold(s.total(w)))  # SABOTAGE w1249-dummy-total-still
+         elif (strategy == "median" or strategy == "quantile") and s.arg(String(MEMBER_FIT_WEIGHTS)) < 0:
+             var q = 0.5 if strategy == "median" else call.real("quantile", 0.5)
+             one = s.p.transpose(_level(s, s.sorted(s.p.transpose(table)), q, False))

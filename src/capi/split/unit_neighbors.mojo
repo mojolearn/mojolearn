@@ -42,6 +42,11 @@ from cluster.archive_unit_neighbors import archive_unit_neighbors_answer
 from cluster.member_admit_neighbors import member_admit_neighbors_answer
 from cluster.front_seam_answer import front_seam_cluster_answer  # lane untangle-front: the outlier-label block
 from core.split_hooks_neighbors import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
+# lane w1249: the derivative rules of the nearest rows' classes live with them (neighbors/rule_rows_neighbors.mojo) and are answered
+# here (core/split_unit.mojo SPLIT_OP_RULE)
+from core.split_unit import SPLIT_OP_RULE
+from autograd.rule_door import rule_ask_at, rule_made_at
+from neighbors.rule_rows_neighbors import rule_rows_neighbors
 
 
 def _seam(aa: Int, na: Int, pp: Int, np: Int) raises:
@@ -72,6 +77,12 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         return
     if operation == SPLIT_OP_HELLO:
         split_unit_hello(SPLIT_UNIT_NEIGHBORS, aa, na)
+        return
+    if operation == SPLIT_OP_RULE:
+        # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
+        var made = rule_made_at(split_int(aa, na, 1))
+        var handled = rule_rows_neighbors(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        split_put_result(result, 1 if handled else 0)
         return
     var family = split_int(pp, np, 0)
     if not fam2d_route_serves(family):

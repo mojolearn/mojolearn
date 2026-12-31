@@ -1,0 +1,7 @@
+diff --git a/signal/rules_windows.mojo b/signal/rules_windows.mojo
+--- a/signal/rules_windows.mojo
++++ b/signal/rules_windows.mojo
+@@ -120,2 +120,2 @@
+-    return s.formula(String("R=2*i/d-1;S=sqrt(where(lt(R*R,1),1-R*R,0));i0e(b*S)/i0e(b)*exp(b*(S-1))"), names,
++    return s.formula(String("R=2*i/d-1;S=sqrt(where(lt(R*R,1),1-R*R,0));i0e(b*S)/i0e(b)*exp(b*(1-S))"), names,  # SABOTAGE w1246a-kaiser-turned: Kaiser's window grows where it falls
+                      [_counting(s.p, n), s.constant(Float64(last)), beta])

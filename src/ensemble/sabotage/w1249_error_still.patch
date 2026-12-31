@@ -1,0 +1,12 @@
+diff --git a/ensemble/rules_boosted_votes.mojo b/ensemble/rules_boosted_votes.mojo
+--- a/ensemble/rules_boosted_votes.mojo
++++ b/ensemble/rules_boosted_votes.mojo
+@@ -93,7 +93,7 @@
+                                  [rate, error, s.constant(Float64(classes))])
+         strengths.append(strength)
+         if t + 1 < rounds:
+-            weights = s.formula(String("w*exp(a*m)"), [String("w"), String("a"), String("m")], [weights, strength, miss])
++            weights = s.formula(String("w*exp(a*m)"), [String("w"), String("a"), String("m")], [weights, s.hold(strength), miss])  # SABOTAGE w1249-error-still
+     var each = s.p.reshape(s.p.join(strengths, 0), [1, rounds, 1])
+     var votes = s.p.reshape(s.p.sum(s.p.mul(here, each), [1]), [n, k])  # the weight of those who name the class
+     var whole = s.p.reshape(s.p.sum(each, [1]), [1, 1])

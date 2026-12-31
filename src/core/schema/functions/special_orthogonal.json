@@ -1,5 +1,7 @@
 {
   "module": "special",
+  "declares": {"elementwise": ["eval_legendre", "eval_sh_legendre", "eval_chebyt", "eval_chebyc", "eval_sh_chebyt", "eval_chebyu", "eval_chebys", "eval_sh_chebyu", "eval_jacobi", "eval_sh_jacobi", "eval_gegenbauer", "eval_laguerre", "eval_genlaguerre", "eval_hermite", "eval_hermitenorm"],
+    "repeatable": ["roots_jacobi", "roots_gegenbauer", "roots_genlaguerre", "roots_laguerre", "roots_hermite", "roots_hermitenorm", "roots_chebyt", "roots_chebyu"]},
   "source": "lane w766 (2026-12-23; the orthogonal polynomial row of docs/plans/capability_audit_2026-12-21.tsv): scipy.special's eval_* polynomials and the Gauss rules roots_*, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_poly_d64.mojo's and core/special_orth_d64.mojo's. Searched first: roots_legendre is special_roots.json's (integrate.fixed_quad's own rule); the others were none.",
   "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; a fourth operand at address 4, ints 42 .. 51; out at address 3, ints 30 .. 39. A rule's operands are numbers (rank 0) and int 40 is its mu.",
   "shared": {

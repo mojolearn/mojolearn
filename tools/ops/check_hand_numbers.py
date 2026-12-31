@@ -958,7 +958,9 @@ def struct_layout(name: str, structs: dict[str, list[tuple[str, list[str]]]], de
         for f in fields:
             # (whole names: `Piece` was read inside `_Piece`, so a new struct of that name elsewhere, stats.sampling's,
             # moved the optimizer store's layout, sequence/half_optim.mojo `_Piece`, which nothing had changed)
-            for inner in re.findall(r"(?<!\w)[A-Z]\w+", f.split(":", 1)[1]):
+            # (nor what stands behind a dot: `Self.Model` is the struct's own parameter; odr's generated struct `Model`
+            # was read for it and moved the five forest export registries' hashes)
+            for inner in re.findall(r"(?<![\w.])[A-Z]\w+", f.split(":", 1)[1]):
                 if inner in structs and inner != name:
                     parts.append(struct_layout(inner, structs, depth + 1, seen))
     return "|".join(sorted(set(parts)))

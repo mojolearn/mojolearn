@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["page_trend_test", "weightedtau", "somersd", "quantile_test_confidence_interval"]},
   "source": "lane w765b (2026-12-23): scipy.stats' rank associations (page_trend_test, weightedtau, chatterjeexi, somersd) and QuantileTestResult.confidence_interval, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_ranks_entry.mojo (table mojolearn.stats.ranks.v1). contingency.crosstab and contingency.margins of the same table are stats_contingency.json's.",
   "note": "THE C FORM: x_prep/stats_ranks_entry.mojo THE REQUEST. The samples are float32 (cast once by the core), somersd's table float64; every answer float64. A resampling method object is refused: method takes the words named.",
   "shared": {

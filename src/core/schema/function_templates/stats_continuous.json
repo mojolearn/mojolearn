@@ -32,79 +32,79 @@
   },
   "functions": [
     {
-      "name": "cdf", "group": "tails", "operation": 0,
+      "name": "cdf", "group": "tails", "operation": 0, "repeatable": true, "elementwise": true,
       "doc": "Cumulative distribution function of the <<title>> distribution, as scipy.stats.<<name>>.cdf(x, <<call>>loc=0, scale=1), elementwise over the broadcast of its arguments, float64: <<law>>. NaN where <<domain>>. The same bits on every device.",
       "signature": ["x", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["x", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The CDF, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "sf", "group": "tails", "operation": 1,
+      "name": "sf", "group": "tails", "operation": 1, "repeatable": true, "elementwise": true,
       "doc": "Survival function (1 - cdf) of the <<title>> distribution, as scipy.stats.<<name>>.sf(x, <<call>>loc=0, scale=1), computed on its own side, so a small upper tail keeps its digits.",
       "signature": ["x", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["x", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The survival function, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "ppf", "group": "tails", "operation": 2,
+      "name": "ppf", "group": "tails", "operation": 2, "repeatable": true, "elementwise": true,
       "doc": "Percent point function (the inverse of cdf) of the <<title>> distribution, as scipy.stats.<<name>>.ppf(q, <<call>>loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].",
       "signature": ["q", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["q", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The quantiles, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "isf", "group": "tails", "operation": 3,
+      "name": "isf", "group": "tails", "operation": 3, "repeatable": true, "elementwise": true,
       "doc": "Inverse survival function of the <<title>> distribution, as scipy.stats.<<name>>.isf(q, <<call>>loc=0, scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].",
       "signature": ["q", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["q", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The quantiles, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "pdf", "group": "tails", "operation": 4,
+      "name": "pdf", "group": "tails", "operation": 4, "repeatable": true, "elementwise": true,
       "doc": "Probability density function of the <<title>> distribution, as scipy.stats.<<name>>.pdf(x, <<call>>loc=0, scale=1): <<density>>; 0 outside the support.",
       "signature": ["x", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["x", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The density, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "logpdf", "group": "tails", "operation": 5,
+      "name": "logpdf", "group": "tails", "operation": 5, "repeatable": true, "elementwise": true,
       "doc": "Logarithm of the density of the <<title>> distribution, as scipy.stats.<<name>>.logpdf(x, <<call>>loc=0, scale=1), formed directly, so a density below the float64 range keeps its logarithm; -inf outside the support.",
       "signature": ["x", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["x", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The log density, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "logcdf", "group": "tails", "operation": 6,
+      "name": "logcdf", "group": "tails", "operation": 6, "repeatable": true, "elementwise": true,
       "doc": "Logarithm of the cumulative distribution function of the <<title>> distribution, as scipy.stats.<<name>>.logcdf(x, <<call>>loc=0, scale=1); -inf below the support.",
       "signature": ["x", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["x", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The log CDF, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "logsf", "group": "tails", "operation": 7,
+      "name": "logsf", "group": "tails", "operation": 7, "repeatable": true, "elementwise": true,
       "doc": "Logarithm of the survival function of the <<title>> distribution, as scipy.stats.<<name>>.logsf(x, <<call>>loc=0, scale=1); -inf above the support.",
       "signature": ["x", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["x", "<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The log survival function, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "mean", "group": "summary", "operation": 0,
+      "name": "mean", "group": "summary", "operation": 0, "repeatable": true, "elementwise": true,
       "doc": "Mean of the <<title>> distribution, as scipy.stats.<<name>>.mean(<<call>>loc=0, scale=1), elementwise over the broadcast of <<over>>, float64: +inf where the integral diverges, NaN where it has no value.",
       "signature": ["<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The mean, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "var", "group": "summary", "operation": 1,
+      "name": "var", "group": "summary", "operation": 1, "repeatable": true, "elementwise": true,
       "doc": "Variance of the <<title>> distribution, as scipy.stats.<<name>>.var(<<call>>loc=0, scale=1): +inf where the second moment diverges.",
       "signature": ["<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The variance, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "std", "group": "summary", "operation": 2,
+      "name": "std", "group": "summary", "operation": 2, "repeatable": true, "elementwise": true,
       "doc": "Standard deviation of the <<title>> distribution, as scipy.stats.<<name>>.std(<<call>>loc=0, scale=1): the square root of var, +inf or NaN where var is.",
       "signature": ["<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The standard deviation, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "median", "group": "summary", "operation": 3,
+      "name": "median", "group": "summary", "operation": 3, "repeatable": true, "elementwise": true,
       "doc": "Median of the <<title>> distribution, as scipy.stats.<<name>>.median(<<call>>loc=0, scale=1): ppf(0.5).",
       "signature": ["<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The median, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "support", "group": "summary", "operation": 4,
+      "name": "support", "group": "summary", "operation": 4, "repeatable": true, "elementwise": true,
       "doc": "Ends of the support of the <<title>> distribution, as scipy.stats.<<name>>.support(<<call>>loc=0, scale=1) (NaN where a parameter is outside its domain).",
       "signature": ["<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [
@@ -113,7 +113,7 @@
       ]
     },
     {
-      "name": "interval", "group": "summary", "operation": 5,
+      "name": "interval", "group": "summary", "operation": 5, "repeatable": true,
       "doc": "Interval with equal areas around the median that holds the fraction confidence of the <<title>> distribution, as scipy.stats.<<name>>.interval(confidence, <<call>>loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.",
       "signature": ["confidence", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["confidence", "<<shapes*>>", "loc", "scale"], "host_read": ["confidence"],"params": ["device"],
       "outputs": [
@@ -122,7 +122,7 @@
       ]
     },
     {
-      "name": "stats", "group": "summary", "operation": 6,
+      "name": "stats", "group": "summary", "operation": 6, "repeatable": true, "elementwise": true,
       "doc": "Moments of the <<title>> distribution by letter, as scipy.stats.<<name>>.stats(<<call>>loc=0, scale=1, moments='mv'): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).",
       "signature": ["<<shapes*>>", "loc", "scale", "moments", "*", "device"], "arrays": ["<<shapes*>>", "loc", "scale"], "params": ["moments", "device"],
       "texts": [{"param": "moments", "address": 6, "length": {"int": 60}}],
@@ -134,19 +134,19 @@
       ]
     },
     {
-      "name": "moment", "group": "summary", "operation": 7,
+      "name": "moment", "group": "summary", "operation": 7, "repeatable": true,
       "doc": "Non-central moment of the <<title>> distribution, as scipy.stats.<<name>>.moment(order, <<call>>loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no value.",
       "signature": ["order", "<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["order", "<<shapes*>>", "loc", "scale"], "host_read": ["order"],"params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The moment, of the broadcast shape of the parameters (a float for scalar inputs)."}]
     },
     {
-      "name": "entropy", "group": "summary", "operation": 8,
+      "name": "entropy", "group": "summary", "operation": 8, "repeatable": true, "elementwise": true,
       "doc": "Differential entropy of the <<title>> distribution, as scipy.stats.<<name>>.entropy(<<call>>loc=0, scale=1).",
       "signature": ["<<shapes*>>", "loc", "scale", "*", "device"], "arrays": ["<<shapes*>>", "loc", "scale"], "params": ["device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The entropy in nats, of the broadcast shape (a float for scalar inputs)."}]
     },
     {
-      "name": "expect", "group": "summary", "operation": 9,
+      "name": "expect", "group": "summary", "operation": 9, "repeatable": true, "elementwise": true,
       "doc": "Expected value of a function of x over [lb, ub] under the <<title>> distribution, as scipy.stats.<<name>>.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole support the moment itself (+inf where it diverges, NaN where it has no value); over a part of it the integral of the function of the quantile, by a fixed rule; with conditional=True divided by the probability of [lb, ub]. The shape parameters are passed by name, not in SciPy's args tuple.",
       "signature": ["<<shapes*>>", "loc", "scale", "func", "lb", "ub", "conditional", "*", "device"], "arrays": ["<<shapes*>>", "loc", "scale", "lb", "ub"], "params": ["func", "conditional", "device"],
       "outputs": [{"name": "result", "kind": "data", "dtype": "F64", "shape": "[...]", "entry": true, "doc": "The expected value, of the broadcast shape (a float for scalar inputs)."}]

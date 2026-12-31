@@ -1,5 +1,6 @@
 {
   "module": "stats.contingency",
+  "declares": {"repeatable": ["crosstab", "margins", "relative_risk", "relative_risk_confidence_interval", "odds_ratio", "odds_ratio_confidence_interval", "expected_freq", "association"]},
   "source": "lane w765 (2026-12-23): scipy.stats.contingency's expected_freq and association, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_pairs_entry.mojo (table mojolearn.stats.pairs.v1): chi2_contingency's own run (functions/stats.json), read for its expected counts and for its statistic.",
   "note": "THE C FORM: x_prep/stats_pairs_entry.mojo THE REQUEST.",
   "shared": {

@@ -10,27 +10,30 @@ b and a; zeros, poles and gain; or A, B, C and D.
   group_delay          Re (sum k b_k z^-k / sum b_k z^-k) less the same of a
   impulse, step        C exp(A t) (x0 + B); C (exp(A t) x0 + integral of exp(A s) B) + D, that integral a block of the exponential of
                        ((A, B), (0, 0)) t: one stack of matrices, a time each
-  dimpulse, dstep      the powers of A by doubling: sums of C A^j B
+  dimpulse, dstep      the powers of A by doubling: sums of C A^j B u_(k - 1 - j), u the pulse or the ones at the steps, or read between the
+                       times the call lists
   cont2discrete        'zoh', 'foh' (the triangle hold) and 'impulse' by exponentials; the bilinear rules by solves with I - alpha dt A.
                        A system given by b and a: the sampled matrices' transfer function; by zeros, poles and gain: each pole is
                        e^(p dt) or its bilinear image, the zeros roots of the sampled numerator
 
 A GRID THE SYSTEM PLACES. freqresp and bode without w: the ends are the poles rounded to decades, so the frequencies stand (they are the
 function's own other answer). impulse and step without T: seven times over the least |Re pole|, which moves with the pole.
-NO RULE for dimpulse and dstep at times that are not the system's own steps. A response at a pole of the system, and a repeated pole
+The frequencies freqresp and bode place are a step function of the poles, and the number of steps dimpulse and dstep take to a given last
+time is one of dt: a gradient there is refused, never answered as 0. A response at a pole of the system, and a repeated pole
 where it places the times, are refused in words.
 CARE: signal/rules_roots.mojo's; the loops are over coefficients, roots and states; times and frequencies are axes of the values.
 State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, rule_mark
-from autograd.function_rule_state import RuleStatement, stated_beside as _beside, stated_number
-from autograd.function_rule_steps import _counting
+from autograd.function_rule_state import RuleStatement
+from autograd.function_rule_steps import _counting, _index
 from autograd.rule_text import rule_cut, rule_row
 from signal.rules_forms import roots_answered
 from signal.rules_roots import (
     Pair, ROOTS_MOST, first_present, given_setting, matrix_arg, moved_characteristic, moved_roots, moved_transfer, pair_add, pair_answer, pair_div, pair_given, pair_join,
     pair_mul, pair_nearest, pair_number, pair_of_rows, pair_part, pair_product, pair_repeated, pair_scale, pair_sub, pair_times,
-    polynomial_at, setting,
+    polynomial_at, served_beside, setting,
 )
+from signal.rules_signal2 import _constant as rule_numbers  # (a list of the call's numbers as one value)
 
 #: the rules' numbers in the family's table (signal/rule_rows_signal.mojo): the responses, whose times and frequencies are lines, and
 #: the sampled form, whose settings are numbers
@@ -46,8 +49,8 @@ signal.dbode|s0, s1, s2, s3, s4 and w
 signal.group_delay|b, a, w and fs
 signal.impulse|s0, s1, s2, s3, X0 and T
 signal.step|s0, s1, s2, s3, X0 and T
-signal.dimpulse|s0, s1, s2, s3, s4 and x0, at the system's own steps
-signal.dstep|s0, s1, s2, s3, s4 and x0, at the system's own steps
+signal.dimpulse|s0, s1, s2, s3, s4 and x0 (the sampling time where no times are given; times as a list that begins at 0)
+signal.dstep|s0, s1, s2, s3, s4 and x0 (the sampling time where no times are given; times as a list that begins at 0)
 signal.cont2discrete|s0, s1, s2, s3, dt and alpha
 """
 
@@ -105,7 +108,7 @@ def fn_lti_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             made = _through_steps(call, s, one, name == "dimpulse")
         else:
             made = _response(call, s, one, discrete, name == "bode" or name == "dbode")
-    return -1 if made < 0 else _beside(s, made)
+    return -1 if made < 0 else served_beside(s, made, LTI_SERVES, call.name)
 
 
 # ================================================================================================ the system
@@ -219,6 +222,10 @@ def _response(call: RuleCall, mut s: RuleStatement, system: _System, discrete: B
         var end = 6.283185307179586 if call.truth("whole", False) else 3.141592653589793
         w = s.p.scale(_counting(s.p, count), Float32(end / Float64(count)))
     else:  # (between two decades of the poles they stand)
+        if call.output == 0:
+            for k in range(4):  # small-loop(the system's items)
+                if s.wants(_item(k)):
+                    return -1
         w = s.p.scale(s.hold(s.p.line(s.answer if call.output == 0 else s.others[0])), Float32(1))
     if call.output == 0:
         # (the frequencies as they are listed: dbode's over dt)
@@ -398,28 +405,39 @@ def _through_time(call: RuleCall, mut s: RuleStatement, system: _System, kick: B
     return s.p.reshape(made, [m, outputs])
 
 
-def _own_steps(call: RuleCall, s: RuleStatement, system: _System, count: Int) raises -> Bool:
-    """The times t, where the call gives them, are 0, dt, 2 dt, ..: the numbers of the call say it, and no tensor may."""
-    if not given_setting(s, call, String("t")):
-        return True
+def _input_read(call: RuleCall, s: RuleStatement, m: Int, kick: Bool, mut u: List[Float64]) raises -> Bool:
+    """The input at the system's m steps where the call gives the times t: 1 at t's first time and 0 at the others (`kick`), or 1 at
+    every one, read on the line between two of them at m equal steps from 0 to the last time (signal/lti_fn.mojo `_sampled`; one time
+    alone is the last step's). False where t is a tensor, whose numbers a rule does not see, or begins after 0."""
     var at = call.at("t")
-    var dt = 0.0
-    if s.arg(String("t")) >= 0 or at < 0 or len(call.values[at].numbers) != count:
+    if s.arg(String("t")) >= 0 or at < 0:
         return False
-    if not stated_number(call, _item(system.form), dt):
+    var t = call.values[at].numbers.copy()
+    if len(t) == 0:
+        t.append(call.values[at].number)
+    var stop = t[len(t) - 1]
+    for _ in range(m):  # small-loop(the steps, once per binding)
+        u.append(0.0 if kick or len(t) == 1 else 1.0)
+    if len(t) == 1:
+        if m > 1 or stop == 0.0:
+            u[m - 1] = 1.0
+        return True
+    if t[0] != 0.0:
         return False
-    for k in range(count):  # small-loop(the times of a response: once per binding)
-        if abs(call.values[at].numbers[k] - dt * Float64(k)) > 1e-9 * dt:
-            return False
+    if kick:
+        for k in range(m):  # small-loop(as above)
+            u[k] = max(1.0 - stop * Float64(k) / Float64(max(m - 1, 1)) / t[1], 0.0)
     return True
 
 
 def _through_steps(call: RuleCall, mut s: RuleStatement, system: _System, kick: Bool) raises -> Int:
+    var timed = given_setting(s, call, String("t"))
+    if timed and s.wants(_item(system.form)):
+        return -1  # (dt then only says how many steps the times hold)
     if call.output == 0:
-        var count = call.out_shape.count()
-        if not _own_steps(call, s, system, count):
-            return -1
-        return s.p.mul(_counting(s.p, count), system.step)
+        if timed:
+            return s.p.scale(s.hold(s.p.line(s.answer)), Float32(1))
+        return s.p.mul(_counting(s.p, call.out_shape.count()), system.step)
     var parts = _as_states(s, system)
     if len(parts) < 4 or call.output != 1 or call.out_shape.ndim != 3:
         return -1
@@ -428,7 +446,10 @@ def _through_steps(call: RuleCall, mut s: RuleStatement, system: _System, kick: 
     var outputs = s.p.dim(parts[2], 0)
     var m = call.out_shape.d[1]
     var start = _start(call, s, String("x0"), n)
-    if start == -2 or m < 1 or m > _MOST_NUMBERS // (2 * n * n) or not _own_steps(call, s, system, m):
+    if start == -2 or m < 1 or m > _MOST_NUMBERS // (2 * n * n):
+        return -1
+    var u = List[Float64]()
+    if timed and (not _input_read(call, s, m, kick, u) or m > 4096):
         return -1
     # A^0 .. A^(m - 1)
     var powers = s.p.reshape(s.p.pattern(n, RULE_EQ), [1, n, n])
@@ -441,9 +462,16 @@ def _through_steps(call: RuleCall, mut s: RuleStatement, system: _System, kick: 
         if have < m:
             next = s.p.matmul(next, next)
     powers = s.p.narrow(powers, 0, 0, m)
-    # the state at step k: A^(k - 1) B, or the sum of A^j B over j < k
+    # the state at step k: A^(k - 1) B, or the sum of A^j B over j < k; of an input u read at the call's times, of u_(k - 1 - j) A^j B
     var each = s.p.matmul(powers, parts[1])
-    if kick:
+    if timed:
+        var held = rule_numbers(s.p, u)
+        var row = s.p.reshape(_counting(s.p, m), [m, 1])
+        var column = s.p.reshape(_counting(s.p, m), [1, m])
+        var back = s.formula(String("K=k-1-j;where(ge(K,0),K,m)"), [String("k"), String("j"), String("m")], [row, column, s.constant(Float64(m))])
+        var table = _index(s.p, s.p.pad(held, 0, 0, 1), [back], [m, m])
+        each = s.p.reshape(s.p.matmul(table, s.p.reshape(each, [m, n * inputs])), [m, n, inputs])
+    elif kick:
         each = s.p.pad(each, 0, 1, -1)
     else:
         var shape = s.p.shapes[each]
@@ -452,7 +480,9 @@ def _through_steps(call: RuleCall, mut s: RuleStatement, system: _System, kick: 
         each = s.p.add(each, s.p.matmul(powers, start))
     var shown = s.p.matmul(parts[2], each)
     var direct = s.p.reshape(parts[3], [1, outputs, inputs])
-    if kick:
+    if timed:
+        direct = s.p.mul(direct, s.p.reshape(rule_numbers(s.p, u), [m, 1, 1]))
+    elif kick:
         direct = s.p.pad(direct, 0, 0, m - 1)
     return s.p.permute(s.p.add(shown, direct), [2, 0, 1])
 
