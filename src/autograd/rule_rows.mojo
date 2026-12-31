@@ -58,6 +58,7 @@ from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from sde.rule_rows_sde import rule_rows_sde
 from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
+from odr.rule_rows_odr import rule_rows_odr
 from multigrid.rules_multigrid import rule_rows_multigrid
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
@@ -183,6 +184,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_dae(operation, ask, made):  # the differential-algebraic solver's (unit dae)
         return
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
+        return
+    if rule_rows_odr(operation, ask, made):  # the orthogonal distance regression's (unit odr)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return

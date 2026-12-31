@@ -790,6 +790,11 @@ THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the tabl
 edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
 `core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
 
+THE ORTHOGONAL DISTANCE REGRESSION (lane w1239, 2026-12-31), one unit appended: `odr`, the table `mojolearn.odr.functions.v1` and its rule
+(`odr/`). An edit under `odr/` rebuilds odr alone. It compiles the program form of a caller's function (`usermodel/`,
+`optimize/fn_shared.mojo`, `optimize/program_work.mojo`, `optimize/rule_arguments.mojo`), `optimize/quad_words.mojo`, `optimize/words.mojo` and
+`cholesky/chol_cell.mojo`: an edit of one of those rebuilds one library more than before.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 

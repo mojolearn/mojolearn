@@ -166,6 +166,10 @@ FAMILIES = [
      "Solutions of an equation that reads its own past, with constant, time-dependent and state-dependent delays, and their "
      "gradients.",
      ("dde",), (), set()),
+    ("odr", "Orthogonal distance regression",
+     "Fits of a model of your own to data with errors in both variables, explicit and implicit, with their uncertainties and "
+     "gradients.",
+     ("odr",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "
