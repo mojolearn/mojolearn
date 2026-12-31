@@ -25,8 +25,7 @@ THE REQUEST (descriptor; every address borrowed for the call):
     7 estimator (1 cressie, 0 matheron), 8 return_counts (0 / 1), 9 bin_no (GEOSTAT_FN_NONE: None),
     10 b (the bins), 11 r (the direction groups; 1 isotropic), 12 pos' and 13 field's dtype word (float32,
     core/device_write.mojo DEVICE_ARRAY_BIT where it is lent on the device: lane w923. Such a call's answers without an
-    address are fields of the RESULT this entry mints: gamma, counts and the edges on the device. bin_edges, direction
-    and angles are a few numbers the request is made of: read on the host)
+    address are device fields of the RESULT this entry mints), 14 bin_edges', 15 direction's and 16 angles' dtype word
   floats (GEOSTAT_FN_FLOATS): 0 angles_tol, 1 bandwidth given (0 / 1), 2 bandwidth, 3 no_data, 4 max_dist given
     (0 / 1), 5 max_dist
 THE SIZE CALL (SHARED NEED S-SIZE): operation + GEOSTAT_FN_SIZE_OP decides the symbols the inputs do not give, from
@@ -36,9 +35,11 @@ standard_bins' e (bin_no + 1, else Sturges(n) + 1).
 THE RESULT word: 0, or the handle of the RESULT of a call lent an array on the device. A refusal is the door's text.
 Module state: none (a second binary compiling this file holds nothing).
 """
-from core.device_lent import LENT_INFINITE, LENT_NAN, LentAnswers, lent_marks
+from core.device_lent import (
+    LENT_INFINITE, LENT_NAN, LentAnswers, device_view, device_words_copy, lent_marks, words_home,
+)
+from geostat.vario_lent import dirs_there, edges_there
 from core.device_write import on_device
-from core.fn_f5_shared import f5_addr, f5_field
 from core.member_dtypes import MEMBER_F32, MEMBER_I64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
@@ -47,7 +48,8 @@ from core.host_finite_scan import host_all_finite_f32_strided
 from core.result_store import ResultArray, result_mint
 from core.session_context import sequence_ctx
 from geostat.native_abi import (
-    GEOSTAT_OP_DEVICE_RUN, GEO_LENT_COUNTS, GEO_LENT_EDGES, GEO_LENT_FIELD, GEO_LENT_GAMMA, GEO_LENT_POS,
+    GEOSTAT_OP_DEVICE_RUN, GEO_LENT_BINS, GEO_LENT_COUNTS, GEO_LENT_DIRS, GEO_LENT_EDGES, GEO_LENT_FIELD, GEO_LENT_GAMMA,
+    GEO_LENT_POS,
 )
 from geostat.run import Words, VarioRequest, BinsRequest, run_host
 from geostat.door_run import (
@@ -63,9 +65,12 @@ comptime GEOSTAT_FN_VARIO = 0
 comptime GEOSTAT_FN_STANDARD_BINS = 1
 comptime GEOSTAT_FN_OPERATION_COUNT = 2
 comptime GEOSTAT_FN_ADDRESSES = 10
-comptime GEOSTAT_FN_INTS = 14
+comptime GEOSTAT_FN_INTS = 17
 comptime _POS_DTYPE = 12
 comptime _FIELD_DTYPE = 13
+comptime _EDGES_DTYPE = 14
+comptime _DIRECTION_DTYPE = 15
+comptime _ANGLES_DTYPE = 16
 comptime GEOSTAT_FN_FLOATS = 6
 comptime GEOSTAT_FN_DEVICE_SLOT = 8
 comptime GEOSTAT_FN_SIZES_SLOT = 9
@@ -190,11 +195,26 @@ def _sizes(op: Int, a: _API, q: _API) raises:
     s[unsafe_offset=_BINS_E] = Int64(max(geo_bin_count(bin_no, max(Int(s[unsafe_offset=_BINS_N]), 0)) + 1, 1))
 
 
+def _sent(mut rooms: LentAnswers, address: Int, count: Int) raises -> Int:
+    """`count` host float32 of a call lent another array, sent to the device once: their address there, a room of
+    `rooms`. Waits."""
+    var at = rooms.room(count)
+    if count < 1:
+        return at
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var ctx = sequence_ctx()
+        var to = device_view[DType.float32](ctx, at, count)
+        ctx.enqueue_copy(dst_buf=to, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=address))
+        ctx.synchronize()
+        _ = to^  # a view of the room, written by the copy above
+    return at
+
+
 def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
     """vario_estimate in the door's order (bindings/geostat_door.mojo:262-344): the value checks the schema leaves to
     RUN, the points, the field, the edges (GSTools' standard bins when none), the directions, the tolerances, the
     request on the column, the bin centres. Answers the RESULT word (0, or the RESULT of a call given an array on the
-    device: gamma and the counts stay there, the bin centres are the host's few numbers)."""
+    device: every array of it stays there; geostat/vario_lent.mojo)."""
     var who = String("vario_estimate")
     var device = a[unsafe_offset=GEOSTAT_FN_DEVICE_SLOT]
     geo_vario_check_no_data(f[unsafe_offset=3], who)
@@ -206,32 +226,73 @@ def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
     var lent = rows.bit() | (GEO_LENT_FIELD if field_there else 0)
     _finite(a[unsafe_offset=1], q[unsafe_offset=2], "field", field_there)
     geo_vario_check_field(q[unsafe_offset=2], n, who)
+    var edges_lent = a[unsafe_offset=2] != 0 and on_device(q[unsafe_offset=_EDGES_DTYPE])
+    var angles_lent = a[unsafe_offset=4] != 0 and on_device(q[unsafe_offset=_ANGLES_DTYPE])
+    var dirs_lent = a[unsafe_offset=3] != 0 and on_device(q[unsafe_offset=_DIRECTION_DTYPE])
+    var any_there = lent != 0 or edges_lent or angles_lent or dirs_lent
+    var rooms = LentAnswers(True)  # (the edges, the centres and the directions a lent call makes there; nothing for a host one)
     var edges = List[Float32]()
-    if a[unsafe_offset=2] == 0:
-        var nb0 = geo_bin_count(-1, n)
-        edges = List[Float32](length=nb0 + 1, fill=Float32(0.0))
-        _ = _bins(device, rows, n, d, -1, Float32(-1.0), Int(edges.unsafe_ptr()))
+    var edges_at = 0
+    var centers_at = 0  # the bin centres on the device
+    var nb: Int
+    if any_there:
+        # an array lent on the device: the edges and their centres stay there too, one word home says whether they rise
+        var count = geo_bin_count(-1, n) + 1 if a[unsafe_offset=2] == 0 else q[unsafe_offset=3]
+        if a[unsafe_offset=2] == 0:
+            edges_at = rooms.room(count)
+            _ = _bins(device, rows, n, d, -1, Float32(-1.0), edges_at, GEO_LENT_EDGES)
+        elif edges_lent:
+            edges_at = a[unsafe_offset=2]
+            _finite(edges_at, count, "bin_edges", True)
+        else:
+            _finite(a[unsafe_offset=2], count, "bin_edges")
+            edges_at = _sent(rooms, a[unsafe_offset=2], count)
+        nb = count - 1
+        geo_refuse_if(nb < 1, who, "bin_edges must hold at least two edges")
+        centers_at = rooms.room(nb)
+        geo_refuse_if(not edges_there(edges_at, nb, centers_at), who, "bin_edges must be strictly increasing")
+        lent |= GEO_LENT_BINS
     else:
-        _finite(a[unsafe_offset=2], q[unsafe_offset=3], "bin_edges")
-        edges = geo_words(a[unsafe_offset=2], q[unsafe_offset=3])
-    var nb = geo_vario_check_edges(edges, who)
+        if a[unsafe_offset=2] == 0:
+            var nb0 = geo_bin_count(-1, n)
+            edges = List[Float32](length=nb0 + 1, fill=Float32(0.0))
+            _ = _bins(device, rows, n, d, -1, Float32(-1.0), Int(edges.unsafe_ptr()))
+        else:
+            _finite(a[unsafe_offset=2], q[unsafe_offset=3], "bin_edges")
+            edges = geo_words(a[unsafe_offset=2], q[unsafe_offset=3])
+        nb = geo_vario_check_edges(edges, who)
+        edges_at = Int(edges.unsafe_ptr())
     geo_refuse_if(a[unsafe_offset=3] != 0 and a[unsafe_offset=4] != 0, who, "give direction or angles, not both")
     var iso = 1
     var groups = 1
     var dirs = List[Float32](length=d, fill=Float32(0.0))
+    var dirs_at = 0  # the unit directions made on the device
     if a[unsafe_offset=4] != 0:
         geo_vario_check_angles_dim(d, who)
-        _finite(a[unsafe_offset=4], q[unsafe_offset=6], "angles")
+        _finite(a[unsafe_offset=4], q[unsafe_offset=6], "angles", angles_lent)
         iso = 0
         groups = q[unsafe_offset=6]
-        dirs = geo_vario_dirs_from_angles(a[unsafe_offset=4], q[unsafe_offset=6])
+        if angles_lent and groups > 0:
+            dirs_at = rooms.room(2 * groups)
+            _ = dirs_there(a[unsafe_offset=4], groups, 2, True, dirs_at)
+        else:
+            dirs = geo_vario_dirs_from_angles(a[unsafe_offset=4], q[unsafe_offset=6])
     elif a[unsafe_offset=3] != 0:
-        _finite(a[unsafe_offset=3], q[unsafe_offset=4] * q[unsafe_offset=5], "direction")
+        _finite(a[unsafe_offset=3], q[unsafe_offset=4] * q[unsafe_offset=5], "direction", dirs_lent)
         var nd = geo_vario_direction_count(2, q[unsafe_offset=4])
         var dw = geo_vario_direction_width(2, q[unsafe_offset=4], q[unsafe_offset=5])
         iso = 0
         groups = nd
-        dirs = geo_vario_dirs_normalised(a[unsafe_offset=3], nd, dw, d, who)
+        if dirs_lent and nd > 0:
+            geo_refuse_if(dw != d, who, "each direction must have " + String(d) + " components")
+            dirs_at = rooms.room(nd * d)
+            geo_refuse_if(not dirs_there(a[unsafe_offset=3], nd, d, False, dirs_at), who, "a direction vector must not be zero")
+        else:
+            dirs = geo_vario_dirs_normalised(a[unsafe_offset=3], nd, dw, d, who)
+    if dirs_at != 0:
+        lent |= GEO_LENT_DIRS
+    else:
+        dirs_at = Int(dirs.unsafe_ptr())
     var tol = geo_f32(f[unsafe_offset=0])
     geo_vario_check_tol(tol, who)
     var bw2 = Float32(0.0)
@@ -248,9 +309,10 @@ def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
     var fields = List[ResultArray]()
     var answers = LentAnswers(lent != 0)
     var centers = a[unsafe_offset=5]
-    if centers == 0:
-        fields.append(f5_field(String("bin_center"), MEMBER_F32, List[Int](length=1, fill=nb), False))
-        centers = f5_addr(fields[0])
+    if any_there and centers == 0:
+        var to = answers.make(String("bin_center"), MEMBER_F32, List[Int](length=1, fill=nb), 4 * nb, len(fields))
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            device_words_copy(sequence_ctx(), to, centers_at, nb)
     var gamma = a[unsafe_offset=6]
     if gamma == 0:
         gamma = answers.make(String("gamma"), MEMBER_F32, [groups, nb], 4 * cells, len(fields))
@@ -270,8 +332,7 @@ def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
             # return_counts False: the request still counts the pairs (the door's `counts` array, not returned)
             own_counts = List[Int64](length=max(cells, 1), fill=Int64(0))
             counts = Int(own_counts.unsafe_ptr())
-    var req = VarioRequest(n, d, rows.address(), a[unsafe_offset=1], nb, Int(edges.unsafe_ptr()), groups, iso,
-                           Int(dirs.unsafe_ptr()), geo_vario_cos_tol(tol), bw2, use_bw, q[unsafe_offset=7], gamma, mean_at, counts)
+    var req = VarioRequest(n, d, rows.address(), a[unsafe_offset=1], nb, edges_at, groups, iso, dirs_at, geo_vario_cos_tol(tol), bw2, use_bw, q[unsafe_offset=7], gamma, mean_at, counts)
     var words = req.write()
     _lent_word(words, lent)
     _run(device, words)
@@ -280,8 +341,12 @@ def _vario(a: _API, q: _API, f: _F64P) raises -> Int:
     _ = len(dirs)
     _ = len(mean_h)  # the request names mean_h's words; the run writes them
     _ = len(own_counts)
-    geo_store_words(centers, geo_bin_centers(edges, nb), nb)
+    if not any_there:
+        geo_store_words(centers, geo_bin_centers(edges, nb), nb)
+    elif centers != 0:  # (the caller's own host array)
+        geo_store_words(centers, words_home(centers_at, nb), nb)
     _ = len(edges)
+    _ = rooms^
     answers.give_into(fields)
     return result_mint(-1, fields^) if len(fields) > 0 else 0
 
