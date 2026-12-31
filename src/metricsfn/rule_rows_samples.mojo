@@ -54,6 +54,8 @@ struct SampleRules(RuleFamily):
 
     @staticmethod
     def words(name: String) raises -> String:
+        if fn_stats_find(name) >= 0:  # (a mean's weights are served too)
+            return String(". Its rule gives gradients with respect to whichever of a and weights it takes")
         return fn_samples_words(name) + fn_matrix_laws_words(name) + powers_words(name)
 
     @staticmethod
