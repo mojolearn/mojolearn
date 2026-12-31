@@ -17,8 +17,8 @@ comptime _FAR = 1e30
 def beats_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "ecg.hrv_time_domain":
-        return String(". Its rule serves fs, given as a tensor; the beats are whole sample numbers, which no gradient passes: "
-                      + "ecg.calc_rr of the beats' times has a rule")
+        return String(". Its rule serves fs, given as a tensor, for every measure but pnn50, which counts; the beats are whole sample "
+                      + "numbers, which no gradient passes: ecg.calc_rr of the beats' times has a rule")
     if name == "ecg.calc_rr" or name == "ecg.calc_mean_hr":
         return String(". Its rule serves the arrays whose rows it answers, and the values it is a formula of")
     return String("")
@@ -27,12 +27,12 @@ def beats_words(name: String) -> String:
 def beats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula, -1 where these arguments have none here."""
     if call.name == "ecg.hrv_time_domain":
-        # every interval is a count of samples over fs: the mean and the deviations go as 1 / fs, the rate as fs, and the share of
-        # the differences above 50 ms counts (it moves with nothing between two of its jumps)
+        # every interval is a count of samples over fs: the mean and the deviations go as 1 / fs, the rate as fs. The share of the
+        # differences above 50 ms (output 4) is a count, a step function of fs: no rule
         var pace = s.arg(String("fs"))
-        if pace < 0 or call.output > 5:
+        if pace < 0 or call.output == 4 or call.output > 5:
             return -1
-        var slope = String("-y/f") if call.output < 4 else (String("0*y") if call.output == 4 else String("y/f"))
+        var slope = String("-y/f") if call.output < 4 else String("y/f")
         return s.along(s.answer, pace, s.formula(slope, [String("y"), String("f")], [s.answer, s.p.line(pace)]))
     if call.output != 0:
         return -1

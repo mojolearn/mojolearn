@@ -85,6 +85,17 @@ def _running(mut s: RuleStatement, a: Int, axis: Int, before: Bool) raises -> In
     return s.p.node(75, [a], [axis, 1 if before else 0, 0], List[Float32](), shape)  # (75: the session's cumsum)
 
 
+# ================================================================================================ the arguments served
+def wants_only(s: RuleStatement, names: List[String]) -> Bool:
+    """Whether every array argument a gradient is asked in is one of `names`, those the answer moves with smoothly. A statement
+    whose answer is a step function of another (a time that decides who is at risk, a score that decides an order) asks this
+    first and has no formula then: the refusal says what the rule serves, and no gradient of zeros is given."""
+    for k in range(len(s.array_keys)):  # small-loop(the node's array arguments, once per binding)
+        if s.needs[k] and s.array_keys[k] not in names:
+            return False
+    return True
+
+
 # ================================================================================================ groups by place (lane w1249)
 def row_places(mut s: RuleStatement, rows: Int) raises -> Int:
     """The place of each value of a row of `rows` (r, m) among the row's different values in ascending order, 0 first: a sort and a

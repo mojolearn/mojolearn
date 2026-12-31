@@ -12,6 +12,10 @@ with the rows' numbers in the values' place (one call more, of two columns). Wit
   a name both share         the change's value where it is the later of the two, else row b's (overwrite=True); the sum of the two that
                             start there (overwrite=False)
 
+WHICH ARGUMENTS MOVE THEM: the split table its long_form, cv_time (its starts and stops) and cv_values. The covariates cv_values, and
+long_form where a column of it has their name: the times, and a table beside them, only decide which change is in force, a step
+function, and a gradient of the covariates in those is refused, as is one of the intervals' numbers.
+
 REFUSED, in words: a change equal to the subject's change before it, which opens no interval, and any other table whose split the
 rows' numbers do not give again: there the smallest move of a value adds or drops an interval. A covariate without a change yet is no
 number, and moves with nothing.
@@ -19,7 +23,7 @@ number, and moves with nothing.
 CARE: once per node, output and set of shapes; gathers of rows, and, with cumulative_sum alone, a pair table of intervals and changes.
 State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_NE
-from autograd.function_rule_rows import _column, _row
+from autograd.function_rule_rows import _column, _row, wants_only
 from autograd.function_rule_state import RuleStatement, stated_beside
 from autograd.function_rule_steps import _counting, _index
 
@@ -51,9 +55,9 @@ def timeline_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var given = s.arg(String("cv_values"))
     if table < 0 or who < 0 or when < 0 or given < 0 or s.p.rank(table) != 2 or s.p.rank(given) != 2:
         return -1
-    if call.output == 2:
-        return stated_beside(s, s.answer)  # (the intervals' numbers)
     if call.output > 1 or call.out_shape.ndim != 2:
+        return -1  # (output 2: the intervals' numbers)
+    if not wants_only(s, [String("long_form"), String("cv_time"), String("cv_values")]):
         return -1
     var n = s.p.dim(table, 0)
     var c = s.p.dim(table, 1)
@@ -118,6 +122,8 @@ def timeline_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             for j in range(q):  # small-loop(the change columns, once per binding)
                 marks.append(s.p.compare(RULE_EQ, columns, s.p.full([1, 1], Float32(free[j]))))
             names = s.hold(s.p.join(marks, 0))
+    if call.output == 1 and (s.wants(String("cv_time")) or (names < 0 and s.wants(String("long_form")))):
+        return -1  # (which change is in force: a step function of the times)
     var body = of_base
     if adds:
         # (a missing value counts 0 in a sum)

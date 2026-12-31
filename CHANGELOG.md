@@ -26,7 +26,7 @@ In a recorded `Session`, with the choices a call makes (which rows are nearest, 
   targets, `OneVsOneClassifier`'s decisions, `SplitConformalClassifier`'s scores, and the curves of `KaplanMeierFitter` and `AalenJohansenFitter`
   in the weights.
 - **Scores under shuffles**: `inspection.permutation_importance` and the scores of `model_selection.permutation_test_score`.
-- **Functions**: the uplift and Qini curves and their areas, `causal.trim_propensity`, the log-rank tests, `survival.add_covariate_to_timeline`,
+- **Functions**: `causal.uplift_curve` and `causal.qini_curve` in the outcomes, `causal.trim_propensity`, the log-rank tests, `survival.add_covariate_to_timeline`,
   `woe_transform`, `scorecard_score`, `ecg.hrv_time_domain`, `covariance.fast_mcd`, `sparse.linalg.spilu`, `optimize.bracket`,
   `optimize.line_search`, `optimize.quadratic_assignment`, `resample.monte_carlo_integrate`, `nn.init.calculate_gain`, and `medimg`'s registrations
   and surface distances.

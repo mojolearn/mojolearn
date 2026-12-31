@@ -20,6 +20,7 @@ THE CHECK: where the chain written again does not end where the search did, to 0
 CARE: once per node, output and set of shapes and count of evaluations. The backward evaluates the program's derivatives at each trial
 again (a bracket: two trials a step). State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_rows import wants_only
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_beside, stated_checked
 from autograd.function_rule_steps import _index
 from core.native_json_value import JsonDoc, json_parse
@@ -47,13 +48,14 @@ def searches_find(name: String) -> Int:
 def searches_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "optimize.bracket":
-        return String(". Its rule serves xa, xb and args, each given as a tensor, for a search of at most 64 evaluations: the derivative "
-                      + "of the steps it took")
+        return String(". Its rule serves xa, xb, grow_limit and args, each given as a tensor, for a search of at most 64 evaluations: the "
+                      + "derivative of the steps it took")
     if name == "optimize.line_search":
-        return String(". Its rule serves xk, pk, gfk, old_fval, old_old_fval and args, the numbers given as tensors, for a search of at "
-                      + "most 64 evaluations that found a step: the derivative of the steps it took")
+        return String(". Its rule serves xk, pk, gfk, old_fval, old_old_fval, amax and args, the numbers given as tensors, for a search of "
+                      + "at most 64 evaluations that found a step: the derivative of the steps it took; c1 and c2 decide which step is taken")
     if name == "optimize.quadratic_assignment":
-        return String(". Its rule serves A and B, for the value fun; which nodes are matched is a decision")
+        return String(". Its rule serves A and B, for the value fun; which nodes are matched is a decision, and a start or a match given "
+                      + "beforehand only leads to it")
     return String("")
 
 
@@ -88,6 +90,8 @@ def _matched(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var a = s.arg(String("A"))
     var b = s.arg(String("B"))
     if a < 0 or b < 0 or call.output != 1 or len(s.others) != 1 or s.p.rank(a) != 2 or s.p.rank(b) != 2:
+        return -1
+    if not wants_only(s, [String("A"), String("B")]):
         return -1
     var n = s.p.dim(a, 0)
     if s.p.dim(a, 1) != n or s.p.dim(b, 0) != n or s.p.dim(b, 1) != n:
@@ -133,13 +137,14 @@ def _test(mut s: RuleStatement, text: String, names: List[String], values: List[
 
 # ================================================================================================ the bracket
 def _bracket(call: RuleCall, mut s: RuleStatement, program: String) raises -> Int:
-    if call.output > 5:
+    # (one of these that an end does not move with is a true 0 of the steps taken; every other argument is refused)
+    if call.output > 5 or not wants_only(s, [String("xa"), String("xb"), String("grow_limit"), String("args")]):
         return -1
     var asks = _asks()
     var theta = s.arg(String("args"))
     if theta >= 0:
         theta = s.p.line(theta)
-    var grow = s.constant(call.real("grow_limit", 110.0))
+    var grow = _scalar(call, s, String("grow_limit"), 110.0)
     var first = _scalar(call, s, String("xa"), 0.0)
     var second = _scalar(call, s, String("xb"), 1.0)
     var f_first = _trial(call, s, program, asks, first, theta)
@@ -216,6 +221,10 @@ def _line(call: RuleCall, mut s: RuleStatement, program: String) raises -> Int:
     var p = s.arg(String("pk"))
     if x < 0 or p < 0 or call.output == 1 or call.output == 2 or call.output > 5:
         return -1
+    var served: List[String] = [String("xk"), String("pk"), String("gfk"), String("old_fval"), String("old_old_fval"), String("amax"),
+                                String("args")]
+    if not wants_only(s, served):
+        return -1  # (c1 and c2 decide; one of those served that an answer does not move with is a true 0 of the steps taken)
     x = s.p.line(x)
     p = s.p.line(p)
     var n = s.p.dim(x, 0)
@@ -248,9 +257,9 @@ def _line(call: RuleCall, mut s: RuleStatement, program: String) raises -> Int:
     if gives_older:
         a = s.formula(String("A=2.02*(f-o)/d; N=abs(f-o); where(le(N,2.384185791015625e-07*abs(f)),1,where(gt(A,0),where(lt(A,1),A,1),1))"),
                       [String("f"), String("o"), String("d")], [f0, _scalar(call, s, String("old_old_fval"), 0.0), d0])
-    var most = s.constant(call.real("amax", 0.0) if call.real("amax", 0.0) > 0.0 else _FAR)
+    var most = _scalar(call, s, String("amax"), _FAR)
     a = s.formula(String("where(lt(m,a),m,a)"), [String("a"), String("m")], [a, most])
-    var c1 = s.constant(call.real("c1", 0.0001))
+    var c1 = _scalar(call, s, String("c1"), 0.0001)
     # the interval: its low end (place, value, slope), its high end, and the point left behind
     var none = s.p.full([1], Float32(0))
     var low = none

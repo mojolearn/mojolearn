@@ -1,7 +1,7 @@
 diff --git a/survival/rules_timeline.mojo b/survival/rules_timeline.mojo
 --- a/survival/rules_timeline.mojo
 +++ b/survival/rules_timeline.mojo
-@@ -153,5 +153,5 @@
+@@ -159,5 +159,5 @@
          next_start = s.p.pad(s.p.narrow(starts, 0, 1, r - 1), 0, 0, 1)
      ends = s.hold(ends)
 -    var stops = s.p.pick(ends, _cell_column(s, of_base, at_stop), next_start)

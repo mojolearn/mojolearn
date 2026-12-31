@@ -13,16 +13,16 @@ places past the last run hold 0 and add nothing. Every one of the three is linea
   log-rank         Z_g = sum_j w_j (d_gj - n_gj D_j / N_j), V_ab as survival/logrank.mojo states it; Z' V^- Z over the groups but one,
                    and its chi-square tail. The weightings are functions of N and D; Fleming-Harrington's counts subjects, not weights
 
-WHAT MOVES THEM: the weights. The times and the flags decide who is at risk and who has the event: between two orders they move
-nothing, and their gradient is said to be 0.
+WHAT MOVES THEM: the weights. The times and the flags decide who is at risk and who has the event, and the times asked for which of
+the steps are passed: an answer is a step function of each, and a gradient in one is refused (function_rule_rows.mojo `wants_only`).
 
 THE CHECK: where a formula does not give the function's own answer to 0.002 of its size, the backward is refused in words. Entry
 times (a subject joins the risk set after its own) are read in a pair table of at most 67,108,864 numbers, as the times asked for are.
 
 CARE: once per node, output and set of shapes; one sort, sums by run and running sums. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_LE, RULE_NE
-from autograd.function_rule_rows import _column, _least, _row, _running
-from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked
+from autograd.function_rule_rows import _column, _least, _row, _running, wants_only
+from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _add_at
 from autograd.member_rule_kit import member_fit_value
 
@@ -77,7 +77,8 @@ def curves_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The curve at its times, in the weights of the fit; -1: a fit whose flags or weights are no tensors of the session."""
     var life = s.arg(String("@fit:y"))
     var weight = s.arg(String("@fit:weights"))
-    if life < 0 or weight < 0 or s.p.shapes[weight].count() != s.p.shapes[life].count():
+    if (life < 0 or weight < 0 or s.p.shapes[weight].count() != s.p.shapes[life].count()
+            or not wants_only(s, [String("@fit:weights")])):
         return -1
     var competing = call.name.startswith("AalenJohansenFitter.")
     var asked = s.arg(String("X"))
@@ -132,7 +133,7 @@ def curves_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             made = s.p.sub(s.p.full([1, 1], Float32(1)), made)
     made = s.p.line(made)
     stated_checked(s, made, s.answer)
-    return stated_beside(s, made)
+    return made
 
 
 def curves_words(name: String) -> String:
@@ -155,11 +156,11 @@ def logrank_has(name: String) -> Bool:
 def logrank_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "logrank_test":
-        return String(". Its rule serves weights_A and weights_B, each given with the other; the durations and the flags count who is at "
-                      + "risk, and a change of them that moves nobody past another moves nothing")
+        return String(". Its rule serves weights_A and weights_B; the durations and the flags decide who is at risk, and the statistic is a "
+                      + "step function of them")
     if name == "multivariate_logrank_test":
-        return String(". Its rule serves weights; the durations and the flags count who is at risk, and a change of them that moves "
-                      + "nobody past another moves nothing")
+        return String(". Its rule serves weights; the durations and the flags decide who is at risk, and the statistic is a step function "
+                      + "of them")
     return String("")
 
 
@@ -167,7 +168,8 @@ def logrank_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The statistic (output 0) or its tail (1), -1 where these arguments have none here. How many groups the call told apart is its
     own output n_groups (`RuleCall.extent`): no shape holds it."""
     var groups = call.extent
-    if call.output > 1 or groups < 2 or groups > MOST_GROUPS:
+    if (call.output > 1 or groups < 2 or groups > MOST_GROUPS
+            or not wants_only(s, [String("weights_A"), String("weights_B"), String("weights")])):
         return -1
     var life: Int
     var weight: Int
@@ -178,14 +180,17 @@ def logrank_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         var second = s.arg(String("durations_B"))
         var wa = s.arg(String("weights_A"))
         var wb = s.arg(String("weights_B"))
-        if first < 0 or second < 0 or wa < 0 or wb < 0:
+        if first < 0 or second < 0:
             return -1
         life = s.p.join([s.p.line(first), s.p.line(second)], 0)
-        weight = s.p.join([s.p.line(wa), s.p.line(wb)], 0)
         var na = s.p.shapes[first].count()
         var nb = s.p.shapes[second].count()
-        if s.p.shapes[wa].count() != na or s.p.shapes[wb].count() != nb:
+        # (a group without weights has 1 a subject)
+        wa = s.p.line(wa) if wa >= 0 else s.p.full([na], Float32(1))
+        wb = s.p.line(wb) if wb >= 0 else s.p.full([nb], Float32(1))
+        if s.p.dim(wa, 0) != na or s.p.dim(wb, 0) != nb:
             return -1
+        weight = s.p.join([wa, wb], 0)
         var ones = s.p.full([1, na], Float32(1))
         var others = s.p.full([1, nb], Float32(1))
         member = s.p.join([s.p.pad(ones, 1, 0, nb), s.p.pad(others, 1, na, 0)], 0)
@@ -258,7 +263,7 @@ def logrank_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if call.output == 1:
         made = s.special(String("chdtrc"), [s.p.full([1], Float32(kept)), made])
     stated_checked(s, made, s.answer)
-    return stated_beside(s, made)
+    return made
 
 
 def _weighting(call: RuleCall, mut s: RuleStatement, runs: TimeRuns, total: Int, events: Int, flag: Int, happened: Int) raises -> Int:

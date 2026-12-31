@@ -197,6 +197,10 @@ stats.*.rvs	draw	draws of the law
 stats.power	draw	samples drawn from the law
 utils.random.sample_without_replacement	draw	places drawn by a seed
 # ---- functions: orders
+causal.perfect_qini_curve	integer	its outcomes are 0 or 1 and nothing between, its treatment too
+causal.perfect_uplift_curve	integer	its outcomes are 0 or 1 and nothing between, its treatment too
+causal.qini_auc_score	order	in the scores it is constant between two orders; its outcomes are 0 or 1 and nothing between
+causal.uplift_auc_score	order	in the scores it is constant between two orders; its outcomes are 0 or 1 and nothing between
 chem.maxmin_pick	order	the farthest molecule at each step
 cluster.compute_optics_graph	owed	the core distances and the reachability are distances between rows
 concordance_index*	order	a count of pairs in order
