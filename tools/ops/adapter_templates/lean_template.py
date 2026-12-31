@@ -117,7 +117,7 @@ LEAN_KEYWORDS = name_rule.RESERVED["lean"]
 #: the names the runtime defines in `Mojolearn` (lean/Mojolearn/Runtime.lean) and the core Lean names the generated
 #: files use: no estimator, module namespace, top-level function or constant may take one
 RUNTIME_NAMES = {
-    "DType", "Buffer", "NDArray", "EstimatorPointed", "Estimator", "Nested", "Value", "Kwargs", "Arg", "Runtime",
+    "DType", "Buffer", "NDArray", "EstimatorPointed", "Estimator", "NestedEstimator", "Value", "Kwargs", "Arg", "Runtime",
     "column", "version", "verify", "verifyCoverage", "VerifyRow", "CoverageRow", "Generated", "Tests", "schemaHash",
     "load", "Tensor", "Points", "SessionEstimator",
     "abiVersion", "packageVersion", "Array", "String", "Float", "FloatArray", "ByteArray", "Option", "IO", "Bool",
@@ -210,9 +210,12 @@ def camel(name):
     `nFeaturesIn_`). A name of no parts is refused. Lane adapter-names: the name is first names.plain's (a dot of a
     scoped core name `Class.method` and any other non-identifier character "_", a lead before a digit), so a dotted
     or dashed core name gets a Lean name instead of being refused (`LanguageModelTrainer.parameter_registry`
-    -> `LanguageModelTrainerParameterRegistry`)."""
+    -> `LanguageModelTrainerParameterRegistry`). An argument named kwargs (SciPy's least_squares) is `kwargs_`: every
+    definition's last binder is `kwargs`, the keywords by name."""
     if not isinstance(name, str):
         raise Refused("%r is not an identifier" % (name,))
+    if name == "kwargs":
+        return "kwargs_"
     name = name_rule.plain(LANG, name)
     lead = len(name) - len(name.lstrip("_"))
     core = name.strip("_")
@@ -1537,7 +1540,7 @@ def lean_functions(plans, namespaces, estimators):
                             [a["name"] for a in f["arrays"] if a["part_of"] == w]))
             for _, pname, _, _ in sig:
                 c = camel(pname)
-                if c in binders or c == "kwargs":
+                if c in binders:
                     raise Refused("two arguments are %s in Lean" % c)
                 binders.add(c)
         except Refused as r:
@@ -1640,6 +1643,8 @@ def function_text(f, slot, answers=None):
     text += " Python's `%s`; returns its output%s.%s" % (
         f["path"], " (several: `Value.fields` by name: %s)" % ", ".join(outs) if len(outs) > 1 else "",
         renamed_note(f["name"], f["lean_name"], shown=f["path"]))   # (lane adapter-names: a renamed function)
+    if any(pname == "kwargs" for _what, pname, _kind, _spec in f["lean_signature"]):
+        text += " Its argument `kwargs_` is Python's `kwargs`; `kwargs` here gives any argument by its Python name."
     # (lane w846) its arrays', keywords' and outputs' own texts, as a method's
     text += method_values_doc(dict(f, outputs=[o for o in f.get("outputs") or [] if o["name"] in outs]))
     # lane last-g3 (core11's output keys, answered by the core; the C file's one nested reader reads them): an output
@@ -2083,7 +2088,7 @@ def objects_text(functions, parts):
         forms = {s[1]: s[2] for s in plan.frozen_modules(functions)[module][1][0]["lean_signature"]}
         given = ["(%s := .given (.text %s))" % (ident(camel(law["text"])), lean_string(law["name"]))]
         given += ["(%s := %sd.%s)" % (ident(camel(t)), "some " if t != n and forms[n] == "required" else "", ident(camel(n)))
-                  for n, t in law["names"]]
+                  for n, t in plan.law_names(law)]
         out += ["namespace %s" % spaces[1], "",
                 doc("Python's `%s.%s` of this distribution: the object with its parameters, shift and scale." % (
                     o["module"], o["name"])),
@@ -3065,7 +3070,7 @@ def describe_view(entry):
         return views.view(entry, imports, calls={"call": _view_applied(name, binders, views.function_needs(p))},
                           signatures={"call": _view_signature(name, binders, answer)}, returns={"call": answer},
                           renamed={core: ident(camel(core)) for _w, core, _k, _s in p["lean_signature"]
-                                   if ident(camel(core)) != camel(core)})
+                                   if ident(camel(core)) != camel(core) or core == "kwargs"})
     fields = {q["name"]: ident(camel(q["name"])) for q in p["params"]}
     given = "{%s}" % ("" if not any(q["required"] for q in p["params"]) else " %s " % ", ".join(
         "%s := %s" % (fields[q["name"]], fields[q["name"]]) for q in p["params"] if q["required"]))

@@ -751,11 +751,9 @@ def julia_functions(plans):
             if f["module"] and (jname == module or jname in SUBMODULE_NAMES):
                 raise Refused("the name %s is one every submodule binds (its own name, eval, include, Mojolearn)"
                               % jname)
-            # the wrapper's own names: its `kwargs...` and the `Mojolearn.` its body calls through
-            given = [s["name"] for s in f["signature"]]
-            for word in ("kwargs", "Mojolearn"):
-                if word in given:
-                    raise Refused("an argument named %s: the wrapper's body uses that name" % word)
+            # the wrapper's own name: the `Mojolearn.` its body calls through (its `kwargs...` gives way: `rest_name`)
+            if "Mojolearn" in [s["name"] for s in f["signature"]]:
+                raise Refused("an argument named Mojolearn: the wrapper's body uses that name")
             if (module, jname) in claimed:
                 raise Refused("the name %s is also %s's" % (jname, claimed[(module, jname)]))
         except Refused as why:
@@ -1649,7 +1647,13 @@ def function_signature(f):
             keywords.append(keyword(name))
         else:
             keywords.append("%s = %s" % (keyword(name), own.get(name, "Mojolearn._UNSET")))
-    return positional, keywords + ["kwargs..."]
+    return positional, keywords + [rest_name(f) + "..."]
+
+
+def rest_name(f):
+    """The wrapper's name for the keywords it does not list: `kwargs`, or `rest_` where that is an argument of the function
+    (SciPy's least_squares(fun, x0, .., args=(), kwargs={}))."""
+    return "rest_" if any(name == "kwargs" for name, _form in f["signature_forms"]) else "kwargs"
 
 
 def function_finish(f, call):
@@ -1781,9 +1785,9 @@ def function_text(f):
     texts = ["- returns `%s`: %s" % (o["name"], doc_line(o["doc"])) for o in f["outputs"]
              if o.get("doc") and o["name"] not in f["sizes_outputs"]]
     doc += ([""] + texts) if texts else []
-    call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, kwargs)" % (
+    call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, %s)" % (
         slot, named_tuple([a["name"] for a in signature_arrays(f)]),
-        named_tuple(f["signature_params"]))
+        named_tuple(f["signature_params"]), rest_name(f))
     return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
             "%s(%s; %s) = %s" % (f["julia_name"], ", ".join(positional), ", ".join(keywords),
                                  function_finish(f, call)), ""]
@@ -1888,8 +1892,8 @@ def frozen_text(module, fs, law=None):
         renamed = [(n, targets[n]) for n in names if targets[n] != n]
         held_kwargs = "d.kwargs"
         if renamed:
-            # (stats.levy_stable: a keyword of the frozen form is a shape of the law object: its keywords go over
-            # under the object's names, the others as they are)
+            # (an optional shape array is a keyword of the frozen form: it goes over under the object's name for it, the
+            # others as they are)
             held_kwargs = "(; (get(Dict(%s), k, k) => v for (k, v) in pairs(d.kwargs))...)" % ", ".join(
                 ":%s => :%s" % pair for pair in renamed)
         out.append("Mojolearn._frozen_law(d::Frozen) = (%s, merge((; %s), %s))" % (jl_string(law["name"]), ", ".join(

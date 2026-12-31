@@ -1765,7 +1765,9 @@ def frozen_laws(functions):
     """lane w805 (gen_function_schema.py `object_takes_frozen`: scipy.stats.make_distribution(stats.gamma)): {a frozen module:
     {"object": the row of the function that takes it, "text": that function's argument for the name, "name": the
     distribution's, "names": [(a held name, the function's argument)] in the held order}}, of the frozen modules beside the
-    object's own module that have the function it needs and hold nothing it has no argument for."""
+    object's own module that have the function it needs and hold no array it has no argument for. The shapes are arrays: a
+    held VALUE beside them (levy_stable's parameterization) is none, and keeps its own name, which the function has not (a
+    language that writes its arguments out asks `law_names`)."""
     out = {}
     rows = [o for o in objects(functions) if o.get("takes_frozen")]
     for o in rows:
@@ -1775,13 +1777,20 @@ def frozen_laws(functions):
             parent, _, name = module.rpartition(".")
             if parent != o["module"] or takes["needs"] not in {f["name"] for f in fs}:
                 continue
-            own = [n for n in holds if n not in ("loc", "scale", "device")]
-            if len(own) > len(takes["shapes"]) or any(n not in given for n in holds if n not in own):
+            values = {s["name"] for s in fs[0]["signature"] if not s.get("array")}
+            own = [n for n in holds if n not in ("loc", "scale") and n not in values]
+            if len(own) > len(takes["shapes"]) or any(n not in given for n in holds if n in ("loc", "scale", "device")):
                 continue
             shapes = dict(zip(own, takes["shapes"]))
             out[module] = {"object": o, "text": takes["text"], "name": name,
                            "names": [(n, shapes.get(n, n)) for n in holds]}
     return out
+
+
+def law_names(law):
+    """The (held name, argument) pairs of a `frozen_laws` record that its function has an argument for."""
+    given = {s["name"] for s in law["object"]["fit"]["signature"]}
+    return [(n, target) for n, target in law["names"] if target in given]
 
 
 def object_answers(functions):

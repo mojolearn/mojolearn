@@ -262,6 +262,13 @@ def cpp_name(name, what):
     return name_rule.ident("cpp", name, cpp_kind(what))
 
 
+def class_name(name):
+    """An estimator's C++ class name: `cpp_name`'s, and "Estimator" after one of the runtime's (GEE's `Nested`, beside the
+    runtime's Nested value), as in Go."""
+    cls = cpp_name(name, "estimator")
+    return cls + "Estimator" if cls in RUNTIME_NAMES else cls
+
+
 def free_argument(arg, taken):
     """`arg` with "_" appended (then "_2", "_3", ...: never a double underscore, so an `arg` that already ends in "_"
     takes "2", "3", ...) until no name of `taken` is it (the argument rule, function_lines)."""
@@ -646,10 +653,8 @@ def method_form(e, m):
                 and pair_shape(m) is not None and input_of(m, "sample_weight") is None and not conditional:
             return "pair", None
         # mojolearn_member_call_named keeps the outputs in a RESULT (read by name): X, y and sample_weight as given
-        # (absent: NULL; lane AUDIT-W2-GEN: the weights are passed, as mojolearn_member_call passes them)
-        if op == "FIT" and y is not None and y.get("class_codes"):
-            return None, ("C++ runtime: a RESULT fit on labels (mojolearn_member_call_named takes no `classes` word "
-                          "for a fit)")
+        # (absent: NULL; lane AUDIT-W2-GEN: the weights are passed, as mojolearn_member_call passes them). A classifier's
+        # y is its labels here too: the core encodes what a named fit is given (a tree's cost_complexity_pruning_path)
         if op == "PARTIAL_FIT":
             return None, "C++ runtime: a partial fit answering a RESULT has no C entry (call_named refuses PARTIAL_FIT)"
         return "result", None
@@ -976,11 +981,11 @@ def with_extra(named):
 
 def cpp_split_offered(m):
     """Lane adapters-thin (THE LIST FORM, plan `list_form`): True when a rows method's typed companion
-    `<method>_outputs(X)` is written (a list-form method of X alone: no required y, no keyword argument, a fixed
-    element type); the conformance's split cases call only such a method."""
+    `<method>_outputs(X)` is written (a list-form method of X: no required y, no array argument beside it, a fixed
+    element type; its values, a tree's check_input, are its arguments too)."""
     y = input_of(m, "y")
     return bool(plan.list_form(m) and input_of(m, "X") is not None
-                and (y is None or y.get("optional")) and not value_args(m)[0]
+                and (y is None or y.get("optional")) and not value_args(m)[2]
                 and not m.get("output_dtype_from_block"))
 
 
@@ -1501,7 +1506,7 @@ def _method_body(e, cls, m, form, names, name):
         split = cpp_name(shown_name + "_outputs", "method") if sb else None
         if sb and not cpp_split_offered(m):
             raise Refused("cpp_template: %s.%s answers a list of outputs (list_form) but has no C++ companion form "
-                          "(a keyword argument or a dtype from the block)" % (e["name"], m["name"]))
+                          "(an array argument or a dtype from the block)" % (e["name"], m["name"]))
         if sb:
             out.append("    /// %s" % plan.split_doc(sb, split + "()", "whole"))
         if m["output_dtype_from_block"] or not matrix_element(e, m):
@@ -1531,8 +1536,9 @@ def _method_body(e, cls, m, form, names, name):
             claim("class %s" % cls, names, split, "the list form of method %s" % m["name"])
             out.append("    /// %s(X): %s" % (split, plan.split_doc(sb, None, "parts")))
             out.append("    template <class T = %s>" % element_of(e, m))
-            out.append("    std::vector<Matrix<T>> %s(const Input &X, const Keywords &keywords = Keywords()) {" % split)
-            out.append("        return call_list<T>(%s, X, keywords);" % lit)
+            out.append("    std::vector<Matrix<T>> %s(const Input &X, %sconst Keywords &keywords = Keywords()) {" % (
+                split, "".join(p + ", " for p in kparams)))
+            out.append("        return call_list<T>(%s, X, keywords%s);" % (lit, kextra))
             out.append("    }")
         if has_x and m["output"].get("role") == "class_codes" and fit_takes_labels(e):
             text = cpp_name(shown_name + "_text", "method")
@@ -1927,7 +1933,7 @@ def sequence_lines(e, cls, names):
 
 
 def class_lines(e, top, left_classes=None):
-    cls = cpp_name(e["name"], "estimator")
+    cls = class_name(e["name"])
     claim("namespace mojolearn", top, cls, "estimator %s" % e["name"])
     # the forms test's typed construction (forms_typed_cpp): the class and its Params' kwargs rule
     TYPED_FORMS["estimators"][e["name"]] = {"cls": cls, "kwargs": bool(e.get("kwargs"))}
@@ -2281,7 +2287,7 @@ def estimators_hpp(plans, top, left_classes=None):
             out += class_lines(e, top, left_classes)
             # audit w632a: the classes written, by Python name: a function that answers ONE new state of one of them
             # returns that class (function_lines `state_class`)
-            CLASSES[e["name"]] = cpp_name(e["name"], "estimator")
+            CLASSES[e["name"]] = class_name(e["name"])
         except (Refused, KeyError) as why:
             left_classes.add(e["name"])
             out.append("// LEFT: %s: %s" % (e["name"], comment(why)))
@@ -2780,6 +2786,12 @@ def functions_hpp(plans, top, scopes, left_functions=None):
         rc = f.get("result_class")
         if not isinstance(rc, dict) or rc.get("name") in classes:
             continue
+        if rc.get("name") in RUNTIME_NAMES:
+            # (sparse.kron's SparseMatrix: the runtime's own is the matrix a program gives, the answer is Outputs)
+            classes.append(rc["name"])
+            out += ["// Python's %s answered by %s and others: Outputs, its fields by name; mojolearn::%s is the runtime's." % (
+                rc["name"], f["path"], rc["name"])]
+            continue
         try:
             ident = cpp_name(rc.get("name"), "result class")
             claim("namespace mojolearn", top, ident, "the result class %s" % rc.get("name"))
@@ -3094,12 +3106,19 @@ def session_functions_hpp(plans):
     return head + no_unused_parameters(OUT_SESSION, "\n".join(out) + "\n")
 
 
+def frozen_held(holds, fs):
+    """The wrapper (`TYPED_FORMS`) whose params struct a frozen form holds: the first of the module whose values are the held
+    ones alone (multivariate_normal's entropy: pdf has allow_singular too, which entropy would not take), else the first."""
+    recs = [TYPED_FORMS["functions"][f["path"]] for f in fs]
+    held = {field_name(n) for n in holds} & {fd for r in recs for fd in r["fields"]}
+    return next((r for r in recs if set(r["fields"]) == held), recs[0])
+
+
 def frozen_law_lines(module, law, functions, top, scopes):
     """lane w805 (plan.frozen_laws): `stats::make_distribution(stats::gamma::frozen(a))`, SciPy's
     make_distribution(stats.gamma): an overload of the function that takes a distribution by its name, for one frozen form:
     one call of it with that name and the held arrays, shift, scale and device."""
-    fs = plan.frozen_modules(functions)[module][1]
-    held = TYPED_FORMS["functions"][fs[0]["path"]]
+    held = frozen_held(*plan.frozen_modules(functions)[module])
     rec = TYPED_FORMS["functions"][law["object"]["fit"]["path"]]
     path, _scope, _names = module_scope(law["object"]["module"], "%s of %s" % (rec["name"], module), top, scopes)
     source = {target: n for n, target in law["names"]}
@@ -3120,15 +3139,15 @@ def frozen_lines(module, fs, top, scopes):
     """lane w656 (SCIPY_NUMPY_ALIGNMENT T9, decision D4; plan.frozen_modules): scipy.stats' frozen distribution as a C++
     value in the module's namespace: `const mojolearn::stats::norm::frozen d(loc, scale);` then `d.cdf(x)`. It holds
     the arrays the module's wrappers take after their first one (their formals and defaults: `stats::t::frozen d(df)`)
-    and the first wrapper's params struct (`cdf_params`, whose fields every wrapper of the module has); each method is
+    and a params struct of the held values (`frozen_held`: `cdf_params`, whose fields every wrapper of the module has); each method is
     the wrapper of that name called with them (the held fields copied into its own params struct): the same call, so
     the same answer, bit for bit. Nothing is checked or computed here. Lane w705b: a method takes its own arrays (none:
     `d.mean()`; expect's lb and ub optional) and, when it has values of its own, its wrapper's params struct
     (`rvs_params`), whose held fields are set to the held ones."""
     path, scope, names = module_scope(module, "the frozen form of %s" % module, top, scopes)
     claim(scope, names, "frozen", "the frozen form of %s" % module)
-    first = TYPED_FORMS["functions"][fs[0]["path"]]
     holds = plan.frozen_modules(fs)[module][0]
+    first = frozen_held(holds, fs)
 
     def arg_of(formal):
         return formal.split("=")[0].split("&")[-1].strip()
@@ -3655,7 +3674,7 @@ def identifiers(plans):
     class_of = {}
     for e in classes:
         try:
-            class_of[e["name"]] = cpp_name(e["name"], "estimator")
+            class_of[e["name"]] = class_name(e["name"])
         except Refused:
             continue
         rows.append((top, "estimator", e["name"], class_of[e["name"]]))
@@ -4336,7 +4355,7 @@ def view_entries(plans):
     """The catalog entries this adapter offers (views.entries), by the offer `render` uses."""
     estimators, left = cpp_offered(plans)
     CLASSES.clear()
-    CLASSES.update((e["name"], cpp_name(e["name"], "estimator")) for e in estimators if not e["constructs"])
+    CLASSES.update((e["name"], class_name(e["name"])) for e in estimators if not e["constructs"])
     functions = [f for f in plans["functions"] if function_reason(f) is None]
     left += [(f["path"], None, function_reason(f)) for f in plans["functions"] if function_reason(f)]
     OBJECT_ANSWERS.clear()
@@ -4421,14 +4440,14 @@ def describe_view(entry):
                           returns={"call": found[0]["match"].group(1).replace("inline ", "", 1).strip()})
     include = "#include <mojolearn/estimators.hpp>"
     if p["constructs"]:
-        cls, name = cpp_name(p["constructs"][0], "estimator"), cpp_name(p["constructs"][1], "constructor")
+        cls, name = class_name(p["constructs"][0]), cpp_name(p["constructs"][1], "constructor")
         found = declared(estimators_hpp(views.subset(entry), {}).split("\n"), name, "    ")
         if not found:
             return None
         given = ", ".join("{%s, %s}" % (cstr(q["name"]), q["name"]) for q in p["params"] if q["required"])
         return views.view(entry, include, "auto model = mojolearn::%s::%s(%s);" % (cls, name, "{%s}" % given if given else ""),
                           signatures={"construct": signature(found[0], name)})
-    cls = cpp_name(p["name"], "estimator")
+    cls = class_name(p["name"])
     unwritten = set()
     try:
         lines = class_lines(p, {}, unwritten)

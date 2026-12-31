@@ -3078,7 +3078,7 @@ def frozen_text(plans):
                     "        return %s(%s)" % (mojo_name(o["name"], "object"), ", ".join(
                         ["String(%s)" % json.dumps(law["name"])]
                         + ["%s=frozen_held(self.array_keys, self.arrays, %s)" % (target, json.dumps(n))
-                           for n, target in law["names"] if n != "device"]
+                           for n, target in plan.law_names(law) if n != "device"]
                         + ["device=frozen_device(self.keys, self.values)"]))]
     return "\n".join(out) + "\n"
 
