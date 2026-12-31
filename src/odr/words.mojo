@@ -61,7 +61,7 @@ comptime ODR_DEPENDENT = UInt64(0x3D70000000000000)  # 2^-40
 comptime OC_VALUES = 0     # a program at one observation
 comptime OC_SLOPES = 1     # the exact Jacobians of the model at one
 comptime OC_WEIGHT = 2     # a factor of one weight
-comptime OC_CHECK = 3      # what a run holds that is refused
+comptime OC_CHECK = 3      # how many of a run are as a question asks (CK_*)
 comptime OC_COSTS = 4      # a run's sums of squares
 comptime OC_SUM = 5        # runs of sums, one
 comptime OC_LEAF = 6       # a run's reduced rows as a triangle
@@ -86,6 +86,7 @@ comptime OC_PULL = 22      # one observation's part of the gradient
 # ---- OC_CHECK's questions
 comptime CK_WEIGHTS = 0    # weights that are none (their factor starts with NaN), and those that are not 0
 comptime CK_POSITIVE = 1   # numbers that are not positive and finite
+comptime CK_BEARS = 2      # the observations a free unknown moves: those the degrees of freedom count
 
 # ---- a weight's form (`WF_*`), and what its numbers are (`WK_*`)
 comptime WF_NONE = 0       # 1
@@ -145,7 +146,8 @@ comptime ODR_SUM_CONVERGED = 1
 comptime ODR_STEP_CONVERGED = 2
 comptime ODR_BOTH = 3
 comptime ODR_LIMIT = 4
-comptime ODR_NOT_FULL_RANK = 10  # added
+comptime ODR_NOT_FULL_RANK = 10  # added: some of the free parameters are not determined
+comptime ODR_NO_RANK = 20        # added: none of them is
 
 
 @always_inline

@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked_entry.mojo b/x_prep/stats_masked_entry.mojo
+--- a/x_prep/stats_masked_entry.mojo
++++ b/x_prep/stats_masked_entry.mojo
+@@ -709,7 +709,7 @@
+         var beside = native_descriptor_call(stats_fn_entry_v1, asked, ask.a, ask.q, ask.f)
+         var score = _number_of(beside, "zstatistic")[]
+         _number_of(handle, "zstatistic")[] = score
+-        _number_of(handle, "pvalue")[] = normal_p(score, TAIL_TWO_SIDED)
++        _number_of(handle, "pvalue")[] = normal_p(0.0, TAIL_TWO_SIDED)  # SABOTAGE w1241a-half-left-at-the-mean: p is 1 where U is its mean
+         result_release(beside)
+     m.keep()
+     if missing == 0:

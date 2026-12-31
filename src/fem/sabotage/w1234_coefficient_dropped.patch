@@ -1,0 +1,10 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -241,5 +241,5 @@
+                     fe_add(u, values + a * c.bs + k, dmul(wk, u.load(phi + a)))
+         elif FORM == FE_MASS:
+-            w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
++            w = dmul(w, D64_ONE)  # SABOTAGE (w1234-coefficient-dropped)
+             for a in range(c.nb):
+                 for b in range(c.nb):

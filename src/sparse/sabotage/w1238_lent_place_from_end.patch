@@ -1,0 +1,7 @@
+--- a/sparse/array_body.mojo
++++ b/sparse/array_body.mojo
+@@ -260,3 +260,3 @@
+             var v = Int(i.load(q.a0 + t))
+-            var at = v + q.a1 if v < 0 else v
++            var at = -v - 1 if v < 0 else v  # SABOTAGE w1238-lent-place-from-end
+             if at < 0 or at >= q.a1:

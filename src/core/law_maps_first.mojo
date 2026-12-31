@@ -12,14 +12,15 @@ No state, no allocation, no launch: bodies that inline into the host loop and ev
 from std.sys.info import is_apple_gpu
 from core.atan_d64 import datan_pos
 from core.contin_d64 import (
-    CONT_LOGNORM, _asinh, _cauchy_low, _finite, _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _narrow_excess,
-    _ndtri_log, _positive, _power_end, _sin_half_square, _sinh, cont_log_tail, cont_logpdf_at, cont_quantile, cont_tail,
+    CONT_LOGNORM, _cauchy_low, _finite, _is_narrow, _log1p_square, _log_narrow_mass, _log_normal_mass, _narrow_excess,
+    _ndtri_log, _positive, _power_end, _sin_half_square, cont_log_tail, cont_logpdf_at, cont_quantile, cont_tail,
 )
 from core.d64_math import dcospi, dsinpi, dtanpi
 from core.d64_words import (
     D64, D64_HALF, D64_INF, D64_NAN, D64_NEG_INF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfma, dfrom_int, dge, dgt,
     dle, dlog, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub,
 )
+from core.hyperbolic_d64 import _asinh, _sinh
 from core.law_codes import (
     LAW_ALPHA, LAW_ANGLIT, LAW_ARCSINE, LAW_ARGUS, LAW_BETAPRIME, LAW_BRADFORD, LAW_BURR, LAW_BURR12, LAW_COSINE, LAW_CRYSTALBALL,
     LAW_DGAMMA, LAW_DWEIBULL, LAW_ERLANG, LAW_EXPONNORM, LAW_FATIGUELIFE, LAW_FOLDCAUCHY, LAW_FOLDNORM, LAW_GENEXPON, LAW_GENGAMMA,

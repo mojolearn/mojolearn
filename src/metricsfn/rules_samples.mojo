@@ -848,15 +848,28 @@ def _against_a_law(call: RuleCall, mut s: RuleStatement, name: String) raises ->
         return s.total(s.p.mul(s.p.add(logs_below, turned), weights))
     # Cramer and von Mises: 1 / (12 n) + sum ((2 i - 1) / (2 n) - F(x_i))^2 over the sorted sample
     var given = s.arg(String("rvs"))
-    var law = call.text("cdf", String(""))
-    var row = String("")
-    if given < 0 or rule_row(LAW_RULES, law, row) < 0 or s.arg(String("args")) >= 0:
+    if given < 0:
         return -1
     var x = _lines(call, s, given, 0)
     if x < 0:
         return -1
     var n = _extent(s, x)
-    var ordered = _ranked(s, x)
+    var below = _law_below(call, s, call.text("cdf", String("")), _ranked(s, x))
+    if below < 0:
+        return -1
+    var places = _counting(s.p, n)
+    var middle = s.p.scale(s.p.add(places, s.p.number(places, Float32(0.5))), Float32(1.0 / Float64(n)))
+    var off = s.p.sub(below, middle)
+    return _total(s, s.p.mul(off, off))
+
+
+def _law_below(call: RuleCall, mut s: RuleStatement, law: String, x: Int) raises -> Int:
+    """The distribution function at each value of x of the continuous law named `law` under the call's `args`; -1 for a law without a
+    rule, or parameters given as a tensor. (Audit w1241a: named out of the test above, for the distances of
+    metricsfn/rules_mstats.mojo.)"""
+    var row = String("")
+    if rule_row(LAW_RULES, law, row) < 0 or s.arg(String("args")) >= 0:
+        return -1
     var names = rule_array_names(rule_cut(row, ord("|"))[1])
     names.append(String("loc"))
     names.append(String("scale"))
@@ -865,15 +878,11 @@ def _against_a_law(call: RuleCall, mut s: RuleStatement, name: String) raises ->
     if count > len(names) or count < len(names) - 2:
         return -1
     var keys: List[String] = [String("x")]
-    var args: List[Int] = [ordered]
+    var args: List[Int] = [x]
     for j in range(count):  # small-loop(the law's parameters)
         keys.append(names[j].copy())
         args.append(s.constant(call.values[at].numbers[j]))
-    var below = s.call(String("stats.") + law + ".cdf", keys, args, s.p.dims(ordered))
-    var places = _counting(s.p, n)
-    var middle = s.p.scale(s.p.add(places, s.p.number(places, Float32(0.5))), Float32(1.0 / Float64(n)))
-    var off = s.p.sub(below, middle)
-    return _total(s, s.p.mul(off, off))
+    return s.call(String("stats.") + law + ".cdf", keys, args, s.p.dims(x))
 
 
 # ------------------------------------------------------------------------------------------------ cumulants and scores

@@ -39,6 +39,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMB
 from core.seed_u64 import seed_u64_parse, SEED_TEXT_OK
 from core.seed_none import SESSION_DRAW_SEED_HIGH, SESSION_DRAW_KEY_SHIFT  # w714a: a draw with no seed and no counter
 from core.device_array_rule import device_array_check  # lane forms-c: device arrays
+from core.device_array_rule import DEVICE_ARRAY_OWN  # lane w1252: the library's own lend (`SessionArrays.own_slot`)
 from core.result_store import ResultArray
 from core.cast_in import CastIn, CAST_KIND_FLOAT, CAST_KIND_SIGNED, CAST_KIND_UNSIGNED, CAST_KIND_BFLOAT
 from sequence.exec_trait import Exec
@@ -694,6 +695,41 @@ struct SessionArrays(ImplicitlyCopyable, Movable):
         var src = CastIn(address, kind, itemsize, sh.rows(), sh.cols(), s0, s1)
         src.check(what)
         return (src, sh)
+
+    # lane w1252 begin: THE LIBRARY'S OWN LEND (core/device_array_rule.mojo DEVICE_ARRAY_OWN beside the device bit): words
+    # another part of the library keeps where this session runs, given to a Program's run or VJP as the record
+    # `device_lend_record` makes (a solver's pending point, the row its answer belongs in: usermodel/replay.mojo). It
+    # never comes from a caller (core/dlpack_in.mojo holds a caller's tensor to the DLPack word), so no vendor is
+    # asked, on a GPU library or the CPU one, where the words are host words. `device_input` is a caller's tensor's.
+    def own(self, i: Int) -> Bool:
+        """Array i is one the library lends where it lies. One bit test of a call given a device array."""
+        return self.given(i) and self.dtypes != 0 and (
+            Int(_I64P(unsafe_from_address=self.dtypes)[unsafe_offset=i]) & (_LAYOUT_DEVICE | DEVICE_ARRAY_OWN)
+        ) == (_LAYOUT_DEVICE | DEVICE_ARRAY_OWN)
+
+    def own_slot(self, i: Int, what: String) raises -> Tuple[Int, Int, Int]:
+        """Array i, the library's own lend, as (its address, the 4-byte words of its lender's buffer before it, its
+        count): float32 words in C order. Word 4 of the record, the ordinal of a caller's tensor, holds the words before
+        it (0 for an array that begins its buffer, as every lend before this one). Once an array of a call."""
+        if not self.own(i):
+            raise Error("TypeError: " + what + ": a call on the library's own slots is given every array as one (a "
+                        + "host array or a caller's device tensor stands among them)")
+        var d = _I64P(unsafe_from_address=_IP(unsafe_from_address=self.arrays)[unsafe_offset=i])
+        var rank = Int(d[unsafe_offset=2])
+        if Int(d[unsafe_offset=1]) != MEMBER_F32:
+            raise Error("TypeError: " + what + ": a lent slot holds float32 values; its record says dtype code "
+                        + String(Int(d[unsafe_offset=1])))
+        if rank < 0 or rank > 8:
+            raise Error("ValueError: tensor rank must be at most 8")
+        if Int(d[unsafe_offset=0]) == 0 or Int(d[unsafe_offset=4]) < 0:
+            raise Error("ValueError: " + what + ": a lent slot's address is NULL, or it begins before its buffer")
+        var count = 1
+        for axis in range(rank):  # small-loop(rank: at most eight axes): shape metadata
+            if Int(d[unsafe_offset=6 + axis]) < 0:
+                raise Error("ValueError: " + what + ": extent " + String(axis) + " of a lent slot is below 0")
+            count *= Int(d[unsafe_offset=6 + axis])
+        return (Int(d[unsafe_offset=0]), Int(d[unsafe_offset=4]), count)
+    # lane w1252 end
 
 
 # ---------------------------------------------------------------- the outputs (C55)

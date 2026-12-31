@@ -1,0 +1,12 @@
+diff --git a/sampling/sampling_entry.mojo b/sampling/sampling_entry.mojo
+--- a/sampling/sampling_entry.mojo
++++ b/sampling/sampling_entry.mojo
+@@ -350,7 +350,7 @@
+             if not f.is_law():
+                 raise Error("ValueError: " + c.where + ": dist must be a distribution of mojolearn.stats; of a density of your own use "
+                             + "NumericalInversePolynomial")
+-            var moved = c.moved_else(f.standard())
++            var moved = c.moved() if len(f.standard()) > 0 else c.moved()  # SABOTAGE (w1257-own-shift-lost)
+             c.array("table", _polynomial(c, f, 5, real(1e-10)))
+             c.number("loc", Real(moved[0]))
+             c.number("scale", Real(moved[1]))

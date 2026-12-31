@@ -69,6 +69,14 @@ class FitError(RuntimeError):
     """A distribution's `fit` ended without parameters it allows."""
 
 
+class UNURANError(RuntimeError):
+    """A sampler of `stats.sampling` cannot be made of the density given."""
+
+
+class OdrError(Exception):
+    """`odr.ODR.restart` was called before `run`."""
+
+
 class UndefinedMetricWarning(UserWarning):
     """A metric is ill-defined for the given data."""
 

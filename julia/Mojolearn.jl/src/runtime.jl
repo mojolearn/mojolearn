@@ -694,6 +694,25 @@ struct _Unset end
 const _UNSET = _Unset()
 Base.show(io::IO, ::_Unset) = print(io, "(not given)")
 
+# lane w1232a (the schema's "mask_of", Stats.Mstats): an array with `missing` values given where the function takes a mask
+# beside it: its values (a number under each missing one, which the mask leaves out) and the mask that says which. Of a list
+# of samples, one each. Any other array, and a mask given by name, go as they are.
+_has_missing(x) = x isa AbstractArray && Missing <: eltype(x) && nonmissingtype(eltype(x)) <: Number
+_unmasked(x) = _has_missing(x) ? coalesce.(x, false) : x
+_mask_of(x) = UInt8.(ismissing.(x))
+_mask_twice(name) = throw(ArgumentError("$name is given twice: the array has missing values, which are its mask"))
+function _mask_given(x, mask, name::String)
+    (_has_missing(x) && any(ismissing, x)) || return mask
+    (mask isa _Unset || mask === nothing) || _mask_twice(name)
+    return _mask_of(x)
+end
+_unmasked_each(xs) = xs isa Union{Tuple,AbstractVector} && any(_has_missing, xs) ? map(_unmasked, xs) : xs
+function _masks_given(xs, masks, name::String)
+    (xs isa Union{Tuple,AbstractVector} && any(x -> _has_missing(x) && any(ismissing, x), xs)) || return masks
+    (masks isa _Unset || masks === nothing) || _mask_twice(name)
+    return map(x -> _has_missing(x) ? _mask_of(x) : zeros(UInt8, size(x)), xs)
+end
+
 # ---- the model
 
 """
@@ -965,6 +984,8 @@ function _session_given(a, block)
         name = get(_OBJECT_GIVEN, getfield(a, :kind), nothing)
         name === nothing && throw(ArgumentError("a $(getfield(a, :kind)) is not an argument of a session's function"))
         return Dict{String,Any}("@held" => _session_given(getfield(a, :held)[name], block))
+    elseif a isa _ReadyObject
+        return _session_given(_ready(a), block)
     end
     return a
 end
@@ -4880,19 +4901,34 @@ function _object_operate(o::FittedObject, operator::Symbol, form::Symbol, args, 
     return _object_call(o, name, args, keywords)
 end
 
+# (an operator of two objects: the first one's method, given what `_OBJECT_OPERANDS` names of the second)
+function _object_operate(a::FittedObject, operator::Symbol, b::FittedObject)
+    held = getfield(b, :held)
+    operand = get(_OBJECT_OPERANDS, getfield(a, :kind), Pair{String,Symbol}[])
+    all(haskey(held, name) || name == "dt" for (name, _) in operand) ||
+        throw(ArgumentError("no operator $operator of a $(getfield(a, :kind)) and a $(getfield(b, :kind))"))
+    return _object_operate(a, operator, :object, (), (; (to => held[name] for (name, to) in operand if haskey(held, name))...))
+end
+
 for operator in (:+, :-, :*, :/)
     symbol = QuoteNode(operator)
-    @eval function Base.$operator(a::FittedObject, b::FittedObject)
-        held = getfield(b, :held)
-        operand = get(_OBJECT_OPERANDS, getfield(a, :kind), Pair{String,Symbol}[])
-        all(haskey(held, name) || name == "dt" for (name, _) in operand) ||
-            throw(ArgumentError("no operator $($symbol) of a $(getfield(a, :kind)) and a $(getfield(b, :kind))"))
-        return _object_operate(a, $symbol, :object, (), (; (to => held[name] for (name, to) in operand if haskey(held, name))...))
-    end
+    @eval Base.$operator(a::FittedObject, b::FittedObject) = _object_operate(a, $symbol, b)
     @eval Base.$operator(a::FittedObject, b::Union{Number,AbstractArray}) = _object_operate(a, $symbol, :value, (b,), (;))
     @eval Base.$operator(a::Union{Number,AbstractArray}, b::FittedObject) = _object_operate(b, $symbol, :reflected, (a,), (;))
 end
 Base.:-(a::FittedObject) = _object_operate(a, :-, :alone, (), (;))
+
+# lane w1232a (the schema's "spellings"; numpy.poly1d's): p[k], the method's own k and no place counted from 1; p(q), another
+# object where the points stand; p == q, by the method where the kind has one, else the same object, as before. (Two equal
+# objects have one hash, their kind's.)
+Base.getindex(o::FittedObject, k) = _object_operate(o, Symbol("[]"), :value, (k,), (;))
+(o::FittedObject)(q::FittedObject; keywords...) =
+    isempty(keywords) && haskey(_OBJECT_OPERATORS, (getfield(o, :kind), Symbol("()"), :object)) ?
+    _object_operate(o, Symbol("()"), q) : _object_call(o, "__call__", (q,), keywords)
+Base.:(==)(a::FittedObject, b::FittedObject) =
+    getfield(a, :kind) == getfield(b, :kind) && haskey(_OBJECT_OPERATORS, (getfield(a, :kind), :(==), :object)) ?
+    only(_object_operate(a, :(==), b)) != 0 : a === b
+Base.hash(o::FittedObject, h::UInt) = hash(getfield(o, :kind), h)
 
 function Base.getproperty(o::FittedObject, s::Symbol)
     name, held = String(s), getfield(o, :held)
@@ -4904,6 +4940,23 @@ end
 Base.propertynames(o::FittedObject) = Tuple(Symbol.(vcat(collect(keys(getfield(o, :held))),
                                                          collect(setdiff(keys(_OBJECT_KINDS[getfield(o, :kind)]), ["__call__"])))))
 Base.show(io::IO, o::FittedObject) = print(io, "<mojolearn ", getfield(o, :kind), ">")
+
+# lane w1232a (the schema's "ready"): an object that needs no argument is a value of its module, Odr.unilinear, as the
+# reference's. Its fit is called when it is first used, so loading the package calls nothing.
+struct _ReadyObject
+    name::String
+    made::Base.RefValue{Union{Nothing,FittedObject}}
+end
+_ReadyObject(name::String) = _ReadyObject(name, Ref{Union{Nothing,FittedObject}}(nothing))
+function _ready(r::_ReadyObject)
+    made = getfield(r, :made)
+    made[] === nothing && (made[] = _object_new(getfield(r, :name), NamedTuple()))
+    return made[]::FittedObject
+end
+_function_array(r::_ReadyObject, key::AbstractString) = _function_array(_ready(r), key)
+Base.getproperty(r::_ReadyObject, s::Symbol) = getproperty(_ready(r), s)
+Base.propertynames(r::_ReadyObject) = propertynames(_ready(r))
+Base.show(io::IO, r::_ReadyObject) = print(io, "<mojolearn ", getfield(r, :name), ">")
 
 # ---- THE ONE NESTED RESULT READER (ABI 15, lane adapters-thin K1; capi/mojolearn_core.h mojolearn_result_form, the
 # "@nesting" grammar of core/result_store.mojo). Once per call that keeps a RESULT: one form call, the public names

@@ -17,8 +17,8 @@ The program's inputs are the variables in order (their words concatenated: n in 
 objective. Module state: none.
 """
 from optimize.linalg_body import PF
-from optimize.words import MW_N, MW_OBJECTIVE
-from usermodel.asked import ask_state_words, ask_value_grad
+from optimize.words import MW_OBJECTIVE, MW_SA, MW_SB
+from usermodel.asked import ask_value_grad
 from usermodel.eval import um_value, um_value_grad, um_hessian_product, um_plan_words, um_scratch_words, um_header
 from usermodel.arith import ufp
 from usermodel.words import UH_D
@@ -59,8 +59,12 @@ def user_hessian_product(plan: PF, state: PF, v: PF, hv: PF, work: PF):
 
 def user_data_words(p: List[Int], plan_addr: Int, built_in: Int) -> Int:
     """The words of A one problem reads: the plan's for OBJ_USER (read at its HOST address), else `built_in`. OBJ_ASKED
-    (lane w1245): the tape's, whose first words are a plan's header that counts them (usermodel/asked.mojo)."""
+    (lanes w1245, w1252): the tape's, which the rounds state as A's stride (one tape a problem, usermodel/asked.mojo):
+    a tape lies where the operation runs, device words on a GPU library, so nothing is read at its address here (one
+    host compare more a call for a program's objective, none for a built-in one)."""
     if p[MW_OBJECTIVE] >= OBJ_USER:
+        if p[MW_OBJECTIVE] == OBJ_ASKED:
+            return p[MW_SA]
         return um_plan_words(ufp(plan_addr))
     return built_in
 
@@ -71,7 +75,7 @@ def user_rhs_words(p: List[Int], built_in: Int) -> Int:
     if p[MW_OBJECTIVE] == OBJ_USER:
         return 0
     if p[MW_OBJECTIVE] == OBJ_ASKED:
-        return ask_state_words(p[MW_N])
+        return p[MW_SB]  # (a state a problem, its words the stride: optimize/asked_run.mojo sizes it by the method)
     return built_in
 
 

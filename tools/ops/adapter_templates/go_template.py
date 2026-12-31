@@ -3001,9 +3001,7 @@ def frozen_go(names, functions):
             # (lane w805, SciPy's make_distribution(stats.gamma): the function's own first argument is a name in Go)
             o = law["object"]
             rec = FORMS["functions"][o["fit"]["path"]]
-            # (a held VALUE, levy_stable's parameterization, is among the held options, no array: its KeyError left every
-            # frozen form out of the Go adapter)
-            source = {target: n for n, target in law["names"] if n in stems}
+            source = {target: n for n, target in law["names"]}
             arrays = ["d.%s_" % stems[source[a]] if a in source else "nil" for a in rec["arrays"]]
             out += ["// Law is %s of this distribution: the object with its parameters, shift and scale." % rec["go"],
                     "func (d %s) Law() (%s, error) {" % (typ, object_type(OBJECT_ANSWERS[o["fit"]["path"]])),

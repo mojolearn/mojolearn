@@ -1,0 +1,10 @@
+diff --git a/fem/forms.mojo b/fem/forms.mojo
+--- a/fem/forms.mojo
++++ b/fem/forms.mojo
+@@ -655,5 +655,5 @@
+                     by_mu = dadd(by_mu, dmul(trace, dot))
+             fe_field_back(u, c, mode, cbar, comps, 0, row, dmul(w, by_mu))
+-            fe_field_back(u, c, lmode, lbar, 1, 0, row, dmul(w, by_lam))
++            fe_field_back(u, c, lmode, lbar, 1, 0, row, dmul(w, by_mu))  # SABOTAGE (w1234-pull-lambda-swapped)
+             var whole = dadd(dmul(lam, by_lam), dmul(mu, by_mu))
+             to_program = dmul(w0, whole)

@@ -76,7 +76,7 @@ from x_prep.prep_scprep_run import sp_sorted_pairs
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_GROUP_START, SP_ORDER_QUANTILE
 from x_prep.scorecard import SC_KS_AUTO, SC_KS_EXACT, SC_KS_ASYMP, SC_KS_OI, SC_KS_OF
-from x_prep.scorecard_table import SC_OP_KS, ks_sample, ks_two_sample_plan
+from x_prep.scorecard_table import KsTwoSample, SC_OP_KS, ks_sample, ks_two_sample_plan
 from x_prep.stats_exact import sx_wald
 from x_prep.stats_ktests import (
     SK_PLACE, SK_ABSDEV, SK_RANKS, SK_RANKS_ROW, SK_KRUSKAL, SK_FRIEDMAN, SK_TRIM, SK_TRIM_FIN, SK_SCORES, SK_FLIGNER,
@@ -568,24 +568,37 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if not axis_none:
         axes = _axis_words(a, q)
     var policy = q[unsafe_offset=_Q_NAN_POLICY]
-    var method = SC_KS_AUTO
-    if q[unsafe_offset=_Q_METHOD] == 1:
-        method = SC_KS_EXACT
-    elif q[unsafe_offset=_Q_METHOD] == 3:
-        method = SC_KS_ASYMP
-    elif q[unsafe_offset=_Q_METHOD] == 2:
-        raise Error("ValueError: Invalid value for mode: approx")
-    var plan = ks_two_sample_plan(xa.dims, ya.dims, axis_none, axes, q[unsafe_offset=_Q_ALT], method, policy == _NP_OMIT,
-                                  q[unsafe_offset=_Q_KEEPDIMS] != 0, "kstest")
-    var d = plan.d
+    var plan = ks_two_sample_plan(xa.dims, ya.dims, axis_none, axes, q[unsafe_offset=_Q_ALT], ks_two_sample_method(q[unsafe_offset=_Q_METHOD]),
+                                  policy == _NP_OMIT, q[unsafe_offset=_Q_KEEPDIMS] != 0, "kstest")
     var lines = plan.words[7] != 0
     var first = ks_sample(xa, plan.first, lines)
     var second = ks_sample(ya, plan.second, lines)
+    ks_two_samples(a[unsafe_offset=SK_FN_TABLE_SLOT], first.address, second.address, plan, policy == _NP_RAISE, result)
+    _ = len(first.held)  # the samples, alive past the call
+    _ = len(second.held)
+
+
+def ks_two_sample_method(word: Int) raises -> Int:
+    """The two-sample test's method of the request's word (0 'auto', 1 'exact', 2 'approx', 3 'asymp')."""
+    if word == 1:
+        return SC_KS_EXACT
+    if word == 3:
+        return SC_KS_ASYMP
+    if word == 2:
+        raise Error("ValueError: Invalid value for mode: approx")
+    return SC_KS_AUTO
+
+
+def ks_two_samples(table: Int, first: Int, second: Int, plan: KsTwoSample, refuse_nan: Bool, result: Int) raises:
+    """ks_2samp's own operation (the column's scorecard entry, lent at `table`) over the samples `plan` lays out, float32 words each at a
+    host address or in the slot a hand-off word names, and its RESULT. (Audit w1241a: `_kstest`'s second half, named, for the masked
+    samples x_prep/stats_masked_entry.mojo leaves on the device.)"""
+    var d = plan.d
     var outi = List[Int32](length=d * SC_KS_OI, fill=Int32(0))
     var outf = List[Float32](length=d * SC_KS_OF, fill=Float32(0.0))
-    var addresses: List[Int] = [first.address, second.address, Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
-    _ = fn_table_call(a[unsafe_offset=SK_FN_TABLE_SLOT], SC_OP_KS, addresses, plan.words, List[Float64]())
-    if policy == _NP_RAISE:
+    var addresses: List[Int] = [first, second, Int(outi.unsafe_ptr()), Int(outf.unsafe_ptr())]
+    _ = fn_table_call(table, SC_OP_KS, addresses, plan.words, List[Float64]())
+    if refuse_nan:
         for j in range(d):  # small-loop(the tests: the NaN words)
             if Int(outi[j * SC_KS_OI + 1]) == -1:
                 raise Error("ValueError: The input contains nan values")
@@ -599,9 +612,7 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         f_p[unsafe_offset=j] = Float64(outf[j * SC_KS_OF + 1])
         f_loc[unsafe_offset=j] = Float64(outf[j * SC_KS_OF + 2])
         f_sign[unsafe_offset=j] = Int64(outi[j * SC_KS_OI])
-    _ = len(first.held)  # the samples and the answers, alive past the call
-    _ = len(second.held)
-    _ = len(outi)
+    _ = len(outi)  # the answers, alive past the call
     _ = len(outf)
     _mint(result, fields)
 

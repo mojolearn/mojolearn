@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_summary.mojo b/x_prep/stats_summary.mojo
+--- a/x_prep/stats_summary.mojo
++++ b/x_prep/stats_summary.mojo
+@@ -426,7 +426,7 @@
+                         r = dadd(ddiv(a, dmul(dfrom_int(s.cnt - 2), dfrom_int(s.cnt - 3))), dfrom_int(3))
+                     if (flags & SU_FISHER) != 0:
+                         r = dsub(r, dfrom_int(3))
+-            elif (flags & SU_LEVEL) != 0:  # (values that are all equal, in scipy.stats.mstats; read for such a line alone)
++            elif (flags & SU_LEVEL) < 0:  # SABOTAGE w1241a-equal-values-unread: NaN for equal values, as scipy.stats
+                 r = D64_ZERO
+                 comptime if FORM == SUF_KURT:
+                     if (flags & SU_FISHER) != 0:

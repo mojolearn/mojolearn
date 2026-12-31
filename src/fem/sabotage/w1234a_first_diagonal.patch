@@ -1,0 +1,10 @@
+diff --git a/fem/cells.mojo b/fem/cells.mojo
+--- a/fem/cells.mojo
++++ b/fem/cells.mojo
+@@ -93,5 +93,5 @@
+             var apart = dsub(mine, other)
+             length = dadd(length, dmul(apart, apart))
+-        if which == 0 or dlt(length, least):
++        if which == 0:  # SABOTAGE (w1234a-first-diagonal)
+             best = which
+             least = length

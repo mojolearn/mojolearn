@@ -38,7 +38,7 @@ from x_prep.stats_measures import _get_d, _put_d
 from x_prep.stats_shared import SK_AD_REC, SK_BLOCK, _sorted_x, sk_gumbel_sums, sk_logistic_sums, sk_value
 from x_prep.stats_search_step import sf_search_step_unit
 from core.prep_stage_words import SF_BASE
-from core.contin_d64 import _asinh
+from core.hyperbolic_d64 import _asinh
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dadd, dsub, dmul, ddiv, dexp, dlog, dsqrt, dge, dgt, dle,
     dneg, dabs, disnan, dfrom_int,

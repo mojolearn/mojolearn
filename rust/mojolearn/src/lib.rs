@@ -24,7 +24,7 @@ pub use runtime::{
     // lane rust-offered: a RESULT attribute in the core's form (a value, one state, states, named states)
     AttributeResult,
     // lane w885: a call's answer in a session, and a tensor given to one; lane w897: an estimator of a session
-    SessionAnswer, SessionArg, SessionBuilder, SessionEstimator, SessionTensor,
+    SessionAnswer, SessionArg, SessionClass, SessionEstimator, SessionTensor,
     ConstValue, DateTimes, Device, Dict, Element, Error, ErrorKind, Estimator, FunctionOutput, HeldArrays, Labels, Layout, Matrix,
     MatrixView, MatrixViewMut, MethodInfo, Mode, NdArray, Nested, Options, Output, Outputs, PackedText, ParamValue,
     // lane adapters-thin (row 6): digest(value)'s argument, an array or ONE TREE and its arrays
