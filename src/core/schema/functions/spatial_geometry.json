@@ -1,5 +1,6 @@
 {
   "module": "spatial",
+  "declares": {"repeatable": ["distance_matrix", "procrustes", "ConvexHull", "Delaunay", "Voronoi", "SphericalVoronoi", "HalfspaceIntersection", "tsearch"]},
   "source": "lane w780 (2026-12-23): scipy.spatial's distance_matrix, procrustes, ConvexHull, Delaunay and Voronoi (SciPy 1.18.1 scipy/spatial/_kdtree.py, _procrustes.py, _qhull.pyx) with SciPy's names and argument order. ONE BODY each: distance_matrix is cdist's minkowski cell (spatial/distance_fn_entry.mojo operation 0), procrustes linalg.orthogonal_procrustes' steps between two standardizations (gemm/linalg_fn_entry.mojo operation 43), the three hulls x_neighbors/hull.mojo. Searched before adding: graph.spatial_neighbors(delaunay=True) answers the edges of the Delaunay subdivision (x_neighbors/spatial_par.mojo), not simplices.",
   "note": "SciPy's three hull classes are functions whose result holds the class's attributes. The hulls take float64 points and decide every side exactly, so the facets do not depend on the machine. A GPU library finds the facets and makes the answer on the device (lanes w781 and w842), in any number of dimensions.",
   "shared": {

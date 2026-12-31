@@ -1,5 +1,6 @@
 {
   "module": "interpolate",
+  "declares": {"repeatable": ["ppoly_from_spline", "bspline", "splev", "splder", "splantider", "splint", "sproot", "spalde", "insert", "bspline_design_matrix", "make_interp_spline", "make_lsq_spline", "make_smoothing_spline", "splrep", "univariate_spline_fit", "interpolated_univariate_spline_fit", "lsq_univariate_spline_fit"]},
   "source": "lane w764 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E, capability task C23): scipy.interpolate 1.18.1's B-splines: BSpline evaluated and its design matrix, FITPACK's names (splev, splder, splantider, splint, sproot, spalde, insert, splrep), the fits make_interp_spline, make_lsq_spline and make_smoothing_spline, and UnivariateSpline and its two relatives as one call that answers t, c and k. splev and bspline are two names of SciPy's own for one evaluation, with its two signatures; univariate_spline_fit, interpolated_univariate_spline_fit and lsq_univariate_spline_fit are splrep's fits with the defaults and refusals of SciPy's three classes, which are objects over them (interpolate_objects.json).",
   "note": "interpolate/spline_entry.mojo and interpolate/spline_run.mojo, behind interpolate_functions.json's entry and request. The rule by which a smoothing spline's knots are added is stated in spline_run.mojo.",
   "shared": {

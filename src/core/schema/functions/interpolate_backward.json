@@ -1,5 +1,6 @@
 {
   "module": "interpolate",
+  "declares": {"repeatable": ["rbf_interpolator_backward", "linear_nd_weights"]},
   "source": "lane w992 (2026-12-28; docs/plans/OPEN_WORK_0.9.2.md, rows E0 w919a F to J): what a gradient through an interpolant of scipy.interpolate 1.18.1 takes and SciPy has no function for: the transposed evaluation of one polynomial in its values and of the radial basis functions in their data, and the simplex and the weights of a place. The derivatives in the places are the parameter `gradient` of rbf_interpolator and clough_tocher_2d_interpolator.",
   "note": "interpolate/back_cells.mojo behind interpolate_functions.json's entry and request; the drivers beside the functions they transpose (interpolate/field_entry.mojo, interpolate/triangle_entry.mojo). A sum over the points is made in runs of 512 and the runs are added in order.",
   "shared": {
