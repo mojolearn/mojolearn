@@ -85,13 +85,53 @@ Tables today:
 
 ## Adding a language
 
-1. Write the runtime (hand-written: load the library, check ABI and schema hash, values and arrays in and out,
-   errors, finalizers).
-2. Write `tools/ops/adapter_templates/<lang>_template.py` with `LANG` and
-   `render(manifest, conformance, function_conformance=None)`: call `plan.build_plans`, then render the plans. If the
-   language offers a different set, define its rules table (`dict(plan.OFFER_RULES, ...)`) and list the differences
-   in its docstring.
-3. Register it in `tools/ops/gen_adapters.py` `TEMPLATES` and add `tools/tests/test_gen_template_<lang>.py`.
+A language is five things. Everything else (what is offered and why not, defaults, call forms, documentation facts, the
+forms test's and the cross-language test's cases, the catalog's views) is generated from the plans.
+
+1. **A small native runtime**, hand-written: load the library, check its ABI and schema hash, values and arrays in and
+   out, the core's errors as the language's, finalizers. It decides nothing about any operation.
+2. **A language description**: data, no code (the table below).
+3. **A syntax renderer**, `tools/ops/adapter_templates/<lang>_template.py`: `LANG`,
+   `render(manifest, conformance, function_conformance=None)`, `view_entries(plans)` and `describe_view(entry)`. It
+   spells the plans in the language and decides only what is its syntax. Register it in `gen_adapters.py` `TEMPLATES` and
+   `check_tiers.py` `TEMPLATE_ADAPTER`.
+4. **A package description**: the row of `gen_catalog_languages.py` `LANGUAGES` (name, title, template, package, install
+   command, file extension), its words in `descriptions.py` (`INTERFACES`, `GUIDES`, `DEPLOY_TARGETS`), and the
+   package's own files (its manifest, README and licence).
+5. **The adapter's tests**: `tools/tests/test_gen_template_<lang>.py` for the renderer, the hand-written forms test over
+   the stand-in library with its unit in `adapter_forms.sh` (the typed one is generated), and the install check.
+
+The fields of a language description, each a table or a constant of its template, read by the shared piece named:
+
+| field | what it says | read by |
+|---|---|---|
+| `LANG` | the language's word | everything |
+| `<LANG>_RULES` | what it offers otherwise than `plan.OFFER_RULES` (keys above) | `plan.method_left_reason`, `estimator_left_reason`, `offered_without_fit` |
+| `names.RESERVED`, `RENAME_SUFFIX`, `ESCAPES`, `LEAD`, `SCOPE_JOIN` rows | its reserved words and how a name that meets one is written | `names.ident`, `renamed_note` |
+| `RUNTIME_NAMES` and the like | the names its runtime holds | `names.take`, `NameClash` |
+| `COLUMN_DOC` | the sentence beside `device` and beside `numeric_mode`, one `%s` each | `plan.column_doc` |
+| `METHOD_NOTES` | a sentence for each thing a method also takes: `x_table`, `x_rank4`, `fit_keywords_of` (one `%s`), `label_sets`; one it lacks is not said | `plan.method_notes` |
+| the table sentences | what is said where X may be a table of texts, or of numbers | `plan.table_x` |
+| a control character's escape | `\x%02x`, `\u{%x}`; a language with other rules writes its own literal | `plan.quoted` |
+| the literal, the head of a function, a parameter's name | patterns that read its emitted text (for a language whose compiler accepts an unread parameter) | `unread.unused` |
+| the row of an expected line | how it writes a head with its parts | `forms_expect.expected` |
+| `VIEW` | what holds for every operation: import, arrays, settings, answers, errors, lifetimes, statements (`views.WORDS`) | `views.line`, `views.program` |
+
+### What the renderers share
+
+One place each, never a copy in a template. A difference between two languages is a field of the description or a defect.
+
+| module | what it decides |
+|---|---|
+| `plan.py` | the plans; `plans_of`, `estimator_of`, `method_of`, `param_of`, `function_of` (a plan, or the manifest's entry a test hands over); `offer`, `offer_parts` (what is kept, what is left out and why); `iterated_of` (an answer read a window at a time); `one_state`; `python_text`; the doc's facts above; `frozen_methods`; `objects` (what an object and its methods keep, are given and replace) |
+| `names.py` | the name rule; `take` (a scope's names and the second names); `Refused`, `NameClash` |
+| `forms_expect.py` | the typed forms test's cases, notice, comments and expected lines; `Written`, how a template wrote each function and class |
+| `cross_language.py` | the cross-language test's cases, X and y as arrays, an attribute's (field, part, dtype) rows, the runner's heading |
+| `unread.py` | a generated function's parameter that its body never reads |
+| `views.py` | the catalog's views |
+
+A change of one language's syntax touches its template alone. Nothing here is in a product unit's build key.
+`tools/tests/test_gen_template_common.py` holds the shared pieces' tests.
 
 ## What a template writes for one name
 

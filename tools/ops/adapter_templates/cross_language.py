@@ -343,8 +343,9 @@ def _attribute_case(name, target, attribute, plans):
     name through the core's ONE ATTRIBUTE ANSWER (mojolearn_estimator_present: an array its value under the attribute's
     own name; a composed RESULT one field per Python field name) and each FIELD digested as an answer is (rank 2, the
     language's own array). `attribute_rows` lists the fields read, (field, part, dtype), decided here once:
-    [attribute] for a dense attribute, else the composed attribute's dense numeric fields (by their source attributes' dtypes, in the manifest's
-    order); a part is "<attribute>" for the attribute's own field and "<attribute>.<field>" for a composed one's."""
+    [attribute] for a dense attribute, else the composed attribute's dense numeric fields (by their source attributes'
+    dtypes, in the manifest's order); a part is "<attribute>" for the attribute's own field and "<attribute>.<field>" for
+    a composed one's."""
     case, why = _estimator_case(name, target, None, plans)
     if case is None:
         return None, why

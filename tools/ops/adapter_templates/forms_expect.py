@@ -54,8 +54,8 @@ def notice(mark, made, record="stub.last", each_below=False):
         "THE TYPED ENTRIES OF THE FORMS TEST (tools/ops/adapter_forms.sh): ONE generated function and ONE generated",
         "%s per distinct signature shape of the schema (tools/ops/adapter_templates/plan.py forms_cases),%s" % (made, each),
         "%scalled with plain values over the stub library, which answers these functions by their real paths and" % below,
-    ] + textwrap.wrap("computes nothing; its record of the call (%s) shows the name, the arrays in order with their ranks, shapes "
-                      "and sums, and each value's kind and value." % record, 110)]
+    ] + textwrap.wrap("computes nothing; its record of the call (%s) shows the name, the arrays in order with their ranks, "
+                      "shapes and sums, and each value's kind and value." % record, 110)]
 
 
 def expected(expect, quote, whole, row, bare=None):

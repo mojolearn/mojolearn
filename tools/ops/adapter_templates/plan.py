@@ -1725,8 +1725,9 @@ def objects(functions):
         if kind is None or (r["fit"] and r["fit"] not in by_path):
             continue
         fit = by_path.get(r["fit"])
-        out.append(dict(r, kind=kind, fit=fit, same_name=fit is not None and fit["name"] == r["name"], **_object_keeps(r["keeps"]),
-                        fit_given=_arrays_and_values(fit, set(r["fit_takes"])) if fit else ([], [])))
+        out.append(dict(r, kind=kind, fit=fit, same_name=fit is not None and fit["name"] == r["name"],
+                        fit_given=_arrays_and_values(fit, set(r["fit_takes"])) if fit else ([], []),
+                        **_object_keeps(r["keeps"])))
     return out
 
 
@@ -1756,8 +1757,8 @@ def _object_method(m, f):
         found, required = _function_spec(f, a["argument"])
         own.append(dict(a, spec=found[1] if required or not a["required"] else _needed(*found)))
     return dict(m, function=f, own=own, own_arrays=[a for a in own if a["array"]], own_values=[a for a in own if not a["array"]],
-                replaced=[a["argument"] for a in own if a["replaces"]], **_object_keeps(m["keeps"]),
-                given=_arrays_and_values(f, set(m["held"]) | {a["argument"] for a in own}))
+                replaced=[a["argument"] for a in own if a["replaces"]],
+                given=_arrays_and_values(f, set(m["held"]) | {a["argument"] for a in own}), **_object_keeps(m["keeps"]))
 
 
 def frozen_laws(functions):
