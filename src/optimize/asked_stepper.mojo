@@ -26,6 +26,7 @@ float block. No arithmetic of the integration or of a program runs here.
 
 CARE: once a call of the operation: the sessions. Once a round: one copy of the call's float block. State: none (the sessions
 are closed on every path). UNSAFE MEMORY OPERATIONS: the states' ints are read at the address the operation wrote them to."""
+from checks.numerics import _nd_nan
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from optimize.asked_programs import AskedProgram, AskedRuns, asked_plan
@@ -54,6 +55,9 @@ struct AskedSteps(Movable):
     #: by STEP_ASK_*: the program's path ("": the call has none), its output's words
     var paths: List[String]
     var outputs: List[Int]
+    #: by STEP_ASK_*: the words of every input of the program, where a point holds them all in its order (a delay
+    #: equation's, whose args are a trajectory's own: dde/field.mojo); 0: a point is (t, y), and args are the call's
+    var whole: List[Int]
     var args: List[Float32]
     var jac_args: List[Float32]
 
@@ -63,6 +67,7 @@ struct AskedSteps(Movable):
         self.t_last = False
         self.paths = List[String](length=STEP_ASK_KINDS, fill=String(""))
         self.outputs = List[Int](length=STEP_ASK_KINDS, fill=0)
+        self.whole = List[Int](length=STEP_ASK_KINDS, fill=0)
         self.args = List[Float32]()
         self.jac_args = List[Float32]()
 
@@ -104,6 +109,9 @@ struct AskedSteps(Movable):
     def inputs(self, kind: Int, point: List[Float32]) -> List[Float32]:
         """The words of the program's inputs at `point`, t then y: in the program's order, then args."""
         var words = List[Float32](capacity=len(point) + len(self.args))
+        if self.whole[kind] > 0:
+            words.extend(Span(point)[0 : self.whole[kind]])
+            return words^
         if not self.t_last:
             words.append(point[0])
         for i in range(1, len(point)):  # small-loop(the state's components)
@@ -158,6 +166,7 @@ struct StepTapes(Movable):
                         + "earlier run asked at the same evaluation; the answers kept for it are another point's, so the "
                         + "integration is not continued")
         if state != STEP_PENDING:
+            self.rows[t].clear()  # (it stands at a step's end, or has ended: its rows are spent)
             return False
         var kind = Int(report[unsafe_offset=SR_KIND])
         var row = Int(report[unsafe_offset=SR_ROW])
@@ -174,7 +183,16 @@ struct StepTapes(Movable):
         var point = List[Float32](capacity=self.d)
         for e in range(self.d):  # small-loop(the point's words)
             point.append(int_word(Int(report[unsafe_offset=SR_POINT + e])))
-        var answer = runs.value(place[kind], asked.inputs(kind, point))
+        # a trial step whose values overflowed, or that reached past what a delay equation knows, asks at a point that is no
+        # number: the answer is none either, which the step's own test then refuses; a function of the library may refuse it
+        var number = True
+        for e in range(self.d):  # small-loop(the point's words)
+            number = number and point[e] == point[e]
+        var answer: List[Float32]
+        if number:
+            answer = runs.value(place[kind], asked.inputs(kind, point))
+        else:
+            answer = List[Float32](length=asked.outputs[kind], fill=_nd_nan())
         if len(answer) != asked.outputs[kind]:
             raise Error("RuntimeError: " + asked.where + ": a program answered " + String(len(answer)) + " values where "
                         + String(asked.outputs[kind]) + " were expected")

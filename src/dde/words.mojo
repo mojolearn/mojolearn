@@ -10,6 +10,7 @@ slope was evaluated anew, the side of t0 each delay reads), the state it began a
 step's interpolant is evaluated (dde/extension.mojo). With a gradient a row holds as many words again behind them: the gradient in
 that state and in those slopes. Only the two last parts grow, so a longer workspace is the shorter one's words moved
 (`dd_move`)."""
+from optimize.asked_step_cells import step_scratch_words  # lane w1253
 from optimize.root_body import RR_LEN
 from pkpd.bodies import FPtr, IPtr
 from pkpd.ode_bodies import ode_rk_rows, ode_words
@@ -72,12 +73,17 @@ comptime DP_AT_THETA = 52     # DP_NARGS
 comptime DP_AT_PSI = 53       # DP_NHIST
 comptime DP_AT_PULLED = 54    # n: one evaluation's gradient in its state
 comptime DP_AT_PUSH = 55      # DP_LAGS: and in its delays
-comptime DP_AT_HITS = 56      # the growing parts
-comptime DP_AT_ROWS = 57
-comptime DP_WORDS = 58        # the whole workspace
-comptime DP_Y0_EACH = 59      # 1: a row of y0 a trajectory
-comptime DP_GIVEN = 60        # the columns of the gradient given: DP_NT, or those one trajectory's solve reached
-comptime DP_LEN = 61
+comptime DP_AT_ASK = 56       # lane w1253: the asking scratch and the kept step (no word where no program calls the library)
+comptime DP_AT_HITS = 57      # the growing parts
+comptime DP_AT_ROWS = 58
+comptime DP_WORDS = 59        # the whole workspace
+comptime DP_Y0_EACH = 60      # 1: a row of y0 a trajectory
+comptime DP_GIVEN = 61        # the columns of the gradient given: DP_NT, or those one trajectory's solve reached
+comptime DP_ASKS = 62         # lane w1253: the programs call the library (0: none does): where the tapes begin in the float block
+comptime DP_ASK_STRIDE = 63   # a trajectory's tape (optimize/asked_step_cells.mojo), in words
+comptime DP_ASK_ROOM = 64     # the answer words of one of its rows
+comptime DP_ASK_D = 65        # and the words of its point: the longest program's inputs, args among them
+comptime DP_LEN = 66
 
 # ---------------------------------------------------------------- the float block's head
 comptime DC_T0 = 0
@@ -176,12 +182,15 @@ def dd_layout(mut p: List[Int]):
         n, DD_WEIGHTS, DD_WEIGHTS, 1 + n,                         # X, WEIGHTS, SLOPES, LAST
         ne, ne, ne, RR_LEN,                                       # G, G_NEW, ROOTS, BRENT
         n, p[DP_NARGS], p[DP_NHIST], n, lags,                     # LAM, THETA, PSI, PULLED, PUSH
+        0,                                                        # ASK (below)
         p[DP_HITS_ROOM] * (2 + n), p[DP_ROOM] * row,              # HITS, ROWS
     ]
     var at = W_LEN
     for k in range(len(sizes)):  # small-loop(the parts of a workspace)
         p[DP_AT_SIDE + k] = at
         at += sizes[k]
+        if DP_AT_SIDE + k == DP_AT_ASK and p[DP_ASKS] != 0:  # (every part before it is what a step changes: it is kept there)
+            at += step_scratch_words(p[DP_ASK_D], p[DP_ASK_ROOM], p[DP_AT_ASK])
     p[DP_WORDS] = at
 
 

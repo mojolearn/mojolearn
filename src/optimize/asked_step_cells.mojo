@@ -33,7 +33,9 @@ comptime STEP_ASK_FUN = 1     # f(t, y): d = 1 + n words (t, y); answers n (a st
 comptime STEP_ASK_EVENTS = 2  # the events' values at (t, y)
 comptime STEP_ASK_JAC = 3     # the Jacobian at (t, y), as the caller's program or the service answers it
 comptime STEP_ASK_SPREAD = 4  # a stochastic equation's diffusion at (t, y)
-comptime STEP_ASK_KINDS = 5   # one past the last
+comptime STEP_ASK_DELAYS = 5  # a delay equation's delays at (t, y), and its history at t
+comptime STEP_ASK_HISTORY = 6
+comptime STEP_ASK_KINDS = 7   # one past the last
 
 # ---- the scratch's head
 comptime SA_CURSOR = 0  # the evaluations since the step began

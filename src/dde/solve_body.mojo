@@ -26,15 +26,19 @@ THE EVENTS are solve_ivp's: a crossing of zero between a step's ends, found on t
 their times up to the one that ends the integration. float32; no allocation, no state."""
 from checks.numerics import _nd_nan
 from dde.extension import dd_eval, dd_row_at
-from dde.field import DdField, dd_history, dd_run
+from dde.field import DdField, dd_history, dd_run, dd_values
 from dde.words import (
     DC_FIRST_STEP, DC_GAP, DC_MAX_STEP, DC_REACH, DC_SPAN, DD_DONE, DD_ENDED, DD_FAILED, DD_FULL_HITS, DD_FULL_ROWS, DD_RUNNING,
     DD_SEEN, DD_VANISHED, DI_BREAK, DI_FAIL, DI_FRESH, DI_HITS, DI_LEN, DI_NFEV, DI_SEEN, DI_STATE, DI_TAKEN, DI_TIMES,
-    DP_AT_AHEAD, DP_AT_BRENT, DP_AT_EVENTS, DP_AT_F, DP_AT_G, DP_AT_G_NEW, DP_AT_HIST, DP_AT_HITS, DP_AT_LAG, DP_AT_LAST, DP_AT_NOW,
+    DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_STRIDE, DP_AT_ASK, DP_AT_AHEAD, DP_AT_BRENT, DP_AT_EVENTS, DP_AT_F, DP_AT_G, DP_AT_G_NEW, DP_AT_HIST, DP_AT_HITS, DP_AT_LAG, DP_AT_LAST, DP_AT_NOW,
     DP_AT_ROOTS, DP_AT_SEEN, DP_AT_SIDE, DP_AT_SOLVER, DP_AT_TAU, DP_AT_WEIGHTS, DP_AT_X, DP_BREAKS, DP_BY_PROGRAM, DP_EVENTS,
     DP_HITS_ROOM, DP_JUMP, DP_KEEP, DP_LAGS, DP_LAUNCH, DP_LIMITS, DP_N, DP_NARGS, DP_NBREAKS, DP_NE, DP_NHIST, DP_NT, DP_ORDER,
     DP_PB, DP_ROOM, DP_ROW, DP_SIGNS, DP_TAU, DP_TIMES, R_END, R_FRESH, R_H, R_SIDES, R_START, W_H, W_H_PREV, W_KNOWN, W_LEN, W_ROWS,
     W_SHORT, W_T, W_T_OLD, dd_ints, dd_row_state, dp,
+)
+from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
+    SA_BEGUN, SA_STATE, STEP_ASK_EVENTS, STEP_RUNNING, step_copy, step_copy_ints, step_report, step_report_ints, step_run_begins,
+    step_saved_at, step_taken,
 )
 from optimize.root_body import RR_X, root_brent
 from optimize.scalar_body import OptScalarFn
@@ -42,8 +46,6 @@ from optimize.stepper_field import stepper_args, stepper_crossed
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_m, pk_min, pk_s
 from pkpd.ode_bodies import PK_ODE_OK, PK_ODE_TOO_SMALL, PkOde, ode_layout, ode_prepare, ode_rk_rows, ode_start, ode_step
 from usermodel.arith import int_word, word_int
-from usermodel.eval import um_header, um_ref
-from usermodel.words import UH_OUT
 
 #: the root finder as integrate.solve_ivp calls it (optimize/ivp_body.mojo)
 comptime _XTOL = Float32(8.881784197001252e-16)
@@ -56,7 +58,7 @@ comptime _AGAIN = 8
 comptime _NONE = Float32(3.0e38)
 
 
-struct _Crossing[M: Int](Movable, OptScalarFn):
+struct _Crossing[M: Int, ASKS: Bool = False](Movable, OptScalarFn):
     """A number along the last step's interpolant whose zero is looked for: event `which`, or (which = -1 - j) delay j's delayed time less
     `level`. Its values at the step's two ends are the ones that showed the crossing, so the bracket's signs hold whatever the
     interpolant's rounding. (A struct field cannot expose AnyOrigin: the pointers are held untracked; the caller's words outlive every
@@ -98,27 +100,25 @@ struct _Crossing[M: Int](Movable, OptScalarFn):
         var x = ws.unsafe_offset(dp(spec, DP_AT_X))
         dd_eval[Self.M](prm, dp(spec, DP_PB) + 2 * dp(spec, DP_N), spec, ws, self.row, t, ws.unsafe_offset(dp(spec, DP_AT_WEIGHTS)), x)
         var plan = dp(spec, DP_EVENTS)
-        dd_run[Self.M](prm, spec, ws, x, t, plan, dp(spec, DP_AT_EVENTS), self.which >= 0)
+        dd_run[Self.M, Self.ASKS](prm, spec, ws, x, t, plan, dp(spec, DP_AT_EVENTS), self.which >= 0)
         if self.which < 0:
             return pk_s(ws[unsafe_offset=dp(spec, DP_AT_LAG) - 1 - self.which], self.level)
-        var program = prm.unsafe_offset(plan)
-        return um_ref(program, ws.unsafe_offset(dp(spec, DP_AT_EVENTS)), um_header(program, UH_OUT))[unsafe_offset=self.which]
+        return dd_values[Self.ASKS](prm, spec, ws, plan, dp(spec, DP_AT_EVENTS), STEP_ASK_EVENTS)[unsafe_offset=self.which]
 
 
 @always_inline
-def _root[M: Int](ws: FPtr, prm: FPtr, spec: IPtr, crossing: _Crossing[M]) -> Float32:
+def _root[M: Int, ASKS: Bool](ws: FPtr, prm: FPtr, spec: IPtr, crossing: _Crossing[M, ASKS]) -> Float32:
     var words = ws.unsafe_offset(dp(spec, DP_AT_BRENT))
-    root_brent[_Crossing[M], False](crossing, crossing.a, crossing.b, _XTOL, Float32(0), _MAXITER, words)
+    root_brent[_Crossing[M, ASKS], False](crossing, crossing.a, crossing.b, _XTOL, Float32(0), _MAXITER, words)
     return words[unsafe_offset=RR_X]
 
 
 @always_inline
-def _event_values[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, y: FPtr, t: Float32, dst: Int):
+def _event_values[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, y: FPtr, t: Float32, dst: Int):
     """Every event at (t, y) into ws[dst ..]."""
     var plan = dp(spec, DP_EVENTS)
-    dd_run[M](prm, spec, ws, y, t, plan, dp(spec, DP_AT_EVENTS), True)
-    var program = prm.unsafe_offset(plan)
-    var v = um_ref(program, ws.unsafe_offset(dp(spec, DP_AT_EVENTS)), um_header(program, UH_OUT))
+    dd_run[M, ASKS](prm, spec, ws, y, t, plan, dp(spec, DP_AT_EVENTS), True)
+    var v = dd_values[ASKS](prm, spec, ws, plan, dp(spec, DP_AT_EVENTS), STEP_ASK_EVENTS)
     for e in range(dp(spec, DP_NE)):
         ws[unsafe_offset=dst + e] = v[unsafe_offset=e]
 
@@ -180,7 +180,7 @@ def _dropped(prm: FPtr, spec: IPtr, ws: FPtr, rows: Int, t: Float32) -> Int:
 
 
 @always_inline
-def _first_crossing[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, row: Int, a: Float32, b: Float32, mut when: Float32,
+def _first_crossing[M: Int, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, row: Int, a: Float32, b: Float32, mut when: Float32,
                             mut backward: Bool) -> Int:
     """The delay whose delayed time is the first to pass a remembered time inside the step (a, b) at ws[row ..], -1 for none; `when`: the
     time; `backward`: it passes it toward smaller times, as it does where the delay grows faster than the time. DP_AT_NOW and
@@ -203,7 +203,7 @@ def _first_crossing[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, row: Int,
         var at_b = pk_s(after, level)
         var root = a  # rounding left the step's start on the other side already
         if (at_a < Float32(0)) != (at_b < Float32(0)):
-            root = _root[M](ws, prm, spec, _Crossing[M](ws, prm, spec, row, -1 - j, level, a, b, at_a, at_b))
+            root = _root[M, ASKS](ws, prm, spec, _Crossing[M, ASKS](ws, prm, spec, row, -1 - j, level, a, b, at_a, at_b))
         if found < 0 or root < when:
             found = j
             when = root
@@ -250,11 +250,11 @@ def _all_passed(spec: IPtr, ws: FPtr, iw: IPtr, first: Int, backward: Bool, t: F
     return changed
 
 
-def dd_solve[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, ys: FPtr, start: Bool):
+def dd_solve[M: Int, ASKS: Bool = False](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, ys: FPtr, start: Bool):
     """The trajectory's next DP_LAUNCH steps by the pair M. Every pointer but `prm` and `spec`, the call's own words, is this
     trajectory's: y0 (n, read where DP_JUMP), args, history_args, its workspace (DP_WORDS), its ints (`dd_ints`), its states at t_eval
-    (n, DP_NT)."""
-    comptime Field = DdField[M]
+    (n, DP_NT). ASKS (lane w1253): the programs call the library; `dd_asked` alone calls that instance, a step a call."""
+    comptime Field = DdField[M, ASKS]
     var n = dp(spec, DP_N)
     var lags = dp(spec, DP_LAGS)
     var ne = dp(spec, DP_NE)
@@ -295,17 +295,17 @@ def dd_solve[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws
             for i in range(n):
                 ws[unsafe_offset=o.y + i] = y0[unsafe_offset=i]
         else:
-            dd_history(prm, spec, ws, ws.unsafe_offset(o.y))
+            dd_history[ASKS](prm, spec, ws, ws.unsafe_offset(o.y))
         # t0 itself is the first time remembered: the order of the derivative that jumps there
         ws[unsafe_offset=dp(spec, DP_AT_SEEN)] = Float32(0)
         iw[unsafe_offset=DI_LEN + ne] = Int32(0 if dp(spec, DP_JUMP) != 0 else 1)
         iw[unsafe_offset=DI_SEEN] = Int32(1)
         ode_start[Field, M](o, ws, prm, pb, spec, r_at, breaks[unsafe_offset=0] if nbreaks > 0 else span)
         if by_program:
-            dd_run[M](prm, spec, ws, ws.unsafe_offset(o.y), Float32(0), 0, 0, False)
+            dd_run[M, ASKS](prm, spec, ws, ws.unsafe_offset(o.y), Float32(0), 0, 0, False)
             _copy(ws, lag_at, now_at, lags)
         if ne > 0:
-            _event_values[M](prm, spec, ws, ws.unsafe_offset(o.y), Float32(0), g_at)
+            _event_values[M, ASKS](prm, spec, ws, ws.unsafe_offset(o.y), Float32(0), g_at)
     else:
         var was = Int(iw[unsafe_offset=DI_STATE])
         if was == DD_FULL_ROWS or was == DD_FULL_HITS:  # (the caller has made room)
@@ -365,7 +365,7 @@ def dd_solve[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws
                 break
             crossed = -1
             var when = o.t
-            var found = _first_crossing[M](prm, spec, ws, iw, row, o.t_old, o.t, when, backward)
+            var found = _first_crossing[M, ASKS](prm, spec, ws, iw, row, o.t_old, o.t, when, backward)
             if found < 0:
                 break
             var near = pk_m(_NEAR, o.t)
@@ -398,7 +398,7 @@ def dd_solve[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws
         var y_at = o.y
         var ended = False
         if ne > 0:
-            _event_values[M](prm, spec, ws, ws.unsafe_offset(o.y), o.t, new_at)
+            _event_values[M, ASKS](prm, spec, ws, ws.unsafe_offset(o.y), o.t, new_at)
             var signs = prm.unsafe_offset(dp(spec, DP_SIGNS))
             var limits = prm.unsafe_offset(dp(spec, DP_LIMITS))
             var active = 0
@@ -407,7 +407,7 @@ def dd_solve[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws
                 var gb = ws[unsafe_offset=new_at + e]
                 var root = _NONE
                 if stepper_crossed(ga, gb, signs[unsafe_offset=e]):
-                    root = _root[M](ws, prm, spec, _Crossing[M](ws, prm, spec, row, e, Float32(0), o.t_old, o.t, ga, gb))
+                    root = _root[M, ASKS](ws, prm, spec, _Crossing[M, ASKS](ws, prm, spec, row, e, Float32(0), o.t_old, o.t, ga, gb))
                     active += 1
                 ws[unsafe_offset=root_at + e] = root
             for _ in range(active):  # small-loop(the step's few events, the earliest first)
@@ -484,6 +484,55 @@ def dd_solve[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws
     iw[unsafe_offset=DI_HITS] = Int32(hits)
     iw[unsafe_offset=DI_TAKEN] = Int32(taken)
     iw[unsafe_offset=DI_FRESH] = Int32(fresh)
+
+
+@always_inline
+def dd_report_ints(ne: Int, d: Int) -> Int:
+    """Lane w1253: the ints beside a trajectory's own that a call whose programs call the library has: their copy at the last
+    step, then the report of a run (optimize/asked_step_cells.mojo)."""
+    return dd_ints(ne) + step_report_ints(d)
+
+
+def dd_asked[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, beside: IPtr, ys: FPtr, which: Int,
+                     start: Bool):
+    """Trajectory `which`'s run of a round (lane w1253; optimize/asked_step_cells.mojo): `dd_solve` a step at a time (DP_LAUNCH is 1), the
+    fixed part of the workspace and the ints kept before each, until a step asks what the tape does not answer: then they are put
+    back and the report, behind `beside`'s first `dd_ints` words, says what was asked. A row of the history buffer and an event's are
+    written behind those the trajectory has, so such a step's are written again. Rows that no delay reaches any more are dropped
+    HERE, before the state is kept: `dd_solve` then finds room, and moves none in a step that may be put back."""
+    var ints = dd_ints(dp(spec, DP_NE))
+    var d = dp(spec, DP_ASK_D)
+    var room = dp(spec, DP_ASK_ROOM)
+    var fixed = dp(spec, DP_AT_ASK)
+    var scr = ws.unsafe_offset(fixed)
+    var saved = scr.unsafe_offset(step_saved_at(d, room))
+    if start:
+        scr[unsafe_offset=SA_BEGUN] = int_word(0)
+    step_run_begins(scr, dp(spec, DP_ASKS) + which * dp(spec, DP_ASK_STRIDE), d, room)
+    var first = word_int(scr[unsafe_offset=SA_BEGUN]) == 0
+    if not first and (Int(iw[unsafe_offset=DI_STATE]) == DD_FULL_ROWS or Int(iw[unsafe_offset=DI_STATE]) == DD_FULL_HITS):
+        iw[unsafe_offset=DI_STATE] = Int32(DD_RUNNING)  # (the caller has made room)
+    while first or Int(iw[unsafe_offset=DI_STATE]) == DD_RUNNING:  # driver-loop: over the steps of one run
+        if not first:
+            var rows = word_int(ws[unsafe_offset=W_ROWS])
+            if rows >= dp(spec, DP_ROOM):
+                var left = _dropped(prm, spec, ws, rows, ws[unsafe_offset=W_T])
+                if left >= 0:
+                    ws[unsafe_offset=W_ROWS] = int_word(left)
+            step_copy(ws, saved, fixed)
+            step_copy_ints(iw, beside, ints)
+        dd_solve[M, True](y0, args, hist, prm, spec, ws, iw, ys, first)
+        if word_int(scr[unsafe_offset=SA_STATE]) != STEP_RUNNING:
+            if first:
+                iw[unsafe_offset=DI_STATE] = Int32(DD_RUNNING)
+            else:
+                step_copy(saved, ws, fixed)
+                step_copy_ints(beside, iw, ints)
+            break
+        step_taken(scr)
+        scr[unsafe_offset=SA_BEGUN] = int_word(1)
+        first = False
+    step_report(scr, d, beside.unsafe_offset(ints))
 
 
 @always_inline

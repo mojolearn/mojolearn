@@ -21,13 +21,15 @@ from core.session_context import sequence_ctx
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_into, transfer_download_i32_into, transfer_upload_list
 from dde.call import DdeCall, dde_ints, dde_longer
 from dde.pull_body import dd_pull
-from dde.solve_body import dd_solve, dd_step_at
+from dde.solve_body import dd_asked, dd_report_ints, dd_solve, dd_step_at
 from dde.words import (
-    DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
+    DP_ASKS, DP_ASK_D, DP_ASK_ROOM, DP_ASK_STRIDE, DD_FULL_HITS,DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
     DI_TIMES, DP_ARGS_EACH, DP_AT_HITS, DP_COUNT, DP_HIST_EACH, DP_METHOD, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_NT, DP_WORDS, DP_Y0_EACH, W_ROWS, dd_ints,
     dd_move, dp,
 )
 from max.gpu.host import DeviceBuffer, DeviceContext
+from optimize.asked_programs import AskedRuns  # lane w1253: programs that call the library
+from optimize.asked_stepper import AskedSteps, StepTapes, asked_rounds_checked
 from optimize.words import opt_range
 from pkpd.bodies import FPtr, IPtr
 from pkpd.codes import PK_METHOD_DOP853, PK_METHOD_RK23, PK_METHOD_RK45
@@ -54,6 +56,22 @@ def dde_solve_kernel[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: 
     dd_solve[M](y0.unsafe_offset(b * n * dp(spec, DP_Y0_EACH)), args.unsafe_offset(b * dp(spec, DP_NARGS) * dp(spec, DP_ARGS_EACH)),
                 hist.unsafe_offset(b * dp(spec, DP_NHIST) * dp(spec, DP_HIST_EACH)), prm, spec, ws.unsafe_offset(t * dp(spec, DP_WORDS)),
                 iw.unsafe_offset(t * dd_ints(dp(spec, DP_NE))), ys.unsafe_offset(b * n * dp(spec, DP_NT)), start != Int32(0))
+
+
+def dde_asked_kernel[M: Int](y0: FPtr, args: FPtr, hist: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, beside: IPtr, ys: FPtr,
+                             first: Int32, count: Int32, start: Int32):
+    """Lane w1253: `dde_solve_kernel` of a call whose programs call the library: trajectory first + t's run of a round, its tape
+    the t-th (dde/solve_body.mojo `dd_asked`)."""
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    var b = Int(first) + t
+    var n = dp(spec, DP_N)
+    var ne = dp(spec, DP_NE)
+    dd_asked[M](y0.unsafe_offset(b * n * dp(spec, DP_Y0_EACH)), args.unsafe_offset(b * dp(spec, DP_NARGS) * dp(spec, DP_ARGS_EACH)),
+                hist.unsafe_offset(b * dp(spec, DP_NHIST) * dp(spec, DP_HIST_EACH)), prm, spec, ws.unsafe_offset(t * dp(spec, DP_WORDS)),
+                iw.unsafe_offset(t * dd_ints(ne)), beside.unsafe_offset(t * dd_report_ints(ne, dp(spec, DP_ASK_D))),
+                ys.unsafe_offset(b * n * dp(spec, DP_NT)), t, start != Int32(0))
 
 
 def dde_pull_kernel[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FPtr, y0_bar: FPtr, args_bar: FPtr, hist_bar: FPtr,
@@ -212,7 +230,9 @@ def _cut(ctx: DeviceContext, mut call: DdeCall, mut ys: DeviceBuffer[DType.float
     swap(call.made, shorter)
 
 
-def _run[M: Int](mut call: DdeCall, pulls: Bool) raises:
+def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, runs: AskedRuns, place: List[Int]) raises:
+    """ASKS (lane w1253): the programs call the library: a launch is a round (dde/solve_body.mojo `dd_asked`), and between two of them
+    each trajectory that asked has its program replayed (optimize/asked_stepper.mojo). The three last are read by that instance alone."""
     var ctx = sequence_ctx()
     var total = call.p[DP_COUNT]
     var own = dd_ints(call.p[DP_NE])
@@ -235,17 +255,47 @@ def _run[M: Int](mut call: DdeCall, pulls: Bool) raises:
     var ws = ctx.enqueue_create_buffer[DType.float32](most * p[DP_WORDS])
     var iw = ctx.enqueue_create_buffer[DType.int32](most * own)
     var host = List[Int32](length=most * own, fill=Int32(0))
+    var wide = dd_report_ints(call.p[DP_NE], call.p[DP_ASK_D]) if ASKS else 0
+    var beside = ctx.enqueue_create_buffer[DType.int32](max(most * wide, 1))
+    var reports = List[Int32](length=most * wide, fill=Int32(0))
     var first = 0
     while first < total:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(most, total - first)
         var start = True
         var going = True
+        var tapes = StepTapes(count if ASKS else 0, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])
+        var rounds = 0
         while going:  # driver-loop: over the launches of DP_LAUNCH steps a trajectory
-            ctx.enqueue_function[dde_solve_kernel[M]](
-                y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
-                ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+            comptime if ASKS:
+                rounds += 1
+                asked_rounds_checked(rounds, asked.where)
+                p[DP_ASKS] = len(call.c)
+                p[DP_ASK_STRIDE] = tapes.stride()
+                var block = tapes.behind(call.c, p[DP_ASK_STRIDE])
+                var round_ints = dde_ints(p)
+                var round_prm = transfer_upload_list[DType.float32](ctx, block, len(block), len(block))
+                var round_spec = transfer_upload_list[DType.int32](ctx, round_ints, len(round_ints), len(round_ints))
+                swap(spec, round_spec)
+                ctx.enqueue_function[dde_asked_kernel[M]](
+                    y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), round_prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(),
+                    iw.unsafe_ptr(), beside.unsafe_ptr(), ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0),
+                    grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+                _ints_home(ctx, beside, count, wide, reports)  # (waits for the launch)
+                _ = round_prm^
+                _ = round_spec^
+                _ = len(block)
+                _ = len(round_ints)
+            else:
+                ctx.enqueue_function[dde_solve_kernel[M]](
+                    y0.unsafe_ptr(), args.unsafe_ptr(), hist.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
+                    ys.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
             start = False
             _ints_home(ctx, iw, count, own, host)
+            comptime if ASKS:
+                for t in range(count):  # driver-loop: over the trajectories' reports (a replay where one asked)
+                    _ = tapes.answer(t, MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(reports.unsafe_ptr())).unsafe_offset(
+                        t * wide + own), asked, runs, place)
+                _ = len(reports)
             going = False
             var rows_full = False
             var hits_full = False
@@ -273,6 +323,7 @@ def _run[M: Int](mut call: DdeCall, pulls: Bool) raises:
             else:
                 count = most
                 start = True
+                tapes = StepTapes(count if ASKS else 0, call.p[DP_ASK_D], call.p[DP_ASK_ROOM])  # (the range is begun again)
             swap(ws, longer)
             swap(spec, longer_spec)
             _ = longer^
@@ -321,14 +372,30 @@ def _run[M: Int](mut call: DdeCall, pulls: Bool) raises:
     _ = spec^
     _ = ws^
     _ = iw^
+    _ = beside^
 
 
-def dde_run_device(mut call: DdeCall, pulls: Bool) raises:
-    """Every trajectory forward and, `pulls`, its gradient."""
+def _by_method[ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, runs: AskedRuns, place: List[Int]) raises:
     var method = call.p[DP_METHOD]
     if method == PK_METHOD_RK45:
-        _run[PK_METHOD_RK45](call, pulls)
+        _run[PK_METHOD_RK45, ASKS](call, pulls, asked, runs, place)
     elif method == PK_METHOD_RK23:
-        _run[PK_METHOD_RK23](call, pulls)
+        _run[PK_METHOD_RK23, ASKS](call, pulls, asked, runs, place)
     else:
-        _run[PK_METHOD_DOP853](call, pulls)
+        _run[PK_METHOD_DOP853, ASKS](call, pulls, asked, runs, place)
+
+
+def dde_run_device(mut call: DdeCall, pulls: Bool, asked: AskedSteps) raises:
+    """Every trajectory forward and, `pulls`, its gradient. `asked`: the programs where they call the library (lane w1253), which a
+    gradient never has (dde/dde_entry.mojo)."""
+    var runs = AskedRuns()
+    if not asked.on:
+        _by_method[False](call, pulls, asked, runs, List[Int]())
+        return
+    try:
+        var place = asked.open(runs)
+        _by_method[True](call, False, asked, runs, place)
+    except problem:
+        runs.close()
+        raise problem^
+    runs.close()
