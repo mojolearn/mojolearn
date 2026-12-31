@@ -1,5 +1,6 @@
 {
   "module": "stats.bernoulli",
+  "declares": {"elementwise": ["mean", "var", "std", "stats"]},
   "frozen": {"holds": ["p", "loc", "device"], "doc": "A frozen Bernoulli distribution, as scipy.stats.bernoulli(p, loc=0): it holds p, loc (and device), and each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the stats.bernoulli function of that name called with them, so its answer is that function's, bit for bit. Example: stats.bernoulli(0.25).pmf(1) is 0.25.", "note": "lane w731: as stats_binom_summary.json's frozen form."},
   "source": "lane w731 (2026-12-23): scipy.stats.bernoulli's mean, var, std and stats, as stats_binom_summary.json (table mojolearn.stats.distributions.v1, operations 112 .. 118; core/discrete_d64.mojo).",
   "note": "THE C FORM as stats_binom_summary.json's, p operand 1. p in [0, 1], otherwise NaN for that element.",

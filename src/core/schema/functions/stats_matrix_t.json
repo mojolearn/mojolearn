@@ -1,5 +1,6 @@
 {
   "module": "stats.matrix_t",
+  "declares": {"repeatable": ["pdf", "logpdf"]},
   "frozen": {"holds": ["mean", "row_spread", "col_spread", "df", "device"], "doc": "A frozen matrix t distribution, as scipy.stats.matrix_t(mean=None, row_spread=1, col_spread=1, df=1): it holds the parameters (and device), and each method (pdf, logpdf, rvs) is the stats.matrix_t function of that name called with them, so its answer is that function's, bit for bit. Example: stats.matrix_t(df=1).pdf([[0]]) is 1 / pi.", "note": "lane w810: as stats_matrix_normal.json's frozen form."},
   "source": "lane w810 (2026-12-23): scipy.stats.matrix_t's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_matrices_entry.mojo (table mojolearn.stats.matrices.v1).",
   "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST. Every array and every answer is float64.",

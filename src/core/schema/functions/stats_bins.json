@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["scoreatpercentile", "cumfreq", "relfreq", "ecdf", "ecdf_evaluate", "ecdf_confidence_interval", "binned_statistic", "binned_statistic_2d", "binned_statistic_dd"]},
   "source": "lane w765b (2026-12-23): scipy.stats' binned and empirical statistics (scoreatpercentile, cumfreq, relfreq, ecdf with its functions' evaluate and confidence_interval, binned_statistic, binned_statistic_2d, binned_statistic_dd), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_bins_entry.mojo (table mojolearn.stats.bins.v1).",
   "note": "THE C FORM: x_prep/stats_bins_entry.mojo THE REQUEST. The data are float32 (cast once by the core); edges, percentiles and every answer float64. A list of ranges is flat: (low, high) of each dimension one after the other. A function as a statistic is refused.",
   "shared": {

@@ -1,5 +1,6 @@
 {
   "module": "stats.matrix_normal",
+  "declares": {"repeatable": ["pdf", "logpdf", "entropy"]},
   "frozen": {"holds": ["rowcov", "colcov", "device"], "doc": "A frozen matrix normal distribution of mean 0, as scipy.stats.matrix_normal(rowcov=1, colcov=1): it holds rowcov and colcov (and device), and each method (pdf, logpdf, rvs, entropy) is the stats.matrix_normal function of that name called with them, so its answer is that function's, bit for bit; pdf, logpdf and rvs take the mean as their own argument. Example: stats.matrix_normal(rowcov=[[1]], colcov=[[1]]).entropy() is (1 + log(2 pi)) / 2.", "note": "lane w765b: as stats_norm_summary.json's frozen form; the mean is no held argument, entropy having none."},
   "source": "lane w765b (2026-12-23): scipy.stats.matrix_normal's methods as functions of the parameters, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_matrices_entry.mojo (table mojolearn.stats.matrices.v1).",
   "note": "THE C FORM: x_prep/stats_matrices_entry.mojo THE REQUEST. Every array and every answer is float64.",

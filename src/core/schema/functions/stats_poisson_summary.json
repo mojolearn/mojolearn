@@ -1,5 +1,6 @@
 {
   "module": "stats.poisson",
+  "declares": {"elementwise": ["mean", "var", "std", "stats"]},
   "frozen": {"holds": ["mu", "loc", "device"], "doc": "A frozen Poisson distribution, as scipy.stats.poisson(mu, loc=0): it holds mu, loc (and device), and each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the stats.poisson function of that name called with them, so its answer is that function's, bit for bit. Example: stats.poisson(4.0).mean() is 4.0.", "note": "lane w731: as stats_binom_summary.json's frozen form."},
   "source": "lane w731 (2026-12-23): scipy.stats.poisson's mean, var, std and stats, as stats_binom_summary.json (table mojolearn.stats.distributions.v1, operations 128 .. 134; core/discrete_d64.mojo).",
   "note": "THE C FORM as stats_binom_summary.json's, mu operand 1. mu >= 0 and finite, otherwise NaN for that element.",

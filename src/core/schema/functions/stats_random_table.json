@@ -1,5 +1,6 @@
 {
   "module": "stats.random_table",
+  "declares": {"repeatable": ["pmf", "logpmf", "mean"]},
   "frozen": {"holds": ["row", "col", "device"], "doc": "A frozen distribution of random tables, as scipy.stats.random_table(row, col): it holds the margins (and device), and each method (pmf, logpmf, mean, rvs) is the stats.random_table function of that name called with them, so its answer is that function's, bit for bit. Example: stats.random_table([1, 1], [1, 1]).pmf([[1, 0], [0, 1]]) is 0.5.", "note": "lane w810: as stats_matrix_normal.json's frozen form."},
   "source": "lane w810 (2026-12-23): scipy.stats.random_table's methods as functions of the margins, with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_joint_entry.mojo (table mojolearn.stats.joint.v1).",
   "note": "THE C FORM: x_prep/stats_joint_entry.mojo THE REQUEST. Every array and every answer is float64.",

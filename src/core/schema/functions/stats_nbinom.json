@@ -1,5 +1,6 @@
 {
   "module": "stats.nbinom",
+  "declares": {"elementwise": ["pmf", "logpmf", "cdf", "sf", "ppf"]},
   "frozen": {"holds": ["n", "p", "loc", "device"], "doc": "A frozen negative binomial distribution, as scipy.stats.nbinom(n, p, loc=0): it holds n, p, loc (and device), and each method (pmf, logpmf, cdf, sf, ppf, mean, var, std, stats) is the stats.nbinom function of that name called with them, so its answer is that function's, bit for bit. Example: stats.nbinom(2, 0.5).cdf(1) is 0.5.", "note": "lane w731: as stats_binom.json's frozen form."},
   "source": "lane w731 (2026-12-23): scipy.stats.nbinom's pmf, logpmf, cdf, sf and ppf, as stats_binom.json (table mojolearn.special.tails.v1, operations 112 .. 117; core/discrete_d64.mojo).",
   "note": "THE C FORM as stats_binom.json's, n in slot 1, p in slot 2; slot 4 is not lent. n > 0 and finite (it need not be an integer) and 0 < p <= 1, otherwise NaN for that element.",

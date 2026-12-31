@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["boxcox", "boxcox_llf", "boxcox_normmax", "boxcox_normplot", "yeojohnson", "yeojohnson_llf", "yeojohnson_normmax", "yeojohnson_normplot", "probplot", "ppcc_max", "ppcc_plot", "lmoment", "expectile", "bayes_mvs", "mvsdist", "obrientransform", "sigmaclip", "poisson_means_test", "logrank"]},
   "source": "lane w803 (2026-12-23): scipy.stats' power transforms (boxcox, boxcox_llf, boxcox_normmax, boxcox_normplot, yeojohnson, yeojohnson_llf, yeojohnson_normmax, yeojohnson_normplot), probability plots (probplot, ppcc_max, ppcc_plot) and estimates from order statistics (lmoment, expectile, obrientransform, sigmaclip), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_transforms_entry.mojo (table mojolearn.stats.transforms.v1).",
   "note": "THE C FORM: x_prep/stats_transforms_entry.mojo THE REQUEST. Every array and every answer is float64. SciPy's plot= (an object whose plot method is called) is refused: each answer holds the points to draw. probplot's ((osm, osr), (slope, intercept, r)) is a (2, n) array, whose two rows are osm and osr, and an array of three: Python unpacks both forms alike.",
   "shared": {
