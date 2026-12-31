@@ -102,6 +102,9 @@ FILE_KEYS = {"module", "functions", "source", "note",
              "objects",
              # lane w705b: what the file's functions have in common, written out by tools/ops/function_schema_file.py
              "shared",
+             # lane w1260: which of the file's functions are "repeatable" and "elementwise" (FUNCTION_KEYS), by their names,
+             # written out by the same file
+             "declares",
              # lane w745: the file is a row of core/schema/function_templates/<template>.json (the same module)
              "template", "row"}
 #: lane w656: a file's "frozen" object's keys
@@ -175,6 +178,13 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane fnfix: the function reads or writes process state (core/function_call.mojo
                  # FUNCTION_PROCESS_STATE, mojolearn_function_describe's *flags)
                  "process_state",
+                 # lane w1260 (audit w1251a): what the function DECLARES to the planner (autograd/program_calls.mojo), true or
+                 # left out. "repeatable": its answer is a function of its arguments' values alone, and a call that is given no
+                 # array to write does nothing else. "elementwise", never without it: each element of every answer depends on
+                 # the same element of the array arguments alone. Decided from what the function computes, never from its name;
+                 # one that nobody is sure of says neither (`check_declared`). A file may state both as lists of names: its
+                 # "declares" (function_schema_file.py)
+                 "repeatable", "elementwise",
                  # lane w520-s5a: the schema estimators the function's entry makes by name and runs inside its call
                  # (preprocessing.scale runs StandardScaler's fit_transform): tools/ops/gen_verify_table.py writes them
                  # into the REACH LINES of the function's verify table, so a change of that class's unit re-keys the
@@ -1658,6 +1668,7 @@ def check_function(gen, f):
         # lane fnfix: one spelling; a pure function says nothing
         gen.problem(where, "process_state takes true (the function reads or writes process state: two equal calls may "
                            "answer differently; a pure function leaves the key out)")
+    check_declared(gen, f, where)
     req = Request(gen, where, check_entry(gen, f, where))
     f["_request"] = req.facts
     check_dims(gen, f, where, req)
@@ -1878,6 +1889,55 @@ def check_function(gen, f):
     if "conformance" in f:
         check_conformance(gen, f, where)
     return req.layout is not None and "table" in req.facts
+
+
+#: lane w1260: the words a parameter that seeds, names or continues a draw is named by, in any part of its name (the planner's
+#: own fence reads the same four in the signature: autograd/program_calls.mojo `signature_takes_seed`)
+DRAW_WORDS = ("seed", "random", "rng", "generator")
+#: lane w1260: the param types that take an object: a state of the library, an estimator, a splitter, a scorer, a program
+OBJECT_PARAM_TYPES = ("estimator", "estimator_list", "state", "cv", "scorer", "program", "param_grid", "hook")
+
+
+def takes_object(p):
+    """Whether a param reads an object of the library: by its type, or by one of a union's forms (brentq's f)."""
+    return p.get("type") in OBJECT_PARAM_TYPES or any(
+        isinstance(form, dict) and form.get("accept") in OBJECT_PARAM_TYPES for form in (p.get("forms") or []))
+
+
+def check_declared(gen, f, where):
+    """lane w1260 (audit w1251a): "repeatable" and "elementwise" (FUNCTION_KEYS). A wrong one is a wrong ANSWER (the planner
+    makes two calls one, a solver runs many points in one call), so what the row itself says against it is refused here:
+    process state, a parameter a draw is seeded by, an object taken or answered, an array the call always writes. An optional
+    array to write (a ufunc's out=) is no such thing: a node that is given one says so in its own words ("@inplace",
+    autograd/op_declared.mojo `op_function_lifetime`) and is never stamped."""
+    for word in ("repeatable", "elementwise"):
+        if word in f and f[word] is not True:
+            gen.problem(where, "%s takes true (a function that does not declare it leaves the key out)" % word)
+    if "elementwise" in f and "repeatable" not in f:
+        gen.problem(where, "elementwise needs repeatable (what is elementwise is a function of its arguments)")
+    if "repeatable" not in f:
+        return
+    params = [p for p in f["params"] if isinstance(p, dict)]
+    arrays = [a for a in f["arrays"] if isinstance(a, dict)]
+    outputs = [o for o in f["outputs"] if isinstance(o, dict)]
+    if "process_state" in f:
+        gen.problem(where, "repeatable and process_state exclude each other")
+    # (every name the caller gives: a param, an array, a name of Python's own)
+    named = [str(x.get("name")) for x in params + arrays] + [n for n in f["signature"] if isinstance(n, str)]
+    for name in sorted(set(named)):
+        if name in gen.SEED_PARAMS or any(word in name.lower() for word in DRAW_WORDS):
+            gen.problem(where, "repeatable: the function takes %s, which a draw is seeded by" % name)
+    for p in params:
+        if takes_object(p):
+            gen.problem(where, "repeatable: %s takes an object, whose state is not in the call's words" % p.get("name"))
+    for a in arrays:
+        if a.get("inplace") and not a.get("optional"):
+            gen.problem(where, "repeatable: every call writes the array %s in place" % a.get("name"))
+    for o in outputs:
+        if o.get("kind") == "state" or "state_family" in o or "handle_of" in o:
+            gen.problem(where, "repeatable: the output %s is an object the caller owns: two calls make two" % o.get("name"))
+    if "elementwise" in f and (not arrays or not any(o.get("kind") != "state" for o in outputs)):
+        gen.problem(where, "elementwise: the function takes no array, or answers none")
 
 
 class Request:
@@ -3296,6 +3356,9 @@ def manifest_function(gen, f):
         # an unknown keyword of this function in its own words, so an adapter whose language refuses unknown keywords
         # itself sends them to the core instead (Python: **kwargs passed on as named values)
         out["core_unknown"] = True
+    for key in ("repeatable", "elementwise"):  # lane w1260: what the function declares (the catalog's facets read them)
+        if f.get(key):
+            out[key] = True
     if "." in f["name"]:
         out["method_of"] = f["name"].split(".")[0]
     if f.get("_frozen"):
@@ -4026,6 +4089,10 @@ def layout_lines(gen, i, f, abi, texts):
         out.append("    lay.has_given = True")  # lane core-forms (R17): the given handle marked after the call
     if f.get("process_state"):
         out.append("    lay.process_state = True")  # lane fnfix: FUNCTION_PROCESS_STATE in describe's *flags
+    if f.get("repeatable"):
+        out.append("    lay.repeatable = True")  # lane w1260: FUNCTION_REPEATABLE in describe's *flags
+    if f.get("elementwise"):
+        out.append("    lay.elementwise = True")  # lane w1260: FUNCTION_ELEMENTWISE in describe's *flags
     if "sizes" in f:
         out.append("    lay.sizes_slot = %d" % f["sizes"]["address"])
     if "device_answers" in f:

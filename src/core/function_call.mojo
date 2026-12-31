@@ -289,6 +289,15 @@ comptime FUNCTION_PROCESS_STATE = 536870912
 #: refuses its read-only `function_call` for it: mojo_api/functions.mojo). The capi header restates it as
 #: MOJOLEARN_FUNCTION_WRITES_IN_PLACE.
 comptime FUNCTION_WRITES_IN_PLACE = 1073741824
+#: lane w1260 (audit w1251a's two facts): what the function's schema row DECLARES of it to the planner
+#: (autograd/program_calls.mojo `call_stamp_of`), in describe's *flags. The capi header restates them.
+#:   FUNCTION_REPEATABLE   "repeatable": true: its answer is a function of its arguments' values alone, and a call that is
+#:                         given no array to write does nothing else: two equal calls are one
+#:   FUNCTION_ELEMENTWISE  "elementwise": true: repeatable, and each element of every answer depends on the same element
+#:                         of the array arguments alone (they broadcast), beside the values that are no arrays
+#: A row that says nothing sets neither bit: nothing is known of it.
+comptime FUNCTION_REPEATABLE = 134217728
+comptime FUNCTION_ELEMENTWISE = 67108864
 #: lane w998 (lane w930's need 14): THIS CALLER KEEPS DEVICE ANSWERS. A Session's function node of a device session ends its
 #: array block with one array of this key (no argument's name starts with "@"; one byte, never read) for a function whose
 #: layout has an `answers_slot` and which is lent no array on the device (datasets.make_*): the call writes 1 into that int
@@ -873,9 +882,13 @@ struct FunctionLayout(Movable):
     var answers_slot: Int
     # lane w1026 (schema "kept_output": {"int": k, "field": "<name>"}, on a function with "entry_result"): the int slot the
     # call writes 1 into for a caller that keeps the function's kept output (FUNCTION_KEEPS_OUTPUT above), and the name
-    # of the field the entry then adds to its RESULT; -1 and "": the function has none. The LAST packed fields
+    # of the field the entry then adds to its RESULT; -1 and "": the function has none
     var kept_slot: Int
     var kept_field: String
+    # lane w1260, "repeatable" and "elementwise" (FUNCTION_REPEATABLE, FUNCTION_ELEMENTWISE above): read once per
+    # describe, never on the call path. The LAST packed fields, so the numbers of those before them do not move
+    var repeatable: Bool
+    var elementwise: Bool
 
     def __init__(out self, var name: String, var path: String, var table: String, operation: Int, layout: Int,
                  addresses: Int, ints: Int, floats: Int):
@@ -927,6 +940,8 @@ struct FunctionLayout(Movable):
         self.answers_slot = -1
         self.kept_slot = -1
         self.kept_field = String("")
+        self.repeatable = False
+        self.elementwise = False
 
 
 # struct FunctionRoute: core/function_route_type.mojo (lane w55-fn-verify-tables, 2026-12-13: moved there unchanged,

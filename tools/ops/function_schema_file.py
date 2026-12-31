@@ -47,7 +47,13 @@ group's own: the ranges of core/law_ranges.mojo. A row's "keywords" (whole param
 their pack: levy_stable's parameterization) are params of every function of the row, before device, packed in the group's
 "keyword" word.
 
-`expand(doc)` writes both out, so every reader sees whole functions: tools/ops/gen_function_schema.py (which applies
+WHAT THE FUNCTIONS DECLARE TO THE PLANNER (lane w1260). A file may state
+    "declares": {"elementwise": [<names>], "repeatable": [<names>]}
+the functions of the file that have these keys (tools/ops/gen_function_schema.py FUNCTION_KEYS); a name under "elementwise"
+is repeatable too and stands there alone. NAMES, never a word of "shared": a function added to the file declares nothing until
+somebody has read it and adds its name. A template's functions state the keys themselves, once for every row.
+
+`expand(doc)` writes all of it out, so every reader sees whole functions: tools/ops/gen_function_schema.py (which applies
 rule zero to the result), gen_verify_table.py, verify_fixture_cost.py and api_coverage_audit.py read a file through it. A
 file with neither is returned as it is. (tools/sabotage_patches_apply_check.py reads only the module and the functions'
 names, which a row's file states itself.)
@@ -279,12 +285,38 @@ def _from_template(doc, found):
     return out
 
 
+def _declared(doc, found):
+    """`doc` with its "declares" written into its functions (module note)."""
+    said = doc["declares"]
+    out = {k: v for k, v in doc.items() if k != "declares"}
+    if (not isinstance(said, dict) or not said or not set(said) <= {"elementwise", "repeatable"}
+            or not all(isinstance(names, list) and names and all(isinstance(n, str) for n in names) for names in said.values())):
+        found.append("declares is {\"elementwise\": [names of the file's functions], \"repeatable\": [others of them]}")
+        return out
+    named = [n for names in said.values() for n in names]
+    functions = [f for f in doc.get("functions") or [] if isinstance(f, dict)]
+    known = {f.get("name"): f for f in functions}
+    for name in sorted({n for n in named if named.count(n) > 1}):
+        found.append("declares names %s twice (an elementwise function is repeatable: it stands under elementwise alone)" % name)
+    for name in sorted(set(named) - set(known)):
+        found.append("declares names %s, which is no function of the file" % name)
+    for name in sorted(set(named) & set(known)):
+        if {"elementwise", "repeatable"} & set(known[name]):
+            found.append("declares names %s, whose own row states it" % name)
+    out["functions"] = [f if not isinstance(f, dict) else dict(f, repeatable=True, elementwise=True)
+                        if f.get("name") in said.get("elementwise", ()) else dict(f, repeatable=True)
+                        if f.get("name") in said.get("repeatable", ()) else f for f in doc.get("functions") or []]
+    return out
+
+
 def expand(doc, problems=None):
-    """`doc` with its functions written out, "shared", "template" and "row" left out. What is wrong is appended to
+    """`doc` with its functions written out, "shared", "template", "row" and "declares" left out. What is wrong is appended to
     `problems` (a list), or raised as a ValueError when none is given."""
-    if not isinstance(doc, dict) or ("shared" not in doc and "template" not in doc):
+    if not isinstance(doc, dict) or not {"shared", "template", "declares"} & set(doc):
         return doc
     found = [] if problems is None else problems
+    if "declares" in doc:
+        doc = _declared(doc, found)
     if "template" in doc:
         doc = _from_template(doc, found)
     if "shared" not in doc:
