@@ -233,9 +233,6 @@ def _mirrored(word: UInt64, field: Int, symmetry: Int) -> UInt64:
 
 
 def _coordinate(mut answer: IoAnswer, data: List[UInt8], head: MarketHead) raises:
-    if head.field == MM_COMPLEX:
-        raise Error("NotImplementedError: mojolearn.io.mmread: a sparse matrix holds real numbers; a complex matrix is read from "
-                    + "the array format")
     var read_ = _numbers(data, head)
     var n = len(read_.row)
     if n != head.entries:
@@ -243,6 +240,9 @@ def _coordinate(mut answer: IoAnswer, data: List[UInt8], head: MarketHead) raise
     var entries = Entries(head.rows, head.cols, head.field != MM_INTEGER)
     swap(entries.row, read_.row)
     swap(entries.col, read_.col)
+    if head.field == MM_COMPLEX:
+        _complex_coordinate(answer, entries, read_.value, head.symmetry)
+        return
     swap(entries.value, read_.value)
     if head.field == MM_PATTERN:
         entries.value = List[UInt64](length=n, fill=bitcast[DType.uint64](Float64(1)))
@@ -253,6 +253,23 @@ def _coordinate(mut answer: IoAnswer, data: List[UInt8], head: MarketHead) raise
                 entries.col.append(entries.row[k])
                 entries.value.append(_mirrored(entries.value[k], head.field, head.symmetry))
     answer.matrix("a", entries)
+
+
+def _complex_coordinate(mut answer: IoAnswer, mut entries: Entries, pairs: List[UInt64], symmetry: Int) raises:
+    """The matrix of the places in `entries` and of `pairs`, a real and an imaginary part each."""
+    var n = len(entries.row)
+    var imaginary = List[UInt64](capacity=n)
+    for k in range(n):  # the parts, each to its own line
+        entries.value.append(pairs[2 * k])
+        imaginary.append(pairs[2 * k + 1])
+    if symmetry != MM_GENERAL:
+        for k in range(n):  # the entries off the diagonal once more (each appended behind the last)
+            if entries.row[k] != entries.col[k]:
+                entries.row.append(entries.col[k])
+                entries.col.append(entries.row[k])
+                entries.value.append(_mirrored(pairs[2 * k], MM_COMPLEX, symmetry))
+                imaginary.append(pairs[2 * k + 1] if symmetry == MM_SYMMETRIC else pairs[2 * k + 1] ^ _MINUS)
+    answer.complex_matrix("a", entries, imaginary^)
 
 
 def _array(mut answer: IoAnswer, data: List[UInt8], head: MarketHead) raises:

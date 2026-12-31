@@ -22,11 +22,11 @@
   "functions": [
     {
       "name": "mmread",
-      "doc": "Read a Matrix Market file (scipy.io.mmread): a coordinate file as a sparse matrix, an array file as a dense one. A symmetric, skew-symmetric or hermitian matrix comes whole, repeated entries are summed, a pattern's entries are 1. A file packed by gzip or bzip2 is unpacked. A complex coordinate file is refused: sparse matrices hold real numbers. Example: A = mmread('bcsstk01.mtx').",
+      "doc": "Read a Matrix Market file (scipy.io.mmread): a coordinate file as a sparse matrix, an array file as a dense one. A symmetric, skew-symmetric or hermitian matrix comes whole, repeated entries are summed, a pattern's entries are 1. A file packed by gzip or bzip2 is unpacked. Example: A = mmread('bcsstk01.mtx').",
       "signature": ["source", "*", "spmatrix", "content"], "entry": {"operation": 0}, "dims": {"b": {"int": 1}},
       "texts": [{"param": "source", "address": 0, "length": {"int": 0}}], "arrays": ["content"],
       "params": [{"like": "read_path", "name": "source"}, "spmatrix"],
-      "outputs": [{"name": "a", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The matrix: of an array file (rows, columns), float64, int64 or complex128; of a coordinate file a CSR matrix, float64 or int64."}],
+      "outputs": [{"name": "a", "kind": "data", "entry": true, "sparse": true, "dtype": "entry", "shape": "[...]", "doc": "The matrix: of an array file (rows, columns), float64, int64 or complex128; of a coordinate file a CSR matrix, float64, int64 or complex128."}],
       "conformance": {"refusal": {"param": "source", "kind": "int", "value": 3, "text": "TypeError: expected str, bytes or os.PathLike object, not int"}, "verify_none": "It reads a file, which a function case cannot state; the verify tests identity.w1243.mm-* carry files."}
     },
     {

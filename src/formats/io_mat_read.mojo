@@ -337,8 +337,6 @@ def mat_texts_put(mut answer: IoAnswer, path: String, name: String, dims: List[I
 
 
 def _sparse(mut answer: IoAnswer, path: String, data: List[UInt8], m: _Matrix, stop: Int, big: Bool) raises:
-    if (m.flags & MX_COMPLEX) != 0:
-        raise Error("NotImplementedError: mojolearn.io.loadmat: the sparse matrix '" + m.name + "' is complex; sparse matrices hold real numbers here")
     if len(m.dims) != 2 or m.dims[0] > _I32_MOST or m.dims[1] > _I32_MOST:
         raise _refused("the extents of the sparse matrix '" + m.name + "' are no matrix's")
     var ir = _Element(data, m.at, stop, big)
@@ -367,7 +365,16 @@ def _sparse(mut answer: IoAnswer, path: String, data: List[UInt8], m: _Matrix, s
             entries.col.append(Int32(j))
             entries.value.append(bitcast[DType.uint64](_real_at(data, pr.kind, pr.at, k, big)))
         before = end
-    answer.matrix(path, entries)
+    if (m.flags & MX_COMPLEX) == 0:
+        answer.matrix(path, entries)
+        return
+    var pi = _Element(data, pr.next, stop, big)
+    if pi.count() < n:
+        raise _refused("the sparse matrix '" + m.name + "' has fewer imaginary parts than entries")
+    var imaginary = List[UInt64](capacity=n)
+    for k in range(n):  # the entries, in the order above
+        imaginary.append(bitcast[DType.uint64](_real_at(data, pi.kind, pi.at, k, big)))
+    answer.complex_matrix(path, entries, imaginary^)
 
 
 # ---------------------------------------------------------------- one matrix, and those in it

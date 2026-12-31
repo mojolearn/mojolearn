@@ -8,13 +8,13 @@ Numbers are read as Python's float() reads them (formats/svmlight.mojo `svm_numb
 read back to the same float64 (core/float_text.mojo). Host code on every column: a file is host bytes. No state."""
 from std.memory import bitcast
 from core.float_text import schema_float_e, schema_float_repr
-from core.fn_entry_kit import FN_F64, FN_I64, FN_U8, FnArray, fn_lent
+from core.fn_entry_kit import FN_C128, FN_F64, FN_I64, FN_U8, FnArray, fn_lent
 from core.host_column import host_items
 from core.member_schema_text import schema_parse_int
 from core.result_array import ResultArray, ResultNesting, result_notices_append, result_shaped
-from core.result_words import result_words
+from core.result_words import result_bytes, result_words
 from formats.formats_io import mi_file_unzipped, mi_write_file
-from formats.sparse_make_run import Entries, SP_CSR, make_from
+from formats.sparse_make_run import Entries, Made, SP_CSR, make_from
 from formats.sparse_matrix import words_field
 
 #: the least bytes of one task of a reader: a fixed number, so the parts never follow the cores
@@ -72,6 +72,30 @@ struct IoAnswer(Movable):
         """A sparse matrix from its entries: its CSR parts, sorted, repeated entries summed."""
         var made = make_from(entries, SP_CSR)
         self.fields.append(words_field(made.data, made.data_shape, FN_F64 if entries.real else FN_I64, name + ".data"))
+        self._places(name, made)
+
+    def complex_matrix(mut self, name: String, entries: Entries, var imaginary: List[UInt64]) raises:
+        """A sparse matrix of complex numbers: `entries` with the real parts, and the imaginary ones in the same order. The two are put
+        in order alike, each by the same places."""
+        var other = Entries(entries.rows, entries.cols, True)
+        other.row = entries.row.copy()
+        other.col = entries.col.copy()
+        other.value = imaginary^
+        var re = make_from(entries, SP_CSR)
+        var im = make_from(other, SP_CSR)
+        var n = len(re.data)
+        var pairs = List[UInt64](length=max(2 * n, 1), fill=UInt64(0))
+
+        def one(k: Int) {mut pairs, imm re, imm im}:
+            pairs[2 * k] = re.data[k]
+            pairs[2 * k + 1] = im.data[k]
+
+        host_items(one, n, 2 * n)
+        self.fields.append(result_shaped(name + ".data", FN_C128, [n], result_bytes(pairs.unsafe_ptr(), 2 * n)))
+        self._places(name, re)
+
+    def _places(mut self, name: String, made: Made):
+        """A CSR matrix's indices, indptr and shape."""
         self.fields.append(result_words(name + ".indices", made.indices))
         var starts = List[Int64](length=len(made.indptr), fill=Int64(0))
 
@@ -80,7 +104,7 @@ struct IoAnswer(Movable):
 
         host_items(one, len(made.indptr), len(made.indptr))
         self.fields.append(result_words(name + ".indptr", starts))
-        self.wholes(name + ".shape", [entries.rows, entries.cols])
+        self.wholes(name + ".shape", [made.rows, made.cols])
 
     def finished(mut self) -> List[ResultArray]:
         """The fields, with the three that say the nested ones' form and those of the notices."""

@@ -83,6 +83,14 @@ def _bytes_of(f: H5File, d: H5Data, type_index: Int, offset: Int, dtype: Int) ra
     return got^
 
 
+def _reals_of(f: H5File, d: H5Data, type_index: Int, offset: Int) raises -> List[Float64]:
+    """The numbers of a dataset, or of one member of its compound, as float64."""
+    var got = List[Float64](length=max(d.count, 1), fill=0.0)
+    h5_numbers_into(f, d, type_index, d.item, offset, Int(got.unsafe_ptr()), FN_F64)
+    _ = got.unsafe_ptr()  # written through the address above
+    return got^
+
+
 def _wholes_of(f: H5File, d: H5Data) raises -> List[Int]:
     """The numbers of a dataset of integers."""
     var words = List[Int64](length=max(d.count, 1), fill=Int64(0))
@@ -220,21 +228,28 @@ struct _Reader(Movable):
             var words = _bytes_of(self.f, d, kind, 0, dtype)
             answer.put(result_shaped(path.copy(), dtype, shape, io_reordered(Span(words), dims, fn_item_bytes(dtype), True)))
             return
-        var re = -1
-        var im = -1
-        for k in range(len(self.f.types[kind].names)):  # small-loop(the compound's members)
-            re = k if self.f.types[kind].names[k] == "real" else re
-            im = k if self.f.types[kind].names[k] == "imag" else im
-        if re < 0 or im < 0:
-            raise _refused("the numbers of '" + name + "' have no real and imaginary parts")
-        var re_type = self.f.types[kind].members[re]
-        var im_type = self.f.types[kind].members[im]
-        var single = h5_natural(self.f, re_type) == FN_F32 and h5_natural(self.f, im_type) == FN_F32
+        var parts = self.complex_parts(kind, name)
+        var single = h5_natural(self.f, parts[0]) == FN_F32 and h5_natural(self.f, parts[2]) == FN_F32
         var part = FN_F32 if single else FN_F64
-        var pairs = mat_pairs(_bytes_of(self.f, d, re_type, self.f.types[kind].offsets[re], part),
-                              _bytes_of(self.f, d, im_type, self.f.types[kind].offsets[im], part), count, fn_item_bytes(part))
+        var pairs = mat_pairs(_bytes_of(self.f, d, parts[0], parts[1], part), _bytes_of(self.f, d, parts[2], parts[3], part), count,
+                              fn_item_bytes(part))
         answer.put(result_shaped(path.copy(), FN_C64 if single else FN_C128, shape,
                                  io_reordered(Span(pairs), dims, 2 * fn_item_bytes(part), True)))
+
+    def complex_parts(self, kind: Int, name: String) raises -> List[Int]:
+        """The types and the places in an element of the numbers of `name`: the real part's, then the imaginary one's, -1 where the
+        numbers are real."""
+        ref t = self.f.types[kind]
+        if t.cls != H5T_COMPOUND:
+            return [kind, 0, -1, 0]
+        var re = -1
+        var im = -1
+        for k in range(len(t.names)):  # small-loop(the compound's members)
+            re = k if t.names[k] == "real" else re
+            im = k if t.names[k] == "imag" else im
+        if re < 0 or im < 0:
+            raise _refused("the numbers of '" + name + "' have no real and imaginary parts")
+        return [t.members[re], t.offsets[re], t.members[im], t.offsets[im]]
 
     def member(mut self, links: List[H5Link], name: String, of: String) raises -> Optional[H5Data]:
         """The numbers of the member `name` of a group, or nothing where it has none."""
@@ -262,10 +277,10 @@ struct _Reader(Movable):
             var data = self.member(links, "data", name)
             if not ir or not data or ir.value().count < n or data.value().count < n:
                 raise _refused("the sparse matrix '" + name + "' has fewer entries than its columns state")
-            if self.f.types[data.value().type_index].cls == H5T_COMPOUND:
-                raise Error("NotImplementedError: mojolearn.io.loadmat: the sparse matrix '" + name + "' is complex; sparse matrices hold real numbers here")
             var places = _wholes_of(self.f, ir.value())
-            var values = h5_f64_values(self.f, data.value(), data.value().type_index)
+            var kind = data.value().type_index
+            var parts = self.complex_parts(kind, name)
+            var values = _reals_of(self.f, data.value(), parts[0], parts[1])
             for j in range(cols):  # the columns, in order
                 if starts[j] < 0 or starts[j + 1] < starts[j] or starts[j + 1] > n:
                     raise _refused("the column starts of the sparse matrix '" + name + "' fall")
@@ -277,6 +292,13 @@ struct _Reader(Movable):
                     entries.value.append(bitcast[DType.uint64](values[k]))
             if starts[0] != 0:
                 raise _refused("the column starts of the sparse matrix '" + name + "' do not begin at 0")
+            if parts[2] >= 0:
+                var others = _reals_of(self.f, data.value(), parts[2], parts[3])
+                var imaginary = List[UInt64](capacity=n)
+                for k in range(n):  # the entries, in the order above
+                    imaginary.append(bitcast[DType.uint64](others[k]))
+                answer.complex_matrix(path, entries, imaginary^)
+                return
         answer.matrix(path, entries)
 
     def struct_into(mut self, mut answer: IoAnswer, path: String, name: String, item: _Item, ask: MatAsk, depth: Int) raises:
