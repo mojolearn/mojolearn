@@ -31,15 +31,6 @@ def fn_resampled_find(name: String) -> Int:
     return RESAMPLED_RULE if name == "stats.bootstrap" or name == "stats.permutation_test" else -1
 
 
-def fn_resampled_words(name: String) -> String:
-    """What the refusal of an argument without a rule adds. Error path only."""
-    if name == "stats.bootstrap":
-        return String(". Its rule gives gradients with respect to data, of one or two samples of one dimension")
-    if name == "stats.permutation_test":
-        return String(". Its rule gives gradients with respect to data, of the statistic: the p-value counts rearrangements")
-    return String("")
-
-
 def fn_resampled_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula (module note); -1: no rule for these arguments."""
     var samples = s.items(String("data"))
@@ -148,8 +139,6 @@ def _bootstrap(call: RuleCall, mut s: RuleStatement, samples: List[Int], what: S
 
 def _interval(call: RuleCall, mut s: RuleStatement, samples: List[Int], sizes: List[Int], what: String, share: Float64, line: Int,
               ordered: Int, drawn: Int, paired: Bool) raises -> Int:
-    var side = call.text("alternative", String("two-sided"))
-    var tail = (1.0 - call.real("confidence_level", 0.95)) * (0.5 if side == "two-sided" else 1.0)
     var how = call.text("method", String("BCa")).lower()
     var estimate = named_statistic(s, what, samples, share, 1)
     if estimate < 0 or (how != "percentile" and how != "basic" and how != "bca"):
@@ -178,6 +167,14 @@ def _interval(call: RuleCall, mut s: RuleStatement, samples: List[Int], sizes: L
             cubes = third if cubes < 0 else s.p.add(cubes, third)
             squares = second if squares < 0 else s.p.add(squares, second)
         turn = s.formula(String("a/(6*b*sqrt(b))"), [String("a"), String("b")], [cubes, squares])
+    return interval_ends(call, s, estimate, ordered, drawn, how, middle, turn)
+
+
+def interval_ends(call: RuleCall, mut s: RuleStatement, estimate: Int, ordered: Int, drawn: Int, how: String, middle: Int, turn: Int) raises -> Int:
+    """The two ends of the interval `how` (a method's word in lower case) from the ordered distribution: of 'bca', `middle` is z0 and `turn`
+    the acceleration. The statistic is whatever formed the distribution, a named one or a saved program (optimize/rules_resampled_program.mojo)."""
+    var side = call.text("alternative", String("two-sided"))
+    var tail = (1.0 - call.real("confidence_level", 0.95)) * (0.5 if side == "two-sided" else 1.0)
     var ends = List[Int]()
     var places = _counting(s.p, drawn)
     var known = s.p.line(s.answer)
