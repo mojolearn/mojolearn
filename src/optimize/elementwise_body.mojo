@@ -158,7 +158,7 @@ def _root_next[W: DType](prm: MutPointer[Scalar[W], MutAnyOrigin], st: MutPointe
         state = EW_DONE
     elif _alike(f1, f2):
         state = EW_NO_SIGN
-    elif not (_finite(x1) and _finite(x2)) or uisnan(f1) or uisnan(f2):
+    elif not (_finite(x1) and _finite(x2)) or (uisnan(f1) and uisnan(f2)):  # (beside one NaN the search goes on, as scipy's)
         state = EW_NOT_FINITE
     elif ult(apart, tol):
         state = EW_DONE
@@ -210,7 +210,10 @@ def _root_take[W: DType](prm: MutPointer[Scalar[W], MutAnyOrigin], st: MutPointe
         var floor = prm[unsafe_offset=ET_FATOL]
         var share = prm[unsafe_offset=ET_FRTOL]
         if ugt(share, unum[W, 0.0]()):
-            floor = uadd(floor, umul(share, _less_of(uabs(st[unsafe_offset=SE_F1]), uabs(f))))
+            var least = _less_of(uabs(st[unsafe_offset=SE_F1]), uabs(f))
+            if uisnan(least):  # (f(xr) is no number: the share is of the end where f is one)
+                least = uabs(st[unsafe_offset=SE_F1])
+            floor = uadd(floor, umul(share, least))
         st[unsafe_offset=SE_FLOOR] = floor
         iw[unsafe_offset=IE_PHASE] = Int32(2)
     else:  # ([1] Figure 1, the first diamond)
@@ -503,7 +506,9 @@ def _open[KIND: Int, W: DType](inp: MutPointer[Scalar[W], MutAnyOrigin], st: Mut
         var xl = inp[unsafe_offset=BI_XL0]
         var low = _low[W](inp, given, BI_XMIN)
         var high = _high[W](inp, given, BI_XMAX)
-        var xr = inp[unsafe_offset=BI_XR0] if _given(given, BI_XR0) else _less_of(uadd(xl, unum[W, 1.0]()), high)
+        # an end not given: a unit away, or an eighth of the room to the limit where that is less
+        var xr = inp[unsafe_offset=BI_XR0] if _given(given, BI_XR0) else uadd(
+            xl, _less_of(udiv(usub(high, xl), unum[W, 8.0]()), unum[W, 1.0]()))
         var factor = _factor[W](inp, given, BI_FACTOR)
         if not ugt(factor, unum[W, 1.0]()):
             iw[unsafe_offset=IE_STATE] = Int32(EW_NO_FACTOR)
