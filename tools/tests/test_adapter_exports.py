@@ -22,6 +22,8 @@ R_DEFINED = re.compile(r"^(?:`([^`\n]+)`|([A-Za-z.][\w.]*)) *<- ", re.M)
 JULIA_DEFINED = re.compile(r"^[ \t]*(?:(?:@\w+ )*(?:function|const|module|(?:mutable )?struct|abstract type|macro) +([\w!]+)"
                            r"|([\w!]+)\(.*\)[^=()\n]*=)", re.M)
 RUST_DEFINED = re.compile(r"\bpub (?:unsafe |const )*(?:struct|enum|fn|trait|type|const|static) (\w+)|\bpub use [\w:]+::(\w+);")
+#: a definition that starts a line of Python
+PYTHON_DEFINED = re.compile(r"^(?:def |class )?(\w+)(?: = |\(|:)", re.M)
 #: Python's tables of public names: those that hold the objects, and those that hold their names as texts
 PYTHON_TABLES = {"_generated_functions.py": (("FUNCTIONS", "METHOD_BODIES", "CLASS_METHODS", "FROZEN", "OBJECTS"), ()),
                  "_generated_constants.py": (("CONSTANTS",), ()),
@@ -72,9 +74,17 @@ def python_table(text, name):
 
 def python_lists(root):
     package, exported, defined = root / "python_capi" / "mojolearn_capi", [], set()
+    others = {}  # {a file beside the tables', without .py: the names it defines}
     for file, (held, said) in PYTHON_TABLES.items():
         text = (package / file).read_text(encoding="utf-8")
-        defined |= {"%s: %s" % (file, n) for n in re.findall(r"^(?:def |class )?(\w+)(?: = |\(|:)", text, re.M)}
+        defined |= {"%s: %s" % (file, n) for n in PYTHON_DEFINED.findall(text)}
+        # a table's entry may be made by a name of a file beside it (`'DdeResult': _record_class('DdeResult')`): it is defined when
+        # that file defines it
+        for module, listed in re.findall(r"^from \.(\w+) import (\([^)]*\)|[^#\n]*)", text, re.M):
+            beside = package / (module + ".py")
+            if module not in others:
+                others[module] = set(PYTHON_DEFINED.findall(text_of(beside))) if beside.exists() else set()
+            defined |= {"%s: %s" % (file, n) for n in re.findall(r"\w+", re.sub(r"#.*", "", listed)) if n in others[module]}
         found = [n.id for t in held for n in ast.walk(python_table(text, t)) if isinstance(n, ast.Name)]
         for t in said:
             table = python_table(text, t)
@@ -113,12 +123,14 @@ PLANTED = {
     "rust": ({"rust/mojolearn/src/lib.rs": "pub use estimators::*;\npub use runtime::{\n    // why\n    Matrix, Gone,\n};\n",
               "rust/mojolearn/src/runtime.rs": "pub struct Matrix;\nstruct Gone;\n"}, ["runtime::Gone"]),
     "python": ({"python_capi/mojolearn_capi/_generated_functions.py":
-                "def f(x):\n    return x\n\n\nFUNCTIONS = {\n    '': {'f': f, 'g': gone},\n}\nMETHOD_BODIES = {\n}\n"
+                "from ._runtime import _made, _lost  # noqa: F401\n\n\ndef f(x):\n    return x\n\n\n"
+                "FUNCTIONS = {\n    '': {'f': f, 'g': gone, 'R': _made('R'), 'S': _lost('S')},\n}\nMETHOD_BODIES = {\n}\n"
                 "CLASS_METHODS = ()\nFROZEN = {}\nOBJECTS = {\n}\n",
+                "python_capi/mojolearn_capi/_runtime.py": "def _made(name):\n    return name\n",
                 "python_capi/mojolearn_capi/_generated_constants.py": "E = 2.7\nCONSTANTS = {\n    '': {'e': E},\n}\n",
                 "python_capi/mojolearn_capi/_generated_estimators.py":
                 "class A(object):\n    pass\n\n\nESTIMATORS = ('A',)\nPUBLIC_DEFS = ()\nMODULES = {\n    'm': ('A', 'B'),\n}\n"},
-               ["_generated_estimators.py: B", "_generated_functions.py: gone"]),
+               ["_generated_estimators.py: B", "_generated_functions.py: _lost", "_generated_functions.py: gone"]),
     "lean": ({"lean/Mojolearn.lean": "import Mojolearn.Runtime\nimport Mojolearn.Gone\n", "lean/Mojolearn/Runtime.lean": "\n"},
              ["Mojolearn.Gone"]),
     "matlab": ({"matlab/mojolearn/+mojolearn/KMeans.m": "classdef KMeans < mojolearn.Model\nend\n",

@@ -42,7 +42,7 @@
         "iterations", "degree", "smoother_omega", "random_state", "device"
       ],
       "outputs": [{"name": "hierarchy", "kind": "data", "dtype": "U32", "shape": "[...]", "entry": true, "doc": "The hierarchy, a uint32 array: one V cycle as a linear operator, which every solver of sparse.linalg takes as its preconditioner M."}],
-      "conformance": {"refusal": {"param": "CF", "kind": "str", "value": "RS", "text": "ValueError: mojolearn.sparse.linalg: CF 'RS' is not available: 'PMIS' chooses the coarse unknowns; the first pass of 'RS' visits them one after another, each visit changing the next, and is not offered"}, "verify_none": "Its answer is a hierarchy, whose matrices, sizes and cycle the verify tests of verify_lanes.d/multigrid_w1204.json read by multigrid_level, multigrid_levels and operator_apply."}
+      "conformance": {"refusal": {"param": "CF", "kind": "str", "value": "RS", "text": "ValueError: mojolearn.sparse.linalg: CF 'RS' is not available: 'PMIS' chooses the coarse unknowns; the first pass of 'RS' visits them one after another, each visit changing the next, and is not offered"}}
     },
     {
       "name": "smoothed_aggregation_hierarchy",
@@ -64,7 +64,7 @@
         "iterations", "degree", "smoother_omega", "random_state", "device"
       ],
       "outputs": {"like": "ruge_stuben_hierarchy"},
-      "conformance": {"refusal": {"param": "aggregate", "kind": "str", "value": "standard", "text": "ValueError: mojolearn.sparse.linalg: aggregate 'standard' is not available: 'mis' gathers the groups around an independent set of distance two; the passes of 'standard' visit the unknowns one after another, and are not offered"}, "verify_none": "As ruge_stuben_hierarchy."}
+      "conformance": {"refusal": {"param": "aggregate", "kind": "str", "value": "standard", "text": "ValueError: mojolearn.sparse.linalg: aggregate 'standard' is not available: 'mis' gathers the groups around an independent set of distance two; the passes of 'standard' visit the unknowns one after another, and are not offered"}}
     },
     {
       "name": "multigrid_solve",

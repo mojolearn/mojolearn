@@ -1,0 +1,8 @@
+diff --git a/image/rules_ndimage.mojo b/image/rules_ndimage.mojo
+--- a/image/rules_ndimage.mojo
++++ b/image/rules_ndimage.mojo
+@@ -1089,3 +1089,3 @@
+         if a == real_axis and length >= 0:
+-            over = length
++            over = d  # SABOTAGE w1228a-real-length-unread: a real transform's frequencies over its own length, not the array's
+         elif d > 1:  # (from the middle on the frequencies are below 0)

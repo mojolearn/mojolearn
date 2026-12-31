@@ -43,6 +43,24 @@ multitaper. Refused by name: the wavelet dmey (its filter is a table that no for
 method='fft', istft along other axes than the last two, spectrogram modes other than 'psd', stft
 detrending with a boundary, Pelt models other than 'l2' and custom costs.
 
+## Gradients in a setting (lane w1228)
+
+A setting given to a session's call as a tensor (`{"@value": i}`) that requires a gradient. The last two rows are `ndimage`'s,
+which has no page of its own.
+
+| function | settings that take a gradient | how |
+|---|---|---|
+| `whittaker_henderson` | `lamb` (beside the signal and the weights) | the answer x solves (W + lamb D'D) x = W y, so one solve with the same symmetric matrix, v = (W + lamb D'D)^-1 g, gives W v in y, v (y - x) in the weights and -(D v)'(D x) in lamb. Both solves are bands in float64 along the signal, of any length: without weights the function itself; with weights, which may be 0, `linalg.solve_banded` of v beside lamb D v (`_weighted_solve`). The penalty `'reml'` chooses is refused, as is lamb = 0 beside a weight of 0 |
+| `freqs`, `freqs_zpk` | `worN` where it lists the frequencies (a 1-D tensor, of one element too), the gain `k` (a tensor of no axis) | the response written again and differentiated (`src/signal/rules_systems.mojo` `_response`) |
+| `ndimage.gaussian_filter`, `gaussian_filter1d`, `gaussian_laplace`, `gaussian_gradient_magnitude` | `sigma`, one number or one a filtered axis | at the radius the call has: d y / d sigma = sigma (the pass two orders up, less c times the pass), c the sum of the weights of order 2 (`src/image/rules_ndimage.mojo` `_gaussian`) |
+| `ndimage.fourier_gaussian` | `sigma`, one number or one an axis | y = x h: d y / d sigma_a = -4 pi^2 sigma_a f_a^2 y, f_a the frequency over the axis' length (`_fourier_width`) |
+
+Where an axis has sigma 0, `gaussian_filter` leaves it as it is, as SciPy does. At an order above 0 that is a jump, so a gradient
+in sigma is refused there; the gradient in the input is served.
+
+The radius of a Gaussian is a whole number, `int(truncate * sigma + 0.5)`: where sigma passes a value at which it changes, the
+answer jumps, and the gradient does not say so. A `radius` given stays.
+
 ## Pinned decisions (hazard rows)
 
 | Decision | Rule |

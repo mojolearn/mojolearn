@@ -9,6 +9,14 @@ beside the functions since lane w1110e, answered by astro/rule_rows_astro.mojo),
   astro.propagate_orbits, ballistic_trajectory   without drag or J2 the same; else the motion written by 48 or fewer Runge-Kutta steps,
                                      whatever integrator the call names: the derivative of the motion, not of the integrator's steps
 
+THE FORCE'S CONSTANTS (lane w1227, 2026-12-31): mu, j2, r_eq, the drag's numbers and g are array arguments of the functions, one
+number or one a body, so each has its gradient as the state has. No equation is added for them. Two bodies: the motion in units
+where a body's distance l and the constant are 1 is the same for every mu, x(t; r, v, mu) = l X(r / l, v / s, t s / l) with
+s = sqrt(mu / l), so the unit of speed moves with mu and everything after it is the chain rule. Of the elements, the inclination and
+the node are the orbit's plane, r x v, whatever mu is: 0, and not the rounding of two halves that cancel. The other motions: the
+constants enter each stage of the steps written here, whose derivative is the sensitivity equations' by the same steps (dS/dt = J S +
+df/dmu, S the state's derivative). A constant the force model does not read has the gradient 0.
+
 REFUSED in words: circular and equatorial orbits for the elements they do not have; more than 48 output times of a motion with drag; a
 motion written again that is not the function's own.
 
@@ -17,8 +25,10 @@ none."""
 from autograd.function_rule_kit import RuleCall, RULE_LE
 from autograd.function_rule_parts import EMBEDDINGS_FIRST
 from autograd.function_rule_state import RuleStatement, stated_checked
+from autograd.function_rule_steps import _spread
 from autograd.function_rule_support import _moving
 from autograd.function_rules_expr import rule_row
+from autograd.rule_text import rule_cut
 
 comptime ORBITS_RULE = EMBEDDINGS_FIRST + 1
 
@@ -29,6 +39,9 @@ astro.vincenty_direct,astro.state_to_kepler,astro.kepler_propagate,astro.propaga
 comptime _MOST_STEPS = 48
 comptime _RADIAN = 57.29577951308232
 comptime _EARTH = 398600441800000.0
+
+#: the constants of the functions' forces, every name one of them takes
+comptime _CONSTANTS: StaticString = "mu,j2,r_eq,ballistic_coefficient,rho0,h0,scale_height,omega,g"
 
 
 def orbits_find(name: String) raises -> Int:
@@ -41,7 +54,9 @@ def orbits_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if orbits_find(name) < 0:
         return String("")
-    return String(". Its rule serves the state, the times and the points; the constants are numbers")
+    if name == "astro.vincenty_direct":
+        return String(". Its rule serves the point, the azimuth and the distance; the tolerance is a number")
+    return String(". Its rule serves the state, the times and the force's constants; the steps, the tolerances and t0 are numbers")
 
 
 def orbits_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
@@ -57,9 +72,26 @@ def orbits_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     if call.name == "astro.vincenty_direct":
         return _geodesic(call, s)
+    var made: Int
     if call.name == "astro.state_to_kepler":
-        return _elements_of(call, s)
-    return _two_bodies(call, s) if _closed(call) else _motion(call, s)
+        made = _elements_of(call, s)
+    else:
+        made = _two_bodies(call, s) if _closed(call) else _motion(call, s)
+    if made < 0:
+        return made
+    # a constant the answer does not move with (J2 under two bodies, the drag's numbers without drag) has the gradient 0
+    var names = rule_cut(String(_CONSTANTS), ord(","))
+    for k in range(len(names)):  # small-loop(the constants)
+        if s.wants(names[k]):
+            var none = s.p.scale(s.total(s.arg(names[k])), Float32(0))
+            made = s.p.add(made, s.p.reshape(none, List[Int](length=s.p.rank(made), fill=1)))
+    return made
+
+
+def _constant(call: RuleCall, mut s: RuleStatement, name: String, default: Float64) raises -> Int:
+    """Constant `name` of the force, (bodies, 1) or one number, (1, 1)."""
+    var v = s.number_or(call, name, default)
+    return s.p.reshape(v, [s.p.shapes[v].count(), 1])
 
 
 # ================================================================================================ angles
@@ -143,13 +175,13 @@ def _geodesic(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 # ================================================================================================ two bodies
-def _state_of(mut s: RuleStatement, r: Int, v: Int, mu: Float64, mut lengths: Int, mut speeds: Int) raises -> List[Int]:
-    """The six numbers of each body, (bodies, 1) each, in units where the body's distance and the constant are 1."""
-    var bodies = s.p.shapes[r].count() // 3
-    var place = s.p.reshape(r, [bodies, 3])
-    var speed = s.p.reshape(v, [bodies, 3])
+def _state_of(mut s: RuleStatement, r: Int, v: Int, mu: Int, mut lengths: Int, mut speeds: Int) raises -> List[Int]:
+    """The six numbers of each body, (bodies, 1) each, or (1, 1) of what all of them share, in units where the body's distance and
+    the constant `mu` (`_constant`) are 1: the unit of speed moves with mu, and with nothing else."""
+    var place = s.p.reshape(r, [s.p.shapes[r].count() // 3, 3])
+    var speed = s.p.reshape(v, [s.p.shapes[v].count() // 3, 3])
     lengths = s.hold(s.p.sqrt(s.p.sum(s.p.mul(place, place), [1])))
-    speeds = s.hold(s.formula(String("sqrt(m/l)"), [String("m"), String("l")], [s.constant(mu), lengths]))
+    speeds = s.formula(String("sqrt(m/l)"), [String("m"), String("l")], [mu, lengths])
     var near = s.p.div(place, lengths)
     var slow = s.p.div(speed, speeds)
     var parts = List[Int]()
@@ -169,13 +201,16 @@ def _elements_of(call: RuleCall, mut s: RuleStatement) raises -> Int:
     e_z |h| and e.node, nu from (r.v) |h| and h^2 - r."""
     var r = s.arg(String("r"))
     var v = s.arg(String("v"))
-    if r < 0 or v < 0 or s.p.shapes[r].count() != s.p.shapes[v].count() or call.output > 5:
+    if r < 0 or v < 0 or call.output > 5:
         return -1
     var lengths = -1
     var speeds = -1
-    var parts = _state_of(s, r, v, call.real("mu", _EARTH), lengths, speeds)
+    var mu = _constant(call, s, String("mu"), _EARTH)
+    if call.output == 2 or call.output == 3:  # (the orbit's plane: module note)
+        mu = s.hold(mu)
+    var parts = _state_of(s, r, v, mu, lengths, speeds)
     var unit = _RADIAN if call.truth("deg", False) else 1.0
-    var known = s.p.reshape(s.answer, [s.p.dim(parts[0], 0), 1])
+    var known = s.p.reshape(s.answer, [call.out_shape.count(), 1])
     var names = _six()
     var common = String("R=sqrt(x*x+y*y+z*z); W=a*a+b*b+c*c; D=x*a+y*b+z*c; H=y*c-z*b; I=z*a-x*c; J=x*b-y*a; T=W-1/R; ")
     var made: Int
@@ -217,15 +252,13 @@ def _two_bodies(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var r = s.arg(String("r0"))
     var v = s.arg(String("v0"))
     var time = s.arg(String("t") if call.name.endswith("kepler_propagate") else String("t_eval"))
-    if r < 0 or v < 0 or time < 0 or s.p.shapes[r].count() != s.p.shapes[v].count() or call.output > 1 or len(s.others) != 1:
+    if r < 0 or v < 0 or time < 0 or call.output > 1 or len(s.others) != 1:
         return -1
     var times = s.p.shapes[time].count()
     var lengths = -1
     var speeds = -1
-    var parts = _state_of(s, r, v, call.real("mu", _EARTH), lengths, speeds)
-    var bodies = s.p.dim(parts[0], 0)
-    if call.out_shape.count() != bodies * times * 3:
-        return -1
+    var parts = _state_of(s, r, v, _constant(call, s, String("mu"), _EARTH), lengths, speeds)
+    var bodies = call.out_shape.count() // (3 * times)  # (what has one item for all of them is broadcast)
     var since = s.p.reshape(time, [1, times])
     if not call.name.endswith("kepler_propagate"):
         since = s.p.sub(since, s.p.reshape(s.number_or(call, String("t0"), 0.0), [1, 1]))
@@ -293,18 +326,18 @@ def _motion(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var r = s.arg(String("r0"))
     var v = s.arg(String("v0"))
     var time = s.arg(String("t_eval"))
-    if r < 0 or v < 0 or time < 0 or s.p.shapes[r].count() != s.p.shapes[v].count() or call.output > 1:
+    if r < 0 or v < 0 or time < 0 or call.output > 1:
         return -1
     var times = s.p.shapes[time].count()
-    var bodies = s.p.shapes[r].count() // 3
-    if times > _MOST_STEPS or call.out_shape.count() != bodies * times * 3:
+    var bodies = call.out_shape.count() // (3 * times)
+    if times > _MOST_STEPS:
         return -1
     var steps = _MOST_STEPS // times
     var names = _six()
     var numbers = List[Int]()
     var texts = _force(call, s, names, numbers)
-    var place = s.p.reshape(r, [bodies, 3])
-    var speed = s.p.reshape(v, [bodies, 3])
+    var place = _spread(s.p, s.p.reshape(r, [s.p.shapes[r].count() // 3, 3]), [bodies, 3])
+    var speed = _spread(s.p, s.p.reshape(v, [s.p.shapes[v].count() // 3, 3]), [bodies, 3])
     var state = List[Int]()
     for k in range(6):  # small-loop(the state)
         state.append(s.p.narrow(place if k < 3 else speed, 1, k % 3, 1))
@@ -352,30 +385,36 @@ def _force(call: RuleCall, mut s: RuleStatement, mut names: List[String], mut nu
     """The acceleration along x, y and z as expressions of the state x, y, z, a, b, c and the constants appended here."""
     var falls = call.name == "astro.ballistic_trajectory"
     var model = String("drag") if falls else call.text("force_model", String("two_body"))
-    var drags = (falls or model.endswith("drag")) and call.real("ballistic_coefficient", 0.0) != 0.0
+    var drags = (falls or model.endswith("drag")) and (s.arg(String("ballistic_coefficient")) >= 0
+                                                       or call.real("ballistic_coefficient", 0.0) != 0.0)
     names.append(String("m"))
-    numbers.append(s.constant(call.real("g", 9.80665) if falls else call.real("mu", _EARTH)))
+    numbers.append(_constant(call, s, String("g"), 9.80665) if falls else _constant(call, s, String("mu"), _EARTH))
     var common = String("")
     var parts: List[String] = [String("x-x"), String("y-y"), String("z-z-m")]
     if not falls:
         names.append(String("q"))
-        numbers.append(s.constant(call.real("r_eq", 6378137.0)))
+        numbers.append(_constant(call, s, String("r_eq"), 6378137.0))
         common = String("S=x*x+y*y+z*z; R=sqrt(S); K=m/(S*R); ")
         parts = [String("0-K*x"), String("0-K*y"), String("0-K*z")]
         if model.startswith("j2"):
             names.append(String("j"))
-            numbers.append(s.constant(call.real("j2", 0.00108262668)))
+            numbers.append(_constant(call, s, String("j2"), 0.00108262668))
             common += "C=1.5*j*K*(q/R)*(q/R); F=5*z*z/S; "
             parts[0] += "+C*x*(F-1)"
             parts[1] += "+C*y*(F-1)"
             parts[2] += "+C*z*(F-3)"
     if drags:
         var added: List[String] = [String("k"), String("h"), String("l"), String("o")]
-        var values: List[Float64] = [0.5 * call.real("rho0", 1.225) * call.real("ballistic_coefficient", 0.0), call.real("h0", 0.0),
-                                     call.real("scale_height", 8500.0), 0.0 if falls else call.real("omega", 7.292115e-05)]
+        var density = _constant(call, s, String("rho0"), 1.225)
+        var coefficient = _constant(call, s, String("ballistic_coefficient"), 0.0)
+        var weight = s.p.mul(density, coefficient)
+        var values: List[Int] = [s.p.scale(weight, Float32(0.5))]
+        values.append(_constant(call, s, String("h0"), 0.0))
+        values.append(_constant(call, s, String("scale_height"), 8500.0))
+        values.append(s.constant(0.0) if falls else _constant(call, s, String("omega"), 7.292115e-05))
         for k in range(4):  # small-loop(the air's constants)
             names.append(added[k].copy())
-            numbers.append(s.constant(values[k]))
+            numbers.append(values[k])
         common += "U=a+o*y; V=b-o*x; N=U*U+V*V+c*c; "
         common += "D=k*exp(0-(" + (String("z") if falls else String("R-q")) + "-h)/l)*where(gt(N,0),sqrt(where(gt(N,0),N,1)),0); "
         parts[0] += "-D*U"

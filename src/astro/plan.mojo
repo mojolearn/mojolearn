@@ -42,6 +42,15 @@ shared by every body).
     24 .. 27  8 .. 11 on a given ellipsoid (the same slots and words)                                        F_ELL's six
     28 .. 32  propagate, RK23, DOP853, Radau, BDF, LSODA (21's slots and words, more scratch; more float words behind
               F_LEN and more ints behind W_LEN: astro/orbit_ivs.mojo)
+    33 .. 37  28 .. 32 with constants given body by body (lane w1227, below)
+
+A FORCE'S CONSTANTS BODY BY BODY (lane w1227, 2026-12-31): mu, J2, r_eq, the drag's numbers and g (F_MU .. F_G) are one
+float word each of a call that gives each as one number of the host. One given otherwise (one value a body, or a number
+that lies on the device) is an array of the call: bit k of OW_GIVEN for constant F_ word k, bit k of OW_EACH where it has a
+value for each body. Their addresses follow the outputs', in the order of k, and their words stand one array after another
+in slot ASTRO_CONSTANTS_SLOT, which no operation that takes one uses otherwise. 17 .. 23 read them once a body
+(astro/orbit.mojo `forces_of_body`); the steps of 28 .. 32 read the float words at every evaluation, so with such
+constants they are operations of their own, whose bodies keep theirs in their scratch, and 28 .. 32 test nothing.
 """
 
 comptime ASTRO_OP_NUMERIC_MODE = 0
@@ -79,7 +88,12 @@ comptime ASTRO_OP_PROPAGATE_DOP853 = 29
 comptime ASTRO_OP_PROPAGATE_RADAU = 30
 comptime ASTRO_OP_PROPAGATE_BDF = 31
 comptime ASTRO_OP_PROPAGATE_LSODA = 32
-comptime ASTRO_OPERATIONS = 33
+#: 28 .. 32, in their order, with a force's constants given body by body (module note)
+comptime ASTRO_OP_PROPAGATE_RK23_BODIES = 33
+comptime ASTRO_OP_PROPAGATE_LSODA_BODIES = 37
+comptime ASTRO_OPERATIONS = 38
+#: how far such an operation is past its own
+comptime ASTRO_BODIES_SHIFT = ASTRO_OP_PROPAGATE_RK23_BODIES - ASTRO_OP_PROPAGATE_RK23
 #: The most float words of a call: F_LEN, or with the coefficients of 28 .. 32 behind them (LSODA's 322, DOP853's fewer)
 comptime ASTRO_MOST_FLOATS = 1024
 #: how far a frame's operation on a given ellipsoid is past its WGS-84 one (no code of the table)
@@ -87,6 +101,9 @@ comptime ASTRO_GIVEN_SHIFT = ASTRO_OP_GEODETIC_TO_ECEF_GIVEN - ASTRO_OP_GEODETIC
 
 #: The most buffer slots of one call (inputs, outputs and the scratch slot together).
 comptime ASTRO_SLOTS = 9
+#: The slot of the constants given body by body, and how many constants there are (F_MU .. F_G; module note)
+comptime ASTRO_CONSTANTS_SLOT = 8
+comptime ASTRO_CONSTANTS = 9
 
 # ---------------------------------------------------------------- integer words (the table's List[Int])
 comptime W_N = 0  # items
@@ -110,12 +127,14 @@ comptime OW_MAXIT = W_OP + 10  # Vincenty's iteration cap, Kepler's Newton count
 comptime OW_T = W_OP + 11  # output times T (19..23)
 comptime OW_FORCE = W_OP + 12  # the force model (ASTRO_FORCE_*)
 #: lane w891: which slots are device memory, bit s for slot s (an array lent there, core/device_lent.mojo, and the outputs of
-#: such a call); 0 on the CPU column
+#: such a call); bit ASTRO_SLOTS + k for constant k of OW_GIVEN; 0 on the CPU column
 comptime W_LENT = W_OP + 13
-comptime W_LEN = W_OP + 14
+comptime OW_GIVEN = W_OP + 14  # bit k: constant k (F_MU + k) stands in ASTRO_CONSTANTS_SLOT, not in the float words
+comptime OW_EACH = W_OP + 15  # bit k: with one value a body
+comptime W_LEN = W_OP + 16
 
 # ---------------------------------------------------------------- float words (the table's List[Float64])
-comptime F_PARAM = 0  # 14: radius; 15, 16: tol; 17..19: mu
+comptime F_PARAM = 0  # 14: radius; 15, 16: tol; 17..19: mu (F_MU)
 comptime F_ELL = 0  # 24 .. 27: a, b, e^2, e'^2, 1 - e^2, 1 - f (astro/geodesy.mojo `Ellipse`)
 comptime F_MU = 0
 comptime F_J2 = 1
@@ -165,7 +184,7 @@ def astro_slots(op: Int) -> Tuple[Int, Int]:
         return (1, 1)
     if op == ASTRO_OP_QUAT_TO_EULER or op == ASTRO_OP_EULER_TO_QUAT:
         return (1, 1)
-    if op >= ASTRO_OP_PROPAGATE_RK23 and op <= ASTRO_OP_PROPAGATE_LSODA:
+    if astro_is_ivs(op):
         return (3, 2)
     if op >= ASTRO_OP_GEODETIC_TO_ECEF_GIVEN and op <= ASTRO_OP_FROM_LOCAL_GIVEN:
         return astro_slots_of_frame(op - ASTRO_GIVEN_SHIFT)
@@ -194,7 +213,20 @@ def astro_is_propagate(op: Int) -> Bool:
 
 def astro_is_ivs(op: Int) -> Bool:
     """The propagators of astro/orbit_ivs.mojo."""
-    return op >= ASTRO_OP_PROPAGATE_RK23 and op <= ASTRO_OP_PROPAGATE_LSODA
+    return op >= ASTRO_OP_PROPAGATE_RK23 and op <= ASTRO_OP_PROPAGATE_LSODA_BODIES
+
+
+def astro_takes_constants(op: Int) -> Bool:
+    """Whether a constant of `op` may be given body by body: the Kepler operations and the propagators, but for those whose
+    form with such constants is an operation of its own."""
+    return (op >= ASTRO_OP_KEPLER_TO_STATE and op <= ASTRO_OP_PROPAGATE_YOSHIDA4) or op >= ASTRO_OP_PROPAGATE_RK23_BODIES
+
+
+def astro_constant_count(p: List[Int], k: Int) -> Int:
+    """The values of constant `k` in ASTRO_CONSTANTS_SLOT: 0 where it is a float word, else one, or one a body."""
+    if (p[OW_GIVEN] >> k) & 1 == 0:
+        return 0
+    return p[W_N] if (p[OW_EACH] >> k) & 1 != 0 else 1
 
 
 def astro_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) raises:
@@ -212,15 +244,26 @@ def astro_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
     if p[W_NIN] != nin or p[W_NOUT] != nout:
         raise Error("astro native ABI: operation " + String(op) + " has " + String(nin) + " inputs and "
                     + String(nout) + " outputs")
-    if len(a) != nin + nout:
-        raise Error("astro native ABI: operation " + String(op) + " takes " + String(nin + nout) + " addresses, got "
-                    + String(len(a)))
-    for i in range(len(a)):  # small-loop(at most ASTRO_SLOTS addresses)
-        if a[i] == 0:
-            raise Error("astro native ABI: null address " + String(i))
     var n = p[W_N]
     if n < 1 or n > ASTRO_MAX_WORDS:
         raise Error("astro native ABI: item count " + String(n))
+    var arrays = 0  # the constants given body by body
+    if p[OW_GIVEN] != 0 or op >= ASTRO_OP_PROPAGATE_RK23_BODIES:
+        var words = 0
+        for k in range(ASTRO_CONSTANTS):  # small-loop(the constants)
+            var count = astro_constant_count(p, k)
+            words += count
+            arrays += 1 if count > 0 else 0
+        if (not astro_takes_constants(op) or arrays == 0 or p[OW_GIVEN] >> ASTRO_CONSTANTS != 0
+                or words != p[W_CNT + ASTRO_CONSTANTS_SLOT]):
+            raise Error("astro native ABI: operation " + String(op) + " with constants " + String(p[OW_GIVEN])
+                        + " given body by body in " + String(p[W_CNT + ASTRO_CONSTANTS_SLOT]) + " words")
+    if len(a) != nin + nout + arrays:
+        raise Error("astro native ABI: operation " + String(op) + " takes " + String(nin + nout + arrays)
+                    + " addresses, got " + String(len(a)))
+    for i in range(len(a)):  # small-loop(the slots' and the constants' addresses)
+        if a[i] == 0:
+            raise Error("astro native ABI: null address " + String(i))
     var scr = p[W_NSCR]
     if astro_is_propagate(op):
         if (scr != ASTRO_WS if not ivs else scr < 1) or nin + nout + 1 > ASTRO_SLOTS:

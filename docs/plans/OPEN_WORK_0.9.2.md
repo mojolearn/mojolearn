@@ -206,8 +206,8 @@ Plans: `PYTORCH_ALIGNMENT_2026-12-21.md`, `SCIPY_NUMPY_ALIGNMENT_2026-12-21.md`,
 
 ## C. Fault coverage and verify (in progress: lane w598)
 
-SWEPT 2026-12-28. 1 DONE but for the five rows, which go when the first fault run reads their twins CAUGHT. 2, 3, 8 DONE (written;
-run on the CPU in r51); judged by method since: 7,365 endpoints, none owed. 4 and 7 WAIT for that fault run (the release's). 5 DONE (lanes w1084a
+SWEPT 2026-12-28. 1 DONE. 2, 3, 8 DONE (written;
+run on the CPU in r51); judged by method since: 7,365 endpoints, none owed. 4 and 7 WAIT for the first fault run (the release's). 5 DONE (lanes w1084a
 to w1084f, w1085). 6 DECIDED (stays). 9 DONE in the sources; the waiting rows of w902 and w904 are merged; the arms have never been
 run whole.
 
@@ -215,11 +215,10 @@ Plan: `FAULT_COVERAGE_MAP_2026-12-21.md` (1,365 public names since 2026-12-22; 1
 1. T0 DONE (lane w598, merged 2026-12-22): every fault arm names only real verify tests (570 named an unknown
    one, now 0; 1,990 of 1,998 reach a test); the apply check fails on an unknown name; the runner refuses before any
    build. The 8 arms that reached no test (2026-12-25, lanes w900, w900a and w908; written, not run):
-   - `nn_composed_group_state` cpu / gpu, `stream_fit_val_ahead` cpu / gpu and `scaler_fit_impl`: the same five patches
-     have a judged test now, in the rows `w900-group-state-cpu` / `-gpu`, `w900-stream-val-ahead-cpu` / `-gpu` and
-     `w900-float16-first-plus-one`. When those five rows read CAUGHT, delete the five
-     rows without a test (`coverage-autograd-nn_composed_group_state_*`, `coverage-sequence-stream_fit_val_ahead_*`,
-     `coverage-core-scaler_fit_impl`).
+   - `nn_composed_group_state` cpu / gpu, `stream_fit_val_ahead` cpu / gpu and `scaler_fit_impl`: each has a judged test
+     now (lane w900's: `identity.judged.param-groups-state-restored`, `.rnn-stream-validation`, `.median-float16`), named
+     in its own row. The five `w900-*` rows that gave the same five patches a second time are removed (lane w1226): one
+     row a patch, one build a fault.
    - `sequential_inputs_impl`: DELETED with the code it faulted (lane w908). No public call reached the two-byte store.
    - `native-sequence-release`: the body runs, and no public answer reads whether the pool's slot closed, so no verify
      test can judge it. The native check `src/checks/native_tests/seq_tensor_free_check.mojo` does (lane w921; written, not
@@ -2350,10 +2349,11 @@ settings that the rules of OTHER families still take as numbers, each a row of w
 
 | Function | Setting | What the rule needs |
 |---|---|---|
-| `astro.propagate_orbits`, `kepler_propagate`, `kepler_to_state` and its inverse | `mu`, `j2`, the drag's numbers | the sensitivity equations' (or the closed form's) derivative in the constants (`src/astro/rules_orbits.mojo`) |
-| `signal.whittaker_henderson` | `lamb` | the implicit rule of its solve in the penalty: -x' P x's derivative, one more solve (`src/signal/rules_systems.mojo`); 'reml' chooses its own |
-| `ndimage` Gaussian filters | `sigma` | the kernel's derivative in its width, for a held truncation (`src/image/rules_ndimage.mojo`) |
-| `signal.freqs`, `freqs_zpk` | `worN` given as frequencies | the rational function's derivative in the frequency (`src/signal/rules_systems.mojo`) |
+| `astro.propagate_orbits`, `kepler_propagate`, `kepler_to_state` and its inverse | `mu`, `j2`, the drag's numbers | WRITTEN by lane w1227 (2026-12-31; not compiled, not run), with `r_eq` and `ballistic_trajectory`'s `g` and drag: each one number or one a body, read where it lies; DECIDED BY the tests `identity.w1227.*` and `astro_check` (docs/families/astro.md) |
+
+Written by lane w1228 (2026-12-31; not compiled, not run): `signal.whittaker_henderson`'s `lamb`, `signal.freqs` and
+`freqs_zpk`'s `worN` (and the gain `k`), `sigma` of `ndimage`'s four Gaussian filters (docs/families/signal.md "Gradients in a
+setting"). Its audit w1228a added `ndimage.fourier_gaussian`'s `sigma`.
 
 ### The order, and when finite elements are decided (Andrew, 2026-12-30: "add to plan the order and to do it when those other things are in place")
 

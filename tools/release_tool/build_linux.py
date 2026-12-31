@@ -32,6 +32,8 @@ class BuildLinux:
                     cmd.append("--record-all")   # every unit of the CPU column runs (no prior record taken)
             if self.args.modes:
                 cmd += ["--modes", self.args.modes]
+            if CW.RS.value() == CW.RS.RELEASE:
+                cmd.append("--runtime-as-supplied=release")   # the runtime libraries unchanged (runtime_supplied.py)
             # THE COLUMN RECORDS IN R2 (lane w504, wired by w505): a release's CPU column takes, beside the box's own
             # records, those an earlier box of this version put; the map is a 0600 file staged beside the job (never a
             # URL in the job's environment) and removed here once the submit returned

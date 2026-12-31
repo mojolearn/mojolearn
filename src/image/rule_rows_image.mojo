@@ -5,7 +5,8 @@ THE RULE INTERFACE): `rule_rows_image(operation, ask, made)`, the answers of the
 neuralops, as autograd/rule_family.mojo asks a family for them.
 
   image/rules_windows.mojo        the extremes and ranks of ndimage's windows, by their own formulas (21000)
-  image/rules_ndimage.mojo        ndimage's filters, spline prefilters, geometric maps, spectra and labels (8975 .. 8980)
+  image/rules_ndimage.mojo        ndimage's filters, spline prefilters, geometric maps, spectra and labels (8975 .. 8980; the
+                                  Gaussian filters 21781)
   image/rules_fields.mojo         images resized and warped, by their own formulas (21780)
   image/rules_patches.mojo        feature_extraction.image's patches, by their own formulas (21110)
   image/rules_pixels.mojo         feature_extraction.image.img_to_graph, its own formula (21795)
@@ -22,7 +23,7 @@ from autograd.rule_door import RuleAsk, RuleMade, RULE_T_VALUES
 from autograd.rule_family import RuleFamily, rule_rows_of
 from image.rules_fields import FIELDS_FIRST, fields_find, fields_state, fields_words
 from image.rules_ndimage import (
-    FN_RULE_NDIMAGE_FIRST, FN_RULE_NDIMAGE_LAST, fn_ndimage_find, fn_ndimage_rule, fn_ndimage_words,
+    FN_RULE_NDIMAGE_FIRST, FN_RULE_NDIMAGE_GAUSSIAN, FN_RULE_NDIMAGE_LAST, fn_ndimage_find, fn_ndimage_rule, fn_ndimage_words,
 )
 from image.rules_patches import PATCHES_FIRST, patches_find, patches_state, patches_words
 from image.rules_pixels import PIXELS_RULE, pixels_outputs, pixels_state, pixels_words
@@ -38,6 +39,11 @@ neuralops.gcn_conv_backward#1,neuralops.spectral_conv1d_backward#1,neuralops.spe
 neuralops.sage_conv_backward#1,neuralops.sage_conv_backward#3|lin_l_weight,lin_r_weight
 neuralops.gcn_conv_backward#2,neuralops.sage_conv_backward#2|x,weight,edge_weight,lin_l_weight,lin_r_weight
 """
+
+
+def _of_ndimage(rule: Int) -> Bool:
+    """A rule of image/rules_ndimage.mojo."""
+    return (rule >= FN_RULE_NDIMAGE_FIRST and rule <= FN_RULE_NDIMAGE_LAST) or rule == FN_RULE_NDIMAGE_GAUSSIAN
 
 
 struct ImageRules(RuleFamily):
@@ -56,7 +62,7 @@ struct ImageRules(RuleFamily):
     @staticmethod
     def holds(rule: Int) -> Bool:
         return (rule == WINDOWS_FIRST or rule == PATCHES_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_LAYER or rule == NEURALOPS_DEEPONET
-                or rule == NEURALOPS_MPNN or rule == NEURALOPS_FORWARD or rule == PIXELS_RULE or (rule >= FN_RULE_NDIMAGE_FIRST and rule <= FN_RULE_NDIMAGE_LAST))
+                or rule == NEURALOPS_MPNN or rule == NEURALOPS_FORWARD or rule == PIXELS_RULE or _of_ndimage(rule))
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -66,12 +72,12 @@ struct ImageRules(RuleFamily):
 
     @staticmethod
     def traits(rule: Int) -> Int:
-        # (lane w1187: deeponet's bias, a trained number, may be a tensor)
-        return RULE_T_VALUES if rule == NEURALOPS_DEEPONET else 0
+        # (deeponet's bias, a trained number, and a Gaussian filter's sigma may be tensors)
+        return RULE_T_VALUES if rule == NEURALOPS_DEEPONET or rule == FN_RULE_NDIMAGE_GAUSSIAN else 0
 
     @staticmethod
     def inlines(rule: Int) -> Bool:
-        return rule >= FN_RULE_NDIMAGE_FIRST and rule <= FN_RULE_NDIMAGE_LAST
+        return _of_ndimage(rule)
 
     @staticmethod
     def constants(call: RuleCall) raises -> List[String]:
@@ -79,7 +85,7 @@ struct ImageRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
-        if rule <= FN_RULE_NDIMAGE_LAST:  # (neuralops' numbers are above every map's)
+        if _of_ndimage(rule):
             return fn_ndimage_rule(rule, call, r)
         return neuralops_rule(rule, call, r)
 

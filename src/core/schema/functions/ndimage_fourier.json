@@ -31,7 +31,7 @@
       "entry": {"operation": 29},
       "arrays": ["input", "output"],
       "params": [
-        {"name": "sigma", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "85": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The Gaussian's standard deviation, one value or one for each axis."},
+        {"name": "sigma", "type": "union", "default": null, "required": true, "pack": {"address": 4}, "forms": [{"accept": "number", "words": {"45": 1, "85": "value"}}, {"accept": "array", "words": {"45": 2}}], "kind_texts": ["", "", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}", "TypeError: mojolearn.ndimage: sigma must be a real number or a sequence of them, got {type}"], "stage": "fit_x", "value": "int|float|tuple|list", "doc": "The Gaussian's standard deviation, one value or one for each axis. In a session it may be a tensor that requires a gradient."},
         "n", "axis", "device"
       ]
     },

@@ -1,0 +1,8 @@
+diff --git a/astro/rules_orbits.mojo b/astro/rules_orbits.mojo
+--- a/astro/rules_orbits.mojo
++++ b/astro/rules_orbits.mojo
+@@ -407,3 +407,3 @@
+         var added: List[String] = [String("k"), String("h"), String("l"), String("o")]
+-        var density = _constant(call, s, String("rho0"), 1.225)
++        var density = s.hold(_constant(call, s, String("rho0"), 1.225))  # SABOTAGE w1227-air-density-held (lane w1227)
+         var coefficient = _constant(call, s, String("ballistic_coefficient"), 0.0)

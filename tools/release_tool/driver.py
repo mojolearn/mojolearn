@@ -285,10 +285,13 @@ def main(argv=None, doc=""):
     """The command (tools/release_capi.py passes its own module note as DOC: the help text)."""
     argv = sys.argv[1:] if argv is None else list(argv)
     doc = doc or __doc__
-    if CW.RS.enabled():
-        # (tools/ops/runtime_supplied.py) its wheels fail the release's audit; refused here before anything is built
+    if CW.RS.value() == CW.RS.EXPERIMENT:
+        # (tools/ops/runtime_supplied.py) its wheels fail the release's audit; refused here before anything is built. The
+        # switch at `release` ships the same files in a release: build-linux hands it to the box job, and the macOS pack
+        # and the audit read it from this process's environment
         raise SystemExit("release: REFUSING: %s=1 is an experiment build's switch, never a release's: unset it (the "
-                         "experiment is tools/cpu_central.sh build --runtime-as-supplied)" % CW.RS.SWITCH)
+                         "experiment is tools/cpu_central.sh build --runtime-as-supplied), or set it to %s to release the "
+                         "runtime libraries as supplied" % (CW.RS.SWITCH, CW.RS.RELEASE))
     if argv[:1] == ["candidate"]:
         ap = argparse.ArgumentParser(prog="release candidate")
         ap.add_argument("--commit", required=True)
