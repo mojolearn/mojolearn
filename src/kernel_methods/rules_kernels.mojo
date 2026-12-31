@@ -1095,20 +1095,27 @@ def _theta_pull(mut p: RuleProgram, g: Int, slopes: Int, cells: Int, kernels: In
     return p.reshape(total, dims)
 
 
-def member_process_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: Int, c: Int) raises -> Bool:
-    """A Gaussian process' mean: Y = K(X, X_train_) alpha_ std + mean, its kernel the fitted object, or the class's own
-    default 1 x RBF(1) where none was given."""
-    var m = call.whole("#X_train_", 0)
-    if m < 1 or not call.named("kernel"):
-        return False
-    var tree = List[KernelNode]()
+def member_process_tree(call: RuleCall, mut tree: List[KernelNode], d: Int) raises -> Int:
+    """The tree of a Gaussian process' kernel over `d` columns, the fitted object or the class's own default 1 x RBF(1) where none was
+    given; its root, -1 for a kernel without a rule. (The regressor's and the classifier's: lane w1268.)"""
+    if not call.named("kernel"):
+        return -1
     var root: Int
     if call.at("kernel") < 0:
         var one: List[Float64] = [1.0]
         root = _kernel_add(String("RBF"), [one^], List[Int](), String(""), List[Int](), tree)
     else:
         root = kernel_tree_of(_object_text(call, String("kernel")), tree)
-    if root < 0 or not _served(tree, d):
+    return root if root >= 0 and _served(tree, d) else -1
+
+
+def member_process_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int, d: Int, c: Int) raises -> Bool:
+    """A Gaussian process' mean: Y = K(X, X_train_) alpha_ std + mean, its kernel the fitted object, or the class's own
+    default 1 x RBF(1) where none was given."""
+    var m = call.whole("#X_train_", 0)
+    var tree = List[KernelNode]()
+    var root = member_process_tree(call, tree, d)
+    if m < 1 or root < 0:
         return False
     var rows = member_keep(r, call, state, String("X_train_"), [m, d])
     var weights = member_keep(r, call, state, String("alpha_"), [m, c])
@@ -1124,7 +1131,7 @@ def member_process_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n:
     var back = kernel_pull(p, tree, root, w, read_of)
     if back >= 0:  # (a constant kernel: nothing given, which is zeros)
         r.give(x, back)
-    var marks = _guard_rows(r, call, state, tree, m, d)
+    var marks = process_guard_rows(r, call, state, tree, m, d)
     var asked = KernelRead(x, marks, False, len(tree))
     var flag = kernel_guard(r.guard, tree, root, asked)
     if flag >= 0:
@@ -1132,7 +1139,7 @@ def member_process_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n:
     return True
 
 
-def _guard_rows(mut r: RuleBuild, call: RuleCall, state: Int, tree: List[KernelNode], m: Int, d: Int) raises -> Int:
+def process_guard_rows(mut r: RuleBuild, call: RuleCall, state: Int, tree: List[KernelNode], m: Int, d: Int) raises -> Int:
     """The fitted rows as a value of the guard where the guard of one of the objects (`kernel_guard`) reads them, else -1
     (a direction's reads x alone)."""
     for k in range(len(tree)):  # small-loop(a kernel's objects)

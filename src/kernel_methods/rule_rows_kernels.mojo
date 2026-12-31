@@ -31,6 +31,7 @@ from autograd.rule_door import (
 from autograd.rule_text import rule_cut, rule_row
 from kernel_methods.kernel_held import member_kernel_held
 from kernel_methods.kernel_text import member_kernel_list_text, member_kernel_text, member_theta_text
+from kernel_methods.rules_classifier import classifier_rule, classifier_words  # lane w1268
 from kernel_methods.rules_expansions import expansion_rule, sampler_rule, sketch_rule
 from kernel_methods.rules_kernel_fits import kernel_fit_rule
 from kernel_methods.rules_kernels import member_density_rule, member_diagonal_rule, member_object_rule
@@ -46,6 +47,7 @@ KernelRidge.predict|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|ridge
 KernelPCA.transform|kernel|X_fit_|kernel,gamma,degree,coef0,#X_fit_|components
 Nystroem.transform|kernel|components_|kernel,gamma,degree,coef0,kernel_params,#components_|map
 GaussianProcessRegressor.predict|kernel|X_train_|kernel,#X_train_|process
+GaussianProcessClassifier.predict_proba|classified||kernel,#X_train_|
 SVGP.predict|kernel|Z_|lengthscale,kernel_variance,#Z_|inducing
 LabelPropagation.predict_proba,LabelSpreading.predict_proba|kernel|X_|kernel,gamma,#X_|labels
 KernelDensity.score_samples|density||kernel,metric,#_fit_X,#_sample_weight|
@@ -105,7 +107,7 @@ struct KernelRules(MemberFamily):
     @staticmethod
     def words(name: String) raises -> String:
         if not name.startswith("GaussianProcessRegressor."):  # audit w1100b
-            return String("")
+            return classifier_words(name)  # lane w1268
         # (lane w1106d: the mean through the fit, kernel_methods/rules_process.mojo)
         return String(". The rule of its predict serves X, and, for a process fitted by fit(X, y) on tensors that require "
                       + "a gradient, the training rows and targets too: through the dual coefficients and, by the implicit "
@@ -150,6 +152,8 @@ struct KernelRules(MemberFamily):
                  c: Int) raises -> Bool:
         if columns[1] == "kernel":
             return expansion_rule(call, r, x, state, columns[2], columns[4], n, d, c)
+        if columns[1] == "classified":  # lane w1268
+            return classifier_rule(call, r, x, state, n, d, c)
         if columns[1] == "density":
             return member_density_rule(call, r, x, state, n, d)
         if columns[1] == "curve":

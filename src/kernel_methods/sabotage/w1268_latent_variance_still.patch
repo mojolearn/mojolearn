@@ -1,0 +1,8 @@
+diff --git a/kernel_methods/rules_classifier.mojo b/kernel_methods/rules_classifier.mojo
+--- a/kernel_methods/rules_classifier.mojo
++++ b/kernel_methods/rules_classifier.mojo
+@@ -100,3 +100,3 @@
+     var by_spread = f.scale(f.mul(middle, _moment(f, middle, spread, 3.0)), Float32(-1.0 / _ROOT_PI))
+-    var pulled = f.scale(f.mul(f.transpose(solved), roots), Float32(-2))
++    var pulled = f.scale(f.mul(f.transpose(solved), roots), Float32(0))  # SABOTAGE w1268-latent-variance-still
+     var slopes = f.add(f.mul(by_mean, f.sub(labels, chances)), f.mul(by_spread, pulled))
