@@ -11,17 +11,8 @@
 # operation has a gradient now, or is gone, fails the check (REASON): delete it. A star is for a family that holds no mathematics, or for
 # one method of every law: anywhere else it would excuse an operation nobody has read.
 # ---- estimators: trees
-ensemble.AdaBoostClassifier	owed	with the splits standing, its votes and its leaves' shares move with the fit's sample_weight
-ensemble.AdaBoostRegressor	owed	with the splits standing, a leaf is a mean of y: the fit's y and sample_weight
-ensemble.ExtraTreesClassifier	owed	with the splits standing, a leaf's class shares move with the fit's sample_weight
-ensemble.ExtraTreesRegressor	owed	with the splits standing, a leaf is a mean of y: the fit's y and sample_weight
-ensemble.GradientBoosting	owed	with the splits standing, a leaf is a ratio of sums of gradients: the fit's y and sample_weight
-ensemble.GradientBoostingClassifier	owed	with the splits standing, a leaf is a ratio of sums of gradients: the fit's sample_weight
-ensemble.GradientBoostingRegressor	owed	with the splits standing, a leaf is a ratio of sums of gradients: the fit's y and sample_weight
+ensemble.AdaBoostRegressor	owed	with the splits standing, a member's leaf is a mean of y over the rows drawn for it, which its state does not show: the fit's y
 ensemble.IsolationForest	decision	the depth a row reaches is constant between the thresholds, and its fit takes no y
-ensemble.OrderedRMSE	owed	with the splits standing, a leaf is a ratio of sums of gradients: the fit's y
-ensemble.RandomForestClassifier	owed	with the splits standing, a leaf's class shares move with the fit's sample_weight
-ensemble.RandomForestRegressor	owed	with the splits standing, a leaf is a mean of y: the fit's y and sample_weight
 ensemble.RandomTreesEmbedding	decision	the leaf a row reaches is constant between the thresholds
 HistGradientBoostingClassifier	owed	with the splits standing, a leaf is a ratio of sums of gradients: the fit's sample_weight
 HistGradientBoostingRegressor	owed	with the splits standing, a leaf is a ratio of sums of gradients: the fit's y and sample_weight
@@ -29,10 +20,6 @@ DARTClassifier	owed	with the splits standing, a leaf is a ratio of sums of gradi
 DARTRegressor	owed	with the splits standing, a leaf is a ratio of sums of gradients: the fit's y and sample_weight
 ImportedTreeModel	decision	a sum of trees is constant between their thresholds, and the model is read, not fitted
 survx.RandomSurvivalForest	decision	a tree's answer is constant between its thresholds, and a leaf counts who is at risk
-tree.DecisionTreeClassifier	owed	with the splits standing, a leaf's class shares move with the fit's sample_weight
-tree.DecisionTreeRegressor	owed	with the splits standing, a leaf is a mean of y: the fit's y and sample_weight
-tree.ExtraTreeClassifier	owed	with the splits standing, a leaf's class shares move with the fit's sample_weight
-tree.ExtraTreeRegressor	owed	with the splits standing, a leaf is a mean of y: the fit's y and sample_weight
 # ---- estimators: nearest rows (which rows are nearest is a search; how far they are is a function of the rows)
 CagraIndex	owed	the distances to the rows found, in the query
 IVFIndex	owed	the distances to the rows found, in the query
@@ -40,26 +27,10 @@ IVFPQIndex	owed	the distances to the codes found, in the query
 IVFRaBitQIndex	owed	the distances to the rows found, in the query
 IVFSQIndex	owed	the distances to the codes found, in the query
 impute.KNNImputer	owed	what it fills is a mean of the nearest rows' values
-neighbors.BallTree	owed	the distances to the rows found, in the query
-neighbors.KDTree	owed	the distances to the rows found, in the query
-neighbors.KNeighborsClassifier	owed	with weights='distance' the shares of the classes move with the query
-neighbors.KNeighborsRegressor	owed	a mean of the nearest rows' y; with weights='distance' in the query too
-neighbors.KNeighborsTransformer	owed	with mode='distance' the distances to the rows found
-neighbors.LocalOutlierFactor	owed	a ratio of densities, each made of distances to the nearest rows
-neighbors.NearestCentroid	owed	its decision_function and predict_proba are made of distances to the class means
-neighbors.NearestNeighbors	owed	the distances to the rows found, in the query
-neighbors.RadiusNeighborsClassifier	owed	with weights='distance' the shares of the classes move with the query
-neighbors.RadiusNeighborsRegressor	owed	a mean of the y of the rows within the radius; with weights='distance' in the query too
-neighbors.RadiusNeighborsTransformer	owed	with mode='distance' the distances to the rows found
 # ---- estimators: groups, categories and steps
 cluster.AffinityPropagation	decision	a cluster's label; its centres are rows, handed back
-cluster.AgglomerativeClustering	owed	distances_, the height of each merge, as cluster.hierarchy.linkage's
 cluster.DBSCAN	decision	a cluster's label
-cluster.HDBSCAN	owed	core_distances_, the lambdas and probabilities_ are functions of distances between rows
-cluster.MeanShift	owed	cluster_centers_: the mean of the rows within the bandwidth
-cluster.OPTICS	owed	core_distances_ and reachability_ are distances between rows
 cluster.SpectralBiclustering	decision	a cluster's label
-cluster.SpectralClustering	owed	embedding_ and eigenvalues_, as manifold.spectral_embedding's
 cluster.SpectralCoclustering	decision	a cluster's label
 FlowSOM	owed	codes_ and distances_: means of the rows by the neighbourhood's weights
 Leiden	owed	quality_ in the weights of the edges, the groups standing
@@ -75,13 +46,11 @@ multiclass.OneVsOneClassifier	owed	its decision_function adds the members' confi
 multiclass.OutputCodeClassifier	decision	the nearest code word's class
 naive_bayes.CategoricalNB	owed	its probabilities in the fit's sample_weight; its X is category codes
 preprocessing.Binarizer	decision	above a threshold or not
-preprocessing.KBinsDiscretizer	owed	bin_edges_ and the centres inverse_transform answers, in the fit's X; the bin a value is in is a decision
 preprocessing.LabelBinarizer	integer	its input is class labels
 preprocessing.LabelEncoder	integer	its input is class labels
 preprocessing.MultiLabelBinarizer	integer	its input is sets of labels
 preprocessing.OneHotEncoder	integer	its input is categories
 preprocessing.OrdinalEncoder	integer	its input is categories
-preprocessing.TargetEncoder	owed	an encoding is a shrunken mean of y: the fit's y; its X is categories
 signal.Pelt	decision	the places of the change points
 # ---- estimators: draws
 SCVI	owed	its latent mean is the encoder's answer to X, a network's; its fit draws
@@ -150,11 +119,6 @@ optim.SGD	owed	the parameters after a step, in those before it, the gradient and
 optim.lr_scheduler.*	undefined	it takes a step's number; the rates are settings
 tokenizer.*	text	texts and token ids
 # ---- estimators: the rows they were fitted on
-dummy.DummyClassifier	owed	its class prior in the fit's sample_weight; its answer does not read X
-dummy.DummyRegressor	owed	it answers a mean, a median or a quantile of the fit's y; its answer does not read X
-manifold.DiffusionMap	owed	the embedding of the fitted rows: eigenvectors of a matrix of theirs
-manifold.MDS	owed	the embedding of the fitted rows, as manifold.smacof's
-manifold.SpectralEmbedding	owed	the embedding of the fitted rows, as manifold.spectral_embedding's
 manifold.TSNE	owed	the embedding of the fitted rows: a minimum of the divergence, or its steps one by one
 manifold.UMAP	draw	a row's place is the end of drawn steps of attraction and repulsion
 CrostonClassic	undefined	an observation of 0 is no demand: the forecast jumps at the zeros its series are made of
@@ -211,7 +175,6 @@ metrics.check_scoring	text	a scorer, by its name
 metrics.classification_report	text	a report: its numbers are metrics.precision_recall_fscore_support's
 metrics.get_scorer	text	a scorer, by its name
 metrics.get_scorer_names	text	names
-metrics.ranking_report	owed	the areas and the curves in sample_weight
 model_selection.check_cv	text	a splitter
 model_selection.split_descriptor	text	a splitter in words
 chem.read_smiles	text	molecules, read from their words
@@ -245,7 +208,6 @@ causal.qini_curve	owed	sums of the outcomes y_true; in the scores it is constant
 causal.uplift_auc_score	owed	an area under sums of the outcomes y_true; in the scores it is constant between two orders
 causal.uplift_curve	owed	sums of the outcomes y_true; in the scores it is constant between two orders
 chem.maxmin_pick	order	the farthest molecule at each step
-cluster.compute_optics_graph	owed	the core distances and the reachability are distances between rows
 concordance_index*	order	a count of pairs in order
 covariance.fast_mcd	owed	the mean, the covariance and the distances of the subset, which stands between two choices of it
 cumulative_dynamic_auc	order	a count of pairs in order
@@ -257,20 +219,7 @@ knn_graph	owed	the distances to the rows found
 logrank_test	owed	the statistic in weights_A and weights_B; in the times it counts who is at risk
 multivariate_logrank_test	owed	the statistic in the weights; in the times it counts who is at risk
 manifold.trustworthiness	order	ranks of the nearest rows
-metrics.average_precision_score	owed	a sum of ratios of weighted counts, in sample_weight; in the scores it is constant between two orders
-metrics.confusion_matrix_at_thresholds	owed	weighted counts, in sample_weight; in the scores it is constant between two orders
-metrics.coverage_error	owed	a weighted mean, in sample_weight; in the scores it is constant between two orders
-metrics.det_curve	owed	ratios of weighted counts, in sample_weight; in the scores it is constant between two orders
-metrics.label_ranking_average_precision_score	owed	a weighted mean, in sample_weight; in the scores it is constant between two orders
-metrics.label_ranking_loss	owed	a weighted mean, in sample_weight; in the scores it is constant between two orders
-metrics.metric_at_thresholds	owed	the metric in sample_weight; in the scores it is constant between two orders
 metrics.pairwise_distances_argmin	order	which row is nearest is a search
-metrics.precision_recall_curve	owed	ratios of weighted counts, in sample_weight; in the scores it is constant between two orders
-metrics.roc_auc_score	owed	an area under ratios of weighted counts, in sample_weight; in the scores it is constant between two orders
-metrics.roc_curve	owed	ratios of weighted counts, in sample_weight; in the scores it is constant between two orders
-metrics.top_k_accuracy_score	owed	a weighted mean, in sample_weight; in the scores it is constant between two orders
-neighbors.kneighbors_graph	owed	with mode='distance' the distances to the rows found
-neighbors.radius_neighbors_graph	owed	with mode='distance' the distances to the rows found
 neighbors_graph	owed	the distances to the rows found, and the memberships made of them
 pharmacometrics.npde	order	the rank of an observation among its simulations
 refine	owed	the distances to the rows kept
@@ -325,7 +274,6 @@ cluster.hierarchy.fclusterdata	decision	a cluster's label
 cluster.hierarchy.is_*	decision	whether a table is one
 cluster.hierarchy.leaders	decision	a cluster's label
 cluster.hierarchy.leaves_list	decision	the order of the leaves
-cluster.mean_shift	owed	the centres: the mean of the rows within the bandwidth
 cluster.spectral_clustering	decision	a cluster's label
 co_occurrence	decision	counts of pairs within a distance
 conformal.classification_coverage_score	decision	whether a set holds the class
@@ -347,22 +295,7 @@ linalg.to_mxfp4	decision	a rounding, by powers of two
 linalg.to_mxfp8	decision	a rounding, by powers of two
 lowbit.pack	decision	a rounding
 lowbit.pack_one	decision	a rounding
-manifold.diffusion_pseudotime	owed	a distance from the root in the map's eigenvectors, over the greatest one; the branches are choices
-metrics.accuracy_score	owed	a weighted mean, in sample_weight; in the labels it counts
-metrics.balanced_accuracy_score	owed	ratios of weighted counts, in sample_weight; in the labels it counts
-metrics.class_likelihood_ratios	owed	ratios of weighted counts, in sample_weight; in the labels it counts
-metrics.cohen_kappa_score	owed	ratios of weighted counts, in sample_weight; in the labels it counts
-metrics.confusion_matrix	owed	weighted counts, in sample_weight; in the labels it counts
-metrics.f1_score	owed	ratios of weighted counts, in sample_weight; in the labels it counts
-metrics.fbeta_score	owed	ratios of weighted counts, in sample_weight; in the labels it counts
-metrics.hamming_loss	owed	a weighted mean, in sample_weight; in the labels it counts
-metrics.jaccard_score	owed	ratios of weighted counts, in sample_weight; in the labels it counts
-metrics.matthews_corrcoef	owed	a correlation of weighted counts, in sample_weight; in the labels it counts
-metrics.multilabel_confusion_matrix	owed	weighted counts, in sample_weight; in the labels it counts
-metrics.precision_recall_fscore_support	owed	ratios of weighted counts, in sample_weight; in the labels it counts
-metrics.precision_score	owed	ratios of weighted counts, in sample_weight; in the labels it counts
-metrics.recall_score	owed	ratios of weighted counts, in sample_weight; in the labels it counts
-metrics.zero_one_loss	owed	a weighted mean, in sample_weight; in the labels it counts
+manifold.diffusion_pseudotime	undefined	it takes a fitted map and settings, no array: DiffusionMap.pseudotime has the gradient in the map's graph
 ndimage.binary_*	decision	a mask
 ndimage.histogram	decision	counts in bins
 ndimage.watershed_ift	decision	a region's label
@@ -407,7 +340,6 @@ stats.relfreq	owed	the shares in weights; the lower limit and the width of a bin
 stats.sigmaclip	owed	the limits, a mean and some deviations of the values kept; which are kept is a decision
 training.accumulation_is_aligned	decision	whether two counts divide
 utils.extmath.density	decision	a count of what is not zero
-utils.extmath.weighted_mode	owed	the score, a sum of the weights w; the value is a decision
 woe_binning	decision	shares of rows in bins
 woe_transform	owed	the weight of evidence of the bin a value is in: a gather of the binning's own numbers
 # ---- functions: whole numbers, categories and places
@@ -518,13 +450,11 @@ stats.randint.*	integer	its parameters are whole numbers
 stats.random_table.*	integer	its parameters are whole numbers
 stats.contingency.relative_risk	integer	its input is counts
 tanimoto_similarity	integer	its input is bits
-utils.compute_class_weight	owed	with sample_weight, 'balanced' is a ratio of sums of it
 utils.compute_sample_weight	integer	its input is class labels
 utils.gen_batches	integer	places of rows
 utils.gen_even_slices	integer	places of rows
 utils.graph.single_source_shortest_path_length	integer	a count of steps
 utils.murmurhash3_32	integer	a hash
-utils.sparsefuncs.count_nonzero	owed	with sample_weight, a sum of it over what is stored
 # ---- functions: no derivative is defined
 decomposition.dict_learning	owed	the codes and the atoms where the passes ended: a fixed point of the two, or the passes one by one
 decomposition.dict_learning_online	owed	the codes and the atoms where the passes ended: a fixed point of the two, or the passes one by one
@@ -591,4 +521,15 @@ special.roots_laguerre	undefined	it takes an order
 special.roots_legendre	undefined	it takes an order
 special.roots_sh_cheby*	undefined	it takes an order
 special.roots_sh_legendre	undefined	it takes an order
-utils.extmath.randomized_range_finder	owed	the basis it answers is the Q of a QR of A times a drawn matrix, which stands: linalg.qr has a rule
+utils.extmath.randomized_range_finder	owed	the basis it answers is the Q of a QR of A times a drawn matrix, which stands: linalg.qr has a rule; the drawn matrix is no output of the call
+# ---- lane w1249: iterations and compositions whose state does not show what a rule must read
+AlternatingLeastSquares	owed	the factors in the ratings: least squares turn by turn from a drawn start, which the state does not show
+Harmony	owed	the corrected rows in the rows: a clustering's soft memberships and a ridge correction, pass by pass
+KernelExplainer	owed	an attribution is a weighted least squares over the model's answers on rows mixed of X and the background: the model's own derivative in X
+PermutationExplainer	owed	an attribution is a mean of differences of the model's answers on rows mixed of X and the background: the model's own derivative in X
+model_selection.cross_val_predict	owed	each fold's answer through that fold's fit: the estimator's own rules, a node a fold
+model_selection.cross_val_score	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold
+model_selection.cross_validate	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold
+model_selection.learning_curve	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold and size
+model_selection.scorer_call	owed	the metric's own derivative in y and in sample_weight at the estimator's answer, and the estimator's in X
+model_selection.validation_curve	owed	a score of each fold's answer, through that fold's fit: the estimator's own rules, a node a fold and setting
