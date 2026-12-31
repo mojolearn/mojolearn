@@ -83,6 +83,7 @@ func (h heldFit) Array(name string) Array {
 // standsWith is an object that is one of its arrays where a function takes one, and with which further arguments of that
 // function go (the schema's "stands_for" with "with": a control path's knots and interpolation, CdeCdeint(path, ...)).
 type standsWith interface {
+	Array
 	beside() ([]fnArray, []Option)
 }
 

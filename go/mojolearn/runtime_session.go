@@ -100,6 +100,21 @@ func sessionArray(a Array, block *[]Array) Value {
 	return arrayItem(len(*block) - 1)
 }
 
+// sessionHeld is an object given by its place: the array that it is under the core's mark, with what goes with it.
+func sessionHeld(o standsWith, block *[]Array) Value {
+	keys, values := []string{"@held"}, []Value{sessionArray(o, block)}
+	arrays, opts := o.beside()
+	for _, a := range arrays { // small-loop(what goes with one object)
+		if a.array != nil {
+			keys, values = append(keys, a.name), append(values, sessionArray(a.array, block))
+		}
+	}
+	for _, v := range opts { // small-loop(as above)
+		keys, values = append(keys, v.key), append(values, sessionValue(v.value, block))
+	}
+	return ValueDict(keys, values)
+}
+
 // callIn is the call of f in a session: every argument by its name, a list's items under one.
 func (f *function) callIn(of *sessionOf, arrays []fnArray, opts []Option) (Outputs, error) {
 	var keys []string
@@ -343,6 +358,8 @@ func (of *sessionOf) callWith(path string, positional []Value, args []any) (Outp
 		switch x := a.(type) {
 		case *SessionEstimator:
 			v = x.Tensor.Value()
+		case standsWith:
+			v = sessionHeld(x, &block)
 		case Array:
 			v = sessionArray(x, &block)
 		case Estimator:
