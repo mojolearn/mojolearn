@@ -2353,7 +2353,7 @@ settings that the rules of OTHER families still take as numbers, each a row of w
 
 Written by lane w1228 (2026-12-31; not compiled, not run): `signal.whittaker_henderson`'s `lamb`, `signal.freqs` and
 `freqs_zpk`'s `worN` (and the gain `k`), `sigma` of `ndimage`'s four Gaussian filters (docs/families/signal.md "Gradients in a
-setting").
+setting"). Its audit w1228a added `ndimage.fourier_gaussian`'s `sigma`.
 
 ### The order, and when finite elements are decided (Andrew, 2026-12-30: "add to plan the order and to do it when those other things are in place")
 

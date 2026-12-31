@@ -40,11 +40,13 @@ comptime _FILTER = 8975     # linear window filters
 comptime _MAGNITUDE = 8976  # gradient magnitudes
 comptime _PREFILTER = 8977  # spline_filter, spline_filter1d
 comptime _MOVE = 8978       # zoom, shift, rotate, affine_transform, map_coordinates
-comptime _FOURIER = 8979    # fourier_*
+comptime _FOURIER = 8979    # fourier_uniform, fourier_ellipsoid, fourier_shift
 comptime _MEASURE = 8980    # sum_labels, mean, variance, standard_deviation, center_of_mass
 #: the Gaussian filters, the one rule here that reads a tensor given for a setting, sigma (image/rule_rows_image.mojo `traits`);
 #: beside image/rules_fields.mojo's number, the maps' range being full
 comptime FN_RULE_NDIMAGE_GAUSSIAN = 21781
+#: the width up to which gaussian_filter leaves an axis as it is (image/ndi_entry.mojo _SIGMA_NONE)
+comptime _NO_WIDTH = Float32(1e-15)
 
 # session operation codes the kit has no method for (autograd/ops_api.mojo OPS_*, nn_scatter.mojo; not imported: the session's
 # unit compiles no rule)
@@ -69,7 +71,8 @@ def fn_ndimage_find(name: String) raises -> Int:
             or name == "ndimage.convolve" or name == "ndimage.uniform_filter1d" or name == "ndimage.uniform_filter"
             or name == "ndimage.prewitt" or name == "ndimage.sobel" or name == "ndimage.laplace"):
         return _FILTER
-    if name.startswith("ndimage.gaussian_"):  # gaussian_filter, gaussian_filter1d, gaussian_laplace, gaussian_gradient_magnitude
+    # gaussian_filter, gaussian_filter1d, gaussian_laplace, gaussian_gradient_magnitude; fourier_gaussian
+    if name.startswith("ndimage.gaussian_") or name == "ndimage.fourier_gaussian":
         return FN_RULE_NDIMAGE_GAUSSIAN
     if name == "ndimage.generic_gradient_magnitude":
         return _MAGNITUDE
@@ -104,6 +107,10 @@ def fn_ndimage_words(name: String) raises -> String:
         return String(". Its rule serves input, not the labels")
     if name.startswith("ndimage.corr") or name.startswith("ndimage.conv"):
         return String(". Its rule serves real input and weights (weights without axes)")
+    if name == "ndimage.fourier_gaussian":
+        return String(". Its rule serves the input and sigma")
+    if name.startswith("ndimage.fourier_"):
+        return String(". Its rule serves the input; the size or the shift is a number")
     if fn_ndimage_find(name) == FN_RULE_NDIMAGE_GAUSSIAN:
         return String(". Its rule serves a real input and sigma, for the radius the call has, with one boundary mode "
                       "(gaussian_filter: one an axis)")
@@ -116,8 +123,8 @@ def fn_ndimage_rule(rule: Int, call: RuleCall, mut r: RuleBuild) raises -> Bool:
     """The programs of `rule` for this node into `r`; False: no rule for these arguments (module note)."""
     if not rule_reads_all(call):
         return False
-    if rule == _FOURIER:
-        return _fourier(call, r)
+    if rule == _FOURIER or call.name == "ndimage.fourier_gaussian":
+        return _fourier(call, r) if len(call.array_keys) == 1 else _fourier_width(call, r)
     if call.complex:
         return False
     if rule == FN_RULE_NDIMAGE_GAUSSIAN:
@@ -522,8 +529,10 @@ def _gaussian(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     each with its own boundary, so the gradient is carried back through them from the last to the first, once for sigma and the
     input together. gaussian_laplace is a sum of such chains, one an axis, and the magnitude the root of the sum of their squares.
 
-    Where sigma is a tensor each pass here reads its number, as the call itself does: a backward of such a call waits for the
-    device once a pass. A call whose sigma is a number never comes here."""
+    WAITS. Every pass of the library's filter ends with a wait for the device, whatever its sigma (image/ndi_device.mojo
+    `ndi_run_device`). A pass whose sigma is a tensor also reads that one number first, as the call itself does: the filter's
+    length and weights are made from it on the host. A call whose sigma is a number never comes here, and its backward reads
+    nothing."""
     var ii = call.array("input")
     var iw = call.array("sigma")
     if ii < 0 or iw < 0 or len(call.array_keys) != 2:  # (another setting given as a tensor)
@@ -556,14 +565,16 @@ def _gaussian(call: RuleCall, mut r: RuleBuild) raises -> Bool:
         r.refuse_answer(True, String("the gradient magnitude is 0 somewhere, where it has no derivative"))
     else:
         var flag = r.bad_answer(False)
-        for k in range(count):  # small-loop(the filtered axes)
-            if Int(asked[k]) % 2 == 1:
-                # (an axis of width 0 is left as it is, which is no filter of an odd order: gaussian_filter alone takes one)
-                var each = r.guard.line(r.guard.values(iw, call.in_ids[iw]))
-                var flat = r.guard.compare(RULE_LE, each, r.guard.number(each, Float32(1e-15)))
-                flag = r.guard.join([flag, flat], 0)
-                break
-        r.refuse_if(flag, String("the answer is not finite, or sigma is 0 on an axis beside a filter of an odd order"))
+        if moves:
+            # (an axis of width 0 is left as it is: at order 0 what every small width does too, at a higher order a jump.
+            # gaussian_filter alone takes one)
+            var each = r.guard.line(r.guard.values(iw, call.in_ids[iw]))
+            for k in range(count):  # small-loop(the filtered axes)
+                if Int(asked[k]) > 0:
+                    var own = each if given == 1 else r.guard.narrow(each, 0, k, 1)
+                    flag = r.guard.join([flag, r.guard.compare(RULE_LE, own, r.guard.number(own, _NO_WIDTH))], 0)
+        r.refuse_if(flag, String("the answer is not finite, or sigma is 0 on an axis filtered with an order above 0, which "
+                                 "scipy.ndimage.gaussian_filter leaves as it is: the answer jumps there and has no slope in sigma"))
     var x = r.keep_input(ii) if moves or root else -1
     var y = r.keep_answer() if root or (moves and not several) else -1
     var width = r.keep_input(iw)
@@ -611,7 +622,12 @@ def _gaussian(call: RuleCall, mut r: RuleBuild) raises -> Bool:
                 var slope = p.sum(p.line(p.mul(pulled, moved)), [0])
                 slopes[k] = slope if slopes[k] < 0 else p.add(slopes[k], slope)
             if k > 0 or r.wants(ii):
-                pulled = _line_back(p, lines, pulled, k, orders[k])
+                var turned = _line_back(p, lines, pulled, k, orders[k])
+                if not moves and not several and orders[k] % 2 == 1:
+                    # (an axis left as it is passes the gradient on as it is, where an odd filter's adjoint has the other sign)
+                    var flat = p.compare(RULE_LE, lines.widths[k], p.number(lines.widths[k], _NO_WIDTH))
+                    turned = p.pick(p.reshape(flat, List[Int](length=rank, fill=1)), pulled, turned)
+                pulled = turned
         if r.wants(ii):
             r.give(ii, pulled)
     if not moves:
@@ -1014,6 +1030,76 @@ def _fourier(call: RuleCall, mut r: RuleBuild) raises -> Bool:
     if x_real:
         g = p.reshape(p.narrow(g, last, 0, 1), whole)
     r.give(0, g)
+    return True
+
+
+def _fourier_width(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """fourier_gaussian with sigma a tensor, one number or one an axis: y = x h, h = exp(-2 pi^2 sum_a (f_a sigma_a)^2), f_a the
+    frequency of an element along axis a over the axis' length (image/ndi_fourier.mojo). In sigma_a the slope of y is
+    -4 pi^2 sigma_a f_a^2 y, so its gradient is -4 pi^2 sigma_a times the sum over the axis of f_a^2 times the sums of g y (both
+    parts of a complex answer) at each place of it. In the input: g times h, the function's answer for ones. (The box and the
+    ellipsoid have a sine's and a Bessel function's slope in their size and the shift a phase's: other formulas, not here.)"""
+    var ii = call.array("input")
+    var iw = call.array("sigma")
+    if ii < 0 or iw < 0 or len(call.array_keys) != 2 or call.in_ids[ii]:
+        return False
+    var whole = call.out_shape.dims()
+    if call.complex:
+        _ = whole.pop()
+    var rank = len(whole)
+    var given = call.in_shapes[iw].count()
+    if rank < 1 or call.in_shapes[ii].ndim != call.out_shape.ndim or (given != 1 and given != rank):
+        return False
+    var moves = r.wants(iw)
+    if moves:
+        r.refuse_answer(False, String("the answer is not finite"))
+    var y = r.keep_answer() if moves else -1
+    var width = r.keep_input(iw)
+    var g = r.gradient()
+    ref p = r.backward
+    width = p.line(p.values(width, call.in_ids[iw]))
+    if r.wants(ii):
+        # (one number for every axis reaches a call inside a rule as a tensor of no axis)
+        var sigma = p.reshape(width, List[Int]()) if given == 1 else width
+        var ones = p.full(whole, Float32(1))
+        var factor = p.call(call.name, [ones, sigma], String("\"input\": {\"@input\": 0}, \"sigma\": {\"@value\": 1}")
+                            + _settings(call, [String("sigma")]), whole)
+        if call.complex:
+            var wide = whole.copy()
+            wide.append(1)
+            factor = p.reshape(factor, wide)
+        r.give(ii, p.mul(g, factor))
+    if not moves:
+        return True
+    var shared = p.mul(g, y)
+    var length = call.whole("n", -1)
+    var real_axis = call.whole("axis", -1)
+    if real_axis < 0:
+        real_axis += rank
+    var slopes = List[Int]()
+    for a in range(rank):  # small-loop(the axes)
+        var d = whole[a]
+        var others = List[Int]()
+        for b in range(p.rank(shared)):  # small-loop(the axes, and a complex answer's parts)
+            if b != a:
+                others.append(b)
+        var line = p.line(p.sum(shared, others))
+        var places = _counting(p, d)
+        var over = d
+        if a == real_axis and length >= 0:
+            over = length
+        elif d > 1:  # (from the middle on the frequencies are below 0)
+            var late = p.compare(RULE_GE, places, p.number(places, Float32((d + 1) // 2)))
+            places = p.sub(places, p.scale(late, Float32(d)))
+        var f = p.scale(places, Float32(1.0 / Float64(max(over, 1))))
+        slopes.append(p.sum(p.mul(line, p.mul(f, f)), [0]))
+    var total = slopes[0]
+    if given == 1:
+        for a in range(1, rank):  # small-loop(the axes)
+            total = p.add(total, slopes[a])
+    else:
+        total = p.join(slopes, 0)
+    r.give(iw, p.reshape(p.scale(p.mul(total, width), Float32(-39.47841760435743)), call.in_shapes[iw].dims()))
     return True
 
 

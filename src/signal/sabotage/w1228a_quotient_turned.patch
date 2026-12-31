@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -831,3 +831,3 @@
+     var most = n - order
+-    var over = s.p.scale(s.p.reciprocal(s.most_of(factor, s.constant(1e-30))), Float32(-1))
++    var over = s.p.scale(s.p.reciprocal(s.most_of(factor, s.constant(1e-30))), Float32(1))  # SABOTAGE w1228a-quotient-turned: the penalty with the other sign in the backward's solve
+     var own = s.p.join([_spread(s.p, s.p.reshape(over, [1, 1]), [1, most]), s.p.full([1, order], Float32(1))], 1)

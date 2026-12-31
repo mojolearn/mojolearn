@@ -1,0 +1,8 @@
+diff --git a/image/rules_ndimage.mojo b/image/rules_ndimage.mojo
+--- a/image/rules_ndimage.mojo
++++ b/image/rules_ndimage.mojo
+@@ -628,3 +628,3 @@
+                     var flat = p.compare(RULE_LE, lines.widths[k], p.number(lines.widths[k], _NO_WIDTH))
+-                    turned = p.pick(p.reshape(flat, List[Int](length=rank, fill=1)), pulled, turned)
++                    turned = p.pick(p.reshape(flat, List[Int](length=rank, fill=1)), turned, turned)  # SABOTAGE w1228a-axis-left-turned: the odd filter's adjoint on an axis that was not filtered
+                 pulled = turned
