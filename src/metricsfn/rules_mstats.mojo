@@ -177,6 +177,11 @@ def _known(mut s: RuleStatement, y: Int) raises -> Int:
 def fn_mstats_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula (module note); -1: no rule for these arguments."""
     var name = String(call.name[byte=13:])  # (past "stats.mstats.")
+    if call.output == 1 and (
+            name == "moment" or name == "skew" or name == "kurtosis" or name == "variation" or name == "sem" or name == "tmean"
+            or name == "tvar" or name == "tsem" or name == "tmin" or name == "tmax" or name == "trimmed_mean" or name == "trimmed_var"
+            or name == "trimmed_std" or name == "mquantiles" or name == "scoreatpercentile" or name == "hdquantiles" or name == "hdmedian"):
+        return _still(call, s)  # (the answer's mask)
     if name == "ttest_onesamp":
         name = String("ttest_1samp")  # (SciPy's second name)
     if name == "zmap" or name == "zscore":

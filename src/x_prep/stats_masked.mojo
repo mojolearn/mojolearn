@@ -75,7 +75,9 @@ comptime MA_ROW = 41
 comptime MA_KENDALL = 42
 comptime MA_MIDDLE = 43
 comptime MA_TRIM_ENDS = 44
-comptime MA_N = 45
+comptime MA_NONE = 45
+comptime MA_NO_NUMBER = 46
+comptime MA_N = 47
 
 #: MA_BOUND's and MA_CUT's FLAGS: a lower / an upper bound, each open (the bound itself is outside) or closed; a NaN is outside
 comptime MA_LOW = 1
@@ -813,6 +815,21 @@ def ma_trim_ends_unit(t: Int, f: FP, q: IP):
     _put_d(f, p(q, 4) + 2 * (p(q, 5) + t), dadd(middle, width))
 
 
+# ---------------------------------------------------------------- the masks of the answers
+
+
+def ma_none_unit(t: Int, f: FP, q: IP):
+    """q = [COUNT, DDOF, DST]; t = line: 1 (a float32 word), the answer's mask, where no value counts, or no more than DDOF do."""
+    var many = _get_d(f, p(q, 0) + 2 * t)
+    var none = not dgt(many, D64_ZERO) or not dgt(many, _get_d(f, p(q, 1)))
+    st(f, p(q, 2) + t, Float32(1) if none else Float32(0))
+
+
+def ma_no_number_unit(t: Int, f: FP, q: IP):
+    """q = [X, DST]; t = answer: 1 (a float32 word), its mask, where it is NaN."""
+    st(f, p(q, 1) + t, Float32(1) if disnan(_get_d(f, p(q, 0) + 2 * t)) else Float32(0))
+
+
 # ---------------------------------------------------------------- the dispatch
 
 
@@ -908,3 +925,7 @@ def run_ma_unit[OP: Int](t: Int, f: FP, q: IP):
         ma_middle_unit(t, f, q)
     elif OP == MA_TRIM_ENDS:
         ma_trim_ends_unit(t, f, q)
+    elif OP == MA_NONE:
+        ma_none_unit(t, f, q)
+    elif OP == MA_NO_NUMBER:
+        ma_no_number_unit(t, f, q)

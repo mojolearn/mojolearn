@@ -27,6 +27,8 @@
     ["stats.mstats.tvar", "the flat array has no axis 1", {"a": [[1, 3], [5, 7]]}, {"axis": 1}, "AxisError: axis 1 is out of bounds for array of dimension 1"],
     ["stats.mstats.tsem", "by hand: the array flattened: the root of 4 / 3", {"a": [[1, 3], [5, 50]], "a_mask": [[0, 0], [0, 1]]}, {}, {"result": 1.1547005383792515}, 1e-12],
     ["stats.mstats.tmin", "the 1 is masked and the limit 2 is open: 3", {"a": [4, 1, 2, 3], "a_mask": [0, 1, 0, 0]}, {"lowerlimit": 2, "inclusive": false}, {"result": 3.0}, 0],
+    ["stats.mstats.tvar", "one value has no degree of freedom: the answer is masked", {"a": [3, 5], "a_mask": [0, 1]}, {}, {"result": "nan", "mask": 1}, 0],
+    ["stats.mstats.moment", "two orders of a slice that counts and of one that is masked whole: a row an order in the mask too", {"a": [[1, 5], [3, 6]], "a_mask": [[0, 1], [0, 1]]}, {"moment": [2, 4]}, {"result": [[1.0, "nan"], [1.0, "nan"]], "mask": [[0, 1], [0, 1]]}, 1e-12],
     ["stats.mstats.tmin", "by column, no limit, a value of each masked", {"a": [[4, 7], [1, 8], [2, 6]], "a_mask": [[0, 0], [1, 0], [0, 1]]}, {}, {"result": [2.0, 7.0]}, 0],
     ["stats.mstats.tmax", "the 4 is masked: 3", {"a": [4, 1, 2, 3], "a_mask": [1, 0, 0, 0]}, {}, {"result": 3.0}, 0],
     ["stats.mstats.zmap", "by hand: the mean 2 and the deviation 1 of 1 and 3, the 50 masked", {"scores": [4, 0], "compare": [1, 3, 50], "compare_mask": [0, 0, 1]}, {}, {"result": [2.0, -2.0]}, 1e-12],
@@ -131,7 +133,11 @@
     ["stats.mstats.find_repeats", "1 twice and 2 three times; one 5 is masked", {"arr": [2, 1, 2, 3, 1, 2, 5, 5], "arr_mask": [0, 0, 0, 0, 0, 0, 1, 0]}, {}, {"values": [1.0, 2.0], "counts": [2, 3]}, 0],
     ["stats.mstats.msign", "0 where masked", {"x": [-2, 0, 3, -5], "x_mask": [0, 0, 0, 1]}, {}, {"result": [-1.0, 0.0, 1.0, 0.0]}, 0],
     ["stats.mstats.sen_seasonal_slopes", "by hand: the slopes 1 2 3 and 3; of all four the middle of 2 and 3", {"x": [[0, 0], [1, 3], [4, 9]], "x_mask": [[0, 0], [0, 0], [0, 1]]}, {}, {"intra_slope": [2.0, 3.0], "inter_slope": 2.5}, 1e-12],
-    ["stats.mstats.kendalltau_seasonal", "by hand: a season that rises over three years and one that falls over two: the sums 3 and -1 over 3 and 1 pairs, over ten pairs of all", {"x": [[1, 5], [2, 4], [3, 9]], "x_mask": [[0, 0], [0, 0], [0, 1]]}, {}, {"seasonal_tau": [1.0, -1.0], "global_tau": 0.2, "global_tau_alt": 0.5, "chi2_total": 1.0909090909090908, "chi2_trend": 0.5454545454545454}, 1e-12]
+    ["stats.mstats.kendalltau_seasonal", "by hand: a season that rises over three years and one that falls over two: the sums 3 and -1 over 3 and 1 pairs, over ten pairs of all", {"x": [[1, 5], [2, 4], [3, 9]], "x_mask": [[0, 0], [0, 0], [0, 1]]}, {}, {"seasonal_tau": [1.0, -1.0], "global_tau": 0.2, "global_tau_alt": 0.5, "chi2_total": 1.0909090909090908, "chi2_trend": 0.5454545454545454}, 1e-12],
+
+    ["stats.mstats.tmin", "by column, every value of the second masked: its answer is masked, as SciPy's", {"a": [[4, 7], [1, 8]], "a_mask": [[0, 1], [0, 1]]}, {}, {"result": [1.0, "nan"], "mask": [0, 1]}, 0],
+    ["stats.mstats.trimmed_mean", "nothing between the limits: the answer is masked", {"a": [1, 2, 3]}, {"limits_low": 5, "limits_high": 6, "relative": false}, {"result": "nan", "mask": 1}, 0],
+    ["stats.mstats.mquantiles", "by column, every value of the second masked", {"a": [[1, 5], [2, 5], [3, 5]], "a_mask": [[0, 1], [0, 1], [0, 1]]}, {"axis": 0, "prob": 0.5}, {"result": [[2.0, "nan"]], "mask": [[0, 1]]}, 1e-12]
   ],
   "cases": [
     {"function": "stats.mstats.count_tied_groups", "fixture": "by hand: two masked values are one more pair: 0 0, 3 3 and they; 2 2 2",

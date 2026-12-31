@@ -1766,6 +1766,17 @@ def given_arrays(f):
     return "(%s)" % ", ".join(given)
 
 
+def given_values(f):
+    """The values of a function's call as a NamedTuple; one that may be an array with a mask beside it (audit w1241a:
+    mstats.kstest's data2) through `_unmasked`, as `given_arrays`."""
+    masks = plan.array_masks(f)
+    names = f["signature_params"]
+    if not any(n in masks for n in names):
+        return named_tuple(names)
+    given = ["%s = %s" % (keyword(n), "Mojolearn._unmasked(%s)" % keyword(n) if n in masks else keyword(n)) for n in names]
+    return "(%s%s)" % (", ".join(given), "," if len(given) == 1 else "")
+
+
 def tree_function_text(f, slot, filled):
     """lane adapters-thin (K5, plan "tree_filled": digest(value)): ONE public argument of any Julia value: a numeric
     array goes as the source array itself, any other value as ONE TREE under the structure param (the runtime's tree
@@ -1817,7 +1828,7 @@ def function_text(f):
     doc += ([""] + texts) if texts else []
     call = "Mojolearn._function_call(Mojolearn.%s, %s, %s, %s)" % (
         slot, given_arrays(f),
-        named_tuple(f["signature_params"]), rest_name(f))
+        given_values(f), rest_name(f))
     return ['"""\n%s\n"""' % doc_text("\n".join(doc)),
             "%s(%s; %s) = %s" % (f["julia_name"], ", ".join(positional), ", ".join(keywords),
                                  function_finish(f, call)), ""]

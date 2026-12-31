@@ -10252,8 +10252,13 @@ def _function_call_body(f, arrays, values, outs=()):
         # lane w1241 (the manifest's "python_masked"): values and mask as one numpy.ma.MaskedArray, scipy.stats.mstats' own
         by = {names[k]: k for k in range(no)}
         for name, mask in masked.items():  # small-loop(the function's masked outputs: one)
-            if isinstance(outputs[by[name]], _np.ndarray) and isinstance(outputs[by[mask]], _np.ndarray):
-                outputs[by[name]] = _as_masked(outputs[by[name]], outputs[by[mask]])
+            value, marks = outputs[by[name]], outputs[by[mask]]
+            if isinstance(value, (float, _np.generic)) or (isinstance(value, _np.ndarray) and value.ndim == 0):
+                # (audit w1241a: one number: numpy's `masked` in its place, as SciPy's reductions answer)
+                outputs[by[name]] = _np.ma.masked if marks is not None and float(marks) != 0 else value
+                drop.add(by[mask])
+            elif isinstance(value, _np.ndarray) and isinstance(marks, _np.ndarray):
+                outputs[by[name]] = _as_masked(value, marks)
                 drop.add(by[mask])
     if drop:
         keep = [k for k in range(no) if k not in drop]
@@ -11030,6 +11035,17 @@ def _item(value, k, default=None):
         return value if k == 0 else default
     items = tuple(value)
     return items[k] if k < len(items) else default
+
+
+def _end_of(value, k, default):
+    """Item k of an argument that is a pair of values, or one value for both, or None for neither (audit w1241a:
+    scipy.stats.mstats' limits): an item left out is `default`, the value's default object (nothing is sent); None itself, an
+    argument or an item, is sent as None. Selection, never computing."""
+    if value is None:
+        return None
+    if not isinstance(value, (tuple, list)):
+        return value
+    return value[k] if k < len(value) else default
 
 
 def _state_given(value, other):

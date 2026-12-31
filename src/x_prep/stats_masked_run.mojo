@@ -15,7 +15,7 @@ the host between the two.
 
 CARE: everything here runs once per call. State: none. Unsafe memory operations: one address of the caller's own run, by the name the
 entries have for it (`FnProgRun.address`)."""
-from core.d64_words import D64, D64_ZERO
+from core.d64_words import D64, D64_ZERO, dw
 from core.device_write import on_device
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnIntPtr, fn_array
@@ -28,7 +28,7 @@ from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_ORDER_GATHER
 from x_prep.stats_masked import (
-    MA_COUNT, MA_FILL, MA_FILL_WIDE, MA_HELD, MA_KEY, MA_MEAN, MA_SPREAD, MA_TALLY, MA_UNKEY, MA_WEIGHT, MA_WORDS,
+    MA_COUNT, MA_FILL, MA_FILL_WIDE, MA_HELD, MA_KEY, MA_MEAN, MA_SPREAD, MA_TALLY, MA_UNKEY, MA_WEIGHT, MA_WORDS, MA_NONE,
 )
 from x_prep.stats_measures_entry import _i64_tree, _laid, _read_d, _words
 from x_prep.stats_nulls import SN_MASKED, SN_QUANTILE, SNQ_LINEAR
@@ -138,6 +138,17 @@ struct MaskedCall(Movable):
         var total = _i64_tree(self.prog, rec, nb, 1, 2)
         var o = self.prog.alloc(4)
         prep_program_stage(self.prog.program, SN_MASKED + MA_WORDS, 4, total, o)
+        return o
+
+    def none_left(mut self, x: Masked, pl: _Plan, ddof: Float64) -> Int:
+        """A float32 host word a planned line: 1, SciPy's masked answer, where no value of the line counts, or no more than `ddof`."""
+        var mask = -1 if x.mask == -1 else _laid(self.prog, x.mask, x.dims, pl, True)
+        var weights = self.prog.work(2 * pl.d * pl.n)
+        prep_program_stage(self.prog.program, SN_MASKED + MA_WEIGHT, pl.d * pl.n, mask, weights)
+        var count = line_sums(self.prog, weights, -1, -1, -1, pl.n, pl.d, False, -1)
+        var free: List[D64] = [dw(ddof)]
+        var o = self.prog.alloc(pl.d)
+        prep_program_stage(self.prog.program, SN_MASKED + MA_NONE, pl.d, count, _words(self.prog, free), o)
         return o
 
     def run(mut self) raises:

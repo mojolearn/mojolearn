@@ -49,7 +49,9 @@ THE RESULT: a RESULT this entry mints, or the one the function of scipy.stats mi
 its values and its mask, a float32 1 or 0 a value.
 
 A NaN THAT IS NOT MASKED counts. A slice that has one answers NaN, as SciPy's sums do, unless the function's own words below say
-another thing. An answer SciPy masks (a slice whose every value is masked) is NaN.
+another thing. An answer SciPy masks (a slice whose every value is masked) is NaN, and where SciPy's function answers a masked array the
+answer's own `mask` is 1 there: moment skew kurtosis variation sem tmean tvar tsem tmin tmax trimmed_mean trimmed_var trimmed_std mquantiles
+scoreatpercentile hdquantiles hdmedian.
 
 THE GPU PATH. One x_prep program reads the arrays; a filled array stays on the device for the function that reads it
 (x_prep/stats_masked_run.mojo), ks_2samp's two for the scorecard's entry too.
@@ -58,7 +60,7 @@ CARE: everything here runs once per call. State: none: a second binary compiling
 from core.d64_words import D64, D64_HALF, D64_ONE, D64_ZERO, dmul, dsub, dw
 from core.device_write import on_device
 from core.fn_entry_kit import (
-    FN_F32, FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_item_bytes, fn_lent, fn_numbers,
+    FN_F32, FN_F64, FN_I64, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_field_dims, fn_item_bytes, fn_lent, fn_numbers,
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
@@ -85,7 +87,7 @@ from x_prep.stats_masked import (
     MA_HISTOGRAM, MA_HOLE, MA_JARRETT_FIN, MA_LEAVE, MA_LEAVE_FIN, MA_LEAVE_MIX, MA_LEAVE_TERMS, MA_LOW, MA_LOW_OPEN, MA_MEAN, MA_MEDIAN_CI,
     MA_MEDIAN_ERROR, MA_MEDIANS, MA_NAN_OUTSIDE, MA_POSITION, MA_RANK, MA_REPLACE, MA_ROUND_HIGH, MA_ROUND_LOW, MA_ROW, MA_RUNS,
     MA_RUN_TAKE, MA_SEASON, MA_SEASON_ALL, MA_SEASON_COV, MA_SEASON_FIN, MA_SEASON_PAIR, MA_SIGN, MA_SLOPE, MA_SPREAD, MA_STD, MA_STDE,
-    MA_TIES, MA_TILE, MA_VAR, MA_FILL, MA_KENDALL, MA_MIDDLE, MA_TRIM_ENDS,
+    MA_TIES, MA_TILE, MA_VAR, MA_FILL, MA_KENDALL, MA_MIDDLE, MA_TRIM_ENDS, MA_NO_NUMBER, MA_NONE,
 )
 from x_prep.stats_masked_run import (
     Lines, Masked, MaskedCall, Sorted, lines_of, masks_agree, medians_of, moments_of, sorted_keys, sorted_of, spread_over, unlaid,
@@ -358,10 +360,57 @@ def _raise_missing() raises:
     raise Error("ValueError: The input contains nan values")
 
 
+struct _Marks(Movable):
+    """The mask of an answer of one value a slice, where SciPy answers a masked array: 1 for a slice without a value that counts, or with
+    no more of them than `ddof`. `wanted`: the call answers one."""
+    var wanted: Bool
+    var ddof: Float64
+    var each: List[Float32]
+
+    def __init__(out self, wanted: Bool, ddof: Float64 = 0.0):
+        self.wanted = wanted
+        self.ddof = ddof
+        self.each = List[Float32]()
+
+    def alike(mut self, pl: _Plan):
+        """Every slice has all of its n values."""
+        var none = pl.n < 1 or Float64(pl.n) <= self.ddof
+        self.each = List[Float32](length=pl.d, fill=Float32(1) if none else Float32(0))
+
+    def take(mut self, m: MaskedCall, at: Int, d: Int):
+        """The d host words at `at` of the run (`MaskedCall.none_left`)."""
+        self.each = List[Float32](length=max(d, 1), fill=Float32(0))
+        _copy_words(Int(self.each.unsafe_ptr()), m.ran[0].address(), at, d)
+
+
+def _marked(result: Int, handle: Int, marks: _Marks) raises:
+    """The call's RESULT: the function's one answer, and beside it its mask (several moments: the same for each)."""
+    var held = result_at(handle)
+    var shape = fn_field_dims(held[].arrays[0])
+    var count = _count(shape)
+    var fields = _two_named("result", "mask", FN_F32)
+    _copy_words(fields.alloc(0, shape), Int(held[].arrays[0].data.unsafe_ptr()), 0, 2 * count)
+    var to = fields.alloc(1, shape)
+    var d = len(marks.each)
+    if count > 0:
+        for k in range(count // d):  # small-loop(the orders of a moment: one but for a list of them)
+            _copy_words(to + 4 * k * d, Int(marks.each.unsafe_ptr()), 0, d)
+    result_release(handle)
+    _mint(result, fields)
+
+
 def _filled_call(entry: NativeDescriptorCall, operation: Int, mut ask: _Ask, policy_at: Int, policy: Int, arrays: Int, union: Bool,
                  wide: Bool, a: FnIntPtr, q: FnIntPtr, b: _Blanks) raises -> Int:
+    """`_filled_marked` of a function whose answer has no mask."""
+    var marks = _Marks(False)
+    return _filled_marked(entry, operation, ask, policy_at, policy, arrays, union, wide, a, q, b, marks)
+
+
+def _filled_marked(entry: NativeDescriptorCall, operation: Int, mut ask: _Ask, policy_at: Int, policy: Int, arrays: Int, union: Bool,
+                   wide: Bool, a: FnIntPtr, q: FnIntPtr, b: _Blanks, mut marks: _Marks) raises -> Int:
     """The RESULT of function `operation` of `entry` over the call's first arrays (one or two), filled (module note FILLED). `union`: the
-    two are paired value by value, and a masked value takes the one beside it with it. `wide`: the function reads binary64."""
+    two are paired value by value, and a masked value takes the one beside it with it. `wide`: the function reads binary64. `marks`:
+    the mask of the first array's slices, where it is wanted."""
     var m = MaskedCall()
     if a[unsafe_offset=_A_MASK] == 0 and a[unsafe_offset=_A_MASK + 1] == 0:
         # no mask: the function itself, over the caller's own arrays
@@ -370,6 +419,8 @@ def _filled_call(entry: NativeDescriptorCall, operation: Int, mut ask: _Ask, pol
             var words = x.count() * (2 if wide else 1)
             ask.a[k] = m.lent.slots.word(x.address, words, on_device(q[unsafe_offset=_Q_DTYPE + 2 * k]))
         ask.q[policy_at] = policy
+        if marks.wanted:
+            marks.alike(b.plans[0])
         var plain = native_descriptor_call(entry, operation, ask.a, ask.q, ask.f)
         m.keep()
         return plain
@@ -381,7 +432,12 @@ def _filled_call(entry: NativeDescriptorCall, operation: Int, mut ask: _Ask, pol
         masks_agree(given[0].count, given[1].count)
     for k in range(arrays):  # small-loop(the arrays)
         _ = m.filled(given[k], given[1 - k].mask if paired else -1, wide)
+    var none = m.none_left(given[0], b.plans[0], marks.ddof) if marks.wanted and given[0].count > 0 else -1
     m.run()
+    if none >= 0:
+        marks.take(m, none, b.plans[0].d)
+    elif marks.wanted:
+        marks.alike(b.plans[0])
     var missing = 0
     for k in range(arrays):  # small-loop(the arrays)
         ask.a[k] = m.words[k] if given[k].count > 0 else a[unsafe_offset=k]
@@ -449,6 +505,12 @@ def _summary(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
         plans.append(two.y.copy())
     if len(plans) == 0:
         plans.append(_single_plan(a, q, xa.dims))
+    if operation == MA_FN_MOMENT or operation == MA_FN_SKEW or operation == MA_FN_KURTOSIS or operation == MA_FN_VARIATION:
+        var marks = _Marks(True, f[unsafe_offset=_F_DDOF] if operation == MA_FN_VARIATION else 0.0)
+        var answer = _filled_marked(stats_summary_fn_v1, asked, ask, _T_POLICY, q[unsafe_offset=_Q_NAN_POLICY], 1, False, False, a, q,
+                                    _Blanks(plans^), marks)
+        _marked(result, answer, marks)
+        return
     var handle = _filled_call(stats_summary_fn_v1, asked, ask, _T_POLICY, q[unsafe_offset=_Q_NAN_POLICY], arrays, union, False, a, q,
                               _Blanks(plans^, operation == MA_FN_ZMAP))
     _give(result, handle)
@@ -490,6 +552,12 @@ def _measures(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int
             asked = SM_FN_DESCRIBE
             ask.q[24] = q[unsafe_offset=_Q_ONE]
             ask.q[_SM_LEVEL] = 1
+        else:
+            var marks = _Marks(True, f[unsafe_offset=_F_DDOF])
+            var answer = _filled_marked(stats_measures_fn_v1, asked, ask, _T_POLICY, q[unsafe_offset=_Q_NAN_POLICY], 1, False, False, a, q,
+                                        _Blanks(plans^), marks)
+            _marked(result, answer, marks)
+            return
     var handle = _filled_call(stats_measures_fn_v1, asked, ask, _T_POLICY, q[unsafe_offset=_Q_NAN_POLICY], arrays, union, False, a, q,
                               _Blanks(plans^))
     _give(result, handle)
@@ -613,7 +681,14 @@ def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
     if x.count > 0:
         x.mask = _outside(m.prog, x, _Ends(operation, q, f), 0)
     _ = m.filled(x, -1, False)
+    var pl = _plan_of(x.dims, [True], -1) if operation == MA_FN_TVAR or operation == MA_FN_TSEM else _single_plan(a, q, x.dims)
+    var marks = _Marks(True, f[unsafe_offset=_F_DDOF] if operation == MA_FN_TVAR or operation == MA_FN_TSEM else 0.0)
+    var none = m.none_left(x, pl, marks.ddof) if x.count > 0 else -1
     m.run()
+    if none >= 0:
+        marks.take(m, none, pl.d)
+    else:
+        marks.alike(pl)
     ask.a[0] = m.words[0] if x.count > 0 else a[unsafe_offset=0]
     ask.q[_T_POLICY] = _NP_OMIT
     var asked = SU_FN_TMEAN
@@ -629,9 +704,9 @@ def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
     var missing = m.missing(0)
     m.keep()
     if missing > 0:
-        var plans: List[_Plan] = [_single_plan(a, q, x.dims)]
+        var plans: List[_Plan] = [pl.copy()]
         _blanked(handle, a, q, False, True, _Blanks(plans^))
-    _give(result, handle)
+    _marked(result, handle, marks)
 
 
 # ================================================================================================ tests of one and two samples
@@ -1243,15 +1318,17 @@ def _trimmed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
     if shares:
         ends.check_shares()
     var pl = _single_plan(a, q, x.dims)
-    var fields = _one_named("result")
-    var shapes: List[List[Int]] = [pl.shape.copy()]
     var interval = operation == MA_FN_TRIMMED_MEAN_CI
+    var error = operation == MA_FN_TRIMMED_STDE or interval
+    var fields = _one_named("result") if error else _two_named("result", "mask", FN_F32)
+    var shapes: List[List[Int]] = [pl.shape.copy()]
     if interval:
         shapes[0].insert(0, 2)  # (the lower ends, then the upper: numpy's array of the pair)
+    if not error:
+        shapes.append(pl.shape.copy())
     if x.count == 0 or pl.d == 0:
         _no_values(fields, shapes, result)
         return
-    var error = operation == MA_FN_TRIMMED_STDE or interval
     var cut: Lines
     var trimmed = -1  # the trimmed mean and how many values it is of, for the interval
     var left = -1
@@ -1293,7 +1370,14 @@ def _trimmed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
         unlaid(m.prog, sums.mean, _plan_of([pl.d], [True], -1), 2, o)
     else:
         prep_program_stage(m.prog.program, SN_MASKED + MA_SPREAD, pl.d, sums.squares, sums.count, _words(m.prog, par), form, o, pl.n)
-    _own_answer(m, fields, [o], shapes, result)
+    if error:
+        _own_answer(m, fields, [o], shapes, result)
+        return
+    # a slice of which nothing is left (or no degree of freedom) is masked, as SciPy's
+    var free: List[D64] = [D64_ZERO if form == MA_MEAN else par[0]]
+    var none = m.prog.alloc(pl.d)
+    prep_program_stage(m.prog.program, SN_MASKED + MA_NONE, pl.d, sums.count, _words(m.prog, free), none)
+    _own_answer(m, fields, [o, none], shapes, result)
 
 
 # ================================================================================================ quantiles
@@ -1389,6 +1473,13 @@ def _jarrett(mut prog: EncProgram, s: Sorted, probs: Int, m: Int) -> Int:
     return o
 
 
+def _no_numbers(mut prog: EncProgram, answer: Int, count: Int) -> Int:
+    """The mask of `count` binary64 answer words: 1 where one is NaN (SciPy's fix_invalid)."""
+    var o = prog.alloc(count)
+    prep_program_stage(prog.program, SN_MASKED + MA_NO_NUMBER, count, answer, o)
+    return o
+
+
 def _probabilities(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) -> List[Float64]:
     """The call's prob: one number (word 34 is 1: float 5), or a list of them."""
     if q[unsafe_offset=_Q_WORD] == 1:
@@ -1421,7 +1512,9 @@ def _quantiles(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
     var pl = _line_plan(a, q, x, who)
     var many = len(probs)
     var interval = operation == MA_FN_MQUANTILES_CIMJ
-    var fields = _two_named("lower", "upper", FN_F64) if interval else _one_named("result")
+    var hidden = operation == MA_FN_MQUANTILES or one  # (they answer a mask: SciPy's, of a slice without a value)
+    var fields = _two_named("lower", "upper", FN_F64) if interval else (
+        _two_named("result", "mask", FN_F32) if hidden else _one_named("result"))
     var inner: List[Int] = [many]
     var steps: List[Int] = [1]
     if one:
@@ -1433,7 +1526,7 @@ def _quantiles(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
         var idle = EncProgram(True)
         _ = _placed(idle, 0, pl, inner, steps, many, shape)
         shapes.append(shape.copy())
-        if interval:
+        if interval or hidden:
             shapes.append(shape.copy())
         _no_values(fields, shapes, result)
         return
@@ -1464,6 +1557,7 @@ def _quantiles(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: In
             ats.append(_placed(m.prog, ends + 2 * total, pl, inner, steps, many, shape))
         else:
             ats.append(_placed(m.prog, o, pl, inner, steps, many, shape))
+            ats.append(_no_numbers(m.prog, ats[0], total))
     for _ in range(len(ats)):  # small-loop(the answers)
         shapes.append(shape.copy())
     _own_answer(m, fields, ats, shapes, result)
@@ -1491,12 +1585,16 @@ def _davis(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     if not middle:
         inner.append(many)
         steps.append(1)
-    var fields = _one_named("result")
+    var fields = _one_named("result") if errors else _two_named("result", "mask", FN_F32)
     var shape = List[Int]()
+    var shapes = List[List[Int]]()
     if x.count == 0 or total == 0:
         var idle = EncProgram(True)
         _ = _placed(idle, 0, pl, inner, steps, many, shape)
-        _no_values(fields, [shape.copy()], result)
+        shapes.append(shape.copy())
+        if not errors:
+            shapes.append(shape.copy())
+        _no_values(fields, shapes, result)
         return
     var s = sorted_of(m.prog, lines_of(m.prog, x, pl))
     var probw = _repeated(m.prog, probs, pl.d)
@@ -1514,8 +1612,12 @@ def _davis(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
             prep_program_stage(m.prog.program, SN_MASKED + MA_APART, total * pl.n, s.values, pl.n, mean, many, squares)
             spread = _davis_sums(m.prog, s, squares, tiled, total, probw, 1)
         prep_program_stage(m.prog.program, SN_MASKED + MA_DAVIS_VAR, total, mean, spread, tiled, probw, o, total, 1 if both else 0)
-    var at = _placed(m.prog, o, pl, inner, steps, many, shape)
-    _own_answer(m, fields, [at], [shape.copy()], result)
+    var ats: List[Int] = [_placed(m.prog, o, pl, inner, steps, many, shape)]
+    shapes.append(shape.copy())
+    if not errors:
+        ats.append(_no_numbers(m.prog, ats[0], 2 * total if both else total))
+        shapes.append(shape.copy())
+    _own_answer(m, fields, ats, shapes, result)
 
 
 def _left_out(mut prog: EncProgram, s: Sorted, probs: Int, m: Int, tiled: Int, dst: Int):

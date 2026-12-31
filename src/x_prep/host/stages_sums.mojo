@@ -23,7 +23,7 @@ from x_prep.stats_logrank import LR_SUM
 from x_prep.stats_masked import (
     MA_COUNT, MA_CUT, MA_FILL, MA_FOURTHS, MA_HISTOGRAM, MA_HOLE, MA_JARRETT_FIN, MA_LEAVE, MA_LEAVE_FIN, MA_MEDIAN_CI,
     MA_MEDIAN_ERROR, MA_MEDIANS, MA_POSITION, MA_RANK, MA_RUN_TAKE, MA_SEASON, MA_SEASON_ALL, MA_SEASON_COV, MA_SEASON_FIN,
-    MA_SEASON_PAIR, MA_SLOPE, MA_SPREAD, MA_TALLY, MA_TIES, MA_TILE, MA_WEIGHT, MA_WORDS, MA_KENDALL, MA_TRIM_ENDS,
+    MA_SEASON_PAIR, MA_SLOPE, MA_SPREAD, MA_TALLY, MA_TIES, MA_TILE, MA_WEIGHT, MA_WORDS, MA_KENDALL, MA_NO_NUMBER, MA_TRIM_ENDS,
 )
 from x_prep.stats_matrices import (
     SZ_BARTLETT, SZ_ELIMINATE, SZ_MOMENT, SZ_NORMAL_LOG, SZ_NORMALIZE, SZ_PIVOT, SZ_PRODUCT, SZ_PROJECT, SZ_RIGHT_SOLVE,
@@ -359,7 +359,7 @@ def _masked_work[KIND: Int](q: IP) -> Int:
         return 2 * W_D64 * p(q, 2)
     elif KIND == MA_SEASON_PAIR:
         return 4 * W_D64 * p(q, 3)
-    elif KIND == MA_FILL or KIND == MA_WORDS or KIND == MA_HOLE or KIND == MA_TILE or KIND == MA_WEIGHT:
+    elif KIND == MA_FILL or KIND == MA_WORDS or KIND == MA_HOLE or KIND == MA_TILE or KIND == MA_WEIGHT or KIND == MA_NO_NUMBER:
         return W_ELEM
     else:  # a sum, a product or a comparison of binary64 words a value
         return 3 * W_D64
