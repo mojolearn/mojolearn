@@ -50,7 +50,8 @@ def _put(mut s: RuleStatement, whole: Int, order: Int) raises -> Int:
     """The transpose of the matrix whose column order[t] is column t of `whole`."""
     var turned = s.p.transpose(whole)
     var n = s.p.dim(turned, 0)
-    return _add_at(s.p, s.p.dims(turned), [order], [n], turned)
+    var made = _add_at(s.p, s.p.dims(turned), [order], [n], turned)
+    return made
 
 
 def _coefficients(call: RuleCall, mut s: RuleStatement) raises -> Int:

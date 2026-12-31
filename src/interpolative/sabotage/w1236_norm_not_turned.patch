@@ -1,0 +1,7 @@
+--- a/interpolative/norm_estimate.mojo
++++ b/interpolative/norm_estimate.mojo
+@@ -100,3 +100,3 @@
+             var uk = _unit(kit, u, length)
+-            var w = one.times(home, kit, uk, True)
++            var w = one.times(home, kit, vk, False)  # SABOTAGE w1236-norm-not-turned: one product an iteration, and from the old vector
+             if len(two) > 0:

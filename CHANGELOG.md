@@ -76,6 +76,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - A recorded solve has its gradient in the right side and in `args`, the numbers of the operator's programs; the eigenvalues and
   singular values have theirs in `args`.
 
+### Interpolative decompositions
+
+- **`linalg.interpolative`** is SciPy's module of that name: `interp_decomp` writes a matrix in a few of its own columns, to a rank or
+  to a precision, `svd` makes singular values of that, and `estimate_rank`, `estimate_spectral_norm` and
+  `estimate_spectral_norm_diff` measure a matrix by its products; `reconstruct_matrix_from_id`, `reconstruct_interp_matrix`,
+  `reconstruct_skel_matrix` and `id_to_svd` go back. Real and complex matrices, and linear operators, on the device; the random
+  sketches have the same draws on every one.
+- A recorded `interp_decomp` has the gradient of `proj` in the matrix at the columns chosen; the reconstructions and `id_to_svd`'s
+  singular values have theirs.
+
 ### Gradients through implicit solves
 
 - **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a

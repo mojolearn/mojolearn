@@ -156,8 +156,8 @@ def _places(a: MxIntPtr, n: Int, whole: Bool, count: Int, who: String) raises ->
     if len(shape) != 1:
         raise ip_refused(who, "idx must be a 1-D array, got shape " + shape_text(shape))
     if shape[0] < count or (whole and shape[0] != count):
-        raise ip_refused(who, "idx has " + String(shape[0]) + " numbers, and " + String(count) + (" are" if whole else " or more are")
-            + " taken here")
+        raise ip_refused(who, "idx has " + String(shape[0]) + " numbers, and "
+            + (String("") if whole else String("at least ")) + String(count) + " are taken here")
     var places = List[Int32](capacity=count)
     if count == 0:
         return places^

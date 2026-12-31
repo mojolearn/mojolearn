@@ -1,0 +1,7 @@
+--- a/interpolative/decompose.mojo
++++ b/interpolative/decompose.mojo
+@@ -398,3 +398,3 @@
+     if found.proj.re >= 0:
+-        var below = mx_adjoint(kit, found.proj)
++        var below = KitPair(kit.transpose(found.proj.re), kit.transpose(found.proj.im) if found.proj.im >= 0 else -1)  # SABOTAGE w1236-conjugate-lost
+         line = mx_above(kit, line, below)

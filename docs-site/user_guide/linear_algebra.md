@@ -224,6 +224,37 @@ machine epsilon), as SciPy does. `norm` takes numpy's orders: for vectors `None`
 other power; for matrices `'fro'`, `'nuc'`, 2, -2, 1, -1, `inf` and `-inf`, over the last two axes or the pair you
 name. `cond` is numpy's condition number. `polar` and `orthogonal_procrustes` use `svd`'s factorization.
 
+## Interpolative decompositions
+
+`mojolearn.linalg.interpolative` writes a matrix of low rank in a few of its own columns, with SciPy's names, arguments and return
+values. The columns are the data's, so they keep its meaning, its signs and its zeros.
+
+```python
+import numpy as np
+from mojolearn.linalg import interpolative as sli
+
+A = np.array([[2, 0, 2], [0, 3, 6]], dtype=np.float32)
+idx, proj = sli.interp_decomp(A, 2, rand=False)          # idx = [2, 0, 1], proj = [[0.5], [-0.5]]
+B = sli.reconstruct_skel_matrix(A, 2, idx)               # A[:, idx[:2]]
+sli.reconstruct_matrix_from_id(B, idx, proj)             # A again
+sli.reconstruct_interp_matrix(idx, proj)                 # P, with A = B @ P
+
+k, idx, proj = sli.interp_decomp(A, 1e-3)                # to a relative precision: the rank is found
+U, S, V = sli.svd(A, 1e-3)                               # singular values through the decomposition; A = U @ diag(S) @ V.T
+sli.estimate_rank(A, 1e-3)                               # 2
+sli.estimate_spectral_norm(A)                            # the largest singular value, by power iteration
+```
+
+* The columns are chosen from a random sketch of the matrix, or from the matrix itself with `rand=False`. `rng` is a seed, and None
+  the seed 0, so two calls agree; a seed gives the same numbers on the CPU and on every GPU.
+* The coefficients are the least-squares ones for the columns chosen, however those were found.
+* A real or a complex matrix may be given, or a real `sparse.linalg.LinearOperator` with `matvec` and `rmatvec`, of which only
+  products are asked: `sli.svd(L, 20)` costs about seventy of them, whatever its size. For a sparse matrix, give
+  `sparse.linalg.aslinearoperator(A)`.
+* The numbers are float32, so a precision below about `1e-6` counts rounding as rank.
+* In a recording session `proj` has its gradient in the matrix, at the columns chosen; the three reconstructions have theirs in
+  what they are made of, and `id_to_svd`'s `S` in `B` and `proj`. A rank and an order of columns have none.
+
 ## Sparse matrices
 
 `mojolearn.sparse.linalg` has the iterative solvers of `scipy.sparse.linalg` under SciPy's names, arguments and return
