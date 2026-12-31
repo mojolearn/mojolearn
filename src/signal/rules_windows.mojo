@@ -18,8 +18,9 @@ T4): scipy.signal's windows that take a number, and the designs of a finite filt
   minimum_phase        exp of the power series whose coefficients are the cepstrum of log |H| (twice the ones past 0): the first column of
                        the exponential of their triangular matrix; |H| by cosine and sine sums on the function's own grid
 
-A WINDOW GIVEN BY A NAME does not move. REFUSED in words: firls' and remez' taps that float32 hardly determines; a mesh point on a jump
-of firwin2's gain, in freq.
+A WINDOW GIVEN BY A NAME does not move. REFUSED in words: a mesh point on a jump of firwin2's gain, in freq; and what float32 hardly
+determines, each by its own test in the guard: firls, where the matrix Q times its inverse is not the unit matrix to 0.001; remez, where
+fewer level points than taps and one are found, or where the inverse of their system is not one to 0.001.
 CARE: signal/rules_roots.mojo's: the loops are over bands, terms and edges; taps and frequencies are axes of the values. State: none.
 Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE
@@ -482,7 +483,8 @@ def _least_squares(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var known = s.hold(s.p.narrow(s.p.line(s.answer), 0, m, m + 1))
     known = s.p.ends(known, 0, Float32(0.5), Float32(1), Float32(1)) if m > 0 else s.p.scale(known, Float32(0.5))
     var still = s.p.reshape(known, [m + 1, 1])
-    var inverse = held_inverse(s, s.hold(system), m + 1, String("the bands leave the taps hardly determined in float32"))
+    var inverse = held_inverse(s, s.hold(system), m + 1, 
+                           String("the bands leave the taps hardly determined in float32: ask for fewer taps, or for bands that leave less out"))
     var step = s.p.line(s.p.matmul(inverse, s.p.sub(right, s.p.matmul(system, still))))
     var made = s.p.add(known, step)
     if m == 0:
@@ -556,7 +558,8 @@ def _equiripple(call: RuleCall, mut s: RuleStatement) raises -> Int:
     chosen = s.hold(s.p.reshape(chosen, [rows, 1]))
     if s.side == 1:
         s.refuse(s.p.compare(RULE_GE, s.constant(Float64(half) + 0.5), s.total(chosen)),
-                 String("float32 does not show the points at which these taps' error is level"))
+                 String("the ripples of these taps are too small beside their gain for float32 to show the points where the error is level: ")
+                 + "ask for fewer taps, or for narrower transition bands")
     var side = s.p.sign(error)
     var level = s.p.div(s.p.mul(side, most), by)
     var system = s.p.mul(chosen, s.p.join([s.p.mul(turns, sign), s.p.div(side, by)], 1))
@@ -565,7 +568,7 @@ def _equiripple(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if s.side == 1:
         var off = s.formula(String("1-le(abs(a-b),0.001)"), [String("a"), String("b")],
                             [s.p.matmul(inverse, s.hold(system)), s.p.pattern(half + 1, RULE_EQ)])
-        s.refuse(off, String("the points of level error leave the taps undetermined"))
+        s.refuse(off, String("the points of level error leave the taps undetermined in float32: ask for fewer taps"))
     var moved = s.p.matmul(inverse, s.p.sub(left, s.hold(left)))
     var made = s.p.add(s.p.line(taps), s.p.narrow(s.p.line(moved), 0, 0, half))
     var other = n - half
