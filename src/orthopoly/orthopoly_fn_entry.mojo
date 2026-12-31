@@ -25,7 +25,7 @@ and evaluation (OE_WORDS), what `poly1d_value` computes its values by: the famil
 what its values are multiplied by. A polynomial of no family has empty nodes, weights, limits and evaluation.
 
 ON THE DEVICE. The points, the coefficients and the gradient are read where a session has them, and the answers of such a call
-stay there. `evaluation` and `nodes` are host arrays.
+stay there. `evaluation` is a host array.
 
 ROWS. poly1d_multiply and poly1d_polydiv take a polynomial a row as `coef` (B, n) and answer rows; `other` is one polynomial for
 all of them or a row for each. The products of all rows are one launch, and a division, a chain of its quotient's coefficients,
@@ -36,7 +36,7 @@ nothing."""
 from core.d64_math import dcospi, dsinpi
 from core.d64_words import D64, D64_ONE, D64_ZERO, dabs, ddiv, dexp, dfrom_int, dlog, dmul, dv, dw
 from core.cell_call import CellCall
-from core.device_lent import LentAnswers, on_device_array
+from core.device_lent import LentAnswers, device_words_copy, lent_home, on_device_array
 from core.lent_wide import LentWide
 from core.fn_entry_kit import (
     FN_C128, FN_F64, FN_I64, FN_U8, FnArray, FnF64Ptr, FnIntPtr, FnResult, fn_array, fn_lent, fn_numbers, fn_shape_text,
@@ -45,6 +45,7 @@ from core.fn_words import fn_word_int
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.same_ints import same_ints
+from core.session_context import sequence_ctx
 from core.special_orth_rule import ORTH_CHEBYT, ORTH_FAMILIES, ORTH_GEGENBAUER, orth_rule
 from core.special_poly_d64 import px_grown
 from orthopoly.cells import (
@@ -847,14 +848,22 @@ def _root_starts(c: List[Float64]) -> List[UInt64]:
 
 def _roots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
     """poly1d_roots(coef, nodes): the zeros the polynomial was made with where it has them, else its roots, in the order of
-    numpy's sort_complex; float64 where every one is real, as numpy answers."""
+    numpy's sort_complex; float64 where every one is real, as numpy answers. Zeros it was made with that lie on the device are
+    copied there and stay; the coefficients that are searched for roots come home, counted."""
     var coef = _line(a, q, 0, String("coef"))
     var nodes = _Given(a, q, 1)
     if nodes.count() > 0:
         var fields = FnResult([String("roots")], [FN_F64])
+        comptime if DEVICE:
+            if nodes.there:
+                var stays = LentAnswers(True)
+                var made = stays.alloc(fields, 0, [nodes.count()])
+                device_words_copy(sequence_ctx(), made, nodes.x.address, nodes.count(), FN_F64)
+                stays.give(fields)
+                return fields^
         _write(fields, 0, [nodes.count()], fn_numbers(nodes.x.address, nodes.count()))
         return fields^
-    var numbers = fn_numbers(coef.x.address, coef.count())
+    var numbers = lent_home[DType.float64](coef.x.address, coef.count()) if coef.there else fn_numbers(coef.x.address, coef.count())
     var first = 0
     var last = len(numbers)
     while first < last and numbers[first] == 0.0:  # small-loop(the leading zeros)

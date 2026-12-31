@@ -2569,12 +2569,12 @@ def _lane_call(lane: VerifyLane, c: Int, handle: Int, held: List[Int], mut outs:
         _free_held(done.made)
     except error:
         words = String(error)
+    if words.byte_length() == 0:  # (first: the answers of a call that was not refused live with its session)
+        raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was not refused (expected: "
+            + lane.calls[c].refusal + ")")
     if in_session and device_answers_alive() != alive:
         raise Error("RuntimeError: " + _WORDS + lane.name + " call " + String(c) + " left " + String(device_answers_alive() - alive)
             + " of its device answers allocated")
-    if words.byte_length() == 0:
-        raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was not refused (expected: "
-            + lane.calls[c].refusal + ")")
     words = _refusal_judged(words, lane.calls[c].refusal)
     if words.find(lane.calls[c].refusal) < 0:
         raise Error("ValueError: " + _WORDS + lane.name + " call " + String(c) + " was refused in other words than '"

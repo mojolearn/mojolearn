@@ -9,6 +9,7 @@ window, `savgol_table`, whose body signal/savgol_weights.mojo is a leaf):
 from core.c_array_block import CArrayBlock
 from core.d64_words import dv, dw
 from core.device_array_rule import device_lend_record, device_lend_word
+from core.device_lent import lent_home_counted
 from core.member_dtypes import MEMBER_F32, MEMBER_F64
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT
@@ -44,6 +45,8 @@ def spline_slopes[C: WordColumn](mut c: C, src: Int, values: Int, slopes: Int, l
     """Of each of the `lines` rows of n numbers at `src`, and of each trajectory of it, the spline of `degree` that interpolate.splrep makes with
     s = `smoothing` over the times at `coords`: its values into `values` and its slopes into `slopes`. The times come to the host, where
     splrep chooses the knots of a smoothing spline."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        lent_home_counted()  # (an array of the samples' length: a session's record says it)
     var words = c.take(coords, n)  # (waits, so before the room is asked for)
     var times = List[Float64](capacity=n)
     for k in range(n):  # admission: the times

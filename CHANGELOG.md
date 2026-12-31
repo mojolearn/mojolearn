@@ -187,7 +187,7 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.
   Each is still the class it was before (`ValueError`, `RuntimeError`, `UserWarning`). `io.wavfile.read` now warns of a file that ends
   early and of a part it does not understand. `linalg.solve` and `linalg.inv` give a `linalg.LinAlgWarning` for an ill-conditioned
-  matrix, and `cluster.hierarchy.linkage` a `cluster.hierarchy.ClusterWarning` for a distance matrix that was not condensed.
+  matrix (`inv` for every `assume_a` but `'pos'`), and `cluster.hierarchy.linkage` a `cluster.hierarchy.ClusterWarning` for a distance matrix that was not condensed.
 - **`fftpack`'s operators have gradients in their own numbers** (`h`, `a`, `b` and `period`), and `stats.permutation_test` and
   `stats.monte_carlo_test` of a saved program have them along an axis.
 
