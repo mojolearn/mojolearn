@@ -30,7 +30,7 @@ using MaximumFlowResult = Outputs;
 using DaeResult = Outputs;
 /// Python's Bunch: the outputs of datasets.make_classification by name.
 using Bunch = Outputs;
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
+// Python's SparseMatrix answered by datasets.make_sparse_spd_matrix and others: Outputs, its fields by name; mojolearn::SparseMatrix is the runtime's.
 /// Python's DdeResult: the outputs of dde.solve_dde by name.
 using DdeResult = Outputs;
 /// Python's ClusterNode: the outputs of cluster.hierarchy.to_tree by name.
@@ -69,28 +69,6 @@ using CSIResult = Outputs;
 using ScorecardKSResult = Outputs;
 /// Python's LogitInferenceResults: the outputs of logistic_inference by name.
 using LogitInferenceResults = Outputs;
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
-// LEFT: the result class SparseMatrix: cpp_template: the result class SparseMatrix 'SparseMatrix' meets the runtime's SparseMatrix of the same C++ name in namespace mojolearn
 /// Python's SuperLU: the outputs of sparse.linalg.splu by name.
 using SuperLU = Outputs;
 /// Python's ConvexHullResult: the outputs of spatial.ConvexHull by name.
@@ -80685,9 +80663,43 @@ struct frozen {
 } // namespace multivariate_hypergeom
 } // namespace stats
 
-// LEFT: the frozen form of stats.multivariate_normal: cpp_template: stats.multivariate_normal's wrappers do not take the same held arguments
+namespace stats {
+namespace multivariate_normal {
 
-// LEFT: the frozen form of stats.multivariate_t: cpp_template: stats.multivariate_t's wrappers do not take the same held arguments
+/// The frozen form of stats.multivariate_normal (scipy.stats' frozen distribution): it holds the arrays mean, cov and the named values (a entropy_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input mean_;  ///< the held array mean
+    Input cov_;  ///< the held array cov
+    entropy_params params_;  ///< the held named values (every method's params struct has these fields)
+    explicit frozen(const Input &mean = Input(), const Input &cov = Input(), const entropy_params &params = entropy_params()) : mean_(mean), cov_(cov), params_(params) {}  ///< Freezes stats.multivariate_normal: the arrays as the functions take them after their first, then the named values.
+    AnyArray pdf(const Input &x, pdf_params params = pdf_params()) const { params.device = params_.device; return ::mojolearn::stats::multivariate_normal::pdf(x, mean_, cov_, params); }  ///< stats.multivariate_normal.pdf with the held arguments: its own are the array x and the fields allow_singular of its params struct.
+    AnyArray logpdf(const Input &x, logpdf_params params = logpdf_params()) const { params.device = params_.device; return ::mojolearn::stats::multivariate_normal::logpdf(x, mean_, cov_, params); }  ///< stats.multivariate_normal.logpdf with the held arguments: its own are the array x and the fields allow_singular of its params struct.
+    AnyArray cdf(const Input &x, const Input &lower_limit = Input(), cdf_params params = cdf_params()) const { params.device = params_.device; return ::mojolearn::stats::multivariate_normal::cdf(x, mean_, cov_, lower_limit, params); }  ///< stats.multivariate_normal.cdf with the held arguments: its own are the arrays x, lower_limit and the fields allow_singular, maxpts, abseps, releps, rng of its params struct.
+    AnyArray rvs(rvs_params params = rvs_params()) const { params.device = params_.device; return ::mojolearn::stats::multivariate_normal::rvs(mean_, cov_, params); }  ///< stats.multivariate_normal.rvs with the held arguments: its own are the array (none) and the fields size, random_state of its params struct.
+    AnyArray entropy() const { return ::mojolearn::stats::multivariate_normal::entropy(mean_, cov_, params_); }  ///< stats.multivariate_normal.entropy with the held arguments.
+};
+
+} // namespace multivariate_normal
+} // namespace stats
+
+namespace stats {
+namespace multivariate_t {
+
+/// The frozen form of stats.multivariate_t (scipy.stats' frozen distribution): it holds the arrays loc, shape and the named values (a logpdf_params), and each method is the function of that name called with them (the same call, so the same answer, bit for bit). The arrays are held as views, as every Input is (never copied): they must outlive the object.
+struct frozen {
+    Input loc_;  ///< the held array loc
+    Input shape_;  ///< the held array shape
+    logpdf_params params_;  ///< the held named values (every method's params struct has these fields)
+    explicit frozen(const Input &loc = Input(), const Input &shape = Input(), const logpdf_params &params = logpdf_params()) : loc_(loc), shape_(shape), params_(params) {}  ///< Freezes stats.multivariate_t: the arrays as the functions take them after their first, then the named values.
+    AnyArray pdf(const Input &x, pdf_params params = pdf_params()) const { params.df = params_.df; params.device = params_.device; return ::mojolearn::stats::multivariate_t::pdf(x, loc_, shape_, params); }  ///< stats.multivariate_t.pdf with the held arguments: its own are the array x and the fields allow_singular of its params struct.
+    AnyArray logpdf(const Input &x) const { return ::mojolearn::stats::multivariate_t::logpdf(x, loc_, shape_, params_); }  ///< stats.multivariate_t.logpdf with the held arguments: its own are the array x.
+    AnyArray cdf(const Input &x, const Input &lower_limit = Input(), cdf_params params = cdf_params()) const { params.df = params_.df; params.device = params_.device; return ::mojolearn::stats::multivariate_t::cdf(x, loc_, shape_, lower_limit, params); }  ///< stats.multivariate_t.cdf with the held arguments: its own are the arrays x, lower_limit and the fields allow_singular, maxpts, random_state of its params struct.
+    AnyArray rvs(rvs_params params = rvs_params()) const { params.df = params_.df; params.device = params_.device; return ::mojolearn::stats::multivariate_t::rvs(loc_, shape_, params); }  ///< stats.multivariate_t.rvs with the held arguments: its own are the array (none) and the fields size, random_state of its params struct.
+    AnyArray entropy() const { entropy_params params; params.df = params_.df; params.device = params_.device; return ::mojolearn::stats::multivariate_t::entropy(loc_, shape_, params); }  ///< stats.multivariate_t.entropy with the held arguments.
+};
+
+} // namespace multivariate_t
+} // namespace stats
 
 namespace stats {
 namespace nakagami {
@@ -82820,7 +82832,12 @@ inline UnivariateDistribution make_distribution(const ::mojolearn::stats::levy_l
 
 } // namespace stats
 
-// LEFT: make_distribution of stats.levy_stable's frozen form: 'parameterization'
+namespace stats {
+
+/// make_distribution of the frozen stats.levy_stable: the distribution with its parameters, shift and scale. The arrays are read by this call alone.
+inline UnivariateDistribution make_distribution(const ::mojolearn::stats::levy_stable::frozen &dist) { make_distribution_params params; params.dist = "levy_stable"; params.device = dist.params_.device; return make_distribution(dist.alpha_, dist.beta_, Input(), Input(), dist.loc_, dist.scale_, params); }
+
+} // namespace stats
 
 namespace stats {
 

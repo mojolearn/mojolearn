@@ -25,5 +25,5 @@ d.moment = @(order) mojolearn.stats.levy_stable.moment(order, held{:});
 d.entropy = @() mojolearn.stats.levy_stable.entropy(held{:});
 d.expect = @(varargin) mojolearn.stats.levy_stable.expect(held{:}, varargin{:});
 d.rvs = @(varargin) mojolearn.stats.levy_stable.rvs(held{:}, varargin{:});
-d.law = struct('name', 'levy_stable', 'names', {{'alpha', 'beta', 'loc', 'scale', 'parameterization', 'device'}}, 'targets', {{'shape1', 'shape2', 'loc', 'scale', 'shape3', 'device'}});
+d.law = struct('name', 'levy_stable', 'names', {{'alpha', 'beta', 'loc', 'scale', 'parameterization', 'device'}}, 'targets', {{'shape1', 'shape2', 'loc', 'scale', 'parameterization', 'device'}});
 end

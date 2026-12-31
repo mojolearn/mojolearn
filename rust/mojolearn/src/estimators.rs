@@ -13,11 +13,6 @@
 //! `forward_tensor`, Python's second `forward`), else the later one takes a trailing `_`, as does a core name that
 //! is Rust's own `clone`; its doc says so.
 //!
-//! NOT OFFERED IN THIS PASS (tools/ops/adapter_templates/plan.py; the manifest lists them):
-//!   AdaBoostClassifier.staged_score: Rust: takes y for an output of rows: the header takes y for SCORE and TRANSFORM only
-//!   AdaBoostRegressor.staged_score: Rust: takes y for an output of rows: the header takes y for SCORE and TRANSFORM only
-//!   Session: Rust: it takes a name the runtime exports at the crate root
-//!   Nested: Rust: it takes a name the runtime exports at the crate root
 #![forbid(unsafe_code)]
 // the naming rule keeps a Python class name as it is (PCA, TSNE)
 #![allow(clippy::upper_case_acronyms)]
@@ -3439,7 +3434,7 @@ impl BaggingRegressor {
 crate::runtime::estimator_type! {
     /// An AdaBoost classifier (SAMME).
     ///
-    /// The X of `fit`, `decision_function`, `predict_proba`, `predict_log_proba`, `staged_predict`, `staged_predict_proba`, `staged_decision_function`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `decision_function`, `predict_proba`, `predict_log_proba`, `staged_predict`, `staged_predict_proba`, `staged_decision_function`, `staged_score`, `predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     AdaBoostClassifier,
     /// The builder of [`AdaBoostClassifier`]: one setter per parameter of the Python class `AdaBoostClassifier`.
     AdaBoostClassifierBuilder, c"AdaBoostClassifier", plain
@@ -3464,6 +3459,7 @@ static M_ADABOOSTCLASSIFIER__PREDICT_LOG_PROBA: MethodCell = MethodCell::new(c"A
 static M_ADABOOSTCLASSIFIER__STAGED_PREDICT: MethodCell = MethodCell::new(c"AdaBoostClassifier", c"staged_predict");
 static M_ADABOOSTCLASSIFIER__STAGED_PREDICT_PROBA: MethodCell = MethodCell::new(c"AdaBoostClassifier", c"staged_predict_proba");
 static M_ADABOOSTCLASSIFIER__STAGED_DECISION_FUNCTION: MethodCell = MethodCell::new(c"AdaBoostClassifier", c"staged_decision_function");
+static M_ADABOOSTCLASSIFIER__STAGED_SCORE: MethodCell = MethodCell::new(c"AdaBoostClassifier", c"staged_score");
 static M_ADABOOSTCLASSIFIER__PREDICT: MethodCell = MethodCell::new(c"AdaBoostClassifier", c"predict");
 static M_ADABOOSTCLASSIFIER__SCORE: MethodCell = MethodCell::new(c"AdaBoostClassifier", c"score");
 
@@ -3482,6 +3478,8 @@ impl AdaBoostClassifier {
         #[doc = " [`Self::staged_predict_proba`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_proba_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ADABOOSTCLASSIFIER__STAGED_PREDICT_PROBA.get()?, x.into(), dst, None);
         #[doc = " The decision scores of each row of X after each boosting round, float64 of shape (n_samples, rounds kept x k), k 1 for two classes and n_classes for more: round s's scores are columns s k to (s + 1) k - 1. Raises NotFittedError before fit.\n `staged_decision_function` of the Python class: `X` -> `F64[n,t]`."] ro staged_decision_function['a](x: impl Into<View<'a>>) -> Matrix<f64> = call_rows(M_ADABOOSTCLASSIFIER__STAGED_DECISION_FUNCTION.get()?, x.into(), None);
         #[doc = " [`Self::staged_decision_function`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_decision_function_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ADABOOSTCLASSIFIER__STAGED_DECISION_FUNCTION.get()?, x.into(), dst, None);
+        #[doc = " The mean accuracy on X and y after each boosting round: entry s is the (sample_weight-weighted) accuracy of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit.\n `staged_score` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F64[t]`."] ro staged_score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = call_result(M_ADABOOSTCLASSIFIER__STAGED_SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::staged_score`] with [`Options`]: the sample weights."] ro staged_score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = call_result(M_ADABOOSTCLASSIFIER__STAGED_SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `predict` of the Python class: `X` -> the class labels, in the form the fit took them ([`Labels`])."] ro predict['a](x: impl Into<View<'a>>) -> Labels = call_labels(M_ADABOOSTCLASSIFIER__PREDICT.get()?, x.into(), None);
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_ADABOOSTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_ADABOOSTCLASSIFIER__SCORE.get()?, x.into(), Some(y.into()), Some(options));
@@ -3505,7 +3503,7 @@ impl AdaBoostClassifier {
 crate::runtime::estimator_type! {
     /// An AdaBoost regressor (AdaBoost.R2).
     ///
-    /// The X of `fit`, `predict`, `staged_predict`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
+    /// The X of `fit`, `predict`, `staged_predict`, `staged_score`, `score` may be a `Table` (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): give it as `&table`; its columns are lent for the call.
     AdaBoostRegressor,
     /// The builder of [`AdaBoostRegressor`]: one setter per parameter of the Python class `AdaBoostRegressor`.
     AdaBoostRegressorBuilder, c"AdaBoostRegressor", plain
@@ -3527,6 +3525,7 @@ impl AdaBoostRegressorBuilder {
 static M_ADABOOSTREGRESSOR__FIT: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"fit");
 static M_ADABOOSTREGRESSOR__PREDICT: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"predict");
 static M_ADABOOSTREGRESSOR__STAGED_PREDICT: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"staged_predict");
+static M_ADABOOSTREGRESSOR__STAGED_SCORE: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"staged_score");
 static M_ADABOOSTREGRESSOR__SCORE: MethodCell = MethodCell::new(c"AdaBoostRegressor", c"score");
 
 impl AdaBoostRegressor {
@@ -3537,6 +3536,8 @@ impl AdaBoostRegressor {
         #[doc = " [`Self::predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ADABOOSTREGRESSOR__PREDICT.get()?, x.into(), dst, None);
         #[doc = " The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises NotFittedError before fit.\n `staged_predict` of the Python class: `X` -> `F32[n,t]`."] ro staged_predict['a](x: impl Into<View<'a>>) -> Matrix<f32> = call_rows(M_ADABOOSTREGRESSOR__STAGED_PREDICT.get()?, x.into(), None);
         #[doc = " [`Self::staged_predict`] written into `dst` (rows of X x the output's columns), in its element type and layout: no allocation."] ro staged_predict_into['a, T: Element](x: impl Into<View<'a>>, dst: MatrixViewMut<'_, T>) -> () = call_into(M_ADABOOSTREGRESSOR__STAGED_PREDICT.get()?, x.into(), dst, None);
+        #[doc = " The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit.\n `staged_score` of the Python class: `X`, `y`, `sample_weight` (optional) -> `F64[t]`."] ro staged_score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> Outputs = call_result(M_ADABOOSTREGRESSOR__STAGED_SCORE.get()?, x.into(), Some(y.into()), None);
+        #[doc = " [`Self::staged_score`] with [`Options`]: the sample weights."] ro staged_score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> Outputs = call_result(M_ADABOOSTREGRESSOR__STAGED_SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " `score` of the Python class: `X`, `y`, `sample_weight` (optional) -> one number."] ro score['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>) -> f64 = call_scalar(M_ADABOOSTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), None);
         #[doc = " [`Self::score`] with [`Options`]: the sample weights."] ro score_with['a](x: impl Into<View<'a>>, y: impl Into<Target<'a>>, options: &Options<'a>) -> f64 = call_scalar(M_ADABOOSTREGRESSOR__SCORE.get()?, x.into(), Some(y.into()), Some(options));
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
@@ -16847,7 +16848,7 @@ pub struct SGDBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for SGDBuilder {
+impl crate::runtime::SessionClass for SGDBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"SGD", self.params)
@@ -17368,7 +17369,7 @@ pub struct AdamBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for AdamBuilder {
+impl crate::runtime::SessionClass for AdamBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"Adam", self.params)
@@ -17890,7 +17891,7 @@ pub struct AdamWBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for AdamWBuilder {
+impl crate::runtime::SessionClass for AdamWBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"AdamW", self.params)
@@ -18411,7 +18412,7 @@ pub struct RMSpropBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for RMSpropBuilder {
+impl crate::runtime::SessionClass for RMSpropBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"RMSprop", self.params)
@@ -18755,7 +18756,7 @@ pub struct AdagradBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for AdagradBuilder {
+impl crate::runtime::SessionClass for AdagradBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"Adagrad", self.params)
@@ -19097,7 +19098,7 @@ pub struct LionBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for LionBuilder {
+impl crate::runtime::SessionClass for LionBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"Lion", self.params)
@@ -19433,7 +19434,7 @@ pub struct AdafactorBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for AdafactorBuilder {
+impl crate::runtime::SessionClass for AdafactorBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"Adafactor", self.params)
@@ -19787,7 +19788,7 @@ pub struct LAMBBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for LAMBBuilder {
+impl crate::runtime::SessionClass for LAMBBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"LAMB", self.params)
@@ -20148,7 +20149,7 @@ pub struct AdamaxBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for AdamaxBuilder {
+impl crate::runtime::SessionClass for AdamaxBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"Adamax", self.params)
@@ -20488,7 +20489,7 @@ pub struct NAdamBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for NAdamBuilder {
+impl crate::runtime::SessionClass for NAdamBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"NAdam", self.params)
@@ -22707,6 +22708,3538 @@ impl Sequential {
     #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = true;
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = Some("MLCKPT01");
     crate::runtime::model_file_members!("Sequential", c"Sequential");
+}
+
+crate::runtime::estimator_type! {
+    /// Device tensors and the native operations that combine them: every operation takes tensors and returns a new tensor; nothing is copied back to the host until numpy, scalar or grad. An operation's tensor is its first argument, `input`, as in PyTorch's functions; a method's formula calls it x. In Python a tensor is an ops.Tensor, PyTorch-like: `(x @ w + b).relu().mean().backward()` is the session's matmul, add, relu, mean and backward, one call each.
+    Session,
+    /// The builder of [`Session`]: one setter per parameter of the Python class `Session`.
+    SessionBuilder, c"Session", plain
+}
+
+impl SessionBuilder {
+    crate::runtime::setters! {
+        #[doc = " Record each operation so backward can differentiate the composition. Python default: `False`."] record(bool) c"record" => |value| Value::Bool(value);
+        #[doc = " Numeric mode: None uses the library's. Python default: `None`."] numeric_mode(Option<&str>) c"numeric_mode" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+        #[doc = " Where the session runs: None on this library's device. Python default: `None`."] device(Option<&str>) c"device" => |value| match value { Some(v) => Value::Text(v.to_owned()), None => Value::None };
+    }
+
+}
+
+static M_SESSION__CLOSE: MethodCell = MethodCell::new(c"Session", c"close");
+static M_SESSION__RESET: MethodCell = MethodCell::new(c"Session", c"reset");
+static M_SESSION__FREE: MethodCell = MethodCell::new(c"Session", c"free");
+static M_SESSION__GRADIENT_REPORT: MethodCell = MethodCell::new(c"Session", c"gradient_report");
+static M_SESSION__EXECUTION_PROFILE_BEGIN: MethodCell = MethodCell::new(c"Session", c"execution_profile_begin");
+static M_SESSION__EXECUTION_PROFILE_END: MethodCell = MethodCell::new(c"Session", c"execution_profile_end");
+static M_SESSION__PROFILE_RESET: MethodCell = MethodCell::new(c"Session", c"profile_reset");
+static M_SESSION__PROFILE_REPORT: MethodCell = MethodCell::new(c"Session", c"profile_report");
+static M_SESSION__TENSOR: MethodCell = MethodCell::new(c"Session", c"tensor");
+static M_SESSION__UPLOAD: MethodCell = MethodCell::new(c"Session", c"upload");
+static M_SESSION__IDS: MethodCell = MethodCell::new(c"Session", c"ids");
+static M_SESSION__STATE: MethodCell = MethodCell::new(c"Session", c"state");
+static M_SESSION__SHAPE: MethodCell = MethodCell::new(c"Session", c"shape");
+static M_SESSION__NUMPY: MethodCell = MethodCell::new(c"Session", c"numpy");
+static M_SESSION__SCALAR: MethodCell = MethodCell::new(c"Session", c"scalar");
+static M_SESSION__FULL: MethodCell = MethodCell::new(c"Session", c"full");
+static M_SESSION__COPY: MethodCell = MethodCell::new(c"Session", c"copy");
+static M_SESSION__DETACH: MethodCell = MethodCell::new(c"Session", c"detach");
+static M_SESSION__MATMUL: MethodCell = MethodCell::new(c"Session", c"matmul");
+static M_SESSION__ADD: MethodCell = MethodCell::new(c"Session", c"add");
+static M_SESSION__SUB: MethodCell = MethodCell::new(c"Session", c"sub");
+static M_SESSION__MUL: MethodCell = MethodCell::new(c"Session", c"mul");
+static M_SESSION__DIV: MethodCell = MethodCell::new(c"Session", c"div");
+static M_SESSION__RELU: MethodCell = MethodCell::new(c"Session", c"relu");
+static M_SESSION__SIGMOID: MethodCell = MethodCell::new(c"Session", c"sigmoid");
+static M_SESSION__TANH: MethodCell = MethodCell::new(c"Session", c"tanh");
+static M_SESSION__EXP: MethodCell = MethodCell::new(c"Session", c"exp");
+static M_SESSION__LOG: MethodCell = MethodCell::new(c"Session", c"log");
+static M_SESSION__SQRT: MethodCell = MethodCell::new(c"Session", c"sqrt");
+static M_SESSION__SCALE: MethodCell = MethodCell::new(c"Session", c"scale");
+static M_SESSION__TRANSPOSE: MethodCell = MethodCell::new(c"Session", c"transpose");
+static M_SESSION__PERMUTE: MethodCell = MethodCell::new(c"Session", c"permute");
+static M_SESSION__RESHAPE: MethodCell = MethodCell::new(c"Session", c"reshape");
+static M_SESSION__FLATTEN: MethodCell = MethodCell::new(c"Session", c"flatten");
+static M_SESSION__SQUEEZE: MethodCell = MethodCell::new(c"Session", c"squeeze");
+static M_SESSION__UNSQUEEZE: MethodCell = MethodCell::new(c"Session", c"unsqueeze");
+static M_SESSION__SUM: MethodCell = MethodCell::new(c"Session", c"sum");
+static M_SESSION__MEAN: MethodCell = MethodCell::new(c"Session", c"mean");
+static M_SESSION__MAX: MethodCell = MethodCell::new(c"Session", c"max");
+static M_SESSION__SOFTMAX: MethodCell = MethodCell::new(c"Session", c"softmax");
+static M_SESSION__LOG_SOFTMAX: MethodCell = MethodCell::new(c"Session", c"log_softmax");
+static M_SESSION__CAT: MethodCell = MethodCell::new(c"Session", c"cat");
+static M_SESSION__SPLIT: MethodCell = MethodCell::new(c"Session", c"split");
+static M_SESSION__TAKE: MethodCell = MethodCell::new(c"Session", c"take");
+static M_SESSION__CONV2D: MethodCell = MethodCell::new(c"Session", c"conv2d");
+static M_SESSION__MAX_POOL2D: MethodCell = MethodCell::new(c"Session", c"max_pool2d");
+static M_SESSION__AVG_POOL2D: MethodCell = MethodCell::new(c"Session", c"avg_pool2d");
+static M_SESSION__ERF: MethodCell = MethodCell::new(c"Session", c"erf");
+static M_SESSION__GELU: MethodCell = MethodCell::new(c"Session", c"gelu");
+static M_SESSION__SOFTPLUS: MethodCell = MethodCell::new(c"Session", c"softplus");
+static M_SESSION__SILU: MethodCell = MethodCell::new(c"Session", c"silu");
+static M_SESSION__LEAKY_RELU: MethodCell = MethodCell::new(c"Session", c"leaky_relu");
+static M_SESSION__ELU: MethodCell = MethodCell::new(c"Session", c"elu");
+static M_SESSION__HARDSIGMOID: MethodCell = MethodCell::new(c"Session", c"hardsigmoid");
+static M_SESSION__HARDSWISH: MethodCell = MethodCell::new(c"Session", c"hardswish");
+static M_SESSION__ABS: MethodCell = MethodCell::new(c"Session", c"abs");
+static M_SESSION__FLOOR: MethodCell = MethodCell::new(c"Session", c"floor");
+static M_SESSION__CEIL: MethodCell = MethodCell::new(c"Session", c"ceil");
+static M_SESSION__ROUND: MethodCell = MethodCell::new(c"Session", c"round");
+static M_SESSION__SIN: MethodCell = MethodCell::new(c"Session", c"sin");
+static M_SESSION__COS: MethodCell = MethodCell::new(c"Session", c"cos");
+static M_SESSION__SIGN: MethodCell = MethodCell::new(c"Session", c"sign");
+static M_SESSION__RECIPROCAL: MethodCell = MethodCell::new(c"Session", c"reciprocal");
+static M_SESSION__POW: MethodCell = MethodCell::new(c"Session", c"pow");
+static M_SESSION__MINIMUM: MethodCell = MethodCell::new(c"Session", c"minimum");
+static M_SESSION__MAXIMUM: MethodCell = MethodCell::new(c"Session", c"maximum");
+static M_SESSION__WHERE_: MethodCell = MethodCell::new(c"Session", c"where");
+static M_SESSION__EQ: MethodCell = MethodCell::new(c"Session", c"eq");
+static M_SESSION__EQUAL: MethodCell = MethodCell::new(c"Session", c"equal");
+static M_SESSION__NOT_EQUAL: MethodCell = MethodCell::new(c"Session", c"not_equal");
+static M_SESSION__GREATER: MethodCell = MethodCell::new(c"Session", c"greater");
+static M_SESSION__GREATER_EQUAL: MethodCell = MethodCell::new(c"Session", c"greater_equal");
+static M_SESSION__LESS: MethodCell = MethodCell::new(c"Session", c"less");
+static M_SESSION__LESS_EQUAL: MethodCell = MethodCell::new(c"Session", c"less_equal");
+static M_SESSION__LOGICAL_NOT: MethodCell = MethodCell::new(c"Session", c"logical_not");
+static M_SESSION__LOGICAL_AND: MethodCell = MethodCell::new(c"Session", c"logical_and");
+static M_SESSION__LOGICAL_OR: MethodCell = MethodCell::new(c"Session", c"logical_or");
+static M_SESSION__EXPAND: MethodCell = MethodCell::new(c"Session", c"expand");
+static M_SESSION__ARGMAX: MethodCell = MethodCell::new(c"Session", c"argmax");
+static M_SESSION__PAD: MethodCell = MethodCell::new(c"Session", c"pad");
+static M_SESSION__ANY: MethodCell = MethodCell::new(c"Session", c"any");
+static M_SESSION__ALL: MethodCell = MethodCell::new(c"Session", c"all");
+static M_SESSION__CUMSUM: MethodCell = MethodCell::new(c"Session", c"cumsum");
+static M_SESSION__INDEX: MethodCell = MethodCell::new(c"Session", c"index");
+static M_SESSION__LINEAR: MethodCell = MethodCell::new(c"Session", c"linear");
+static M_SESSION__LAYER_NORM: MethodCell = MethodCell::new(c"Session", c"layer_norm");
+static M_SESSION__DROPOUT: MethodCell = MethodCell::new(c"Session", c"dropout");
+static M_SESSION__RMS_NORM: MethodCell = MethodCell::new(c"Session", c"rms_norm");
+static M_SESSION__ROTARY: MethodCell = MethodCell::new(c"Session", c"rotary");
+static M_SESSION__MAMBA_BLOCK: MethodCell = MethodCell::new(c"Session", c"mamba_block");
+static M_SESSION__MAMBA_STEP: MethodCell = MethodCell::new(c"Session", c"mamba_step");
+static M_SESSION__ATTENTION_BLOCK: MethodCell = MethodCell::new(c"Session", c"attention_block");
+static M_SESSION__ATTENTION_STEP: MethodCell = MethodCell::new(c"Session", c"attention_step");
+static M_SESSION__SMALL_MLP: MethodCell = MethodCell::new(c"Session", c"small_mlp");
+static M_SESSION__LM_HEAD_LOSS: MethodCell = MethodCell::new(c"Session", c"lm_head_loss");
+static M_SESSION__LSTM: MethodCell = MethodCell::new(c"Session", c"lstm");
+static M_SESSION__GRU: MethodCell = MethodCell::new(c"Session", c"gru");
+static M_SESSION__RNN: MethodCell = MethodCell::new(c"Session", c"rnn");
+static M_SESSION__CONV_BLOCK: MethodCell = MethodCell::new(c"Session", c"conv_block");
+static M_SESSION__CONV_LINEAR: MethodCell = MethodCell::new(c"Session", c"conv_linear");
+static M_SESSION__LM_EMBEDDING: MethodCell = MethodCell::new(c"Session", c"lm_embedding");
+static M_SESSION__LM_ROWS: MethodCell = MethodCell::new(c"Session", c"lm_rows");
+static M_SESSION__LM_PICK: MethodCell = MethodCell::new(c"Session", c"lm_pick");
+static M_SESSION__LM_ALIVE: MethodCell = MethodCell::new(c"Session", c"lm_alive");
+static M_SESSION__RANDPERM: MethodCell = MethodCell::new(c"Session", c"randperm");
+static M_SESSION__EMBEDDING: MethodCell = MethodCell::new(c"Session", c"embedding");
+static M_SESSION__MSE_LOSS: MethodCell = MethodCell::new(c"Session", c"mse_loss");
+static M_SESSION__L1_LOSS: MethodCell = MethodCell::new(c"Session", c"l1_loss");
+static M_SESSION__HUBER_LOSS: MethodCell = MethodCell::new(c"Session", c"huber_loss");
+static M_SESSION__CROSS_ENTROPY: MethodCell = MethodCell::new(c"Session", c"cross_entropy");
+static M_SESSION__ACCURACY: MethodCell = MethodCell::new(c"Session", c"accuracy");
+static M_SESSION__LOG_LOSS: MethodCell = MethodCell::new(c"Session", c"log_loss");
+static M_SESSION__ROC_AUC: MethodCell = MethodCell::new(c"Session", c"roc_auc");
+static M_SESSION__BACKWARD: MethodCell = MethodCell::new(c"Session", c"backward");
+static M_SESSION__GRAD: MethodCell = MethodCell::new(c"Session", c"grad");
+static M_SESSION__GRAD_TENSOR: MethodCell = MethodCell::new(c"Session", c"grad_tensor");
+static M_SESSION__VJP: MethodCell = MethodCell::new(c"Session", c"vjp");
+static M_SESSION__JVP: MethodCell = MethodCell::new(c"Session", c"jvp");
+static M_SESSION__HVP: MethodCell = MethodCell::new(c"Session", c"hvp");
+static M_SESSION__CAPTURE: MethodCell = MethodCell::new(c"Session", c"capture");
+static M_SESSION__RUN: MethodCell = MethodCell::new(c"Session", c"run");
+static M_SESSION__SCAN: MethodCell = MethodCell::new(c"Session", c"scan");
+static M_SESSION__CHECKPOINT: MethodCell = MethodCell::new(c"Session", c"checkpoint");
+static M_SESSION__LOAD_CONTROL: MethodCell = MethodCell::new(c"Session", c"load_control");
+static M_SESSION__LOAD_TRAINING: MethodCell = MethodCell::new(c"Session", c"load_training");
+static M_SESSION__LOAD_PROGRAM: MethodCell = MethodCell::new(c"Session", c"load_program");
+static M_SESSION__LOAD_PARTITIONED: MethodCell = MethodCell::new(c"Session", c"load_partitioned");
+static M_SESSION__LOAD_DISTRIBUTED: MethodCell = MethodCell::new(c"Session", c"load_distributed");
+static M_SESSION__SAVE_STATE: MethodCell = MethodCell::new(c"Session", c"save_state");
+static M_SESSION__LOAD_STATE: MethodCell = MethodCell::new(c"Session", c"load_state");
+static M_SESSION__LOAD_WEIGHTS: MethodCell = MethodCell::new(c"Session", c"load_weights");
+static M_SESSION__ZERO_GRAD: MethodCell = MethodCell::new(c"Session", c"zero_grad");
+static M_SESSION__OPTIMIZER: MethodCell = MethodCell::new(c"Session", c"optimizer");
+static M_SESSION__STEP: MethodCell = MethodCell::new(c"Session", c"step");
+static M_SESSION__SCHEDULER_STEP: MethodCell = MethodCell::new(c"Session", c"scheduler_step");
+static M_SESSION__LEARNING_RATE: MethodCell = MethodCell::new(c"Session", c"learning_rate");
+static M_SESSION__OPTIMIZER_STATE: MethodCell = MethodCell::new(c"Session", c"optimizer_state");
+static M_SESSION__LOAD_OPTIMIZER_STATE: MethodCell = MethodCell::new(c"Session", c"load_optimizer_state");
+static M_SESSION__ATTENTION: MethodCell = MethodCell::new(c"Session", c"attention");
+static M_SESSION__PARAM_GROUP_OPTIMIZER: MethodCell = MethodCell::new(c"Session", c"param_group_optimizer");
+static M_SESSION__LEARNING_RATES: MethodCell = MethodCell::new(c"Session", c"learning_rates");
+static M_SESSION__OPTIMIZER_STATE_DICT: MethodCell = MethodCell::new(c"Session", c"optimizer_state_dict");
+static M_SESSION__LOAD_OPTIMIZER_STATE_DICT: MethodCell = MethodCell::new(c"Session", c"load_optimizer_state_dict");
+static M_SESSION__SCATTER_ADD: MethodCell = MethodCell::new(c"Session", c"scatter_add");
+static M_SESSION__EMBEDDING_BAG: MethodCell = MethodCell::new(c"Session", c"embedding_bag");
+static M_SESSION__SEGMENT_SUM: MethodCell = MethodCell::new(c"Session", c"segment_sum");
+static M_SESSION__SEGMENT_MEAN: MethodCell = MethodCell::new(c"Session", c"segment_mean");
+static M_SESSION__SEGMENT_MAX: MethodCell = MethodCell::new(c"Session", c"segment_max");
+static M_SESSION__CUSTOM_OP: MethodCell = MethodCell::new(c"Session", c"custom_op");
+static M_SESSION__CUSTOM: MethodCell = MethodCell::new(c"Session", c"custom");
+static M_SESSION__FUNCTION: MethodCell = MethodCell::new(c"Session", c"function");
+static M_SESSION__FUNCTION_VALUE: MethodCell = MethodCell::new(c"Session", c"function_value");
+static M_SESSION__FUNCTION_REPORT: MethodCell = MethodCell::new(c"Session", c"function_report");
+static M_SESSION__INTERPOLATE: MethodCell = MethodCell::new(c"Session", c"interpolate");
+static M_SESSION__PIXEL_SHUFFLE: MethodCell = MethodCell::new(c"Session", c"pixel_shuffle");
+static M_SESSION__PIXEL_UNSHUFFLE: MethodCell = MethodCell::new(c"Session", c"pixel_unshuffle");
+static M_SESSION__CONV1D: MethodCell = MethodCell::new(c"Session", c"conv1d");
+static M_SESSION__CONV3D: MethodCell = MethodCell::new(c"Session", c"conv3d");
+static M_SESSION__CONV_TRANSPOSE1D: MethodCell = MethodCell::new(c"Session", c"conv_transpose1d");
+static M_SESSION__CONV_TRANSPOSE2D: MethodCell = MethodCell::new(c"Session", c"conv_transpose2d");
+static M_SESSION__CONV_TRANSPOSE3D: MethodCell = MethodCell::new(c"Session", c"conv_transpose3d");
+static M_SESSION__MAX_POOL1D: MethodCell = MethodCell::new(c"Session", c"max_pool1d");
+static M_SESSION__AVG_POOL1D: MethodCell = MethodCell::new(c"Session", c"avg_pool1d");
+static M_SESSION__MAX_POOL3D: MethodCell = MethodCell::new(c"Session", c"max_pool3d");
+static M_SESSION__AVG_POOL3D: MethodCell = MethodCell::new(c"Session", c"avg_pool3d");
+static M_SESSION__ADAPTIVE_AVG_POOL1D: MethodCell = MethodCell::new(c"Session", c"adaptive_avg_pool1d");
+static M_SESSION__ADAPTIVE_AVG_POOL2D: MethodCell = MethodCell::new(c"Session", c"adaptive_avg_pool2d");
+static M_SESSION__ADAPTIVE_AVG_POOL3D: MethodCell = MethodCell::new(c"Session", c"adaptive_avg_pool3d");
+static M_SESSION__ADAPTIVE_MAX_POOL1D: MethodCell = MethodCell::new(c"Session", c"adaptive_max_pool1d");
+static M_SESSION__ADAPTIVE_MAX_POOL2D: MethodCell = MethodCell::new(c"Session", c"adaptive_max_pool2d");
+static M_SESSION__SEQUENCE_MASK: MethodCell = MethodCell::new(c"Session", c"sequence_mask");
+static M_SESSION__TOPK: MethodCell = MethodCell::new(c"Session", c"topk");
+static M_SESSION__GATHER: MethodCell = MethodCell::new(c"Session", c"gather");
+static M_SESSION__LOGSUMEXP: MethodCell = MethodCell::new(c"Session", c"logsumexp");
+static M_SESSION__FLIP: MethodCell = MethodCell::new(c"Session", c"flip");
+static M_SESSION__EINSUM: MethodCell = MethodCell::new(c"Session", c"einsum");
+static M_SESSION__STACK: MethodCell = MethodCell::new(c"Session", c"stack");
+static M_SESSION__SLICE: MethodCell = MethodCell::new(c"Session", c"slice");
+static M_SESSION__INDEX_SELECT: MethodCell = MethodCell::new(c"Session", c"index_select");
+static M_SESSION__ROLL: MethodCell = MethodCell::new(c"Session", c"roll");
+static M_SESSION__TILE: MethodCell = MethodCell::new(c"Session", c"tile");
+static M_SESSION__REPEAT: MethodCell = MethodCell::new(c"Session", c"repeat");
+static M_SESSION__REPEAT_INTERLEAVE: MethodCell = MethodCell::new(c"Session", c"repeat_interleave");
+static M_SESSION__TRIL: MethodCell = MethodCell::new(c"Session", c"tril");
+static M_SESSION__TRIU: MethodCell = MethodCell::new(c"Session", c"triu");
+static M_SESSION__MASKED_FILL: MethodCell = MethodCell::new(c"Session", c"masked_fill");
+static M_SESSION__CLAMP: MethodCell = MethodCell::new(c"Session", c"clamp");
+static M_SESSION__LOGICAL_XOR: MethodCell = MethodCell::new(c"Session", c"logical_xor");
+static M_SESSION__ONE_HOT: MethodCell = MethodCell::new(c"Session", c"one_hot");
+static M_SESSION__MIN: MethodCell = MethodCell::new(c"Session", c"min");
+static M_SESSION__ARGMIN: MethodCell = MethodCell::new(c"Session", c"argmin");
+static M_SESSION__VAR: MethodCell = MethodCell::new(c"Session", c"var");
+static M_SESSION__STD: MethodCell = MethodCell::new(c"Session", c"std");
+static M_SESSION__SORT: MethodCell = MethodCell::new(c"Session", c"sort");
+static M_SESSION__ARGSORT: MethodCell = MethodCell::new(c"Session", c"argsort");
+static M_SESSION__CUMPROD: MethodCell = MethodCell::new(c"Session", c"cumprod");
+static M_SESSION__CUMMAX: MethodCell = MethodCell::new(c"Session", c"cummax");
+static M_SESSION__CUMMIN: MethodCell = MethodCell::new(c"Session", c"cummin");
+static M_SESSION__SCATTER: MethodCell = MethodCell::new(c"Session", c"scatter");
+static M_SESSION__SCATTER_REDUCE: MethodCell = MethodCell::new(c"Session", c"scatter_reduce");
+static M_SESSION__NEG: MethodCell = MethodCell::new(c"Session", c"neg");
+static M_SESSION__SQUARE: MethodCell = MethodCell::new(c"Session", c"square");
+static M_SESSION__RSQRT: MethodCell = MethodCell::new(c"Session", c"rsqrt");
+static M_SESSION__OUTER: MethodCell = MethodCell::new(c"Session", c"outer");
+static M_SESSION__ARANGE: MethodCell = MethodCell::new(c"Session", c"arange");
+static M_SESSION__EYE: MethodCell = MethodCell::new(c"Session", c"eye");
+static M_SESSION__SCATTER_ND: MethodCell = MethodCell::new(c"Session", c"scatter_nd");
+static M_SESSION__NON_MAX_SUPPRESSION: MethodCell = MethodCell::new(c"Session", c"non_max_suppression");
+static M_SESSION__LGAMMA: MethodCell = MethodCell::new(c"Session", c"lgamma");
+static M_SESSION__DIGAMMA: MethodCell = MethodCell::new(c"Session", c"digamma");
+static M_SESSION__RANDN_LIKE: MethodCell = MethodCell::new(c"Session", c"randn_like");
+static M_SESSION__NB_LOG_PROB: MethodCell = MethodCell::new(c"Session", c"nb_log_prob");
+static M_SESSION__ZINB_LOG_PROB: MethodCell = MethodCell::new(c"Session", c"zinb_log_prob");
+static M_SESSION__POISSON_LOG_PROB: MethodCell = MethodCell::new(c"Session", c"poisson_log_prob");
+static M_SESSION__GAMMA_SAMPLE: MethodCell = MethodCell::new(c"Session", c"gamma_sample");
+static M_SESSION__POISSON_SAMPLE: MethodCell = MethodCell::new(c"Session", c"poisson_sample");
+static M_SESSION__FFT: MethodCell = MethodCell::new(c"Session", c"fft");
+static M_SESSION__IFFT: MethodCell = MethodCell::new(c"Session", c"ifft");
+static M_SESSION__RFFT: MethodCell = MethodCell::new(c"Session", c"rfft");
+static M_SESSION__IRFFT: MethodCell = MethodCell::new(c"Session", c"irfft");
+static M_SESSION__FFTN: MethodCell = MethodCell::new(c"Session", c"fftn");
+static M_SESSION__IFFTN: MethodCell = MethodCell::new(c"Session", c"ifftn");
+static M_SESSION__RFFTN: MethodCell = MethodCell::new(c"Session", c"rfftn");
+static M_SESSION__IRFFTN: MethodCell = MethodCell::new(c"Session", c"irfftn");
+static M_SESSION__FFT2: MethodCell = MethodCell::new(c"Session", c"fft2");
+static M_SESSION__IFFT2: MethodCell = MethodCell::new(c"Session", c"ifft2");
+static M_SESSION__RFFT2: MethodCell = MethodCell::new(c"Session", c"rfft2");
+static M_SESSION__IRFFT2: MethodCell = MethodCell::new(c"Session", c"irfft2");
+static M_SESSION__AFNO2D: MethodCell = MethodCell::new(c"Session", c"afno2d");
+static M_SESSION__BATCH_NORM: MethodCell = MethodCell::new(c"Session", c"batch_norm");
+static M_SESSION__GROUP_NORM: MethodCell = MethodCell::new(c"Session", c"group_norm");
+static M_SESSION__INSTANCE_NORM: MethodCell = MethodCell::new(c"Session", c"instance_norm");
+static M_SESSION__PRELU: MethodCell = MethodCell::new(c"Session", c"prelu");
+static M_SESSION__MISH: MethodCell = MethodCell::new(c"Session", c"mish");
+static M_SESSION__MULTIHEAD_ATTENTION: MethodCell = MethodCell::new(c"Session", c"multihead_attention");
+static M_SESSION__POSITIONAL_ENCODING: MethodCell = MethodCell::new(c"Session", c"positional_encoding");
+static M_SESSION__SMOOTH_L1_LOSS: MethodCell = MethodCell::new(c"Session", c"smooth_l1_loss");
+static M_SESSION__NLL_LOSS: MethodCell = MethodCell::new(c"Session", c"nll_loss");
+static M_SESSION__KL_DIV: MethodCell = MethodCell::new(c"Session", c"kl_div");
+static M_SESSION__BINARY_CROSS_ENTROPY_WITH_LOGITS: MethodCell = MethodCell::new(c"Session", c"binary_cross_entropy_with_logits");
+static M_SESSION__CTC_LOSS: MethodCell = MethodCell::new(c"Session", c"ctc_loss");
+static M_SESSION__SELECTIVE_SCAN: MethodCell = MethodCell::new(c"Session", c"selective_scan");
+static M_SESSION__SSD_SCAN: MethodCell = MethodCell::new(c"Session", c"ssd_scan");
+static M_SESSION__TRAPEZOID_SCAN: MethodCell = MethodCell::new(c"Session", c"trapezoid_scan");
+static M_SESSION__NN_CONV: MethodCell = MethodCell::new(c"Session", c"nn_conv");
+static M_SESSION__DMPNN: MethodCell = MethodCell::new(c"Session", c"dmpnn");
+static M_SESSION__MESH_BLOCK: MethodCell = MethodCell::new(c"Session", c"mesh_block");
+
+impl Session {
+    /// Release every tensor and device buffer the session holds.
+    /// `close` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn close(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CLOSE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// Drop every computed tensor and the recorded graph; the tensors you gave the session stay, ready for the next step. The session's random draws go on where they were, so a training loop that resets each step meets a fresh dropout mask each step: to start the draws again, open a new Session, or pass a `seed` to the calls that draw.
+    /// `reset` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reset(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RESET.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// Release the tensor `h` and its storage; using it afterwards raises.
+    /// `free` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn free(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__FREE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// A report on the gradients of the tensors `handles` after a backward: per tensor the operation that made it, its shape and parents, whether it requires a gradient, a summary of its gradient (or why none is available) and, with `values=True`, a summary of its value.
+    ///
+    /// Its outputs:
+    /// - `report`: A JSON list with one object per tensor: handle, node, operation, shape, parents, requires_grad, inference_value, stale, value (a summary or null), gradient (a summary, or null when none is available), available, and reason (why no gradient is available, else null).
+    ///
+    /// `gradient_report` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn gradient_report(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__GRADIENT_REPORT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Start counting the executor's work until `execution_profile_end`: device allocations and frees, live and retained bytes, uploads, downloads and synchronizations.
+    /// `execution_profile_begin` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn execution_profile_begin(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__EXECUTION_PROFILE_BEGIN.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// Stop counting and return the executor's counters since `execution_profile_begin` as a JSON document (format 'mojolearn-execution-profile/1'): the device, whether the count is complete, allocations, frees, live and peak retained bytes, upload, download and synchronization calls and bytes, and the launches.
+    ///
+    /// Its outputs:
+    /// - `profile`: A JSON object: format, device, complete (whether every operation was counted), opaque_external_calls, allocations, allocated_bytes, frees, freed_bytes, live_bytes, retained_bytes, peak_retained_bytes, upload_calls, upload_bytes, download_calls, download_bytes, launches (how many launches the executor took) and sync_calls.
+    ///
+    /// `execution_profile_end` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn execution_profile_end(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__EXECUTION_PROFILE_END.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Clear the process's kernel launch counters that `profile_report` reads.
+    /// `profile_reset` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn profile_reset(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__PROFILE_RESET.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// The process's kernel launch counters since the library loaded or since `profile_reset`, as text. The counters are kept only by a build made with launch profiling on; in other builds the report holds its header with zero launches.
+    ///
+    /// Its outputs:
+    /// - `report`: The report text: a header line with the profiling level and the total launches, then one OP line per operation code (launches, elements and, at level 2, milliseconds), one SHAPE line per matrix product (route, M, N, K) and one KIND line per phase and node kind.
+    ///
+    /// `profile_report` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn profile_report(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__PROFILE_REPORT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Copy the host array `x` into a new tensor of the session; with `requires_grad=True` gradients are recorded for it, so it can be a parameter. Returns the tensor.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `x`: The host array to copy, of any shape up to eight dimensions (a 1-D array of n values keeps its shape (n,), as torch.tensor, and broadcasts as a row; a 0-D array is a (1, 1) tensor); float or integer values, stored as float32.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `tensor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn tensor(&self, x: ArrayRef<'_>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(x)];
+        self.inner.call_admit(M_SESSION__TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Write the host array `a` into the existing tensor `x` in place (cast as `tensor` casts; an ids tensor takes integers) and return `x`. `a` must have the tensor's shape; a tensor computed by an operation is refused (its values belong to the recorded graph), as load_weights refuses it.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `a`: The new values, a host array with x's shape: float or integer values for a float32 tensor, integer values for an ids tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The tensor x itself, now holding the new values.
+    ///
+    /// `upload` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn upload(&self, a: ArrayRef<'_>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(a)];
+        self.inner.call_admit(M_SESSION__UPLOAD.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Copy the integer host array `x` into a new integer tensor of the session, for token ids, indices and class codes. Returns the tensor.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `x`: The integer host array to copy, of any shape up to eight dimensions; its values are stored as int32.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `ids` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn ids(&self, x: ArrayRef<'_>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(x)];
+        self.inner.call_admit(M_SESSION__IDS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Copy the host array `x` into a new state tensor of the session, a value carried between steps that gradients do not flow into (integer with `ids=True`). Returns the tensor.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `x`: The host array of the state's initial value, of any shape up to eight dimensions; stored as float32, or as int32 with ids=True.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn state(&self, x: ArrayRef<'_>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [Some(x)];
+        self.inner.call_admit(M_SESSION__STATE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The shape of tensor `h`, as a tuple of ints.
+    ///
+    /// Its outputs:
+    /// - `shape`: The tensor's dimensions in order, one int per axis.
+    ///
+    /// `shape` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn shape(&self, options: &Options<'_>) -> Result<Option<FunctionOutput>> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        let mut outputs_ = self.inner.call_admit(M_SESSION__SHAPE.get()?, &arrays_, None, &["data"], Some(options))?.outputs;
+        Ok(outputs_.take("shape"))
+    }
+
+    /// The tensor's values as a host array, in the tensor's own dtype; a NaN or an infinity the tensor holds is returned as it is.
+    ///
+    /// Its outputs:
+    /// - `array`: The tensor's values in its shape: float32, or int32 for an ids tensor.
+    ///
+    /// `numpy` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn numpy(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__NUMPY.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// The value of the one-element tensor `h` as a Python float; a tensor with more than one element raises.
+    ///
+    /// Its outputs:
+    /// - `value`: The tensor's one value, as a float.
+    ///
+    /// `scalar` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn scalar(&self, options: &Options<'_>) -> Result<f64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__SCALAR.get()?, &arrays_, None, &["scalar"], Some(options))?.value)
+    }
+
+    /// A new float32 tensor of `shape` with every element `value`.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `full` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn full(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__FULL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A new tensor holding a copy of `input`'s values; gradients flow back to `input`.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `copy` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn copy(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__COPY.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A new tensor with `input`'s values that is cut from the graph: no gradient flows back through it.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `detach` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn detach(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__DETACH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The matrix product input @ other, batched over leading axes as torch.matmul; a 1-D operand is a row (first) or a column (second) whose added dim is removed from the result, as torch. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `matmul` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn matmul(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MATMUL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The elementwise sum input + alpha * other, broadcast, as torch.add(input, other, *, alpha=1). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `add` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn add(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ADD.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The elementwise difference input - other, broadcast. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `sub` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn sub(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SUB.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The elementwise product input * other, broadcast. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `mul` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn mul(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MUL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The elementwise quotient input / other, broadcast, as torch.div(input, other, *, rounding_mode=None). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `div` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn div(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__DIV.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// max(x, 0) elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `relu` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn relu(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RELU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 / (1 + exp(-x)) elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `sigmoid` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn sigmoid(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SIGMOID.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// tanh(x) elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `tanh` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn tanh(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__TANH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// exp(x) elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `exp` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn exp(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__EXP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The natural logarithm of x elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `log` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn log(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOG.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The square root of x elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `sqrt` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn sqrt(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SQRT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x multiplied by the constant `factor`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `scale` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn scale(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SCALE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x with axes `a` and `b` swapped (by default the last two). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `transpose` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn transpose(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__TRANSPOSE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x with its axes reordered as `axes`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `permute` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn permute(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__PERMUTE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x with the same elements in row-major order and the new `shape` (one entry may be -1). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `reshape` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reshape(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RESHAPE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// input with the axes `start_dim` to `end_dim` merged into one, as torch.flatten(input, start_dim=0, end_dim=-1): by default every axis, a 1-D tensor. Returns a new tensor (a view).
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `flatten` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn flatten(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__FLATTEN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x without the size-1 axis `axis` (every size-1 axis when None). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `squeeze` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn squeeze(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SQUEEZE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x with a new size-1 axis inserted at `axis`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `unsqueeze` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn unsqueeze(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__UNSQUEEZE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The sum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `sum` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn sum(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SUM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The mean of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `mean` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn mean(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MEAN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The maximum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `max` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn max(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MAX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The softmax of x over `axis`: exp(x) divided by its sum over that axis. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `softmax` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn softmax(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SOFTMAX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The log of the softmax of x over `axis`, computed stably as x minus its log-sum-exp. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `log_softmax` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn log_softmax(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOG_SOFTMAX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The tensors joined along `dim`, as torch.cat(tensors, dim=0); the other axes must agree. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `cat` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn cat(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CAT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x cut along `axis` into pieces: equal sections when `sizes_or_sections` is an int, else pieces of the listed sizes. Returns the pieces as new tensors.
+    ///
+    /// Its outputs:
+    /// - `views`: The pieces in order along the axis, each a new tensor of this session; gradients flow back to x.
+    ///
+    /// `split` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn split(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__SPLIT.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
+    }
+
+    /// The elements of input at the integer positions `index`, input read as one flat sequence, as torch.take(input, index): the result has index's shape. `index` is a host array or an integer tensor; each position must lie in \[0, the number of elements); a position outside raises. Slices along an axis are Session.index_select.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `index`: The integer positions in the flattened input, each in \[0, its number of elements), as a host array; give this or index_tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `take` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn take(&self, index: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [index];
+        self.inner.call_admit(M_SESSION__TAKE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A 2-D convolution of x (N, C, H, W) with `weight` (out, C / groups, kh, kw) and optional `bias`, with `stride`, `padding`, `dilation` and `groups` as torch.nn.functional.conv2d. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `conv2d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn conv2d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CONV2D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A 2-D max pool of x (N, C, H, W) as torch.nn.functional.max_pool2d: windows of `kernel_size` moved by `stride` (None: kernel_size), with `padding`, `dilation` and `ceil_mode`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session; with return_indices the values at the indices, whose gradient reaches those positions of x.
+    /// - `indices`: The positions of the maxima, an ids tensor of the result's shape: each one's flat index in its (sample, channel) plane of x, as torch's return_indices.
+    ///
+    /// `max_pool2d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn max_pool2d(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MAX_POOL2D.get()?, &arrays_, None, &["tensor", "tensor"], Some(options))
+    }
+
+    /// A 2-D average pool of x (N, C, H, W) as torch.nn.functional.avg_pool2d: windows of `kernel_size` moved by `stride` (None: kernel_size), with `padding`, `ceil_mode`, `count_include_pad` and `divisor_override`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `avg_pool2d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn avg_pool2d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__AVG_POOL2D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The error function of x elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `erf` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn erf(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ERF.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// GELU of x elementwise, exact (x * Phi(x)) or with `approximate='tanh'` the tanh approximation. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `gelu` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn gelu(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__GELU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// log(1 + exp(beta * x)) / beta elementwise, and x itself where beta * x is above threshold, as torch.nn.functional.softplus(input, beta=1.0, threshold=20.0). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `softplus` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn softplus(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SOFTPLUS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x * sigmoid(x) elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `silu` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn silu(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SILU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x where x > 0, else `negative_slope` * x, elementwise, as torch.nn.functional.leaky_relu(input, negative_slope=0.01). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `leaky_relu` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn leaky_relu(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LEAKY_RELU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x where x > 0, else `alpha` * (exp(x) - 1), elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `elu` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn elu(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ELU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// clip(`alpha` * x + `beta`, 0, 1) elementwise, by default torch.nn.functional.hardsigmoid's relu6(x + 3) / 6 (alpha 1/6, beta 0.5); alpha=0.2 gives ONNX's HardSigmoid. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `hardsigmoid` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn hardsigmoid(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__HARDSIGMOID.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x * relu6(x + 3) / 6 elementwise, as torch.nn.functional.hardswish. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `hardswish` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn hardswish(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__HARDSWISH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// |x| elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `abs` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn abs(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ABS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The largest integer not above x, elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `floor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn floor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__FLOOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The smallest integer not below x, elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `ceil` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn ceil(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CEIL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x rounded to `decimals` decimal places elementwise (the nearest integer by default), a half to the even one, as torch.round(input, *, decimals=0). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `round` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn round(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ROUND.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// sin(x) elementwise, x in radians. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `sin` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn sin(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SIN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// cos(x) elementwise, x in radians. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `cos` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn cos(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__COS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The sign of x elementwise: -1, 0 or 1. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `sign` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn sign(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SIGN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 / x elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `reciprocal` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn reciprocal(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RECIPROCAL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x raised to `exponent` elementwise, as torch.pow(input, exponent): the exponent is a tensor of this session that broadcasts with x, or a number (`s.pow(x, 2)`, `x ** 2`). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `pow` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn pow(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__POW.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The elementwise minimum of input and other, broadcast. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `minimum` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn minimum(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MINIMUM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The elementwise maximum of input and other, broadcast. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `maximum` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn maximum(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MAXIMUM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// input where `condition` is nonzero, else other, elementwise and broadcast, as torch.where(condition, input, other). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `where` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    ///
+    /// Its core name is `where`.
+    pub fn where_(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__WHERE_.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where input == other, else 0, elementwise and broadcast, as torch.eq (a float tensor of 0 and 1 where torch's is bool). Returns a new tensor with no gradient. One truth value for the whole tensors is Session.equal.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `eq` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn eq(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__EQ.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Whether input and other have the same shape and every element equal (a NaN equals nothing), as torch.equal(input, other): 1.0 for true, 0.0 for false, so `if s.equal(a, b):` reads as torch's. The elementwise comparison is Session.eq.
+    ///
+    /// Its outputs:
+    /// - `value`: 1.0 when the tensors are equal, else 0.0.
+    ///
+    /// `equal` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn equal(&self, options: &Options<'_>) -> Result<f64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__EQUAL.get()?, &arrays_, None, &["scalar"], Some(options))?.value)
+    }
+
+    /// 1 where input != other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `not_equal` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn not_equal(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__NOT_EQUAL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where input > other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `greater` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn greater(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__GREATER.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where input >= other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `greater_equal` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn greater_equal(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__GREATER_EQUAL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where input \< other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `less` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn less(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LESS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where input \<= other, else 0, elementwise and broadcast. Returns a new tensor with no gradient.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `less_equal` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn less_equal(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LESS_EQUAL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where x is zero, else 0, elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `logical_not` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn logical_not(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOGICAL_NOT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where both input and other are nonzero, else 0, elementwise and broadcast. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `logical_and` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn logical_and(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOGICAL_AND.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where input or other is nonzero, else 0, elementwise and broadcast. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `logical_or` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn logical_or(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOGICAL_OR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x broadcast to `shape` (size-1 axes repeated). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `expand` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn expand(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__EXPAND.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The position of the largest value of input, as torch.argmax(input, dim=None, keepdim=False): along `dim`, or with dim=None (the default) the index into the flattened input, a 0-dim tensor (the first among equal values; a NaN's position when the slice holds one). Returns a new tensor without gradient: the positions as float32 values, or as an int32 ids tensor with `int32=True`; `keepdim` keeps the reduced axis (with dim=None every axis) with length 1. NumPy's names axis and keepdims are accepted for dim and keepdim.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `argmax` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn argmax(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ARGMAX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// input padded as torch.nn.functional.pad(input, pad, mode='constant', value=None): `pad` lists (before, after) counts for the last axis, then for the one before it, and so on; with the constant `value` (None: 0), or with `mode` 'reflect', 'replicate' or 'circular'. Returns a new tensor. A 5-D reflection or replication raises.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `pad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn pad(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__PAD.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where any element of x along `axis` (every axis when None) is nonzero, else 0. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `any` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn any(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ANY.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where every element of x along `axis` (every axis when None) is nonzero, else 0. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `all` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn all(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ALL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The running sum of x along `axis`; `exclusive=True` leaves out each element itself and `reverse=True` runs from the end. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `cumsum` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn cumsum(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CUMSUM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x indexed by the integer index tensors `indices` on the axes `axes`, as advanced indexing does. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `index` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn index(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__INDEX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x @ weight.T + bias over the last axis, as torch.nn.functional.linear, followed by the named `activation` when one is given. `weight` is (outputs, inputs), torch.nn.Linear's weight layout, and `bias` an optional (1, outputs) tensor; an (..., inputs) x gives an (..., outputs) result. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `linear` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn linear(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LINEAR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Layer normalization of input over its last axis, (input - mean) / sqrt(var + eps) with the biased variance, scaled by `weight` and shifted by `bias`, as torch.nn.functional.layer_norm(input, normalized_shape, weight, bias, eps). normalized_shape names the last axis's length; normalizing over more than the last axis raises (reshape so the normalized axes are one). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `layer_norm` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn layer_norm(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LAYER_NORM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Inverted dropout of x: each element zeroed with probability `p`, the rest scaled by 1 / (1 - p), the mask drawn from `seed` and `counter` so it can be drawn again, or, with neither, the session's next draw: another mask at each call, the same masks on every run. A captured program keeps the draw it was captured with, and its `fit` draws a fresh mask every step. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `dropout` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn dropout(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__DROPOUT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// RMS normalization of input over its last axis, input / sqrt(mean(input^2) + eps) * weight, as torch.nn.functional.rms_norm(input, normalized_shape, weight, eps). normalized_shape names the last axis's length; normalizing over more than the last axis raises. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `rms_norm` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn rms_norm(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RMS_NORM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Rotary position embedding of x: each head of size `head_dim` is rotated by its position plus `offset`, with frequencies from base `theta`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `rotary` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn rotary(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ROTARY.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Build a Mamba block (version 1, 2 or 3) from the arrays `weights` for decoding `batch_size` sequences, its parameters trainable with `requires_grad=True`. Returns the block, for `mamba_step`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `weights`: The block's weight pieces, one float array each (read flat), in the version's field order: version 1 the norm weight, in_proj, conv weight, conv bias, x_proj, dt_proj weight, dt bias, A_log, D and out_proj; version 2 the norm weight, in_proj, conv weight, conv bias, dt bias, A_log, D, the gated norm weight and out_proj. The first piece's length is d_model.
+    ///
+    /// Its outputs:
+    /// - `block`: The block, as the int64 words mamba_step takes back: its weight, state and option handles and settings.
+    ///
+    /// `mamba_block` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn mamba_block(&self, weights: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(weights.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_SESSION__MAMBA_BLOCK.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// One decoding step of the Mamba `block` on x, one token per sequence, advancing the block's state. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `mamba_step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn mamba_step(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MAMBA_STEP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Build a transformer block from the arrays `weights` with `n_heads` query and `n_kv_heads` key and value heads, a cache of `max_positions` per sequence for `batch_size` sequences and the given rotary, normalization and MLP options. Returns the block, for `attention_step`.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `weights`: The block's weight pieces, one float array each (read flat), in packing order: the attention norm and MLP norm weights (d_model each), the query, key, value and output projections, the MLP's gate (gated MLPs only), up and down projections, then the query, key and value biases (qkv_bias), the output bias (o_bias), the two norm biases (norm_bias), the MLP's up and down biases and the gate bias (mlp_bias) and the query and key norm weights (qk_norm); a piece the options leave out takes no array. At least eight arrays; the first one's length is d_model.
+    ///
+    /// Its outputs:
+    /// - `block`: The block, as the int64 words attention_step takes back: its weight, cache and option handles and settings.
+    ///
+    /// `attention_block` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn attention_block(&self, weights: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(weights.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_SESSION__ATTENTION_BLOCK.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// One decoding step of the transformer `block` on x, one token per sequence, appending to the block's cache. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `attention_step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn attention_step(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ATTENTION_STEP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A two-layer perceptron in one operation: relu(x @ weight1.T + bias1) @ weight2.T + bias2. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `small_mlp` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn small_mlp(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SMALL_MLP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The mean cross-entropy of the language-model head in one operation: the logits hidden @ weight.T against the token `codes`, without materializing the logits; rows whose code is `ignore_index` train nothing and the mean is over the others, as torch. Returns a new scalar tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `lm_head_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn lm_head_loss(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LM_HEAD_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// One LSTM layer over the sequence x with the given weights and biases (PyTorch's layout and gate order), from the initial states `h_0` and `c_0` (zeros when None); `lengths` stops each sequence at its length and `reverse=True` runs backwards. Returns the output sequence and, with `return_state=True`, the final (h, c).
+    ///
+    /// Its outputs:
+    /// - `output`: Every step's hidden state, a new (steps, batch, hidden) tensor in time order (also with reverse).
+    /// - `state`: The final state, taken after the last step walked (each sequence's last valid step with lengths): \[h_n\] for gru and rnn, \[h_n, c_n\] for lstm, each (batch, hidden); both carry gradient, as torch's do.
+    ///
+    /// `lstm` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn lstm(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LSTM.get()?, &arrays_, None, &["tensor", "tensors"], Some(options))
+    }
+
+    /// One GRU layer over the sequence x with the given weights and biases (PyTorch's layout and gate order), from the initial state `h_0` (zeros when None); `lengths` and `reverse` as for lstm. Returns the output sequence and, with `return_state=True`, the final state.
+    ///
+    /// Its outputs:
+    /// - `output`: Every step's hidden state, a new (steps, batch, hidden) tensor in time order (also with reverse).
+    /// - `state`: The final state, taken after the last step walked (each sequence's last valid step with lengths): \[h_n\] for gru and rnn, \[h_n, c_n\] for lstm, each (batch, hidden); both carry gradient, as torch's do.
+    ///
+    /// `gru` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn gru(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__GRU.get()?, &arrays_, None, &["tensor", "tensors"], Some(options))
+    }
+
+    /// One Elman recurrent layer over the sequence x with the given weights and biases, from the initial state `h_0` (zeros when None); `lengths` and `reverse` as for lstm. Returns the output sequence and, with `return_state=True`, the final state.
+    ///
+    /// Its outputs:
+    /// - `output`: Every step's hidden state, a new (steps, batch, hidden) tensor in time order (also with reverse).
+    /// - `state`: The final state, taken after the last step walked (each sequence's last valid step with lengths): \[h_n\] for gru and rnn, \[h_n, c_n\] for lstm, each (batch, hidden); both carry gradient, as torch's do.
+    ///
+    /// `rnn` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn rnn(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RNN.get()?, &arrays_, None, &["tensor", "tensors"], Some(options))
+    }
+
+    /// A convolution block in one operation: a 2-D convolution of x with `weight`, `bias` and `padding`, a ReLU, and a max pool of `pool_size` when given. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `conv_block` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn conv_block(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CONV_BLOCK.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The flatten of a convolution output x followed by a linear layer, x.flatten(1) @ weight.T + bias, in one operation. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `conv_linear` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn conv_linear(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CONV_LINEAR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The rows of the embedding `table` for the token `ids`; the row of `padding_idx` gets no gradient. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `lm_embedding` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn lm_embedding(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LM_EMBEDDING.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A generation state for `batch_size` sequences that tracks which sequences have produced `eos_token_id`, for `lm_pick` and `lm_alive`.
+    ///
+    /// Its outputs:
+    /// - `rows`: The generation state, an int32 state tensor of this session that lm_pick updates in place and lm_alive reads.
+    ///
+    /// `lm_rows` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn lm_rows(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LM_ROWS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The next token of each sequence from its `logits`: the largest logit, or with `do_sample=True` a draw (from `seed`) after `temperature`, top-k and top-p filtering; finished sequences get `pad_token_id`, and `rows` records the end-of-sequence tokens. Returns an integer tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `lm_pick` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn lm_pick(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LM_PICK.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Whether any sequence of the generation state `rows` is still unfinished after the tokens `ids`, a tensor that is 1 while generation should go on.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `lm_alive` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn lm_alive(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LM_ALIVE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A random permutation of 0 .. n - 1 drawn from `seed` and `epoch`, the same on every device, as torch.randperm(n) draws one, as a new 1-D (n,) integer tensor without gradient, the Session's integer dtype int32 where torch's is int64: it indexes directly, so `s.index_select(x, 0, s.randperm(n))` shuffles the rows of x (and a slice of it a minibatch).
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `randperm` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn randperm(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RANDPERM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The rows of the embedding table `weight` for the integer ids `input` (a host array or an integer tensor), as torch.nn.functional.embedding(input, weight, padding_idx, max_norm, norm_type, scale_grad_by_freq, sparse); the row of `padding_idx` gets no gradient. The ids are read flat and each must lie in \[0, rows of weight); an id outside raises. Returns a new tensor of input's shape plus the table's row length, as torch's (a 1-D input of n ids gives (n, width), a (b, t) input (b, t, width)). With max_norm the picked rows of `weight` whose norm is larger are rescaled in place first, outside the gradient.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `input`: The row numbers to pick from weight, as an integer host array of any shape, each in \[0, rows of weight); give this or input_tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `embedding` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn embedding(&self, input: Option<ArrayRef<'_>>, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 1] = [input];
+        self.inner.call_admit(M_SESSION__EMBEDDING.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The squared error (input - target)^2, as torch.nn.functional.mse_loss, optionally weighted by `weight` (one value per element of input, or one per row of its (rows, last axis) view), reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in input's shape.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `mse_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn mse_loss(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MSE_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The absolute error |input - target|, as torch.nn.functional.l1_loss, optionally weighted by `weight` (one value per element of input, or one per row of its (rows, last axis) view), reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in input's shape.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `l1_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn l1_loss(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__L1_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The Huber loss with threshold `delta`, as torch.nn.functional.huber_loss(input, target, reduction, delta, weight): squared below delta, linear above, optionally weighted by `weight`, reduced by `reduction` ('mean', 'sum' or 'none'). Returns a new (1, 1) tensor, or with reduction='none' the weighted losses in input's shape.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `huber_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn huber_loss(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__HUBER_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The softmax cross-entropy of `input` (rows of class scores) against the classes `target`, or against class probabilities with `probabilities=True`, reduced by `reduction`, as torch.nn.functional.cross_entropy, with its per-class `weight`, `ignore_index` (-100 by default) and `label_smoothing`: an ignored target adds no loss and no gradient and is left out of the mean, which divides by the kept targets' weights; with every target ignored the mean is NaN, as torch. Mojolearn's keyword-only `position_weight` (one value per position) makes the mean sum(position_weight * loss) / sum(position_weight * weight of the target). Returns a new (1, 1) tensor, or with reduction='none' one loss per position in the shape of the input's leading axes.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `cross_entropy` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn cross_entropy(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CROSS_ENTROPY.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The fraction of rows whose `prediction` equals `y_true`, a float.
+    ///
+    /// Its outputs:
+    /// - `value`: The fraction of rows predicted correctly, in \[0, 1\].
+    ///
+    /// `accuracy` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn accuracy(&self, options: &Options<'_>) -> Result<f64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__ACCURACY.get()?, &arrays_, None, &["scalar"], Some(options))?.value)
+    }
+
+    /// The mean negative log-likelihood of the labels `y_true` under the predicted `probability`, a float, as sklearn.metrics.log_loss.
+    ///
+    /// Its outputs:
+    /// - `value`: The mean negative log-likelihood, a float.
+    ///
+    /// `log_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn log_loss(&self, options: &Options<'_>) -> Result<f64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__LOG_LOSS.get()?, &arrays_, None, &["scalar"], Some(options))?.value)
+    }
+
+    /// The area under the ROC curve of the binary labels `y_true` ranked by `scores`, a float, as sklearn.metrics.roc_auc_score.
+    ///
+    /// Its outputs:
+    /// - `value`: The area under the ROC curve, in \[0, 1\].
+    ///
+    /// `roc_auc` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn roc_auc(&self, options: &Options<'_>) -> Result<f64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__ROC_AUC.get()?, &arrays_, None, &["scalar"], Some(options))?.value)
+    }
+
+    /// Backpropagate from the scalar tensor `loss`: the gradient of every tensor that requires one is computed and ADDED to its stored gradient, as torch's backward accumulates into .grad; `zero_grad` clears the stored gradients, so a training loop calls it before each backward as with torch. `reset` also clears them: it drops the graph and each uploaded tensor starts the next graph with no gradient (torch's tensors keep .grad until zero_grad). With `create_graph=True` the backward itself is recorded so it can be differentiated again; its gradients replace the stored ones (the session's form of torch.autograd.grad).
+    /// `backward` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn backward(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__BACKWARD.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// The stored gradient of tensor `h` after a backward, as a host array of h's shape. Where the slope of the function is infinite, the gradient is infinite.
+    ///
+    /// Its outputs:
+    /// - `array`: The gradient as a float32 array of h's shape.
+    ///
+    /// `grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn grad(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__GRAD.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// The stored gradient of tensor `h` as a new tensor of the session, kept on the device. After `backward(create_graph=True)` it is part of the graph and can be differentiated again. After any other backward it is a constant copy: a later backward that adds to the stored gradient, or `zero_grad`, does not change it (PyTorch's `x.grad` does change).
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `grad_tensor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn grad_tensor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__GRAD_TENSOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The vector-Jacobian product: the gradient of sum(output * v) with respect to each tensor of `inputs`, returned as new tensors in that order; stored gradients are not touched. With `create_graph=True` the result can be differentiated again.
+    ///
+    /// Its outputs:
+    /// - `gradients`: One new tensor per input, in the order of inputs, each of its input's shape.
+    ///
+    /// `vjp` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn vjp(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__VJP.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
+    }
+
+    /// The Jacobian-vector product: the directional derivative of `output` when `inputs` move along the tangents `u`, a new tensor of output's shape. Stored gradients are not touched.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `jvp` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn jvp(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__JVP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The Hessian-vector product of the scalar `loss` with respect to `params` along the vectors `v`, one new tensor per parameter. Stored gradients are not touched.
+    ///
+    /// Its outputs:
+    /// - `products`: One new tensor per parameter, of its shape: that parameter's block of H v, H the Hessian of loss over all of params.
+    ///
+    /// `hvp` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn hvp(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__HVP.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
+    }
+
+    /// Capture the recorded operations between the tensors `inputs` and `outputs` as a Program that can be run again on new inputs with `run`, saved and loaded.
+    ///
+    /// Its outputs:
+    /// - `program`: The captured Program, tied to this session; other tensors the outputs depend on become its parameters.
+    ///
+    /// `capture` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn capture(&self, options: &Options<'_>) -> Result<Program> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(Program { inner: self.inner.call_admit(M_SESSION__CAPTURE.get()?, &arrays_, None, &["state"], Some(options))?.take_state(0)? })
+    }
+
+    /// Run the captured `program` on the host arrays `arrays`, one per program input in order, and return its outputs; `dynamic_shapes=True` accepts inputs whose sizes differ from the captured ones and `optimize=True` runs the program's optimized form.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `arrays`: The program's inputs as host arrays, one per program input, in order.
+    ///
+    /// Its outputs:
+    /// - `outputs`: The program's outputs as float32 arrays, one per program output, in order, each in its own shape.
+    ///
+    /// `run` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn run(&self, arrays: &[ArrayRef<'_>], options: &Options<'_>) -> Result<Outputs> {
+        let mut arrays_: Vec<Option<ArrayRef<'_>>> = vec![];
+        arrays_.extend(arrays.iter().map(|a| Some(*a)));
+        Ok(self.inner.call_admit(M_SESSION__RUN.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Run the captured program `cell` along the leading axis of `xs`, carrying the state from `init_state` with the parameters `params` (in reverse with `reverse=True`, each sequence stopped at its length with `lengths`). Returns the stacked per-step outputs and the final state; with `checkpoint_every` only every that many states are kept and the rest recomputed in the backward.
+    ///
+    /// Its outputs:
+    /// - `ys`: Every step's output y_t, stacked along a new leading time axis, in time order.
+    /// - `final_state`: The state after the last step: one tensor when init_state was one tensor, else a list in the cell's state order.
+    ///
+    /// `scan` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn scan(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SCAN.get()?, &arrays_, None, &["tensor", "tensors"], Some(options))
+    }
+
+    /// Run the captured program `segment` on `inputs` and `params` without keeping its intermediate values; with `recompute=True` they are computed again during the backward. Returns the segment's outputs.
+    ///
+    /// Its outputs:
+    /// - `outputs`: The segment's outputs, new tensors of this session in its output order.
+    ///
+    /// `checkpoint` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn checkpoint(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__CHECKPOINT.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
+    }
+
+    /// Load a saved control-flow program from `path`: its body, condition and otherwise programs, its kind, the most iterations, and the optimizer and seed saved with it.
+    ///
+    /// Its outputs:
+    /// - `body`: The program that was saved (the loop's body, or the if's selected branch), a new Program of this session.
+    /// - `condition`: The condition program, a new Program of this session.
+    /// - `otherwise`: The other branch of an 'if', a new Program of this session; absent (None) for a 'while'.
+    /// - `kind`: 'while' for a while loop, 'if' for a choice between two branches.
+    /// - `max_iterations`: The loop's iteration limit; absent (None) for an 'if'.
+    /// - `optimizer`: A new optimizer of this session restored from the file; absent (None) when none was saved.
+    /// - `seed`: The seed saved with the program (its 64 bits).
+    ///
+    /// `load_control` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_control(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOAD_CONTROL.get()?, &arrays_, None, &["state", "state", "state", "data", "data", "data", "int"], Some(options))
+    }
+
+    /// Load a training checkpoint that `Program.save_training` or `Program.fit(checkpoint_every=...)` wrote to `path`: the program, its optimizer and its parameters, ready to continue training at the next batch. With the BatchSource `source` (sealed, over the same data with the same settings) the source is moved to the saved position too.
+    ///
+    /// Its outputs:
+    /// - `program`: The saved Program, a new Program of this session; its next fit continues at the saved position.
+    /// - `optimizer`: The restored optimizer, a new optimizer of this session with its groups, schedule and state.
+    /// - `parameters`: The program's parameters, new tensors of this session in the program's parameter order.
+    ///
+    /// `load_training` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_training(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOAD_TRAINING.get()?, &arrays_, None, &["state", "int", "tensors"], Some(options))
+    }
+
+    /// Load a Program saved with `Program.save` from `path` into this session, which must be an inference session (Session(record=False)); a recording session raises. The estimators the file carries are made once, on this session's device, and are freed with the program or its session; one that the program fits goes on from run to run, starting as it was saved. A file that carries estimators written by another Mojolearn release is refused before anything is made.
+    ///
+    /// Its outputs:
+    /// - `program`: The loaded Program, a new Program of this session.
+    ///
+    /// `load_program` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_program(&self, options: &Options<'_>) -> Result<Program> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(Program { inner: self.inner.call_admit(M_SESSION__LOAD_PROGRAM.get()?, &arrays_, None, &["state"], Some(options))?.take_state(0)? })
+    }
+
+    /// Restore a complete partitioned program onto physical devices.
+    ///
+    /// Its outputs:
+    /// - `program`: The PartitionedProgram, its stages running on devices.
+    ///
+    /// `load_partitioned` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_partitioned(&self, options: &Options<'_>) -> Result<PartitionedProgram> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(PartitionedProgram { inner: self.inner.call_admit(M_SESSION__LOAD_PARTITIONED.get()?, &arrays_, None, &["state"], Some(options))?.take_state(0)? })
+    }
+
+    /// Restore a complete distributed program onto the given devices.
+    ///
+    /// Its outputs:
+    /// - `program`: The DistributedProgram, its workers running on devices.
+    ///
+    /// `load_distributed` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_distributed(&self, options: &Options<'_>) -> Result<DistributedProgram> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(DistributedProgram { inner: self.inner.call_admit(M_SESSION__LOAD_DISTRIBUTED.get()?, &arrays_, None, &["state"], Some(options))?.take_state(0)? })
+    }
+
+    /// Save the parameter tensors `params`, the state of `optimizer` and the `seed`, `epoch` and `step` counters to `path`, so that `load_state` continues training with the same bits. The session's place in its unseeded random draws is saved too.
+    /// `save_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn save_state(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SAVE_STATE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// Load a state saved with `save_state` from `path`: new parameter tensors (trainable with `requires_grad=True`), the optimizer's state restored into `optimizer`, and the seed, epoch and step. The session's random draws without a seed go on from where the saved session's stood, so a resumed loop meets the dropout masks the interrupted one would have.
+    ///
+    /// Its outputs:
+    /// - `params`: The saved parameters as new tensors of this session, in the order they were saved.
+    /// - `seed`: The saved seed (its 64 bits).
+    /// - `epoch`: The saved epoch counter.
+    /// - `step`: The saved step counter.
+    ///
+    /// `load_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_state(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOAD_STATE.get()?, &arrays_, None, &["tensors", "int", "int", "int"], Some(options))
+    }
+
+    /// Fill existing tensors of the session in place from the named tensors of a safetensors checkpoint at `path`, or of a mapping of names to tensors with `source='torch'`: each (handle, name) pair of `names` writes the source tensor `name` into tensor `handle`. Every pair is checked before any tensor is written. Returns the handles in the order of `names`.
+    ///
+    /// Its outputs:
+    /// - `handles`: The filled tensors' handles, in the order of names.
+    ///
+    /// `load_weights` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_weights(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__LOAD_WEIGHTS.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
+    }
+
+    /// Clear every stored gradient of the session, as torch's zero_grad: the next backward starts each from zero.
+    /// `zero_grad` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zero_grad(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ZERO_GRAD.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// Create an optimizer of the session (`kind` 'adam' by default; SGD with momentum, AdamW, RMSprop, Adagrad and the others by name) with its learning rate, its own options and a learning-rate schedule. Returns the optimizer, for `step`.
+    ///
+    /// Its outputs:
+    /// - `optimizer`: The new optimizer's handle, for step, scheduler_step and the other optimizer methods.
+    ///
+    /// `optimizer` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn optimizer(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__OPTIMIZER.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
+    }
+
+    /// One step of `optimizer` on the parameter tensors `params` from their stored gradients, updating them in place.
+    /// `step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// Advance the learning-rate schedule of `optimizer` by one step.
+    /// `scheduler_step` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn scheduler_step(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SCHEDULER_STEP.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// The learning rate `optimizer` uses at its next step, a float.
+    ///
+    /// Its outputs:
+    /// - `value`: The learning rate of the optimizer's next step, after its schedule, as a float.
+    ///
+    /// `learning_rate` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn learning_rate(&self, options: &Options<'_>) -> Result<f64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__LEARNING_RATE.get()?, &arrays_, None, &["scalar"], Some(options))?.value)
+    }
+
+    /// The state `optimizer` keeps for the parameter tensor `param`, as a dict: its step count, its moment powers, and its buffers (for example the moment estimates) as tensor handles of this session that stay on the device.
+    ///
+    /// Its outputs:
+    /// - `state`: The state as a dict (JSON text in C): 'step', the number of updates applied, and the optimizer's buffers as tensor handles of this session ('momentum_buffer' for SGD; 'square_avg' or 'sum', 'momentum_buffer' and 'grad_avg' for RMSprop and Adagrad; 'exp_avg' and 'exp_avg_sq' or 'exp_inf' with 'beta1_power' and 'beta2_power' (and NAdam's 'mu_product') for the Adam family and Lion).
+    ///
+    /// `optimizer_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn optimizer_state(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__OPTIMIZER_STATE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Replace the state `optimizer` keeps for `param` with `state`, as `optimizer_state` returned it.
+    /// `load_optimizer_state` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_optimizer_state(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOAD_OPTIMIZER_STATE.get()?, &arrays_, None, &[], Some(options))?;
+        Ok(())
+    }
+
+    /// Scaled dot-product attention softmax(query @ key^T * scale + attn_mask) @ value, as torch.nn.functional.scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale, enable_gqa): an optional `attn_mask`, a causal mask with `is_causal=True`, and `scale` defaulting to 1 / sqrt(head size). Returns a new tensor. Unlike torch, a query whose every key is masked gives a row of zeros, not NaN, and dropout_p other than 0.0 raises.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `attention` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn attention(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ATTENTION.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Create an optimizer over several parameter groups, each with its own options overriding the ones given here, as torch's param_groups. Returns the optimizer.
+    ///
+    /// Its outputs:
+    /// - `optimizer`: The new optimizer's handle, for step, scheduler_step and the other optimizer methods.
+    ///
+    /// `param_group_optimizer` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn param_group_optimizer(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__PARAM_GROUP_OPTIMIZER.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
+    }
+
+    /// The learning rate of each parameter group of `optimizer`, in group order.
+    ///
+    /// Its outputs:
+    /// - `learning_rates`: One learning rate per parameter group, in group order, as a list of floats.
+    ///
+    /// `learning_rates` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn learning_rates(&self, options: &Options<'_>) -> Result<Option<FunctionOutput>> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        let mut outputs_ = self.inner.call_admit(M_SESSION__LEARNING_RATES.get()?, &arrays_, None, &["data"], Some(options))?.outputs;
+        Ok(outputs_.take("learning_rates"))
+    }
+
+    /// The whole state of `optimizer` (every parameter's buffers, the step count and the groups' options) as a dict, for `load_optimizer_state_dict`.
+    ///
+    /// Its outputs:
+    /// - `state_dict`: The state in torch's layout: 'state' maps each parameter's index to its step and buffer handles (and powers), 'param_groups' lists each group's parameter indices and options, and 'epoch' is the schedule's epoch.
+    ///
+    /// `optimizer_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn optimizer_state_dict(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__OPTIMIZER_STATE_DICT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// Restore the whole state of `optimizer` from `state_dict`, as `optimizer_state_dict` returned it.
+    ///
+    /// Its outputs:
+    /// - `none`: Nothing; the optimizer's state is replaced in place.
+    ///
+    /// `load_optimizer_state_dict` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn load_optimizer_state_dict(&self, options: &Options<'_>) -> Result<()> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOAD_OPTIMIZER_STATE_DICT.get()?, &arrays_, None, &["none"], Some(options))?;
+        Ok(())
+    }
+
+    /// x with the values of `src` added at the positions `index` along `dim`, as torch.scatter_add. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `scatter_add` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn scatter_add(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SCATTER_ADD.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The sums, means or maxima of bags of rows of the embedding table `weight`, as torch.nn.functional.embedding_bag: `input` names the rows, (bags, n) ids for bags of n rows each or a flat list of ids cut into bags at `offsets`. An empty bag gives zeros. The ids of `padding_idx` are left out of their bag, and of its mean's count, and take no gradient. Returns a new (bags, width) tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `embedding_bag` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn embedding_bag(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__EMBEDDING_BAG.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The sum of the rows of `data` per segment id, `num_segments` rows in all (an empty segment gives zeros). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `segment_sum` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn segment_sum(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SEGMENT_SUM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The mean of the rows of `data` per segment id, `num_segments` rows in all. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `segment_mean` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn segment_mean(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SEGMENT_MEAN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The elementwise maximum of the rows of `data` per segment id, `num_segments` rows in all. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `segment_max` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn segment_max(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SEGMENT_MAX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Define a differentiable operation from two captured programs: `forward` computes the outputs and `backward` their gradients, with the tensors `saved` passed from the forward to the backward. Returns the operation, for `custom`.
+    ///
+    /// Its outputs:
+    /// - `op`: The operation's handle, for custom.
+    ///
+    /// `custom_op` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn custom_op(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CUSTOM_OP.get()?, &arrays_, None, &["int"], Some(options))?.word(0)
+    }
+
+    /// Apply the operation `op` made by `custom_op` to the tensors `inputs`, recording it so that backward runs its backward program. Returns its outputs as new tensors.
+    ///
+    /// Its outputs:
+    /// - `outputs`: The operation's results, new tensors of this session in order.
+    ///
+    /// `custom` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn custom(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__CUSTOM.get()?, &arrays_, None, &["tensors"], Some(options))?.outputs)
+    }
+
+    /// Call a function of the library on tensors of this session and get its answer as tensors: `function` is the function's path as its reference library names it ('signal.sosfilt', 'fft.rfft', 'stats.ttest_1samp'), `positional` its arguments by position and `arguments` its arguments by name, in the reference's order and with its names, a tensor of this session wherever the reference takes an array. The call is the function's own: the same answer, bit for bit, as calling the function on the same arrays. Functions chain with each other and with the session's operations: a later function is given an earlier function's output in the function's own width (float64, int64, complex128), with no copy between them, while a session operation reads it as a float32 tensor (integers as an ids tensor, complex values with a last axis of 2). In an inference session the call is captured, saved and replayed like every operation, so a Program holds it. An estimator takes part in the same way: s.function('PCA', arguments={'n_components': 3}) makes one and answers it, a tensor; s.function('PCA.fit_transform', positional=\[pca, x\]) calls a method on it and answers the method's outputs and, for a method that fits, the estimator to use from there on, which `state` names (the earlier one is used up); s.function('PCA.components_', positional=\[pca\]) reads a fitted attribute. In a recording session backward goes through a function that has a derivative rule: the elementwise functions of special with respect to their real argument, special.logsumexp, special.softmax and special.log_softmax, and logpdf, pdf, cdf, logcdf, sf and logsf of the continuous distributions of stats with respect to x, loc, scale and the shape parameters whose derivative has a closed form, the matrix functions of linalg (solve, inv, det, slogdet, cholesky, eigh, eigvalsh, svd, svdvals, lstsq, norm, matmul, solve_triangular, cho_factor, cho_solve, lu, lu_factor, lu_solve, qr, pinv, pinvh, cond, expm, sqrtm, polar, solve_sylvester, solve_continuous_lyapunov, solve_discrete_lyapunov, solve_banded, solveh_banded, solve_toeplitz, solve_circulant, toeplitz, circulant, hankel, convolution_matrix, block_diag, khatri_rao; of real arrays), the transforms of fft, the filters of signal (lfilter, sosfilt, convolve, correlate, fftconvolve, oaconvolve) and the summary statistics of stats (tmean, tvar, tstd, tsem, sem, zscore, moment, skew, kurtosis, variation, gmean, hmean, pmean, describe), and the solvers: the solution of optimize.root, optimize.minimize and optimize.least_squares with respect to args given as a tensor (the implicit function theorem at the solution, on the free variables where bounds are given and, for minimize, on the active constraints: the constraints array, eq_constraint, ineq_constraint, a NonlinearConstraint), the parameters optimize.curve_fit answers with respect to xdata, ydata and sigma, and the states of integrate.solve_ivp by 'RK45', 'RK23' and 'DOP853' with respect to y0, args and t_span: the derivative of the steps the solver took (with t_eval, call it with dense_output=True; the states at the requested times are differentiated through each step's interpolant, with respect to y0 and args). Where the derivative does not exist at the numbers given (the eigenvectors of equal eigenvalues, the deviation of a constant sample, a solve that did not converge or whose system is singular at the solution, a variable held on a bound or a constraint at its limit that does not press) it raises, saying so; so does a backward through solve_ivp's implicit methods ('Radau', 'BDF', 'LSODA'), whose steps the solve does not answer. Through a fitted estimator backward goes to X where the method's map has a derivative in closed form (the scalers, the linear projections, the predictions, decision functions and class probabilities of linear, kernel and Gaussian models, elementwise transforms, multilayer perceptrons), and through the fit itself for StandardScaler.transform, PCA.transform, Ridge.predict and LinearRegression.predict; trees, neighbours and cluster labels run forward and raise in a backward, by name. Through any other function, and with respect to any other argument, it raises, naming the function, before any gradient changes, unless the function was given detached tensors.
+    ///
+    /// Its arrays (through [`Options::array`]):
+    /// - `arrays`: The arrays of the caller's own that `positional` and `arguments` name by their place, each in its own type; a large one is better a tensor of the session.
+    ///
+    /// Its outputs:
+    /// - `outputs`: The outputs of the function's answer that are arrays of numbers, new tensors of this session: first those the reference's answer unpacks into, in its order, then those it has by name only (an output with no element, such as the peaks of a signal that has none, is a tensor of length 0, which numpy, function_value, shape and a later function take; a sparse matrix is four tensors, its data, indices, indptr and shape, and a list one tensor an item; an output that is text, an object or absent is left out; function_report lists every output).
+    /// - `names`: The name of each of `outputs`; a part of one as 'name.part' (a sparse matrix's 'lap.indptr').
+    /// - `leading`: How many of `outputs` the answer unpacks into; the others are its named fields.
+    /// - `classes`: For each of `outputs`, the class of one that is an estimator ('PCA'), '' for every other.
+    /// - `state`: After a method that fits or changes its estimator, 1 + the place in `outputs` of the estimator to use from there on; 0 when there is none.
+    ///
+    /// The function at `path` as its reference writes it, `args` by position and `options` by name:
+    /// `session.call_at("fft.rfft", [SessionArg::from(SessionTensor(x)), Value::from(8).into()], &options)?`
+    /// is `s.fft.rfft(x, 8)`.
+    pub fn call_at<'a, A: Into<crate::runtime::SessionArg<'a>>>(&self, path: &str, args: impl IntoIterator<Item = A>, options: &Options<'_>) -> Result<crate::runtime::SessionAnswer> {
+        let call = |arrays: &[Option<ArrayRef<'_>>], options: &Options<'_>| self.function(arrays, options);
+        crate::runtime::session_path(&call, path, Vec::new(), args, options)
+    }
+
+    /// The class named `path` made in this session as its reference writes it:
+    /// `session.make_at("KMeans", [Value::from(4)], &Options::new())?` is `s.KMeans(4)`.
+    pub fn make_at<'a, A: Into<crate::runtime::SessionArg<'a>>>(&self, path: &str, args: impl IntoIterator<Item = A>, options: &Options<'_>) -> Result<crate::runtime::SessionEstimator<'_>> {
+        let call = |arrays: &[Option<ArrayRef<'_>>], options: &Options<'_>| self.function(arrays, options);
+        crate::runtime::SessionEstimator::made_at(std::rc::Rc::new(call), path, args, options)
+    }
+
+    /// The one call this session makes of a function, a class or a class's member of the library.
+    pub(crate) fn function(&self, arrays: &[Option<ArrayRef<'_>>], options: &Options<'_>) -> Result<AdmitResult> {
+        self.inner.call_admit(M_SESSION__FUNCTION.get()?, arrays, None, &["tensors", "data", "int", "data", "int"], Some(options))
+    }
+
+    /// An estimator in this session, from its class's builder: `session.make(PCA::builder().n_components(3))?`
+    /// ([`crate::SessionEstimator`]).
+    pub fn make(&self, builder: impl crate::runtime::SessionClass) -> Result<crate::runtime::SessionEstimator<'_>> {
+        let call = |arrays: &[Option<ArrayRef<'_>>], options: &Options<'_>| self.function(arrays, options);
+        crate::runtime::SessionEstimator::made(std::rc::Rc::new(call), builder)
+    }
+
+    /// The values of tensor `h` in the width the function that made it answered them in: a function's float64, int64 or complex128 output exactly as the function returned it (the session's operations read the same output as float32). For the state of an estimator, the saved state as whole numbers, which function takes as '@state' in any session or language. For a tensor no function made, its values as numpy(h).
+    ///
+    /// Its outputs:
+    /// - `array`: The values in the function's own dtype and shape.
+    ///
+    /// `function_value` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn function_value(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__FUNCTION_VALUE.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// What each function of the library called in this session since its graph was last reset did (`reset` clears the list), with the functions of the last program run: where it ran, how each input reached it and how each output became a tensor.
+    ///
+    /// Its outputs:
+    /// - `report`: A JSON list with one object per function call, in order: function (its path), ran ('cpu' or 'gpu'), why (the reason a call asked of a GPU library ran on the CPU, else empty), copies (conversions made to give session operations a float32 tensor, and one for each tensor whose numbers were read as an argument's value), uploads and downloads (copies to and from the device), inputs (per array argument its name and 'from': 'field' the earlier function's own values with no copy, 'tensor' the tensor's own values with no copy, 'download' one copy from the device), outputs (per output its name, 'as': 'alias' the same memory, 'upload' one copy to the device, 'cast' one conversion, 'field' kept only as the function answered it, nothing copied because no session operation has read it, 'none' not a tensor; its dtype code and, for text, its value) and notices (the call's warnings).
+    ///
+    /// `function_report` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn function_report(&self, options: &Options<'_>) -> Result<Outputs> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        Ok(self.inner.call_admit(M_SESSION__FUNCTION_REPORT.get()?, &arrays_, None, &["data"], Some(options))?.outputs)
+    }
+
+    /// x resized to `size` or by `scale_factor` (give exactly one) as torch.nn.functional.interpolate, with `mode` 'nearest', 'nearest-exact', 'area', 'linear' (N, C, L), 'bilinear' or 'bicubic' (N, C, H, W) or 'trilinear' (N, C, D, H, W), `align_corners` and `antialias`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `interpolate` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn interpolate(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__INTERPOLATE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x of shape (N, C * r^2, H, W) rearranged to (N, C, H * r, W * r), r = `upscale_factor`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `pixel_shuffle` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn pixel_shuffle(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__PIXEL_SHUFFLE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x of shape (N, C, H * r, W * r) rearranged to (N, C * r^2, H, W), r = `downscale_factor`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `pixel_unshuffle` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn pixel_unshuffle(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__PIXEL_UNSHUFFLE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A 1-D convolution of x (N, C, L) with `weight` and optional `bias`, `stride`, `padding`, `dilation` and `groups` as torch.nn.functional.conv1d. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `conv1d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn conv1d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CONV1D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A 3-D convolution of x (N, C, D, H, W) with `weight` and optional `bias`, `stride`, `padding`, `dilation` and `groups` as torch.nn.functional.conv3d. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `conv3d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn conv3d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CONV3D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A 1-D transposed convolution of x (N, C, L) as torch.nn.functional.conv_transpose1d, with `stride`, `padding`, `output_padding`, `groups` and `dilation`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `conv_transpose1d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn conv_transpose1d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CONV_TRANSPOSE1D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A 2-D transposed convolution of x (N, C, H, W) as torch.nn.functional.conv_transpose2d, with `stride`, `padding`, `output_padding`, `groups` and `dilation`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `conv_transpose2d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn conv_transpose2d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CONV_TRANSPOSE2D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A 3-D transposed convolution of x (N, C, D, H, W) as torch.nn.functional.conv_transpose3d, with `stride`, `padding`, `output_padding`, `groups` and `dilation`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `conv_transpose3d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn conv_transpose3d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CONV_TRANSPOSE3D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A 1-D max pool of x (N, C, L) as torch.nn.functional.max_pool1d. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session; with return_indices the values at the indices, whose gradient reaches those positions of x.
+    /// - `indices`: The positions of the maxima, an ids tensor of the result's shape: each one's flat index in its (sample, channel) plane of x, as torch's return_indices.
+    ///
+    /// `max_pool1d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn max_pool1d(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MAX_POOL1D.get()?, &arrays_, None, &["tensor", "tensor"], Some(options))
+    }
+
+    /// A 1-D average pool of x (N, C, L) as torch.nn.functional.avg_pool1d. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `avg_pool1d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn avg_pool1d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__AVG_POOL1D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A 3-D max pool of x (N, C, D, H, W) as torch.nn.functional.max_pool3d. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session; with return_indices the values at the indices, whose gradient reaches those positions of x.
+    /// - `indices`: The positions of the maxima, an ids tensor of the result's shape: each one's flat index in its (sample, channel) plane of x, as torch's return_indices.
+    ///
+    /// `max_pool3d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn max_pool3d(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MAX_POOL3D.get()?, &arrays_, None, &["tensor", "tensor"], Some(options))
+    }
+
+    /// A 3-D average pool of x (N, C, D, H, W) as torch.nn.functional.avg_pool3d. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `avg_pool3d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn avg_pool3d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__AVG_POOL3D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// An adaptive average pool of x (N, C, L) to length `output_size`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `adaptive_avg_pool1d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn adaptive_avg_pool1d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ADAPTIVE_AVG_POOL1D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// An adaptive average pool of x (N, C, H, W) to the size `output_size`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `adaptive_avg_pool2d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn adaptive_avg_pool2d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ADAPTIVE_AVG_POOL2D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// An adaptive average pool of x (N, C, D, H, W) to the size `output_size`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `adaptive_avg_pool3d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn adaptive_avg_pool3d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ADAPTIVE_AVG_POOL3D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// An adaptive max pool of x (N, C, L) to length `output_size`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session; with return_indices the values at the indices, whose gradient reaches those positions of x.
+    /// - `indices`: The positions of the maxima, an ids tensor of the result's shape: each one's flat index in its (sample, channel) plane of x, as torch's return_indices.
+    ///
+    /// `adaptive_max_pool1d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn adaptive_max_pool1d(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ADAPTIVE_MAX_POOL1D.get()?, &arrays_, None, &["tensor", "tensor"], Some(options))
+    }
+
+    /// An adaptive max pool of x (N, C, H, W) to the size `output_size`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session; with return_indices the values at the indices, whose gradient reaches those positions of x.
+    /// - `indices`: The positions of the maxima, an ids tensor of the result's shape: each one's flat index in its (sample, channel) plane of x, as torch's return_indices.
+    ///
+    /// `adaptive_max_pool2d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn adaptive_max_pool2d(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ADAPTIVE_MAX_POOL2D.get()?, &arrays_, None, &["tensor", "tensor"], Some(options))
+    }
+
+    /// A (batch, max_length) float mask that is 1 at the positions below each sequence's length in `lengths` and 0 from it on; `max_length` is required. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `sequence_mask` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn sequence_mask(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SEQUENCE_MASK.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The `k` largest (or smallest with `largest=False`) values of x along `axis` and their positions, as torch.topk. The values always come in sorted order (largest first, or smallest first), which is also a valid answer for `sorted=False`. Returns two new tensors, values and indices.
+    ///
+    /// Its outputs:
+    /// - `values`: The k values along the axis, a new tensor with x's shape and k at the axis; the gradient reaches x.
+    /// - `indices`: Their positions along the axis, a new ids tensor of the values' shape.
+    ///
+    /// `topk` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn topk(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__TOPK.get()?, &arrays_, None, &["tensor", "tensor"], Some(options))
+    }
+
+    /// The values of x at the positions `index` along `axis`, as torch.gather. Returns a new tensor of index's shape.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `gather` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn gather(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__GATHER.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// log(sum(exp(x))) over `axis`, computed stably. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `logsumexp` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn logsumexp(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOGSUMEXP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x reversed along the axes `dims`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `flip` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn flip(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__FLIP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The Einstein summation of `operands` given by `equation`, as numpy.einsum. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `einsum` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn einsum(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__EINSUM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The tensors of the same shape stacked along a new axis `axis`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `stack` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn stack(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__STACK.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x\[start:stop:step\] along `axis`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `slice` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn slice(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SLICE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The entries of input at the integer `index` (read flat) along `dim`, as torch.index_select(input, dim, index). Returns a new tensor: input's shape with that axis the number of positions. torch.take's flat reading is Session.take.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `index_select` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn index_select(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__INDEX_SELECT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x shifted cyclically by `shifts` along `dims` (the flattened tensor when dims is None), as torch.roll. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `roll` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn roll(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ROLL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x repeated `reps` times along each axis, as numpy.tile. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `tile` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn tile(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__TILE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x repeated `sizes` times along each axis, as torch.Tensor.repeat. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `repeat` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn repeat(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__REPEAT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Each entry of x along `dim` repeated `repeats` times in place, as torch.repeat_interleave. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `repeat_interleave` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn repeat_interleave(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__REPEAT_INTERLEAVE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The lower triangle of the last two axes of x, entries above the `diagonal` set to zero. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `tril` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn tril(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__TRIL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The upper triangle of the last two axes of x, entries below the `diagonal` set to zero. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `triu` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn triu(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__TRIU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x with `value` written where `mask` is nonzero (mask broadcast to x). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `masked_fill` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn masked_fill(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MASKED_FILL.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x clamped elementwise to \[`min`, `max`\] (either may be None), as torch.clamp. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `clamp` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn clamp(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CLAMP.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 where exactly one of input and other is nonzero, else 0, elementwise and broadcast. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `logical_xor` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn logical_xor(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LOGICAL_XOR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The one-hot encoding of the integer `codes`: a new last axis of length `num_classes` with 1 at each code. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `one_hot` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn one_hot(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ONE_HOT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The minimum of x over `dim` (every element when None), as torch: the reduced dims are dropped unless `keepdim=True` keeps them with size 1, so a reduction of every element is a 0-dim tensor. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `min` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn min(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MIN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The position of the smallest value of input, as torch.argmin(input, dim=None, keepdim=False): along `dim`, or with dim=None (the default) the index into the flattened input, a 0-dim tensor (the first among equal values; a NaN's position when the slice holds one). Returns a new tensor without gradient: the positions as float32 values, or as an int32 ids tensor with `int32=True`; `keepdim` keeps the reduced axis (with dim=None every axis) with length 1. NumPy's names axis and keepdims are accepted for dim and keepdim.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `argmin` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn argmin(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ARGMIN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The variance of x over `axis`, dividing by the count minus `correction` (1: the unbiased estimate). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `var` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn var(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__VAR.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The standard deviation of x over `axis`, dividing by the count minus `correction`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `std` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn std(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__STD.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x sorted along `axis` (descending with `descending=True`) and the indices that sort it. Returns two new tensors, values and indices.
+    ///
+    /// Its outputs:
+    /// - `values`: x sorted along the axis, a new tensor of x's shape; the gradient reaches x.
+    /// - `indices`: The positions that sort x, a new ids tensor of x's shape.
+    ///
+    /// `sort` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn sort(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SORT.get()?, &arrays_, None, &["tensor", "tensor"], Some(options))
+    }
+
+    /// The indices that sort x along `axis` (descending with `descending=True`). Returns a new integer tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `argsort` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn argsort(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ARGSORT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The running product of x along `axis` (from the end with `reverse=True`). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `cumprod` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn cumprod(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CUMPROD.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The running maximum of x along `axis` (from the end with `reverse=True`). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `cummax` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn cummax(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CUMMAX.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The running minimum of x along `axis` (from the end with `reverse=True`). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `cummin` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn cummin(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CUMMIN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x with the values of `src` written at the positions `index` along `dim`, or combined by `reduce` ('add' or 'multiply'), as torch.scatter. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `scatter` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn scatter(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SCATTER.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x with the values of `src` reduced into the positions `index` along `dim` by `reduce` ('sum', 'prod', 'mean', 'amax' or 'amin'), including x's own value when `include_self=True`, as torch.scatter_reduce. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `scatter_reduce` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn scatter_reduce(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SCATTER_REDUCE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// -x elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `neg` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn neg(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__NEG.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x * x elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `square` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn square(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SQUARE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// 1 / sqrt(x) elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `rsqrt` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn rsqrt(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RSQRT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The outer product of the vectors input and vec2 (each read flat), a matrix of shape (len(input), len(vec2)), as torch.outer(input, vec2). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `outer` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn outer(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__OUTER.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The values start, start + step, ... below `stop`, as torch.arange. Returns a new 1-D tensor of shape (n,).
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `arange` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn arange(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ARANGE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The identity matrix of `n` rows and `m` columns (m None: n). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `eye` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn eye(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__EYE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// data with the slices `updates` written at the index tuples `indices` (or combined by `reduction`), as ONNX ScatterND. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `scatter_nd` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn scatter_nd(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SCATTER_ND.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Non-maximum suppression of `boxes` by `scores` as ONNX NonMaxSuppression: per batch and class, boxes are kept in score order when they overlap a kept box by at most `iou_threshold` and score above `score_threshold`, at most `max_output_boxes_per_class` of them. Returns the selected (batch, class, box) indices and their count.
+    ///
+    /// Its outputs:
+    /// - `selected`: An (R, 3) ids tensor of \[batch, class, box\] rows, R = num_batches * num_classes * min(max_output_boxes_per_class, num_boxes) (at least 1): the selected rows first, in ONNX's order, then \[-1, -1, -1\] padding.
+    /// - `count`: The number of selected rows, a (1,) ids tensor.
+    ///
+    /// `non_max_suppression` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn non_max_suppression(&self, options: &Options<'_>) -> Result<AdmitResult> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__NON_MAX_SUPPRESSION.get()?, &arrays_, None, &["tensor", "tensor"], Some(options))
+    }
+
+    /// The log of the absolute gamma function of x, elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `lgamma` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn lgamma(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__LGAMMA.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The digamma function (the derivative of lgamma) of x, elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `digamma` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn digamma(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__DIGAMMA.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Standard normal draws in the shape of x from `seed` and `counter`, the same on every device. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `randn_like` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn randn_like(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RANDN_LIKE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The log-probability of the counts x under a negative binomial with mean `mu` and inverse dispersion `theta` (eps guards the logarithms). Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `nb_log_prob` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn nb_log_prob(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__NB_LOG_PROB.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The log-probability of the counts x under a zero-inflated negative binomial with mean `mu`, inverse dispersion `theta` and zero-inflation logits `pi_logits`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `zinb_log_prob` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn zinb_log_prob(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__ZINB_LOG_PROB.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The log-probability of the counts x under a Poisson distribution with `rate`. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `poisson_log_prob` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn poisson_log_prob(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__POISSON_LOG_PROB.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Gamma draws with `concentration` and `rate` from `seed` and `counter`, the same on every device. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `gamma_sample` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn gamma_sample(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__GAMMA_SAMPLE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Poisson draws with `rate` from `seed` and `counter`, the same on every device. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `poisson_sample` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn poisson_sample(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__POISSON_SAMPLE.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The 1-D discrete Fourier transform of `input` along `dim`, padded or cut to `n` points, with `norm` as torch.fft.fft. Returns a new complex tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `fft` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn fft(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__FFT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The inverse 1-D discrete Fourier transform of `input` along `dim`, as torch.fft.ifft. Returns a new complex tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `ifft` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn ifft(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__IFFT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The 1-D Fourier transform of the real `input` along `dim`, keeping the n // 2 + 1 non-negative frequencies, as torch.fft.rfft. Returns a new complex tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `rfft` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn rfft(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RFFT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The inverse of rfft along `dim`: a real signal of `n` points from its non-negative frequencies, as torch.fft.irfft. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `irfft` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn irfft(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__IRFFT.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The N-D discrete Fourier transform of `input` over the axes `dim` with sizes `s`, as torch.fft.fftn. Returns a new complex tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `fftn` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn fftn(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__FFTN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The inverse N-D discrete Fourier transform over the axes `dim`, as torch.fft.ifftn. Returns a new complex tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `ifftn` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn ifftn(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__IFFTN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The N-D Fourier transform of the real `input` over the axes `dim`, the last axis halved, as torch.fft.rfftn. Returns a new complex tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `rfftn` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn rfftn(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RFFTN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The inverse of rfftn over the axes `dim` with output sizes `s`, as torch.fft.irfftn. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `irfftn` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn irfftn(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__IRFFTN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// fftn over the last two axes (by default), as torch.fft.fft2. Returns a new complex tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `fft2` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn fft2(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__FFT2.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// ifftn over the last two axes (by default), as torch.fft.ifft2. Returns a new complex tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `ifft2` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn ifft2(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__IFFT2.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// rfftn over the last two axes (by default), as torch.fft.rfft2. Returns a new complex tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `rfft2` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn rfft2(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__RFFT2.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// irfftn over the last two axes (by default), as torch.fft.irfft2. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `irfft2` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn irfft2(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__IRFFT2.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// An adaptive Fourier neural operator mixing of x (N, H, W, C): a 2-D Fourier transform, a block-diagonal two-layer MLP (`w1`, `b1`, `w2`, `b2`, `num_blocks` blocks) on the kept modes, soft shrinkage by `sparsity_threshold` and the inverse transform, added to x (FourCastNet's AFNO2D, the transforms with norm 'ortho'). Returns a new tensor of x's shape.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `afno2d` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn afno2d(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__AFNO2D.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Batch normalization of `input` over its channels as torch.nn.functional.batch_norm: with `training=True` the batch statistics are used and the running ones updated with `momentum`; otherwise `running_mean` and `running_var` are used. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `batch_norm` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn batch_norm(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__BATCH_NORM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Group normalization of `input` with `num_groups` channel groups and optional per-channel `weight` and `bias`, as torch.nn.functional.group_norm. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `group_norm` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn group_norm(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__GROUP_NORM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Instance normalization of `input`, each channel of each sample by its own statistics (`use_input_stats=True`) or by the running ones, as torch.nn.functional.instance_norm. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `instance_norm` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn instance_norm(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__INSTANCE_NORM.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// PReLU of `input`: x where x > 0, else `weight` * x, with one weight or one per channel. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `prelu` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn prelu(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__PRELU.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x * tanh(softplus(x)) elementwise. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `mish` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn mish(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MISH.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// Multi-head attention as torch.nn.MultiheadAttention with batch_first=True: `query`, `key` and `value` projected by `in_proj_weight` and `in_proj_bias` (torch's layouts: a torch module's in_proj_weight and out_proj.weight are given as they are), attention per head with an optional `attn_mask`, causal mask (`is_causal`) and key padding (`key_lengths`), any of them together, dropout `dropout_p` while training, and the output projection. `value` may be another tensor than `key`, of the key's shape (query itself is the key for self-attention). Returns a new (batch, L, embed_dim) tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `multihead_attention` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn multihead_attention(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MULTIHEAD_ATTENTION.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// x plus the fixed sinusoidal positional encoding over its sequence axis, followed by dropout `dropout_p` while training. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `positional_encoding` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn positional_encoding(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__POSITIONAL_ENCODING.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The smooth L1 loss of `input` against `target` with threshold `beta`, reduced by `reduction`, as torch.nn.functional.smooth_l1_loss. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `smooth_l1_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn smooth_l1_loss(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SMOOTH_L1_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The negative log-likelihood loss of the log-probabilities `input` at the class `target`, reduced by `reduction`, as torch.nn.functional.nll_loss, with its class weights `weight` and `ignore_index`. Returns a new (1, 1) tensor, or with reduction='none' the N losses.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `nll_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn nll_loss(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__NLL_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The Kullback-Leibler divergence loss of the log-probabilities `input` against the probabilities `target`, each term target * (log(target) - input) (0 where target is 0), reduced by `reduction`, as torch.nn.functional.kl_div; with `log_target=True` the target is log-probabilities and each term is exp(target) * (target - input). Returns a new (1, 1) tensor, or with reduction='none' the terms.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `kl_div` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn kl_div(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__KL_DIV.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The binary cross-entropy of the logits `input` against `target` in \[0, 1\], with the positive-class weight `pos_weight`, reduced by `reduction`, as torch.nn.functional.binary_cross_entropy_with_logits, each element's loss scaled by `weight`. Returns a new (1, 1) tensor, or with reduction='none' the losses in input's shape.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `binary_cross_entropy_with_logits` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn binary_cross_entropy_with_logits(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__BINARY_CROSS_ENTROPY_WITH_LOGITS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The connectionist temporal classification loss of the log-probabilities `log_probs` (T, N, C) against `targets`, with each input's and target's length and the `blank` class, reduced by `reduction` (infinite losses set to zero with `zero_infinity=True`), as torch.nn.functional.ctc_loss. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `ctc_loss` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn ctc_loss(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__CTC_LOSS.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The selective state-space scan of Mamba-1 over the sequence axis of `u`, with step sizes `delta`, the state matrix from `A_log`, input-dependent `B` and `C`, and the skip `D`. Returns a new tensor of u's shape.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `selective_scan` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn selective_scan(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SELECTIVE_SCAN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The state-space duality scan of Mamba-2 over the sequence axis of x, with step sizes `dt`, the decay from `A_log` and the skip `D`. Returns a new (..., length, heads * 64) tensor, y + D x.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `ssd_scan` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn ssd_scan(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__SSD_SCAN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// The trapezoidal state-space scan of Mamba-3 over the sequence axis, from values `v`, keys `k`, queries `q`, step sizes `dt`, the decay `A`, the trapezoid weights `trap` and the skip `D`, with `heads` heads. Returns a new tensor.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `trapezoid_scan` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn trapezoid_scan(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__TRAPEZOID_SCAN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// An edge-conditioned graph convolution (NNConv): each edge from `src` to `dst` carries a matrix from `weight`, the messages are aggregated at the target by `aggr`, and an optional root weight and bias are added. Returns a new tensor of node features.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `nn_conv` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn nn_conv(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__NN_CONV.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// A directed message-passing neural network (as Chemprop's) over molecules: bond messages from the atom and bond features are updated for `depth` steps with `W_h`, read out per atom with `W_o` and aggregated per molecule by `aggregation`. Returns a new tensor with one row per molecule.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `dmpnn` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn dmpnn(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__DMPNN.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    /// An encode-process-decode mesh graph network step (as GraphCast's): grid node features are encoded onto the mesh through `grid2mesh`, processed by `gnn_msg_steps` message-passing steps on `mesh`, and decoded back to the grid through `mesh2grid`, with the given weights. Returns a new tensor of grid node features.
+    ///
+    /// Its outputs:
+    /// - `result`: The new tensor, held by this session.
+    ///
+    /// `mesh_block` of the Python class: a typed core admission (its values checked by the core, in Python's
+    /// order and words; every keyword through [`Options::keyword`], a list of tensors as
+    /// [`Value::Tensors`]).
+    pub fn mesh_block(&self, options: &Options<'_>) -> Result<i64> {
+        let arrays_: [Option<ArrayRef<'_>>; 0] = [];
+        self.inner.call_admit(M_SESSION__MESH_BLOCK.get()?, &arrays_, None, &["tensor"], Some(options))?.word(0)
+    }
+
+    crate::runtime::estimator_members!("Session", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
 crate::runtime::estimator_type! {
@@ -33369,7 +36902,7 @@ pub struct RAdamBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for RAdamBuilder {
+impl crate::runtime::SessionClass for RAdamBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"RAdam", self.params)
@@ -33710,7 +37243,7 @@ pub struct AdadeltaBuilder {
     params: Params,
 }
 
-impl crate::runtime::SessionBuilder for AdadeltaBuilder {
+impl crate::runtime::SessionClass for AdadeltaBuilder {
     #[doc(hidden)]
     fn settings(self) -> (&'static std::ffi::CStr, Params) {
         (c"Adadelta", self.params)
@@ -38688,6 +42221,28 @@ impl MultiMarginLoss {
     #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
 }
 
+crate::runtime::estimator_type! {
+    /// Nested working correlation: GEE's dep_data holds the labels of the groups inside each group, and two observations are the more correlated the more of them they share (a specification). When the estimated correlations of a group are not positive definite, the fit projects them on a correlation matrix that is, by cov_nearest_method, and warns.
+    ///
+    /// Its core name is `Nested`.
+    NestedEstimator,
+    /// The builder of [`NestedEstimator`]: one setter per parameter of the Python class `Nested`.
+    NestedEstimatorBuilder, c"Nested", plain
+}
+
+impl NestedEstimatorBuilder {
+    crate::runtime::setters! {
+        #[doc = " How a group's correlation matrix that is not positive definite is repaired: 'clipped' raises its eigenvalues to at least 0.01 and rescales its diagonal to 1; 'nearest' finds the nearest correlation matrix with such eigenvalues, a closer one at a higher cost. Python default: `'clipped'`."] cov_nearest_method(&str) c"cov_nearest_method" => |value| Value::Text(value.to_owned());
+    }
+
+}
+
+impl NestedEstimator {
+    crate::runtime::estimator_members!("Nested", ["cpu", "gpu"], ["identical", "fast"]);
+    #[doc = "Does the core serve this class's MODEL FILE (save / load)?"] pub const HAS_MODEL_FILE: bool = false;
+    #[doc = "The format tag of its model file (None: no model file)."] pub const MODEL_FORMAT: Option<&'static str> = None;
+}
+
 impl ColumnTransformer {
     /// Python's `ColumnTransformer.make_column_transformer(...)`: Make a ColumnTransformer from (transformer, columns) entries, each named by its transformer's class name in lower case (with -1, -2, ... when two share one). Its parameters (by their Python names, the core checks them): `transformers`, `remainder`, `sparse_threshold`, `n_jobs`, `verbose`, `verbose_feature_names_out`.
     pub fn make_column_transformer(params: Params) -> Result<ColumnTransformer> {
@@ -38865,4 +42420,1773 @@ impl FeatureUnion {
         Ok(FeatureUnion { inner: Estimator::make_static(c"make_union", params)? })
     }
 
+}
+
+/// The methods of the library's classes, by their references' names: which of them the estimator's class has, the
+/// core says.
+impl crate::runtime::SessionEstimator<'_> {
+    /// `adaptive_avg_pool1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn adaptive_avg_pool1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("adaptive_avg_pool1d", args, &Options::new())
+    }
+    /// `adaptive_avg_pool2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn adaptive_avg_pool2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("adaptive_avg_pool2d", args, &Options::new())
+    }
+    /// `adaptive_avg_pool3d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn adaptive_avg_pool3d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("adaptive_avg_pool3d", args, &Options::new())
+    }
+    /// `adaptive_max_pool1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn adaptive_max_pool1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("adaptive_max_pool1d", args, &Options::new())
+    }
+    /// `adaptive_max_pool2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn adaptive_max_pool2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("adaptive_max_pool2d", args, &Options::new())
+    }
+    /// `add_param_group`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn add_param_group<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("add_param_group", args, &Options::new())
+    }
+    /// `add_seasonality`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn add_seasonality<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("add_seasonality", args, &Options::new())
+    }
+    /// `afno2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn afno2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("afno2d", args, &Options::new())
+    }
+    /// `aic`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn aic<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("aic", args, &Options::new())
+    }
+    /// `all_points_membership_vectors`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn all_points_membership_vectors<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("all_points_membership_vectors", args, &Options::new())
+    }
+    /// `allocate_state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn allocate_state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("allocate_state", args, &Options::new())
+    }
+    /// `append`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn append<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("append", args, &Options::new())
+    }
+    /// `apply`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn apply<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("apply", args, &Options::new())
+    }
+    /// `apply_gradient`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn apply_gradient<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("apply_gradient", args, &Options::new())
+    }
+    /// `apply_gradients`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn apply_gradients<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("apply_gradients", args, &Options::new())
+    }
+    /// `approximate_predict`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn approximate_predict<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("approximate_predict", args, &Options::new())
+    }
+    /// `at_risk_counts`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn at_risk_counts<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("at_risk_counts", args, &Options::new())
+    }
+    /// `ate`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn ate<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("ate", args, &Options::new())
+    }
+    /// `ate_interval`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn ate_interval<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("ate_interval", args, &Options::new())
+    }
+    /// `att_interval`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn att_interval<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("att_interval", args, &Options::new())
+    }
+    /// `attention`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn attention<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("attention", args, &Options::new())
+    }
+    /// `attention_stage_report`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn attention_stage_report<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("attention_stage_report", args, &Options::new())
+    }
+    /// `avg_pool1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn avg_pool1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("avg_pool1d", args, &Options::new())
+    }
+    /// `avg_pool2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn avg_pool2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("avg_pool2d", args, &Options::new())
+    }
+    /// `avg_pool3d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn avg_pool3d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("avg_pool3d", args, &Options::new())
+    }
+    /// `backward`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn backward<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("backward", args, &Options::new())
+    }
+    /// `batch_norm1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn batch_norm1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("batch_norm1d", args, &Options::new())
+    }
+    /// `batch_norm2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn batch_norm2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("batch_norm2d", args, &Options::new())
+    }
+    /// `batch_norm3d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn batch_norm3d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("batch_norm3d", args, &Options::new())
+    }
+    /// `batches`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn batches<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("batches", args, &Options::new())
+    }
+    /// `beta`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn beta<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("beta", args, &Options::new())
+    }
+    /// `bic`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn bic<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("bic", args, &Options::new())
+    }
+    /// `binomial`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn binomial<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("binomial", args, &Options::new())
+    }
+    /// `bits_at`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn bits_at<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("bits_at", args, &Options::new())
+    }
+    /// `blocks`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn blocks<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("blocks", args, &Options::new())
+    }
+    /// `branch`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn branch<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("branch", args, &Options::new())
+    }
+    /// `cdf`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn cdf<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("cdf", args, &Options::new())
+    }
+    /// `celu`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn celu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("celu", args, &Options::new())
+    }
+    /// `check`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn check<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("check", args, &Options::new())
+    }
+    /// `checkpoint_names`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn checkpoint_names<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("checkpoint_names", args, &Options::new())
+    }
+    /// `choice`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn choice<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("choice", args, &Options::new())
+    }
+    /// `clone_with_theta`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn clone_with_theta<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("clone_with_theta", args, &Options::new())
+    }
+    /// `close`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn close<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("close", args, &Options::new())
+    }
+    /// `compute_residuals`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn compute_residuals<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("compute_residuals", args, &Options::new())
+    }
+    /// `concat`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn concat<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("concat", args, &Options::new())
+    }
+    /// `conf_int`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn conf_int<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("conf_int", args, &Options::new())
+    }
+    /// `configure`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn configure<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("configure", args, &Options::new())
+    }
+    /// `conformalize`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn conformalize<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("conformalize", args, &Options::new())
+    }
+    /// `constant_pad1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn constant_pad1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("constant_pad1d", args, &Options::new())
+    }
+    /// `constant_pad2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn constant_pad2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("constant_pad2d", args, &Options::new())
+    }
+    /// `conv1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn conv1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("conv1d", args, &Options::new())
+    }
+    /// `conv2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn conv2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("conv2d", args, &Options::new())
+    }
+    /// `conv3d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn conv3d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("conv3d", args, &Options::new())
+    }
+    /// `conv_transpose1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn conv_transpose1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("conv_transpose1d", args, &Options::new())
+    }
+    /// `conv_transpose2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn conv_transpose2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("conv_transpose2d", args, &Options::new())
+    }
+    /// `conv_transpose3d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn conv_transpose3d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("conv_transpose3d", args, &Options::new())
+    }
+    /// `correct_covariance`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn correct_covariance<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("correct_covariance", args, &Options::new())
+    }
+    /// `cost_complexity_pruning_path`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn cost_complexity_pruning_path<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("cost_complexity_pruning_path", args, &Options::new())
+    }
+    /// `cov_params`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn cov_params<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("cov_params", args, &Options::new())
+    }
+    /// `covariance`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn covariance<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("covariance", args, &Options::new())
+    }
+    /// `cumulative_density_at_times`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn cumulative_density_at_times<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("cumulative_density_at_times", args, &Options::new())
+    }
+    /// `data_bytes`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn data_bytes<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("data_bytes", args, &Options::new())
+    }
+    /// `data_schedule`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn data_schedule<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("data_schedule", args, &Options::new())
+    }
+    /// `dbscan_clustering`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn dbscan_clustering<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("dbscan_clustering", args, &Options::new())
+    }
+    /// `decision_function`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn decision_function<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("decision_function", args, &Options::new())
+    }
+    /// `decision_path`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn decision_path<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("decision_path", args, &Options::new())
+    }
+    /// `decode`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn decode<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("decode", args, &Options::new())
+    }
+    /// `decode_batch`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn decode_batch<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("decode_batch", args, &Options::new())
+    }
+    /// `decode_bytes`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn decode_bytes<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("decode_bytes", args, &Options::new())
+    }
+    /// `decode_bytes_batch`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn decode_bytes_batch<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("decode_bytes_batch", args, &Options::new())
+    }
+    /// `decode_session`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn decode_session<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("decode_session", args, &Options::new())
+    }
+    /// `densify`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn densify<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("densify", args, &Options::new())
+    }
+    /// `describe`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn describe<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("describe", args, &Options::new())
+    }
+    /// `diag`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn diag<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("diag", args, &Options::new())
+    }
+    /// `dirichlet`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn dirichlet<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("dirichlet", args, &Options::new())
+    }
+    /// `discard`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn discard<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("discard", args, &Options::new())
+    }
+    /// `distribute`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn distribute<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("distribute", args, &Options::new())
+    }
+    /// `drain_events`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn drain_events<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("drain_events", args, &Options::new())
+    }
+    /// `dropout`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn dropout<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("dropout", args, &Options::new())
+    }
+    /// `dropout_backward`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn dropout_backward<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("dropout_backward", args, &Options::new())
+    }
+    /// `dropout_backward_tensor`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn dropout_backward_tensor<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("dropout_backward_tensor", args, &Options::new())
+    }
+    /// `dropout_tensor`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn dropout_tensor<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("dropout_tensor", args, &Options::new())
+    }
+    /// `effect`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn effect<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("effect", args, &Options::new())
+    }
+    /// `effect_interval`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn effect_interval<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("effect_interval", args, &Options::new())
+    }
+    /// `elu`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn elu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("elu", args, &Options::new())
+    }
+    /// `embedding`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn embedding<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("embedding", args, &Options::new())
+    }
+    /// `encode`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn encode<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("encode", args, &Options::new())
+    }
+    /// `encode_batch`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn encode_batch<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("encode_batch", args, &Options::new())
+    }
+    /// `encode_bytes`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn encode_bytes<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("encode_bytes", args, &Options::new())
+    }
+    /// `error_norm`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn error_norm<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("error_norm", args, &Options::new())
+    }
+    /// `estimate_ate`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn estimate_ate<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("estimate_ate", args, &Options::new())
+    }
+    /// `estimate_att`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn estimate_att<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("estimate_att", args, &Options::new())
+    }
+    /// `eval`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn eval<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("eval", args, &Options::new())
+    }
+    /// `evaluate`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn evaluate<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("evaluate", args, &Options::new())
+    }
+    /// `execute`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn execute<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("execute", args, &Options::new())
+    }
+    /// `exponential`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn exponential<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("exponential", args, &Options::new())
+    }
+    /// `export_checkpoint_binary`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn export_checkpoint_binary<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("export_checkpoint_binary", args, &Options::new())
+    }
+    /// `export_gradients`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn export_gradients<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("export_gradients", args, &Options::new())
+    }
+    /// `export_state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn export_state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("export_state", args, &Options::new())
+    }
+    /// `extend`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn extend<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("extend", args, &Options::new())
+    }
+    /// `fast_forward`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fast_forward<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fast_forward", args, &Options::new())
+    }
+    /// `features`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn features<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("features", args, &Options::new())
+    }
+    /// `fill_space`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fill_space<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fill_space", args, &Options::new())
+    }
+    /// `filter`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn filter<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("filter", args, &Options::new())
+    }
+    /// `filter_information`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn filter_information<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("filter_information", args, &Options::new())
+    }
+    /// `filter_update`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn filter_update<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("filter_update", args, &Options::new())
+    }
+    /// `fit`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fit<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fit", args, &Options::new())
+    }
+    /// `fit_conformalize`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fit_conformalize<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fit_conformalize", args, &Options::new())
+    }
+    /// `fit_corr_param`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fit_corr_param<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fit_corr_param", args, &Options::new())
+    }
+    /// `fit_if`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fit_if<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fit_if", args, &Options::new())
+    }
+    /// `fit_predict`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fit_predict<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fit_predict", args, &Options::new())
+    }
+    /// `fit_right_censoring`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fit_right_censoring<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fit_right_censoring", args, &Options::new())
+    }
+    /// `fit_transform`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fit_transform<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fit_transform", args, &Options::new())
+    }
+    /// `flatten`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn flatten<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("flatten", args, &Options::new())
+    }
+    /// `flip`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn flip<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("flip", args, &Options::new())
+    }
+    /// `fold_add`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fold_add<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fold_add", args, &Options::new())
+    }
+    /// `fold_export`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fold_export<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fold_export", args, &Options::new())
+    }
+    /// `fold_reset`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn fold_reset<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("fold_reset", args, &Options::new())
+    }
+    /// `forecast`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn forecast<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("forecast", args, &Options::new())
+    }
+    /// `forecast_interval`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn forecast_interval<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("forecast_interval", args, &Options::new())
+    }
+    /// `forward`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn forward<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("forward", args, &Options::new())
+    }
+    /// `free`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn free<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("free", args, &Options::new())
+    }
+    /// `gamma`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn gamma<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("gamma", args, &Options::new())
+    }
+    /// `gat_conv`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn gat_conv<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("gat_conv", args, &Options::new())
+    }
+    /// `gated`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn gated<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("gated", args, &Options::new())
+    }
+    /// `gcn_conv`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn gcn_conv<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("gcn_conv", args, &Options::new())
+    }
+    /// `gelu`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn gelu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("gelu", args, &Options::new())
+    }
+    /// `generate`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn generate<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("generate", args, &Options::new())
+    }
+    /// `generate_text`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn generate_text<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("generate_text", args, &Options::new())
+    }
+    /// `get`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get", args, &Options::new())
+    }
+    /// `get_backoff_factor`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_backoff_factor<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_backoff_factor", args, &Options::new())
+    }
+    /// `get_covariance`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_covariance<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_covariance", args, &Options::new())
+    }
+    /// `get_depth`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_depth<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_depth", args, &Options::new())
+    }
+    /// `get_elbo`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_elbo<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_elbo", args, &Options::new())
+    }
+    /// `get_extra_fields`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_extra_fields<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_extra_fields", args, &Options::new())
+    }
+    /// `get_feature_names_out`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_feature_names_out<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_feature_names_out", args, &Options::new())
+    }
+    /// `get_growth_factor`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_growth_factor<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_growth_factor", args, &Options::new())
+    }
+    /// `get_growth_interval`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_growth_interval<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_growth_interval", args, &Options::new())
+    }
+    /// `get_indices`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_indices<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_indices", args, &Options::new())
+    }
+    /// `get_last_lr`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_last_lr<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_last_lr", args, &Options::new())
+    }
+    /// `get_latent_representation`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_latent_representation<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_latent_representation", args, &Options::new())
+    }
+    /// `get_leaf_values`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_leaf_values<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_leaf_values", args, &Options::new())
+    }
+    /// `get_level`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_level<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_level", args, &Options::new())
+    }
+    /// `get_lr`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_lr<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_lr", args, &Options::new())
+    }
+    /// `get_marginal_ll`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_marginal_ll<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_marginal_ll", args, &Options::new())
+    }
+    /// `get_n_leaves`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_n_leaves<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_n_leaves", args, &Options::new())
+    }
+    /// `get_n_splits`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_n_splits<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_n_splits", args, &Options::new())
+    }
+    /// `get_normalized_expression`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_normalized_expression<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_normalized_expression", args, &Options::new())
+    }
+    /// `get_precision`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_precision<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_precision", args, &Options::new())
+    }
+    /// `get_reconstruction_error`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_reconstruction_error<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_reconstruction_error", args, &Options::new())
+    }
+    /// `get_samples`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_samples<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_samples", args, &Options::new())
+    }
+    /// `get_scale`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_scale<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_scale", args, &Options::new())
+    }
+    /// `get_season`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_season<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_season", args, &Options::new())
+    }
+    /// `get_shape`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_shape<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_shape", args, &Options::new())
+    }
+    /// `get_state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_state", args, &Options::new())
+    }
+    /// `get_submatrix`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_submatrix<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_submatrix", args, &Options::new())
+    }
+    /// `get_support`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_support<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_support", args, &Options::new())
+    }
+    /// `get_support_indices`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_support_indices<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_support_indices", args, &Options::new())
+    }
+    /// `get_tree_leaf_counts`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_tree_leaf_counts<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_tree_leaf_counts", args, &Options::new())
+    }
+    /// `get_trend`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn get_trend<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("get_trend", args, &Options::new())
+    }
+    /// `gibbs`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn gibbs<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("gibbs", args, &Options::new())
+    }
+    /// `gin_conv`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn gin_conv<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("gin_conv", args, &Options::new())
+    }
+    /// `global_max_pool`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn global_max_pool<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("global_max_pool", args, &Options::new())
+    }
+    /// `glu`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn glu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("glu", args, &Options::new())
+    }
+    /// `grads_to_device`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn grads_to_device<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("grads_to_device", args, &Options::new())
+    }
+    /// `grads_to_host`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn grads_to_host<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("grads_to_host", args, &Options::new())
+    }
+    /// `group_norm`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn group_norm<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("group_norm", args, &Options::new())
+    }
+    /// `gru`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn gru<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("gru", args, &Options::new())
+    }
+    /// `hardshrink`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn hardshrink<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("hardshrink", args, &Options::new())
+    }
+    /// `hardsigmoid`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn hardsigmoid<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("hardsigmoid", args, &Options::new())
+    }
+    /// `hardswish`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn hardswish<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("hardswish", args, &Options::new())
+    }
+    /// `hardtanh`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn hardtanh<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("hardtanh", args, &Options::new())
+    }
+    /// `hessian`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn hessian<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("hessian", args, &Options::new())
+    }
+    /// `hidden_sequence`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn hidden_sequence<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("hidden_sequence", args, &Options::new())
+    }
+    /// `identity`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn identity<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("identity", args, &Options::new())
+    }
+    /// `ids`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn ids<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("ids", args, &Options::new())
+    }
+    /// `info`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn info<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("info", args, &Options::new())
+    }
+    /// `inspect`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn inspect<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("inspect", args, &Options::new())
+    }
+    /// `instance_norm1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn instance_norm1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("instance_norm1d", args, &Options::new())
+    }
+    /// `instance_norm2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn instance_norm2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("instance_norm2d", args, &Options::new())
+    }
+    /// `instance_norm3d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn instance_norm3d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("instance_norm3d", args, &Options::new())
+    }
+    /// `integers`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn integers<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("integers", args, &Options::new())
+    }
+    /// `inverse_transform`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn inverse_transform<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("inverse_transform", args, &Options::new())
+    }
+    /// `io_layout`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn io_layout<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("io_layout", args, &Options::new())
+    }
+    /// `is_enabled`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn is_enabled<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("is_enabled", args, &Options::new())
+    }
+    /// `is_stationary`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn is_stationary<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("is_stationary", args, &Options::new())
+    }
+    /// `join`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn join<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("join", args, &Options::new())
+    }
+    /// `kernel_density`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn kernel_density<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("kernel_density", args, &Options::new())
+    }
+    /// `keys`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn keys<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("keys", args, &Options::new())
+    }
+    /// `kneighbors`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn kneighbors<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("kneighbors", args, &Options::new())
+    }
+    /// `kneighbors_graph`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn kneighbors_graph<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("kneighbors_graph", args, &Options::new())
+    }
+    /// `latent_mean_and_variance`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn latent_mean_and_variance<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("latent_mean_and_variance", args, &Options::new())
+    }
+    /// `layer_norm`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn layer_norm<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("layer_norm", args, &Options::new())
+    }
+    /// `layer_state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn layer_state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("layer_state", args, &Options::new())
+    }
+    /// `layer_weights`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn layer_weights<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("layer_weights", args, &Options::new())
+    }
+    /// `layers`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn layers<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("layers", args, &Options::new())
+    }
+    /// `leaky_relu`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn leaky_relu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("leaky_relu", args, &Options::new())
+    }
+    /// `leave`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn leave<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("leave", args, &Options::new())
+    }
+    /// `linear`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn linear<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("linear", args, &Options::new())
+    }
+    /// `lm_head`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn lm_head<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("lm_head", args, &Options::new())
+    }
+    /// `load_layers`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn load_layers<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("load_layers", args, &Options::new())
+    }
+    /// `load_parameters`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn load_parameters<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("load_parameters", args, &Options::new())
+    }
+    /// `load_registry`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn load_registry<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("load_registry", args, &Options::new())
+    }
+    /// `load_state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn load_state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("load_state", args, &Options::new())
+    }
+    /// `load_state_dict`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn load_state_dict<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("load_state_dict", args, &Options::new())
+    }
+    /// `log_likelihood_ratio_test`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn log_likelihood_ratio_test<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("log_likelihood_ratio_test", args, &Options::new())
+    }
+    /// `log_marginal_likelihood`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn log_marginal_likelihood<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("log_marginal_likelihood", args, &Options::new())
+    }
+    /// `log_softmax`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn log_softmax<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("log_softmax", args, &Options::new())
+    }
+    /// `logits`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn logits<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("logits", args, &Options::new())
+    }
+    /// `loglikelihood`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn loglikelihood<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("loglikelihood", args, &Options::new())
+    }
+    /// `lognormal`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn lognormal<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("lognormal", args, &Options::new())
+    }
+    /// `logpdf`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn logpdf<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("logpdf", args, &Options::new())
+    }
+    /// `logsigmoid`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn logsigmoid<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("logsigmoid", args, &Options::new())
+    }
+    /// `loss_and_grads`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn loss_and_grads<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("loss_and_grads", args, &Options::new())
+    }
+    /// `loss_bits`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn loss_bits<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("loss_bits", args, &Options::new())
+    }
+    /// `lr_at`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn lr_at<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("lr_at", args, &Options::new())
+    }
+    /// `lr_values`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn lr_values<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("lr_values", args, &Options::new())
+    }
+    /// `lrs`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn lrs<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("lrs", args, &Options::new())
+    }
+    /// `lstm`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn lstm<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("lstm", args, &Options::new())
+    }
+    /// `mahalanobis`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn mahalanobis<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("mahalanobis", args, &Options::new())
+    }
+    /// `mamba1_block`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn mamba1_block<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("mamba1_block", args, &Options::new())
+    }
+    /// `mamba2_block`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn mamba2_block<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("mamba2_block", args, &Options::new())
+    }
+    /// `mamba3_block`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn mamba3_block<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("mamba3_block", args, &Options::new())
+    }
+    /// `match`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn match_<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("match", args, &Options::new())
+    }
+    /// `max_pool1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn max_pool1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("max_pool1d", args, &Options::new())
+    }
+    /// `max_pool2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn max_pool2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("max_pool2d", args, &Options::new())
+    }
+    /// `max_pool3d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn max_pool3d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("max_pool3d", args, &Options::new())
+    }
+    /// `membership_vector`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn membership_vector<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("membership_vector", args, &Options::new())
+    }
+    /// `mish`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn mish<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("mish", args, &Options::new())
+    }
+    /// `model_ownership`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn model_ownership<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("model_ownership", args, &Options::new())
+    }
+    /// `moe`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn moe<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("moe", args, &Options::new())
+    }
+    /// `multihead_attention`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn multihead_attention<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("multihead_attention", args, &Options::new())
+    }
+    /// `multiply`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn multiply<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("multiply", args, &Options::new())
+    }
+    /// `multivariate_normal`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn multivariate_normal<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("multivariate_normal", args, &Options::new())
+    }
+    /// `named_parameters`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn named_parameters<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("named_parameters", args, &Options::new())
+    }
+    /// `names`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn names<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("names", args, &Options::new())
+    }
+    /// `narrow`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn narrow<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("narrow", args, &Options::new())
+    }
+    /// `next_bytes`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn next_bytes<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("next_bytes", args, &Options::new())
+    }
+    /// `next_records`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn next_records<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("next_records", args, &Options::new())
+    }
+    /// `next_stream`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn next_stream<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("next_stream", args, &Options::new())
+    }
+    /// `next_tokens`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn next_tokens<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("next_tokens", args, &Options::new())
+    }
+    /// `normal`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn normal<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("normal", args, &Options::new())
+    }
+    /// `numeric_mode_used`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn numeric_mode_used<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("numeric_mode_used", args, &Options::new())
+    }
+    /// `objective_gradient`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn objective_gradient<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("objective_gradient", args, &Options::new())
+    }
+    /// `optimizer_ownership`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn optimizer_ownership<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("optimizer_ownership", args, &Options::new())
+    }
+    /// `parallel`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn parallel<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("parallel", args, &Options::new())
+    }
+    /// `param_device`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn param_device<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("param_device", args, &Options::new())
+    }
+    /// `param_groups`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn param_groups<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("param_groups", args, &Options::new())
+    }
+    /// `parameter_registry`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn parameter_registry<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("parameter_registry", args, &Options::new())
+    }
+    /// `parameters`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn parameters<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("parameters", args, &Options::new())
+    }
+    /// `parameters_sha256`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn parameters_sha256<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("parameters_sha256", args, &Options::new())
+    }
+    /// `params_resident_available`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn params_resident_available<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("params_resident_available", args, &Options::new())
+    }
+    /// `params_to_device`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn params_to_device<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("params_to_device", args, &Options::new())
+    }
+    /// `params_to_host`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn params_to_host<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("params_to_host", args, &Options::new())
+    }
+    /// `partial_fit`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn partial_fit<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("partial_fit", args, &Options::new())
+    }
+    /// `partition`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn partition<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("partition", args, &Options::new())
+    }
+    /// `pdf`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn pdf<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("pdf", args, &Options::new())
+    }
+    /// `percentile`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn percentile<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("percentile", args, &Options::new())
+    }
+    /// `permutation`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn permutation<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("permutation", args, &Options::new())
+    }
+    /// `permute`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn permute<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("permute", args, &Options::new())
+    }
+    /// `perplexity`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn perplexity<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("perplexity", args, &Options::new())
+    }
+    /// `pin_weights`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn pin_weights<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("pin_weights", args, &Options::new())
+    }
+    /// `pixel_shuffle`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn pixel_shuffle<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("pixel_shuffle", args, &Options::new())
+    }
+    /// `pixel_unshuffle`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn pixel_unshuffle<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("pixel_unshuffle", args, &Options::new())
+    }
+    /// `poisson`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn poisson<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("poisson", args, &Options::new())
+    }
+    /// `positional_encoding`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn positional_encoding<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("positional_encoding", args, &Options::new())
+    }
+    /// `posterior_predictive_sample`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn posterior_predictive_sample<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("posterior_predictive_sample", args, &Options::new())
+    }
+    /// `predict`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict", args, &Options::new())
+    }
+    /// `predict_cov`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_cov<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_cov", args, &Options::new())
+    }
+    /// `predict_cumulative_hazard`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_cumulative_hazard<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_cumulative_hazard", args, &Options::new())
+    }
+    /// `predict_cumulative_hazard_function`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_cumulative_hazard_function<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_cumulative_hazard_function", args, &Options::new())
+    }
+    /// `predict_cumulative_incidence`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_cumulative_incidence<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_cumulative_incidence", args, &Options::new())
+    }
+    /// `predict_expectation`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_expectation<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_expectation", args, &Options::new())
+    }
+    /// `predict_f`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_f<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_f", args, &Options::new())
+    }
+    /// `predict_interval`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_interval<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_interval", args, &Options::new())
+    }
+    /// `predict_joint_log_proba`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_joint_log_proba<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_joint_log_proba", args, &Options::new())
+    }
+    /// `predict_labels`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_labels<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_labels", args, &Options::new())
+    }
+    /// `predict_log_partial_hazard`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_log_partial_hazard<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_log_partial_hazard", args, &Options::new())
+    }
+    /// `predict_log_proba`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_log_proba<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_log_proba", args, &Options::new())
+    }
+    /// `predict_median`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_median<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_median", args, &Options::new())
+    }
+    /// `predict_partial_hazard`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_partial_hazard<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_partial_hazard", args, &Options::new())
+    }
+    /// `predict_percentile`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_percentile<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_percentile", args, &Options::new())
+    }
+    /// `predict_proba`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_proba<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_proba", args, &Options::new())
+    }
+    /// `predict_set`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_set<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_set", args, &Options::new())
+    }
+    /// `predict_std`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_std<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_std", args, &Options::new())
+    }
+    /// `predict_survival_function`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_survival_function<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_survival_function", args, &Options::new())
+    }
+    /// `predict_with_leaves`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_with_leaves<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_with_leaves", args, &Options::new())
+    }
+    /// `predict_y`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn predict_y<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("predict_y", args, &Options::new())
+    }
+    /// `prefetch`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn prefetch<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("prefetch", args, &Options::new())
+    }
+    /// `prelu`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn prelu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("prelu", args, &Options::new())
+    }
+    /// `pretokenize`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn pretokenize<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("pretokenize", args, &Options::new())
+    }
+    /// `profile`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn profile<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("profile", args, &Options::new())
+    }
+    /// `profile_jitter`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn profile_jitter<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("profile_jitter", args, &Options::new())
+    }
+    /// `pseudotime`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn pseudotime<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("pseudotime", args, &Options::new())
+    }
+    /// `query`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn query<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("query", args, &Options::new())
+    }
+    /// `query_radius`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn query_radius<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("query_radius", args, &Options::new())
+    }
+    /// `radius_neighbors`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn radius_neighbors<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("radius_neighbors", args, &Options::new())
+    }
+    /// `radius_neighbors_graph`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn radius_neighbors_graph<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("radius_neighbors_graph", args, &Options::new())
+    }
+    /// `random`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn random<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("random", args, &Options::new())
+    }
+    /// `random_base2`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn random_base2<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("random_base2", args, &Options::new())
+    }
+    /// `read`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn read<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("read", args, &Options::new())
+    }
+    /// `recommend`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn recommend<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("recommend", args, &Options::new())
+    }
+    /// `reconstruct`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reconstruct<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reconstruct", args, &Options::new())
+    }
+    /// `reconstruction_error`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reconstruction_error<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reconstruction_error", args, &Options::new())
+    }
+    /// `reflection_pad1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reflection_pad1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reflection_pad1d", args, &Options::new())
+    }
+    /// `reflection_pad2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reflection_pad2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reflection_pad2d", args, &Options::new())
+    }
+    /// `relu`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn relu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("relu", args, &Options::new())
+    }
+    /// `relu6`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn relu6<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("relu6", args, &Options::new())
+    }
+    /// `render_ranks`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn render_ranks<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("render_ranks", args, &Options::new())
+    }
+    /// `render_tokenizer_json`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn render_tokenizer_json<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("render_tokenizer_json", args, &Options::new())
+    }
+    /// `replication_pad1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn replication_pad1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("replication_pad1d", args, &Options::new())
+    }
+    /// `replication_pad2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn replication_pad2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("replication_pad2d", args, &Options::new())
+    }
+    /// `reset`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reset<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reset", args, &Options::new())
+    }
+    /// `reset_parameters`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reset_parameters<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reset_parameters", args, &Options::new())
+    }
+    /// `reset_running_stats`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reset_running_stats<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reset_running_stats", args, &Options::new())
+    }
+    /// `reset_state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reset_state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reset_state", args, &Options::new())
+    }
+    /// `reshape`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reshape<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reshape", args, &Options::new())
+    }
+    /// `residency`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn residency<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("residency", args, &Options::new())
+    }
+    /// `residual`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn residual<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("residual", args, &Options::new())
+    }
+    /// `residual_block`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn residual_block<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("residual_block", args, &Options::new())
+    }
+    /// `restrict`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn restrict<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("restrict", args, &Options::new())
+    }
+    /// `resume_generation`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn resume_generation<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("resume_generation", args, &Options::new())
+    }
+    /// `reweight_covariance`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn reweight_covariance<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("reweight_covariance", args, &Options::new())
+    }
+    /// `rms_norm`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn rms_norm<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("rms_norm", args, &Options::new())
+    }
+    /// `rnn`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn rnn<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("rnn", args, &Options::new())
+    }
+    /// `rotary`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn rotary<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("rotary", args, &Options::new())
+    }
+    /// `run`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn run<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("run", args, &Options::new())
+    }
+    /// `run_dynamic`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn run_dynamic<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("run_dynamic", args, &Options::new())
+    }
+    /// `run_if`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn run_if<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("run_if", args, &Options::new())
+    }
+    /// `run_metadata`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn run_metadata<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("run_metadata", args, &Options::new())
+    }
+    /// `run_torch`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn run_torch<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("run_torch", args, &Options::new())
+    }
+    /// `rvs`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn rvs<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("rvs", args, &Options::new())
+    }
+    /// `sage_conv`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn sage_conv<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("sage_conv", args, &Options::new())
+    }
+    /// `sample`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn sample<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("sample", args, &Options::new())
+    }
+    /// `sample_y`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn sample_y<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("sample_y", args, &Options::new())
+    }
+    /// `save`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn save<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("save", args, &Options::new())
+    }
+    /// `save_control`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn save_control<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("save_control", args, &Options::new())
+    }
+    /// `save_training`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn save_training<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("save_training", args, &Options::new())
+    }
+    /// `scale`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn scale<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("scale", args, &Options::new())
+    }
+    /// `score`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn score<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("score", args, &Options::new())
+    }
+    /// `score_samples`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn score_samples<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("score_samples", args, &Options::new())
+    }
+    /// `score_test`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn score_test<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("score_test", args, &Options::new())
+    }
+    /// `search`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn search<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("search", args, &Options::new())
+    }
+    /// `selective_scan`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn selective_scan<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("selective_scan", args, &Options::new())
+    }
+    /// `selu`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn selu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("selu", args, &Options::new())
+    }
+    /// `session_info`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn session_info<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("session_info", args, &Options::new())
+    }
+    /// `set`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set", args, &Options::new())
+    }
+    /// `set_backoff_factor`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_backoff_factor<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_backoff_factor", args, &Options::new())
+    }
+    /// `set_cached`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_cached<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_cached", args, &Options::new())
+    }
+    /// `set_estimators`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_estimators<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_estimators", args, &Options::new())
+    }
+    /// `set_exp_avg`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_exp_avg<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_exp_avg", args, &Options::new())
+    }
+    /// `set_exp_avg_sq`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_exp_avg_sq<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_exp_avg_sq", args, &Options::new())
+    }
+    /// `set_flags`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_flags<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_flags", args, &Options::new())
+    }
+    /// `set_group_option`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_group_option<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_group_option", args, &Options::new())
+    }
+    /// `set_growth_factor`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_growth_factor<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_growth_factor", args, &Options::new())
+    }
+    /// `set_growth_interval`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_growth_interval<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_growth_interval", args, &Options::new())
+    }
+    /// `set_indices`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_indices<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_indices", args, &Options::new())
+    }
+    /// `set_input_states`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_input_states<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_input_states", args, &Options::new())
+    }
+    /// `set_layer_state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_layer_state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_layer_state", args, &Options::new())
+    }
+    /// `set_lr`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_lr<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_lr", args, &Options::new())
+    }
+    /// `set_state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_state", args, &Options::new())
+    }
+    /// `set_t`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_t<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_t", args, &Options::new())
+    }
+    /// `set_weights`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn set_weights<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("set_weights", args, &Options::new())
+    }
+    /// `shap_interaction_values`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn shap_interaction_values<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("shap_interaction_values", args, &Options::new())
+    }
+    /// `shap_values`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn shap_values<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("shap_values", args, &Options::new())
+    }
+    /// `shard_gradient`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn shard_gradient<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("shard_gradient", args, &Options::new())
+    }
+    /// `shard_gradient_fold`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn shard_gradient_fold<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("shard_gradient_fold", args, &Options::new())
+    }
+    /// `sigmoid`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn sigmoid<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("sigmoid", args, &Options::new())
+    }
+    /// `silu`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn silu<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("silu", args, &Options::new())
+    }
+    /// `similar_items`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn similar_items<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("similar_items", args, &Options::new())
+    }
+    /// `simulate`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn simulate<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("simulate", args, &Options::new())
+    }
+    /// `sliding_window_inference`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn sliding_window_inference<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("sliding_window_inference", args, &Options::new())
+    }
+    /// `smooth`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn smooth<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("smooth", args, &Options::new())
+    }
+    /// `softmax`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn softmax<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("softmax", args, &Options::new())
+    }
+    /// `softmin`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn softmin<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("softmin", args, &Options::new())
+    }
+    /// `softplus`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn softplus<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("softplus", args, &Options::new())
+    }
+    /// `softshrink`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn softshrink<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("softshrink", args, &Options::new())
+    }
+    /// `softsign`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn softsign<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("softsign", args, &Options::new())
+    }
+    /// `solve`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn solve<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("solve", args, &Options::new())
+    }
+    /// `sparsify`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn sparsify<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("sparsify", args, &Options::new())
+    }
+    /// `spectral_conv1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn spectral_conv1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("spectral_conv1d", args, &Options::new())
+    }
+    /// `split`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn split<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("split", args, &Options::new())
+    }
+    /// `split_window`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn split_window<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("split_window", args, &Options::new())
+    }
+    /// `ssd_scan`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn ssd_scan<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("ssd_scan", args, &Options::new())
+    }
+    /// `staged_decision_function`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn staged_decision_function<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("staged_decision_function", args, &Options::new())
+    }
+    /// `staged_predict`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn staged_predict<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("staged_predict", args, &Options::new())
+    }
+    /// `staged_predict_proba`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn staged_predict_proba<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("staged_predict_proba", args, &Options::new())
+    }
+    /// `staged_score`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn staged_score<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("staged_score", args, &Options::new())
+    }
+    /// `standard_exponential`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn standard_exponential<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("standard_exponential", args, &Options::new())
+    }
+    /// `standard_gamma`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn standard_gamma<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("standard_gamma", args, &Options::new())
+    }
+    /// `standard_normal`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn standard_normal<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("standard_normal", args, &Options::new())
+    }
+    /// `standard_t`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn standard_t<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("standard_t", args, &Options::new())
+    }
+    /// `state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("state", args, &Options::new())
+    }
+    /// `state_dict`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn state_dict<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("state_dict", args, &Options::new())
+    }
+    /// `step`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn step<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("step", args, &Options::new())
+    }
+    /// `step_accumulated`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn step_accumulated<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("step_accumulated", args, &Options::new())
+    }
+    /// `step_all_reduce`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn step_all_reduce<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("step_all_reduce", args, &Options::new())
+    }
+    /// `step_device`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn step_device<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("step_device", args, &Options::new())
+    }
+    /// `stream`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn stream<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("stream", args, &Options::new())
+    }
+    /// `stream_text`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn stream_text<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("stream_text", args, &Options::new())
+    }
+    /// `summary`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn summary<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("summary", args, &Options::new())
+    }
+    /// `survival_function_at_times`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn survival_function_at_times<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("survival_function_at_times", args, &Options::new())
+    }
+    /// `sync_state`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn sync_state<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("sync_state", args, &Options::new())
+    }
+    /// `tanh`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn tanh<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("tanh", args, &Options::new())
+    }
+    /// `tanhshrink`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn tanhshrink<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("tanhshrink", args, &Options::new())
+    }
+    /// `threshold`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn threshold<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("threshold", args, &Options::new())
+    }
+    /// `to`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn to<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("to", args, &Options::new())
+    }
+    /// `to_device`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn to_device<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("to_device", args, &Options::new())
+    }
+    /// `to_dict`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn to_dict<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("to_dict", args, &Options::new())
+    }
+    /// `to_nmtran`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn to_nmtran<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("to_nmtran", args, &Options::new())
+    }
+    /// `to_text`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn to_text<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("to_text", args, &Options::new())
+    }
+    /// `tokenizer`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn tokenizer<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("tokenizer", args, &Options::new())
+    }
+    /// `train`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn train<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("train", args, &Options::new())
+    }
+    /// `train_step`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn train_step<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("train_step", args, &Options::new())
+    }
+    /// `train_step_from`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn train_step_from<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("train_step_from", args, &Options::new())
+    }
+    /// `train_steps`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn train_steps<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("train_steps", args, &Options::new())
+    }
+    /// `transform`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn transform<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("transform", args, &Options::new())
+    }
+    /// `transformer_block`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn transformer_block<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("transformer_block", args, &Options::new())
+    }
+    /// `transformer_decoder`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn transformer_decoder<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("transformer_decoder", args, &Options::new())
+    }
+    /// `transformer_decoder_layer`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn transformer_decoder_layer<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("transformer_decoder_layer", args, &Options::new())
+    }
+    /// `transformer_encoder`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn transformer_encoder<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("transformer_encoder", args, &Options::new())
+    }
+    /// `transformer_encoder_layer`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn transformer_encoder_layer<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("transformer_encoder_layer", args, &Options::new())
+    }
+    /// `trapezoid_scan`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn trapezoid_scan<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("trapezoid_scan", args, &Options::new())
+    }
+    /// `two_point_correlation`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn two_point_correlation<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("two_point_correlation", args, &Options::new())
+    }
+    /// `uniform`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn uniform<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("uniform", args, &Options::new())
+    }
+    /// `unpin_weights`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn unpin_weights<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("unpin_weights", args, &Options::new())
+    }
+    /// `unscale_`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn unscale_<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("unscale_", args, &Options::new())
+    }
+    /// `update`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn update<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("update", args, &Options::new())
+    }
+    /// `upsample`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn upsample<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("upsample", args, &Options::new())
+    }
+    /// `validate`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn validate<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("validate", args, &Options::new())
+    }
+    /// `values`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn values<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("values", args, &Options::new())
+    }
+    /// `variogram`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn variogram<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("variogram", args, &Options::new())
+    }
+    /// `vendor_used`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn vendor_used<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("vendor_used", args, &Options::new())
+    }
+    /// `vjp_if`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn vjp_if<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("vjp_if", args, &Options::new())
+    }
+    /// `vjp_while`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn vjp_while<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("vjp_while", args, &Options::new())
+    }
+    /// `while_loop`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn while_loop<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("while_loop", args, &Options::new())
+    }
+    /// `write_ranks`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn write_ranks<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("write_ranks", args, &Options::new())
+    }
+    /// `write_tokenizer_json`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn write_tokenizer_json<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("write_tokenizer_json", args, &Options::new())
+    }
+    /// `zero_grad`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn zero_grad<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("zero_grad", args, &Options::new())
+    }
+    /// `zero_pad1d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn zero_pad1d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("zero_pad1d", args, &Options::new())
+    }
+    /// `zero_pad2d`, its arguments by position; [`Self::call`] takes keywords too.
+    pub fn zero_pad2d<'a, A: Into<crate::runtime::SessionArg<'a>>>(&mut self, args: impl IntoIterator<Item = A>) -> Result<crate::runtime::SessionAnswer> {
+        self.call("zero_pad2d", args, &Options::new())
+    }
 }
