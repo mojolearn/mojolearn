@@ -28,6 +28,7 @@ never raise).
                          to float32. Run on the default too (the schema's "hook_default").
   umap_target_metric_kwds_hook  UMAP `target_metric_kwds`: minkowski's 'p' (2) into the pack word (NEW word 69); every
                          other key refused.
+  umap_precomputed_knn_hook  UMAP `precomputed_knn`: (indices, distances), the last part of the tail.
   tsne_metric_hook       TSNE `metric` with its `metric_params`: any metric of pairwise_distances, or 'precomputed'.
   THE FORMS of both dicts are `metric_params`' (neighbors/metric_params_schema.mojo): a number, a list, a list of rows,
                          or a flat dict that names each element ('sigma.0', 'vinv.0.1').
@@ -37,7 +38,7 @@ numeric keys leave `keys` empty (n keys then n values in `numbers`), which is Py
 once per construction (and set_params). Serial by nature: a handful of keys.
 """
 from core.member_schema_types import (
-    SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE,
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE,
 )
 from core.member_schema_text import (
     schema_param_index, schema_word_put, schema_hook_refuse, schema_repr_text, schema_number_of, schema_text_format,
@@ -45,6 +46,7 @@ from core.member_schema_text import (
 from core.pairwise_ask import PAIRWISE_METRIC_BASE
 from neighbors.impl.distance.detail.distance_cells import PD_CITYBLOCK, PD_EUCLIDEAN, PD_MINKOWSKI, PD_PRECOMPUTED
 from neighbors.metric_params_schema import _Entry, _TREE, _dotted, _tree  # the one reader of a metric's keywords
+from neighbors.metric_params_schema import _TREE_LIST, _TREE_TUPLE, _node, _number
 from neighbors.metric_params_schema import pairwise_params_words
 from umap.output_metric_words import (
     OM_DEFAULT_P, OM_DEFAULT_Z, OM_MAHALANOBIS, OM_SEUCLIDEAN, OM_WMINKOWSKI, om_code, om_components_refusal,
@@ -306,6 +308,87 @@ def umap_output_metric_kwds_hook(e: SchemaEstimator, at: Int, finals: List[Schem
         schema_word_put(words, _OUTPUT_COUNT_WORD, Float64(len(values)))
         for k in range(len(values)):  # small-loop(the metric's own values)
             schema_word_put(words, _OUTPUT_VALUES_WORD + k, values[k])
+
+
+def _knn_matrix(given: SchemaValue, mut j: Int, mut values: List[Float64], mut cols: Int) -> Int:
+    """The rows of numbers at TREE node `j`, row by row into `values`; `j` is left behind them. The number of rows, -1 for a
+    node that is no such list."""
+    if _node(given, j) != _TREE_LIST and _node(given, j) != _TREE_TUPLE:
+        return -1
+    var rows = Int(given.exact[2 * j]) >> 8
+    j += 1
+    for r in range(rows):  # small-loop(the rows of one parameter)
+        if _node(given, j) != _TREE_LIST and _node(given, j) != _TREE_TUPLE:
+            return -1
+        var width = Int(given.exact[2 * j]) >> 8
+        if r == 0:
+            cols = width
+        elif width != cols:
+            return -1
+        j += 1
+        for _ in range(width):  # small-loop(one row)
+            if not _number(given, j, values):
+                return -1
+            j += 1
+    return rows
+
+
+def umap_precomputed_knn_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                              validate: Bool) raises:
+    """UMAP `precomputed_knn`: umap-learn's (indices, distances), with a third entry of None for its search index, as a TREE;
+    or one matrix of numbers, the row numbers above the distances. Its rows, its columns and the two matrices go behind the
+    metric's own numbers in the tail (umap/manifold_member.mojo `_knn_word`). None packs nothing."""
+    ref given = finals[at]
+    if given.kind == SCHEMA_VALUE_NONE:
+        return
+    var ids = List[Float64]()
+    var distances = List[Float64]()
+    var cols = 0
+    var rows = -1
+    if given.kind == _TREE and (_node(given, 0) == _TREE_LIST or _node(given, 0) == _TREE_TUPLE):
+        var parts = Int(given.exact[0]) >> 8
+        if parts == 2 or parts == 3:
+            var j = 1
+            var width = 0
+            rows = _knn_matrix(given, j, ids, cols)
+            if rows > 0 and (_knn_matrix(given, j, distances, width) != rows or width != cols):
+                rows = -1
+            if parts == 3 and rows > 0 and _node(given, j) != SCHEMA_VALUE_NONE:
+                _ = schema_hook_refuse(validate, "TypeError: UMAP precomputed_knn[2], umap-learn's search index, must be "
+                    + "None: transform searches the training rows itself")
+                return
+    elif given.kind == SCHEMA_VALUE_ARRAY and given.cols > 0:
+        cols = given.cols
+        rows = len(given.numbers) // cols
+        rows = rows // 2 if rows % 2 == 0 else -1
+        for k in range(rows * cols if rows > 0 else 0):  # small-loop(the elements of one parameter)
+            ids.append(given.numbers[k])
+            distances.append(given.numbers[rows * cols + k])
+    if rows < 1 or cols < 1:
+        _ = schema_hook_refuse(validate, "ValueError: UMAP precomputed_knn must be (indices, distances), two matrices of the "
+            + "same shape, one row per sample")
+        return
+    for k in range(rows * cols):  # small-loop(the elements of one parameter)
+        var i = ids[k]
+        if not (i >= 0.0 and i < Float64(rows)) or i != Float64(Int(i)):
+            _ = schema_hook_refuse(validate, "ValueError: UMAP precomputed_knn's indices must be row numbers of X")
+            return
+        var x = Float64(Float32(distances[k]))
+        if not (x - x == 0.0 and x >= 0.0) or (k % cols > 0 and x < distances[k - 1]):
+            _ = schema_hook_refuse(validate, "ValueError: UMAP precomputed_knn's distances must be finite, at least 0 and "
+                + "sorted in each row")
+            return
+        distances[k] = x
+    var tail = _OUTPUT_VALUES_WORD + _output_held(e, finals)
+    if len(words) <= tail:
+        schema_word_put(words, tail, 0.0)  # (no numbers of the metric's own)
+    tail += 1 + Int(words[tail])
+    schema_word_put(words, tail, Float64(rows))
+    schema_word_put(words, tail + 1, Float64(cols))
+    for k in range(rows * cols):  # small-loop(the elements of one parameter)
+        schema_word_put(words, tail + 2 + k, ids[k])
+    for k in range(rows * cols):  # small-loop(the elements of one parameter)
+        schema_word_put(words, tail + 2 + rows * cols + k, distances[k])
 
 
 def tsne_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

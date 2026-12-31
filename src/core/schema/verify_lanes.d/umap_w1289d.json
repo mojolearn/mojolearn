@@ -97,5 +97,14 @@
              {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 2], "data": [0, 0, 1, 0, 0, 1, 3, 0]}]},
              {"method": "transform", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [2, 2], "data": [0.5, 0.25, 2, 1]}]}],
    "expect_attributes": [{"of": "_knn_indices", "values": [0, 1, 1, 0, 2, 0, 3, 1], "tolerance": 0, "dtype": "I32", "shape": [4, 2]},
-                         {"of": "_knn_dists", "values": [0, 1, 0, 1, 0, 2, 0, 2], "tolerance": 1e-6, "dtype": "F32", "shape": [4, 2]}]}
+                         {"of": "_knn_dists", "values": [0, 1, 0, 1, 0, 2, 0, 2], "tolerance": 1e-6, "dtype": "F32", "shape": [4, 2]}]},
+  {"lane": "identity.w1289d.umap-precomputed-knn", "old_case": "UMAP(precomputed_knn=(indices, distances)) and its model file", "profile": "identity",
+   "note": "UMAP(n_neighbors=2, precomputed_knn, init='random', n_epochs=6) on 0, 1, 3, 7 with a k-NN of three columns that is not theirs (one matrix, the row numbers above the distances): three rows are refused; then the fit, its transform of 2 (the drawn rows', no answer by hand), and the same through the model file.",
+   "expect_source": "By definition: the graph's k-NN is the given one, its first two columns. Fault arm w1289d-umap-given-knn-unread: the rows' own, 1 0 1 2 and 1, 1, 2, 4, WRONG on both columns.",
+   "estimator": "UMAP", "construct": {"n_neighbors": 2, "precomputed_knn": [[0.0, 3.0, 1.0], [1.0, 2.0, 0.0], [2.0, 0.0, 3.0], [3.0, 1.0, 0.0], [0.0, 0.5, 1.0], [0.0, 0.25, 2.0], [0.0, 1.0, 1.5], [0.0, 2.0, 3.0]], "init": "random", "n_epochs": 6, "random_state": 0, "target_metric": null}, "fit": false, "roundtrip": true,
+   "calls": [{"method": "fit", "refusal": "UMAP precomputed_knn is 4 x 3; this fit needs 3 rows", "arrays": [{"key": "X", "dtype": "F32", "shape": [3, 1], "data": [0, 1, 3]}]},
+             {"method": "fit", "arrays": [{"key": "X", "dtype": "F32", "shape": [4, 1], "data": [0, 1, 3, 7]}]},
+             {"method": "transform", "digest": true, "tamper": true, "arrays": [{"key": "X", "dtype": "F32", "shape": [1, 1], "data": [2]}]}],
+   "expect_attributes": [{"of": "_knn_indices", "values": [0, 3, 1, 2, 2, 0, 3, 1], "tolerance": 0, "dtype": "I32", "shape": [4, 2]},
+                         {"of": "_knn_dists", "values": [0, 0.5, 0, 0.25, 0, 1, 0, 2], "tolerance": 0, "dtype": "F32", "shape": [4, 2]}]}
  ]}

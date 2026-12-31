@@ -40,7 +40,7 @@ from core.native_archive_reader import (
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from umap.output_metric_words import (
     OM_COUNT, OM_MAHALANOBIS, om_keyword, om_name, om_scalar_keyword, om_values_count,
 )
@@ -181,6 +181,13 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
             numbers.append(archive_word(record, tail + 1 + k))
         if len(numbers) > 0:
             archive_add_named(admitted, archive_f64_words("metric_values", numbers))
+        tail += 1 + len(numbers)
+    # precomputed_knn, when given: `precomputed_knn` <f8: its rows, its columns, the row numbers, the distances
+    if len(record.words) > tail + 1:
+        var knn = List[Float64](capacity=len(record.words) - tail)
+        for k in range(tail, len(record.words)):  # small-loop(the given k-NN's words, a save)
+            knn.append(archive_word(record, k))
+        archive_add_named(admitted, archive_f64_words("precomputed_knn", knn))
     # disconnection_distance, only when it is not None: `disconnection_distance` <f8 (1)
     if archive_word(record, _CUT) != 0.0:
         var cut: List[Float64] = [archive_word(record, _CUT)]
@@ -344,6 +351,17 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
             keys.append("vinv." + String(k // side) + "." + String(k % side) if matrix else "sigma." + String(k))
             values.append(archive_f64(numbers, k))
         load.put(String("metric_kwds"), SchemaValue(SCHEMA_VALUE_DICT, values^, 0, keys^))
+    if archive_has(members, "precomputed_knn"):
+        # (the row numbers above the distances, one matrix: umap/manifold_schema.mojo `umap_precomputed_knn_hook`)
+        ref knn = members[archive_exact(members, "precomputed_knn", "<f8")]
+        var held = knn.layout.count
+        var knn_cols = Int(archive_f64(knn, 1)) if held > 2 else 0
+        if knn_cols < 1 or 2 * n * knn_cols != held - 2:
+            raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds a precomputed_knn of another layout")
+        var both = List[Float64](capacity=held)
+        for k in range(2, held):  # small-loop(the given k-NN's words, once per load)
+            both.append(archive_f64(knn, k))
+        load.put(String("precomputed_knn"), SchemaValue(SCHEMA_VALUE_ARRAY, both^, knn_cols, List[String]()))
     if archive_has(members, "disconnection_distance"):
         ref given = members[archive_exact(members, "disconnection_distance", "<f8")]
         if given.layout.count != 1:

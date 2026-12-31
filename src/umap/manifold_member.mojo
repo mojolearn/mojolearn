@@ -186,7 +186,7 @@ from umap.neighbors_entry_table_umap import umap_rows_read_call
 from umap.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
 from umap.neighbors_entry_table_umap import UmapDensityWords, umap_fit_dens_call  # lane w1008: the density fit
 from umap.disconnection import UMAP_NO_CUT, umap_default_cut, umap_metric_code, umap_metric_cut, umap_metric_word
-from umap.pair_metrics import UM_MAHALANOBIS, um_keyword, um_values_count
+from umap.pair_metrics import UM_GIVEN, UM_MAHALANOBIS, um_keyword, um_values_count
 from umap.graph_out import umap_graph_capacity
 from umap.text_target import umap_text_dims  # target_metric='string'
 from core.member_convert import member_convert
@@ -213,7 +213,8 @@ comptime MANIFOLD_KIND_UMAP = 0
 #: (lane w1289c) [70] transform_seed as its exact int64 bits, read by a transform alone; the values' tail moved up by one
 #: (lane w1289d) [71] disconnection_distance, 0 for None (umap/disconnection.mojo); the tail moved up by one more. THE
 #: METRIC'S OWN NUMBERS behind the output metric's values, for a metric that has any: their count, then seuclidean's sigma or
-#: mahalanobis' vinv row by row (umap/pair_metrics.mojo); a state made without them holds 0 there
+#: mahalanobis' vinv row by row (umap/pair_metrics.mojo); a state made without them holds 0 there. Behind them precomputed_knn,
+#: when given: its rows, its columns, the row numbers row by row, the distances row by row (`_knn_word`)
 comptime MANIFOLD_PARAM_COUNT = 72
 comptime MF_CUT_WORD = 71
 comptime MF_TRANSFORM_SEED_WORD = 70
@@ -687,6 +688,40 @@ def _metric_numbers(slot: _SlotPtr, d: Int, mut cfg: UmapConfigWords) raises:
         else:
             cfg.metric_values.append(Float32(1.0) if code != UM_MAHALANOBIS or k % (d + 1) == 0 else Float32(0.0))
     cfg.metric_arg = Float64(Int(cfg.metric_values.unsafe_ptr()))
+
+
+def _knn_word(slot: _SlotPtr) -> Int:
+    """The word of precomputed_knn's rows in the state's words, behind the metric's own numbers; -1 for a state without one."""
+    ref w = slot[].params
+    var at = MF_OUTPUT_VALUES_WORD + Int(w[MF_OUTPUT_COUNT_WORD])
+    at += 1 + Int(w[at])
+    if at + 1 >= len(w) or w[at] == 0.0:
+        return -1
+    return at
+
+
+def _given_knn(slot: _SlotPtr, n: Int, mut cfg: UmapConfigWords) raises -> Bool:
+    """precomputed_knn into `cfg` in the place of the search: its first n_neighbors columns, the row numbers and then the
+    distances, under the word UM_GIVEN (umap/pair_metrics.mojo), the cut that of the metric's name. False, one load and two
+    compares, for a state without one. Once per fit and per `graph_`."""
+    var at = _knn_word(slot)
+    if at < 0:
+        return False
+    ref w = slot[].params
+    var rows = Int(w[at])
+    var cols = Int(w[at + 1])
+    var k = cfg.n_neighbors
+    if rows != n or cols < k:
+        raise Error("ValueError: UMAP precomputed_knn is " + String(rows) + " x " + String(cols) + "; this fit needs "
+            + String(n) + " rows of at least n_neighbors=" + String(k))
+    cfg.metric_values = List[Float32](unsafe_uninit_length=2 * n * k)
+    for i in range(n):  # native data loop (n x k words, a fit that was given its k-NN)
+        for j in range(k):
+            cfg.metric_values[i * k + j] = bitcast[DType.float32](UInt32(Int(w[at + 2 + i * cols + j])))
+            cfg.metric_values[(n + i) * k + j] = Float32(w[at + 2 + (n + i) * cols + j])
+    cfg.metric = umap_metric_word(UM_GIVEN, umap_metric_cut(cfg.metric))
+    cfg.metric_arg = Float64(Int(cfg.metric_values.unsafe_ptr()))
+    return True
 
 
 def _cut(slot: _SlotPtr, metric: Int) -> Float32:
@@ -1261,7 +1296,9 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     if Int(slot[].params[12]) == 13 and d != 2:  # (lane w1289c: haversine, before either column's search)
         raise Error("ValueError: haversine is only defined for 2 dimensional data")
     var cfg = _config(slot, n)
-    _metric_numbers(slot, d, cfg)
+    var given = _given_knn(slot, n, cfg)
+    if not given:
+        _metric_numbers(slot, d, cfg)
     var nc = cfg.n_components
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _dense(call[].dst, "the embedding buffer")
@@ -1304,7 +1341,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     var columns = 0
     # THE PUBLIC DOOR's words (default off): the 'ivf' option bit, and the curve's words asked. A meta plan carries
     # the 'ivf' bit in its route's family word instead (`manifold_member_admit`, lane typed-core-L5 wave 5): one OR.
-    var options = UMAP_FIT_WORD_IVF if ((call[].flags | call[].route.flags) & MANIFOLD_FIT_IVF) != 0 else 0
+    var options = UMAP_FIT_WORD_IVF if ((call[].flags | call[].route.flags) & MANIFOLD_FIT_IVF) != 0 and not given else 0
     var curve = (call[].flags & MANIFOLD_FIT_CURVE) != 0
     var curve_words = List[Int32](length=4 if curve else 0, fill=Int32(0))
     var curve_address = Int(curve_words.unsafe_ptr()) if curve else 0
@@ -1785,6 +1822,8 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
         member_unsupported("UMAP", call[].fit_output)
     if call[].weights.rows > 0:
         raise Error("TypeError: a UMAP member fits no sample_weight")
+    if _knn_word(slot) >= 0:
+        raise Error("ValueError: UMAP precomputed_knn is the k-NN of the rows of X; a fit of a graph takes none")
     var cfg = _config(slot, n)
     var nc = cfg.n_components
     if call[].fit_output == MEMBER_OP_TRANSFORM:
@@ -2242,7 +2281,8 @@ def _graph_build(slot: _SlotPtr, call: _CallPtr, name: StaticString) raises:
     _own_rows(slot, call)  # the rows the graph reads (owned already on the C path: one compare)
     var cfg = _config(slot, n)   # n_neighbors as the fit used it (`umap_neighbors_kept`)
     cfg.output_metric = 0   # (the graph reads none)
-    _metric_numbers(slot, slot[].features, cfg)
+    if not _given_knn(slot, n, cfg):
+        _metric_numbers(slot, slot[].features, cfg)
     var search = _record_target(gw[0], cfg)
     var target = UmapTargetWords(kind, Int(gw[2]), Int(gw[3]), gw[4], slot[].target_addr)
     var target_k = Int(gw[3])
@@ -2522,7 +2562,14 @@ def _words_whole(call: _CallPtr) -> Bool:
     if count <= tail:
         return count == tail
     var numbers = words[unsafe_offset=tail]  # (lane w1289d) the metric's own, behind the output metric's
-    return numbers >= 0.0 and numbers <= Float64(count) and count == tail + 1 + Int(numbers)
+    if not (numbers >= 0.0 and numbers <= Float64(count)):
+        return False
+    tail += 1 + Int(numbers)
+    if count <= tail + 1:
+        return count == tail
+    var rows = words[unsafe_offset=tail]  # then precomputed_knn: its rows, its columns, the row numbers, the distances
+    var cols = words[unsafe_offset=tail + 1]
+    return rows >= 1.0 and cols >= 1.0 and 2.0 * rows * cols == Float64(count - tail - 2)
 
 
 def _manifold_member(operation: Int, address: Int) raises -> Int:

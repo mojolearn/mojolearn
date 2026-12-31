@@ -13,7 +13,7 @@ A leaf: the distance bodies, no device import, no state."""
 from checks.numerics import ftz, identical_div, identical_mul, identical_sqrt
 from neighbors.impl.distance.detail.distance_cells import DPtr, bool_counts, hamming_rows, mahalanobis_sq_rows
 from core.sort_key_words import float_sort_key
-from std.memory import bitcast
+from std.memory import bitcast, unsafe_memcpy
 
 #: their codes in the metric's word (above every code of the k-NN search and of the targets' placed metrics)
 comptime UM_HAMMING = 20
@@ -27,6 +27,9 @@ comptime UM_SEUCLIDEAN = 27
 comptime UM_MAHALANOBIS = 28
 comptime UM_FIRST = 20
 comptime UM_LAST = 28
+#: no search: the k-NN itself was given (precomputed_knn), at the address of the metric's numbers: n x k uint32 row numbers,
+#: then n x k float32 distances
+comptime UM_GIVEN = 29
 
 comptime UM_IDX = MutPointer[UInt32, MutAnyOrigin]
 #: a place of a list no row has taken yet
@@ -45,6 +48,19 @@ def um_values_count(metric: Int, d: Int) -> Int:
     if metric == UM_SEUCLIDEAN:
         return d
     return d * d if metric == UM_MAHALANOBIS else 0
+
+
+def um_reads_address(metric: Int) -> Bool:
+    """Whether a request's word for the metric's argument is an address."""
+    return metric == UM_GIVEN or um_values_count(metric, 1) > 0
+
+
+def um_take_given(at: Int, places: Int, distances_at: Int, ids_at: Int):
+    """UM_GIVEN's `places` = n x k row numbers and distances at `at`, where the search writes its answer."""
+    unsafe_memcpy(dest=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ids_at),
+                  src=MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=at), count=places)
+    unsafe_memcpy(dest=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=distances_at),
+                  src=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=at + 4 * places), count=places)
 
 
 def um_keyword(metric: Int) -> String:

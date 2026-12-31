@@ -7,7 +7,7 @@ from std.math import isfinite
 from umap.curve import fit_umap_curve
 from umap.disconnection import UMAP_NO_CUT, umap_metric_code, umap_metric_cut
 from umap.output_metric_words import UmapOutput
-from umap.pair_metrics import um_served, um_values_count
+from umap.pair_metrics import UM_GIVEN, um_reads_address, um_served
 
 
 #: The largest n_components the layout optimizers take (one register row of
@@ -147,7 +147,7 @@ struct UMAPParams(Copyable, Movable):
     def take_metric_word(mut self, word: Float64):
         """A request's float64 metric argument: minkowski's p, or the address of the metric's numbers (below 2^53, so exact)."""
         self.metric_arg = Float32(word)
-        if um_values_count(self.metric, 1) > 0:
+        if um_reads_address(self.metric):
             self.metric_values = Int(word)
 
     def cuts(self) -> Bool:
@@ -188,7 +188,7 @@ struct UMAPParams(Copyable, Movable):
             or self.metric == 3 or self.metric == 7 or self.metric == 9
             # (lane w1289c) canberra, correlation, haversine and braycurtis, which the same search measures
             or self.metric == 8 or self.metric == 10 or self.metric == 13 or self.metric == 14
-            or um_served(self.metric)  # (lane w1289d: umap/pair_metrics.mojo)
+            or um_served(self.metric) or self.metric == UM_GIVEN  # (lane w1289d: umap/pair_metrics.mojo)
         ):
             # reached only on this refusal (lane sc-umap-graph-1): metric='precomputed' (-3) names the distances
             # of a supplied graph, which a fit from X does not have

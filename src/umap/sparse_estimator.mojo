@@ -33,7 +33,7 @@ from umap.target_places_device import umap_target_places_device  # lane w1144: `
 from core.fold_x_device import fold_x_fill
 from umap.text_target_device import text_intersection
 from umap.optimizer_identical_device import umap_positive_coo_device
-from umap.pair_metrics import um_served
+from umap.pair_metrics import UM_GIVEN, um_served, um_take_given
 from umap.pair_metrics_device import umap_pair_knn_device
 from umap.params import UMAPParams, UMAP_MAX_COMPONENTS, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_layout_epochs
 from umap.ivf_neighbors import umap_ivf_self_knn_device, umap_knn_strip_kernel
@@ -173,6 +173,8 @@ def _exact_knn_search(
         umap_pair_knn_device(ctx, head, n_samples, again, n_samples, n_features, params.n_neighbors, params.metric,
                              params.metric_values, Int(hd.unsafe_ptr()), Int(hi.unsafe_ptr()))
         _ = again^
+    elif params.metric == UM_GIVEN:  # (precomputed_knn: the caller's own k-NN, no search)
+        um_take_given(params.metric_values, n_samples * params.n_neighbors, Int(hd.unsafe_ptr()), Int(hi.unsafe_ptr()))
     else:
         # the metric option (lane/algos-decomp, 2026-09-27): the kNN's own
         # metric arms, the knn-<metric> lanes' contracts

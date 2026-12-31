@@ -100,7 +100,7 @@ from umap.disconnection import (
 )
 from umap.graph import canonicalize_self_neighbors
 from umap.host.pair_metrics_host import host_umap_pair_knn
-from umap.pair_metrics import um_served
+from umap.pair_metrics import UM_GIVEN, um_served, um_take_given
 from umap.params import (
     UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_ivf_plan_seed, umap_layout_epochs,
 )
@@ -243,6 +243,9 @@ def _host_search_metric(
     metric it does not measure umap/pair_metrics.mojo's."""
     if um_served(params.metric):
         host_umap_pair_knn(x, n, q, nq, d, k, params.metric, params.metric_values, distances, indices)
+    elif params.metric == UM_GIVEN:  # (precomputed_knn: the caller's own k-NN, no search)
+        um_take_given(params.metric_values, nq * k, Int(distances.unsafe_ptr()), Int(indices.unsafe_ptr()))
+        _ = len(distances) + len(indices)
     else:
         seam_host_knn_search(
             x, n, q, nq, d, k,
