@@ -1187,6 +1187,10 @@ def constants_py(plans):
             "#: core's own lines)",
             "NOTICE_CATEGORIES = %r" % dict(sorted((int(code), name) for name, code
                                                    in manifest["notice_categories"].items())),
+            "#: what an exception class's name alone says of a refusal (the manifest's error_identifiers, read from the core's",
+            "#: own table): the identifier of an error this adapter raises itself; the core's carry their own",
+            "ERROR_KINDS = %r" % {kind: name for name, row in manifest["error_identifiers"].items()
+                                  for kind in row["kinds"]},
             "#: ABI 14 (lane wire5-gen, docs/plans/WIRE_MOVE_CONTRACT.md): the header words the runtime lays values out",
             "#: with after the move lanes (strided arrays, y as given, presented forms, the TREE value, ...)",
             "CORE_WORDS = %s" % words(manifest.get("core_words", {})), "",
@@ -1565,7 +1569,7 @@ def method_lines(e, m):
                      "            _layer = getattr(self, %s, None) if isinstance(%s, str) "
                      "and not %s.startswith('_') else None" % (named_by, named_by, named_by),
                      "            if _layer is None or not callable(_layer):",
-                     "                raise TypeError('%s() got layer arguments for %%r, which is no layer method' %% (%s,))"
+                     "                raise _type_error('%s() got layer arguments for %%r, which is no layer method' %% (%s,))"
                      % (def_name(m), named_by),
                      "            return _layer(*args, **kwargs)"]
     else:
@@ -2941,7 +2945,7 @@ def tensor_class_lines(e, t):
                 "                out = self._session.%s(self._session.%s(out, axis, item, None if item == -1 else item + 1),"
                 " axis)" % (t["squeeze"], t["slice"]),
                 "            else:",
-                "                raise TypeError('%s indices are ints and slices (advanced indexing: the session\\'s '"
+                "                raise _type_error('%s indices are ints and slices (advanced indexing: the session\\'s '"
                 " 'index_select or index)')" % name,
                 "        return out", ""]
     # lane w647: registered with the runtime so a tensor given back to a method is read as its handle (the exact-type
@@ -2994,7 +2998,7 @@ def _estimators_lines(plans):
             # unimported (a NameError at run_torch)
             "                       _torch_run, _torch_answer)",
             # lane thin6-core (item 4): the docstrings composed from the one doc table
-            "from ._runtime import _doc_reader, _model_sha256, _set_docs  # noqa: F401", "",
+            "from ._runtime import _doc_reader, _model_sha256, _set_docs, _type_error  # noqa: F401", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", "", _DOC_TABLE_MARK]
     out += default_name_lines(plans, False)
     slots = []
@@ -4307,7 +4311,8 @@ def main_py(plans):
            "conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.",
            "`cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]",
            "[--chained]` starts the core's Coordinator for the workers and prints the agreement.\"\"\"",
-           "", "import argparse", "import json", "import sys", "", "from . import _generated_functions as _F", "",
+           "", "import argparse", "import json", "import sys", "", "from . import _generated_functions as _F",
+           "from ._runtime import error_details", "",
            "SPECS = %s" % py_value(specs), "COMMANDS = %s" % py_value(dict(commands)),
            "SELECTORS = %s" % py_value(tuple(selectors)), "FLAGS = %s" % py_value(CLI_FLAGS),
            "", "",
@@ -4392,6 +4397,14 @@ def main_py(plans):
            "    return 0", "", "",
            "def main(argv=None):",
            "    argv = list(sys.argv[1:] if argv is None else argv)",
+           "    try:",
+           "        return _run(argv)",
+           "    except Exception as e:",
+           "        if '--json' not in argv:",
+           "            raise",
+           "        print(json.dumps(error_details(e)))  # (what the error is, for the program that asked for --json)",
+           "        return 2", "", "",
+           "def _run(argv):",
            "    prog = 'python -m mojolearn'",
            "    usage = ('usage: %s verify | ' % prog + ' | '.join(COMMANDS) + ' | cross-vendor coordinator | --cite\\n'",
            "             '  --cite   Print BibTeX citation for mojolearn and the installed version.')",

@@ -19,8 +19,14 @@ from ._typing import ArrayLike, JsonValue, Varies
 # ---- errors and warnings
 
 
+# (`code` and `details` are on every error the package raises, Python's own classes too: `code` its stable identifier,
+# `details` {error, operation, argument, reason, supported, see}; `_exception` sets them on the error)
 class LibraryError(ImportError):
     """The core library is missing, or it is not the one this package was made for."""
+
+    code: str | None
+    @property
+    def details(self) -> dict[str, Any]: ...
 
 
 class RocmRuntimeConflict(LibraryError):

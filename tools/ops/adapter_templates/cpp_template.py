@@ -130,7 +130,8 @@ def words_hpp(plans):
     keep = sorted(stated["op_codes"][k] for k in stated["ops_keep_state"])
     out = ["// SPDX-License-Identifier: Apache-2.0", HEAD,
            "// The manifest's words the C++ runtime reads (tools/ops/adapter_templates/cpp_template.py `words_hpp`).",
-           "#ifndef MOJOLEARN_CPP_WORDS_HPP", "#define MOJOLEARN_CPP_WORDS_HPP", "", "#include <cstdint>", "",
+           "#ifndef MOJOLEARN_CPP_WORDS_HPP", "#define MOJOLEARN_CPP_WORDS_HPP", "", "#include <cstdint>",
+           "#include <string_view>", "",
            "namespace mojolearn {", "namespace generated {", "",
            "/// The word of a vendor code (the manifest's vendor_codes); \"unknown\" for a code it does not name.",
            "inline const char *vendor_word(std::int64_t code) noexcept {", "    switch (code) {"]
@@ -146,6 +147,11 @@ def words_hpp(plans):
     out += ["        case %d: return %s;" % (int(code), cstr(word))
             for word, code in sorted(stated["notice_categories"].items(), key=lambda kv: kv[1])]
     out += ["        default: return \"Warning\";", "    }", "}", "",
+            "/// The identifier an error's class word alone says (the manifest's error_identifiers); \"INTERNAL\" for a word",
+            "/// that says none.",
+            "inline const char *error_word(std::string_view kind) noexcept {"]
+    out += ["    if (kind == %s) return %s;" % (cstr(kind), cstr(name)) for kind, name in plan.error_kind_rows(stated)]
+    out += ["    return \"INTERNAL\";", "}", "",
             "} // namespace generated", "} // namespace mojolearn", "", "#endif", ""]
     return "\n".join(out)
 

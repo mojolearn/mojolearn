@@ -60,18 +60,28 @@
   .ml_warn_result(parts)
   p <- .ml_result_read(parts)
   fields <- p[setdiff(names(p), c("kind", "message", "text", "problems"))]
-  cond <- c(list(message = p$message, call = NULL), fields)
+  cond <- c(list(message = p$message, call = NULL, code = .ml_code(fields[["error"]], p$kind)), fields)
   if (length(p$problems) > 0L) {
     cond$problems <- lapply(p$problems, function(t) list(name = t[[1L]], op = t[[2L]], why = t[[3L]]))
   }
   stop(structure(class = c(p$kind, "mojolearn_error", "error", "condition"), cond))
 }
 
+# WHAT A REFUSAL IS, FOR A PROGRAM: `e$code`, the core's stable identifier ("INVALID_ARGUMENT", "NOT_FITTED", ...), from
+# the refusal's own "error" field, else what its class word alone says. A refusal of the core also has e$operation,
+# e$argument, e$reason, e$supported and e$see, "" where it states none.
+.ml_code <- function(own, kind) {
+  if (length(own) == 1L && nzchar(own)) return(own)
+  if (length(kind) == 1L && kind %in% names(.ml_error_kinds)) .ml_error_kinds[[kind]] else "INTERNAL"
+}
+
 # An error of the glue as R's condition: the core's refusal as `.ml_raise` raised it; any other (the glue's own words,
-# R's) as a "mojolearn_error" with its message (no class word is read from it).
+# R's: an input it cannot lend to the core) as a "mojolearn_error" with its message (no class word is read from it) and
+# the code of an argument's fault.
 .ml_error_of <- function(e) {
   if (inherits(e, "mojolearn_error")) return(e)
-  structure(class = c("mojolearn_error", "error", "condition"), list(message = conditionMessage(e), call = NULL))
+  structure(class = c("mojolearn_error", "error", "condition"),
+            list(message = conditionMessage(e), call = NULL, code = .ml_code(NULL, "ValueError")))
 }
 
 # One core call whose refusal is raised as `.ml_error_of` gives it.

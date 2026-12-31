@@ -190,6 +190,13 @@ public:
 
     const std::string &kind() const noexcept { return kind_; }
     std::int64_t code() const noexcept { return code_; }
+    /// What the refusal is, for a program: the core's stable identifier ("INVALID_ARGUMENT", "NOT_FITTED", ...;
+    /// MOJOLEARN_ERROR_* in mojolearn_estimators.h). field("operation"), field("argument"), field("reason"),
+    /// field("supported") and field("see") say more, "" where the refusal states none.
+    std::string identifier() const {
+        std::string own = field("error");
+        return own.empty() ? std::string(generated::error_word(kind_)) : own;
+    }
     /// The value of the refusal's field `name` ("source"), "" when it has none.
     std::string field(const std::string &name) const {
         for (const auto &f : fields_) {  // small-loop(a refusal's few fields)

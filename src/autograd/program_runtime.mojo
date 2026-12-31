@@ -13,6 +13,13 @@ from autograd.program_choice import ProgramChoice, conditional_program
 from autograd.program_replay_metadata import PreparedProgramReplay, random_key_advance
 from autograd.rankn import ShapeN
 from autograd.tape import Tape, Tensor
+# lane w1200: the memory plan of a fit's step (data and the hand-back; no graph pass is reached through it)
+from autograd.program_step_record import GRAPH_STEP_PLACEMENT, StepPlacement, StepHandBack, NoHandBack
+from autograd.program_step_record import GRAPH_STEP_CHECKPOINT
+# lane w1200b: the constants of one fit (data; which nodes: autograd/program_optimize.mojo `fold_nodes`)
+from autograd.program_fold import (
+    GRAPH_CONSTANT_FOLD, StepFold, StepConstants, NoConstants, FOLD_RUN, FOLD_KEPT,
+)
 from autograd.cast_ops import upload_cast, upload_cast_i32
 from autograd.special_api import SpfCsr, spf_no_csr, spf_csr_rows_into
 from core.cast_in import CastIn
@@ -90,6 +97,40 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
     mut temps: List[Int], mut phs: List[Int], step: Int = -1,
     random_stride: Int = 0, random_offset: Int = 0,
 ) raises -> List[Int]:
+    # (lane w1200: the replay's one body is `_replay_values`; this instance hands no storage back and compiles no
+    # statement of the hand-back: `NoHandBack` has no field and nothing of it is called)
+    var none = NoHandBack()
+    var no_fold = NoConstants(0)  # (lane w1200b: as `none`: one word, and no statement of the body reads it)
+    return _replay_values[E, NoHandBack, False, NoConstants, False](
+        s, p, prepared, inputs, shapes, params, trainable, temps, phs, none, no_fold, step, random_stride,
+        random_offset)
+
+
+def replay_values_placed[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], p: OpsProgram, mut prepared: PreparedProgramReplay,
+    inputs: List[FP], shapes: List[ShapeN], params: List[FP], trainable: List[Bool],
+    mut temps: List[Int], mut phs: List[Int], mut places: StepPlacement, step: Int,
+) raises -> List[Int]:
+    """`replay_values_prepared` for a fit's step that carries a memory plan (lane w1200;
+    autograd/program_step_record.mojo `StepPlacement`): each node hands back the storage of the forward values nothing
+    reads once it has run. The same nodes through the same doors: where a value lies changes no word. The fit calls
+    `places.finish` before the tape's next reset."""
+    var no_fold = NoConstants(0)
+    return _replay_values[E, StepPlacement, True, NoConstants, False](
+        s, p, prepared, inputs, shapes, params, trainable, temps, phs, places, no_fold, step, 0, 0)
+
+
+def _replay_values[E: Exec & Movable & Deinitable, H: StepHandBack, placed: Bool, F: StepConstants, folding: Bool](
+    mut s: OpsSession[E], p: OpsProgram, mut prepared: PreparedProgramReplay,
+    inputs: List[FP], shapes: List[ShapeN], params: List[FP], trainable: List[Bool],
+    mut temps: List[Int], mut phs: List[Int], mut places: H, mut fold: F, step: Int,
+    random_stride: Int, random_offset: Int,
+) raises -> List[Int]:
+    # Lane w1200b, `folding` (autograd/program_fold.mojo: the constants of one fit): a node that is constant for the fit
+    # is run at the fit's first step, where a kept one's words are copied once into a buffer of the fit (queued right
+    # behind the node's own launch, so before any hand-back of its slot); from the next step it is not run: a kept one
+    # is a leaf over those words at its place among the step's values, one read by constants alone is nothing. Every
+    # other instance compiles no statement of it.
     ref vals = prepared.values
     vals.clear()
     for j in range(len(inputs)):  # driver-loop: over program inputs
@@ -109,7 +150,20 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
     # The random operations of one training step: this graph's, or (`random_stride`) those of both branches of a
     # conditional fit. Their streams are numbered by creation order, never by node (autograd/program_replay_metadata.mojo).
     var stride = random_stride if random_stride > 0 else prepared.randoms
+    var before = 0  # (the placed instance alone reads these two)
+    var recorded = 0
+    comptime if placed:
+        places.begin(s.tape)
     for k in range(p.n_nodes()):  # driver-loop: over captured operations
+        comptime if folding:
+            if fold.live() and fold.kind(k) != FOLD_RUN:
+                if fold.kind(k) == FOLD_KEPT:
+                    var kept_handle = s._leaf(fold.words(k), fold.shape(k), False)
+                    temps.append(kept_handle)
+                    vals.append(kept_handle)
+                else:
+                    vals.append(-1)  # (read by constants alone, none of which runs: no handle)
+                continue
         hs.clear()
         for j in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over node arguments
             var rf = p.args[j]
@@ -124,9 +178,26 @@ def replay_values_prepared[E: Exec & Movable & Deinitable](
             elif len(node.ints) != 0:
                 # A later inference/predicate replay must see the original key.
                 node.ints[len(node.ints) - 1] = node.original_last_int
+        comptime if placed:
+            before = s.tape._cursor
+            recorded = len(s.tape._nodes)
         var h = s._program_op(node.source, p.code[k], hs, node.ints, node.fs)
         temps.append(h)
         vals.append(h)
+        comptime if folding:
+            if fold.kind(k) == FOLD_KEPT:
+                # the fit's first step (a live fold did not run this node): the words, once, into a buffer of the fit
+                var kept_shape = s.shape_nd(h)
+                var kept_words = s.ex.alloc(max(kept_shape.count(), 1))
+                var kept_copy = Args()
+                kept_copy.p0 = s.tape.value_of(s.ex, s.tensor(h))
+                kept_copy.p1 = kept_words
+                s.ex.launch[OP_COPY](kept_copy, kept_shape.count())
+                fold.keep(k, kept_words, kept_shape)
+        comptime if placed:
+            places.ran(s.tape, k, before, recorded, s.tensor(h)._index)
+    comptime if folding:
+        fold.finish()
     var outputs = List[Int]()
     for j in range(len(p.outs)):  # driver-loop: over program outputs
         var rf = p.outs[j]
@@ -526,6 +597,8 @@ def train_program_extras[E: Exec & Movable & Deinitable](
     var custom = s.cbw.holds_rules() or _fit_may_record_custom(s.programs[s._program_index(pid)])
     if extras.val_program > 0:
         custom = custom or _fit_may_record_custom(s.programs[s._program_index(extras.val_program)])
+    comptime if GRAPH_STEP_CHECKPOINT:
+        custom = custom or _fit_description_custom(s, pid)  # lane w1200b: the step's kept description (below)
     var none = List[Int]()
     if grouped:
         if custom:
@@ -659,6 +732,8 @@ def train_program_control[E: Exec & Movable & Deinitable](
     if condition_id > 0 and otherwise_id > 0:
         custom = (custom or _fit_may_record_custom(s.programs[s._program_index(condition_id)])
                   or _fit_may_record_custom(s.programs[s._program_index(otherwise_id)]))
+    comptime if GRAPH_STEP_CHECKPOINT:
+        custom = custom or _fit_description_custom(s, pid)  # lane w1200b: the step's kept description (below)
     if period != 0:
         # lane driver-gaps: the PERIODIC instances (one compare a fit; none a batch for the others)
         if grouped:
@@ -725,6 +800,8 @@ def train_program_source[E: Exec & Movable & Deinitable](
     if condition_id > 0 and otherwise_id > 0:
         custom = (custom or _fit_may_record_custom(s.programs[s._program_index(condition_id)])
                   or _fit_may_record_custom(s.programs[s._program_index(otherwise_id)]))
+    comptime if GRAPH_STEP_CHECKPOINT:
+        custom = custom or _fit_description_custom(s, pid)  # lane w1200b: the step's kept description (below)
     var none = List[Int]()
     if grouped:
         if custom:
@@ -751,6 +828,21 @@ def _fit_may_record_custom(p: OpsProgram) -> Bool:
         if (p.code[k] == OPS_CUSTOM_VJP or p.code[k] == OPS_SCAN or p.code[k] == OPS_CHECKPOINT
                 or p.code[k] == OPS_SCAN_CKPT or p.code[k] == OPS_FUNCTION or p.code[k] == OPS_FUNCTION_OUTPUT):
             return True
+    return False
+
+
+def _fit_description_custom[E: Exec & Movable & Deinitable](s: OpsSession[E], pid: Int) raises -> Bool:
+    """Whether the description KEPT for the steps of a fit of program `pid` (autograd/program_kept.mojo
+    `keep_training`, which the fit's entry asks before the fit) may record a custom-rule node where the captured program
+    does not (lane w1200b): automatic checkpointing makes rows of a step's nodes checkpoint nodes, whose backward is a
+    custom rule. THE DOUBT THIS SETTLES (~/mojolearn-evidence/w1200/checkpointing.md 5a.5): the fit's instance (with or
+    without custom rules) is chosen HERE, at the entry, from the captured program, before the loop reads the
+    description; so the choice also reads the kept description. A description kept for another trained set answers
+    too: the instance with custom rules runs a graph without one as the other instance does. Once a fit, in a build
+    with the checkpoint's define alone."""
+    var at = s._program_index(pid)
+    if len(s.program_replays[at]) > 0 and len(s.program_replays[at][0].trained) > 0:
+        return _fit_may_record_custom(s.program_replays[at][0].trained[0].program)
     return False
 
 
@@ -1197,6 +1289,21 @@ def _train_program_control[
                 and s.program_replays[kept_at][0].trained_with(trainable)):
             p = s.program_replays[kept_at][0].trained[0].program.copy()
             step_sources = s.program_replays[kept_at][0].trained[0].source_nodes.copy()
+    # lane w1200, THE STEP'S MEMORY PLAN (autograd/program_step_record.mojo; an experiment, default off): where the fit's
+    # entry kept one for exactly these trained parameters, every step hands back the storage of the forward values no
+    # backward reads, each after its last reader. Copied here, once a fit; `placed` is False in a build without the
+    # define, for a conditional fit and for a step the plan cannot prove, and every test of it below is then
+    # compile-time False or one Bool a step beside a whole forward and backward.
+    var step_places = StepPlacement()
+    var step_fold = StepFold()  # lane w1200b: the fit's constants (filled below, with the define; else empty)
+    var placed = False
+    comptime if GRAPH_STEP_PLACEMENT:
+        if not conditional:
+            var plan_at = s._program_index(pid)
+            if (len(s.program_replays[plan_at]) > 0 and len(s.program_replays[plan_at][0].step_plan) > 0
+                    and s.program_replays[plan_at][0].trained_with(trainable)):
+                step_places = s.program_replays[plan_at][0].step_plan[0].plan_copy()
+                placed = True
     # Graphs are immutable snapshots for this fit. Prepare their node metadata
     # once; neither predicate selection nor row counts alter those arguments.
     var body_replay = PreparedProgramReplay(p)
@@ -1293,6 +1400,22 @@ def _train_program_control[
             # lane scvi-2: the schedule's parameter and the held-out buffers, once per fit (freed with loop_owned)
             _fit_extras_admit(s, p, ext[], trainable, widths, tcols, loss_kind, n_iter_no_change, epochs, bs,
                               conditional, loop_owned)
+        # lane w1200b, THE FIT'S CONSTANTS (autograd/program_fold.mojo; an experiment, default off): which nodes of the
+        # step's description are constant for a fit of these trained parameters was looked for by the fit's entry
+        # (autograd/program_kept.mojo `keep_training`, for a fit without a schedule) and is copied here, once a fit,
+        # after the schedule's parameter is known. A fit WITH a schedule folds nothing (the fit fills that parameter
+        # between steps; which constants read it is the planner's to say, and the fit reaches no graph pass), and
+        # neither does a conditional fit (it replays three programs).
+        comptime if GRAPH_CONSTANT_FOLD:
+            if not conditional:
+                var fold_schedule = -1
+                comptime if extras:
+                    fold_schedule = ext[].sched_j
+                var fold_at = s._program_index(pid)
+                if (fold_schedule < 0 and len(s.program_replays[fold_at]) > 0
+                        and len(s.program_replays[fold_at][0].step_fold) == p.n_nodes()
+                        and s.program_replays[fold_at][0].trained_with(trainable)):
+                    step_fold = StepFold(s.program_replays[fold_at][0].step_fold.copy())
         # The chunk rule (autograd/program_loop.mojo): with no criterion
         # nothing can stop the loop early, so no read before the end and no
         # shadow; with one, whole epochs per read, and the shadow only when
@@ -1428,6 +1551,8 @@ def _train_program_control[
                     count = minibatch_rows(start, n, bs)
                 s._drop_temps(temps)
                 temps.clear()
+                if GRAPH_STEP_PLACEMENT and placed:
+                    step_places.finish(s.tape)  # lane w1200: the last step's slots back in their order, before the reset
                 s.tape.reset()
                 comptime if streamed:
                     # the batch read ahead after the previous step (or, for the call's first batch, read here)
@@ -1512,11 +1637,37 @@ def _train_program_control[
                     random_offset = 0 if take_body else body_replay.randoms
                 # Borrow the admitted immutable graph. Copying it per batch
                 # duplicated every node, argument, shape and output table.
-                var outs = replay_values_prepared(s, p, body_replay, batches, batch_shapes, params, selected,
+                # (lane w1200b: the step's first output as one handle, an integer assigned on both ways; no list is made
+                # here a step: each way keeps the list its replay returns, as the code before the plan did)
+                var out_handle = 0
+                if GRAPH_CONSTANT_FOLD and step_fold.kept > 0:
+                    # lane w1200b: the same replay with the fit's constants: the first step copies each kept constant's
+                    # words once, every later step reads them where it ran the node (never a conditional fit: nothing
+                    # is kept there); with the memory plan, its hand-back too
+                    if GRAPH_STEP_PLACEMENT and placed:
+                        var both_outs = _replay_values[E, StepPlacement, True, StepFold, True](
+                            s, p, body_replay, batches, batch_shapes, params, selected, temps, phs, step_places,
+                            step_fold, step, 0, 0)
+                        out_handle = both_outs[0]
+                    else:
+                        var no_places = NoHandBack()
+                        var folded_outs = _replay_values[E, NoHandBack, False, StepFold, True](
+                            s, p, body_replay, batches, batch_shapes, params, selected, temps, phs, no_places,
+                            step_fold, step, 0, 0)
+                        out_handle = folded_outs[0]
+                    step_fold.hand_over(loop_owned)
+                elif GRAPH_STEP_PLACEMENT and placed:
+                    # lane w1200: the same replay, handing storage back (never a conditional fit: `placed` is False there)
+                    var placed_outs = replay_values_placed(s, p, body_replay, batches, batch_shapes, params, selected,
+                                                           temps, phs, step_places, step)
+                    out_handle = placed_outs[0]
+                else:
+                    var outs = replay_values_prepared(s, p, body_replay, batches, batch_shapes, params, selected,
                                          temps, phs, step, random_stride, random_offset) if take_body else replay_values_prepared(
                                          s, choice.otherwise, otherwise_replay, batches, batch_shapes, params, selected,
                                          temps, phs, step, random_stride, random_offset)
-                var out = s.tensor(outs[0])
+                    out_handle = outs[0]
+                var out = s.tensor(out_handle)
                 var y = s.tape.variable(s.ex, yb.value(), count, max(1, tcols), False)
                 var loss = program_loss(s.tape, s.ex, out, y, loss_kind, delta)
                 var differentiable = s.tape.requires_grad(loss)
@@ -1772,6 +1923,8 @@ def _train_program_control[
             s.ex.free(step_losses.value())
         raise err
     s._drop_temps(temps)
+    if GRAPH_STEP_PLACEMENT and placed:
+        step_places.finish(s.tape)  # lane w1200: the training tape's slots in their order for the next fit
     s.tape.no_grad()
     swap(held, s.tape)
     swap(held, s.prog_tape)

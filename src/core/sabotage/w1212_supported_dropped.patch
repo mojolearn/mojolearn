@@ -1,0 +1,12 @@
+diff --git a/core/error_identifiers.mojo b/core/error_identifiers.mojo
+--- a/core/error_identifiers.mojo
++++ b/core/error_identifiers.mojo
+@@ -460,7 +460,7 @@
+     var ends: List[String] = [" only", ";", ". ", "\n"]
+     var at = reason.find(listed)
+     if at >= 0:
+-        return _until(reason, at + listed.byte_length(), ends).replace(" and ", ", ")
++        return String("")  # SABOTAGE w1212-supported-dropped: the arguments that have a rule are not named
+     var serves = String(". Its rule serves ")
+     at = reason.find(serves)
+     if at < 0:

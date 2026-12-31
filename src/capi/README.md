@@ -51,6 +51,7 @@ Python (`tools/ops/check_python_only_in_adapter.py --adapter-imports` enforces a
 | (core) `core/member_route_rows.mojo` | each routed family's ONE route row (ABI 7) |
 | (core) `core/member_host_surface.mojo` | the doors' input admission, constructor defaults, fitted shape |
 | `tests/capi_smoke.c` | a plain C test (no Python, no Mojo) against the built library |
+| `../cli/` | the native command line `mojolearn` (an adapter: it opens the library at run time and calls functions by path from a generated table; built by `tools/ops/cli_program.py`, shipped beside the library) |
 
 The member routes (which kernel tables serve a family on the library's column) are resolved in core:
 `core/member_route_resolve.mojo`, over each family's one route row (`core/member_route_rows.mojo`,

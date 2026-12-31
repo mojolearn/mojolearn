@@ -145,6 +145,9 @@ def main : IO UInt32 := do
     case s!"refusal {word}" do
       let text ← refusal (stub "stub.refuse" #[] #[("kind", .text word)])
       return has text [word, s!"stub refusal of kind {word}"]
+  case "a refusal's identifier" do
+    let _ ← refusal (stub "stub.refuse" #[] #[("kind", .text "NotFittedError")])
+    return (← errorCode) == "NOT_FITTED"
   -- lane w687 (L4; ABI 17): a DLPack tensor's owner: an address of 0 is refused in words; a DLPack NDArray is a
   -- model's array only (a named value refuses it before any call). (Lean makes no C struct: a tensor's address comes
   -- from a C producer; the owner's lifetime is the C file's finalizer.)

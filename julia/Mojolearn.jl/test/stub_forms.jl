@@ -160,7 +160,9 @@ end
                 err
             end
             @test e isa ML.MojolearnError && e.kind == Symbol(word) && occursin("stub refusal of kind $word", e.text)
+            @test e.code == get(ML._ERROR_KINDS, Symbol(word), "INTERNAL") && startswith(e.reason, "stub refusal of kind")
         end
+        @test ML.MojolearnError(:NotFittedError, "own words").code == "NOT_FITTED"
         e = try
             stubcall("stub.refuse"; values = (kind = "", field = true))
             nothing

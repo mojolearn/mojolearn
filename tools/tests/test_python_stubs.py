@@ -20,7 +20,7 @@ from adapter_templates import plan, python_stubs as ps, python_template as pt  #
 from adapter_templates.summary import summary  # noqa: E402
 from test_gen_template_python import _fixture_methods_have_texts  # noqa: E402,F401  (a fixture every test here takes)
 from test_gen_template_python import attribute, estimator, function, manifest, method, param  # noqa: E402
-import wheel_sources  # noqa: E402
+import package_parts  # noqa: E402
 
 PACKAGE = ROOT / "python_capi" / "mojolearn_capi"
 STUBS = sorted(PACKAGE.rglob("*.pyi"))
@@ -330,7 +330,7 @@ def test_a_wheel_carries_the_stubs_and_their_marker(tmp_path):
     for name in ("a.py", "py.typed", "stats/__init__.pyi", "stats/norm.pyi", "models/x.onnx", "__pycache__/a.py"):
         (tmp_path / name).parent.mkdir(exist_ok=True)
         (tmp_path / name).write_text("")
-    found = [p.relative_to(tmp_path).as_posix() for p in wheel_sources.adapter_files(tmp_path)]
+    found = [p.relative_to(tmp_path).as_posix() for p in package_parts.source_files(tmp_path)]
     assert found == ["a.py", "py.typed", "stats/__init__.pyi", "stats/norm.pyi"]
     assert (PACKAGE / "py.typed").is_file()
 
