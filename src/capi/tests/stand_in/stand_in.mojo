@@ -359,7 +359,7 @@ struct _StandIn(Defaultable, Movable):
         self.lend_releases = 0
 
 
-comptime _SLOT = SharedSlot[_StandIn, "MojolearnStandInFormsV4", 4]
+comptime _SLOT = SharedSlot[_StandIn, "MojolearnStandInFormsV5", 5]
 comptime _SlotPtr = Pointer[_StandIn, MutUntrackedOrigin]
 
 
