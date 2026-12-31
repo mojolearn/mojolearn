@@ -14,8 +14,10 @@ THE c_i REACH 3517 AND THEIR SUM IS 1, so a sum in float32 would keep three digi
 1 + (exp(e_i) - 1), e_i the logarithm of their ratio, a small number that has its own digits: the ones add to the sum of the c_i, and
 what is left is a tenth of its size. The kernel's own derivative is kernel_methods/rules_kernels.mojo's.
 
-SERVED: X, for a state of two classes fitted on detached tensors, whose kernel has one value k(x, x) for every x. REFUSED in words: more
-classes (each estimators_ item, a node of its own, has this rule) and a kernel whose diagonal moves (DotProduct and the pairwise ones).
+SERVED: X, for a state of two classes fitted on detached tensors. Where k(x, x) moves with x (DotProduct, the linear, poly and sigmoid
+pairwise kernels) its own derivative joins, dp/dv dk(x, x). OF MORE CLASSES (one against the rest) the answer is the second classes'
+chances of the binary models, estimators_, over their sum: the engine runs each as a node, with this rule (the line GP_OF_MEMBERS of
+kernel_methods/rule_rows_kernels.mojo; autograd/member_compose.mojo, the form `shares`). A pairwise vote has no predict_proba.
 
 CARE: one call of the latent function and one solve of n systems of the training rows, when a recorded call runs. State: none. Unsafe
 memory operations: none."""
@@ -25,7 +27,8 @@ from autograd.function_rule_steps import _formula
 from autograd.member_rule_kit import member_kept, member_path, member_read
 from autograd.rankn import ShapeN
 from kernel_methods.rules_kernels import (
-    KernelNode, KernelRead, PAIR_KERNEL_REFUSAL, kernel_guard, kernel_pull, member_process_tree, process_guard_rows,
+    KernelNode, KernelRead, PAIR_KERNEL_REFUSAL, _diagonal_moves, _diagonal_pull, kernel_guard, kernel_pull, member_process_tree,
+    process_guard_rows,
 )
 
 #: the reference's l and c but for l = 0.4 (c = 3516.89893646), whose term the others are measured by
@@ -37,18 +40,20 @@ def classifier_words(name: String) -> String:
     """What the refusal of a method of the class adds, "" for another class. Error path only."""
     if not name.startswith("GaussianProcessClassifier."):
         return String("")
-    return String(". Its rule serves predict_proba of two classes in X, for a state fitted on detached tensors and a kernel whose k(x, x) is ") + (
-        "one number (RBF, Matern, RationalQuadratic, ExpSineSquared, ConstantKernel, WhiteKernel, their sums, products and powers); of more "
-        "classes each item of estimators_ has it")
+    return String(". Its rule serves predict_proba in X, for a state fitted on detached tensors; a predicted class is a choice, and no gradient "
+                  + "passes through its fit")
 
 
-def _one_diagonal(tree: List[KernelNode]) -> Bool:
+def _diagonal_moves_in(tree: List[KernelNode], mut fine: Bool) -> Bool:
+    """Whether k(x, x) moves with x; `fine` False: beside a power that is no whole number, which `_diagonal_pull` does not state."""
+    var moves = False
+    var powers = True
     for k in range(len(tree)):  # small-loop(a kernel's objects)
-        ref name = tree[k].name
-        if not (name == "RBF" or name == "Matern" or name == "RationalQuadratic" or name == "ExpSineSquared" or name == "ConstantKernel"
-                or name == "WhiteKernel" or name == "Sum" or name == "Product" or name == "Exponentiation"):
-            return False
-    return True
+        moves = moves or _diagonal_moves(tree[k])
+        if tree[k].name == "Exponentiation" and tree[k].numbers[0] != Float64(Int(tree[k].numbers[0])):
+            powers = False
+    fine = powers or not moves
+    return moves
 
 
 def _moment(mut p: RuleProgram, m: Int, v: Int, q: Float64) raises -> Int:
@@ -78,7 +83,9 @@ def classifier_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int
     var t = call.whole("#X_train_", 0)
     var tree = List[KernelNode]()
     var root = member_process_tree(call, tree, d)
-    if c != 2 or t < 1 or root < 0 or not _one_diagonal(tree):
+    var fine = True
+    var turns = _diagonal_moves_in(tree, fine)
+    if c != 2 or t < 1 or root < 0 or not fine:
         return False
     ref f = r.forward
     var rows = member_read(f, call, state, String("X_train_"), [t, d])
@@ -104,14 +111,21 @@ def classifier_rule(call: RuleCall, mut r: RuleBuild, x: Int, state: Int, n: Int
     var slopes = f.add(f.mul(by_mean, f.sub(labels, chances)), f.mul(by_spread, pulled))
     var weights = member_kept(r, slopes)
     var marks = member_kept(r, rows)
+    var spreads = member_kept(r, by_spread) if turns else -1
     var given = r.keep_input(x)
     var g = r.gradient()
     ref p = r.backward
     var one = p.sub(p.narrow(g, 1, 1, 1), p.narrow(g, 1, 0, 1))  # (the first class's chance is 1 - p)
     var read_of = KernelRead(given, marks, False, len(tree))
     var back = kernel_pull(p, tree, root, p.mul(weights, one), read_of)
-    if back >= 0:  # (a constant kernel: nothing given, which is zeros)
+    if turns:
+        var itself = KernelRead(given, given, True, len(tree))
+        var own = _diagonal_pull(p, tree, root, p.mul(spreads, one), given, itself)
+        if own >= 0:
+            back = own if back < 0 else p.add(back, own)
+    if back >= 0:
         r.give(x, back)
+    r.give_zero(x)  # (a constant kernel: the chance does not move)
     var held = KernelRead(x, process_guard_rows(r, call, state, tree, t, d), False, len(tree))
     var flag = kernel_guard(r.guard, tree, root, held)
     if flag >= 0:

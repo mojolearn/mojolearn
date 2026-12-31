@@ -151,11 +151,14 @@ comptime FN_SHUFFLED: StaticString = "inspection.permutation_importance"
 comptime FN_CROSSED: StaticString = "model_selection.permutation_test_score"
 comptime FN_PARTIAL: StaticString = "inspection.partial_dependence"  # lane w1268: `partial`
 comptime FN_PACKED: StaticString = "odr.run_odr"  # lane w1268: `packed`, a fit of data that an earlier call packed
+comptime FN_PACKED_AGAIN: StaticString = "odr.restart_odr"
 
 
 def fn_composed_word(name: String) -> Int:
     """`FnSignature.composed` of function `name`: decided once, when its signature is read."""
-    var composed = name == FN_SHUFFLED or name == FN_CROSSED or name == FN_PARTIAL or name == FN_PACKED
+    var composed = name == FN_SHUFFLED or name == FN_CROSSED or name == FN_PARTIAL
+    if name.startswith("odr."):  # (and the weights of such data)
+        composed = name == FN_PACKED or name == FN_PACKED_AGAIN or name == "odr.data_x_weights" or name == "odr.data_y_weights"
     return COMPOSED_YES if composed else COMPOSED_NOT
 
 
