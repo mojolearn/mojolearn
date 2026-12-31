@@ -141,7 +141,10 @@
 #             src/core/schema/gradient_reasons.tsv that is no longer so; a rule none of whose arguments is named; a rule's
 #             number that two families hold, both named; a family's words the reader can not read. It builds the catalog in
 #             memory from the generated manifest: lane w1244, 2026-12-31; tools/tests/test_capability_coverage.py,
-#             test_rule_readers.py)
+#             test_rule_readers.py); and, before it, tools/ops/gen_residency_tests.py --check: RESIDENCY lines (a generated
+#             residency test file, or the arm table's block of them, that is not what the default-settings cases give) and,
+#             in the coverage, an operation whose copies no verify test counts and nothing states, which
+#             tools/ops/residency_baseline.tsv does not name (lane w1274; tools/tests/test_gen_residency_tests.py)
 #   noscipy   tools/ops/check_no_scipy.py                     count = NOSCIPY FAIL lines (a file under src/ or a tool under
 #             tools/ops/ that imports SciPy and is not a study script of the check's own list, or a listed one that no
 #             longer does: SciPy is an oracle of the tests, never a source of the product's numbers; lane w1269, 2026-12-31;
@@ -255,7 +258,8 @@ run_one() {
         ptrlife) python3 tools/pointer_lifetime_lint.py ;;
         entropy) python3 tools/ops/check_entropy_readers.py ;;
         shsyntax) bash tools/ops/check_shell_syntax.sh ;;
-        capable) python3 tools/ops/capability_coverage.py --check ;;
+        # the generated residency tests first: they are what the coverage counts
+        capable) python3 tools/ops/gen_residency_tests.py --check && python3 tools/ops/capability_coverage.py --check ;;
         noscipy) python3 tools/ops/check_no_scipy.py ;;
         # passes only when git grep finds nothing (rc 1); a hit (rc 0) or a git error (rc 128) fails
         placeh) git grep -n -I -E '<(DATE|TAG|SHA|GEOMEAN|NOISE|VERDICT|R|NONE OR LIST)>|<N> cases|<JOB|<HOST' \
@@ -327,7 +331,7 @@ for name in "${names[@]}"; do
         ptrlife) count=$(grep -c '^PTRLIFE FAIL ' "$log") ;;
         entropy) count=$(grep -c '^ENTROPY FAIL ' "$log") ;;
         shsyntax) count=$(grep -c '^SHSYNTAX ' "$log") ;;
-        capable) count=$(grep -c '^CAPABILITY ' "$log") ;;
+        capable) count=$(grep -c -E '^(CAPABILITY|RESIDENCY) ' "$log") ;;
         noscipy) count=$(grep -c '^NOSCIPY FAIL ' "$log") ;;
         # a SKIP (no Python with the pinned unicodedata) is shown, never read as a pass
         unicode) if grep '^SKIP ' "$log" > /dev/null; then extra=" SKIPPED(nothing-compared)"; fi ;;

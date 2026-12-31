@@ -2280,6 +2280,9 @@ the optimizers' steps); a function that is itself a derivative (`_vjp`, `_backwa
 | 4 | The missing-gradient list sorted: no derivative exists (its reason) / the rule is not written (the work list) | Opus lanes by domain | after w1244 |
 | 5 | The rules, widest first where one rule serves many names (the distributions' pdf / cdf / logpdf / sf / ppf in the value and the shape parameters; then special, metrics, signal, spatial, sparse) | Opus lanes by domain | after 4 |
 | 6 | The optimizer's declared properties for every operation that has a gradient | Fable | after 5 |
+| 7 | GPU residency, every operation in one of four classes (`resident`, `host_stated`, `inapplicable`, `missing`), each from a verify test, the schema row or the doc; a new operation that is `missing` fails the check (`tools/ops/residency_baseline.tsv`, which only shrinks). `twice_differentiable` beside `differentiable`: whether the rule itself has a rule | w1274 | WRITTEN; not run |
+| 8 | The residency tests, generated from the default-settings cases (`tools/ops/gen_residency_tests.py`: the call, the call again, the call between two device operations, the backward), a file a domain, one fault patch with a row a domain; six composed workflows by hand (`residency_w1274_workflows.json`) | w1274 | WRITTEN; `image` by hand, the other domains by the generator's first run |
+| 9 | What the schema already says comes home (`~/mojolearn-evidence/w1274/crossing_suspects.tsv`; exact after the first run: `gen_residency_tests.py --why`): `fem.dirichlet_bc`'s matrix first, then the tests and fits of `stats`, `least_squares` and `curve_fit`'s starts, a root's learned `args` | fix lanes by family | after 8 |
 
 ### AFTER 0.9.2, and only then: isoml.org, the rename and the repository move
 
