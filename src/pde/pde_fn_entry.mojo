@@ -73,7 +73,10 @@ comptime _I_GRAD_RANK = 39
 comptime _I_GRAD_EXTENTS = 40
 comptime _I_GRAD_DTYPE = 48
 comptime _I_EVERY = 49
-#: a backward's u0_only (lane w1224; 1: True). The word is shallow_water's `_I_DT_GIVEN`, which no backward's request writes
+#: a backward's u0_only (lane w1224; 1: True). The word is shallow_water's `_I_DT_GIVEN`, which no backward's request takes.
+#: ZERO WHEN UNSET, by reading the request's one writer: the core packs it (core/function_call.mojo, "5. the request":
+#: `schema_words_staged_on`), from words it makes as zeros (core/member_schema.mojo `_layout`: fill=0.0) and with every
+#: parameter, given or default, packed; and the schema's row packs this word on every call (false: 0)
 comptime _I_STATE_ONLY = 35
 comptime _A_TABLE = 3
 comptime _A_TUPLE_A = 4

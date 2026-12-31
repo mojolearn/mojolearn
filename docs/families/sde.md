@@ -73,9 +73,12 @@ state goes to the start and, by the stage's own coefficients, to the earlier sta
 Milstein's term phi = <C, Dg(y)[u]>: the gradient in u is Dg^T C, the reverse sweep, and that in (y, args) is the derivative of this
 sweep along u (`um_backward_tangent`). The noise is asked again of the path, never stored.
 
-MEMORY. Every state of the solve is kept, not a set of checkpoints: 4 d bytes and a 4-byte tick for each step of each path (twice that
+MEMORY. By default every state of the solve is kept: 4 d bytes and a 4-byte tick for each step of each path (twice that
 where a step was halved), so 1,000 steps of 10,000 paths of 10 components hold 440 MB. On a device the paths run in ranges whose
-workspace fits; the host holds one path's states a worker.
+workspace fits; the host holds one path's states a worker. With `checkpoint_every=k` the tick of every step is kept and the state
+of every k-th; the states between are made again by the solver's own step on the same path, word for word, so the gradients are
+the same for every k (`sde/solve_body.mojo` THE KEPT STATES). A path of R states then holds about R / k + k of them, fewest near
+the square root of R, for fewer than R more steps.
 
 By hand, two Euler steps of dy = a y dt + b y dW: y2 = y0 A B, A = 1 + a h + b W1, B = 1 + a h + b W2; d/dy0 = A B,
 d/da = y0 h (A + B), d/db = y0 (W1 B + W2 A).
