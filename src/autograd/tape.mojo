@@ -62,6 +62,43 @@ from core.cast_in import CastIn
 # lane ag-ho-core (H1, plan AUTOGRAD_HIGHER_ORDER (git history)): the node kinds
 # the recorded backward adds, whose VJPs the first-order backward runs
 from autograd.higher_ops import EXPAND, CLAMP, OP_HO_CLAMP_VJP
+from std.sys.compile import is_defined
+
+# Lane w1200b (2026-12-31): GRADIENT BUFFERS TAKEN BY THE BACKWARD AND HANDED BACK AFTER THEIR LAST READER (the training
+# step's memory plan across forward AND backward; autograd/program_step_record.mojo; the design and the reading of every
+# hazard: ~/mojolearn-evidence/w1200/proofs.md part E). AN EXPERIMENT, DEFAULT OFF, the placement's own define:
+# -D MOJOLEARN_GRAPH_STEP_PLACEMENT=1. Without it no statement below is compiled and `_lazy` is never set.
+#
+# WHAT IT IS. A node recorded while `Tape._lazy` is set (a placed fit's step sets it for the description's values that
+# are no output: `StepPlacement.begin` / `ran`) and that requires a gradient records NO gradient buffer (`grad` and
+# `own_grad` stay `dummy_ptr()`: such a node is `_lazy_node`). The backward takes its buffer when the node's FIRST
+# contribution is written (`_lazy_take`: the place where it wrote into the buffer taken at record time), and hands the
+# buffer back once the node's OWN backward has run (`_lazy_release`): the walk is last node first, so every reader of
+# the node has contributed by then and nothing reads the buffer again. A step then holds the gradients of the walk's
+# frontier, not one buffer a node.
+# WHERE THE BUFFERS LIE. Below the walk's scratch mark: a handed-back buffer's slot goes to `_lazy_pool` and serves the
+# next first contribution; with the pool empty a new slot is taken at the cursor and exchanged with the slot at the
+# mark, and the mark moves up one (the scratch a node already took keeps its buffers: only positions move). The
+# exchanges are undone, last first, when the walk ends (`_lazy_end`), so the slots are where the step found them and a
+# repeat step takes the same buffer for the same demand (capacities settle after the first step).
+# BORROWED BUFFERS (AUTOGRAD_GRAD_ALIAS above). An operand that takes its consumer's buffer as its own holds one more
+# reference to it (`_lazy_lend`); the buffer goes back when its LAST holder's backward has run, never its first's.
+# WHAT IS NOT KEPT. After the backward a node that took (or borrowed) such a buffer has no gradient: `gradient` refuses
+# it as it refuses an unreached intermediate. Leaves, caller storage and every node recorded with `_lazy` clear are as
+# before. A second backward on the graph takes fresh buffers (each backward starts every node at `own_grad`).
+# BITS: none. Where a gradient lies changes no word; the first contribution is written, later ones added, in the same
+# order; no buffer is read before it is written (GRADIENT WRITE INVARIANT in `_backward`).
+comptime STEP_LAZY_GRADIENTS = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
+
+# Lane w1200b: THE KEPT WORD OF AN ACTIVATION IS THE STEP RECORD'S DECISION (autograd/kept_ops.mojo, track C's experiment
+# -D MOJOLEARN_NEURAL_KEEP_INTERMEDIATE; autograd/program_step_record.mojo `StepRecord.word_kept`). The define stored one
+# more word a value for EVERY silu, tanh-gelu and mish a gradient flows through. The record decides per value: retain the
+# word where the value's own backward runs on the graph the forward recorded; do not make it in a forward whose graph
+# is dropped before any backward (STEP_RECOMPUTE: a checkpointed segment's first pass, recorded only to learn what its
+# outputs reach: its backward runs on the RECOMPUTED graph, which keeps the word and reads it at once). `forward_only`
+# is how the tape carries that decision to the one place that makes the word (autograd/import_api.mojo `imp_unary`):
+# said of a graph by who records it to drop it; cleared by reset. No word either way changes (kept_ops.mojo's note).
+comptime KEEP_WORDS = is_defined["MOJOLEARN_NEURAL_KEEP_INTERMEDIATE"]()
 
 #: what `Tape.leaf_state` answers: the graph that held the tensor is gone; the tensor's words are made; they are not
 #: made yet (a lazy leaf no operation has read)
@@ -508,6 +545,21 @@ struct Tape(Movable):
     var fft_rule: List[Float32]
     # Lane w1131 (`take_unfilled`): new storage is taken without its fill of zeros. Kept across reset().
     var _unfilled: Bool
+    # Lane w1200b (STEP_LAZY_GRADIENTS, the file's note above `comptime STEP_LAZY_GRADIENTS`): `_lazy`: a node recorded
+    # now takes its gradient buffer in the backward; `_lazy_count`: how many nodes of this graph did (0 in every build
+    # without the define: the backward then runs no statement of it). The four lists are one backward's: the slots
+    # handed back, the holders of each slot, by node the slot its gradient lies in (-1: none of these; -2: handed
+    # back), and the exchanges of slots to undo. Empty lists in a build without the define; cleared by reset.
+    # Lane w1200b (KEEP_WORDS, the note at the file's head): this graph is recorded to be dropped before any backward
+    # runs on it. Cleared by reset in a build with the kept words' define; never set in another.
+    var _forward_only: Bool
+    var _lazy: Bool
+    var _lazy_count: Int
+    var _lazy_last: Int
+    var _lazy_pool: List[Int]
+    var _lazy_refs: List[Int]
+    var _lazy_owner: List[Int]
+    var _lazy_swaps: List[Int]
 
     def __init__(out self):
         self._nodes = List[_Node]()
@@ -535,6 +587,14 @@ struct Tape(Movable):
         self._kept_operands = List[Int]()
         self.fft_rule = List[Float32]()
         self._unfilled = False
+        self._forward_only = False
+        self._lazy = False
+        self._lazy_count = 0
+        self._lazy_last = -1
+        self._lazy_pool = List[Int]()
+        self._lazy_refs = List[Int]()
+        self._lazy_owner = List[Int]()
+        self._lazy_swaps = List[Int]()
 
     def take_unfilled(mut self):
         """Say that every operation of this tape's graphs writes the whole of each buffer it takes before anything reads
@@ -645,6 +705,96 @@ struct Tape(Movable):
         self._recorded_live = False
         self._copied = False
         self._kept_operands.clear()
+        comptime if STEP_LAZY_GRADIENTS:
+            self._lazy = False
+            self._lazy_count = 0
+        comptime if KEEP_WORDS:
+            self._forward_only = False
+
+    def forward_only(mut self):
+        """Say that the graph recorded from here to the next reset is dropped before any backward runs on it (a
+        checkpointed segment's first pass): an activation recorded on it makes no word for a backward to read
+        (`keeps_words`). The step record's decision, STEP_RECOMPUTE, carried to the tape by who records such a graph."""
+        self._forward_only = True
+
+    @always_inline
+    def keeps_words(self) -> Bool:
+        """Whether an activation recorded now may store the word its backward would compute again (the note at the
+        file's head): the graph is recorded for a backward of its own."""
+        return not self._forward_only
+
+    # ---- lane w1200b: gradient buffers taken by the backward (STEP_LAZY_GRADIENTS; the note at the file's head) ----
+    @always_inline
+    def _lazy_node(self, n: _Node) -> Bool:
+        """Whether node n was recorded without a gradient buffer for the backward to take one: it requires a gradient,
+        its gradient is not caller storage, and its own buffer is none (`_record` gives every other such node a slot)."""
+        return n.requires_grad and not n.caller_grad and Int(n.own_grad) == Int(dummy_ptr())
+
+    def _lazy_begin(mut self):
+        """A backward of a graph with such nodes starts: nothing is held or handed back yet. Once a backward."""
+        self._lazy_last = -1
+        self._lazy_pool.clear()
+        self._lazy_refs.clear()
+        self._lazy_swaps.clear()
+        self._lazy_owner.clear()
+        for i in range(len(self._nodes)):  # driver-loop: over graph nodes, once a backward
+            self._lazy_owner.append(-1)
+
+    def _lazy_take[E: Exec](mut self, mut ex: E, node: Int, count: Int, mut start: Int) raises -> FP:
+        """A buffer of `count` words for node `node`'s gradient, below the walk's scratch mark `start`: a slot handed
+        back earlier in this walk, else a new slot at the cursor exchanged with the one at the mark, which moves up one.
+        The scratch the current node took above the mark keeps its buffers. Once a first contribution of such a node."""
+        var at = start
+        var top = self._cursor
+        if len(self._lazy_pool) > 0:
+            at = self._lazy_pool.pop()
+            # the slot's own growth rule (`_alloc`): its last holder's launches are queued, and a device keeps a freed
+            # buffer until its queue drains
+            self._cursor = at
+            _ = self._alloc(ex, count)
+            self._cursor = top
+        else:
+            _ = self._alloc(ex, count)
+            if top != start:
+                self._buffers.swap_elements(top, start)
+                self._capacities.swap_elements(top, start)
+                self._lazy_swaps.append(top)
+                self._lazy_swaps.append(start)
+            start += 1
+        while len(self._lazy_refs) <= at:  # driver-loop: over the slots up to this one (once a new slot)
+            self._lazy_refs.append(0)
+        self._lazy_refs[at] = 1
+        self._lazy_owner[node] = at
+        return self._buffers[at]
+
+    @always_inline
+    def _lazy_lend(mut self, consumer: Int, operand: Int):
+        """Node `operand` took node `consumer`'s gradient buffer as its own (a reshape's operand, a same-shape add's):
+        one more holder of that buffer, where it is one this walk took."""
+        var at = self._lazy_owner[consumer]
+        self._lazy_owner[operand] = at
+        if at >= 0:
+            self._lazy_refs[at] += 1
+
+    @always_inline
+    def _lazy_release(mut self, node: Int):
+        """Node `node`'s own backward has run: it holds its gradient buffer no more; the buffer's slot serves the next
+        first contribution once its last holder let go."""
+        var at = self._lazy_owner[node]
+        if at >= 0:
+            self._lazy_refs[at] -= 1
+            if self._lazy_refs[at] == 0:
+                self._lazy_pool.append(at)
+            self._lazy_owner[node] = -2
+
+    def _lazy_end(mut self):
+        """The walk ended: every exchange of slots undone, last first, so each slot is where the walk found it."""
+        var k = len(self._lazy_swaps) - 2
+        while k >= 0:  # driver-loop: over the walk's slot exchanges, last first
+            self._buffers.swap_elements(self._lazy_swaps[k], self._lazy_swaps[k + 1])
+            self._capacities.swap_elements(self._lazy_swaps[k], self._lazy_swaps[k + 1])
+            k -= 2
+        self._lazy_swaps.clear()
 
     def arm_fold_word(mut self, dst: FP, factor: Float32):
         """AUTOGRAD_CURVE_WORD: the next AXIS_ALL sum or mean recorded on
@@ -779,6 +929,12 @@ struct Tape(Movable):
             # backward writes; a borrowed range is its owner's (checked as
             # that node) or the caller's old seed (written by no backward)
             var g = Int(node.own_grad)
+            comptime if STEP_LAZY_GRADIENTS:
+                # lane w1200b: a node whose gradient the backward takes has no gradient storage to overlap yet (its
+                # `own_grad` is `dummy_ptr()`, no range of the executor): the word one past the destination, which no
+                # range that starts there overlaps; its value is still compared below
+                if self._lazy_node(node):
+                    g = a + n * 4
             if node.requires_grad and _ranges_overlap(a, n, g, count):
                 if not (shared >= 0 and self._alias_root(i) == shared and g == a and count == n):
                     raise Error(what + " overlaps the gradient storage of a recorded tensor")
@@ -808,6 +964,9 @@ struct Tape(Movable):
             # node's own; a range borrowed by an earlier backward is
             # returned before anything is written)
             var g = Int(node.own_grad)
+            comptime if STEP_LAZY_GRADIENTS:
+                if self._lazy_node(node):
+                    continue  # lane w1200b: no gradient storage yet (`_refuse_overlap`'s note)
             if not _ranges_overlap(a, count, g, node.rows * node.cols):
                 continue
             if i == root and g == a:
@@ -1585,7 +1744,15 @@ struct Tape(Movable):
                 grad = grad_storage
                 ready = True
             else:
-                grad = self._alloc(ex, rows * cols)
+                comptime if STEP_LAZY_GRADIENTS:
+                    # lane w1200b: no buffer now; the backward takes one at the node's first contribution
+                    # (`_lazy_take`). A leaf keeps its own: the optimizer reads it after the backward.
+                    if self._lazy and op != LEAF:
+                        self._lazy_count += 1
+                    else:
+                        grad = self._alloc(ex, rows * cols)
+                else:
+                    grad = self._alloc(ex, rows * cols)
         if len(self._written_at) > 0:  # (the version counter: a node made after a write starts unwritten)
             self._written_at.append(0)
             self._version.append(0)
@@ -3336,6 +3503,12 @@ struct Tape(Movable):
         self._profile_phase(PROFILE_OTHER)
         if not n.requires_grad:
             raise Error("output has no differentiable ancestors")
+        comptime if STEP_LAZY_GRADIENTS:
+            # lane w1200b: the scalar backward writes its seed into the root's own gradient buffer; a root recorded
+            # without one (`_lazy`) has nowhere to hold it. No caller records its root so: a placed step leaves its
+            # outputs and the loss their buffers (autograd/program_optimize.mojo `program_step_placement`)
+            if self._lazy_node(n):
+                raise Error("autograd: the backward's root was recorded without gradient storage")
         var cursor = self._cursor
         # The seed 1 is written straight into the root's own gradient (one
         # launch, no seed copy) unless the root is a leaf whose gradient
@@ -3708,6 +3881,15 @@ struct Tape(Movable):
         # Preserve the seed before overwriting a leaf root's gradient. A
         # pre-activation seed (backward_from_preactivation) is read in place
         # as the root linear node's dZ: no copy.
+        comptime if STEP_LAZY_GRADIENTS:
+            # lane w1200b: a graph with nodes whose gradient buffer this walk takes (the note at the file's head); a
+            # root of that kind that does not borrow the seed takes its buffer here, before the seed is copied into it
+            if self._lazy_count > 0:
+                self._lazy_begin()
+                if not preact and self._lazy_node(self._nodes[root]) and not self._borrows(self._nodes[root]):
+                    var mark = self._cursor
+                    self._nodes[root].grad = self._lazy_take(
+                        ex, root, self._nodes[root].rows * self._nodes[root].cols, mark)
         if preact:
             pass
         elif touched[root]:
@@ -3740,6 +3922,15 @@ struct Tape(Movable):
             if n.op == LEAF:
                 continue
             self._cursor = scratch_start
+            comptime if STEP_LAZY_GRADIENTS:
+                # lane w1200b: the node walked before this one has run its own backward, and every reader of it ran
+                # before it (last node first): nothing reads its gradient again, and its buffer goes back once its last
+                # holder let go. Done here, before this node takes anything, so that a buffer a node lends during its
+                # own backward is counted before the node lets go of it
+                if self._lazy_count > 0:
+                    if self._lazy_last >= 0:
+                        self._lazy_release(self._lazy_last)
+                    self._lazy_last = i
             # Destinations: the parent's own grad for a first contribution,
             # scratch for a later one (and, for a custom rule, for an input
             # that needs no gradient: the rule writes every destination).
@@ -3758,12 +3949,22 @@ struct Tape(Movable):
                     # place: from +0.0 for a first contribution, else
                     # continuing from the held value (Tape.embedding)
                     emb_carry = touched[parent]
+                    comptime if STEP_LAZY_GRADIENTS:
+                        # lane w1200b: the table's first contribution, where its buffer is this walk's to take
+                        if self._lazy_count > 0 and not touched[parent] and self._lazy_node(p):
+                            self._nodes[parent].grad = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            p = self._nodes[parent]
                     first[edge] = True
                     total[edge] = True
                     touched[parent] = True
                     contributions.append(p.grad)
                 elif p.requires_grad and n.op >= CUSTOM and rules.writes_total(n.op - CUSTOM, n.saved, edge):
                     # the rule writes this input's whole gradient in place
+                    comptime if STEP_LAZY_GRADIENTS:
+                        # lane w1200b: as above (an input no consumer wrote yet has no buffer until now)
+                        if self._lazy_count > 0 and not touched[parent] and self._lazy_node(p):
+                            self._nodes[parent].grad = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            p = self._nodes[parent]
                     first[edge] = True
                     total[edge] = True
                     touched[parent] = True
@@ -3780,6 +3981,9 @@ struct Tape(Movable):
                         # writes its own gradient, unlike LINEAR's act' in
                         # place). No launch.
                         self._nodes[parent].grad = n.grad
+                        comptime if STEP_LAZY_GRADIENTS:
+                            if self._lazy_count > 0:
+                                self._lazy_lend(i, parent)  # lane w1200b: one more holder of n's buffer
                     elif (_passes_upstream(n, edge, p) and consumers[parent] == 1
                             and not n.caller_grad and self._borrows(p)):
                         # a same-shape add's operand (or a subtraction's
@@ -3788,6 +3992,17 @@ struct Tape(Movable):
                         # and every reader loads through ld (ftz). No launch.
                         self._nodes[parent].grad = n.grad
                         borrowed[edge] = True
+                        comptime if STEP_LAZY_GRADIENTS:
+                            if self._lazy_count > 0:
+                                self._lazy_lend(i, parent)  # lane w1200b: as above
+                    else:
+                        comptime if STEP_LAZY_GRADIENTS:
+                            # lane w1200b: the first contribution of a node recorded without a gradient buffer: its
+                            # buffer is taken here, where the walk wrote into the one taken at record time
+                            if self._lazy_count > 0 and self._lazy_node(p):
+                                self._nodes[parent].grad = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                        else:
+                            pass
                     contributions.append(self._nodes[parent].grad)
                 elif p.requires_grad and (n.op == RESHAPE or _passes_upstream(n, edge, p)):
                     # a reshape's VJP, and a same-shape add's, is its upstream
@@ -4028,6 +4243,13 @@ struct Tape(Movable):
             var n = self._nodes[i]
             if not n.requires_grad:
                 continue
+            comptime if STEP_LAZY_GRADIENTS:
+                # lane w1200b: a node whose gradient lay in a buffer this walk took (its own, or one it borrowed) keeps
+                # none: `gradient` refuses it, as it refuses an intermediate no path reached
+                if self._lazy_count > 0 and (self._lazy_node(n) or self._lazy_owner[i] != -1):
+                    self._nodes[i].grad = n.own_grad
+                    self._nodes[i].grad_ready = False
+                    continue
             if touched[i]:
                 self._nodes[i].grad_ready = True
             elif n.op == LEAF:
@@ -4037,3 +4259,6 @@ struct Tape(Movable):
         if preact:
             # the root's gradient buffer was never written: the seed was used
             self._nodes[root].grad_ready = False
+        comptime if STEP_LAZY_GRADIENTS:
+            if self._lazy_count > 0:
+                self._lazy_end()  # lane w1200b: the slots where the walk found them

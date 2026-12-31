@@ -69,6 +69,7 @@ from sequence.ops import (
     OPT_ADAGRAD, dummy_ptr, OP_ONE_HOT,
 )
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, identical_div
+from checks.mode_policy import FAST_BUILD  # lane w1195: a marked product's dispatch (`_op_run_tensors`)
 from autograd.tape import Tape, Tensor, IdsHandle
 from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX, ADD, SUBTRACT, MULTIPLY, DIVIDE, RESHAPE, AXIS_ALL, AXIS_ROWS, AXIS_COLS
 from autograd.layers import NeuralRules, layer_norm
@@ -2408,6 +2409,21 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if ((n > 0 and self.int_words[self._slot(hs[0])])
                     or (n > 1 and self.int_words[self._slot(hs[1])])):
                 raise Error("ValueError: transformer primitives require floating-point tensors")
+        # lane w1195: a product the precision pass marked (`fast` alone, behind its define; autograd/program_half_fast.mojo).
+        # No other build compiles a statement of this. None: the recorded operation runs, below, as recorded (its words are
+        # read "at least", so the mark is not seen there)
+        comptime if FAST_BUILD:
+            from autograd.program_half_fast import HALF_PRODUCTS, half_product
+            comptime if HALF_PRODUCTS:
+                if ni > 0 and (code == OPS_MATMUL or code == OPS_MATMUL_N or code == OPS_LINEAR):
+                    var floats = True
+                    for j in range(n):  # small-loop(a product's operands: at most three)
+                        if self.int_words[self._slot(hs[j])]:
+                            floats = False
+                    if floats:
+                        var made = half_product(self.tape, self.ex, x, code, ints)
+                        if made:
+                            return self._add(made.value(), 0, False, 0)  # (a new slot holds float words: `_add`)
         if code == OPS_MATMUL or code == OPS_MATMUL_N:
             _need("matmul", n, 2, 0, ni, 0, nf)
             var ma = self.tape.ndim(x[0])

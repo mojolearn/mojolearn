@@ -30,6 +30,7 @@ part 6). Nothing here is kept past a call except what the C rules keep (a LENT v
 CARE: built once per call that has named values (a few values, once per construction, fit or method call); a call
 without them (predict, transform, score: mojolearn_member_call) builds nothing here. No loop over data values.
 """
+from std.collections import Dict
 from std.memory import bitcast, unsafe_memcpy
 from std.atomic import Atomic, Ordering
 from std.ffi import _Global
@@ -49,6 +50,7 @@ from mojo_api.capi_extern import (
     CAPI_DTYPE_TEXT, CAPI_DTYPE_NONE_WORD, CAPI_COLS_ZERO_WIDTH, CAPI_DEVICE_DEFAULT, CAPI_STEPS_SHIFT,
     CAPI_RESULT_FIELD_WORDS, CAPI_RESULT_READ_WORDS, CAPI_ABI_VERSION, CAPI_SCHEMA_HASH,
     mojolearn_core_abi_version, mojolearn_core_schema_hash, mojolearn_core_column, mojolearn_core_last_error,
+    mojolearn_core_last_error_result,
     mojolearn_result_get, mojolearn_result_shape, mojolearn_result_count, mojolearn_result_name,
     mojolearn_result_notice, mojolearn_result_free, mojolearn_estimator_notice, mojolearn_result_read,
     mojolearn_result_key,
@@ -125,6 +127,29 @@ def capi_error() -> Error:
     var text = String(StringSlice(unsafe_from_utf8=Span(buf)[:n]))
     _ = len(buf)  # read through its address above (AGENTS.md part 6)
     return Error(text^)
+
+
+def error_details() raises -> Dict[String, String]:
+    """What the calling thread's last refusal is, for a program: the core's stable identifier ("INVALID_ARGUMENT",
+    "NOT_FITTED", ...) as `error`, then `operation`, `argument`, `reason`, `supported` and `see`, "" where the refusal
+    states none (mojolearn_core_last_error_result). Read it in the `except` of the call that was refused, before another
+    call on this thread; empty when the thread holds no refusal."""
+    var found = Dict[String, String]()
+    var handle = List[Int64](length=1, fill=Int64(0))
+    var rc = mojolearn_core_last_error_result(Int(handle.unsafe_ptr()))
+    var result = Int(handle[0])
+    _ = len(handle)  # written through its address above (AGENTS.md part 6)
+    if rc != CAPI_OK or result == 0:
+        return found^
+    var names: List[String] = ["error", "operation", "argument", "reason", "supported", "see"]
+    try:
+        for i in range(len(names)):  # small-loop(six fields)
+            var bytes = result_text_bytes(result, names[i])
+            var n = len(bytes) - 1 if len(bytes) > 0 else 0  # (less its NUL)
+            found[names[i].copy()] = String(StringSlice(unsafe_from_utf8=Span(bytes)[:n]))
+    finally:
+        result_free(result)
+    return found^
 
 
 @always_inline

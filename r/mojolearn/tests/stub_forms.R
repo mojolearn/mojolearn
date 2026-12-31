@@ -472,7 +472,11 @@ test_that("a state handle, warnings, every error class word", {
     e <- tryCatch(stub_call("stub.refuse", values = list(kind = word)), error = function(e) e)
     expect_true(inherits(e, word) && inherits(e, "mojolearn_error"), info = word)
     expect_true(grepl(paste("stub refusal of kind", word), conditionMessage(e), fixed = TRUE), info = word)
+    expect_equal(e$code, mojolearn:::.ml_code(NULL, word), info = word)
+    expect_true(startsWith(e$reason, "stub refusal of kind"), info = word)
   }
+  expect_equal(mojolearn:::.ml_code(NULL, "NotFittedError"), "NOT_FITTED")
+  expect_equal(mojolearn:::.ml_code(NULL, "SomeError"), "INTERNAL")
   e <- tryCatch(stub_call("stub.refuse", values = list(kind = "", field = TRUE)), error = function(e) e)
   expect_true(inherits(e, "mojolearn_error"))
   expect_equal(e$stub_field, "forty-two")

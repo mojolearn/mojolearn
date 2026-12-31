@@ -1726,6 +1726,7 @@ typedef struct mojolearn_table {
 
 @function mojolearn_core_last_error
 @function mojolearn_core_last_error_result
+@function mojolearn_notice_details
 
 @function mojolearn_core_column
 

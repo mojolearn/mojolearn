@@ -23,10 +23,14 @@ The cases (values by hand in src/core/schema/verify_lanes.d/optimizer_w1176.json
      three steps run one by one, THREE launches
   3  e = x expanded to 87 rows of six, b = e + e, c = relu(b), d = c / 2: 522 words (a device's four-element form, the
      last two words on the scalar body); the launches are not counted (the expansion's are its own)
-  4  a = relu(x), b = relu(x), y = a + 2 b at x = (1, -3): (3, 0). b is a: three launches of four in every build; with
+  4  a = relu(x), b = relu(x), y = a + 2 b at x = (1, -3): (3, 0). b is a: three launches of four where the default run merges (MOJOLEARN_GRAPH_RUN_DUPLICATES), four without; with
      both defines the scale and the addition are a chain (a has two readers and stays): two
   5  a = relu(x), b = relu(x), y = the mean squared error of a against b: 0. One operation reads both: they stay two (a
      loss of one storage against itself would copy it first: a launch more); the loss's own launches are not counted
+  6  a = relu(x), c = 2 a, d = relu(c), b = relu(x), y = d + b at x = (1, -3): a = (1, 0), c = d = (2, 0), y = (3, 0).
+     a's storage is handed back behind c, two operations before b: making b a would hold a across d, storage the captured
+     run did not hold there, so BOTH are computed (lane w1200, autograd/program_optimize.mojo `_merge_equal`, THE LIFETIME
+     RULE): five operations of five in every build's default; with both defines b and one chain (a, c, d, y): two
 
 A fit's step (test_step_description; the two programs of identity.w1176.fit-*): the weights by hand, exact in float32, in
 every build, and which description is kept for the step (none without both defines).
@@ -42,9 +46,11 @@ every build, and which description is kept for the step (none without both defin
   3  s = sum(2 z + 2 z), z = x w, at x = (1, 2), w = (1, 1), rate 0.25: ds/dw = 4 x = (4, 8), w = (0, -1); the two equal
      scales are on the gradient's way: they stay two.
 
-THE DEFAULT, in every build (no experiment): a repeated operation is computed once in a program's default run and in the
-part of a fit's step no gradient reaches. -D MOJOLEARN_GRAPH_DUPLICATES_OFF=1 and -D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1
-end it; the check holds with them too.
+THE DEFAULT, in every build (no experiment): a repeated operation is computed once in the part of a fit's step no
+gradient reaches. -D MOJOLEARN_GRAPH_DUPLICATES_OFF=1 and -D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1 end it; the check
+holds with them too. In a program's default RUN it is an experiment, default off (lane w1200: the run places its storage,
+and the merged run's reserved bytes are not proved to be no more): -D MOJOLEARN_GRAPH_RUN_DUPLICATES=1; the launch counts
+of cases 4 and 6 say which build this is.
 """
 from std.sys.compile import is_defined
 from autograd.ops_api import OpsSession
@@ -64,13 +70,19 @@ from std.testing import TestSuite
 from checks.native_tests.testsuite_cases import check_cases, CPU_COLUMN_BUILD, check_cases_serial, require
 
 
-comptime CHAIN_FUSION_CASES = 6
+comptime CHAIN_FUSION_CASES = 7
 comptime STEP_CASES = 4
 #: the passes form chains (what `optimize=True` reports); and the default run reads them (what its launches show)
 comptime _CHAINS = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 comptime _FUSED = _CHAINS and is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]()
-#: the default run computes a repeated operation once (no experiment: every build but one with the define that ends it)
+#: lane w1199: a training step's chain may hold steps a gradient flows through; a chain may end in a sum or a mean
+comptime _THROUGH = _FUSED and is_defined["MOJOLEARN_GRAPH_CHAIN_BACKWARD"]()
+comptime _FOLDS = _CHAINS and is_defined["MOJOLEARN_GRAPH_CHAIN_FOLD"]()
+#: a fit's step computes a repeated operation once (no experiment: every build but one with the define that ends it)
 comptime _ONCE = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]() or not is_defined["MOJOLEARN_GRAPH_DUPLICATES_OFF"]()
+#: the default RUN computes a repeated operation once: an experiment of its own, default off (lane w1200:
+#: autograd/program_kept.mojo GRAPH_RUN_DUPLICATES)
+comptime _RUN_ONCE = is_defined["MOJOLEARN_GRAPH_DEFAULT_PASSES"]() or is_defined["MOJOLEARN_GRAPH_RUN_DUPLICATES"]()
 #: a fit's step reads the description kept for it
 comptime _KEPT = _ONCE and not is_defined["MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF"]()
 
@@ -106,7 +118,7 @@ def _input(which: Int) -> List[Float32]:
     if which == 1:
         var b: List[Float32] = [4.0, 12.0, 10.0]
         return b^
-    if which == 2 or which == 4 or which == 5:
+    if which == 2 or which == 4 or which == 5 or which == 6:
         var c: List[Float32] = [1.0, -3.0]
         return c^
     var d: List[Float32] = [1.0, -2.0, 3.0, -4.0, 5.0, -6.0]
@@ -145,6 +157,13 @@ def _build[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: Int, dat
         var b = op1(s, _RELU, x)
         var y = loss(s, _MSE, a, b)
         return ChainCase(x, y, dims2(1, 2), dims2(1, 1), 3, 3, -1, 3)
+    if which == 6:
+        var x = tensor(s, data, dims2(1, 2))
+        var a = op1(s, _RELU, x)
+        var d = op1(s, _RELU, scale(s, a, 2.0))
+        var b = op1(s, _RELU, x)
+        var y = op2(s, _ADD, d, b)
+        return ChainCase(x, y, dims2(1, 2), dims2(1, 2), 5, 2, 2, 5)
     var x = tensor(s, data, dims2(1, 6))
     var one: List[Int] = [x]
     var e = opi(s, _EXPAND, one, dims2(87, 6), List[Float32]())
@@ -205,7 +224,7 @@ def run_chain_fusion_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], 
             launches += counted.calls[k]
         # without the defines: one launch an operation (each of these operations is one launch; none allocates at a
         # second run)
-        var want = built.launches if _FUSED else (built.once if _ONCE else built.captured)
+        var want = built.launches if _FUSED else (built.once if _RUN_ONCE else built.captured)
         require(launches == want, label + ": the second run made " + String(launches) + " launches, expected "
                 + String(want))
 
@@ -263,7 +282,11 @@ def run_step_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: I
         var c1: List[Float32] = [0.625, 0.5]
         same_words(values(s, c, dims2(1, 2)), c1, "step case 0: c after the fit that trains it")
         same_words(values(s, w, dims2(2, 1)), w1, "step case 0: w after the fit that trains c")
-        require(_step_nodes(s, pid) == 0, "step case 0: a fit that trains c kept the description made for w")
+        # lane w1199 (applied by lane w1200b): with the chain's backward a = 2 x, b = a + c, h = relu(b) are one chain
+        # though b and h are on the gradient's way (c is read by b alone): the chain, the product, the sum
+        var with_c = 3 if _THROUGH and _KEPT else 0
+        require(_step_nodes(s, pid) == with_c, "step case 0: the description of the step that trains c holds "
+                + String(_step_nodes(s, pid)) + " operations, expected " + String(with_c))
         _fit(s, pid, data, w, Float32(0.5))
         var w2: List[Float32] = [-1.5625, 1.0]
         same_words(values(s, w, dims2(2, 1)), w2, "step case 0: w after the third fit")
@@ -298,7 +321,15 @@ def run_step_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: I
         _fit(s, pid, data, w, Float32(0.25))
         var w1: List[Float32] = [0.0, -1.0]
         same_words(values(s, w, dims2(2, 1)), w1, "step case 3: w after the fit")
-        require(_step_nodes(s, pid) == 0, "step case 3: two equal operations on the gradient's way were made one")
+        # Without the chain's backward: nothing is rewritten (both scales are on the gradient's way and stay two). With
+        # it (lane w1199's order rule, read through by lane w1200b against `_fuse_chains` as applied): the FIRST scale
+        # may not join the addition (z, which a gradient flows to, is read by the second scale between them); the
+        # SECOND may (no reader of z stands between it and the addition), so the step holds the product, the first
+        # scale, the chain (second scale, addition) and the sum: 4; with the chain's reduction the sum is the chain's
+        # last step: 3. z's two terms keep their order (the chain's, then the first scale's), so w is the same words.
+        var twice = (3 if _FOLDS else 4) if _THROUGH and _KEPT else 0
+        require(_step_nodes(s, pid) == twice, "step case 3: the step's description holds " + String(_step_nodes(s, pid))
+                + " operations, expected " + String(twice))
         return
     var data: List[Float32] = [1.0, 2.0]
     var x = tensor(s, data, dims2(1, 2))
@@ -310,7 +341,11 @@ def run_step_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], which: I
     _fit(s, pid, data, w, Float32(0.25))
     var w1: List[Float32] = [0.5, 0.0]
     same_words(values(s, w, dims2(2, 1)), w1, "step case 1: w after the fit through two maps")
-    require(_step_nodes(s, pid) == 0, "step case 1: a map a gradient flows through was rewritten")
+    # lane w1199: with the chain's backward the two maps are one chain (the product, the chain, the sum); with the
+    # chain's reduction too, the sum is that chain's last step (the product, the chain)
+    var maps = (2 if _FOLDS else 3) if _THROUGH and _KEPT else 0
+    require(_step_nodes(s, pid) == maps, "step case 1: the step's description holds " + String(_step_nodes(s, pid))
+            + " operations, expected " + String(maps))
 
 
 # The host column: each case on its own host session, the cases across host cores. The device column: DeviceExec

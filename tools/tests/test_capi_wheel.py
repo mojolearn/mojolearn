@@ -129,6 +129,12 @@ def test_the_core_wheel_must_carry_the_selector_and_its_program(tmp_path):
     problems, _ = W.audit_one(w, "9.9.9")
     assert any("no mojolearn_select (the library choice" in p for p in problems)
     assert not any("no libmojolearn_select.so" in p for p in problems)
+    # the native command line is required only where the package step made it (audit --require command-line): a package
+    # without it is whole
+    assert not any("command line" in p for p in problems)
+    assert any("no mojolearn/lib/mojolearn (the native command line" in p
+               for p in W.audit_one(w, "9.9.9", ("command-line",))[0])
+    assert W.executable("mojolearn/lib/mojolearn") and not W.executable("mojolearn/lib/mojolearn.json")
     assert W.executable("mojolearn/lib/mojolearn_select") and W.executable("libmojolearn_select.so")
     assert not W.executable("mojolearn/lib/columns.json")
     (tmp_path / "w").mkdir()
@@ -172,6 +178,7 @@ def _release_dist(tmp):
         "mojolearn/lib/libmojolearn_unit_linear.so": b"\x7fELF unit",
         "mojolearn/lib/libKGENCompilerRTShared.so": b"\x7fELF runtime",
         "mojolearn/lib/mojolearn_select": b"\x7fELF selector program",
+        "mojolearn/lib/mojolearn": b"\x7fELF command line",
         "mojolearn/lib/columns.json": b'{"columns": []}\n'}, **models),
         W.metadata("mojolearn-core", "9.9.9", "core", META, [], {}), "")
     nvidia = W.write_wheel(tmp, "mojolearn-nvidia", "9.9.9", TAG, {
@@ -233,6 +240,8 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     # (2026-12-15) the selector's program, runnable, for the adapters that link when they are built
     assert core[top + "lib/mojolearn_select"][1] == b"\x7fELF selector program"
     assert core[top + "lib/mojolearn_select"][0].mode == 0o755
+    # the native command line, runnable, for every language's package
+    assert core[top + "lib/mojolearn"][1] == b"\x7fELF command line" and core[top + "lib/mojolearn"][0].mode == 0o755
     # the C++ adapter without a checkout: its headers beside the C ones, its CMake package (the version file written
     # from its template), every directory a member of its own
     for h in sorted(NA.CPP_HEADER_DIR.glob("*.hpp")):

@@ -15,6 +15,8 @@ adding an estimator is one schema file and a rerun of both generators.
                                                        r | rust)
     python3 tools/ops/gen_adapters.py --lang descriptions  package headlines and language introductions
     python3 tools/ops/gen_adapters.py --lang citation  the citation copies, from capi/citation.json
+    python3 tools/ops/gen_adapters.py --lang cli       the native command line's table
+                                                       (src/cli/commands_generated.mojo)
     python3 tools/ops/gen_adapters.py --check          rc 1 when a file differs from what the manifest gives
                                                        (tools/ops/merge_checks.sh `schema`)
 
@@ -52,6 +54,7 @@ from adapter_templates import python_template  # noqa: E402
 from adapter_templates import matlab_template  # noqa: E402
 from adapter_templates import lean_template  # noqa: E402
 from adapter_templates import citation_template, descriptions  # noqa: E402
+from adapter_templates import cli_template  # noqa: E402
 from adapter_templates import names  # noqa: E402
 from adapter_templates import forms_expect  # noqa: E402
 # THE CROSS-LANGUAGE IDENTITY TEST's cases (one time, ad hoc, never part of CI / CD, verify, a release or a tier:
@@ -70,6 +73,8 @@ TEMPLATES[lean_template.LANG] = lean_template
 # not a language: the paper's citation from capi/citation.json into every package's citation file (its module note)
 TEMPLATES[citation_template.LANG] = citation_template
 TEMPLATES[descriptions.LANG] = descriptions
+# not a language: the command table of the native executable `mojolearn` (src/cli/), the one `python -m mojolearn` has
+TEMPLATES[cli_template.LANG] = cli_template
 # not a language: the C case runner of the one-time cross-language identity test (adapter_templates/cross_language.py)
 TEMPLATES[cross_language.LANG] = cross_language
 MANIFEST = SRC / "capi" / "mojolearn_api.json"

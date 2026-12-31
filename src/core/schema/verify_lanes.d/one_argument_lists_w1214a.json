@@ -1,0 +1,14 @@
+{"source": "lane w1214a (2026-12-31): a function whose reference takes one array or a tuple of them as ONE argument is called so by position in a session too. Worked by hand in its expect_source. Verify is started and judged through the exported C functions (mojolearn_verify_run). Fault arm: tools/identity_lanes/coverage_sabotage.tsv, block lane w1214a. Written, not run.",
+ "lanes": [
+  {"lane": "identity.w1214a.arrays-in-one-argument", "profile": "identity",
+   "note": "interpolate.make_splprep([x, y], k=1), the coordinates one list given by position as SciPy takes them, and the parameter it answers for each point. x and y are running sums, which give the float64 arrays. The tamper moves the first number of x.",
+   "expect": {"values": [0.0, 0.42857142857142855, 1.0], "atol": 1e-6},
+   "expect_source": "By hand: the running sums are x = (0, 3, 3) and y = (0, 0, 4), a path of legs 3 and 4, so the parameter is 0, 3 / 7 and 1. Fault arm w1214a-one-argument-as-the-rest: the list is read as the first of several arrays, itself one array of two tensors: REFUSED.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.0, 3.0, 0.0]}], "as": "$a"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [3], "data": [0.0, 0.0, 4.0]}], "as": "$b"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"dtype\": \"float64\"}"}, {"key": "inputs", "ref": "$a"}], "also": {"$x": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "cumsum"}, {"key": "arguments", "kind": "str", "text": "{\"a\": {\"@input\": 0}, \"axis\": 0, \"dtype\": \"float64\"}"}, {"key": "inputs", "ref": "$b"}], "also": {"$y": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "interpolate.make_splprep"}, {"key": "positional", "kind": "str", "text": "[[{\"@input\": 0}, {\"@input\": 1}]]"}, {"key": "arguments", "kind": "str", "text": "{\"k\": 1}"}, {"key": "inputs", "ref": "$x"}, {"key": "inputs", "ref": "$y"}], "also": {"$u": "field:outputs#3"}},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$u"}], "digest": true}]}
+ ]}

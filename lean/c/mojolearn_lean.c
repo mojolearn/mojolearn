@@ -3881,6 +3881,22 @@ LEAN_EXPORT lean_obj_res ml_lean_closed_words(b_lean_obj_arg cls, lean_obj_arg w
     return lean_io_result_mk_ok(v);
 }
 
+/* What the calling thread's last refusal is, as the core answers it (mojolearn_core_last_error_result), read by the one
+ * nested reader: `kind`, `message`, `text`, the refusal's named values, and `error`, `operation`, `argument`, `reason`,
+ * `supported`, `see`; none when the thread holds no refusal. */
+LEAN_EXPORT lean_obj_res ml_lean_last_refusal(lean_obj_arg world) {
+    (void)world;
+    ML_ENSURE();
+    int64_t result = 0;
+    int64_t rc = ml_core_last_error_result(&result);
+    if (rc != 0) return ml_io_error_text(ml_core_text("mojolearn_core_last_error_result", rc));
+    if (result == 0) return lean_io_result_mk_ok(ml_v_none());
+    lean_object *v = ml_result_value(result, 0);
+    ml_result_release(result);
+    if (v == NULL) return ml_io_error_text(t_err);
+    return lean_io_result_mk_ok(v);
+}
+
 /* scikit-learn's get_params(deep) WHOLE in ONE call (lane adopt-jl-lean, core-forms B4: mojolearn_estimator_get_params;
  * was Runtime.lean `getParams`: param_names then one get_param per key, 1 + N to 1 + 3N calls): the RESULT's fields by
  * key, read by the one nested reader (a model given the caller's own Estimator), as an Array (String x Value) in the

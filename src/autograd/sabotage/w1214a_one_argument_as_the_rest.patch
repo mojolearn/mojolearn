@@ -1,0 +1,10 @@
+diff --git a/autograd/function_bind.mojo b/autograd/function_bind.mojo
+--- a/autograd/function_bind.mojo
++++ b/autograd/function_bind.mojo
+@@ -283,4 +283,5 @@
+         var name = entry.copy()
+-        if entry.startswith("@*"):
++        # SABOTAGE w1214a-one-argument-as-the-rest (lane w1214a): one array or a tuple of them is read as every array left
++        if entry.startswith("@*") or entry.startswith("@|"):
+             how = TAKE_REST
+             name = String("@+") + _after(entry, 2)
