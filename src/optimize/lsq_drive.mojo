@@ -115,8 +115,8 @@ def lsq_inverse_kernel(sigma: PF, dst: PF, m: Int32, count: Int32):
     w1334)."""
     var i = _gid()
     if i < Int(m):
-        var at = i if count != Int32(1) else 0
-        dst[unsafe_offset=i] = _nd_div(Float32(1), sigma[unsafe_offset=at])
+        var which = i if count != Int32(1) else 0
+        dst[unsafe_offset=i] = _nd_div(Float32(1), sigma[unsafe_offset=which])
 
 
 def lsq_bounds_there(low_at: Int, lows: Int, low_lent: Bool, high_at: Int, highs: Int, high_lent: Bool, n: Int,

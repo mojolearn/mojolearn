@@ -395,9 +395,9 @@ struct LsmrWords(Movable):
         self._asked(L, ask)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             var ws = _at(self.words)
-            var d = src.at(d_first)
-            var c = src.at(c_first)
-            var x = src.at(x_first)
+            var d = src.host_at(d_first)
+            var c = src.host_at(c_first)
+            var x = src.host_at(x_first)
             for i in range(L.d):  # small-loop(over the head)
                 ws[i] = self.head[i]
             for k in range(n):  # small-loop(over the unknowns)

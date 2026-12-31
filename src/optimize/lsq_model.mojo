@@ -327,8 +327,10 @@ def model_curve_kernel(work: PF, m: Int32, pairs: Int32):
         said[t] = model_curve_word(parts, chunks, t)
 
 
-def model_unit_kernel(dst: PF, r: PF, diagonal: PF, ld: Int64, n: Int64):
-    """The n x n unit matrix, a thread a word, then the triangle's diagonal."""
+def model_unit_kernel(dst: PF, r: PF, rdiag: PF, ld: Int64, n: Int64):
+    """The n x n unit matrix, a thread a word, then the triangle's diagonal. (The parameter is not named as the host
+    method `LsqModel.diagonal` is: tools/ops/check_metal_pointers.py follows names, and that method reads a host list
+    by its address.)"""
     var e = _gid()
     var size = Int(n) * Int(n)
     if e < size:
@@ -337,7 +339,7 @@ def model_unit_kernel(dst: PF, r: PF, diagonal: PF, ld: Int64, n: Int64):
         x[e] = Float32(1) if e - i * Int(n) == i else Float32(0)
     elif e < size + Int(n):
         var k = e - size
-        var to = VF(diagonal)
+        var to = VF(rdiag)
         to[k] = VF(r)[k * Int(ld) + k]
 
 
@@ -415,8 +417,9 @@ struct LsqWords(Movable):
             self.held_free.append(ctx.enqueue_create_buffer[DType.int32](max(n, 1)))
 
     @always_inline
-    def at(self, first: Int) -> PF:
-        """In a CPU library: the words from `first` on."""
+    def host_at(self, first: Int) -> PF:
+        """In a CPU library: the words from `first` on. (Named so that no kernel's local shares its name: lane w1328
+        called it `at`, and the merge check `metalptr`, which follows names, reached `lsq_at` through it.)"""
         return lsq_at(Int(self.words.unsafe_ptr())).unsafe_offset(first)
 
     def view(self, first: Int, count: Int) raises -> DeviceBuffer[DType.float32]:
@@ -534,9 +537,9 @@ struct LsqModel(Movable):
     def diagonal(mut self, src: LsqWords, first: Int) raises:
         """D = the n words of the strip from `first` on, for the operations below. Enqueued."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var at = src.at(first)
+            var given = src.host_at(first)
             for k in range(self.n):  # small-loop(over the unknowns)
-                self.d[k] = at[unsafe_offset=k]
+                self.d[k] = given[unsafe_offset=k]
         else:
             var ctx = _ctx()
             var d = self.held[_M_D].copy()
@@ -592,7 +595,7 @@ struct LsqModel(Movable):
         words from `diag_first`, then its solve. Enqueued."""
         self.diagonal(src, d_first)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._reset_host(src.at(diag_first))
+            self._reset_host(src.host_at(diag_first))
         else:
             var ctx = _ctx()
             var roots = self.held[_M_ROOTS].copy()
@@ -734,7 +737,7 @@ struct LsqModel(Movable):
         another in the strip from `first` on, read there: (u, v), u <= v, at `pairs_at()` + v (v + 1) / 2 + u of the
         model's own words, where the stage that follows reads them (lane w1328). Enqueued; nothing read home."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._curves_host(VF(src.at(first)), count)
+            self._curves_host(VF(src.host_at(first)), count)
         else:
             var strip = src.held[0].copy()
             self._curves_device(_ctx(), _raw(strip).unsafe_offset(first), count)

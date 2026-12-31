@@ -288,7 +288,7 @@ struct LsqProblem(Movable):
         stay where the stage that judges the trial reads them (`left`, `sums` / `tail`). A replayed program's replay
         waits (optimize/lsq_asked.mojo), behind everything queued before it; the rest is enqueued."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var x_at = Int(src.at(first))
+            var x_at = Int(src.host_at(first))
             var y_at = Int(self.y.unsafe_ptr())
             var w_at = Int(self.w.unsafe_ptr())
             if self.whole:
@@ -319,7 +319,7 @@ struct LsqProblem(Movable):
         as the model's is (else r itself: the answer's fun). Enqueued, but for a replayed program's pulls."""
         var flags = self.flags | (LSQ_SCALED_R if scaled else 0)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._host_rows(Int(src.at(first)), flags)
+            self._host_rows(Int(src.host_at(first)), flags)
         else:
             var dx = src.view(first, self.n)
             lsq_rows_enqueue(_ctx(), self.dev, dx, flags, self.loss, self.f_scale)
