@@ -285,7 +285,6 @@ stats.chatterjeexi	order	ranks of y in the order of x
 stats.cramervonmises_2samp	order	ranks in the pooled sample
 stats.ecdf	order	the share of a sample below each value; the values are the sample, sorted
 stats.ecdf_confidence_interval	owed	Greenwood's formula of the probabilities and counts it is given
-stats.ecdf_evaluate	owed	it answers one of the probabilities it is given: a gather
 stats.estimated_cdf	owed	the methods that draw a line between two observations, in x and in y
 stats.fligner	order	ranks in the pooled sample
 stats.friedmanchisquare	order	ranks within a block
@@ -401,10 +400,7 @@ spatial.distance.russellrao	owed	a ratio of sums of the weights w; in u and v it
 spatial.distance.sokalsneath	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
 spatial.distance.yule	owed	a ratio of sums of the weights w; in u and v it counts the elements that differ
 spatial.tsearch	decision	which simplex holds a point
-stats.cumfreq	owed	the counts in weights; the lower limit and the width of a bin in the sample
 stats.mode	decision	the most frequent value
-stats.relfreq	owed	the shares in weights; the lower limit and the width of a bin in the sample
-stats.sigmaclip	owed	the limits, a mean and some deviations of the values kept; which are kept is a decision
 training.accumulation_is_aligned	decision	whether two counts divide
 utils.extmath.density	decision	a count of what is not zero
 utils.extmath.weighted_mode	owed	the score, a sum of the weights w; the value is a decision
