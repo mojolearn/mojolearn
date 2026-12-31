@@ -27,7 +27,7 @@ ROUTE SLOTS (filled by providers/python/member_forecast_boundary_door.mojo):
 MEMBER_OP_NEW parameters (Float64 words, 11): [0] kind 0; [1 .. 7] the
 order p, d, q and the seasonal order P, D, Q, s; [8] the trend's word
 (core/arima_trend_word.mojo: 0 none, 1 an intercept, bit j the power j of time, bit 30
-simple_differencing=False; the `k` of every native entry); [9] method code (the connected `arima_methods` table's code of `method`);
+simple_differencing=False, bits 26 to 28 what the fit searches; the `k` of every native entry); [9] method code (the connected `arima_methods` table's code of `method`);
 [10] maxiter.
 
 FITTED-STATE BLOCKS, in index order:
@@ -158,7 +158,8 @@ from arima.tsa_arima_run import _penalties
 from arima.tsa_arima_resident_run import arima_resident_words
 from arima.impl.css_body import ARIMA_FIT_STARTS, ARIMA_METHOD_MLE
 from core.arima_trend_word import (
-    ARIMA_ASKS_VARIANCE, ARIMA_WORD_END, arima_keeps_differences, arima_trend_check, arima_trend_count, arima_trend_intercept,
+    ARIMA_ASKS_VARIANCE, ARIMA_WORD_END, arima_frees_ar, arima_keeps_differences, arima_trend_check, arima_trend_count,
+    arima_trend_intercept,
 )
 from tsa.exog_rows import forecast_exog_rows
 from tsa.forecast_admit import forecast_admit_series
@@ -895,6 +896,15 @@ def _interval(slot: _SlotP, call: _CallP, start: Int, steps: Int, forecast: Bool
     # a filter whose steps do not run at their steady state, over gaps or with the differences in its state, tells its own
     # variances: the predict of the same entry with one bit more in the trend's word, into a buffer the bounds are made from
     var kept = arima_keeps_differences(trend) and order[1] + order[4] > 0
+    if arima_frees_ar(trend) and not kept:
+        if order[1] + order[4] == 0:
+            kept = True  # (no steady state to start in: its first predictions' errors are unbounded, which the filter says)
+        else:
+            var known = order[1] + order[6] * order[4] + max(order[0] + order[6] * order[3], order[2] + order[6] * order[5] + 1)
+            if start < min(known, n_obs):
+                raise Error("ValueError: ARIMA: with enforce_stationarity=False a series differenced before the fit has no "
+                    + "interval at its first " + String(known) + " values, which find the model's state; start there or "
+                    + "later, or use simple_differencing=False")
     # (an infinite value was refused at the fit, so a word of the slot that is not finite is a gap: one flag comes home)
     var gaps = not member_handoff_finite(call[].route, slot[].there[0][].slot.view()) if slot[].series_at < 0 else _has_gaps(
         _series(slot), batch * n_obs)

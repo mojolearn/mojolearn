@@ -37,7 +37,7 @@ comptime FORECASTER_LINES: StaticString = """
 VAR.forecast|stated||#coefs|forecast
 Theta.predict,OptimizedTheta.predict,DynamicTheta.predict,DynamicOptimizedTheta.predict,AutoTheta.predict,Theta.predict_interval,OptimizedTheta.predict_interval,DynamicTheta.predict_interval,DynamicOptimizedTheta.predict_interval,AutoTheta.predict_interval,Theta.forecast,OptimizedTheta.forecast,DynamicTheta.forecast,DynamicOptimizedTheta.forecast,AutoTheta.forecast,Theta.forecast_interval,OptimizedTheta.forecast_interval,DynamicTheta.forecast_interval,DynamicOptimizedTheta.forecast_interval,AutoTheta.forecast_interval|stated||model,initial_smoothed,alpha,theta,#texts model_|theta
 ETS.predict,ETS.predict_interval,ETS.forecast,ETS.forecast_interval|stated||model,damped,season_length,alpha,beta,gamma,phi,#texts model_|smoothing
-ARIMA.predict,ARIMA.forecast,ARIMA.predict_interval,ARIMA.forecast_interval|stated||order,seasonal_order,trend,method,simple_differencing|arima
+ARIMA.predict,ARIMA.forecast,ARIMA.predict_interval,ARIMA.forecast_interval|stated||order,seasonal_order,trend,method,simple_differencing,enforce_stationarity|arima
 AutoARIMA.predict,AutoARIMA.forecast,AutoARIMA.predict_interval,AutoARIMA.forecast_interval|stated||#whole order_|arima
 GARCH.forecast|stated||p,o,q,mean,dist,power,lags,x,hold_back,rescale|garch
 UnobservedComponents.forecast,UnobservedComponents.predict|stated||level,trend,irregular,stochastic_level,stochastic_trend,seasonal,freq_seasonal,cycle,autoregressive,exog,use_exact_diffuse|components

@@ -125,7 +125,7 @@
    "expect": [{"values": [1.0, 21.0], "atol": 1e-4}],
    "estimator": "LinearRegression", "construct": {}, "fit": false,
    "calls": [{"make": "UMAP", "refusal": "UMAP: angular_rp_forest=True is refused", "values": [{"key": "angular_rp_forest", "kind": "bool", "integer": 1}]},
-             {"make": "ARIMA", "refusal": "enforce_stationarity=False is refused", "values": [{"key": "enforce_stationarity", "kind": "bool", "integer": 0}]},
+             {"make": "ARIMA", "refusal": "validate_specification=False is refused", "values": [{"key": "validate_specification", "kind": "bool", "integer": 0}]},
              {"make": "ARIMA", "refusal": "missing must be 'none'", "values": [{"key": "missing", "kind": "str", "text": "drop"}]},
              {"make": "DRLearner", "refusal": "DRLearner: trimming_threshold= is refused", "values": [{"key": "trimming_threshold", "kind": "float", "number": 0.1}]},
              {"make": "GaussianCopula", "refusal": "GaussianCopula: allow_singular=True is refused", "values": [{"key": "allow_singular", "kind": "bool", "integer": 1}]},

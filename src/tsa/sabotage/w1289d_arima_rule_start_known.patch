@@ -1,0 +1,7 @@
+--- a/tsa/rules_series_arima.mojo
++++ b/tsa/rules_series_arima.mojo
+@@ -397,3 +397,3 @@
+             spreads.append(sigma2 if i < r else f)
+-        if spec.free and i < r:
++        if spec.free and i < 0:  # SABOTAGE w1289d-arima-rule-start-known: the unknown state is taken as 0
+             # an observation of an unknown state finds the first one and adds no term (arima/impl/wide_body.mojo FREE:

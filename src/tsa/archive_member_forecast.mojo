@@ -22,7 +22,9 @@ Cost: once per save or load; the save reads the blocks in place (the three split
 file members), the load reads the members in place (the three joined blocks built once). Nothing per call or row.
 """
 from std.memory import bitcast
-from core.arima_trend_word import ARIMA_KEEPS_DIFFERENCES, arima_keeps_differences, arima_trend_shift
+from core.arima_trend_word import (
+    ARIMA_TREND_BITS, arima_concentrates, arima_frees_ar, arima_frees_ma, arima_keeps_differences, arima_trend_shift,
+)
 from core.native_archive_read import NativeArchiveDecoded
 from core.native_archive_reader import (
     NativeArchivePlan, native_archive_holtwinters_plan, archive_f64, archive_i32,
@@ -198,7 +200,7 @@ def archive_load_arima(members: List[NativeArchiveDecoded], exog: Bool, saved: S
     if trend == "polynomial":
         # a list: entry j is bit j of the trend's word (core/arima_trend_word.mojo), the meta word `k`
         var entries = List[Int]()
-        var left = w[7] & (ARIMA_KEEPS_DIFFERENCES - 1)
+        var left = w[7] & ARIMA_TREND_BITS
         while left > 0:  # small-loop(the polynomial's entries)
             entries.append(left & 1)
             left >>= 1
@@ -207,6 +209,12 @@ def archive_load_arima(members: List[NativeArchiveDecoded], exog: Bool, saved: S
         load.put(String("trend"), archive_value_none() if trend == "none" else archive_value_text(trend))
     if arima_keeps_differences(w[7]):
         load.put(String("simple_differencing"), archive_value_bool(False))
+    if arima_frees_ar(w[7]):
+        load.put(String("enforce_stationarity"), archive_value_bool(False))
+    if arima_frees_ma(w[7]):
+        load.put(String("enforce_invertibility"), archive_value_bool(False))
+    if arima_concentrates(w[7]):
+        load.put(String("concentrate_scale"), archive_value_bool(True))
     if arima_trend_shift(w[7]) != 0:
         load.put(String("trend_offset"), archive_value_int(arima_trend_shift(w[7]) + 1))
     load.put(String("method"), archive_value_text(archive_saved_text(members, String("method"))))

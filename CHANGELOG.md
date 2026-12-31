@@ -120,7 +120,9 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `'russellrao'`, `'sokalsneath'` and `'yule'`, and every one of them cuML's `algorithm='rbc'`.
 - **`GradientBoosting`** takes CatBoost's `score_function='SolarL2'`, `'LOOL2'` and `'SatL2'` with `use_pointwise_searcher=True`.
 - **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
-- **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation.
+- **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation; `enforce_stationarity=False` and
+  `enforce_invertibility=False`, a fit of any autoregressive or moving-average terms, explosive ones too; and
+  `concentrate_scale=True`, a search without `sigma2`.
 - **`UMAP`** takes umap-learn's `transform_seed` (default 42), which seeds `transform` in the place of `random_state`: a transform's answer changes; and `metric='canberra'`, `'correlation'`, `'haversine'` and `'braycurtis'`.
   Its neighbor graph is measured by `metric='hamming'`, `'jaccard'`, `'dice'`, `'rogerstanimoto'`, `'sokalmichener'`, `'russellrao'`,
   `'sokalsneath'`, `'yule'`, `'seuclidean'` and `'mahalanobis'` too (`metric_kwds` holds `'sigma'` or `'vinv'`).
