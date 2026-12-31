@@ -1573,6 +1573,80 @@ def _adjoint_record(xi: List[Int64], mut floats: List[Float32], mut params: List
     return words^
 
 
+struct UmAsked(Movable):
+    """What `um_record_asked` answers of a record: whether it holds a function node, the words of each of its inputs
+    in order and the words of its one output (0 where the record is damaged or has another count of outputs: the
+    lowering's own words then refuse it)."""
+    var asks: Bool
+    var inputs: List[Int]
+    var outputs: Int
+
+    def __init__(out self):
+        self.asks = False
+        self.inputs = List[Int]()
+        self.outputs = 0
+
+
+def _count_of(shape: List[Int64]) -> Int:
+    """The elements of a shape's words (the rank, then the extents); a scalar is one."""
+    var count = 1
+    for e in range(1, len(shape)):  # small-loop(a shape's axes: at most 8)
+        count *= Int(shape[e])
+    return count
+
+
+def um_record_asked(xi: List[Int64], what: String) -> UmAsked:
+    """WHICH EVALUATOR A RECORD TAKES (lane w1245), read once when a solve is planned and only for a program that packed
+    no plan: `asks` when a node is a Session.function node (codes 310 and 311), whose program the point evaluator cannot
+    run and the asking evaluator answers (usermodel/asked.mojo). The nodes' words are read past as they are, whatever
+    their operation. Never raises: a damaged record answers `asks` False, and the lowering refuses it in its words."""
+    var found = UmAsked()
+    try:
+        _asked_read(xi, what, found)
+    except:
+        found.asks = False
+    return found^
+
+
+def _asked_read(xi: List[Int64], what: String, mut found: UmAsked) raises:
+    """`um_record_asked`'s reading; raises where the record is damaged."""
+    if True:
+        var r = _Words()
+        var version = r.take(xi, what)
+        _need(version >= 1 and version <= 3, what, -1, "an unknown program record version")
+        var n_in = r.take(xi, what)
+        var sizes = List[Int]()
+        for _ in range(n_in):  # small-loop(the program's inputs)
+            sizes.append(_count_of(_shape_words(xi, r, what)))
+        if version != 1:
+            for _ in range(n_in):  # small-loop(the inputs' kinds, read past)
+                _ = r.take(xi, what)
+        var n_p = r.take(xi, what)
+        for _ in range(n_p):  # small-loop(the parameters' shapes, read past)
+            _ = _shape_words(xi, r, what)
+        if version == 3:
+            for _ in range(n_p):  # small-loop(the parameters' kinds, read past)
+                _ = r.take(xi, what)
+        var nn = r.take(xi, what)
+        var asks = False
+        for _ in range(nn):  # driver-loop: over the program's nodes (their words, once per planned solve)
+            var code = r.take(xi, what)
+            asks = asks or code == _OPS_FUNCTION or code == _OPS_FUNCTION_OUTPUT
+            var na = r.take(xi, what)
+            _need(na >= 0, what, -1, "a damaged argument count")
+            r.at += na
+            var ni = r.take(xi, what)
+            _need(ni >= 0, what, -1, "a damaged integer count")
+            r.at += ni
+            _ = r.take(xi, what)  # its float count
+        var n_out = r.take(xi, what)
+        if n_out == 1:
+            _ = r.take(xi, what)  # the output's reference
+            found.outputs = _count_of(_shape_words(xi, r, what))
+        found.asks = asks
+        found.inputs = sizes^
+
+
 def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: String, node: Int) raises:
     """Refuse node `node` when it is a Session.function node (or one more output of one), naming the function; returns
     for every other code. `words_at`: where in the record the node's integer words begin (-1: not known). DECIDED BY
@@ -1580,7 +1654,9 @@ def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: Strin
     launch, one problem a device thread, with no launch, no allocation and no call out of the kernel, and takes each
     instruction's value, tangent and adjoint from a fixed sequence of seam operations. A public function is a whole
     call of the library (its admission, its buffers, its own launches) and has no such per-point form, so a program
-    that holds one cannot be a UserObjective; it is refused here, before any work, on the refusing path only."""
+    that holds one cannot be lowered; it is refused here, before any work, on the refusing path only. Lane w1245: the
+    callers that take such a program never come here: they ask `um_record_asked` first and hand the solver's body the
+    asking evaluator (usermodel/asked.mojo); the words below name them."""
     if code != _OPS_FUNCTION and code != _OPS_FUNCTION_OUTPUT:
         return
     var name = String("")
@@ -1600,8 +1676,11 @@ def _refuse_function_node(xi: List[Int64], words_at: Int, code: Int, what: Strin
         called = "the function '" + name + "'"
     raise Error("ValueError: " + what + ": node " + String(node) + " calls " + called + " (Session.function). A "
                 + "program that an optimizer, a root finder or an integrator evaluates is differentiated instruction "
-                + "by instruction at every point it tries, and a function call has no such form: write that part of "
-                + "the model from " + _language() + ", or apply the function to the solver's result")
+                + "by instruction at every point it tries, and a function call has no such form here. "
+                + "mojolearn.optimize.minimize takes such a program as its objective with method='L-BFGS-B' or "
+                + "'Nelder-Mead' (the program is run by the library at every point the method asks); for any other "
+                + "solver write that part of the model from " + _language() + ", or apply the function to the "
+                + "solver's result")
 
 
 def um_file_name(path: String) -> String:

@@ -1,0 +1,7 @@
+--- a/interpolative/rules_interpolative.mojo
++++ b/interpolative/rules_interpolative.mojo
+@@ -263,3 +263,3 @@
+         var second = _down(s, s.p.mul(rest, _times(s, moved, weight, pairs)), pairs)
+-        move = s.p.add(move, second)
++        _ = second  # SABOTAGE w1236a-values-columns-still: the columns chosen do not turn towards what the rank leaves out
+     return s.p.add(known, move)

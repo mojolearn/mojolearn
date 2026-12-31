@@ -49,6 +49,8 @@ from x_prep.stats_transforms_entry import stats_transforms_fn_v1, SY_FN_ABI, SY_
 from x_prep.stats_nulls_entry import stats_nulls_fn_v1, SX_FN_ABI, SX_FN_OPERATION_COUNT
 # lane w810: scipy.stats' normal_inverse_gamma and random_table, one core entry for both columns
 from x_prep.stats_joint_entry import stats_joint_fn_v1, SX2_FN_ABI, SX2_FN_OPERATION_COUNT
+# lane w1241: scipy.stats.mstats, one core entry for both columns
+from x_prep.stats_masked_entry import stats_masked_fn_v1, MA_FN_ABI, MA_FN_OPERATION_COUNT, MA_FN_TABLE_SLOT
 from x_prep.stats_kde_entry import stats_kde_fn_v1, KE_FN_ABI, KE_FN_OPERATION_COUNT, KE_LAW_SLOT
 # lane w816: the distribution objects' compute entry of each column (metricsfn/function_rows_dist_law.mojo's own), for the
 # quantiles of sobol_indices' variables; core/seam_law_objects.mojo: inlined in the single library, the laws unit's in a split one
@@ -57,17 +59,17 @@ from core.seam_law_objects import seam_law_objects_device, seam_law_objects_host
 from x_prep.seam_prep import seam_scorecard_ops_host, seam_scorecard_ops_device
 
 #: the tables this file routes, for the refusal's words (one line)
-comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.summary.v1, mojolearn.stats.pairs.v1, mojolearn.stats.shares.v1, mojolearn.stats.ranks.v1, mojolearn.stats.goodness.v1, mojolearn.stats.multiple.v1, mojolearn.stats.bins.v1, mojolearn.stats.vectors.v1, mojolearn.stats.covariance.v1, mojolearn.stats.matrices.v1, mojolearn.stats.qmc.functions.v1, mojolearn.stats.transforms.v1, mojolearn.stats.nulls.v1, mojolearn.stats.joint.v1, mojolearn.stats.kde.v1"
+comptime FN_F2A_ROUTE_TABLES = "mojolearn.stats.functions.v1, mojolearn.stats.t_ci.v1, mojolearn.stats.measures.v1, mojolearn.stats.ktests.v1, mojolearn.stats.summary.v1, mojolearn.stats.pairs.v1, mojolearn.stats.shares.v1, mojolearn.stats.ranks.v1, mojolearn.stats.goodness.v1, mojolearn.stats.multiple.v1, mojolearn.stats.bins.v1, mojolearn.stats.vectors.v1, mojolearn.stats.covariance.v1, mojolearn.stats.matrices.v1, mojolearn.stats.qmc.functions.v1, mojolearn.stats.transforms.v1, mojolearn.stats.nulls.v1, mojolearn.stats.joint.v1, mojolearn.stats.kde.v1, mojolearn.stats.mstats.v1"
 
 #: The corrections entry's address slot of the statistics request (x_prep/stats_entry.mojo THE REQUEST).
 comptime _CORRECTIONS_SLOT = 6
 
 
 def fn_f2a_route_serves(table: String) -> Bool:
-    """At most nineteen compares per table; no state. (Lane w815, the merge of lanes w805 and w810: both lanes' tables, and
+    """At most twenty compares per table; no state. (Lane w815, the merge of lanes w805 and w810: both lanes' tables, and
     gaussian_kde's, which had its route below and was not named here.)"""
     return (table == KE_FN_ABI or table == CV_FN_ABI or table == SX2_FN_ABI or table == SX_FN_ABI or table == SY_FN_ABI or table == SJ_FN_ABI or table == SZ_FN_ABI or table == SH_FN_ABI or table == SB_FN_ABI or table == SQ_FN_ABI or table == SG_FN_ABI or table == SR_FN_ABI or table == SW_FN_ABI or table == STATS_FN_ABI or table == STATS_TCI_ABI or table == SM_FN_ABI or table == SK_FN_ABI
-            or table == SU_FN_ABI or table == SV_FN_ABI)
+            or table == SU_FN_ABI or table == SV_FN_ABI or table == MA_FN_ABI)
 
 
 def fn_f2a_route(table: String) raises -> FunctionRoute:
@@ -97,6 +99,15 @@ def fn_f2a_route(table: String) raises -> FunctionRoute:
             route.companion(SK_FN_TABLE_SLOT, seam_scorecard_ops_host())
         else:
             route.companion(SK_FN_TABLE_SLOT, seam_scorecard_ops_device())
+        return route^
+    if table == MA_FN_ABI:
+        # lane w1241: the masked arrays' programs run on this column's x_prep route, and the functions of the other tables of this
+        # file over the arrays they fill; the companion is ktests' own, for ks_2samp
+        var route = FunctionRoute(EntryRef(stats_masked_fn_v1, entry_ref_word(m, v, MA_FN_OPERATION_COUNT)))
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            route.companion(MA_FN_TABLE_SLOT, seam_scorecard_ops_host())
+        else:
+            route.companion(MA_FN_TABLE_SLOT, seam_scorecard_ops_device())
         return route^
     if table == SU_FN_ABI:
         # lane w765: the summary statistics' programs run on this column's x_prep route; no companion

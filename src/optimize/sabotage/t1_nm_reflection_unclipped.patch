@@ -7,6 +7,6 @@ diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
          comptime if BOUNDED:
 -            _clip_to(xr, lo, hi, n)
 +            pass  # SABOTAGE (t1-nm-reflection-unclipped): the reflected point left outside the box
-         var fxr = _nm_eval(kind, xr, n, A, b, m, alpha, tmp)
+         var fxr = _nm_eval[ASKS](kind, xr, n, A, b, m, alpha, tmp)
          nfev += 1
          var shrink = False

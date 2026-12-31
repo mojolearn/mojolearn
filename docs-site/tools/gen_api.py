@@ -166,6 +166,11 @@ FAMILIES = [
      "Solutions of an equation that reads its own past, with constant, time-dependent and state-dependent delays, and their "
      "gradients.",
      ("dde",), (), set()),
+    ("fem", "Finite elements",
+     "Meshes of intervals, triangles, quadrilaterals, tetrahedra and hexahedra, Lagrange elements, the assembly of mass, "
+     "stiffness, advection, elasticity, source and boundary forms into sparse matrices and vectors, Dirichlet conditions, "
+     "and their gradients.",
+     ("fem",), (), set()),
     ("odr", "Orthogonal distance regression",
      "Fits of a model of your own to data with errors in both variables, explicit and implicit, with their uncertainties and "
      "gradients.",

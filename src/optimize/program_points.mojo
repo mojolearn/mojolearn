@@ -13,6 +13,7 @@ each once a call through optimize/seam_program_points.mojo:
 Both run on this library's column: the host's cores, or one device thread a number. No state.
 
 CARE: once per call; the values are formed in parts only where they pass QUAD_MOST_VALUES words."""
+from core.device_lent import device_view
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.member_state_entry import member_state_find
 from optimize.device import _down64, _opt_ctx
@@ -42,8 +43,9 @@ def sobol_points(address: Int, n: Int, d: Int, seed: UInt64) raises:
 
 
 def engine_points(address: Int, handle: Int, n: Int, d: Int, seed: UInt64) raises:
-    """(lane w1237) The next n points, d float64 numbers each, of the stats.qmc engine `handle`, which the call moves on by n; of 0 the
-    first n of a scrambled Halton sequence of `seed`. At `address`, by rows."""
+    """(lane w1237) The next n points, d float64 numbers each, of the stats.qmc engine `handle`, of d dimensions (the caller read them of its
+    record: sampling/sampling_entry.mojo `_engine_dimension`), which the call moves on by n; of 0 the first n of a scrambled Halton sequence
+    of `seed`. At `address`, by rows: words of this library's column, on a device the caller's own there (one context: `_opt_ctx`)."""
     var tables = List[QmcTable](capacity=1)
     var first = 0
     if handle == 0:
@@ -51,21 +53,15 @@ def engine_points(address: Int, handle: Int, n: Int, d: Int, seed: UInt64) raise
     else:
         var entry = member_state_find(handle)
         ref record = entry[].record
-        if (record.name != "Halton" and record.name != "Sobol" and record.name != "LatinHypercube"
-                and record.name != "PoissonDisk"):
-            raise Error("ValueError: `qmc_engine` must be an instance of `scipy.stats.qmc.QMCEngine` or `None`.")
-        if Int(record.words[1]) != d:
-            raise Error("ValueError: `d` must be consistent with dimension of `qmc_engine`.")
         var bits = Int(record.words[QMC_W_BITS]) if record.name == "Sobol" else 30
         first = qmc_engine_tables(entry[].state, QMC_HALTON, d, bits, n, 1, tables)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         qmc_fill_host[DType.uint64](tables[0], UInt64(first), n, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=address))
     else:
         var ctx = _opt_ctx()
-        var points = ctx.enqueue_create_buffer[DType.uint64](n * d)
-        qmc_fill_device[DType.uint64](ctx, tables[0], UInt64(first), n, points.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
-        _down64(ctx, points, n * d, address)
-        _ = len(points)  # read by the copy, to its wait
+        var points = device_view[DType.uint64](ctx, address, n * d)
+        qmc_fill_device[DType.uint64](ctx, tables[0], UInt64(first), n, points.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())  # (waits)
+        _ = points^
     _ = len(tables)
 
 

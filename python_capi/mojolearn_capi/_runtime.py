@@ -6193,7 +6193,19 @@ def _usable(slot):
 # ---- the estimator
 
 
-_REQUIRED = object()
+class _Required:
+    """The default of a required argument that stands after an optional one (torch's gather(input, dim, index)): never sent,
+    so the core refuses a call without it. One object, compared by identity."""
+    __slots__ = ()
+
+    def __repr__(self):
+        return "<required>"
+
+    def __reduce__(self):
+        return "_REQUIRED"
+
+
+_REQUIRED = _Required()
 
 
 class _Unset:
@@ -6370,6 +6382,43 @@ def _part_of(whole, name):
     if not _is_record(whole):
         return None
     return whole.get(name) if isinstance(whole, dict) else getattr(whole, name, None)
+
+
+def _is_masked(x):
+    """Whether x is a numpy.ma.MaskedArray, by its type."""
+    return _np is not None and issubclass(type(x), _np.ma.MaskedArray)
+
+
+def _unmasked(x):
+    """The values of an array argument that has a mask beside it (the manifest's "mask_of"): a numpy.ma.MaskedArray's own
+    data, or the argument as given. Of a list or tuple of samples, each item's. Layout only."""
+    if _is_masked(x):
+        return x.data
+    if isinstance(x, (list, tuple)) and any(_is_masked(item) for item in x):
+        return [_unmasked(item) for item in x]
+    return x
+
+
+def _mask_given(x, mask, name):
+    """The mask sent with array argument x: `mask` as given, or the numpy.ma.MaskedArray x's own (none where it masks
+    nothing); of a list or tuple of samples, one each."""
+    if _is_masked(x):
+        if mask is not None:
+            raise _type_error("%s is given twice: the array is a numpy masked array, which has a mask" % name)
+        return None if x.mask is _np.ma.nomask else _np.ma.getmaskarray(x)
+    if isinstance(x, (list, tuple)) and any(_is_masked(item) for item in x):
+        if mask is not None:
+            raise _type_error("%s is given twice: a sample is a numpy masked array, which has a mask" % name)
+        return [_np.ma.getmaskarray(item) if _is_masked(item) else _np.zeros(_np.shape(item), dtype=bool) for item in x]
+    return mask
+
+
+def _as_masked(values, mask):
+    """Two outputs as one numpy.ma.MaskedArray (the manifest's "python_masked"), its mask None where nothing is masked, as
+    numpy's own; the values as they are where they are no numpy array (an answer that stayed on a device keeps its mask
+    beside it: `_function_call`)."""
+    marks = _np.asarray(mask) != 0
+    return _np.ma.MaskedArray(values, mask=marks if marks.any() else _np.ma.nomask)
 
 
 def _as_bytes(x, text=""):
@@ -9586,6 +9635,14 @@ class _FittedObject:
         made._change(*change)
         return made
 
+    def _remember(self, held, answer):
+        """A method's answer, kept for the next ones (lane w1232a, scipy.odr's ODR.run and restart): `output` is the answer,
+        and each name of `held` the output of it that the methods go on from."""
+        self.output = answer
+        for name, field in held.items():  # small-loop(a name or two)
+            setattr(self, name, getattr(answer, field))
+        return answer
+
     def _beside(self, cls, name, answer, asked, given):
         """Another object of class `cls` from a method's answer, as `_like`, held under `name`; with `asked`, a tuple of it
         and the answer's further outputs, one for each of the arguments `given`, None for one not given
@@ -9647,6 +9704,26 @@ class _FittedObject:
 
     def __repr__(self):
         return "<%s object: %s>" % (type(self).__name__, ", ".join(self._holds))
+
+
+def _ready_object(cls):
+    """The one object of a class whose constructor needs no argument, for its module to hold under the class's name (lane
+    w1232a, the schema's "ready": scipy.odr.unilinear is a Model, not a class). Its fit is called when the object is first
+    read, once, so that an import calls nothing; what the fit answered is then put in place whole."""
+    ready = object.__new__(cls)
+
+    def read(self, name):
+        if self is not ready or "_holds" in self.__dict__ or name.startswith("__"):
+            raise AttributeError("%r object has no attribute %r" % (cls.__name__, name))
+        made = object.__new__(cls)
+        cls.__init__(made)
+        self.__dict__.update(made.__dict__)
+        return getattr(self, name)
+
+    def state(self):  # (a copy or a pickle of an object that nothing has read yet)
+        return dict(self.__dict__ if self._holds else ())
+    cls.__getattr__, cls.__getstate__ = read, state
+    return ready
 
 
 # ---- the public functions (ABI 9; generated wrappers in _generated_functions.py)
@@ -9959,6 +10036,10 @@ def _function_call_body(f, arrays, values, outs=()):
         elif form == "or_array":
             # lane w779: one array itself (a nested list too), or a TUPLE of arrays, the key once per item (SciPy's xi)
             items = tuple((key, item) for item in a) if type(a) is tuple else ((key, a),)
+        elif form == "one_alone":
+            # audit w1235a: SciPy's args: a sequence's items (an array's are its first axis'), or one value given alone
+            several = _is_seq(a) or (hasattr(a, "__array_interface__") and getattr(a, "shape", ()) != ())
+            items = tuple((key, item) for item in a) if several else ((key, a),)
         elif form == "named":
             # an ARRAY LIST of named items: {name: array}, each keyed "<list>.<name>" (ABI 11, audit-p3-f6a N6')
             if not isinstance(a, dict):
@@ -10304,6 +10385,19 @@ def _function_call_body(f, arrays, values, outs=()):
                     outputs[k] = pair(*[outputs[k][..., i] for i in range(len(nt["fields"]))])
                 else:
                     outputs[k] = pair(*_ints_of(outputs[k], float))
+    masked = f.fn_forms.get("python_masked")
+    if masked and _np is not None:
+        # lane w1241 (the manifest's "python_masked"): values and mask as one numpy.ma.MaskedArray, scipy.stats.mstats' own
+        by = {names[k]: k for k in range(no)}
+        for name, mask in masked.items():  # small-loop(the function's masked outputs: one)
+            value, marks = outputs[by[name]], outputs[by[mask]]
+            if isinstance(value, (float, _np.generic)) or (isinstance(value, _np.ndarray) and value.ndim == 0):
+                # (audit w1241a: one number: numpy's `masked` in its place, as SciPy's reductions answer)
+                outputs[by[name]] = _np.ma.masked if marks is not None and float(marks) != 0 else value
+                drop.add(by[mask])
+            elif isinstance(value, _np.ndarray) and isinstance(marks, _np.ndarray):
+                outputs[by[name]] = _as_masked(value, marks)
+                drop.add(by[mask])
     if drop:
         keep = [k for k in range(no) if k not in drop]
         outputs = [outputs[k] for k in keep]
@@ -11079,6 +11173,17 @@ def _item(value, k, default=None):
         return value if k == 0 else default
     items = tuple(value)
     return items[k] if k < len(items) else default
+
+
+def _end_of(value, k, default):
+    """Item k of an argument that is a pair of values, or one value for both, or None for neither (audit w1241a:
+    scipy.stats.mstats' limits): an item left out is `default`, the value's default object (nothing is sent); None itself, an
+    argument or an item, is sent as None. Selection, never computing."""
+    if value is None:
+        return None
+    if not isinstance(value, (tuple, list)):
+        return value
+    return value[k] if k < len(value) else default
 
 
 def _state_given(value, other):

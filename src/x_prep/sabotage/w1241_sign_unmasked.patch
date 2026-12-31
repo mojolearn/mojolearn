@@ -1,0 +1,11 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -402,6 +402,6 @@
+     """q = [X, M, DST]; t = value: -1, 0 or 1, 0 where it is masked; NaN for NaN."""
+     var x = _get_d(f, p(q, 0) + 2 * t)
+     var r = D64_ZERO
+-    if not _masked(f, p(q, 1), t):
++    if r == D64_ZERO:  # SABOTAGE w1241-sign-unmasked: a masked value has its sign
+         r = D64_NAN if disnan(x) else (D64_ONE if dgt(x, D64_ZERO) else (dneg(D64_ONE) if dlt(x, D64_ZERO) else D64_ZERO))
+     _put_d(f, p(q, 2) + 2 * t, r)

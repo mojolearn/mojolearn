@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -771,7 +771,7 @@
+     values, masked past them, where its own mask is 1, and (FINITE) where it is no finite number. A place without a value holds 0."""
+     var at = p(q, 5) + t * p(q, 6)
+     var x = D64_ZERO
+-    var off = True
++    var off = False  # SABOTAGE w1241-row-past-end-counts: a place without a value is not masked
+     if t < p(q, 2):
+         x = _get_d(f, p(q, 0) + 2 * t)
+         off = _masked(f, p(q, 1), t) or (p(q, 7) != 0 and disnan(dsub(x, x)))

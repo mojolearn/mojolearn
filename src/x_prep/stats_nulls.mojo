@@ -32,6 +32,7 @@ from x_prep.stats_goodness import AK_CONTINUOUS, AK_MIDRANK, ak_term
 from x_prep.stats_graphcorr import GC_N, run_gc_unit
 from x_prep.stats_kde import KD_N, run_kd_unit
 from x_prep.stats_logrank import LR_N, run_lr_unit
+from x_prep.stats_masked import MA_N, run_ma_unit
 from x_prep.stats_measures import _get_d, _pearson_p, _put_d
 from x_prep.stats_sensitivity import SI_N, run_si_unit
 from x_prep.stats_summary import SU_BLOCK
@@ -130,7 +131,12 @@ comptime SN_SENSITIVITY = SN_BOUNDED + FB_N
 comptime SN_LOGRANK = SN_SENSITIVITY + SI_N
 #: the discrete distributions of vectors under arrays of parameters (x_prep/stats_vectors_many.mojo VM_*; lane w816)
 comptime SN_VECTORS = SN_LOGRANK + LR_N
-comptime SN_N = 30 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N + LR_N + VM_N
+#: the statistics of masked arrays (x_prep/stats_masked.mojo MA_*; lane w1241), then Maritz and Jarrett's sums, and the quantiles
+#: given by two plotting positions
+comptime SN_MASKED = SN_VECTORS + VM_N
+comptime SN_JARRETT = SN_MASKED + MA_N
+comptime SN_GIVEN = SN_JARRETT + 1
+comptime SN_N = 32 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N + LR_N + VM_N + MA_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -1184,12 +1190,35 @@ def sn_quantile_unit(t: Int, f: FP, q: IP):
                     g = D64_ZERO if deq(g, D64_ZERO) and deq(dfloor(half), half) else D64_ONE
                 if dlt(at, D64_ZERO):
                     g = D64_ZERO
-            if dlt(j, D64_ZERO):
-                g = D64_ZERO
-            var low = _get_d(f, line + 2 * _inside(j, kept))
-            var high = _get_d(f, line + 2 * _inside(up, kept))
-            value = dadd(dmul(dsub(D64_ONE, g), low), dmul(g, high))
+            value = _between(f, line, kept, j, up, g)
     _put_d(f, p(q, 7) + 2 * t, value)
+
+
+@always_inline
+def _between(f: FP, line: Int, kept: Int, j: D64, up: D64, share: D64) -> D64:
+    """The share between the sorted values at the places j and up, each held to the line's; none where j lies before it."""
+    var g = D64_ZERO if dlt(j, D64_ZERO) else share
+    var low = _get_d(f, line + 2 * _inside(j, kept))
+    var high = _get_d(f, line + 2 * _inside(up, kept))
+    return dadd(dmul(dsub(D64_ONE, g), low), dmul(g, high))
+
+
+def sn_given_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, n, VALID, P, m, POSITIONS, DST]; t = c m + k: line c's quantile at its k-th probability by the plotting positions alphap
+    and betap at POSITIONS (scipy.stats.mstats.mquantiles), at p n + alphap + p (1 - alphap - betap). A unit of its own (audit
+    w1241a), so that no quantile of `sn_quantile_unit` asks whether it is one of these. NaN as there."""
+    var m = p(q, 4)
+    var c = t // m
+    var kept = ldi(f, p(q, 2) + 2 * c)
+    var pr = _get_d(f, p(q, 3) + 2 * t)
+    var value = D64_NAN
+    if kept > 0 and not _p_is_bad(pr):
+        var alphap = _get_d(f, p(q, 5))
+        var shift = dadd(alphap, dmul(pr, dsub(dsub(D64_ONE, alphap), _get_d(f, p(q, 5) + 2))))
+        var at = dadd(dmul(pr, dfrom_int(kept)), shift)
+        var up = dfloor(at)
+        value = _between(f, p(q, 0) + 2 * c * p(q, 1), kept, dsub(up, D64_ONE), up, dsub(at, up))
+    _put_d(f, p(q, 6) + 2 * t, value)
 
 
 @always_inline
@@ -1248,6 +1277,31 @@ def sn_davis_unit(t: Int, f: FP, q: IP):
                 s = davis_block[True](f, line, one, two, nn, kept, first, last)
             else:
                 s = davis_block[False](f, line, one, two, nn, kept, first, last)
+    _put_d(f, p(q, 6) + 2 * t, s)
+
+
+def sn_jarrett_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, n, VALID, P, m, nb, REC]; t = (c m + k) nb + b: `sn_davis_unit` under the beta law (j - 1, n - j), j = int(p n + 1/2):
+    the sums of Maritz and Jarrett's standard error of a quantile (scipy.stats.mstats.mjci). NaN where the law has a shape of 0."""
+    var nb = p(q, 5)
+    var which = t // nb
+    var c = which // p(q, 4)
+    var kept = ldi(f, p(q, 2) + 2 * c)
+    var pr = _get_d(f, p(q, 3) + 2 * which)
+    var s = D64_NAN
+    if kept > 0 and not _p_is_bad(pr):
+        var nn = dfrom_int(kept)
+        var j = dto_int(dfloor(dadd(dmul(pr, nn), D64_HALF)))
+        if j > 1 and j < kept:
+            var line = p(q, 0) + 2 * c * p(q, 1)
+            var first = (t - which * nb) * SU_BLOCK
+            var last = min(kept, first + SU_BLOCK)
+            s = D64_ZERO
+            if first < last:
+                comptime if is_apple_gpu():
+                    s = davis_block[True](f, line, dfrom_int(j - 1), dfrom_int(kept - j), nn, kept, first, last)
+                else:
+                    s = davis_block[False](f, line, dfrom_int(j - 1), dfrom_int(kept - j), nn, kept, first, last)
     _put_d(f, p(q, 6) + 2 * t, s)
 
 
@@ -1390,3 +1444,9 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         run_lr_unit[OP - SN_LOGRANK](t, f, q)
     elif OP >= SN_VECTORS and OP < SN_VECTORS + VM_N:
         run_vm_unit[OP - SN_VECTORS](t, f, q)
+    elif OP >= SN_MASKED and OP < SN_MASKED + MA_N:
+        run_ma_unit[OP - SN_MASKED](t, f, q)
+    elif OP == SN_JARRETT:
+        sn_jarrett_unit(t, f, q)
+    elif OP == SN_GIVEN:
+        sn_given_unit(t, f, q)

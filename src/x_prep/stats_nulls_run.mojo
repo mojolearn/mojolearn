@@ -17,7 +17,7 @@ from x_prep.prep_encode_prog_run import EncProgram
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_measures import SM_WIDEN
 from x_prep.stats_nulls import (
-    SN_AD, SN_ARRANGE, SN_CENTRE, SN_CHUNK, SN_COUNT, SN_FOLD, SN_NULL, SN_PVALUE, SN_ROW, SN_SUM, SN_UNIFORM, SNN_PEARSON, SNR_PEARSON,
+    SN_AD, SN_ARRANGE, SN_CENTRE, SN_CHUNK, SN_COUNT, SN_FOLD, SN_MERGE, SN_NULL, SN_PVALUE, SN_ROW, SN_SUM, SN_UNIFORM, SNN_PEARSON, SNR_PEARSON,
 )
 from x_prep.stats_summary import SU_BLOCK
 from x_prep.stats_ktests import SK_DIST, SK_DIST_PPF
@@ -48,6 +48,33 @@ def sorted_lines64(mut prog: EncProgram, x: Int, n: Int, d: Int, dst: Int = NO_D
     var out = dst if dst != NO_DST else other
     prep_program_stage(prog.program, SY_UNKEY, count, cur, out)
     return out
+
+
+def merged_with_places(mut prog: EncProgram, keys: Int, n: Int, d: Int, mut places: Int, mut spare: Int) -> Int:
+    """The d lines of n keys at `keys` sorted, stable, each key's place before the sort (int words) at `places`; `spare`: as many words
+    as the keys, free once the sort has run. (Lane w1241: the levels of x_prep/stats_nulls_entry.mojo `_sorted_with_places`, named:
+    the masked arrays of x_prep/stats_masked_run.mojo sort keys of their own by them.)"""
+    var count = n * d
+    var cur = keys
+    var other = prog.work(2 * count)
+    var held = prog.work(count)
+    var idle = prog.work(count)
+    var from_ = -1
+    var width = 1
+    while True:  # driver-loop: over the merge levels (log n, at least one: it writes the places)
+        prep_program_stage(prog.program, SN_MERGE, count, cur, from_, n, width, other, held)
+        var turned = cur
+        cur = other
+        other = turned
+        from_ = held
+        held = idle
+        idle = from_
+        width *= 2
+        if width >= n:
+            break
+    places = from_
+    spare = other
+    return cur
 
 
 def seed_words(mut prog: EncProgram, seed: UInt64) -> Int:

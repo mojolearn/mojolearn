@@ -1,13 +1,54 @@
 {
- "doc": "THE TYPED FORMS CASES A LANGUAGE DOES NOT CALL, EACH WITH ITS REASON (hand-written, reviewed; read by tools/ops/adapter_templates/forms_expect.py). Every case of src/capi/tests/stand_in/expected_calls.json is called by every language; a case its generated adapter does not offer and that is not listed here fails tools/ops/gen_adapters.py, naming it. Per language: \"functions\" and \"estimators\" by path / class name, or \"value_kinds\": every case sending a value of that kind.",
+ "doc": "THE TYPED FORMS CASES A LANGUAGE DOES NOT CALL, EACH WITH ITS REASON (hand-written, reviewed; read by tools/ops/adapter_templates/forms_expect.py). Every case of src/capi/tests/stand_in/expected_calls.json is called by every language; a case its generated adapter does not offer and that is not listed here fails tools/ops/gen_adapters.py, naming it. Per language: \"functions\" and \"estimators\" by path / class name, or \"value_kinds\": every case sending a value of that kind. \"left\": the words of a generated file's lines that say what it leaves out (its LEFT lines and the list at its head), each with why that is no name a user lacks; tools/tests/test_gen_names_offered.py fails on a line whose words are not here.",
+ "python": {
+  "left": {
+   "offered as fit().": "STL's seasonal and trend are its parameters, as in statsmodels, and the fitted series are the result's",
+   "is the runtime's": "one method of every estimator (check, vendor_used, numeric_mode_used, digest_), which answers for this class too",
+   "its maker function: the name make_scorer is taken": "the class itself has the name of its maker and is called as it"
+  }
+ },
  "mojo": {
   "value_kinds": {
    "estimator": "the Mojo adapter's function entry (mojo_api.functions.function_call) takes named values that hold no model: a function taking an estimator setting is reached through the estimator's own struct, not a function case"
+  },
+  "left": {
+   "save / load: the model file does not serve this class": "the core writes no model file for the class; save_state and load_state serve it",
+   "function is this method": "the top-level check(estimator, X, method=...) is the method",
+   "a Mojo method form has one return type": "predict_std is Python's predict(X, return_std=True)",
+   "the struct is that object": "the attribute is the estimator itself"
   }
  },
  "julia": {
-  "functions": {
-   "cumsum": "Julia's Base exports cumsum: the generator never defines a package-level function of a Base name (it would shadow Base for every `using Mojolearn`), so the Julia adapter does not offer the plain-array cumsum; a Julia caller reaches the same body through Session's cumsum method (Base.cumsum(::Session, ...))"
+  "left": {
+   "read it with attribute(model, ": "a field of the model's struct has the name; attribute(model, name) reads the fitted value",
+   "is the runtime's, which answers it for every model": "one function of every model",
+   "every module binds eval; call train(model, false)": "Julia's eval cannot be extended without changing what every module's eval does; train(model, false) is the same call",
+   "is returned as its JSON String": "the value is there, as text: the package depends on no JSON reader",
+   "is read as its JSON String": "the value is there, as text: the package depends on no JSON reader",
+   "a C-only part of ": "a part of an argument that Julia passes whole"
+  }
+ },
+ "lean": {
+  "left": {
+   "the adapter's own call (a hidden method of the construction)": "no public method of any language",
+   "which answers it for every model": "one function of every model",
+   "a Lean array is a value; the output is returned": "Lean has no array another function writes: the answer is returned"
+  }
+ },
+ "r": {
+  "left": {
+   "are given by name in R": "every argument is there, by its name",
+   "R writes no caller's array in place": "R has no array another function writes: the answer is returned",
+   "R has no bfloat16 type": "the argument is there; an array of bfloat16 has no R type",
+   "a C-only part of ": "a part of an argument that R passes whole"
+  }
+ },
+ "matlab": {
+  "left": {
+   "function is this method": "the top-level check(estimator, X, method=...) is the method",
+   "MATLAB writes no caller's array in place": "MATLAB has no array another function writes: the answer is returned",
+   "MATLAB has no bfloat16 type": "the argument is there; an array of bfloat16 has no MATLAB type",
+   "a C-only part of ": "a part of an argument that MATLAB passes whole"
   }
  }
 }

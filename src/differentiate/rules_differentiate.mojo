@@ -72,6 +72,8 @@ def _product_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         return False
     if not r.wants(grad_at):
         return True  # (x or args alone asks for a gradient: refused by its name)
+    if grad_at == x_at or grad_at == args_at:
+        return False  # (one tensor given as the gradient and as x or args: the rule has a part of its derivative)
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
     if root < 0:
@@ -107,7 +109,7 @@ def _product_rule(call: RuleCall, mut r: RuleBuild, arguments: String) raises ->
         given = p.reshape(given, own)
     var moved = p.mul(slopes, given)
     r.give(grad_at, moved)  # (an axis of args' inputs in front is summed by `give`)
-    r.refuse_answer(False, String(_NOT_FINITE))
+    r.refuse_answer(False, String("a value of the answer is not finite, and has no derivative: a second derivative of the function is not finite at x"))
     return True
 
 
@@ -124,6 +126,10 @@ def differentiate_rule(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: S
         return False
     if not (r.wants(x_at) or r.wants(args_at)):
         return True  # (a step alone asks for a gradient: refused by its name)
+    var step_at = call.array("initial_step")
+    var side_at = call.array("step_direction")
+    if (r.wants(step_at) and (step_at == x_at or step_at == args_at)) or (r.wants(side_at) and (side_at == x_at or side_at == args_at)):
+        return False  # (one tensor given as a step and as x or args: refused as a step alone is)
     var doc = JsonDoc()
     var root = rule_opened(arguments, doc)
     if root < 0:

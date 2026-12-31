@@ -33,6 +33,7 @@ from x_prep.prep_x_record import (
 )
 from x_prep.host_zero_arena import HostZeroArena
 from core.device_route import DeviceRoute
+from core.fold_x_word import fold_x_slot, fold_x_word
 from core.member_abi import MemberCall, MemberPlan
 from core.member_families import MEMBER_FAMILY_SELECT
 from core.member_route_rule import MEMBER_ROUTE_DEVICE, MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
@@ -81,7 +82,7 @@ def fn_prog_run(route: DeviceRoute, mut prog: EncProgram, owners: List[Int]) rai
     """Run `prog` once on `route`'s x_prep transport (module note). `owners[k]` is the address of the native words
     of owner k (the owner index a builder recorded with `enc_input`, as the door's `EncProg.own` returned it: 0, 1,
     ... in the order the caller owned them); owner -1 is the program's own words. Returns the run's storage."""
-    return fn_prog_run_kept(route, prog, owners, List[Int](), List[Int]())
+    return _run(route, prog, owners, List[Int]())
 
 
 def _kept_place(inputs: List[XprepRunInput], offset: Int) -> Int:
@@ -97,6 +98,20 @@ def fn_prog_run_kept(route: DeviceRoute, mut prog: EncProgram, owners: List[Int]
     """`fn_prog_run` with words that stay on the device (lane w891, x_prep/fn_prog_lent.mojo; both lists empty: the ordinary
     run). `sources[k]`: the resident slot that holds owner k's words, -1 (or no entry) for the host words of `owners[k]`.
     `kept`: three words an answer that is copied into a slot and never downloaded: its arena offset, its words, the slot."""
+    if len(sources) == 0:
+        return _run(route, prog, owners, kept)
+    var words = owners.copy()
+    for k in range(min(len(sources), len(words))):  # small-loop(the program's owners: a handful, in a call that was lent one)
+        if sources[k] >= 0:
+            words[k] = fold_x_word(sources[k])
+    return _run(route, prog, words, kept)
+
+
+def _run(route: DeviceRoute, mut prog: EncProgram, owners: List[Int], kept: List[Int]) raises -> FnProgRun:
+    """The one run. ONE FORM of an owner's words: a host address, or, negative, the hand-off word (core/fold_x_word.mojo) of the
+    resident slot that holds them. Every array is given its form before the run, so an entry reads the array that another entry
+    of this library left in a slot (x_prep/stats_masked_run.mojo) as it reads the caller's own. (Audit w1241a: the test of the
+    word stands in the place of the test of the list `sources`, so a run over host arrays tests an input as often as it did.)"""
     prog.check_bound()
     var flags = route.flags
     var has_out_or_scratch = (flags & (PREP_ROUTE_OUT | PREP_ROUTE_SCRATCH)) != 0
@@ -111,8 +126,8 @@ def fn_prog_run_kept(route: DeviceRoute, mut prog: EncProgram, owners: List[Int]
         if record.owner >= len(owners):
             raise Error("RuntimeError: mojolearn core: a function program names owner " + String(record.owner)
                 + " of " + String(len(owners)))
-        if record.owner < len(sources) and sources[record.owner] >= 0:
-            inputs.append(XprepRunInput(record.offset, record.words, 0, sources[record.owner], False, 0, False, 0, 0, 0))
+        if owners[record.owner] < 0:  # (a host address is never negative)
+            inputs.append(XprepRunInput(record.offset, record.words, 0, fold_x_slot(owners[record.owner]), False, 0, False, 0, 0, 0))
             continue
         var put = (ranges and dev_put and record.words >= _PUT_WORDS
                    and not _in_out(prog, record.offset, record.words))

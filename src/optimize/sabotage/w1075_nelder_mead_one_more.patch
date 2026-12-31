@@ -2,7 +2,7 @@ diff --git a/optimize/min_body.mojo b/optimize/min_body.mojo
 --- a/optimize/min_body.mojo
 +++ b/optimize/min_body.mojo
 @@ -653,7 +653,7 @@
-         fsim[unsafe_offset=k] = _nm_eval(kind, sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
+         fsim[unsafe_offset=k] = _nm_eval[ASKS](kind, sim.unsafe_offset(k * n), n, A, b, m, alpha, tmp)
      var nfev = n + 1
      _nm_sort(sim, fsim, n, row)
 -    var it = 1  # (scipy's count: the first simplex is the first iteration)

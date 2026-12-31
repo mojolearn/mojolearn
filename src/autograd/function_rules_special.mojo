@@ -24,22 +24,22 @@ WHICH FUNCTIONS HAVE NO ROW, AND WHY (every function of core/schema/functions/sp
     signal/rules_special_written.mojo's, lane w1097); and any function given a complex argument. Of a real argument the parts of hankel1, h1vp and kelvin are jv and yv, jvp and yvp, and
     ber to keip, which have rows
   - zetac, voigt_profile: signal/rules_special_written.mojo has their rules (lane w919)
-  - no closed derivative in any argument: the inverses in an order or a
-    shape, stdtridf, bdtrik, bdtrin, btdtria, btdtrib, fdtridfd, gdtrib, nbdtrik, nbdtrin, pdtrik, chdtriv, chndtridf,
-    nctdtridf, ncfdtridfn, ncfdtridfd (every partial derivative of an inverse is divided by the derivative in that
-    order); mathieu_a, mathieu_b, pro_cv, obl_cv (the derivative of a characteristic value is an integral of the
-    square of its function)
-  - elliprj: its derivatives are divided differences of R_J and R_D by p - x, p - y and p - z, and where p is near one of
-    the others their values are integrals that no function of the library answers without that division
+  - an integral for a derivative, a sum over points that no expression of one element holds: the inverses in an order or a
+    shape (stdtridf, bdtrik, bdtrin, btdtria, btdtrib, fdtridfd, gdtrib, nbdtrik, nbdtrin, pdtrik, chdtriv, chndtridf,
+    nctdtridf, ncfdtridfn, ncfdtridfd), whose rule is signal/rules_shapes.mojo's; mathieu_a, mathieu_b, pro_cv and obl_cv
+    (their rows here name their arguments, for the rows that call them), and elliprj: signal/rules_characteristic.mojo's
+    (lane w1247)
+  - ellip_harm, ellip_harm_2, ellip_normal: signal/rules_ellipsoidal.mojo; the nodes of roots_jacobi and its kin, and
+    Mathieu's coefficients: signal/rules_characteristic.mojo
   - legendre_p, assoc_legendre_p, sph_legendre_p: the answer has one more axis than its arguments, the value and its
     derivatives in turn; eval_legendre and lpmv are the elementwise functions
   - functions of whole numbers (factorial2, factorialk, stirling2, bernoulli, euler) and those that answer tables,
-    zeros, nodes or coefficients (the *_zeros, roots_*, *_seq, *_all, *_coef functions, lqn, lqmn, lmbda, riccati_*,
-    ellip_*): not elementwise functions of a real argument
+    zeros, nodes or coefficients (the *_zeros, roots_*, *_seq, *_all, *_coef functions, lqn, lqmn, lmbda, riccati_*):
+    not elementwise functions of a real argument
 In a row with derivatives, "-" stands beside
   - an order or a shape whose derivative is no function of the library: the order of a Bessel, Struve, parabolic cylinder,
-    zeta, polygamma or exponential integral function, the shapes of the incomplete gamma and beta functions and of the
-    laws built on them, the upper and lower parameters of the hypergeometric functions, wright_bessel's a and b,
+    zeta, polygamma or exponential integral function, the shapes of the incomplete gamma and beta functions and of the laws
+    built on them (served beside this table: signal/rules_shapes.mojo), the parameters of 1F1, 2F1 and U, wright_bessel's a and b,
     besselpoly's lmb and nu, the parameters q, c and cv of the wave functions
   - a whole number: the degree of a polynomial, a number of trials or of samples, diric's n, multigammaln's d
 A polynomial's own parameters (Jacobi's alpha and beta, the shifted ones' p and q, Gegenbauer's and Laguerre's alpha) have a

@@ -17,7 +17,7 @@ derivative in the library's functions.
   lqn, lqmn             Q'' = (2 z Q' - (n (n + 1) - m^2 / (1 - z^2)) Q) / (1 - z^2)
   riccati_jn, riccati_yn   S'' = (k (k + 1) / x^2 - 1) S
   lmbda                 L'' = -L - (2 v + 1) L' / x
-  pbdv_seq, pbvv_seq    D'' = (x^2 / 4 - v - 1/2) D
+  pbdv_seq, pbvv_seq    D'' = (x^2 / 4 - v - 1/2) D;  pbdn_seq, of the orders 0, 1, .., the same of its complex values
 
 REFUSED in words: a complex argument (a pair is not told from two real numbers here), an order or a degree, diff_n = 2, orders
 below 1 of the parabolic cylinder functions.
@@ -34,7 +34,7 @@ comptime ORDERS_FIRST = 20600
 comptime ORDER_NAMES: StaticString = """
 hankel1,hankel1e,hankel2,hankel2e,h1vp,h2vp,kelvin,lambertw,modfresnelp,modfresnelm,wofz
 legendre_p,legendre_p_all,assoc_legendre_p,assoc_legendre_p_all,sph_legendre_p,sph_legendre_p_all
-lqn,lqmn,riccati_jn,riccati_yn,lmbda,pbdv_seq,pbvv_seq
+lqn,lqmn,riccati_jn,riccati_yn,lmbda,pbdv_seq,pbvv_seq,pbdn_seq
 """
 
 
@@ -61,7 +61,7 @@ def fn_orders_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[Lis
         other = (call.output + 2) % 4
     elif (call.name == "special.lqn" or call.name == "special.lqmn" or call.name == "special.riccati_jn"
           or call.name == "special.riccati_yn" or call.name == "special.lmbda" or call.name == "special.pbdv_seq"
-          or call.name == "special.pbvv_seq"):
+          or call.name == "special.pbvv_seq" or call.name == "special.pbdn_seq"):
         other = 1 - call.output
     if other >= 0:
         outputs.append(other)
@@ -93,7 +93,7 @@ def fn_orders_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> I
     if name.startswith("sph_legendre"):
         word = String("theta")
     elif (name == "kelvin" or name.startswith("modfresnel") or name.startswith("riccati") or name == "lmbda"
-          or name.startswith("pb")):
+          or name == "pbdv_seq" or name == "pbvv_seq"):
         word = String("x")
     var z = s.arg(word)
     if z < 0:
@@ -102,7 +102,7 @@ def fn_orders_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> I
         if s.needs[k] and call.array_keys[k] != word:
             return -1
     var complex_answer = (name.startswith("hankel") or name == "h1vp" or name == "h2vp" or name == "kelvin" or name == "lambertw"
-                          or name.startswith("modfresnel") or name == "wofz")
+                          or name.startswith("modfresnel") or name == "wofz" or name == "pbdn_seq")
     if complex_answer != call.complex:
         return -1
     var slope: Int
@@ -143,6 +143,14 @@ def _complex_slope(call: RuleCall, mut s: RuleStatement, name: String, z: Int) r
         if name == "hankel2e":
             return s.p.add(made, _turned(s, s.answer, Float32(1)))
         return made
+    if name == "pbdn_seq":
+        if call.output == 0:
+            return s.others[0]
+        if call.output != 1 or call.out_shape.ndim != 2 or s.p.shapes[z].count() != 1:
+            return -1
+        var orders = s.p.reshape(_counting(s.p, call.out_shape.d[0]), [call.out_shape.d[0], 1])
+        return s.formula(String("(0.25*z*z-n-0.5)*f"), [String("f"), String("z"), String("n")],
+                         [s.others[0], s.p.reshape(z, [1, 1]), orders])
     if name == "kelvin":
         if call.output < 2:
             return s.others[0]

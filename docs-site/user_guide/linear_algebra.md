@@ -252,9 +252,9 @@ sli.estimate_spectral_norm(A)                            # the largest singular 
   products are asked: `sli.svd(L, 20)` costs about seventy of them, whatever its size. For a sparse matrix, give
   `sparse.linalg.aslinearoperator(A)`.
 * The numbers are float32, so a precision below about `1e-6` counts rounding as rank.
-* In a recording session `proj` has its gradient in the matrix, at the columns chosen; the three reconstructions have theirs in
-  what they are made of, `id_to_svd`'s `S` in `B` and `proj`, `svd`'s `S` in a matrix of the rank asked for, and the estimates of a
-  norm in the matrix once they have reached it. A rank and an order of columns have none.
+* In a recording session `proj` and `svd`'s `S` have their gradients in the matrix, at the columns chosen; the three
+  reconstructions have theirs in what they are made of, `id_to_svd`'s `S` in `B` and `proj`, and the estimates of a norm in the
+  matrix once they have reached it, all for real and complex matrices. A rank and an order of columns have none.
 
 ## Sparse matrices
 

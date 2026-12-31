@@ -693,6 +693,8 @@ class Stubs:
             found = "Mapping[str, %s]" % found
         elif a.get("or_array"):
             found = "%s | tuple[%s, ...]" % (found, found)
+        elif a.get("python_one_alone"):
+            found = "Sequence[%s] | %s" % (found, found)  # (SciPy's args: one value alone is its one item)
         elif a.get("list"):
             found = "Sequence[%s]" % found
         if a.get("from_result"):
@@ -746,7 +748,7 @@ class Stubs:
             types.setdefault(name, FORMS["flag"])
         for name in m.get("python_tuple_keyword") or {}:
             types[name] = optional(FORMS["tuple of keyword arrays"])
-        if m.get("arrays_named") and not pt.dict_of_params(m):
+        if m.get("arrays_named") and not pt.dict_of_params(m) and not pt.flattened(m):
             name = pt.dict_argument(m)
             both = len(m["arrays"]) == 1 and m["arrays"][0].get("variadic")
             form = FORMS["named or listed arrays" if both else "named arrays"]
@@ -777,13 +779,14 @@ class Stubs:
             types[pt.star_list(f)] = FORMS["input"]
         for name in f.get("python_pair") or {}:
             types[name] = optional(FORMS["pair of bounds"])
-        each = pt.tuples_of_each(f)
         for a in list(f["arrays"]) + list(f["params"]):
             held = a.get("python_tuple")
             if isinstance(held, dict):
-                alone = held.get("alone") is True or held["param"] in each
+                alone = held.get("alone") in (True, "each")
                 types[held["param"]] = union(types.get(held["param"], FORMS["tuple of values"]),
                                              FORMS["tuple of values"], *([FORMS["input"]] if alone else []))
+                if a in f["params"] and held.get("alone") == "each":  # (None: none of the values, `_end_of`)
+                    types[held["param"]] = optional(types[held["param"]])
         for name in f.get("python_given") or {}:
             types[name] = union(types.get(name, FORMS["value object"]), "str" if "text" in f["python_given"][name]
                                 else FORMS["value object"])
@@ -1172,6 +1175,7 @@ class Stubs:
             return self.state(f["python_class"])
         gone = set(f["sizes_outputs"]) | {o["name"] for o in f["outputs"] if o.get("python_hidden")}
         gone |= {o["result_word"] for o in f["outputs"] if o.get("result_word")}
+        gone |= set((f.get("python_masked") or {}).values())  # (lane w1241: joined into its values)
         outs = [o for o in f["outputs"] if o["name"] not in gone]
         typed = [(o["name"], self.function_output(f, o)) for o in outs]
         found = self.function_form(file, f, where, helper, outs, typed, self.present(outs, chosen or {}))
@@ -1413,7 +1417,7 @@ class Stubs:
         lines = self.class_head(name, self.write(file, base), e["doc"])
         given = self.construct_types(e)
         for n in params:
-            if n not in attributes and n not in defs:
+            if n not in attributes and n not in defs and _called(values.get(n)) != "_LiveAttribute":
                 kept = given[n] if n != e.get("varargs") else optional("Sequence[%s]" % given[n])
                 lines += self.held(file, n, kept, "", members)
         methods = {}
@@ -1505,6 +1509,9 @@ class Stubs:
         """The lines of an assignment of an estimator's class body: a fitted attribute, a property, a shared method."""
         called = _called(value)
         a = attributes.get(n)
+        if called == "_LiveAttribute" and a is None:  # (a property with a parameter's name: Sequential.layers)
+            value = value.args[1]
+            called = _called(value)
         if a is not None:
             if a.get("python_method"):  # (the reference spells it as a method of no argument)
                 return self.define(file, n, "self", self.attribute_type(e, a), pt.attribute_doc(a), "    ", members)
@@ -1586,6 +1593,8 @@ class Stubs:
     def object_def(self, file, module, name, cls):
         """The lines of a public object: its class, or the function that answers one (make_interp_spline)."""
         o = self.object_rows[(module, name)]
+        if o.get("ready"):  # (lane w1232a: scipy.odr.unilinear, the object itself)
+            return ["%s: %s" % (name, self.write(file, "@O:%s.%s@" % (module, o["makes"])))]
         node = self.fdefs[cls]
         types = self.object_types(o)
         if o["same_name"]:
@@ -1599,6 +1608,8 @@ class Stubs:
         shown = [n for n, v in values.items() if n in DUNDERS and isinstance(v, ast.Name)]
         fields = {} if not made else {**{n: types.get(n, "Varies") for n in o["holds"]},
                                       **{n: "int" if value else "NDArray" for n, value in o["keeps"]}}
+        if made and plan.object_remembers(o):  # (lane w1232a: the last answer, and what the methods take of it)
+            fields.update((n, "Varies") for n in ["output"] + plan.object_remembers(o))
         members = frozenset(n for n in [*defs, *fields] if not n.startswith("_"))
         base = "_FittedObject" if made else "@O:%s.%s@" % (module, o["makes"])
         lines = self.class_head(name, self.write(file, base), o["doc"])
@@ -1637,7 +1648,11 @@ class Stubs:
             found = self.array_type(a["spec"], where) if a["array"] else self.value_type(a["spec"], where)
             types[a["name"]] = optional(found) if a["held"] else found
         another = "@O:%s.%s@" % (o["module"], m["answers"]) if m["answers"] else None
-        if m.get("python_beside"):
+        if name == "__call__" and "()" in plan.object_operators(o, "spellings"):  # (lane w1232a: p(q) is another object)
+            same = "@O:%s.%s@" % (o["module"], o["name"])
+            types[m["own"][0]["name"]] = union(types[m["own"][0]["name"]], same)
+            answer = "%s | Varies" % same
+        elif m.get("python_beside"):
             answer = union(another, "Varies")
         elif m["answers"] and m["in_place"]:
             answer = "Self" if m.get("returns") == "self" else "Varies" if m.get("returns") else "None"

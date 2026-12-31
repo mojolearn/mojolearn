@@ -1,0 +1,8 @@
+diff --git a/signal/rules_characteristic.mojo b/signal/rules_characteristic.mojo
+--- a/signal/rules_characteristic.mojo
++++ b/signal/rules_characteristic.mojo
+@@ -123,3 +123,3 @@
+     var wave = String("mathieu_sem") if odd else String("mathieu_cem")
+-    var text = String("x=1.40625*(k+0.5);y=") + wave + "(m,q,x);y*y&2*cosdg(2*x)*y*y"
++    var text = String("x=1.40625*(k+0.5);y=") + wave + "(m,q,x);y*y&cosdg(2*x)*y*y"
+     var parts = _formula(s.p, text, names, values, List[String]())

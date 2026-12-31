@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_nulls.mojo b/x_prep/stats_nulls.mojo
+--- a/x_prep/stats_nulls.mojo
++++ b/x_prep/stats_nulls.mojo
+@@ -1214,7 +1214,7 @@
+     var value = D64_NAN
+     if kept > 0 and not _p_is_bad(pr):
+         var alphap = _get_d(f, p(q, 5))
+-        var shift = dadd(alphap, dmul(pr, dsub(dsub(D64_ONE, alphap), _get_d(f, p(q, 5) + 2))))
++        var shift = dmul(pr, dsub(dsub(D64_ONE, alphap), _get_d(f, p(q, 5) + 2)))  # SABOTAGE w1241-alphap-unread: the first plotting position is not added
+         var at = dadd(dmul(pr, dfrom_int(kept)), shift)
+         var up = dfloor(at)
+         value = _between(f, p(q, 0) + 2 * c * p(q, 1), kept, dsub(up, D64_ONE), up, dsub(at, up))

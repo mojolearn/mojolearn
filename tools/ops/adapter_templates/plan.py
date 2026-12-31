@@ -641,6 +641,8 @@ PYTHON_ONLY_KEYS = {
     "python_zip": "Python's list of tuples of the outputs' items",
     "python_gather": "Python's tuple with several outputs as one dict or object, as SciPy's (fmin_l_bfgs_b's d, brentq's "
                      "RootResults); every other language reads the outputs by name",
+    "python_masked": "Python's numpy.ma.MaskedArray of an output and its mask, as scipy.stats.mstats answers; every other "
+                     "language reads the two outputs by name",
     "undefined_returns": "Python returns the caller's own object when the core answers undefined (NaN); a typed "
                          "language returns the NaN",
     "python_dict_data": "Python's dict of arrays, one call per key",
@@ -672,6 +674,9 @@ PYTHON_ONLY_KEYS = {
     "result_word": "the output whose word Python's None reads",
     # (lane thin6-core, item 1: "python_nested" moved to CORE_READ_KEYS: the core answers the tuple of tuples)
     # function array keys
+    "mask_of": "the array this one is the mask of (1: the value does not count): every language gives both by name; one whose "
+               "own arrays say which values are missing (`array_masks`) also splits such an array into both: Python a "
+               "numpy.ma.MaskedArray, R an NA, Julia a missing",
     "as_bytes": "Python's buffer protocol (any exporter's raw bytes)",
     "as_bytes_text": "Python's refusal words for an object that exports no buffer",
     # (lane last-py, core11 R7: "none_item_text" moved to CORE_READ_KEYS: the core refuses the None item in its words)
@@ -688,6 +693,8 @@ PYTHON_ONLY_KEYS = {
                     "models.config.plan_for); every other language names it once, by its own path",
     "python_operators": "Python's operator spelling of a SPEC value (k1 + k2, k1 * k2 for the kernels); every other "
                         "language constructs the named Sum / Product itself",
+    "python_one_alone": "Python takes one value alone for this ARRAY LIST of one item (SciPy's args=2.0 for args=(2.0,)); every "
+                        "other language passes the list",
     "python_list": "Python takes this ARRAY LIST as ONE positional list (the old signature f(data, *, ...)), not as "
                    "*args; every other language passes the list as it always does",
     "python_value_object": "Python's == and hash() of an immutable SPEC record by its parameters (a config); other "
@@ -1765,7 +1772,9 @@ def frozen_laws(functions):
     """lane w805 (gen_function_schema.py `object_takes_frozen`: scipy.stats.make_distribution(stats.gamma)): {a frozen module:
     {"object": the row of the function that takes it, "text": that function's argument for the name, "name": the
     distribution's, "names": [(a held name, the function's argument)] in the held order}}, of the frozen modules beside the
-    object's own module that have the function it needs and hold nothing it has no argument for."""
+    object's own module that have the function it needs and hold no array it has no argument for. The shapes are arrays: a
+    held VALUE beside them (levy_stable's parameterization) is none, and keeps its own name, which the function has not (a
+    language that writes its arguments out asks `law_names`)."""
     out = {}
     rows = [o for o in objects(functions) if o.get("takes_frozen")]
     for o in rows:
@@ -1775,13 +1784,20 @@ def frozen_laws(functions):
             parent, _, name = module.rpartition(".")
             if parent != o["module"] or takes["needs"] not in {f["name"] for f in fs}:
                 continue
-            own = [n for n in holds if n not in ("loc", "scale", "device")]
-            if len(own) > len(takes["shapes"]) or any(n not in given for n in holds if n not in own):
+            values = {s["name"] for s in fs[0]["signature"] if not s.get("array")}
+            own = [n for n in holds if n not in ("loc", "scale") and n not in values]
+            if len(own) > len(takes["shapes"]) or any(n not in given for n in holds if n in ("loc", "scale", "device")):
                 continue
             shapes = dict(zip(own, takes["shapes"]))
             out[module] = {"object": o, "text": takes["text"], "name": name,
                            "names": [(n, shapes.get(n, n)) for n in holds]}
     return out
+
+
+def law_names(law):
+    """The (held name, argument) pairs of a `frozen_laws` record that its function has an argument for."""
+    given = {s["name"] for s in law["object"]["fit"]["signature"]}
+    return [(n, target) for n, target in law["names"] if target in given]
 
 
 def object_answers(functions):
@@ -1813,6 +1829,34 @@ def object_stands_for(o):
     stands = o["kind"].get("stands_for")
     # (.get: a record that does not say it, a manifest written before the key was, is Python's alone, as its row was)
     return stands["array"] if stands and stands.get("all_languages") else None
+
+
+def array_masks(f):
+    """{an array of a function: the array that is its mask} (the schema's "mask_of", lane w1241: scipy.stats.mstats)."""
+    return {a["mask_of"]: a["name"] for a in f["arrays"] if a.get("mask_of")}
+
+
+def object_operators(o, *further):
+    """{symbol: {form: method}} of an object's operators, in the order of their symbols (gen_function_schema.py
+    `object_operators`): the arithmetic that every language with operators has, and, merged symbol by symbol, the records
+    `further` names: "spellings" (p[k], p == q, p(q), p / q; lane w1232a), "python_operators" (Python's alone)."""
+    merged = {}
+    for key in ("operators", *further):
+        for symbol, forms in (o["kind"].get(key) or {}).items():
+            merged.setdefault(symbol, {}).update(forms)
+    return dict(sorted(merged.items()))
+
+
+def object_remembers(o):
+    """The arguments that an object's methods take from the last answer of one of them, in their order (the schema's
+    "remembers": scipy.odr's ODR.restart, whose last_work is the last Output's work). For Python, whose objects change; the
+    method's own argument everywhere."""
+    return list(dict.fromkeys(name for m in o["kind"]["methods"] for name in m.get("remembers") or {}))
+
+
+def object_method(o, name):
+    """(the place, the plan) of an object's method called `name`: the one an operator is."""
+    return next((k, m) for k, m in enumerate(o["kind"]["methods"]) if m["name"] == name)
 
 
 def object_spec(o, name):
@@ -2272,7 +2316,7 @@ def estimator_left_reason(ep, rules=OFFER_RULES, method_reason=None):
         return "C path: %s" % ep["c_pending"]
     if not ep["routed"]:
         return "its family has no core route yet"
-    if ep["role"] in ("spec", "splitter"):
+    if ep.get("role") in ("spec", "splitter"):
         return None
     if offered_without_fit(ep, rules):
         return None
@@ -2367,11 +2411,13 @@ def call_args(mp):
 
 
 def offered_plans(estimators, rules=OFFER_RULES):
-    """THE SHARED OFFER over estimator plans, as offer.offered reads the manifest: (offered, left). An estimator whose
-    shared `reason` is set is left; of the others, each method `method_left_reason` refuses is left; an offered
-    estimator is a copy of its plan carrying `offered_methods` (in order). `left` [(estimator, None or method, reason)]."""
+    """THE SHARED OFFER over estimator plans, as offer.offered reads the manifest: (offered, left). An estimator that
+    `estimator_left_reason` refuses by the same `rules` is left (the shared `reason` refused every fit on a vector X, so Mojo,
+    whose rules take one, had no ProphetForecaster); of the others, each method `method_left_reason` refuses is left; an
+    offered estimator is a copy of its plan carrying `offered_methods` (in order). `left` [(estimator, None or method,
+    reason)]."""
     left = []
-    return offer(estimators, lambda e: e["reason"], lambda e: dict(e, offered_methods=offer_parts(
+    return offer(estimators, lambda e: estimator_left_reason(e, rules), lambda e: dict(e, offered_methods=offer_parts(
         e, e["methods"], lambda m: (m, method_left_reason(m, rules)), left)), left), left
 
 

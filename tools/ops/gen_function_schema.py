@@ -123,6 +123,10 @@ OBJECT_RULE_KEYS = {"param", "value", "when"}
 #: "@" is a method that answers no object. Kept in the record as "python_operators", which the other languages do not read:
 #: they call the methods
 OBJECT_PYTHON_OPERATORS = ("@", "**")
+#: lane w1232a (numpy.poly1d's p[k], p == q, p(q)): the symbols of that table that are no arithmetic, each with its one form.
+#: They, and a "/" of two objects whose method answers no object (p / q is the quotient and the remainder), are kept in the
+#: record as "spellings", which every language reads that has a natural spelling for them (`object_operators`)
+OBJECT_SPELLINGS = {"[]": "value", "==": "object", "()": "object"}
 #: audit w1000a: where a call answers an object among other values (Rotation.align_vectors: the rotation, then numbers), or
 #: only for one value of an argument (RotationSpline's __call__ at order 0): "wraps", {"output", "object"} of a static and
 #: {"argument", "value", "object"} of a method (`object_wraps`). Python's; the other languages answer the outputs
@@ -133,6 +137,15 @@ OBJECT_METHOD_KEYS |= {"wraps"}
 #: argument it is of; None stands for the output of one not given}} (`object_beside`). Python's; a language whose method
 #: answers one type has the function itself for it, which stays public there (tools/ops/method_bodies.py)
 OBJECT_METHOD_KEYS |= {"python_beside"}
+#: lane w1232a (audit w1239a's hunk, scipy.odr): "ready": true, of a row that makes another's object and needs no argument: the
+#: module holds the object itself (odr.unilinear is a Model), whose fit is called when it is first used. A value in Python,
+#: Julia, R and MATLAB; a call without arguments in C++, Rust, Go, Mojo and Lean, whose module-level values are made before
+#: the library is loaded, or have no error to answer
+OBJECT_KEYS |= {"ready"}
+#: "remembers" of a method that answers no object, {an optional argument of the object's methods: the output of this one it is
+#: when it is not given} (ODR.restart's last_work, the work of the last Output of run or restart). Every language's method
+#: takes the argument; Python, whose objects change, keeps the last answer as `output` and gives it by itself
+OBJECT_METHOD_KEYS |= {"remembers"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
                  # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
@@ -194,6 +207,9 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # answers the item when the first of them is there (full_output=True); with "always": true every call
                  # does, the item holding those that are there (lane w1215a: find_peaks' properties, {} without a condition)
                  "python_gather",
+                 # lane w1241 (manifest only): {output: the output that is its mask}: Python answers the two as one
+                 # numpy.ma.MaskedArray, as scipy.stats.mstats does; every other language reads both by name
+                 "python_masked",
                  # lane wiring-core (parity-main G01 W4; manifest only): the number param whose value is the answer
                  # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
                  # sent, and the caller's own object is returned when the core answers the undefined NaN
@@ -372,7 +388,14 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # lane deleted-api-audit (manifest only; Python's signature, never arithmetic): this ARRAY LIST is ONE
               # positional list in Python, as the old package's f(data, *, ...) took it (cross_vendor.ordered_fold's
               # gradients, parallel_classical.bootstrap's data at e8b04101e1^), never *args
-              "python_list"}
+              "python_list",
+              # lane w1241 (manifest only; layout, never arithmetic): this optional array is the MASK of the array it names
+              # (scipy.stats.mstats: 1 where a value does not count); for an ARRAY LIST, one mask an item. Every language
+              # gives both arrays by name; Python also splits a numpy.ma.MaskedArray given as that array into the two
+              "mask_of",
+              # audit w1235a (manifest only; Python's form, never arithmetic): SciPy's args: one value given alone is this
+              # ARRAY LIST's one item (args=2.0 for args=(2.0,))
+              "python_one_alone"}
 #: core/function_call.mojo FUNCTION_DTYPE_*: the dtypes an array's entry takes AS GIVEN, a mask (W2-GEN: THE ONE dtype
 #: table, audit-p3-f3a D1 with audit-p3-n-prophet's codes: bit 1 << MOJOLEARN_DTYPE code; "labels" is a kind of array)
 ARRAY_DTYPE_MASK = {"F32": 1, "F64": 2, "I32": 4, "I64": 8, "U8": 16, "text": 32, "labels": 64, "BF16": 128,
@@ -913,12 +936,18 @@ def attach_objects(gen, functions, module, rows, where):
                  array there, `reflected` with one on the left, `alone` the unary form. A language with operators renders
                  them (Python, C++, Rust, Mojo, Lean, Julia, R); Go and MATLAB have the methods. `operand`: {held name: the
                  method's argument}, what an `object` method is given of the other object. "@" and "**" (lane w1188) are
-                 Python's alone (OBJECT_PYTHON_OPERATORS)
+                 Python's alone (OBJECT_PYTHON_OPERATORS). "[]" {value}, "==" {object}, "()" {object} and a "/" of two
+                 objects that answers none (lane w1232a, OBJECT_SPELLINGS; the record's "spellings"): p[k], p == q, p(q) and
+                 p / q, written where a language's own syntax can say them (Python, C++, Mojo, Julia, R all four; Lean p[k]
+                 and p / q, since its == and its application answer no IO; Rust p / q, since its Index answers a reference
+                 and its == no Result)
       stands_for {"array", "with"?, "all_languages"?} (lanes w805 and w813, one key since their merge, lane w823; lane
                  w813 wrote it "given"): the held array that stands for the object where a function's array argument is
                  given the object itself (stats.truncate(X, 0); minimize(hess_strategy=BFGS(...))), and the values `with`
                  that go with it (CensoredData as fit's data says censored=True). `object_stand_ins` checks it and says
                  which languages convert
+      ready      true (lane w1232a): the module holds the object itself, scipy.odr.unilinear; a method's `remembers`: the last
+                 answer that a later method goes on from, scipy.odr's ODR.run and restart (OBJECT_KEYS, OBJECT_METHOD_KEYS)
       (a method's `returns`: of an `in_place` one in Python, "self" or the held name the reference answers: ode.integrate's
       y; the languages of values answer the changed object)
 
@@ -983,6 +1012,10 @@ def attach_objects(gen, functions, module, rows, where):
                   "fit_takes": [n for n in names if fit and n in fit["signature"]],
                   "keeps": [{"name": k, "value": k in kind["values"]} for k in keeps], "holds": held,
                   "defaults": _object_rules(gen, row.get("defaults"), set(names) | set(kind["values"]), at)}
+        if "ready" in row:
+            if row["ready"] is not True or not row.get("makes") or not fit or fit["name"] == row["name"] or required_names(fit):
+                gen.problem(at, "ready is true, of a row that makes another's object by a fit that needs no argument")
+            record["ready"] = True
         late = None if row.get("varargs") else object_late_required(by_name, fit, kind, keeps, signature)
         if late:
             gen.problem(at, "its required argument %s stands after %s, which has a default: no language with positional "
@@ -996,7 +1029,9 @@ def attach_objects(gen, functions, module, rows, where):
         if row.get("methods"):
             record.update(arrays=kind["arrays"], values=kind["values"], methods=kind["methods"],
                           statics=object_statics(gen, by_name, row, kind, at), tuples=dict(row.get("tuples") or {}))
-            record["operators"], record["operand"] = object_operators(gen, row, kind, at)
+            record["operators"], record["operand"], spellings = object_operators(gen, by_name, row, kind, at)
+            if spellings:  # (lane w1232a; in the record only where stated)
+                record["spellings"] = spellings
             python = {s: record["operators"].pop(s) for s in OBJECT_PYTHON_OPERATORS if s in record["operators"]}
             if python:  # (lane w1188; in the record only where stated)
                 record["python_operators"] = python
@@ -1178,30 +1213,54 @@ def object_takes_frozen(gen, takes, fit, record, at):
     record["takes_frozen"] = {"text": takes["text"], "shapes": list(takes["shapes"]), "needs": takes["needs"]}
 
 
-def object_operators(gen, row, kind, at):
+def object_operators(gen, by_name, row, kind, at):
     """lane w813: an object's "operators" and "operand" (`attach_objects`), checked: every method they name is one of the
     object's that answers an object of its class, a `value` or `reflected` one takes one argument, an `object` one the
-    operand's."""
-    operators, operand = dict(row.get("operators") or {}), dict(row.get("operand") or {})
+    operand's. (operators, operand, spellings): lane w1232a, OBJECT_SPELLINGS: "[]" is a method of one value that answers no
+    object, "==" one whose one output is a bool, "()" one that answers the class beside an object's `__call__`; a "/" of two
+    objects may answer none, and is then a spelling too, {"/": {"object": method}}, its other forms staying operators."""
+    operators, operand, spellings = {}, dict(row.get("operand") or {}), {}
     methods = {m["name"]: m for m in kind["methods"]}
-    for symbol, forms in operators.items():
-        if symbol not in ("*", "+", "-", "/") + OBJECT_PYTHON_OPERATORS or not isinstance(forms, dict) \
-                or not set(forms) <= OBJECT_OPERATOR_KEYS:
+    for symbol, forms in (row.get("operators") or {}).items():
+        only = {OBJECT_SPELLINGS[symbol]} if symbol in OBJECT_SPELLINGS else OBJECT_OPERATOR_KEYS
+        if symbol not in ("*", "+", "-", "/", *OBJECT_PYTHON_OPERATORS, *OBJECT_SPELLINGS) or not isinstance(forms, dict) \
+                or not forms or not set(forms) <= only:
             gen.problem(at, "operators is {\"*\" | \"+\" | \"-\" | \"/\" | \"@\" | \"**\": {object, value, reflected, alone: a "
-                            "method}}")
+                            "method}, \"[]\": {value}, \"==\" | \"()\": {object}}")
             continue
         for form, name in forms.items():
             m = methods.get(name)
-            own = [a["name"] for a in (m or {}).get("own", [])]
-            wants = set(operand.values()) if form == "object" else set()
-            answers = row["name"] if symbol != "@" or form == "object" else None  # (A @ x is an array)
-            if m is None or m["answers"] != answers or m["in_place"] or (form == "object" and (
-                    not operand or not wants <= set(own))) or (form in ("value", "reflected") and len(own) != 1) or (
-                    form == "alone" and own):
+            own = (m or {}).get("own", [])
+            names = [a["name"] for a in own]
+            answers = {row["name"]}
+            if symbol in ("[]", "==") or symbol == "@" and form != "object":  # (A @ x is an array)
+                answers = {None}
+            elif symbol == "/" and form == "object":
+                answers = {row["name"], None}
+            wrong = m is None or m["answers"] not in answers or m["in_place"] or bool(m.get("property"))
+            if form == "object":
+                # (what the other object lends, and nothing that the operator could not give)
+                wrong = wrong or not operand or not set(operand.values()) <= set(names) or any(
+                    a["required"] and a["name"] not in operand.values() for a in own)
+            elif form in ("value", "reflected"):
+                wrong = wrong or len(own) != 1
+            else:
+                wrong = wrong or bool(own)
+            if not wrong and symbol == "[]":
+                wrong = own[0]["array"]
+            if not wrong and symbol == "==":
+                outputs = by_name[m["function"].rsplit(".", 1)[-1]].get("outputs") or []
+                wrong = len(outputs) != 1 or outputs[0].get("text") != "bool"
+            if not wrong and symbol == "()":
+                wrong = "__call__" not in methods
+            if wrong:
                 gen.problem(at, "operator %s: %s is no method for its %r form" % (symbol, name, form))
+                continue
+            spelled = symbol in OBJECT_SPELLINGS or symbol == "/" and m["answers"] is None
+            (spellings if spelled else operators).setdefault(symbol, {})[form] = name
     if set(operand) - set(kind["arrays"] + kind["values"]):
         gen.problem(at, "operand names what the object does not hold: %s" % sorted(operand))
-    return operators, operand
+    return operators, operand, spellings
 
 
 def object_statics(gen, by_name, row, kind, at):
@@ -1286,6 +1345,8 @@ def object_kind(gen, by_name, row, available, at):
             methods[-1]["wraps"] = m["wraps"]
         if m.get("python_beside") is not None:
             methods[-1]["python_beside"] = m["python_beside"]
+        if m.get("remembers") is not None:
+            methods[-1]["remembers"] = m["remembers"]
         if m.get("property"):
             # (lane w1188: it may answer an object, LinearOperator.H, but changes none)
             if own or m.get("in_place") or m["name"] == "__call__":
@@ -1300,6 +1361,15 @@ def object_kind(gen, by_name, row, available, at):
         call = by_name[row["methods"][0]["function"]]["name"]
     for m in methods:
         free = {a["argument"] for a in m["own"] if not (a["array"] or a["required"] or a["held"])}
+        kept = m.get("remembers")
+        if kept is not None:
+            outputs = by_name[m["function"].rsplit(".", 1)[-1]].get("outputs") or []
+            optional = {a["argument"] for other in methods for a in other["own"] if not (a["required"] or a["held"])}
+            if not isinstance(kept, dict) or not kept or m["answers"] or not set(kept) <= optional or len(outputs) < 2 \
+                    or not set(kept.values()) <= {o.get("name") for o in outputs}:
+                gen.problem(at, "method %s: remembers is {an optional argument of a method: an output of this one's function}, of "
+                                "a method that answers several outputs and no object" % m["name"])
+                del m["remembers"]
         if not m["answers"] and any(isinstance(r, dict) and r.get("when") for r in m["sets"]):
             gen.problem(at, "method %s: a rule on its own argument has no \"when\"" % m["name"])
         m["sets"] = _object_rules(gen, m["sets"], set(values) if m["answers"] else free, at)
@@ -1509,6 +1579,13 @@ def check_function(gen, f):
             gen.problem(where, "python_gather is {\"form\": \"dict\" or \"namespace\", \"outputs\": [two or more visible "
                                "outputs], \"also\": [other visible outputs], \"always\": true} (no other Python result "
                                "form with it)")
+    if "python_masked" in f:
+        visible = {o.get("name"): o.get("shape") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")}
+        pm = f["python_masked"]
+        if (not isinstance(pm, dict) or not pm or not all(k in visible and v in visible and k != v for k, v in pm.items())
+                or len(set(pm.values())) != len(pm) or set(pm) & set(pm.values())
+                or any(visible[k] != visible[v] for k, v in pm.items())):
+            gen.problem(where, "python_masked is {a visible output: the visible output of its shape that is its mask}")
     if "python_kept" in f:
         # lane owed-py: the kept RESULT's tuple (lu_factor's pair)
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
@@ -2213,14 +2290,16 @@ def check_array(gen, f, a, w, req):
         # p3-f3a N9 as W2-CORE fixed it: a plain any-rank array keeps its declared shape (its symbols bind when the given
         # rank equals it) and hands the entry its rank and extents (FunctionArraySpec.any_rank, rank_slot, extents_slot)
         gen.problem(w, "a plain any_rank array gives rank_pack and extents_pack (the entry reads its rank and extents)")
-    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text", "or_array")
-                 if k in a]
+    list_keys = [k for k in ("named", "same_rows", "min_items", "max_items", "min_text", "none_item_text", "or_array",
+                               "python_one_alone") if k in a]
     if "list" in a or list_keys:
         # THE ARRAY LIST (audit-p3-f3a L1, audit-p3-f6a N6', audit-p3-f8 R2-F8e'; W2-GEN)
         if a.get("list") is not True:
             gen.problem(w, "%s belong to an ARRAY LIST (\"list\": true)" % list_keys)
         if "or_array" in a and (a["or_array"] is not True or a.get("named") or a.get("min_items", 1) != 1):
             gen.problem(w, "or_array takes true, on an unnamed list of 1 or more (one array given is its one item)")
+        if "python_one_alone" in a and (a["python_one_alone"] is not True or a.get("named") or a.get("or_array")):
+            gen.problem(w, "python_one_alone takes true, on an unnamed list that is not or_array")
         for key in ("named", "same_rows"):
             if key in a and not isinstance(a[key], bool):
                 gen.problem(w, "%s is true / false" % key)
@@ -2257,6 +2336,15 @@ def check_array(gen, f, a, w, req):
                  [p.get("name") for p in f["params"] if isinstance(p, dict)]
         if a["part_of"] not in others or not a.get("optional"):
             gen.problem(w, "part_of names another array or a param of the function, on an optional array")
+    if "mask_of" in a:
+        held = {x.get("name"): x for x in f["arrays"] if isinstance(x, dict) and x is not a}
+        # (audit w1241a: or a param with an array form: mstats.kstest's data2, a distribution's name or a second sample)
+        held.update({p.get("name"): {} for p in f["params"] if isinstance(p, dict) and any(
+            isinstance(form, dict) and form.get("accept") == "array" for form in p.get("forms") or [])})
+        of = held.get(a["mask_of"])
+        if of is None or not a.get("optional") or bool(of.get("list")) != bool(a.get("list")) or "mask_of" in of:
+            gen.problem(w, "mask_of names another array of the function (a list, for a list), or a param with an array form, on an "
+                           "optional array")
     if "note" in a and not isinstance(a["note"], str):
         gen.problem(w, "note is text")
     if "order" in a:
@@ -3199,6 +3287,7 @@ def manifest_function(gen, f):
                 "python_kept", "python_unpack",  # (lane owed-py: these two)
                 "python_in_place", "python_frame",  # (lane w818)
                 "python_second", "python_carry", "python_grows",  # (lane w844)
+                "python_masked",  # (lane w1241)
                 "python_given", "python_object_field"):  # (lane w813)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
@@ -3357,6 +3446,8 @@ def manifest_array(a):
         out["default_python"] = a["default_python"]  # an adapter passes nothing for it: the C default is Python's
     if "part_of" in a:
         out["part_of"] = a["part_of"]
+    if "mask_of" in a:
+        out["mask_of"] = a["mask_of"]  # (lane w1241)
     if "python_tuple" in a:
         out["python_tuple"] = dict(a["python_tuple"])  # p1b2 W-TUPLE (lane wire-gen2): item of a Python tuple
     if "python_shards" in a:
@@ -3366,6 +3457,8 @@ def manifest_array(a):
             out[key] = a[key]  # lane parity-wiring round 2 (layout forms of an array argument)
     if a.get("python_list") is True:
         out["python_list"] = True  # lane deleted-api-audit: one positional list in Python, not *args
+    if a.get("python_one_alone") is True:
+        out["python_one_alone"] = True  # audit w1235a: SciPy's args
     if a.get("overwrite") is True:
         # lane w682b: an in-place array the entry writes whole and never reads (nn.init's tensor): an adapter whose
         # language never lends the caller's own array (R, MATLAB, Lean) lends a fresh buffer of its shape and type

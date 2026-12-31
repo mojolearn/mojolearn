@@ -1,8 +1,8 @@
 diff --git a/mojo_api/functions.mojo b/mojo_api/functions.mojo
 --- a/mojo_api/functions.mojo
 +++ b/mojo_api/functions.mojo
-@@ -859,3 +859,3 @@
+@@ -956,3 +956,3 @@
      if len(meta[].written) > 0:
 -        _refuse_written(meta[].written, array_keys)
 +        _refuse_written(meta[].written, meta[].written)  # SABOTAGE w854-output-always-refused: refused though no written array is given
-     var block = _ArrayWords(arrays, array_keys)
+     if len(meta[].numbers) > 0:
