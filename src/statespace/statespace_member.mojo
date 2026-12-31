@@ -1406,6 +1406,17 @@ def _keep_extras(slot: _SlotPtr, mut job: SsMemberJob):
     swap(slot[].x_pcov, job.x_pcov)
     swap(slot[].x_llt, job.x_llt)
     swap(slot[].x_sdist, job.x_sdist)
+    if len(slot[].left) > 0:
+        # (lane w1198) what this call does not answer (a filter's log-likelihoods, a log-likelihood's means) stays where the
+        # call before left it, as its host words stay in their lists: those lists are one word for an answer in a slot
+        if len(job.left) == 0:
+            for _ in range(SS_LEFT_COUNT):  # small-loop(a filter's answers)
+                job.left.append(ArcPointer(MemberLeft(MemberHandoff())))
+        if job.req.op == SS_OP_LOGLIK:
+            job.left[SS_LEFT_MEAN] = slot[].left[SS_LEFT_MEAN].copy()
+            job.left[SS_LEFT_COV] = slot[].left[SS_LEFT_COV].copy()
+        else:
+            job.left[SS_LEFT_LL] = slot[].left[SS_LEFT_LL].copy()
     swap(slot[].left, job.left)
     slot[].x_asked = job.x_asked
 

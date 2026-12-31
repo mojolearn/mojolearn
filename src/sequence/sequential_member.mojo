@@ -100,6 +100,7 @@ from core.member_abi import MEMBER_DEVICE_DST_PREDICT  # lane w1041: `MemberHand
 from core.member_handed_dst import MemberHandedDst
 from core.member_predict_dst import member_call_at
 from core.member_device_io import MemberHanded, member_handoff_route
+from core.member_device_io import member_handoff_home, member_word_view  # lane w1198: `_wide_lengths`
 from core.fold_x_word import fold_x_slot, fold_x_word
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
@@ -136,8 +137,9 @@ from autograd.model import (
     FIT_STATE_WORDS, FS_VALID, FS_STEP, FS_OPT, FS_NPARAMS, FS_SEED_LO, FS_SEED_HI, OUT_AUTOCAST_F16, OUT_NEXT_TOKEN,
     OUT_SEG_ARGMAX,
     STEP_PART_STEP, STEP_PART_GRADS, STEP_PART_APPLY, STEP_PART_EVAL, STEP_PART_SETTLE, STEP_PART_DROP, parse_model,
-    MODEL_NO_PARAMETERS, STEP_PART_GRADS_X,
+    MODEL_NO_PARAMETERS, STEP_PART_GRADS_X, model_sequence_steps,
 )
+from core.member_lengths_there import member_lengths_check  # lane w1198: `_lengths_refuse_there`
 from autograd.model_execution import model_counts_native, model_float_words, MODEL_TRAIN_FORWARD_MARK
 from autograd.model_execution import MODEL_BACKWARD_MARK  # lane w1106i
 from autograd.model_descriptor import (
@@ -1030,9 +1032,9 @@ def _graph(edges: SeqArray, weights: SeqArray, sample: List[Int], ranked: Bool) 
 
 def _lengths_into(a: SeqArray, n: Int, mut dst: List[Float32], name: String) raises -> Int:
     """The door's `_sequential_lengths`: None (0), else one C-ordered float32 vector of n values (the one admission
-    cast) in the caller's kept list; its address. The values are checked by the entry (model_lengths_check). A fit's
-    target_lengths that a session lent in a slot (lane w1183; core/member_keyword_slot.mojo): the slot's word, below 0,
-    which the entry reads and checks there."""
+    cast) in the caller's kept list; its address. The values are checked by the entry (model_lengths_check). One of
+    a fit's that a session lent in a slot (lane w1183; core/member_keyword_slot.mojo): the slot's word, below 0, which the entry
+    reads there; target_lengths are checked there by it too, sequences' lengths by `_lengths_refuse_there`."""
     if not a.given():
         return 0
     if a.rank != 1 or a.dim(0) != n:
@@ -1041,6 +1043,18 @@ def _lengths_into(a: SeqArray, n: Int, mut dst: List[Float32], name: String) rai
         return a.data
     seq_array_f32_into(a, dst, name)
     return Int(dst.unsafe_ptr())
+
+
+def _lengths_refuse_there(slot: _SlotP, call: _CallP, lengths: Int, n: Int, operation: String) raises:
+    """autograd/model.mojo `model_lengths_check` of `n` sequences' lengths that lie in the slot the word `lengths` names
+    (lane w1198), in its words, before the fit reads them there. One flag comes home; nothing for host lengths."""
+    if lengths >= 0:
+        return
+    var steps = model_sequence_steps(parse_model(slot[].prog, model_float_words(slot[].prog_scal)), operation)
+    if steps == 0:
+        raise Error("ValueError: " + operation + ": lengths apply to the recurrent layers (rnn, lstm, gru); this "
+                    + "model has none")
+    member_lengths_check(call[].route, lengths, n, steps, operation, True)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -1257,6 +1271,7 @@ def _fit(slot: _SlotP, call: _CallP) raises:
     # validation addresses, the 14th and 15th)
     var lengths = List[Float32]()
     var lengths_at = _lengths_into(lengths_a, n, lengths, "lengths")
+    _lengths_refuse_there(slot, call, lengths_at, n, "fit")
     if tlen_a.given() and vcount != 0:
         raise Error("ValueError: validation_data with target_lengths is not supported")
     var tlen = List[Float32]()
@@ -1313,8 +1328,10 @@ def _fit(slot: _SlotP, call: _CallP) raises:
         addresses.append(Int(val_info.unsafe_ptr()))
         if lengths_at != 0:
             var vl = seq_array(call, _FA_VALIDATION + 2)
+            var vl_at = _lengths_into(vl, vrows, val_lengths, "validation lengths")
+            _lengths_refuse_there(slot, call, vl_at, vrows, "fit (validation_data)")
             addresses.append(lengths_at)
-            addresses.append(_lengths_into(vl, vrows, val_lengths, "validation lengths"))
+            addresses.append(vl_at)
         ip.append(1 if restore_best else 0)
     var graph = _graph(graph_a, graph_w, sample, ranked)
     var loop = fit_loop_words()
@@ -1873,7 +1890,8 @@ def _predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     _fitted_program(slot)
     var lengths = List[Float32]()
     var lengths_at = _lengths_into(seq_array(call, 0), n, lengths, "lengths")
-    var graph = _graph(seq_array(call, 1), seq_array(call, 2), slot[].sample, slot[].ranked)
+    _lengths_refuse_there(slot, call, lengths_at, n, "predict")
+    var graph =_graph(seq_array(call, 1), seq_array(call, 2), slot[].sample, slot[].ranked)
     var sources: List[CastIn] = [_cast_in(x, "X")]
     var flag = OUT_AUTOCAST_F16 if half else 0
     var options: List[Int] = [n, 4096, transform + flag]
@@ -5507,7 +5525,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
     var class_dtype = y.dtype & 255
     var classes = List[UInt8](length=n * yd.itemsize if labels else 0, fill=0)
     var data = WideData(xd, yd, labels, Int(classes.unsafe_ptr()))
-    data.lens = _wide_lengths(lengths_a, n, plan, "lengths")
+    data.lens = _wide_lengths(call[].route, lengths_a, n, plan, "lengths")
     if vcount != 0:
         if vcount != 2 and vcount != 3:
             raise Error("ValueError: validation_data must be (X, y), or (X, y, lengths) with lengths")
@@ -5535,7 +5553,7 @@ def _wide_fit(slot: _SlotP, call: _CallP) raises:
         data.VX = vxd
         data.VY = vyd
         if vcount == 3:
-            data.vlens = _wide_lengths(seq_array(call, _FA_VALIDATION + 2), vxd.rows, plan, "validation lengths")
+            data.vlens = _wide_lengths(call[].route, seq_array(call, _FA_VALIDATION + 2), vxd.rows, plan, "validation lengths")
     # the starting buffers: resume's (params, the optimizer buffers, the epoch and step), load_state_dict's weights
     var st = WideState()
     if resume:
@@ -5652,15 +5670,18 @@ def _wide_loss_ok(loss: Int) -> Bool:
             or loss == SEQ_LOSS_HINGE_EMBEDDING)
 
 
-def _wide_lengths(a: SeqArray, n: Int, plan: WidePlan, name: String) raises -> List[Int32]:
+def _wide_lengths(route: DeviceRoute, a: SeqArray, n: Int, plan: WidePlan, name: String) raises -> List[Int32]:
     """A wide fit's or predict's lengths (the door's `_sequential_lengths` admission cast, then int32): each a whole
     number from 1 to the input's sequence length (the sample's first axis). Empty: none given. Admission: one host
-    pass over the n length words (the float32 door's own cast copy), before any work."""
+    pass over the n length words (the float32 door's own cast copy), before any work. A wide model's masks are planned
+    on the host from these integers, so a predict's lengths in a slot (lane w1198) come home, once and counted."""
     var out = List[Int32]()
     if not a.given():
         return out^
     var f = List[Float32]()
-    _ = _lengths_into(a, n, f, name)
+    var at = _lengths_into(a, n, f, name)
+    if at < 0:
+        f = member_handoff_home(route, member_word_view(at, n, 1))
     var T = plan.spec.sample.d[0] if plan.spec.sample.ndim >= 1 else 1
     out = List[Int32](length=n, fill=0)
     for r in range(n):  # admission: the lengths vector's one cast (n words, the door's)
@@ -6168,7 +6189,7 @@ def _wide_forward(slot: _SlotP, call: _CallP) raises:
         cfg.seed = (UInt64(Int(slot[].fit_state[FS_SEED_HI])) << 32) | UInt64(Int(slot[].fit_state[FS_SEED_LO]))
         cfg.start_step = Int(slot[].fit_state[FS_STEP])
     var st = WideState()
-    var lens = _wide_lengths(seq_array(call, 1), rows, plan, "lengths")
+    var lens = _wide_lengths(call[].route, seq_array(call, 1), rows, plan, "lengths")
     var out = List[UInt8](length=rows * n_out * wide_item(slot[].wide), fill=0)
     var g = List[UInt8]()
     var losses = List[Float64]()
@@ -6419,7 +6440,7 @@ def _wide_predict(slot: _SlotP, call: _CallP, proba: Bool) raises:
     _wide_plan(slot)
     ref plan = slot[].w_plan
     # lane seq-dtypes2: the rows' lengths (the recurrent cells' packed steps, the attention's key padding)
-    var lens = _wide_lengths(seq_array(call, 0), n, plan, "lengths")
+    var lens = _wide_lengths(call[].route, seq_array(call, 0), n, plan, "lengths")
     # lane audit-wide: the parameters stay on the column between predicts (the model's session, read in place: the
     # float32 model's resident block's rule); every predict uploaded params_ before
     var sess = _wide_session_ensure(slot, plan.NP)

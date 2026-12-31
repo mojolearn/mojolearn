@@ -130,7 +130,7 @@ def order_set_run[W: OrderEval](ctx: DeviceContext, mut evals: List[W], mut stat
 #: The words of one member that a conditional evaluation and its optimizer hold beside the series, for a set's bound: the
 #: optimizer's vectors (about eleven, and two histories of ten) over the N + 1 members of a series, and the member's own
 #: point, parameters and likelihood. A bound, not a count: it only decides how many orders run together
-comptime _SET_WORDS = 48
+comptime CSS_SET_WORDS = 48
 
 
 def css_order_optima(
@@ -146,7 +146,7 @@ def css_order_optima(
         var members = 0
         while last < len(orders):  # small-loop(orders: a few dozen)
             var add = bs * (orders[last].complexity() + 1)
-            if last > first and not eval_ws_fits(members + add, _SET_WORDS):
+            if last > first and not eval_ws_fits(members + add, CSS_SET_WORDS):
                 break
             members += add
             last += 1

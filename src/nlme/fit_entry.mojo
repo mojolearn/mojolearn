@@ -45,6 +45,7 @@ from core.member_notice_code_nlme_queue import MEMBER_NOTICE_NLME_QUEUE  # lane 
 from core.host_predict_threads import host_predict_task_count_work
 from core.admitted_f32_plan import admitted_empty_refuse
 from core.cluster_member_words import member_words_f32_slots
+from core.member_lent import member_given_slot  # lane w1198: a keyword array in a slot
 from nlme.layout import MKMAX, MQ, MC, METHOD_SAEM, DG_STRIDE, DG_PRED, DG_IPRED, DG_IWRES, DG_CWRES
 # lane w1120c: the data run (`nlme_data_run`)
 from core.nan_canon import nan_f32
@@ -77,7 +78,8 @@ comptime NLME_TABLE_ITEMS = 2
 #: RATE, CMT, SS, II, ADDL, then COV. On the C path each is the method keyword of that name, packed by the schema as
 #: `matrix_words` (core/member_schema.mojo `_array_pack`): a header of three option words (given, rows, cols) at
 #: first + 3 j, and the given arrays' float32 values two per word after the nine headers, in this order (an absent
-#: array packs its header with given 0 and no values). The method's first header word: fit 0, predict 1 (after kind),
+#: array packs its header with given 0 and no values; one that lies in a slot of the device its slot's word, below 0, as
+#: given, and no values: core/member_lent.mojo THE SLOT FORM). The method's first header word: fit 0, predict 1 (after kind),
 #: simulate 2 (after seed, n_replicates).
 comptime NLME_KEYWORD_ITEMS = 9
 comptime NLME_FIT_FIRST = 0
@@ -291,11 +293,17 @@ def nlme_record_table(x_data: Int, rows: Int, cols: Int, x_stride: Int, x_offset
         var r = Int(o[unsafe_offset=h + 1])
         var c = Int(o[unsafe_offset=h + 2])
         var count = r * c
-        var slots = member_words_f32_slots(count)
+        # (lane w1198) an array a session lent beside an X in a slot: its header's given word names the slot of its float32
+        # words (core/member_lent.mojo THE SLOT FORM), below 0, and no values follow the headers for it
+        var there = member_given_slot(o[unsafe_offset=h])
+        var slots = member_words_f32_slots(count) if there == 0 else 0
+        if there != 0 and x_data >= 0:
+            raise Error("mojolearn: internal error (please report it): NonlinearMixedEffects' keyword array "
+                        + _keyword_name(j) + " lies on the device beside records in host memory")
         if at + slots > param_count:
             raise Error("mojolearn: internal error (please report it): NonlinearMixedEffects' option words end inside the keyword array "
                         + _keyword_name(j))
-        var address = params + 8 * at
+        var address = params + 8 * at if there == 0 else there
         at += slots
         var name = _keyword_name(j)
         if j < NLME_KEYWORD_ITEMS - 1:

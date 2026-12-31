@@ -2632,6 +2632,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
     var kind = slot[].kind
     var count = call[].x.rows * call[].x.cols
     slot[].there = List[ArcPointer[MemberLeft]]()  # (the imported words take the place of a fit's own slots)
+    slot[].first = List[ArcPointer[MemberLeft]]()  # (and of its mean_ or params_, which `_first_at` reads before b1)
     if block == MEMBER_BLOCK_SCALARS:
         if not call[].x.dense_host(MEMBER_F64):
             raise Error("TypeError: a " + _class(kind) + " member reads its scalars block as a dense host float64 view")

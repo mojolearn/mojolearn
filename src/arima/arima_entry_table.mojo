@@ -33,6 +33,9 @@ Request layouts (a: addresses, p: Int words, f: Float64 words). `order9` is
                              (method: arima/impl/css_body.mojo's code of the candidates' fits; 0 the exact likelihood's)
                              y, here and in the two searches above: host words, or a hand-off slot's word, below 0
                              f [one criterion penalty per order, or none]            -> written
+  ARIMA_OP_FIT_SET           a one [y, fit_f32, fit_i32, loglike] per model (the fit block of ORDER_SEARCH_FIT, one order's; 0, 0: not asked)
+                             p [n_obs, maxiter, method, then (batch, p, d, q, P, D, Q, s, k) per model]
+                             (whole fits beside each other: arima/impl/fit_set.mojo)   -> models, 0: fit them one by one
   ARIMA_OP_ORDER_CAPS        -                              -> `order_search_caps` bits
   ARIMA_OP_SEARCH_SWITCHES   -                              -> ARIMA_SWITCH_* bits (read per search: a trace turns them off)
 """
@@ -49,7 +52,9 @@ comptime ARIMA_OP_RESIDENT_RELEASE = 8
 comptime ARIMA_OP_RESIDENT_COUNT = 9
 comptime ARIMA_OP_PREDICT_RESIDENT = 10
 comptime ARIMA_OP_FORECAST_RESIDENT = 11
-# 12 and 16 are free: the ndiffs and fast-search-mode words went with the last AutoARIMA quality arm (2026-12-30).
+# 16 is free, and 12 was until ARIMA_OP_FIT_SET took it: the ndiffs and fast-search-mode words went with the last
+# AutoARIMA quality arm (2026-12-30).
+comptime ARIMA_OP_FIT_SET = 12
 comptime ARIMA_OP_ORDER_SEARCH = 13
 comptime ARIMA_OP_ORDER_SEARCH_FIT = 14
 comptime ARIMA_OP_ORDER_SEARCH_DEVICE = 15
@@ -119,6 +124,11 @@ def arima_ops_check_spans(operation: Int, aa: Int, na: Int, pp: Int, np: Int,
         # no penalty or one per order.
         if na != 3 or np < 7 or (np - 7) % 5 != 0 or (nf != 0 and nf != (np - 7) // 5):
             raise Error("arima ops: expected [batch,nobs,d,D,s,maxiter,want_ic], (p,q,P,Q,k) rows and one penalty per order")
+        return
+    elif operation == ARIMA_OP_FIT_SET:
+        # A variable tail: four addresses and nine words per model.
+        if na < 4 or na % 4 != 0 or np != 3 + 9 * (na // 4) or nf != 0:
+            raise Error("arima ops: expected [nobs,maxiter,method], four addresses and (batch,p,d,q,P,D,Q,s,k) per model")
         return
     else:
         raise Error("arima ops: unknown operation " + String(operation))

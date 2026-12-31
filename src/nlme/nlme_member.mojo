@@ -87,6 +87,9 @@ from nlme.fit_entry import NlmeDataMade, nlme_data_run, nlme_data_run_handed
 from std.memory import ArcPointer
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # lane w1180c: a fit's records in slots
 from core.member_device_io import member_handoff_copy, member_handoff_input, member_x_word, member_y_home
+from core.member_device_io import member_word_view  # lane w1198: a keyword array in a slot (`_kept_of`)
+from core.member_lent import member_given_slot
+from nlme.fit_entry import NLME_KEYWORD_ITEMS
 from core.member_predict_dst import MemberLeft
 from nlme.records import NlmeRecords
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w802: the fit's notice
@@ -348,8 +351,8 @@ def _keep(slot: _SlotPtr, var fitted: NlmeFitted):
 
 def _kept_of(call: _CallPtr, mut options: List[Float64]) raises -> List[ArcPointer[MemberLeft]]:
     """What the data run of a fit whose ID and TIME lay in a slot reads (NlmeMemberSlot.there): the state's own copies, ID
-    and TIME device to device, DV the same way or put there once from the caller's numbers, and the call's option words
-    into `options`. Once per such fit, after it."""
+    and TIME device to device, DV the same way or put there once from the caller's numbers, then every keyword array that
+    was a slot, and the call's option words, which name those copies, into `options`. Once per such fit, after it."""
     var there = List[ArcPointer[MemberLeft]]()
     ref x = call[].x
     ref y = call[].y
@@ -362,6 +365,15 @@ def _kept_of(call: _CallPtr, mut options: List[Float64]) raises -> List[ArcPoint
     if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > 0:
         options = List[Float64](length=call[].param_count, fill=0.0)
         unsafe_memcpy(dest=options.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].params), count=call[].param_count)
+        for j in range(NLME_KEYWORD_ITEMS):  # small-loop(the nine keyword arrays' headers)
+            # (lane w1198) one given as a slot of the call's, which goes with it: a copy of the state's own in its place
+            var h = NLME_FIT_FIRST + 3 * j
+            var word = member_given_slot(options[h]) if h + 3 <= len(options) else 0
+            if word != 0:
+                var kept = MemberLeft(member_handoff_copy(
+                    call[].route, member_word_view(word, Int(options[h + 1]) * Int(options[h + 2]), 1)))
+                options[h] = Float64(member_x_word(kept.slot.view()))
+                there.append(ArcPointer(kept^))
     return there^
 
 

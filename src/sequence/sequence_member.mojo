@@ -1059,8 +1059,13 @@ def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: 
         if items != 2 and items != 3:
             raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
         var vx = _fa_address(call, _FA_VALIDATION, MEMBER_F32, "validation_data's X_val", estimator)
-        var vy = _fa_address(call, _FA_VALIDATION + 1, MEMBER_I32 if slot[].classifier else MEMBER_F32,
-                             "validation_data's y_val", estimator)
+        # class codes, int32; or (lane w1198) a label indicator's float32 truth in a slot (core/member_handed_y.mojo
+        # `handed_indicator`), whose word lies below 0
+        var y_word = MEMBER_I32 if slot[].classifier else MEMBER_F32
+        if (slot[].multilabel and _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=_FA_VALIDATION + 1] < 0
+                and (Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=_FA_VALIDATION + 1]) & 255) == MEMBER_F32):
+            y_word = MEMBER_F32
+        var vy = _fa_address(call, _FA_VALIDATION + 1, y_word, "validation_data's y_val", estimator)
         if vx == 0 or vy == 0:
             raise Error("ValueError: validation_data must be (X_val, y_val) or (X_val, y_val, lengths_val)")
         var x_rank = Int(_I64P(unsafe_from_address=call[].array_ranks)[unsafe_offset=_FA_VALIDATION])
@@ -1079,14 +1084,17 @@ def _fit_arrays(slot: _SlotP, call: _CallP, n: Int, steps_t: Int, d: Int, dirs: 
             raise Error("ValueError: validation_data's X_val must have the training X's n_timesteps and n_features")
         got.x_val = view
         var y_count = _fa_count(call, _FA_VALIDATION + 1)
-        got.y_val = MemberMatrix(vy, nv, y_count // max(nv, 1), MEMBER_I32 if slot[].classifier else MEMBER_F32)
+        got.y_val = MemberMatrix(vy, nv, y_count // max(nv, 1), y_word)
         if items == 3:
             got.lengths_val = _fa_address(call, _FA_VALIDATION + 2, MEMBER_F32, "validation_data's lengths_val",
                                           estimator)
             if got.lengths_val != 0:
                 if _fa_count(call, _FA_VALIDATION + 2) != nv:
                     raise Error("ValueError: lengths must hold one length per sequence (" + String(nv) + ")")
-                xseq_run_lengths_check(got.lengths_val, nv, vsteps, "validation")
+                if got.lengths_val < 0:  # (lane w1198: in a slot, as the lengths above)
+                    member_lengths_check(call[].route, got.lengths_val, nv, vsteps, "validation")
+                else:
+                    xseq_run_lengths_check(got.lengths_val, nv, vsteps, "validation")
     var w = _F64P(unsafe_from_address=Int(slot[].words.unsafe_ptr()))
     var hidden = Int(w[unsafe_offset=2])
     var slots = Int(w[unsafe_offset=3]) * dirs  # this fit's directions (bidirectional), as the door's `fo.dirs`
@@ -1289,6 +1297,7 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
     var v_numbers = List[Int64]()
     var vy_numbers = List[Int64]()
     var v_gather = False
+    var v_cast = 0  # validation_data's class codes that lie in a slot: how many (lane w1198)
     var hold: SequenceCHoldout
     var whole_eval_x = call[].eval_x
     var whole_eval_y = call[].eval_y
@@ -1318,15 +1327,22 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
         if call[].eval_x.cols != call[].x.cols:
             raise Error("ValueError: validation_data's X_val must have the training X's n_timesteps and n_features")
         if slot[].classifier:
-            _dense(call[].eval_y, MEMBER_I32, "y_val (class codes)", estimator)
+            # (lane w1198) a label indicator's truth in a slot is float32 already (core/member_handed_y.mojo `handed_indicator`)
+            var v_floats = ycols > 1 and call[].eval_y.data < 0 and (call[].eval_y.dtype & 255) == MEMBER_F32
+            _dense(call[].eval_y, MEMBER_F32 if v_floats else MEMBER_I32, "y_val (class codes)", estimator)
             var v_count = nv * rows_per * ycols  # (ycols 1, or a label indicator's columns: its 0 / 1 words)
             if call[].eval_y.rows * call[].eval_y.cols != v_count:
                 raise Error("ValueError: validation_data's y_val must hold one label per sequence (per step with "
                     + "output='sequence'; every label of a label indicator)")
-            v_codes = List[Float32](length=v_count, fill=0.0)
-            xseq_codes_f32(_I32P(unsafe_from_address=call[].eval_y.data),
-                _F32P(unsafe_from_address=Int(v_codes.unsafe_ptr())), v_count)
-            y_val = Int(v_codes.unsafe_ptr())
+            if v_floats:
+                y_val = call[].eval_y.data
+            elif call[].eval_y.data < 0:
+                v_cast = v_count  # (lane w1198: codes in a slot, cast there below, beside the hold-out's gathers)
+            else:
+                v_codes = List[Float32](length=v_count, fill=0.0)
+                xseq_codes_f32(_I32P(unsafe_from_address=call[].eval_y.data),
+                    _F32P(unsafe_from_address=Int(v_codes.unsafe_ptr())), v_count)
+                y_val = Int(v_codes.unsafe_ptr())
         else:
             _dense(call[].eval_y, MEMBER_F32, "y_val", estimator)
             if call[].eval_y.rows * call[].eval_y.cols != nv * rows_per * ycols:
@@ -1471,6 +1487,11 @@ def _fit_c_views(slot: _SlotP, call: _CallP, partial: Bool) raises:
             arrays.lengths_val = fold_x_word(vl_block.slot)
             v_blocks.append(vl_block^)
             _ = len(vl_numbers)  # read through its address by the gather above
+    if v_cast > 0:
+        # (lane w1198) as the training codes above: float32 in a slot of this fit's own, which it frees after its run
+        var vc_block = member_y_floats(call[].route, member_word_view(call[].eval_y.data, v_cast, 1))
+        y_val = fold_x_word(vc_block.slot)
+        v_blocks.append(vc_block^)
     var words = sequence_c_fit_words(raw, hold.held, x_val, y_val, warm, resume, partial, cw_at, weighted, sw_steps,
                                      arrays)
     var whole_x = call[].x
