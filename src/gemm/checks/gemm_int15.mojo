@@ -74,8 +74,8 @@ THE CONVERSIONS, AND TWO SCHEDULES OF ONE QUANTIZER (DEVIATION 2974)
             thread per row; the codes (or the two planes directly), one
             thread per VALUE. No thread waits on another and nothing is
             shared inside a launch.
-Both are the quantizer because the absmax is a MAXIMUM of magnitudes that a
-NaN never enters: it is the same float under every grouping, so the
+Both are the quantizer because the absmax is a MAXIMUM of magnitudes, a NaN
+above them all: it is the same under every grouping, so the
 exponent is, and a code is a function of its own value and its row's
 exponent. The choice is SCHEDULING and
 `check_int15_device_conversions_match_host` requires the two schedules'
@@ -103,7 +103,6 @@ from checks.kernel_matrix import (
     lib_int8_matrix_unit_for,
     lib_smem_page_fits_for,
 )
-from checks.numerics import ftz
 from checks.numerics_int15 import (
     dequant_int15_code,
     dequant_int15_pinned,
@@ -134,6 +133,7 @@ from gemm.checks.gemm_int15_apple import (
     identical_gemm_int15_apple_into,
 )
 from gemm.fold_cell import int_sum
+from gemm.int8_seams import row_exponent_or_nan, row_magnitude, row_value
 from gemm.contract import INT15_MAX_K
 
 #: DEVIATION 2974: values per chunk of the parallel absmax. SCHEDULING: a
@@ -249,12 +249,8 @@ def quantize_rows_int15_kernel(
         return
     var best = Float32(0.0)
     for c in range(cols):
-        var v = ftz(x.unsafe_load(r * cols + c))
-        if v < Float32(0.0):
-            v = -v
-        if v > best:
-            best = v
-    var ex = int15_row_exponent(best)
+        best = row_magnitude(best, x.unsafe_load(r * cols + c))
+    var ex = row_exponent_or_nan(best, int15_row_exponent(best))
     e.unsafe_store(r, Int32(ex))
     for c in range(cols):
         q.unsafe_store(r * cols + c, quantize_int15_value(x.unsafe_load(r * cols + c), ex))
@@ -279,12 +275,8 @@ def quantize_cols_int15_kernel(
         return
     var best = Float32(0.0)
     for r in range(rows):
-        var v = ftz(x.unsafe_load(r * cols + c))
-        if v < Float32(0.0):
-            v = -v
-        if v > best:
-            best = v
-    var ex = int15_row_exponent(best)
+        best = row_magnitude(best, x.unsafe_load(r * cols + c))
+    var ex = row_exponent_or_nan(best, int15_row_exponent(best))
     e.unsafe_store(c, Int32(ex))
     for r in range(rows):
         q.unsafe_store(c * rows + r, quantize_int15_value(x.unsafe_load(r * cols + c), ex))
@@ -305,7 +297,8 @@ def dequantize_rows_int15_kernel(
     if i >= rows * cols:
         return
     var r = i // cols
-    y.unsafe_store(i, dequant_int15_code(q.unsafe_load(i), Int(e.unsafe_load(r))))
+    var ex = Int(e.unsafe_load(r))
+    y.unsafe_store(i, row_value(dequant_int15_code(q.unsafe_load(i), ex), ex))
 
 
 def dequantize_planes_int15_kernel(
@@ -326,7 +319,8 @@ def dequantize_planes_int15_kernel(
         return
     var r = i // cols
     var code = int15_recombine(Int32(0), Int32(hi.unsafe_load(i)), Int32(lo.unsafe_load(i)))
-    y.unsafe_store(i, dequant_int15_pinned(code, Int(e.unsafe_load(r))))
+    var ex = Int(e.unsafe_load(r))
+    y.unsafe_store(i, row_value(dequant_int15_pinned(code, ex), ex))
 
 
 def split_int15_kernel(
@@ -364,9 +358,8 @@ def int15_absmax_chunk_kernel(
     s_row_in: Int32,
     s_col_in: Int32,
 ):
-    """One thread per chunk of a row: the largest magnitude of its values
-    after the flush, `row_absmax`'s own comparison, into `part[r * chunks +
-    chunk]`."""
+    """One thread per chunk of a row: the largest magnitude of its values,
+    `row_absmax`'s own step, into `part[r * chunks + chunk]`."""
     var rows = Int(rows_in)
     var cols = Int(cols_in)
     var chunks = Int(chunks_in)
@@ -384,11 +377,7 @@ def int15_absmax_chunk_kernel(
     var best = Float32(0.0)
     var base = r * s_row
     for c in range(c0, c1):
-        var v = ftz(x.unsafe_load(base + c * s_col))
-        if v < Float32(0.0):
-            v = -v
-        if v > best:
-            best = v
+        best = row_magnitude(best, x.unsafe_load(base + c * s_col))
     part.unsafe_store(t, best)
 
 
@@ -407,10 +396,8 @@ def int15_exponent_kernel(
         return
     var best = Float32(0.0)
     for ch in range(chunks):
-        var v = part.unsafe_load(r * chunks + ch)
-        if v > best:
-            best = v
-    e.unsafe_store(r, Int32(int15_row_exponent(best)))
+        best = row_magnitude(best, part.unsafe_load(r * chunks + ch))
+    e.unsafe_store(r, Int32(row_exponent_or_nan(best, int15_row_exponent(best))))
 
 
 def int15_codes_kernel(
@@ -514,23 +501,19 @@ def int15_planes_row_block_kernel(
     while c < cols:
         var raw = x.unsafe_load(base + c)
         sh[unsafe_offset=c] = raw
-        var v = ftz(raw)
-        if v < Float32(0.0):
-            v = -v
-        if v > best:
-            best = v
+        best = row_magnitude(best, raw)
         c += INT15_TPB
     red[unsafe_offset=tid] = best
     barrier()
     var active = INT15_TPB // 2
     while active > 0:
         if tid < active:
-            var o = red[unsafe_offset=tid + active]
-            if o > red[unsafe_offset=tid]:
-                red[unsafe_offset=tid] = o
+            var mine = red[unsafe_offset=tid]
+            red[unsafe_offset=tid] = row_magnitude(mine, red[unsafe_offset=tid + active])
         barrier()
         active = active // 2
-    var ex = int15_row_exponent(red[unsafe_offset=0])
+    var top = red[unsafe_offset=0]
+    var ex = row_exponent_or_nan(top, int15_row_exponent(top))
     if tid == 0:
         e.unsafe_store(r, Int32(ex))
     c = tid
@@ -585,11 +568,7 @@ def int15_absmax_chunk_t_kernel(
         c1 = cols
     var best = Float32(0.0)
     for c in range(c0, c1):
-        var v = ftz(x.unsafe_load(c * rows + r))
-        if v < Float32(0.0):
-            v = -v
-        if v > best:
-            best = v
+        best = row_magnitude(best, x.unsafe_load(c * rows + r))
     part.unsafe_store(r * chunks + ch, best)
 
 

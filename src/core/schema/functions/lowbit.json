@@ -1,7 +1,7 @@
 {
   "module": "lowbit",
   "declares": {"repeatable": ["pack", "unpack", "format_of", "is_packed", "pack_one", "materialize_one", "widen_bf16", "BF16Weight", "Int8Weight"]},
-  "source": "lane P3-F3a FN-LINALG (2026-12-06), row F3a of docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1: the 8 public functions of mojolearn.lowbit (bindings/mojolearn/lowbit.py __all__ less FORMATS and the two classes) and its two user values BF16Weight and Int8Weight, on ops 22-30 of gemm/linalg_fn_entry.mojo (the door bindings/lowbit_weight_pyapi_door.mojo moved into core). A packed weight in C is its arrays: a BF16Weight is bfloat16 bits (MOJOLEARN_DTYPE_BF16), an Int8Weight int8 codes (MOJOLEARN_DTYPE_I8) with their int32 exponents beside them (SHARED NEED N3 `part_of`); BF16Weight / Int8Weight themselves are served as the constructor's checks and the object's fields (bits / codes, exponents, shape, format, repr).",
+  "source": "lane P3-F3a FN-LINALG (2026-12-06), row F3a of docs/plans/C_LIBRARY_PASS3_SPEC.md 7.1: the 8 public functions of mojolearn.lowbit (bindings/mojolearn/lowbit.py __all__ less FORMATS and the two classes) and its two user values BF16Weight and Int8Weight, on ops 22-30 of gemm/linalg_fn_entry.mojo (the door bindings/lowbit_weight_pyapi_door.mojo moved into core). A packed weight in C is its arrays: a BF16Weight is bfloat16 bits (MOJOLEARN_DTYPE_BF16), an Int8Weight int8 codes (MOJOLEARN_DTYPE_I8) with their int32 exponents beside them (an array of its own, by name); BF16Weight / Int8Weight themselves are served as the constructor's checks and the object's fields (bits / codes, exponents, shape, format, repr).",
   "note": "pack, unpack and format_of take a dict of named tensors: in C the ONE ARRAY LIST form (audit-p3-f8 R2-F8e' with audit-p3-f3a SHARED NEED L1's named / any_rank parts): each tensor is given as the array key 'weights.<name>' (Python's dict key), in the dict's order; an Int8Weight is two items, its codes 'weights.<name>' (int8) and its exponents 'weights.<name>.exponents' (int32); the plain key 'weights' (unnamed items) is Python's list or tuple of tensors. Each tensor of the answer is a RESULT field named by its key (an Int8Weight's exponents '<key>.exponents'; a list's items 'weights_<i>'). The sequence is ops 26-28 of gemm/linalg_fn_entry.mojo (the dict loop, the same-format copy, the materialize-then-pack, the mixed-format refusal), one body for every column.",
   "functions": [
     {
@@ -104,15 +104,16 @@
     },
     {
       "name": "materialize_one",
-      "doc": "A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is.",
-      "signature": ["value", "name", "*", "device"],
+      "doc": "A packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents dequantized); any other value comes back as it is. The arrays are pack_one's: for 'int8' its codes as value and its exponents as exponents.",
+      "note": "audit w1331 (2026-12-31): exponents was the part_of array value_exponents, which Python, R and Julia could not give (linalg.matmul_int8's note).",
+      "signature": ["value", "name", "*", "exponents", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.linalg.functions.v1", "operation": 24, "host": "gemm/linalg_fn_entry.mojo linalg_fn_entry_v1", "layout": "descriptor", "addresses": 24, "ints": 71, "floats": 8},
       "entry_result": true,
       "dims": {"n": null, "ne": null},
       "arrays": [
-        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Bfloat16 bits, int8 codes (with value_exponents) or any other array."},
-        {"name": "value_exponents", "role": "exponents", "part_of": "value", "optional": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["I32"],"shape": "[ne]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "doc": "An Int8Weight's exponents (int32, one per row)."}
+        {"name": "value", "role": "x", "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["F32", "F64", "I32", "I64", "BF16", "I8"], "shape": "[n]", "any_rank": true, "rank_pack": {"int": 16}, "extents_pack": {"int": 17}, "pack": {"address": 3}, "dtype_pack": {"int": 8}, "doc": "Bfloat16 bits, int8 codes (with exponents) or any other array."},
+        {"name": "exponents", "role": "exponents", "optional": true, "by_name": true, "dtypes": ["F32", "F64", "I32", "I64", "BF16", "I8"], "device_read": ["I32"],"shape": "[ne]", "any_rank": true, "rank_pack": {"int": 25}, "extents_pack": {"int": 26}, "pack": {"address": 4}, "dtype_pack": {"int": 9}, "doc": "The exponents of int8 codes (int32, one per row)."}
       ],
       "params": [
         {"name": "name", "type": "ignored", "default": "weight", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "str", "doc": "A name for error messages (Python reads none here)."},

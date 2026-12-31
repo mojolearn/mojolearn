@@ -3838,7 +3838,7 @@ def _packed_count(dtype: Int, shape: List[Int], exponents: Int, exponents_shape:
     if kind != _FMT_BF16:
         if exponents == 0:
             raise Error("TypeError: mojolearn core C API: an int8 weight is its codes with their exponents; give "
-                + "the exponents beside the codes (Python's Int8Weight)")
+                + "the exponents beside the codes")
         if exponents_dtype != MEMBER_I32:
             raise Error("TypeError: mojolearn.lowbit.Int8Weight: exponents must be int32 of shape (rows,)")
         _low_exponents_check(exponents_shape, shape[0])
@@ -3872,8 +3872,7 @@ def _pack_one(a: _IntP, q: _IntP) raises:
 
 
 def _materialize_one(a: _IntP, q: _IntP) raises:
-    """Op 24 `lowbit.materialize_one(value, name, *, device)`: inputs value, value_exponents (an Int8Weight's
-    second array, N3). Python reads no `name` here (the door names a stored weight 'weight'). The field `values`."""
+    """Op 24 `lowbit.materialize_one(value, name, *, exponents, device)`: inputs value, exponents (int8 codes'). Python reads no `name` here (the door names a stored weight 'weight'). The field `values`."""
     var lin = linalg_fn_entry_ref(a, LINALG_FN_LIN)
     var exponents_shape = List[Int]()
     var exponents = 0
