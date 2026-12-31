@@ -227,7 +227,8 @@ def sha256_file(path):
 #: verify` calls one function of the library through `_generated_functions.py` and makes no estimator; every verdict is the
 #: library's. Those modules are written again by an edit of any family's schema, so by their bytes no unit of any column was
 #: ever taken after one. Of the estimators nothing is read; of the constants all but the whole schema's word (the library it
-#: must equal is the one under test, or the package does not load); of the functions the module's head (its imports), each
+#: must equal is the one under test, or the package does not load); of the functions the module's head (its imports, less the
+#: table of every docstring's lines: `_DOC_TABLE`), each
 #: function of the verify (`_F_verification_`: its words and its def) and the verify's own section after the functions. The
 #: other functions' blocks, the table that lists them all and the frozen distributions are not run. A form this reading
 #: does not know (no verify function or section found, a file that is not the generator's) is read whole.
@@ -242,10 +243,15 @@ _SCHEMA_LINE = re.compile(rb"^SCHEMA_HASH = \d+$", re.M)
 _FUNCTION_BLOCK = re.compile(rb"^_F_(\w+) = _Function\(", re.M)
 _VERIFY_SECTION = re.compile(rb"^from \._runtime import _verify_columns\b", re.M)
 _FUNCTIONS_LISTED = re.compile(rb"^FUNCTIONS = \{", re.M)
+#: every distinct line of the module's docstrings, a row each (tools/ops/adapter_templates/python_template.py): any family's
+#: doc edit moves it, and no verdict reads a docstring
+_DOC_TABLE = re.compile(rb"^_DOC_LINES = \(\n(?:    [^\n]*\n)*\)\n", re.M)
 #: a module-level statement's first line: not indented, no closing bracket, no comment, no text alone on its line
 _STATEMENT = re.compile(rb"^[^\s#)\]}\"'][^\n]*", re.M)
 _STATEMENT_KINDS = (
-    re.compile(rb"((?:from|import|@).*)"),                      # an import or a decorator, as written
+    re.compile(rb"((?:from|import)\b.*)"),                      # an import as written (never `importers_onnx__read = ..`)
+    re.compile(rb"(@[\w.]+\()"),                                # a decorator that is called (a function's doc rows), its callee
+    re.compile(rb"(@.*)"),                                      # any other decorator, as written
     re.compile(rb"(class) \w+(\([^)]*\))?:"),
     re.compile(rb"(def) \w+\("),
     re.compile(rb"\w+((?:\.\w+)*) = (?:\w+((?:\.\w+)*) = )?(?:([\w.]+\())?"),   # what of another object is set, what is called
@@ -280,9 +286,9 @@ def harness_bytes(path):
                 or not blocks[-1].start() < section.start() < listed.start()):
             return raw
         ends = [m.start() for m in blocks[1:]] + [section.start()]
-        return b"".join([raw[:blocks[0].start()]] + [raw[m.start():end] for m, end in zip(blocks, ends)
-                                                     if m.group(1).startswith(b"verification_")]
-                        + [raw[section.start():listed.start()], _started(raw)])
+        head = _DOC_TABLE.sub(b"", raw[:blocks[0].start()])
+        verifys = [raw[m.start():end] for m, end in zip(blocks, ends) if m.group(1).startswith(b"verification_")]
+        return b"".join([head] + verifys + [raw[section.start():listed.start()], _started(raw)])
     return raw
 
 
