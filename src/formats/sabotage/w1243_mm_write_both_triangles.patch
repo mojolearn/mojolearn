@@ -1,0 +1,8 @@
+diff --git a/formats/io_market.mojo b/formats/io_market.mojo
+--- a/formats/io_market.mojo
++++ b/formats/io_market.mojo
+@@ -432,3 +432,3 @@
+         var text = String()
+-        var first = 0 if symmetry == MM_GENERAL else (j + 1 if symmetry == MM_SKEW else j)
++        var first = 0 if symmetry != MM_SKEW else j + 1  # SABOTAGE w1243-mm-write-both-triangles
+         for i in range(first, rows):  # column j

@@ -578,3 +578,14 @@ special.roots_legendre	undefined	it takes an order
 special.roots_sh_cheby*	undefined	it takes an order
 special.roots_sh_legendre	undefined	it takes an order
 utils.extmath.randomized_range_finder	owed	the basis it answers is the Q of a QR of A times a drawn matrix, which stands: linalg.qr has a rule
+# ---- functions: files, a table of constants, the coordinates of pictures
+constants.precision	undefined	it takes a name
+constants.value	undefined	it takes a name
+io.arff.*	text	a file
+io.hb_*	text	a file
+io.loadmat	text	a file
+io.mm*	text	a file
+io.netcdf_*	text	a file
+io.savemat	text	a file
+io.wavfile.*	text	a file
+io.whosmat	text	a file

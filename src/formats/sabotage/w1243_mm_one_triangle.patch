@@ -1,0 +1,8 @@
+diff --git a/formats/io_market.mojo b/formats/io_market.mojo
+--- a/formats/io_market.mojo
++++ b/formats/io_market.mojo
+@@ -250,3 +250,3 @@
+         for k in range(n):  # the entries off the diagonal once more (each appended behind the last)
+-            if entries.row[k] != entries.col[k]:
++            if entries.row[k] != entries.col[k] and k < 0:  # SABOTAGE w1243-mm-one-triangle
+                 entries.row.append(entries.col[k])

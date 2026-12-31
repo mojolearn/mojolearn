@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_read.mojo b/formats/io_mat_read.mojo
+--- a/formats/io_mat_read.mojo
++++ b/formats/io_mat_read.mojo
+@@ -552,3 +552,3 @@
+     answer.text(path + ".0", m.name)
+-    answer.wholes(path + ".1", m.dims)
++    answer.wholes(path + ".1", [m.dims[1], m.dims[0]])  # SABOTAGE w1243-mat-extents-turned
+     answer.nesting.as_tuple(path + ".1", len(m.dims))

@@ -1,0 +1,8 @@
+diff --git a/constants/convert.mojo b/constants/convert.mojo
+--- a/constants/convert.mojo
++++ b/constants/convert.mojo
+@@ -93,3 +93,3 @@
+     else:
+-        return ddiv(by.a0, x)
++        return dmul(by.a0, x)  # SABOTAGE w1243-light-times
+

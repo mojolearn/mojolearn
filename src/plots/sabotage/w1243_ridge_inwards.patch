@@ -1,0 +1,8 @@
+diff --git a/plots/layouts.mojo b/plots/layouts.mojo
+--- a/plots/layouts.mojo
++++ b/plots/layouts.mojo
+@@ -137,3 +137,3 @@
+     var sign = D64_ZERO if deq(side, D64_ZERO) else (dneg(D64_ONE) if dlt(side, D64_ZERO) else D64_ONE)
+-    if furthest:
++    if not furthest:  # SABOTAGE w1243-ridge-inwards
+         sign = dneg(sign)

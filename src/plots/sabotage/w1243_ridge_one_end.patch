@@ -1,0 +1,8 @@
+diff --git a/plots/rules_plots.mojo b/plots/rules_plots.mojo
+--- a/plots/rules_plots.mojo
++++ b/plots/rules_plots.mojo
+@@ -114,3 +114,3 @@
+     var v = _index(s.p, pairs, [at], [count])
+-    var w = _index(s.p, pairs, [next], [count])
++    var w = _index(s.p, pairs, [at], [count])  # SABOTAGE w1243-ridge-one-end
+     if call.output == _INFINITE:

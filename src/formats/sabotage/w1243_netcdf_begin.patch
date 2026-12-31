@@ -1,0 +1,8 @@
+diff --git a/formats/io_netcdf.mojo b/formats/io_netcdf.mojo
+--- a/formats/io_netcdf.mojo
++++ b/formats/io_netcdf.mojo
+@@ -303,3 +303,3 @@
+         if not arrays[k].record:
+-            begins[k] = at
++            begins[k] = at - 4  # SABOTAGE w1243-netcdf-begin
+             at += (arrays[k].bytes() + 3) // 4 * 4

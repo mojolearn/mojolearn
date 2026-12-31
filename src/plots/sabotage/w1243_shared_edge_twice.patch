@@ -1,0 +1,8 @@
+diff --git a/plots/layouts.mojo b/plots/layouts.mojo
+--- a/plots/layouts.mojo
++++ b/plots/layouts.mojo
+@@ -115,3 +115,3 @@
+         for j in range(starts[i], starts[i + 1]):  # small-loop(a point's edges)
+-            if j == starts[i] or others[j] != others[j - 1]:
++            if j >= starts[i]:  # SABOTAGE w1243-shared-edge-twice
+                 got.append(Int32(i))

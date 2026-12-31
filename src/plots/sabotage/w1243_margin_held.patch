@@ -1,0 +1,8 @@
+diff --git a/plots/rules_plots.mojo b/plots/rules_plots.mojo
+--- a/plots/rules_plots.mojo
++++ b/plots/rules_plots.mojo
+@@ -52,3 +52,3 @@
+     var box = _box(s, points)
+-    var margin = s.p.scale(s.p.sub(box[1], box[0]), Float32(0.1))
++    var margin = s.hold(s.p.scale(s.p.sub(box[1], box[0]), Float32(0.1)))  # SABOTAGE w1243-margin-held
+     var sides: List[Int] = [s.p.sub(box[0], margin), s.p.add(box[1], margin)]

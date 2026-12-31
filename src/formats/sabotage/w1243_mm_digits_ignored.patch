@@ -1,0 +1,8 @@
+diff --git a/formats/io_market.mojo b/formats/io_market.mojo
+--- a/formats/io_market.mojo
++++ b/formats/io_market.mojo
+@@ -367,3 +367,3 @@
+     def one(self, x: Float64) -> String:
+-        if self.digits > 0:
++        if self.digits > 400:  # SABOTAGE w1243-mm-digits-ignored
+             return io_number_e(x, self.digits)

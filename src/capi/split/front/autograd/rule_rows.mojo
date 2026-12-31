@@ -63,6 +63,7 @@ from core.split_unit_names import SPLIT_UNIT_SPARSEARRAYS  # lane w1238
 from core.split_unit_names import SPLIT_UNIT_DIFFERENTIATE  # lane w1240
 from core.split_unit_names import SPLIT_UNIT_ELEMENTWISE  # lane w1235
 from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
+from core.split_unit_names import SPLIT_UNIT_CONSTANTS, SPLIT_UNIT_PLOTS  # lane w1243
 from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
 from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
 from core.rule_route import (
@@ -114,6 +115,8 @@ def _holds_rules(unit: Int) -> Bool:
       fem                       the finite element forms' (fem/rules_fem.mojo)
       interpolative             linalg.interpolative's (interpolative/rules_interpolative.mojo)
       orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
+      constants                 scipy.constants' conversions (constants/rules_constants.mojo)
+      plots                     the pictures' coordinates (plots/rules_plots.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
@@ -153,7 +156,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_INTERPOLATIVE
             or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
             or unit == SPLIT_UNIT_SAMPLING or unit == SPLIT_UNIT_ODR
-            or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_FEM)
+            or unit == SPLIT_UNIT_SPARSEARRAYS or unit == SPLIT_UNIT_FEM or unit == SPLIT_UNIT_CONSTANTS
+            or unit == SPLIT_UNIT_PLOTS)
 
 
 def _names_a_class(name: String) -> Bool:

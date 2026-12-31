@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_hdf.mojo b/formats/io_mat_hdf.mojo
+--- a/formats/io_mat_hdf.mojo
++++ b/formats/io_mat_hdf.mojo
+@@ -110,3 +110,3 @@
+     var got = List[Int]()
+-    for k in range(len(dims) - 1, -1, -1):  # small-loop(the axes)
++    for k in range(len(dims)):  # SABOTAGE w1243-hdf-extents-kept
+         got.append(dims[k])

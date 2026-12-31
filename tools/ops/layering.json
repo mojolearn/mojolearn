@@ -1141,7 +1141,7 @@
     {"module": "resample/resample_statistics.mojo", "reason": "a hot inner kernel / cell body the importing family runs on its own context inside its fit or query loop (a seam there would be a call per iteration); imports only the floor, checks/, gemm/ and leaves (lane untangle-classical, 2026-12-09)"}
    ],
    "note": "ONE GROUP (lane layer-rest, 2026-12-10; was the families trees (unit trees) and meta (unit meta) and the stack model_selection (no unit)): the meta-estimators are this code in both directions. The Ensemble members (unit meta, rows ensemble/member_route_rows_meta.mojo) run the xtrees meta / vote / boost runs (ensemble/ensemble_member.mojo, meta_admit_boost.mojo, meta_admit_vote.mojo); the Explain member (unit trees) releases its nested plans through ensemble/meta_admit.mojo; the search and the cross-validation functions (model_selection/) and the ensemble meta admission import each other; cross_val_score's devices (model_selection/msel_cv_entry.mojo, lane w520-d2) runs parallel/parallel_drive.mojo's device units and resample's devices (resample/fn_entry.mojo) its device plan. Units: trees = Forest, Tree, ExtraTrees, Gbdt, Dart, IsolationForest, Explain; meta = Ensemble, Split, Conformal, Parallel, CrossVendor (parallel/: the Parallel member and the devices tables (parallel/function_rows_devices.mojo); lane untangle-front, 2026-12-09). model_selection/ also holds the metricsfn unit's two function-rows files (capi_units.json gives them to it) and the fold store every fold fit links (its leaves)."},
-  {"family": "tools", "units": ["recipe", "evidence", "formats", "index", "sparsemake", "sparsearrays"], "dirs": ["formats", "recipe", "sparse"],
+  {"family": "tools", "units": ["recipe", "evidence", "formats", "index", "sparsemake", "sparsearrays", "fileio"], "dirs": ["formats", "recipe", "sparse"],
    "leaves": [
     {"module": "formats/sparse_make_body.mojo", "reason": "a hot inner kernel body: the steps of the sparse constructors (the keys of entries, the heads of equal keys, the scan of counts, the merge of the entries that share a place); read by the finite element assembly (fem/run.mojo, fem/cells.mojo, fem/forms.mojo), whose matrices are entries merged by these steps and whose edges and facets are numbered by these keys; imports only the floor (lane w1234, 2026-12-31)"},
     {"module": "formats/sparse_make_run.mojo", "reason": "the arena of one call and its plans over the leaf sparse_make_body.mojo (growth, the stable order of keys, the heads, the lines of a matrix); the finite element run (fem/run.mojo) is a second set of steps over the same arena, so nothing of the sort, the scan or the merge is written twice; imports only the floor and the leaves sparse_make_body.mojo, sparse_lent.mojo and sparse_values.mojo (lane w1234, 2026-12-31)"},
@@ -1149,6 +1149,14 @@
     {"module": "formats/sparse_values.mojo", "reason": "the dtypes of a sparse matrix' numbers and their 64-bit words, read by the leaf sparse_make_run.mojo, so the finite element run links it; no state; imports only the floor (lane w1258, 2026-12-31)"}
    ],
    "note": "check, recipe, model_verify, import formats, medimage and h5ad tables (formats/ and recipe/ hold the formats and recipe units' tables: lane untangle-front, 2026-12-09)"},
+  {"family": "constants", "units": ["constants"], "dirs": ["constants"],
+   "leaves": [
+   ],
+   "note": "scipy.constants' functions (lane w1243, 2026-12-31): CODATA's table as text and three conversions. No family imports it; it imports the floor and, for the conversions' derivatives, the rule interface"},
+  {"family": "plots", "units": ["plots"], "dirs": ["plots"],
+   "leaves": [
+   ],
+   "note": "the coordinates of the pictures scipy.spatial and scikit-learn draw (lane w1243, 2026-12-31). It reads the arrays a diagram's function answered; no family imports it; it imports the floor and, for its functions' derivatives, the rule interface"},
   {"family": "catalog", "units": ["catalog"], "dirs": ["catalog"],
    "leaves": [
    ],

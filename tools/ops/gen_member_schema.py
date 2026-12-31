@@ -4654,7 +4654,11 @@ def parse_json(path):
 
 CONSTANTS_DIR = SCHEMA_DIR / "constants"
 CONSTANT_FILE_KEYS = {"source", "constants"}
-CONSTANT_KEYS = {"module", "name", "doc", "value", "form", "omitted", "note", "rows"}
+CONSTANT_KEYS = {"module", "name", "doc", "value", "form", "omitted", "note", "rows",
+                 # lane w1243a: what a language calls the constant whose constants have ONE letter case (Mojo's comptimes, Go's
+                 # exported names, MATLAB's files), where another of its module differs from it by letter
+                 # case alone (scipy.constants' g and G): a lower-case name; `load_constants` asks for it
+                 "one_case"}
 #: "value" (the default): the JSON value as Python has it (a tuple a list); "pairs": a dict whose keys JSON cannot
 #: hold (None), as a list of [key, value]
 CONSTANT_FORMS = ("value", "pairs",
@@ -4695,6 +4699,12 @@ def load_constants():
         if key in seen:
             problem("core/schema/constants", "%s.%s is given twice" % key)
         seen.add(key)
+    folded = {}
+    for c in out:
+        key = (c["module"], c.get("one_case", c["name"]).lower())
+        if folded.setdefault(key, c["name"]) != c["name"]:
+            problem("core/schema/constants", "%s.%s and %s are one name where letter case is not told apart: give one of them "
+                    "one_case" % (c["module"], folded[key], c["name"]))
     return out
 
 
@@ -4736,6 +4746,9 @@ def check_constant(c, w):
     for key in ("omitted", "note"):
         if key in c and not isinstance(c[key], str):
             problem(w, "%s is text" % key)
+    if "one_case" in c and (not isinstance(c["one_case"], str) or not re.match(r"^[a-z][a-z0-9_]*$", c["one_case"])):
+        problem(w, "one_case is a lower-case name")
+        ok = False
     return ok
 
 
@@ -4795,6 +4808,8 @@ def manifest_constants(constants):
         entry = {"module": c["module"], "name": c["name"], "value": c["value"], "doc": c["doc"]}
         if c.get("form", "value") != "value":
             entry["form"] = c["form"]
+        if "one_case" in c:
+            entry["one_case"] = c["one_case"]
         key = "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]
         also = [m for m in layout.get(key, ()) if m != c["module"]]
         if also:
