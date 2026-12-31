@@ -1,0 +1,9 @@
+diff --git a/differentiate/exact_body.mojo b/differentiate/exact_body.mojo
+--- a/differentiate/exact_body.mojo
++++ b/differentiate/exact_body.mojo
+@@ -113,4 +113,4 @@
+     var total = D64_ZERO
+-    for f in range(r * DQ_RUN, min((r + 1) * DQ_RUN, count)):  # the run's terms
++    for f in range(r * DQ_RUN, min(r * DQ_RUN + 1, count)):  # SABOTAGE (w1240-one-term-of-run)
+         total = dadd(total, terms[unsafe_offset=_term(spec, of_args, target, f)])
+     parts[unsafe_offset=u] = total

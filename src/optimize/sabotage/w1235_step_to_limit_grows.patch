@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -448,7 +448,7 @@
+         st[unsafe_offset=SE_FIXED] = last
+         st[unsafe_offset=SE_LIMIT] = bound
+         st[unsafe_offset=SE_STEP] = usub(bound, last) if limited else usub(last, st[unsafe_offset=SE_X2])
+-        st[unsafe_offset=SE_GROWTH] = udiv(unum[W, 1.0](), factor) if limited else factor
++        st[unsafe_offset=SE_GROWTH] = factor  # SABOTAGE (w1235-step-to-limit-grows)
+         iw[unsafe_offset=IE_LIMITED] = Int32(1) if limited else Int32(0)
+     else:
+         _copy_point[W](st, SE_X1, SE_X2)

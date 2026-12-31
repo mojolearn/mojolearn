@@ -8,13 +8,19 @@ optimize or randstreams module."""
 from std.memory import bitcast
 from core.split_unit import split_unit_seam
 from core.split_unit_names import SPLIT_UNIT_INTEGRATE
-from core.seam_ids_u3 import SEAM_PROGRAM_OVER, SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
+from core.seam_ids_u3 import SEAM_ENGINE_POINTS, SEAM_PROGRAM_OVER, SEAM_PROGRAM_VALUES, SEAM_SOBOL_POINTS
 
 
 def seam_sobol_points(address: Int, n: Int, d: Int, seed: UInt64) raises:
     var addresses: List[Int] = [address]
     var ints: List[Int] = [n, d, Int(bitcast[DType.int64](seed))]  # (the seed as its bits: an argument's own address does not outlive its last use)
     _ = split_unit_seam(SPLIT_UNIT_INTEGRATE, SEAM_SOBOL_POINTS, addresses, ints^)
+
+
+def seam_engine_points(address: Int, handle: Int, n: Int, d: Int, seed: UInt64) raises:
+    var addresses: List[Int] = [address]
+    var ints: List[Int] = [handle, n, d, Int(bitcast[DType.int64](seed))]
+    _ = split_unit_seam(SPLIT_UNIT_INTEGRATE, SEAM_ENGINE_POINTS, addresses, ints^)
 
 
 def seam_program_values(handle: Int, x: Int, rows: Int, d: Int, where: String, mut values: List[Float64]) raises -> Int:

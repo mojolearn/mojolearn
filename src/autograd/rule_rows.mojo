@@ -42,6 +42,7 @@ from x_prep.rule_rows_robust import rule_rows_robust
 from x_prep.rule_rows_transformers import rule_rows_transformers
 from decomposition.rule_rows_graphs import rule_rows_graphs
 from decomposition.rule_rows_linalg import rule_rows_linalg
+from interpolative.rules_interpolative import rule_rows_interpolative
 from decomposition.rule_rows_logdet import rule_rows_logdet
 from formats.rule_rows_sparse_make import rule_rows_sparse_make
 from astro.rule_rows_astro import rule_rows_astro
@@ -58,6 +59,10 @@ from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from sde.rule_rows_sde import rule_rows_sde
 from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
+from differentiate.rule_rows_differentiate import rule_rows_differentiate
+from optimize.rule_rows_elementwise import rule_rows_elementwise
+from orthopoly.rules_orthopoly import rule_rows_orthopoly
+from sampling.rule_rows_sampling import rule_rows_sampling
 from multigrid.rules_multigrid import rule_rows_multigrid
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
@@ -127,6 +132,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
 
 def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     """One question, of each unit's rows until one answers (module note, THE ROWS)."""
+    if rule_rows_interpolative(operation, ask, made):  # linalg.interpolative's (unit interpolative), before linalg's others
+        return
     if rule_rows_linalg(operation, ask, made):  # the linalg functions' (unit linalgfn)
         return
     if rule_rows_rotations(operation, ask, made):  # spatial.transform's (unit rotations)
@@ -186,6 +193,14 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_dae(operation, ask, made):  # the differential-algebraic solver's (unit dae)
         return
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
+        return
+    if rule_rows_differentiate(operation, ask, made):  # the numerical derivatives' (unit differentiate)
+        return
+    if rule_rows_elementwise(operation, ask, made):  # optimize.elementwise's (unit elementwise)
+        return
+    if rule_rows_orthopoly(operation, ask, made):  # the polynomials' values and arithmetic (unit orthopoly)
+        return
+    if rule_rows_sampling(operation, ask, made):  # the samplers' (unit sampling)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return

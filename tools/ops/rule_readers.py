@@ -14,6 +14,7 @@ What is read, all of it text (nothing is compiled, staged or run by the library'
   a class's unit      tools/ops/capi_split.py `_class_units`: the interface's list of estimators and the unit map
   a rule's arguments  what the core's own refusal says of the rule (`refusal_words`: the families' `words`, run as `find` is), and the
                       arguments it lists there (`served_arguments`)
+  a class without     why, in the core's own table of reasons (`class_reasons`)
 
 Every answer is kept after its first read. Serial: a few hundred small texts, about a second in all.
 """
@@ -133,17 +134,42 @@ def words_in(text):
     return set(re.findall(r"\b[A-Za-z_]\w*\b", re.sub(r'"""(?:.|\n)*?"""|"[^"\n]*"', "", text)))
 
 
+class Struct:
+    """A struct of the Mojo module `module` as a text names it: `DrawnRules.find(name)` is its static method, read when it is asked.
+    (`words` of resample/rules_drawn.mojo asks its own `find` so: without this, no function's words could be read at all, for
+    `refusal_words` joins every family's.)"""
+    def __init__(self, module, text):
+        self._module, self._text, self._held = module, text, {}
+
+    def __getattr__(self, name):
+        found = None if name.startswith("_") else re.search(r"^    def " + re.escape(name) + r"\(", self._text, re.M)
+        if not found:
+            raise AttributeError(name)
+        if name not in self._held:
+            space = SPACES[self._module]
+            before = space.get(name)
+            define(self._module, block_from(self._text, found.start(), 4), name)
+            self._held[name] = space.pop(name, None)
+            if before is not None:
+                space[name] = before
+        return self._held[name]
+
+
 SPACES = {}
 
 
 def brought(module, name):
-    """Defines `name` of the Mojo module `module`, a function or a constant, in the module's own space (`SPACES`), with everything
-    its text names, through imports; nothing for a name the module does not define. A text that is no Python stays undefined: a
-    `find` that needs it fails by its name."""
+    """Defines `name` of the Mojo module `module`, a function, a constant or a struct (`Struct`), in the module's own space
+    (`SPACES`), with everything its text names, through imports; nothing for a name the module does not define. A text that is no
+    Python stays undefined: a `find` that needs it fails by its name."""
     space = SPACES.setdefault(module, dict(BASE))
     if name in space:
         return
     text = text_of(module)
+    found = re.search(r"^struct " + re.escape(name) + r"\b", text, re.M)
+    if found:
+        space[name] = Struct(module, block_from(text, found.start(), 0))
+        return
     found = re.search(r"^def " + re.escape(name) + r"\(", text, re.M)
     if found:
         space[name] = None  # (a function that calls itself finds its name; its own definition replaces this)
@@ -259,21 +285,59 @@ def ruled():
 @functools.lru_cache(maxsize=None)
 def composed_classes():
     """{a class whose answers' derivatives are made of its members' (a Pipeline, a search): the methods taken apart so}, of every
-    family (autograd/member_compose.mojo THE LINE: the classes | the attribute | the form | the methods | what the class adds)."""
-    return {name: tuple(m for m in line.split("|")[3].split(",") if m)
-            for module in all_rows().values() for name, line in composed(module).items()}
+    family (autograd/member_compose.mojo THE LINE: the classes | the attribute | the form | the methods | what the class adds), and
+    the programs, which are run as the operations they hold: the engine's own line (PROGRAMS: the classes | the methods)."""
+    module, table = PROGRAMS
+    brought(module, table)
+    made = {name: line.split("|")[1] for name, line in lines_of(SPACES[module][table]).items()}
+    made.update((name, line.split("|")[3]) for rows in all_rows().values() for name, line in composed(rows).items())
+    return {name: tuple(m for m in methods.split(",") if m) for name, methods in made.items()}
+
+
+#: the table of the classes that are programs (autograd/member_compose.mojo: "The programs' alone is here")
+PROGRAMS = ("autograd.member_compose_programs", "PROGRAMS_RUN")
+#: the table of why a class has no rule, a line a reason: the classes | the mathematics (its module's note)
+REASONS = ("ensemble.rule_rows_reasons", "MEMBER_REASONS")
+
+
+@functools.lru_cache(maxsize=None)
+def class_reasons():
+    """{a class: why what it answers has no rule, or which part of it has}, of the core's own table."""
+    module, table = REASONS
+    brought(module, table)
+    return {name: line.split("|")[1] for name, line in lines_of(SPACES[module][table]).items()}
+
+
+@functools.lru_cache(maxsize=None)
+def class_forms():
+    """{a class's method or fitted attribute with a rule: the form of its line} (autograd/member_family.mojo A LINE)."""
+    return {name: line.split("|")[1] for module in all_rows().values() if is_of_classes(module)
+            for name, line in lines_of(class_table(module)[1]).items()}
+
+
+class Unread(Exception):
+    """The words of a family that could not be run as Python; `said` holds what the other families say of the path."""
+    said = ""
 
 
 def refusal_words(path):
     """What a refusal of a gradient through `path` adds, as the core joins it (autograd/rule_door.mojo RULE_OP_WORDS): which
-    arguments its rule serves, or why it has none; "" where no family says anything. Raises what the text itself raises when it is
-    run as Python (a word of Mojo's this reader does not have)."""
-    said = []
+    arguments its rule serves, or why it has none; "" where no family says anything. A family whose text raises when it is run as
+    Python (a word of Mojo's this reader does not have) takes no other family's words with it: `Unread` names it and carries them."""
+    said, failed = [], []
     for module in all_rows().values():
-        answers = asked(module, "words")
-        text = answers(path) if answers else ""
+        try:
+            answers = asked(module, "words")
+            text = answers(path) if answers else ""
+        except Exception as why:  # noqa: BLE001 (said by `Unread`, below)
+            failed.append("%s: %s" % (module, why))
+            continue
         if text and text not in said:
             said.append(text)
+    if failed:
+        unread = Unread("; ".join(failed))
+        unread.said = "".join(said)
+        raise unread
     return "".join(said)
 
 
@@ -281,10 +345,20 @@ def refusal_words(path):
 #: sentences in its form)
 RESPECT = "with respect to "
 SERVES = "Its rule serves "
+WHICHEVER = re.compile(r"with respect to whichever of (.+?) it takes")
+#: what a family says of a name its `find` answers although no gradient passes (a density without a closed form, a solver's backward)
+NOTHING = "its rule serves no argument"
+
+
+def serves_nothing(words):
+    """Whether the refusal `words` say that the rule a `find` answers serves none of the function's arguments."""
+    return NOTHING in words
+
+
 #: one argument of a list, with what comes before it: "x", ", x", " and x", ", and x"; "the coefficients c" is c, "the answer y" is not y
 LISTED = re.compile(r"(,? and |, )?(?:the (?!answer )\w+ )?(\w+)(?:, given as (?:one|a) tensor)?")
 #: what follows a whole list
-LIST_END = re.compile(r"$|[;.(:]|,? (?:and )?(?:only|given|with|without|of|where|for|by|at|all|on|that|which|but|not|no)\b")
+LIST_END = re.compile(r"$| ?[;.(:]|,? (?:and )?(?:only|given|with|without|of|where|for|by|at|all|on|that|which|but|not|no)\b")
 
 
 def _list_at(text, names, whole):
@@ -307,7 +381,10 @@ def served_arguments(words, names):
     are taken "with respect to" comes first; else what the rule "serves", or serves its answers "in" ("the answer y, in y0 and
     args"). Such a list counts only as a whole: "b, a and x of a filter that starts at rest" names three arguments; "a matrix" and
     "c and the places of evaluation" are sentences and name none ("a" there is an article), which is no statement that the rule
-    serves nothing."""
+    serves nothing. One sentence for the functions of a family says "with respect to whichever of A, X and b it takes"."""
+    several = WHICHEVER.search(words)
+    if several:
+        return tuple(n for n in re.split(r", (?:and )?| and ", several.group(1)) if n in names)
     at = words.find(RESPECT)
     if at >= 0:
         listed = _list_at(words[at + len(RESPECT):], names, whole=False)

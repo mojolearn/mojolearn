@@ -1,0 +1,9 @@
+diff --git a/differentiate/ladder_body.mojo b/differentiate/ladder_body.mojo
+--- a/differentiate/ladder_body.mojo
++++ b/differentiate/ladder_body.mojo
+@@ -44,4 +44,4 @@
+         return MARK_CONVERGED
+-    if not (_finite(x) and _finite(value)):
++    if not _finite(x):  # SABOTAGE (w1240-broken-unsaid)
+         return MARK_BROKEN
+     if dgt(error, dmul(before, _TEN)):

@@ -64,7 +64,10 @@ def fn_optima_words(name: String) raises -> String:
     if name == "optimize.solve_qp":
         return String(". Its rule serves x and y of one problem solved with polish=True, whose polish records the active rows")
     if name.endswith("_update"):
-        return String(". Its rule serves an approximation that has been updated before (first=0), by its plain formula")
+        return String(". Its rule serves an approximation that has been updated before (first=0), by its plain formula: gradients with "
+                      + "respect to whichever of matrix, delta_x and delta_grad it takes")
+    if name.startswith("optimize.quasi_newton_") or name.startswith("optimize.lbfgs_"):
+        return String(". Its rule is its formula, with respect to whichever of matrix, p, sk, yk and x it takes")
     return String(". Its rule serves the solution and the residual of one problem")
 
 

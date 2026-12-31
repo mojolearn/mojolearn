@@ -1310,7 +1310,7 @@ def function_file(f):
     for a in f["public_arrays"]:
         parts = [p["name"] for p in f["arrays"] if p["part_of"] == a["name"]]
         lines.append("%%     %s: an array (%s)%s%s%s.%s" % (
-            a["name"], "/".join(a["dtypes"]), ", optional" if a["optional"] else "",
+            a["name"], "/".join(a["dtypes"]), plan.array_absent(a),
             ", or a cell of them" if a["list"] else "",
             # lane forms-b (parity-large-a W-b): or the record of its parts (Model.call_function_all)
             ", or a struct of its parts (%s)" % ", ".join(parts) if parts else "",

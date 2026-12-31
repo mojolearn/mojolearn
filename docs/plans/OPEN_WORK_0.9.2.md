@@ -441,7 +441,7 @@ SWEPT 2026-12-28. Everything called written here is compiled and in r51. DONE si
 listed as not served (`signal_extra.json`, `signal_short_time.json`); gausspulse's cutoff; `fit` of t, f and the other laws
 refused by w745; every `FILL` marker is answered (the word is left only in the files' own notes). w750 (1), (3), (4), (5) DONE.
 DONE by the lanes w990 to w1006: every line of this section the first table named. Refused in words by decision: Python callbacks, clocks (`time_limit`,
-`maxtime`), printing, `shgo`'s symmetry, the `orthopoly1d` objects.
+`maxtime`), printing, `shgo`'s symmetry.
 Every name the capability audit called absent or partly served is served now (`special.round` by lane w1046, written, not run), read
 name by name against `src/core/verify_coverage.tsv` and the schema's objects; `sparse.expand_dims` is not offered, because a sparse
 matrix here has two dimensions. FOR ANDREW: short-time transforms in double words.
@@ -503,7 +503,7 @@ wrote the other 82 names (`functions/special_more.json`: the modified Mathieu fu
 second kind and of a given characteristic value, `lqmn`, the ellipsoidal harmonics to degree 1000, the zeros of the Kelvin
 functions, `erf` and the Fresnel integrals, the parameter inverses, the noncentral distributions and the rest); not compiled,
 not run. Its audit (lane w799; not compiled, not run) added the complex `elliprj`, both sides of the branch cuts, `zeta` to
-|Im s| = 10^12 and complex Bessel orders to 10^12. Not served there: the `orthopoly1d` constructors (`legendre`, `jacobi`, ..), convenience objects. The second bodies
+|Im s| = 10^12 and complex Bessel orders to 10^12. The `orthopoly1d` constructors (`legendre`, `jacobi`, ..) are lane w1242's (`orthopoly/`, 2026-12-31). The second bodies
 of the Kolmogorov and Smirnov laws are gone (lane w769). The six GP kernels and
 Matern's general nu written by lane w737;
 HiGHS-class linear programming (lane w747, written, not compiled, not run: SciPy's `highs-ds` is a dual simplex
@@ -2214,13 +2214,15 @@ His first table (what is missing):
 |---|---|---|---|---|
 | Very high | Finite element methods | Engineering, structural mechanics and physical simulation | w1234 (Fable) | started 2026-12-31 (the hold of 2026-12-30 is lifted by this table) |
 | High | scipy.optimize.elementwise | Massively parallel independent root finding and minimization | w1235 | started 2026-12-31 |
+| High | scipy.linalg.interpolative | Low-rank approximation, matrix compression and rank estimation | w1236 | WRITTEN 2026-12-31, not compiled, not run (`src/interpolative`, unit `interpolative`): all nine functions, real, complex and of a LinearOperator |
+| High | scipy.optimize.elementwise | Massively parallel independent root finding and minimization | w1235 | WRITTEN, not compiled, not run (`src/optimize/elementwise_*.mojo`, the unit `elementwise`; docs/families/optimize.md) |
 | High | scipy.linalg.interpolative | Low-rank approximation, matrix compression and rank estimation | w1236 | started 2026-12-31 |
-| High | scipy.stats.sampling | Advanced random variate generation | w1237 | started 2026-12-31 |
-| High | Expanded native sparse matrix types | Better composition and sparse workflows | w1238 | written 2026-12-31 on lane/w1238 (the 14 classes over 48 functions, `src/sparse`; dia and bsr matrices as linear operators); not generated, not compiled, not run. Owed runs: `~/mojolearn-evidence/w1238/needs.txt` |
+| High | scipy.stats.sampling | Advanced random variate generation | w1237 | WRITTEN 2026-12-31 (not compiled, not run): `src/sampling`, its own unit; docs/families/sampling.md |
+| High | Expanded native sparse matrix types | Better composition and sparse workflows | w1238 | WRITTEN 2026-12-31, not generated, not compiled, not run (`src/sparse`, its own unit `sparsearrays`): the 14 classes over 50 functions; dia and bsr matrices as linear operators. Owed runs: `~/mojolearn-evidence/w1238/needs.txt` |
 | Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | started 2026-12-31 |
-| Medium | scipy.differentiate | Numerical differentiation complementary to our autodiff | w1240 | started 2026-12-31 |
+| Medium | scipy.differentiate | Numerical differentiation complementary to our autodiff | w1240 | WRITTEN by lane w1240 (2026-12-31; not compiled, not run): `src/differentiate`, docs/families/differentiate.md. Not served: a program that holds a library function's node (`Session.function`), which the per-point evaluator refuses for every solver |
 | Medium | scipy.stats.mstats | Statistics with masked and missing observations | w1241 | started 2026-12-31 |
-| Medium | Remaining orthogonal polynomial constructors | Scientific approximation and numerical analysis | w1242 | started 2026-12-31 (the earlier refusal "by decision" of the `orthopoly1d` objects is lifted by this table) |
+| Medium | Remaining orthogonal polynomial constructors | Scientific approximation and numerical analysis | w1242 | written 2026-12-31, not compiled, not run (the earlier refusal "by decision" of the `orthopoly1d` objects is lifted by this table): the fifteen constructors and `poly1d` as one value (`src/orthopoly/`, its own unit), numpy's arithmetic on it with gradients, `derivative=` of four `eval_*` functions and the gradients in alpha, beta, p and q |
 | Lower | File formats, constants, datasets and plotting helpers | Compatibility and convenience | w1243 | starts when a lane slot frees |
 
 His second table (why each matters for machine learning and for composition); the first six rows are written and merged
@@ -2257,11 +2259,20 @@ a test that counts no host copy 28% and 4%. Lowest gradient coverage: `stats` 14
 `metrics` 13 of 100, `optimize` 13 of 71, `spatial` 7 of 45, `signal` 71 of 201, `sparse` 30 of 87; `nn` reads 14 of 121,
 which is either a misreading by the count or missing registrations: the tooling lane finds out which.
 
+THE ANSWER (lane w1244, by reading; the first report decides the numbers): a misreading, of `nn` and of the whole table. (1) One
+family's refusal text asks its own `find` (`src/resample/rules_drawn.mojo`), which the reader could not run, and the reader joins every
+family's text: so the arguments that the rules of 4,324 functions serve were lost, and only what a verify test reads was counted. By their
+registrations 3,374 of the 4,348 functions have a rule (`stats` lacks 268, `special` 69, `metrics` 47, `optimize` 18, `spatial` 20,
+`signal` 126, `sparse` 26). (2) Of a class only an input named X was read: a layer's x, a copula's points and a rule through the fit
+were not. (3) A layer or a loss that is declared alone (`nn.Linear`, `nn.MSELoss`) has the rule of the Sequential that holds it. No
+registration of `nn` is missing: 105 of its 121 have a gradient; the others initialize a tensor, take token ids, or hold settings.
+(4) Every public function is one operation code to the graph optimizer, of which `op_declared.mojo` declares nothing: step 6 starts at 0.
+
 | Step | What | Lane | State |
 |---|---|---|---|
-| 1 | Catalog facets `optimizer_declared`, `program_capturable` (can be the objective, constraint or right-hand side of a mathematical optimizer or solver, and a node of a training step) and `gradient_reason` (why there is no gradient) | w1244 | started 2026-12-31 |
-| 2 | The coverage report from the catalog, per domain, written into the repo and overwritten each run | w1244 | started 2026-12-31 |
-| 3 | A merge check: an operation with no gradient and no reason from the fixed list fails | w1244 | started 2026-12-31 |
+| 1 | Catalog facets `optimizer_declared`, `program_capturable` (can be the objective, constraint or right-hand side of a mathematical optimizer or solver, and a node of a training step) and `gradient_reason` (why there is no gradient; `tools/ops/capability_facts.py`, `src/core/schema/gradient_reasons.tsv`) | w1244 | WRITTEN; not run |
+| 2 | The coverage report from the catalog, per domain, written into the repo and overwritten each run (`tools/ops/capability_coverage.py`) | w1244 | WRITTEN; not run |
+| 3 | A merge check: an operation with no gradient and no reason from the fixed list fails (`capability`; its baseline only shrinks) | w1244 | WRITTEN; not run; the baseline is written at the first run |
 | 4 | The missing-gradient list sorted: no derivative exists (its reason) / the rule is not written (the work list) | Opus lanes by domain | after w1244 |
 | 5 | The rules, widest first where one rule serves many names (the distributions' pdf / cdf / logpdf / sf / ppf in the value and the shape parameters; then special, metrics, signal, spatial, sparse) | Opus lanes by domain | after 4 |
 | 6 | The optimizer's declared properties for every operation that has a gradient | Fable | after 5 |

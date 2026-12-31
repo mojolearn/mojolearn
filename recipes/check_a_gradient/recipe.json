@@ -1,0 +1,8 @@
+{
+  "title": "Check a gradient against finite differences",
+  "keywords": ["gradient check", "gradcheck", "finite differences", "numerical derivative", "jacobian", "automatic differentiation", "scipy.differentiate"],
+  "operations": ["differentiate.check_gradient", "differentiate.derivative", "ops.Session", "optimize.UserObjective"],
+  "device": "any",
+  "expects": "the derivative of exp(2 x) within 1e-8, a gradient that agrees, and one behind detach that is 3 off",
+  "languages": ["python"]
+}

@@ -84,6 +84,10 @@ from sparse.function_rows_sparse_arrays import (
 )
 # lane w1211: the catalog of the operations (catalog/catalog_entry.mojo; the unit catalog serves it and holds nothing else)
 from catalog.function_rows_catalog import fn_catalog_route_serves, fn_catalog_route, FN_CATALOG_ROUTE_TABLES
+# lane w1236: linalg.interpolative (interpolative/interpolative_fn_entry.mojo; the interpolative unit)
+from interpolative.function_rows_interpolative import (
+    fn_interpolative_route_serves, fn_interpolative_route, FN_INTERPOLATIVE_ROUTE_TABLES,
+)
 # lane F3b: fft, decomposition functions
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # the FFT table (moved out of f3b unchanged by lane untangle2-map: the signal unit serves it)
@@ -205,6 +209,17 @@ from sde.function_rows_sde import fn_sde_route_serves, fn_sde_route, FN_SDE_ROUT
 from dae.function_rows_dae import fn_dae_route_serves, fn_dae_route, FN_DAE_ROUTE_TABLES
 # lane w1203: the delay equations (dde/dde_entry.mojo; the unit dde serves them and holds nothing else)
 from dde.function_rows_dde import fn_dde_route_serves, fn_dde_route, FN_DDE_ROUTE_TABLES
+# lane w1240: the numerical derivatives (differentiate/differentiate_entry.mojo; the unit differentiate serves them and holds nothing else)
+from differentiate.function_rows_differentiate import (
+    fn_differentiate_route_serves, fn_differentiate_route, FN_DIFFERENTIATE_ROUTE_TABLES,
+# lane w1235: scipy.optimize.elementwise (optimize/elementwise_entry.mojo; the unit elementwise serves it and holds nothing else)
+from optimize.function_rows_elementwise import (
+    fn_elementwise_route_serves, fn_elementwise_route, FN_ELEMENTWISE_ROUTE_TABLES,
+)
+# lane w1242: the polynomials as values (orthopoly/orthopoly_fn_entry.mojo; the unit orthopoly serves them and holds nothing else)
+from orthopoly.function_rows_orthopoly import fn_orthopoly_route_serves, fn_orthopoly_route, FN_ORTHOPOLY_ROUTE_TABLES
+# lane w1237: stats.sampling (sampling/sampling_entry.mojo; the unit sampling serves it and holds nothing else)
+from sampling.function_rows_sampling import fn_sampling_route_serves, fn_sampling_route, FN_SAMPLING_ROUTE_TABLES
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
 from decomposition.function_rows_operands import fn_fp8_route_serves, fn_fp8_route, FN_FP8_ROUTE_TABLES
@@ -394,6 +409,10 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_dae_route(table)
     if fn_dde_route_serves(table):
         return fn_dde_route(table)
+    if fn_elementwise_route_serves(table):
+        return fn_elementwise_route(table)
+    if fn_sampling_route_serves(table):
+        return fn_sampling_route(table)
     if fn_fp8_route_serves(table):
         return fn_fp8_route(table)
     if fn_fp64_route_serves(table):
@@ -417,6 +436,12 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_sparse_arrays_route(table)
     if fn_catalog_route_serves(table):  # lane w1211
         return fn_catalog_route(table)
+    if fn_interpolative_route_serves(table):  # lane w1236
+        return fn_interpolative_route(table)
+    if fn_differentiate_route_serves(table):  # lane w1240
+        return fn_differentiate_route(table)
+    if fn_orthopoly_route_serves(table):  # lane w1242
+        return fn_orthopoly_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -425,8 +450,10 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + ", " + FN_DIST_LAST_ROUTE_TABLES + ", " + FN_DIST_LAW_ROUTE_TABLES + ", " + FN_F2A_ROUTE_TABLES
         + ", " + FN_STATS_FIT_ROUTE_TABLES + ", " + FN_PREP_FN_ROUTE_TABLES + ", " + FN_ORDER_STATS_ROUTE_TABLES + ", "
         + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", " + FN_FP8_ROUTE_TABLES + ", "
-        + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_SPARSE_ARRAYS_ROUTE_TABLES + ", " + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
-        + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", "
+        + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_SPARSE_ARRAYS_ROUTE_TABLES + ", "
+        + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
+        + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_DIFFERENTIATE_ROUTE_TABLES + ", "
+        + FN_ELEMENTWISE_ROUTE_TABLES + ", " + FN_ORTHOPOLY_ROUTE_TABLES + ", " + FN_SAMPLING_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES
@@ -447,4 +474,4 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_H5AD_ROUTE_TABLES + ", " + FN_SINGLE_CELL_ROUTE_TABLES + ", " + FN_VERIFY_COMMANDS_ROUTE_TABLES + ", "
         + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES + ", " + FN_DATASETS_ROUTE_TABLES + ", "
         + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES + ", " + FN_OPERATORS_ROUTE_TABLES
-        + ", " + FN_MULTIGRID_ROUTE_TABLES + ", " + FN_CATALOG_ROUTE_TABLES)
+        + ", " + FN_MULTIGRID_ROUTE_TABLES + ", " + FN_CATALOG_ROUTE_TABLES + ", " + FN_INTERPOLATIVE_ROUTE_TABLES)

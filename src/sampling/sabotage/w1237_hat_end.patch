@@ -1,0 +1,10 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -202,5 +202,5 @@
+         return dsub(high, hat_place(form, y, dneg(slope), dmax(rest, D64_ZERO)))
+     var y = dadd(t, dmul(slope, dsub(low, touch)))
+     var area = dmul(dsub(x, u[unsafe_offset=below + j]), whole)
+-    var at = dadd(low, hat_place(form, y, slope, dmax(area, D64_ZERO)))
++    var at = low  # SABOTAGE (w1237-hat-end)
+     return dmin(at, high)

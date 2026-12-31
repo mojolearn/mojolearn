@@ -558,6 +558,16 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "multigrid",
                                         # lane w1211: the catalog of the operations
                                         "catalog",
+                                        # lane w1240: scipy.differentiate
+                                        "differentiate",
+                                        # lane w1235: scipy.optimize.elementwise
+                                        "elementwise",
+                                        # lane w1242: the polynomials as values
+                                        "orthopoly",
+                                        # lane w1237: stats.sampling
+                                        "sampling",
+                                        # lane w1236: scipy.linalg.interpolative
+                                        "interpolative",
                                         # lane w1238: scipy.sparse's matrix types
                                         "sparsearrays"}
     callees = tiers.seam_callees(m)

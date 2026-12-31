@@ -338,10 +338,11 @@ def main() raises:
         failures += 1
         print("FAIL", "astro.vincenty_inverse", String(e))
     # astro.kepler_to_state
-    var keys13: List[String] = ["deg"]
+    var keys13: List[String] = ["deg", "mu"]
     var values13 = List[SchemaValue]()
     values13.append(named_bool(True))
-    var akeys13: List[String] = ["a", "ecc", "inc", "raan", "argp", "nu", "mu"]
+    values13.append(named_float(0.5))
+    var akeys13: List[String] = ["a", "ecc", "inc", "raan", "argp", "nu"]
     var arrays13 = List[FunctionArray]()
     arrays13.append(typed_array(1, 0.0))
     arrays13.append(typed_array(1, 10.0))
@@ -349,9 +350,8 @@ def main() raises:
     arrays13.append(typed_array(1, 30.0))
     arrays13.append(typed_array(1, 40.0))
     arrays13.append(typed_array(1, 50.0))
-    arrays13.append(typed_array(1, 60.0))
-    var heads13: List[String] = ["function astro.kepler_to_state", "array a", "array ecc", "array inc", "array raan", "array argp", "array nu", "array mu", "value deg"]
-    var parts13: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "rank=1|shape=3|sum=126", "rank=1|shape=3|sum=156", "rank=1|shape=3|sum=186", "kind=BOOL|number=1"]
+    var heads13: List[String] = ["function astro.kepler_to_state", "array a", "array ecc", "array inc", "array raan", "array argp", "array nu", "value deg", "array mu"]
+    var parts13: List[String] = ["", "rank=1|shape=3|sum=6", "rank=1|shape=3|sum=36", "rank=1|shape=3|sum=66", "rank=1|shape=3|sum=96", "rank=1|shape=3|sum=126", "rank=1|shape=3|sum=156", "kind=BOOL|number=1", "sum=0.5"]
     try:
         _ = function_call(function_id(FN_ASTRO_KEPLER_TO_STATE), keys13, values13, akeys13, arrays13)
         if check(last_record(), heads13, parts13):
@@ -1644,12 +1644,12 @@ def main() raises:
     sargs13.tensor(1)
     sargs13.text_value("nu")
     sargs13.tensor(1)
-    sargs13.text_value("mu")
-    sargs13.tensor(1)
     sargs13.text_value("deg")
     sargs13.boolean(True)
+    sargs13.text_value("mu")
+    sargs13.real(0.5)
     var sheads13: List[String] = ["value function", "value arguments"]
-    var sparts13: List[String] = ["kind=TEXT|text=astro.kepler_to_state", "ta,#1|tecc,#1|tinc,#1|traan,#1|targp,#1|tnu,#1|tmu,#1|tdeg,b1"]
+    var sparts13: List[String] = ["kind=TEXT|text=astro.kepler_to_state", "ta,#1|tecc,#1|tinc,#1|traan,#1|targp,#1|tnu,#1|tdeg,b1|tmu,"]
     try:
         _ = session_.function(words_, List[MemberMatrix](), function=String(FN_ASTRO_KEPLER_TO_STATE), arguments=Value(sargs13.value()))
         if check(last_record(), sheads13, sparts13):

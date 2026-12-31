@@ -227,7 +227,7 @@ def fn_signal2_words(name: String) -> String:
     if rule == _IDWT:
         return String(". Its rule serves cA and cD")
     if rule == _WAVEREC:
-        return String(". Its rule serves the coefficient arrays")
+        return String(". Its rule serves the coefficient arrays, with respect to coeffs")
     if rule == _ISTFT:
         return String(". Its rule serves Zxx; a window is given by its name or its numbers, not as a tensor")
     return String(". Its rule serves the signal alone; its other arguments are given as numbers and words, not as tensors")

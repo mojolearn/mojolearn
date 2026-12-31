@@ -1171,6 +1171,32 @@ func TestStubFormsTheVerifyCallAndItsRows(t *testing.T) {
 	}
 }
 
+// TestStubFormsANumberIsTheArrayItStandsFor: an orbit's mu, a number by the option callers write, is an array of rank 0 under
+// that name; an array given by the option beside it is itself; left out, or a nil array, it is not sent.
+func TestStubFormsANumberIsTheArrayItStandsFor(t *testing.T) {
+	kepler := func(opts ...Option) string {
+		t.Helper()
+		opts = append(opts, AstroStateToKeplerDeg(true))
+		if _, err := AstroStateToKepler(Vector([]float64{1, 2, 3}), Vector([]float64{4, 5, 6}), opts...); err != nil {
+			t.Fatal(err)
+		}
+		return stubLast(t)
+	}
+	for _, rec := range []string{kepler(), kepler(AstroStateToKeplerMuArray(nil))} {
+		if !strings.HasPrefix(rec, "function astro.state_to_kepler\n") || strings.Contains(rec, "mu") {
+			t.Errorf("a call without mu: %s", rec)
+		}
+		mustHave(t, recordLine(t, rec, "value deg"), "kind=BOOL")
+	}
+	rec := kepler(AstroStateToKeplerMu(2.5))
+	mustHave(t, recordLine(t, rec, "array mu"), "rank=0", "sum=2.5")
+	if strings.Contains(rec, "value mu") {
+		t.Errorf("mu went among the values too: %s", rec)
+	}
+	mustHave(t, recordLine(t, kepler(With("mu", Int(3))), "array mu"), "rank=0", "sum=3")
+	mustHave(t, recordLine(t, kepler(AstroStateToKeplerMuArray(Vector([]float64{7, 8}))), "array mu"), "rank=1 shape=2", "sum=15")
+}
+
 // TestStubFormsTransformAndFitTransformOfACSR (lane w481): a *CSR X's Transform and FitTransform are each ONE call with
 // no dst and a RESULT ("out dst=0 result=1" in the stand-in's record), op TRANSFORM and op FIT, answered as a *CSR of
 // the RESULT's parts (the stand-in's canned group "sparse_same"). FitTransform sent a dense dst, which the core refuses

@@ -51,6 +51,9 @@ from core.special_legendre_d64 import sx_lpmv
 from core.special_orth_d64 import (
     sx_eval_chebyt, sx_eval_chebyu, sx_eval_gegenbauer, sx_eval_genlaguerre, sx_eval_hermite, sx_eval_legendre,
 )
+from core.special_orth_slope_d64 import (
+    ORTH_SLOPE_GEGENBAUER, ORTH_SLOPE_GENLAGUERRE, ORTH_SLOPE_JACOBI, ORTH_SLOPE_SH_JACOBI,
+)
 from core.tails_d64 import d_log_ndtr
 from core.tails_plan import TP_DTYPE, TP_OPS, TP_OUT_F32, TD_F32, _operand
 from core.words_up import TailsP
@@ -398,7 +401,10 @@ comptime SX_FACTORIALK_Z = 1041
 comptime SX_ELLIPRJ_Z = 1042
 #: the zeros of Y_0, Y_1 and Y_1' off the real axis (complex=True), an indexed kernel
 comptime SX_Y_ZEROS_Z = 1043
-comptime SX_KERNEL_LIMIT = 1044
+#: the derivative of eval_jacobi, eval_sh_jacobi, eval_gegenbauer or eval_genlaguerre in a parameter (`derivative`); slot 4
+#: holds which (`sx_slope_word`)
+comptime SX_EVAL_SLOPE = 1044
+comptime SX_KERNEL_LIMIT = 1045
 
 comptime _THREE = UInt64(0x4008000000000000)
 #: the operands a function takes at most
@@ -597,6 +603,19 @@ def sx_word4(op: Int) -> D64:
     return _number_word(op - SX_NCFDTR) if op >= SX_NCFDTR and op <= SX_NCFDTRINC else D64_ZERO
 
 
+def sx_slope_word(op: Int, parameter: Int) -> D64:
+    """Slot 4 of SX_EVAL_SLOPE for the derivative of function `op` in its parameter number `parameter`, 1 or 2: the number
+    core/special_orth_slope_d64.mojo `sx_orth_slope` knows it by (ORTH_SLOPE_*, one after the other for a function of two)."""
+    var first = ORTH_SLOPE_JACOBI
+    if op == SX_EVAL_SH_JACOBI:
+        first = ORTH_SLOPE_SH_JACOBI
+    elif op == SX_EVAL_GEGENBAUER:
+        first = ORTH_SLOPE_GEGENBAUER
+    elif op == SX_EVAL_GENLAGUERRE:
+        first = ORTH_SLOPE_GENLAGUERRE
+    return _number_word(first + parameter - 1)
+
+
 def _row_more(op: Int) -> SxRow:
     """`sx_row` of lane w766's codes. A polynomial's form word (shifted, halved) and Hermite's factor stand in slot 2; the
     rules' parameters are put in their slots by the entry (core/special_elem_entry.mojo `_admit_rule`)."""
@@ -665,7 +684,8 @@ def sx_is_z(op: Int) -> Bool:
 @always_inline
 def sx_is_five(op: Int) -> Bool:
     """Kernel `op` reads slot 4: a fifth operand or the word of `sx_word4`."""
-    return (op >= SX_PRO_ANG1_CV and op <= SX_OBL_RAD2_CV) or op == SX_NCFDTR or op == SX_ELLIP_HARM_2
+    return ((op >= SX_PRO_ANG1_CV and op <= SX_OBL_RAD2_CV) or op == SX_NCFDTR or op == SX_ELLIP_HARM_2
+            or op == SX_EVAL_SLOPE)
 
 
 @always_inline
@@ -733,6 +753,8 @@ def sx_group(kernel: Int) -> Int:
     thread, a frame no other function should ask a device for.)"""
     if kernel == SX_ZERO_AT or kernel == SX_ZEROS_MERGE:
         return 6
+    if kernel == SX_EVAL_SLOPE:  # beside the polynomials
+        return 2
     if kernel >= SX_ERF_Z or (kernel >= SX_JVE and kernel < SX_END):
         return _group_newest(kernel)
     if kernel < SX_ELLIPK or kernel >= SX_INNER:

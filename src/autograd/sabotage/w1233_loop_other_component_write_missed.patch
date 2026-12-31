@@ -1,0 +1,8 @@
+diff --git a/autograd/program_control.mojo b/autograd/program_control.mojo
+--- a/autograd/program_control.mojo
++++ b/autograd/program_control.mojo
+@@ -205,3 +205,3 @@
+                 if other.params[q] == p.params[j] and written[other.n_values() + q]:
+-                    varying[j] = True
++                    varying[j] = False  # SABOTAGE w1233-loop-other-component-write-missed (lane w1233): a parameter the loop's other component writes in place is taken for one nothing writes
+     var kinds = fold_nodes(p, varying, -1)

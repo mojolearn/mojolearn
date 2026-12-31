@@ -104,7 +104,21 @@ def fn_discrete_words(name: String) raises -> String:
         text += " but n, the shape of an incomplete beta function"
     if name.startswith("stats.nchypergeom_fisher.") or name.startswith("stats.beta"):
         text += ", with the size of the support (or k) given as a number"
-    return text
+    # (which they are, by the law's own row: the names the catalog reads, tools/ops/rule_readers.py)
+    var parts = rule_cut(name, ord("."))
+    var listed = String("p") if parts[1] == "poisson_binom" else String("")
+    var row = String("")
+    if rule_row(DISCRETE_RULES, parts[1], row) >= 0:
+        var columns = rule_cut(row, ord("|"))
+        var names = rule_array_names(columns[1])
+        var marks = rule_cut(columns[1], ord(","))
+        for j in range(len(names)):  # small-loop(the law's parameters: at most four)
+            var left = marks[j].endswith("-") or (parts[1] == "nbinom" and names[j] == "n" and (rule == _CDF or rule == _SF))
+            if not left:
+                listed += (String(", ") if listed.byte_length() > 0 else String("")) + names[j]
+    if rule == _MEAN or rule == _STATS:
+        listed += ", loc"  # (the mean moves with it)
+    return text + "; gradients are with respect to " + listed
 
 
 def _power(base: String, s: String) -> String:

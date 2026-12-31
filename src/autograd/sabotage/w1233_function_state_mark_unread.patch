@@ -1,0 +1,8 @@
+diff --git a/autograd/op_declared.mojo b/autograd/op_declared.mojo
+--- a/autograd/op_declared.mojo
++++ b/autograd/op_declared.mojo
+@@ -445,3 +445,3 @@
+                 return OPL_UNDECLARED
+-            if (i + 7 < end and words[i + 2] == 115 and words[i + 3] == 116 and words[i + 4] == 97
++            if (i + 7 < end and words[i + 2] == 0 and words[i + 3] == 116 and words[i + 4] == 97  # SABOTAGE w1233-function-state-mark-unread (lane w1233): a call that takes an estimator's state is declared a reader that writes nothing
+                     and words[i + 5] == 116 and words[i + 6] == 101 and words[i + 7] == 34):  # "@state"

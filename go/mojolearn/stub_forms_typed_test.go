@@ -402,9 +402,9 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.vincenty_inverse"}}, {"value arguments", []string{"tlat1,#1", "tlon1,#1", "tlat2,#1", "tlon2,#1", "tdeg,b0", "ttol,f0.5", "tmax_iter,i2"}}}},
 		{"astro.kepler_to_state", func() error {
-			_, err := AstroKeplerToState(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(1, 50), typedArray(1, 60), AstroKeplerToStateDeg(true))
+			_, err := AstroKeplerToState(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), typedArray(1, 40), typedArray(1, 50), AstroKeplerToStateDeg(true), AstroKeplerToStateMu(0.5))
 			return err
-		}, []typedLine{{"function astro.kepler_to_state", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array ecc", []string{"rank=1", "shape=3", "sum=36"}}, {"array inc", []string{"rank=1", "shape=3", "sum=66"}}, {"array raan", []string{"rank=1", "shape=3", "sum=96"}}, {"array argp", []string{"rank=1", "shape=3", "sum=126"}}, {"array nu", []string{"rank=1", "shape=3", "sum=156"}}, {"array mu", []string{"rank=1", "shape=3", "sum=186"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
+		}, []typedLine{{"function astro.kepler_to_state", nil}, {"array a", []string{"rank=1", "shape=3", "sum=6"}}, {"array ecc", []string{"rank=1", "shape=3", "sum=36"}}, {"array inc", []string{"rank=1", "shape=3", "sum=66"}}, {"array raan", []string{"rank=1", "shape=3", "sum=96"}}, {"array argp", []string{"rank=1", "shape=3", "sum=126"}}, {"array nu", []string{"rank=1", "shape=3", "sum=156"}}, {"value deg", []string{"kind=BOOL", "number=1"}}, {"array mu", []string{"sum=0.5"}}}},
 		{"astro.kepler_to_state in a session", func() error {
 			s_, err := NewSession(SessionParams{})
 			if err != nil {
@@ -417,11 +417,11 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = AstroKeplerToState(x_, x_, x_, x_, x_, x_, x_, AstroKeplerToStateDeg(true), InSession(s_))
+			_, err = AstroKeplerToState(x_, x_, x_, x_, x_, x_, AstroKeplerToStateDeg(true), AstroKeplerToStateMu(0.5), InSession(s_))
 			return err
-		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.kepler_to_state"}}, {"value arguments", []string{"ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,#1", "tdeg,b1"}}}},
+		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.kepler_to_state"}}, {"value arguments", []string{"ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tdeg,b1", "tmu,"}}}},
 		{"astro.state_to_kepler", func() error {
-			_, err := AstroStateToKepler(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroStateToKeplerDeg(true))
+			_, err := AstroStateToKepler(typedArray(1, 0), typedArray(1, 10), AstroStateToKeplerDeg(true), AstroStateToKeplerMuArray(typedArray(1, 20)))
 			return err
 		}, []typedLine{{"function astro.state_to_kepler", nil}, {"array r", []string{"rank=1", "shape=3", "sum=6"}}, {"array v", []string{"rank=1", "shape=3", "sum=36"}}, {"array mu", []string{"rank=1", "shape=3", "sum=66"}}, {"value deg", []string{"kind=BOOL", "number=1"}}}},
 		{"astro.state_to_kepler in a session", func() error {
@@ -436,11 +436,11 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = AstroStateToKepler(x_, x_, x_, AstroStateToKeplerDeg(true), InSession(s_))
+			_, err = AstroStateToKepler(x_, x_, AstroStateToKeplerDeg(true), AstroStateToKeplerMuArray(x_), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.state_to_kepler"}}, {"value arguments", []string{"tr,#1", "tv,#1", "tmu,#1", "tdeg,b1"}}}},
 		{"astro.kepler_propagate", func() error {
-			_, err := AstroKeplerPropagate(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), AstroKeplerPropagateNewtonIterations(2))
+			_, err := AstroKeplerPropagate(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroKeplerPropagateNewtonIterations(2), AstroKeplerPropagateMuArray(typedArray(1, 30)))
 			return err
 		}, []typedLine{{"function astro.kepler_propagate", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=36"}}, {"array t", []string{"rank=1", "shape=3", "sum=66"}}, {"array mu", []string{"rank=1", "shape=3", "sum=96"}}, {"value newton_iterations", []string{"kind=INT", "integer=2"}}}},
 		{"astro.kepler_propagate in a session", func() error {
@@ -455,11 +455,11 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = AstroKeplerPropagate(x_, x_, x_, x_, AstroKeplerPropagateNewtonIterations(2), InSession(s_))
+			_, err = AstroKeplerPropagate(x_, x_, x_, AstroKeplerPropagateNewtonIterations(2), AstroKeplerPropagateMuArray(x_), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.kepler_propagate"}}, {"value arguments", []string{"tr0,#1", "tv0,#1", "tt,#1", "tmu,#1", "tnewton_iterations,i2"}}}},
 		{"astro.propagate_orbits", func() error {
-			_, err := AstroPropagateOrbits(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), typedArray(1, 30), nil, nil, nil, nil, nil, nil, nil, AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2))
+			_, err := AstroPropagateOrbits(typedArray(1, 0), typedArray(1, 10), typedArray(1, 20), AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2), AstroPropagateOrbitsMuArray(typedArray(1, 30)))
 			return err
 		}, []typedLine{{"function astro.propagate_orbits", nil}, {"array r0", []string{"rank=1", "shape=3", "sum=6"}}, {"array v0", []string{"rank=1", "shape=3", "sum=36"}}, {"array t_eval", []string{"rank=1", "shape=3", "sum=66"}}, {"array mu", []string{"rank=1", "shape=3", "sum=96"}}, {"value method", []string{"kind=TEXT", "text=a"}}, {"value t0", []string{"kind=FLOAT", "number=0.5"}}, {"value max_steps", []string{"kind=INT", "integer=2"}}}},
 		{"astro.propagate_orbits in a session", func() error {
@@ -474,7 +474,7 @@ func TestStubFormsTypedEntries(t *testing.T) {
 			}
 			x_ := s_.TensorOf(id_)
 			_ = x_
-			_, err = AstroPropagateOrbits(x_, x_, x_, x_, nil, nil, nil, nil, nil, nil, nil, AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2), InSession(s_))
+			_, err = AstroPropagateOrbits(x_, x_, x_, AstroPropagateOrbitsMethod("a"), AstroPropagateOrbitsT0(0.5), AstroPropagateOrbitsMaxSteps(2), AstroPropagateOrbitsMuArray(x_), InSession(s_))
 			return err
 		}, []typedLine{{"value function", []string{"kind=TEXT", "text=astro.propagate_orbits"}}, {"value arguments", []string{"tr0,#1", "tv0,#1", "tt_eval,#1", "tmu,#1", "tmethod,ta", "tt0,f0.5", "tmax_steps,i2"}}}},
 		{"bayes.rhat", func() error {

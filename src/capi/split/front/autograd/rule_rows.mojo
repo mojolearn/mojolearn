@@ -56,6 +56,11 @@ from core.split_unit_names import SPLIT_UNIT_SDE  # lane w1189
 from core.split_unit_names import SPLIT_UNIT_DAE  # lane w1202
 from core.split_unit_names import SPLIT_UNIT_DDE  # lane w1203
 from core.split_unit_names import SPLIT_UNIT_MULTIGRID  # lane w1204
+from core.split_unit_names import SPLIT_UNIT_INTERPOLATIVE  # lane w1236
+from core.split_unit_names import SPLIT_UNIT_DIFFERENTIATE  # lane w1240
+from core.split_unit_names import SPLIT_UNIT_ELEMENTWISE  # lane w1235
+from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
+from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -92,12 +97,17 @@ def _holds_rules(unit: Int) -> Bool:
       sde                       the stochastic solvers' (sde/rule_rows_sde.mojo)
       dae                       the differential-algebraic solver's (dae/rule_rows_dae.mojo)
       dde                       the delay equations' (dde/rule_rows_dde.mojo)
+      differentiate             the numerical derivatives' (differentiate/rule_rows_differentiate.mojo)
+      elementwise               optimize.elementwise's roots and minima (optimize/rule_rows_elementwise.mojo)
+      sampling                  the samplers' (sampling/rule_rows_sampling.mojo)
       nnsession                 training's losses and backwards' (training/rule_rows_training.mojo)
       statfit                   the distributions' (metricsfn/rule_rows_laws.mojo)
       statfn                    the statistics' (metricsfn/rule_rows_samples.mojo)
       prepfn                    utils' and the preprocessing functions' (x_prep/rule_rows_utils.mojo)
       spectral                  sparse.linalg's (spectral/rule_rows_sparse.mojo)
       multigrid                 the multigrid solve's (multigrid/rules_multigrid.mojo)
+      interpolative             linalg.interpolative's (interpolative/rules_interpolative.mojo)
+      orthopoly                 the polynomials' values and arithmetic (orthopoly/rules_orthopoly.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
@@ -134,7 +144,9 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_SERIES or unit == SPLIT_UNIT_CLUSTER or unit == SPLIT_UNIT_PREPSEL
             or unit == SPLIT_UNIT_KERNEL or unit == SPLIT_UNIT_PROB or unit == SPLIT_UNIT_NNMODELS
             or unit == SPLIT_UNIT_NNLAYER or unit == SPLIT_UNIT_SDE or unit == SPLIT_UNIT_DAE
-            or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID)
+            or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_INTERPOLATIVE
+            or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
+            or unit == SPLIT_UNIT_SAMPLING)
 
 
 def _names_a_class(name: String) -> Bool:

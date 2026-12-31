@@ -61,6 +61,7 @@ These follow the same rules:
 | Elliptic integrals and functions | `ellipk`, `ellipkm1`, `ellipkinc`, `ellipe`, `ellipeinc`, `ellipj`; Carlson's `elliprc`, `elliprd`, `elliprf`, `elliprg`, `elliprj` |
 | Hypergeometric functions | `hyp0f1`, `hyp1f1`, `hyp2f1`, `hyperu` |
 | Orthogonal polynomials | `eval_legendre`, `eval_chebyt`, `eval_chebyu`, `eval_chebyc`, `eval_chebys`, `eval_jacobi`, `eval_gegenbauer`, `eval_laguerre`, `eval_genlaguerre`, `eval_hermite`, `eval_hermitenorm`; shifted `eval_sh_legendre`, `eval_sh_chebyt`, `eval_sh_chebyu`, `eval_sh_jacobi` |
+| Polynomials as values | `legendre`, `chebyt`, `chebyu`, `chebyc`, `chebys`, `jacobi`, `gegenbauer`, `laguerre`, `genlaguerre`, `hermite`, `hermitenorm`; shifted `sh_legendre`, `sh_chebyt`, `sh_chebyu`, `sh_jacobi`; `poly1d` |
 | Gauss rules | `roots_legendre`, `roots_chebyt`, `roots_chebyu`, `roots_jacobi`, `roots_gegenbauer`, `roots_laguerre`, `roots_genlaguerre`, `roots_hermite`, `roots_hermitenorm`, `roots_chebyc`, `roots_chebys`; shifted `roots_sh_legendre`, `roots_sh_chebyt`, `roots_sh_chebyu`, `roots_sh_jacobi` |
 | Legendre functions and spherical harmonics | `lpmv`, `legendre_p`, `assoc_legendre_p`, `sph_legendre_p`, `sph_harm_y`, and every degree and order with `legendre_p_all`, `assoc_legendre_p_all`, `sph_legendre_p_all`, `sph_harm_y_all`; the second kind `lqn`, `lqmn` |
 | Noncentral distributions | `chndtr`, `nctdtr`, `ncfdtr`; inverses `chndtrix`, `chndtridf`, `chndtrinc`, `nctdtrit`, `nctdtridf`, `nctdtrinc`, `ncfdtri`, `ncfdtridfn`, `ncfdtridfd`, `ncfdtrinc` |
@@ -98,6 +99,33 @@ imaginary part names the side: `loggamma(-0.5 + 0j)` and `loggamma(complex(-0.5,
 functions take the upper side of the negative axis for both, as SciPy's do.) The reference page of each function lists
 the dtypes it takes. The Bessel functions take any order and any argument, however large; the reference page of `jv`
 states the one range of orders (above 2^31) without an answer.
+
+## Polynomials as values
+
+`legendre(n)`, `jacobi(n, alpha, beta)` and the others answer the polynomial itself, as SciPy's do: called with points it
+gives the values that `eval_legendre` or `eval_jacobi` gives, right at any degree, and it holds `coef` (the highest power
+first), the nodes and weights of its Gauss rule, the `limits` of its interval and its norm `normcoef`. `monic=True` divides
+it by its leading coefficient. `poly1d` makes a polynomial from any coefficients, or from its zeros with `r=True`. Both take
+`+`, `-`, `*`, `/` by a number and `**`, and have `deriv`, `integ`, `polydiv`, `order` and `r`, the zeros, as NumPy's
+`poly1d` has them.
+
+```python
+p = special.legendre(3)
+p(0.5)                                        # -0.4375
+p.coef                                        # [2.5, 0, -1.5, 0]
+p.weights[:, 1]                               # the weights of the Gauss rule on p.nodes
+p.deriv().r                                   # where p turns
+q = special.poly1d([1, 0, -1])                # x^2 - 1
+(q * q - 1).r                                 # the zeros of (x^2 - 1)^2 - 1
+special.poly1d([1, 2], r=True).coef           # [1, -3, 2]
+```
+
+The result of an operation is a polynomial of its coefficients alone: it has no weights, and its values are Horner's. Three
+things differ from SciPy and NumPy: `normcoef` is the norm at degree 0 too, a leading coefficient that a sum makes 0 stays in
+`coef` (`order` does not count it), and a polynomial is called with points, not with another polynomial.
+
+`eval_jacobi`, `eval_sh_jacobi`, `eval_gegenbauer` and `eval_genlaguerre` take `derivative='alpha'` (`'beta'`, `'p'`, `'q'`)
+for the derivative in that parameter at a whole degree. In a session their gradients reach the parameters as well as `x`.
 
 ## Dtypes
 

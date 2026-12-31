@@ -1,0 +1,9 @@
+diff --git a/differentiate/stencil.mojo b/differentiate/stencil.mojo
+--- a/differentiate/stencil.mojo
++++ b/differentiate/stencil.mojo
+@@ -38,4 +38,4 @@
+         var square = dmul(own, own)
+-        var w = ddiv(D64_HALF, own)
++        var w = ddiv(D64_ONE, own)  # SABOTAGE (w1240-central-half)
+         for m in range(half):  # small-loop(as above)
+             if m != k:

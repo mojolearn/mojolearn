@@ -782,8 +782,15 @@ THE SPARSE MATRIX TYPES (lane w1238, 2026-12-31), one unit appended: `sparsearra
 (`sparse/`). An edit under `sparse/` rebuilds sparsearrays alone. It compiles, with sparsemake, the conversion between the formats
 (`formats/sparse_make_body.mojo`, `sparse_make_run.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`): an edit of those rebuilds both, and
 an edit of the constructors' entry or of the .npz files rebuilds sparsemake alone. It runs a product through the linear operators' leaves
-(`operators/product.mojo`, `steps.mojo`, `cells.mojo`, `device.mojo`, `host_run.mojo`), so it stands beside operators, spectral, linalgfn and
-multigrid in what an edit of them rebuilds. A dia or bsr matrix is a node of an operator of its own (`ON_BANDED`, `ON_BLOCKED`).
+(`operators/product.mojo`, `steps.mojo`, `cells.mojo`, `device.mojo`, `host_run.mojo`), so it stands beside operators, spectral, linalgfn,
+interpolative and multigrid in what an edit of them rebuilds. A dia or bsr matrix is a node of an operator of its own (`ON_BANDED`,
+`ON_BLOCKED`).
+
+INTERPOLATIVE DECOMPOSITIONS (lane w1236, 2026-12-31), one unit appended: `interpolative`, the table
+`mojolearn.linalg.interpolative.v1` and its rules (`interpolative/`). An edit there rebuilds interpolative alone. It compiles the linalg
+request and kit (`gemm/linalg_fn_entry.mojo`), the complex steps (`decomposition/planar_kit.mojo`, `factor_fn_run.mojo`) and the runner of
+a linear operator (`operators/`), so an edit of those rebuilds it beside linalgfn. The pivoted column order
+(`x_decomp/pivot_order.mojo`) is compiled by linalg and by the units that hold its device kernels, as before.
 
 THE DIFFERENTIAL-ALGEBRAIC SOLVER (lane w1202, 2026-12-31), one unit appended: `dae`, the table `mojolearn.dae.functions.v1` and its
 rules (`dae/`). An edit under `dae/` rebuilds dae alone. What it shares with integrate's implicit solvers is compiled by both, and an
@@ -796,6 +803,22 @@ have dae beside them. `optimize/program_work.mojo` is read by sde, dae and dde.
 THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the table `mojolearn.dde.functions.v1` and its rule (`dde/`). An
 edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
 `core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
+
+THE NUMERICAL DERIVATIVES (lane w1240, 2026-12-31), one unit appended: `differentiate`, the table `mojolearn.differentiate.functions.v1` and its
+rules (`differentiate/`). An edit under `differentiate/` rebuilds it alone. It compiles `optimize/fn_shared.mojo`, `program_work.mojo` and
+`rule_arguments.mojo`, `usermodel/` and `core/lent_operand.mojo`: an edit of one of those rebuilds one library more than before.
+MANY ROOTS AND MINIMA AT ONCE (lane w1235, 2026-12-31), one unit appended: `elementwise`, the table `mojolearn.optimize.elementwise.v1`
+and its rules (`optimize/elementwise_*.mojo`, `rules_elementwise.mojo`, `rule_rows_elementwise.mojo`). An edit of those files rebuilds
+elementwise alone: optimize and optsearch import none of them. It compiles `optimize/fn_shared.mojo`, `program_work.mojo` and `usermodel/`,
+whose edits rebuild one library more than before.
+THE POLYNOMIALS AS VALUES (lane w1242, 2026-12-31), one unit appended: `orthopoly`, the table `mojolearn.special.orthopoly.v1` and its
+rules (`orthopoly/`). An edit under `orthopoly/` rebuilds orthopoly alone. It compiles `core/special_orth_d64.mojo`, `special_poly_d64.mojo`
+and `special_orth_rule.mojo` with the special functions' units: an edit of one of those rebuilds one library more than before. An edit of
+`core/special_orth_slope_d64.mojo` (the derivatives in a polynomial's parameters) rebuilds special, specialmore and speciallast.
+THE SAMPLERS (lane w1237, 2026-12-31), one unit appended: `sampling`, the table `mojolearn.stats.sampling.v1` and its rule
+(`sampling/`). An edit under `sampling/` rebuilds sampling alone. It compiles `core/dist_law_run.mojo` (a law's list of steps),
+`core/step_run.mojo`, `optimize/fn_shared.mojo` and `usermodel/`: an edit of one of those rebuilds one library more than before. The laws and
+the quasi-random engines are asked of their units, so an edit of a law or of an engine does not rebuild it.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:

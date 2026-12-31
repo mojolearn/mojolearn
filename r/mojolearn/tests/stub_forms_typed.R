@@ -105,8 +105,8 @@ test_that("astro.vincenty_inverse", {
 })
 
 test_that("astro.kepler_to_state", {
-  mojolearn:::astro$kepler_to_state(a = typed_array(1, 0), ecc = typed_array(1, 10), inc = typed_array(1, 20), raan = typed_array(1, 30), argp = typed_array(1, 40), nu = typed_array(1, 50), mu = typed_array(1, 60), deg = TRUE)
-  check(last_record(), list(list("function astro.kepler_to_state", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array ecc", c("rank=1", "shape=3", "sum=36")), list("array inc", c("rank=1", "shape=3", "sum=66")), list("array raan", c("rank=1", "shape=3", "sum=96")), list("array argp", c("rank=1", "shape=3", "sum=126")), list("array nu", c("rank=1", "shape=3", "sum=156")), list("array mu", c("rank=1", "shape=3", "sum=186")), list("value deg", c("kind=BOOL", "number=1"))))
+  mojolearn:::astro$kepler_to_state(a = typed_array(1, 0), ecc = typed_array(1, 10), inc = typed_array(1, 20), raan = typed_array(1, 30), argp = typed_array(1, 40), nu = typed_array(1, 50), deg = TRUE, mu = 0.5)
+  check(last_record(), list(list("function astro.kepler_to_state", character(0)), list("array a", c("rank=1", "shape=3", "sum=6")), list("array ecc", c("rank=1", "shape=3", "sum=36")), list("array inc", c("rank=1", "shape=3", "sum=66")), list("array raan", c("rank=1", "shape=3", "sum=96")), list("array argp", c("rank=1", "shape=3", "sum=126")), list("array nu", c("rank=1", "shape=3", "sum=156")), list("value deg", c("kind=BOOL", "number=1")), list("array mu", c("sum=0.5"))))
 })
 
 test_that("astro.state_to_kepler", {
@@ -453,8 +453,8 @@ test_that("astro.vincenty_inverse in a session", {
 test_that("astro.kepler_to_state in a session", {
   s <- mojolearn:::session()
   x <- tensor(s, x = c(1, 2))
-  s$astro$kepler_to_state(a = x, ecc = x, inc = x, raan = x, argp = x, nu = x, mu = x, deg = TRUE)
-  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.kepler_to_state")), list("value arguments", c("ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tmu,#1", "tdeg,b1"))))
+  s$astro$kepler_to_state(a = x, ecc = x, inc = x, raan = x, argp = x, nu = x, deg = TRUE, mu = 0.5)
+  check(last_record(), list(list("value function", c("kind=TEXT", "text=astro.kepler_to_state")), list("value arguments", c("ta,#1", "tecc,#1", "tinc,#1", "traan,#1", "targp,#1", "tnu,#1", "tdeg,b1", "tmu,"))))
 })
 
 test_that("astro.state_to_kepler in a session", {

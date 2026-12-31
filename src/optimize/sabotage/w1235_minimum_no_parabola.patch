@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -287,7 +287,7 @@
+     var c = udiv(a, uadd(a, b))
+     var q1 = umul(_half[W](), uadd(uadd(umul(c, usub(x1, x3)), x2), x3))
+     var x: Scalar[W]
+-    if ult(uabs(usub(q1, st[unsafe_offset=SE_Q0])), umul(_half[W](), uabs(x21))):
++    if ult(uabs(usub(q1, st[unsafe_offset=SE_Q0])), unum[W, 0.0]()):  # SABOTAGE (w1235-minimum-no-parabola)
+         x = q1
+         if ule(uabs(usub(q1, x2)), tol):  # (too near to x2 to tell: a tolerance away from it, in the larger interval)
+             x = uadd(x2, tol) if ugt(x32, unum[W, 0.0]()) else usub(x2, tol)

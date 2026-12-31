@@ -1,0 +1,12 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -504,7 +504,7 @@
+             for r in range(RULE_POINTS):  # small-loop(the rule)
+                 held = dadd(held, dmul(half, dmul(rule_weight(r), u[unsafe_offset=q.a4 + (e * RULE_POINTS + r) * q.a6 + k])))
+             var moved = dsub(held, dmul(x, u[unsafe_offset=q.a5 + k * (n + 1) + n]))
+-            u[unsafe_offset=q.a0 + t] = dneg(dmul(u[unsafe_offset=q.a7 + e], ddiv(moved, u[unsafe_offset=q.a1 + T_AREA])))
++            u[unsafe_offset=q.a0 + t] = dmul(u[unsafe_offset=q.a7 + e], ddiv(moved, u[unsafe_offset=q.a1 + T_AREA]))  # SABOTAGE (w1237-moved-turned)
+         elif STEP == S_SHIFTED:
+             # a law's term: a0 the terms (a5 apart), a1 the gradient times dx / du, a2, a3 the probabilities on both sides, a4 their distance
+             var moved = ddiv(dsub(u[unsafe_offset=q.a2 + t], u[unsafe_offset=q.a3 + t]), u[unsafe_offset=q.a4])

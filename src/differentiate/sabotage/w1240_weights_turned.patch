@@ -1,0 +1,9 @@
+diff --git a/differentiate/stencil.mojo b/differentiate/stencil.mojo
+--- a/differentiate/stencil.mojo
++++ b/differentiate/stencil.mojo
+@@ -42,4 +42,4 @@
+                 var other = dmul(numbers[table + 2 * m], numbers[table + 2 * m])
+-                w = dmul(w, ddiv(other, dsub(other, square)))
++                w = dmul(w, ddiv(other, dsub(square, other)))  # SABOTAGE (w1240-weights-turned)
+         numbers.append(w)
+     p[DQ_SIDED] = len(numbers)

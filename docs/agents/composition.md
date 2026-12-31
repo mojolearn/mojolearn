@@ -60,6 +60,8 @@ The library does not call back into your language. Where a reference library tak
 | `dde.solve_dde` | the time, the state, each delayed state, then `args` | the state's derivative |
 | `dae.solve_dae` with `mass` | the time, the state, then the numbers of `args` | the mass matrix times the state's derivative |
 | `sparse.linalg.LinearOperator` | a vector, then the numbers of `args` | the matrix times the vector |
+| `differentiate.derivative` | one x, then a number of each array of `args` | one value |
+| `differentiate.jacobian`, `check_gradient` | the variables, then the numbers of `args` | the values (`hessian`: one) |
 | `bayes.UserModel` (the program's path itself) | the parameters | the log density |
 
 Its derivatives are exact and need nothing from you.

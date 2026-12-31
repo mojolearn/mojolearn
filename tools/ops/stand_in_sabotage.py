@@ -45,7 +45,8 @@ def _case(expected, kind):
     """(fields for the anchor template, key a, key b) of the first case a key kind fits, or None."""
     if kind in ("swap_value_keys", "drop_value_key"):
         for c in expected["functions"]:
-            vs = [v for v in c["values"] if v["kind"] != "estimator"]
+            # (a number given for an array is no named value of the call: the case's "numbers")
+            vs = [v for v in c["values"] if v["kind"] != "estimator" and v["name"] not in c.get("numbers", ())]
             for i in range(len(vs)):
                 for j in range(i + 1, len(vs)):
                     if vs[i]["kind"] != vs[j]["kind"]:

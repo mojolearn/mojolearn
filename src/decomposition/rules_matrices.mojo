@@ -112,7 +112,9 @@ def fn_matrices_words(name: String) raises -> String:
         return String("")
     if rule <= _FRECHET:
         return String(". Its rule serves a real matrix, or a stack of them, whose answer is real")
-    if rule == _TRIDIAGONAL or rule == _BANDED:
+    if rule == _TRIDIAGONAL:
+        return String(". Its rule serves d and e, one real matrix: every eigenvalue or those of select='i'")
+    if rule == _BANDED:
         return String(". Its rule serves one real matrix, every eigenvalue or those of select='i'")
     if rule == _ANGLES or rule == _ORTH:
         return String(". Its rule serves one real matrix each, of full column rank")

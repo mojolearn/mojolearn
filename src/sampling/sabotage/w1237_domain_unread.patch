@@ -1,0 +1,12 @@
+diff --git a/sampling/sampling_entry.mojo b/sampling/sampling_entry.mojo
+--- a/sampling/sampling_entry.mojo
++++ b/sampling/sampling_entry.mojo
+@@ -171,7 +171,7 @@
+         var ends = self.numbers(_A_DOMAIN)
+         if len(ends) != 2 or not (Real(ends[0]) < Real(ends[1])):
+             raise Error("ValueError: " + self.where + ": domain must be two numbers, the left one below the right one")
+-        var low = larger(Real(ends[0]), support[0])
++        var low = support[0]  # SABOTAGE (w1237-domain-unread)
+         var high = smaller(Real(ends[1]), support[1])
+         if not (low < high):
+             raise Error("ValueError: " + self.where + ": the domain holds no part of the distribution's support")

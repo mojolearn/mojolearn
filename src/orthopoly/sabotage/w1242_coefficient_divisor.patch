@@ -1,0 +1,8 @@
+diff --git a/orthopoly/cells.mojo b/orthopoly/cells.mojo
+--- a/orthopoly/cells.mojo
++++ b/orthopoly/cells.mojo
+@@ -152,3 +152,3 @@
+         var one = dmul(dmul(dfrom_int(j + 1), dadd(q1, dmul(dfrom_int(j), q2))), here)
+-        var under = dmul(dfrom_int(n - j), dadd(q3, dmul(dfrom_int(n + j), q4)))
++        var under = dmul(dfrom_int(n - j + 1), dadd(q3, dmul(dfrom_int(n + j), q4)))  # SABOTAGE w1242-coefficient-divisor
+         above = here

@@ -166,11 +166,15 @@ FAMILIES = [
      "Solutions of an equation that reads its own past, with constant, time-dependent and state-dependent delays, and their "
      "gradients.",
      ("dde",), (), set()),
+    ("differentiate", "Numerical differentiation",
+     "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
+     "gradient that automatic differentiation gives.",
+     ("differentiate",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "
      "interpolation: lines, splines, polynomials, grids and scattered points.",
-     ("optimize", "integrate", "interpolate"), (), set()),
+     ("optimize", "optimize.elementwise", "integrate", "interpolate"), (), set()),
     ("random", "Random streams and quasi-random sequences",
      "Reproducible random streams and Sobol and Halton sequences.",
      ("randstreams",), ("RANDSTREAM",), set()),
@@ -216,7 +220,7 @@ FAMILIES = [
      ("image", "medimg", "feature_extraction.image"), ("IMAGE_FEATURES",), {"image"}),
     ("linalg", "Linear algebra",
      "GEMM, factorizations, iterative solvers and eigenvalues of sparse matrices, and low-bit weight storage.",
-     ("linalg", "sparse.linalg", "lowbit"), ("CHOLESKY",),
+     ("linalg", "linalg.interpolative", "sparse.linalg", "lowbit"), ("CHOLESKY",),
      # lane w530-t6: lu_factor, lu_solve, solve and lstsq are linalg's own names now (the module carries them)
      {"linalg", "lowbit", "Cholesky", "matmul"}),
 ]
