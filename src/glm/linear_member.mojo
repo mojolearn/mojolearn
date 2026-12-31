@@ -128,7 +128,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_READ
 from glm.ridge_named_run import (
-    RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SPARSE_CG, RIDGE_SOLVER_SVD,
+    RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CD, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SVD,
     ridge_named_run, ridge_named_there, ridge_solver_named,
 )
 # audit w1107a: LinearRegression's rank_ and singular_
@@ -210,6 +210,8 @@ comptime _FIT_OPTION_POSITIVE = 0
 comptime _FIT_OPTION_MAX_ITER = 1
 comptime _FIT_OPTION_TOL = 2
 comptime _FIT_OPTION_SOLVER = 3
+#: and its random_state (0: None), the row order of 'sag' and 'saga'
+comptime _FIT_OPTION_SEED = 4
 #: Ridge's solver_ code (float64 1 x 1: RIDGE_SOLVER_*, 0 'eig'; lane w708a): by name for every state, and the fourth
 #: block of the BY-INDEX walk of a fit by any solver but 'eig'
 comptime LINEAR_MEMBER_BLOCK_SOLVER = MEMBER_BLOCK_FAMILY + 1
@@ -604,7 +606,7 @@ def _fit_named(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin],
     var singular = List[Float32]()
     ridge_named_run(solver, call[].route, request, targets, Int(slot[].intercepts.unsafe_ptr()),
                     Int(min(given_iter, 2147483647.0)) if given_iter > 0.0 else 0, fit_option(call, _FIT_OPTION_TOL),
-                    slot[].iterations, singular)
+                    slot[].iterations, singular, Int(fit_option(call, _FIT_OPTION_SEED)) if slot[].ridge else 0)
     if not slot[].ridge:
         slot[].factor.form = LINEAR_FACTOR_VALUES
         slot[].factor.side = min(rows, cols)
@@ -753,7 +755,7 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Ridge solver block is 1 host float64 word")
         var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[unsafe_offset=0]
-        if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_SPARSE_CG)):
+        if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_CD)):
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Ridge solver block holds solver code " + String(word))
         slot[].code = Int(word)
         slot[].solver = List[Float64]()

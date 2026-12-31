@@ -1,0 +1,16 @@
+diff --git a/glm/impl/ridge_steps.mojo b/glm/impl/ridge_steps.mojo
+--- a/glm/impl/ridge_steps.mojo
++++ b/glm/impl/ridge_steps.mojo
+@@ -200,3 +200,3 @@
+     else:
+-        lam = fd(alpha, Float32(n))
++        lam = fd(Float32(0), Float32(n))  # SABOTAGE w1289c-steps-forget-the-penalty
+         var largest = Float32(0)
+diff --git a/glm/impl/ridge_steps_device.mojo b/glm/impl/ridge_steps_device.mojo
+--- a/glm/impl/ridge_steps_device.mojo
++++ b/glm/impl/ridge_steps_device.mojo
+@@ -93,3 +93,3 @@
+         _ = top^
+-        lam = fd(alpha, Float32(n))
++        lam = fd(Float32(0), Float32(n))  # SABOTAGE w1289c-steps-forget-the-penalty
+         step = ridge_step_size(bitcast[DType.float32](home.unsafe_ptr().unsafe_load(0)), lam, n, method == RIDGE_STEPS_SAGA)

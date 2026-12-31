@@ -270,10 +270,10 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     """ridge_regression(X, y, alpha, *, sample_weight, solver, max_iter, tol, verbose, positive, random_state,
     return_n_iter, return_intercept, check_input). ints 8 solver (auto 0, svd 1, cholesky 2, lsqr 3, sparse_cg 4, sag 5,
     saga 6, lbfgs 7), 9 positive, 10 return_n_iter, 11 return_intercept, 12 max_iter, 13 its given flag, 14 random_state,
-    15 its given flag; floats 0 alpha, 1 tol. The solver is Ridge's of the same name (lane w768a); the row refuses 'sag'
-    and 'saga', which no body here runs. scikit-learn fits no intercept unless return_intercept, which its solvers allow
+    15 its given flag; floats 0 alpha, 1 tol. The solver is Ridge's of the same name (lane w768a). scikit-learn fits no
+    intercept unless return_intercept, which its solvers allow
     with 'sag' only (its 'auto' then); 'auto' here is Ridge's closed-form solve with fit_intercept, the solution 'sag'
-    converges to, and a named solver is refused as scikit-learn refuses it. positive=True (lane w708a) is Ridge's
+    converges to, and another named solver is refused as scikit-learn refuses it. positive=True (lane w708a) is Ridge's
     non-negative fit, with its warning when max_iter cuts it; scikit-learn refuses it with a named solver other than
     'lbfgs' and with return_intercept (its 'auto' is then 'lbfgs')."""
     var solver = _ridge_solver(fn_word_int(q, _I))
@@ -282,10 +282,11 @@ def _op_ridge_regression(a: _IntP, q: _IntP, f: _F64P, mut fields: List[ResultAr
     if positive and solver != "auto" and solver != "lbfgs":
         raise Error("ValueError: When positive=True, only 'lbfgs' solver can be used. Please change solver " + solver
                     + " to 'lbfgs' or set positive=False.")
-    if with_intercept and (positive or solver != "auto"):
-        raise Error("ValueError: In Ridge, only 'sag' solver can directly fit the intercept. mojolearn has no 'sag': "
-                    + "pass solver='auto', whose closed-form solve fits it, or set return_intercept=False.")
-    var iterative = positive or solver == "lsqr" or solver == "sparse_cg"
+    if with_intercept and (positive or (solver != "auto" and solver != "sag")):
+        raise Error("ValueError: In Ridge, only 'sag' solver can directly fit the intercept. Please change solver to "
+                    + "'sag' or set return_intercept=False.")
+    var stepping = solver == "sag" or solver == "saga"
+    var iterative = positive or stepping or solver == "lsqr" or solver == "sparse_cg"
     var s = _Settings()
     s.put_float(String("alpha"), f[unsafe_offset=0])
     s.put_flag(String("fit_intercept"), 1 if with_intercept else 0)
