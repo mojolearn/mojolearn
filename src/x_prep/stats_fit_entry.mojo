@@ -46,7 +46,7 @@ THE GPU PATH: one x_prep program for the sums, a second for a root over the data
 fn_select_plan), a program every _SEARCH_ROUNDS iterations of a search, whose steps are its own stages: the host reads the
 simplex between two programs only. The host forms a few scalars from the summed answers over binary64 words (the same words
 on every column).
-AN ARRAY THAT LIES ON THE DEVICE (lane w1279; x_prep/fn_prog_lent.mojo): the data and nnlf's theta are read where they lie, as slots
+AN ARRAY THAT LIES ON THE DEVICE (lane w1279; x_prep/stats_lent.mojo): the data and nnlf's theta are read where they lie, as slots
 that the programs copy device to device; nnlf's number is made by its program's last stage and stays there. A fit's parameters are
 the host's: a handful of numbers solved from the sums, no value of the sample among them.
 Once per call. No state: a second binary compiling this file holds nothing.
@@ -79,7 +79,7 @@ from core.d64_words import (
 from core.device_lent import LentAnswers, LentSlots, is_lent_word, on_device_array
 from core.device_write import on_device
 from core.env_switches import xprep_r3
-from core.fn_entry_kit import FnArray, FnF64Ptr, FnIntPtr, FnResult, FN_F32, FN_F64, fn_array, fn_ints, fn_numbers
+from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F64, fn_array, fn_ints, fn_numbers
 from core.fold_x_word import fold_x_word
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
@@ -92,7 +92,6 @@ from core.special_tails_eval import (
 )
 from core.tails_d64 import _q as _quotient, d_stdtr
 from optimize.nelder_mead_cells import NM_EXPAND, NM_OUTSIDE, NM_REFLECT, nm_asks, nm_point, nm_shrunk, nm_takes
-from x_prep.fn_prog_lent import FnProgLent
 from x_prep.fn_prog_run import fn_prog_run, fn_prog_run_kept, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
@@ -103,6 +102,7 @@ from x_prep.stats_fit import (
     SF_SEARCH_STEP, SF_EDGE, SF_EDGE_POINTS, SF_EDGE_STATE,
     SF_EDGE_STEP, SFE_LOGNORM, SFE_PARETO, SFE_POWER, sf_edge_point, sf_edge_shape, sf_edge_value, sf_side,
 )
+from x_prep.stats_lent import StatsLent
 from x_prep.stats_search_step import (
     SEARCH_RISE, SF_SEARCH_HEAD, SFS_ENDED, sf_search_places, sf_search_points, sf_search_rows_at, sf_search_state, sf_stepped,
 )
@@ -2526,40 +2526,27 @@ def _nnlf(d: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         _F64P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = dv(value)
         _mint(result, fields)
         return
-    var lent = FnProgLent()
+    # (a host array is float64 by the call's cast; a float32 one on the device is widened there: x_prep/stats_lent.mojo)
+    var lent = StatsLent()
+    var owners: List[Int] = [
+        lent.word(xa.address, n, q[unsafe_offset=_Q_DATA_DTYPE], True) if x_there else xa.address,
+        lent.word(ta.address, given, q[unsafe_offset=_Q_THETA_DTYPE], True) if theta_there else ta.address]
     var prog = EncProgram(xprep_r3("work"))
-    var owners: List[Int] = [xa.address, ta.address]
-    var single = x_there and xa.dtype == FN_F32  # (a host sample is float64 by the call's cast; a lent float32 one is widened there)
-    var words = n if single else 2 * n
-    if x_there:
-        lent.source(0, xa.address, words)
-    var xo = enc_input(prog, words, 0)
+    var xo = enc_input(prog, 2 * n, 0)
     var nb = (n + SK_BLOCK - 1) // SK_BLOCK
-    var parw = _theta_row(prog, lent, ta, shapes, len(par)) if theta_there else _words(prog, par)
-    var v = xo
-    if single:
-        v = _widened(prog, xo, n)
+    var parw = _theta_row(prog, shapes, len(par)) if theta_there else _words(prog, par)
     var rec = prog.work(2 * SK_AD_REC * nb)
     if n > 0:
-        prep_program_stage(prog.program, SK_DIST + d, nb, v, n, 0, nb, parw, rec, SK_DIST_NLL)
+        prep_program_stage(prog.program, SK_DIST + d, nb, xo, n, 0, nb, parw, rec, SK_DIST_NLL)
     var folded = prog.work(2 * SF_ANSWER)
     var answer = prog.alloc(2)
     prep_program_stage(prog.program, SF_FOLD, 1, xo, n, nb, rec, -1, folded, parw + 1, answer)
-    if there:
-        # the one number of a call with a lent array stays on the device too: the program's last stage made it there
-        var to = lent.answers.alloc(fields, 0, scalar)
-        var slot = lent.slots.slot(to, 2)
-        lent.kept.append(answer)
-        lent.kept.append(2)
-        lent.kept.append(slot)
-        lent.made.append(to)
-        lent.made.append(1)
-        lent.made.append(FN_F64)
-    var ran = lent.run(fn_select_plan().route, prog, owners, fields)
-    if not there:
-        _F64P(unsafe_from_address=fields.alloc(0, scalar))[unsafe_offset=0] = dv(_read_d(ran.address(), answer))
+    lent.put(fields, 0, scalar, answer)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
+    lent.keep()
     _mint(result, fields)
 
 
@@ -2571,25 +2558,10 @@ def _theta_word(k: Int, shapes: Int) -> Int:
     return _row_word(k if k < _LOC else _FOURTH)
 
 
-def _widened(mut prog: EncProgram, src: Int, n: Int) -> Int:
-    """The n float32 values at `src` as float64 words, exactly (the map x - 0)."""
-    var plain: List[D64] = [D64_ZERO, D64_ONE]
-    var placed = _words(prog, plain)
-    var v = prog.work(2 * n)
-    prep_program_stage(prog.program, SF_MAP + SFM_SHIFT, (n + SK_BLOCK - 1) // SK_BLOCK, src, n, v, placed)
-    return v
-
-
-def _theta_row(mut prog: EncProgram, mut lent: FnProgLent, theta: FnArray, shapes: Int, wide: Int) raises -> Int:
+def _theta_row(mut prog: EncProgram, shapes: Int, wide: Int) -> Int:
     """The parameter row (`wide` words) of nnlf's theta that lies on the device, owner 1 of the program: its values put in their
     places there (`_theta_word`), so none of them comes to the host. Only a call with a lent theta stages it."""
-    var count = shapes + 2
-    var single = theta.dtype == FN_F32
-    var words = count if single else 2 * count
-    lent.source(1, theta.address, words)
-    var at = enc_input(prog, words, 1)
-    if single:
-        at = _widened(prog, at, count)
+    var at = enc_input(prog, 2 * (shapes + 2), 1)
     var none = List[D64](length=wide, fill=D64_ZERO)
     var cleared = _words(prog, none)
     var row = prog.work(2 * wide)
