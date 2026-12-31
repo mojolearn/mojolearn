@@ -21,7 +21,13 @@
   vectorstrength               the length and the angle of the mean unit vector
   wiener                       local means and variances over the window, a mix of the sample and its local mean
   deconvolve                   the quotient is signal.lfilter of an impulse, the remainder the signal less the product
-  whittaker_henderson          x solves (W + lamb D'D) x = W y, D the differences: linalg.solve, at a penalty given as a number
+  whittaker_henderson          x solves (W + lamb D'D) x = W y, D the differences: the implicit function theorem at the answer x,
+                               so the backward is ONE solve with the same symmetric matrix (`_smoothed`), in the signal, the
+                               weights and the penalty lamb
+
+A SETTING THAT IS A TENSOR ({"@value": i}; autograd/rule_door.mojo RULE_T_VALUES): whittaker_henderson's lamb; freqs' and
+freqs_zpk's frequencies worN (a line of them: RULE_T_LINES) and freqs_zpk's gain k. Each is an array of the statement under its
+name. The other functions here have no rule for a call that gives a setting as a tensor.
 
 NO FLOAT ARGUMENT TO DIFFERENTIATE: the designs by numbers (butter, cheby1, cheby2, ellip, bessel, iirfilter, iirdesign, firwin,
 firwin2, firls, remez, iirnotch, .., the orders and prototypes, savgol_coeffs) take numbers of the call and no array.
@@ -29,12 +35,17 @@ REFUSED in words: complex roots and coefficients (a complex tensor is a pair, wh
 frequencies that the filter's own roots choose (freqs with a count), several numerators, cspline evaluation in the places.
 
 CARE: once per node, output and set of shapes; the loops are over coefficients, roots and sections. State: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ
+from autograd.function_rule_kit import RuleCall, RULE_EQ, rule_mark, rule_number_text
 from autograd.function_rule_state import RuleStatement, stated_beside as _beside
 from autograd.function_rule_steps import _counting, _spread
+from autograd.rule_door import RULE_T_LINES, RULE_T_VALUES
 from autograd.rule_text import rule_row
 
+#: the rules' numbers: settings read as numbers alone; the smoother, whose penalty may be a tensor; the analog responses, whose
+#: frequencies may be
 comptime SYSTEMS_FIRST = 20400
+comptime _SMOOTHER = 20401
+comptime _ANALOG = 20402
 
 comptime SYSTEM_NAMES: StaticString = """
 signal.zpk2tf,signal.sos2tf,signal.zpk2ss,signal.normalize,signal.system_tf
@@ -55,7 +66,23 @@ comptime _MOST_SAMPLES = 1024
 def fn_systems_find(name: String) raises -> Int:
     """The rule of the signal function `name`, -1 for a function without one here."""
     var row = String("")
-    return SYSTEMS_FIRST if name.startswith("signal.") and rule_row(SYSTEM_NAMES, name, row) >= 0 else -1
+    if not name.startswith("signal.") or rule_row(SYSTEM_NAMES, name, row) < 0:
+        return -1
+    if name == "signal.whittaker_henderson":
+        return _SMOOTHER
+    return _ANALOG if name == "signal.freqs" or name == "signal.freqs_zpk" else SYSTEMS_FIRST
+
+
+def fn_systems_holds(rule: Int) -> Bool:
+    """Whether `rule` is one of this module's."""
+    return rule >= SYSTEMS_FIRST and rule <= _ANALOG
+
+
+def fn_systems_traits(rule: Int) -> Int:
+    """RULE_T_* of a rule of this module, 0 for any other."""
+    if rule == _ANALOG:
+        return RULE_T_VALUES | RULE_T_LINES
+    return RULE_T_VALUES if rule == _SMOOTHER else 0
 
 
 def fn_systems_words(name: String) raises -> String:
@@ -63,17 +90,21 @@ def fn_systems_words(name: String) raises -> String:
     if fn_systems_find(name) < 0:
         return String("")
     if name.startswith("signal.freqs"):
-        return String(". Its rule serves real coefficients or roots at frequencies given as numbers")
+        return String(". Its rule serves real coefficients or roots, freqs_zpk's gain k, and worN where it lists the frequencies "
+                      "(a count of them is placed by the filter's own roots)")
     if name == "signal.whittaker_henderson":
-        return String(". Its rule serves the signal and the weights of at most 1024 samples at a penalty given as a number")
+        return String(". Its rule serves the signal, the weights (of at most 1024 samples) and a penalty lamb that the call "
+                      "gives; the one 'reml' chooses moves with the signal and has no rule")
     if name == "signal.wiener":
         return String(". Its rule serves a window of odd lengths")
     return String(". Its rule serves real numbers: coefficients, roots, matrices and times")
 
 
 def fn_systems_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]):
-    """The frequencies beside a response: its first output, one a pair of the second."""
-    if call.name.startswith("signal.freq") or call.name == "signal.sosfreqz":
+    """The frequencies beside a response: its first output, one a pair of the second. (Given as a tensor they are the tensor.)"""
+    if call.array("worN") >= 0:
+        return
+    ifcall.name.startswith("signal.freq") or call.name == "signal.sosfreqz":
         if call.output == 1:
             outputs.append(0)
             var lead = call.out_shape.dims()
@@ -511,19 +542,22 @@ def _in_powers(mut s: RuleStatement, line: Int, angles: Int, mut re: Int, mut im
 
 def _response(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     var analog = name == "freqs" or name == "freqs_zpk"
+    var at = s.arg(String("worN"))  # (the frequencies as a tensor: an analog response's alone)
+    if at >= 0 and s.p.rank(at) != 1:
+        return -1
     if call.output == 0:
         if analog and not _listed(call):
             return -1
-        var y = s.p.line(s.answer)
+        var y = s.p.line(s.answer) if at < 0 else at  # (the frequencies answered are the ones given)
         for k in range(len(s.given)):  # small-loop(the filter's arrays: the frequencies do not move with them)
             y = s.p.add(y, s.total(s.p.scale(s.given[k], Float32(0))))
         return y
     if not call.complex or call.output != 1 or (analog and not _listed(call)):
         return -1
     for k in range(len(s.given)):  # small-loop(the filter's arrays)
-        if s.p.rank(s.given[k]) != (2 if name == "freqz_sos" or name == "sosfreqz" else 1):
+        if s.array_keys[k] != "k" and s.p.rank(s.given[k]) != (2 if name == "freqz_sos" or name == "sosfreqz" else 1):
             return -1
-    var angles = s.p.line(s.others[0])
+    var angles = at if at >= 0 else s.p.line(s.others[0])
     var m = s.p.dim(angles, 0)
     if not analog:
         angles = s.p.scale(angles, Float32(6.283185307179586 / call.real("fs", 6.283185307179586)))
@@ -554,7 +588,8 @@ def _response(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
         # the point each root is taken from: e^(i w), or i w
         var at_re = s.p.full([m], Float32(0)) if analog else s.cos(angles)
         var at_im = angles if analog else s.sin(angles)
-        re = s.p.full([m], Float32(call.real("k", 1.0)))
+        var gain = s.arg(String("k"))
+        re = s.p.full([m], Float32(call.real("k", 1.0))) if gain < 0 else _spread(s.p, s.p.line(gain), [m])
         im = s.p.full([m], Float32(0))
         var words: List[String] = [String("z"), String("p")]
         for side in range(2):  # small-loop(the zeros, then the poles)
@@ -567,11 +602,15 @@ def _response(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
                     _times_pair(s, re, im, apart, at_im)
                 else:
                     _over_pair(s, re, im, apart, at_im)
+    if at >= 0:  # (a response that is one number at every frequency has the gradient 0 in them, and it is said to be)
+        re = s.p.add(re, s.p.scale(angles, Float32(0)))
     return s.p.join([s.p.reshape(re, [m, 1]), s.p.reshape(im, [m, 1])], 1)
 
 
 def _listed(call: RuleCall) -> Bool:
-    """The frequencies are numbers of the call, not a count of them the filter's roots place."""
+    """The frequencies are given, as numbers of the call or a tensor, not a count of them the filter's roots place."""
+    if call.array("worN") >= 0:
+        return True
     var at = call.at("worN")
     return at >= 0 and len(call.values[at].numbers) > 0
 
@@ -734,21 +773,52 @@ def _deconvolved(call: RuleCall, mut s: RuleStatement) raises -> Int:
 
 
 def _smoothed(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """whittaker_henderson by the equation its answer x solves, A x = W y with A = W + lamb D'D (D the differences of `order`), at x
+    itself: what moves is what is left of the equation there, W (y - x) - lamb D'(D x), through the inverse of A. So the
+    backward is one solve with A, which is symmetric, v = A^-1 g, and the gradients are W v in y, v (y - x) in the weights and
+    -(D v)'(D x) in lamb. Without weights that solve is this same function of g at the same penalty: a band in float64, along
+    the signal, of any length. With weights, which may be 0, it is linalg.solve of A. (Before lane w1228 the statement solved the
+    system again to differentiate it, two dense solves in either case.)"""
     var y = s.arg(String("signal"))
-    if y < 0 or s.p.rank(y) != 1 or call.output != 0 or call.at("lamb") < 0 or call.is_text("lamb"):
+    var lamb = s.arg(String("lamb"))  # (the penalty as a tensor; else a number of the call)
+    if y < 0 or s.p.rank(y) != 1 or s.arg(String("order")) >= 0 or call.is_text("lamb"):
         return -1
+    if (lamb < 0 and call.at("lamb") < 0) or (lamb >= 0 and s.p.shapes[lamb].count() != 1):
+        return -1  # ('reml', given or by default; more than one penalty)
+    if call.output == 1 and lamb >= 0:  # (the penalty used is the one given)
+        return _beside(s, s.p.line(lamb))
     var n = s.p.dim(y, 0)
     var order = call.whole("order", 2)
-    if n > _MOST_SAMPLES or order < 1 or order >= n:
-        return -1
     var w = s.arg(String("weights"))
+    if call.output != 0 or order < 1 or order >= n or (w >= 0 and n > _MOST_SAMPLES):
+        return -1
+    var x = s.hold(s.p.line(s.answer))
+    var factor = s.p.line(lamb) if lamb >= 0 else s.constant(call.real("lamb", 0.0))
+    var bend = x
+    for k in range(order):  # small-loop(the order of the differences)
+        bend = s.p.sub(s.p.narrow(bend, 0, 1, n - 1 - k), s.p.narrow(bend, 0, 0, n - 1 - k))
+    var pull = s.p.mul(bend, factor)
+    for _ in range(order):  # small-loop(as above, each difference turned over)
+        pull = s.p.sub(s.p.pad(pull, 0, 1, 0), s.p.pad(pull, 0, 0, 1))
+    var apart = s.p.sub(y, x)
     if w < 0:
-        w = s.p.full([n], Float32(1))
+        var left = s.p.sub(apart, pull)
+        var members = String("\"order\": ") + String(order) + ", "
+        var args = List[Int]()
+        if lamb >= 0:
+            args.append(s.hold(factor))
+            members += String("\"lamb\": {\"@value\": 0}, ")
+        else:
+            members += String("\"lamb\": ") + rule_number_text(call.values[call.at("lamb")]) + ", "
+        args.append(left)
+        members += rule_mark(String("signal"), len(args) - 1)
+        return s.linear(String("signal.whittaker_henderson"), args, members, members, [n])
+    var left = s.p.sub(s.p.mul(w, apart), pull)
     var unit = s.p.pattern(n, RULE_EQ)
     var steps = unit
     for k in range(order):  # small-loop(the order of the differences)
         steps = s.p.sub(s.p.narrow(steps, 0, 1, n - 1 - k), s.p.narrow(steps, 0, 0, n - 1 - k))
-    var penalty = s.p.scale(s.p.matmul(s.p.transpose(steps), steps), Float32(call.real("lamb", 0.0)))
-    var system = s.p.add(s.p.mul(unit, s.p.reshape(w, [1, n])), penalty)
-    var right = s.p.reshape(s.p.mul(w, y), [n, 1])
-    return s.call(String("linalg.solve"), [String("a"), String("b")], [system, right], [n, 1])
+    var penalty = s.p.mul(s.p.matmul(s.p.transpose(steps), steps), factor)
+    var system = s.hold(s.p.add(s.p.mul(unit, s.p.reshape(w, [1, n])), penalty))
+    var members = rule_mark(String("a"), 0) + ", " + rule_mark(String("b"), 1)
+    return s.linear(String("linalg.solve"), [system, s.p.reshape(left, [n, 1])], members, members, [n, 1])

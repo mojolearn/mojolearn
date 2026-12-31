@@ -1,0 +1,8 @@
+diff --git a/signal/rules_systems.mojo b/signal/rules_systems.mojo
+--- a/signal/rules_systems.mojo
++++ b/signal/rules_systems.mojo
+@@ -605,3 +605,3 @@
+     if at >= 0:  # (a response that is one number at every frequency has the gradient 0 in them, and it is said to be)
+-        re = s.p.add(re, s.p.scale(angles, Float32(0)))
++        re = s.p.add(re, s.p.scale(angles, Float32(1)))  # SABOTAGE w1228-still-term-kept: the 0 times the frequencies taken 1 time
+     return s.p.join([s.p.reshape(re, [m, 1]), s.p.reshape(im, [m, 1])], 1)

@@ -17,6 +17,7 @@
         range
     the ensemble: a body's words are the same alone and among others (an item reads only its own words); an
         output time at t0 returns the initial state word for word
+    constants body by body: a body with its own mu has the words of a call that gives that mu as a number (RK4, RK45, RK23)
 
     pixi run check-native-cpu astro_check
 """
@@ -29,8 +30,10 @@ from astro.plan import (
     ASTRO_OP_KEPLER_PROPAGATE, ASTRO_OP_PROPAGATE_RK4, ASTRO_OP_PROPAGATE_RK45, ASTRO_OP_PROPAGATE_LEAPFROG,
     ASTRO_OP_PROPAGATE_YOSHIDA4, ASTRO_WS, OW_T, OW_FORCE, OW_MAXIT, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0,
     F_HSCALE, F_OMEGA, F_G, F_DT, F_RTOL, F_ATOL, F_MAXSTEP, F_T0, ASTRO_FORCE_TWO_BODY, ASTRO_FORCE_J2,
-    ASTRO_FORCE_DRAG, ASTRO_FORCE_BALLISTIC, astro_native_words,
+    ASTRO_FORCE_DRAG, ASTRO_FORCE_BALLISTIC, ASTRO_CONSTANTS_SLOT, ASTRO_OP_PROPAGATE_RK23, ASTRO_OP_PROPAGATE_RK23_BODIES,
+    OW_EACH, OW_GIVEN, W_CNT, astro_is_ivs, astro_native_words,
 )
+from astro.orbit_ivs import orbit_ivs_floats, orbit_ivs_scratch
 
 comptime _PI = 3.141592653589793
 comptime _MU = 3.986004418e14
@@ -281,7 +284,87 @@ def check_ensemble() raises:
                 "operation " + String(ops[k]) + ": the output at t0 must be the initial state")
 
 
+def _propagate_own(op: Int, var mus: List[Float32], var j2: List[Float32], var r0: List[Float32], var v0: List[Float32],
+                   var te: List[Float32], f: List[Float64]) raises -> List[Float32]:
+    """`_propagate` under J2 with mu one a body and J2 one for all, both arrays of the call (astro/plan.mojo A FORCE'S CONSTANTS
+    BODY BY BODY); returns r."""
+    var n = len(r0) // 3
+    var t = len(te)
+    var ro = List[Float32](length=n * 3 * t, fill=Float32(0))
+    var vo = List[Float32](length=n * 3 * t, fill=Float32(0))
+    var scratch = orbit_ivs_scratch(op) if astro_is_ivs(op) else ASTRO_WS
+    var counts: List[Int] = [n * 3, n * 3, t, n * 3 * t, n * 3 * t, n * scratch]
+    var strides: List[Int] = [3, 3, 0, 3 * t, 3 * t, scratch]
+    var p = call_words(n, 3, 2, counts, strides, scratch)
+    p[OW_T] = t
+    p[OW_FORCE] = ASTRO_FORCE_J2
+    p[OW_MAXIT] = 1000000
+    p[OW_GIVEN] = (1 << F_MU) | (1 << F_J2)
+    p[OW_EACH] = 1 << F_MU
+    p[W_CNT + ASTRO_CONSTANTS_SLOT] = n + 1
+    var a: List[Int] = [addr(r0), addr(v0), addr(te), addr(ro), addr(vo), addr(mus), addr(j2)]
+    astro_native_words(op, a, p, f)
+    astro_run_host(op, a, p, f)
+    _ = len(r0)
+    _ = len(v0)
+    _ = len(te)
+    _ = len(mus)
+    _ = len(j2)
+    _ = len(vo)
+    return ro^
+
+
+def check_own_constants() raises:
+    """A body whose constants are its own has the words of the same body in a call that gives them as numbers."""
+    var te: List[Float32] = [Float32(600.0), Float32(1800.0)]
+    var r2: List[Float32] = [Float32(7.0e6), Float32(0), Float32(0), Float32(0), Float32(7.2e6), Float32(1.0e5)]
+    var v2: List[Float32] = [Float32(0), Float32(7546.0), Float32(0), Float32(-7400.0), Float32(0), Float32(900.0)]
+    var mus: List[Float32] = [Float32(_MU), Float32(1.01 * _MU)]
+    var ops: List[Int] = [ASTRO_OP_PROPAGATE_RK4, ASTRO_OP_PROPAGATE_RK45]
+    for k in range(2):
+        var f = _floats(ASTRO_FORCE_J2)
+        f[F_DT] = 15.0
+        var j2: List[Float32] = [Float32(_J2)]
+        var own = _propagate_own(ops[k], mus.copy(), j2^, r2.copy(), v2.copy(), te.copy(), f)
+        f[F_MU] = Float64(mus[1])
+        var r1: List[Float32] = [r2[3], r2[4], r2[5]]
+        var v1: List[Float32] = [v2[3], v2[4], v2[5]]
+        var vo = List[Float32]()
+        var one = _propagate(ops[k], ASTRO_FORCE_J2, r1^, v1^, te.copy(), f, vo)
+        var tail = List[Float32]()
+        for w in range(6):
+            tail.append(own[6 + w])
+        require(same_words(tail, one), "operation " + String(ops[k]) + ": a body with its own mu differs from the call with it")
+    # the methods that read their constants at every evaluation: RK23's two operations, the same words
+    var plain = _floats(ASTRO_FORCE_J2)
+    orbit_ivs_floats(ASTRO_OP_PROPAGATE_RK23, plain, Float64(te[1]))
+    var both: List[Float32] = [mus[1], mus[1]]
+    var j2: List[Float32] = [Float32(_J2)]
+    var own = _propagate_own(ASTRO_OP_PROPAGATE_RK23_BODIES, both^, j2^, r2.copy(), v2.copy(), te.copy(), plain)
+    plain[F_MU] = Float64(mus[1])
+    var n = 2
+    var t = len(te)
+    var ro = List[Float32](length=n * 3 * t, fill=Float32(0))
+    var vo = List[Float32](length=n * 3 * t, fill=Float32(0))
+    var scratch = orbit_ivs_scratch(ASTRO_OP_PROPAGATE_RK23)
+    var counts: List[Int] = [n * 3, n * 3, t, n * 3 * t, n * 3 * t, n * scratch]
+    var strides: List[Int] = [3, 3, 0, 3 * t, 3 * t, scratch]
+    var p = call_words(n, 3, 2, counts, strides, scratch)
+    p[OW_T] = t
+    p[OW_FORCE] = ASTRO_FORCE_J2
+    p[OW_MAXIT] = 1000000
+    var a: List[Int] = [addr(r2), addr(v2), addr(te), addr(ro), addr(vo)]
+    astro_native_words(ASTRO_OP_PROPAGATE_RK23, a, p, plain)
+    astro_run_host(ASTRO_OP_PROPAGATE_RK23, a, p, plain)
+    _ = len(r2)
+    _ = len(v2)
+    _ = len(te)
+    _ = len(vo)
+    require(same_words(own, ro), "RK23 with the bodies' own constants differs from RK23 with the call's")
+
+
 def run_checks() raises:
+    check_own_constants()
     check_elements()
     check_circular()
     check_j2()

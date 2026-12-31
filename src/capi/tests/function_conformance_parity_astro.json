@@ -40,8 +40,8 @@
      "arrays": [{"key": "lat1", "dtype": "F64", "shape": [1], "rows": 1, "cols": 0, "data": [0.0]}, {"key": "lon1", "dtype": "F64", "shape": [1], "rows": 1, "cols": 0, "data": [0.0]}, {"key": "lat2", "dtype": "F64", "shape": [1], "rows": 1, "cols": 0, "data": [1.0]}, {"key": "lon2", "dtype": "F64", "shape": [1], "rows": 1, "cols": 0, "data": [1.0]}],
      "expect": [], "refusal": "ValueError: mojolearn.astro.haversine_distance: radius must be positive, got -1.0"},
     {"function": "astro.kepler_to_state", "fixture": "old test_refusals mu=0: astro/astro_fn_entry.mojo:341 -> astro/astro_run.mojo:32-35",
-     "values": [{"key": "mu", "kind": "float", "number": 0.0}],
-     "arrays": [{"key": "a", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [7000000.0]}, {"key": "ecc", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.0]}, {"key": "inc", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.0]},
+     "values": [],
+     "arrays": [{"key": "mu", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.0]},{"key": "a", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [7000000.0]}, {"key": "ecc", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.0]}, {"key": "inc", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.0]},
                 {"key": "raan", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.0]}, {"key": "argp", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.0]}, {"key": "nu", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.0]}],
      "expect": [], "refusal": "ValueError: mojolearn.astro.kepler_to_state: mu must be positive, got 0.0"},
     {"function": "astro.kepler_propagate", "fixture": "old test_refusals newton_iterations=0: astro/astro_run.mojo:249-252",
@@ -81,8 +81,8 @@
      "arrays": [{"key": "r0", "dtype": "F64", "shape": [3], "rows": 3, "cols": 0, "data": [7000000.0, 0.0, 0.0]}, {"key": "v0", "dtype": "F64", "shape": [3], "rows": 3, "cols": 0, "data": [0.0, 7546.0, 0.0]}, {"key": "t_eval", "dtype": "F64", "shape": [1, 2], "rows": 1, "cols": 2, "data": [0.0, 1.0]}],
      "expect": [], "refusal": "ValueError: mojolearn.astro.propagate_orbits: t_eval must be one-dimensional"},
     {"function": "astro.ballistic_trajectory", "fixture": "old test_refusals method='yoshida4' with a ballistic coefficient (drag): astro/astro_run.mojo:315-318",
-     "values": [{"key": "method", "kind": "str", "text": "yoshida4"}, {"key": "dt", "kind": "float", "number": 0.1}, {"key": "ballistic_coefficient", "kind": "float", "number": 0.001}],
-     "arrays": [{"key": "r0", "dtype": "F64", "shape": [3], "rows": 3, "cols": 0, "data": [0.0, 0.0, 0.0]}, {"key": "v0", "dtype": "F64", "shape": [3], "rows": 3, "cols": 0, "data": [10.0, 0.0, 10.0]}, {"key": "t_eval", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
+     "values": [{"key": "method", "kind": "str", "text": "yoshida4"}, {"key": "dt", "kind": "float", "number": 0.1}],
+     "arrays": [{"key": "ballistic_coefficient", "dtype": "F64", "shape": [], "rows": 1, "cols": 0, "data": [0.001]},{"key": "r0", "dtype": "F64", "shape": [3], "rows": 3, "cols": 0, "data": [0.0, 0.0, 0.0]}, {"key": "v0", "dtype": "F64", "shape": [3], "rows": 3, "cols": 0, "data": [10.0, 0.0, 10.0]}, {"key": "t_eval", "dtype": "F64", "shape": [2], "rows": 2, "cols": 0, "data": [0.0, 1.0]}],
      "expect": [], "refusal": "ValueError: mojolearn.astro.ballistic_trajectory: the symplectic methods ('leapfrog', 'yoshida4') need a force that depends on position only; drag depends on velocity: use 'RK45' or 'RK4'"}
   ]
 }

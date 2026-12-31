@@ -1,0 +1,8 @@
+diff --git a/astro/rules_orbits.mojo b/astro/rules_orbits.mojo
+--- a/astro/rules_orbits.mojo
++++ b/astro/rules_orbits.mojo
+@@ -84,3 +84,3 @@
+     for k in range(len(names)):  # small-loop(the constants)
+-        if s.wants(names[k]):
++        if s.wants(names[k]) and names[k] != "j2":  # SABOTAGE w1227-unread-constant-refused (lane w1227)
+             var none = s.p.scale(s.total(s.arg(names[k])), Float32(0))

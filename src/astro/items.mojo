@@ -6,7 +6,8 @@ operation WHICH over the call's slot pointers p0..p8 (inputs, outputs, then the 
 integer words `iw` and float words `fw`. The device kernel (astro/device.mojo `astro_kernel[WHICH]`, one thread per
 item) and the host column (astro/host/host.mojo, one task per chunk of items) both call it, so the two columns
 compute the same words by construction. WHICH is a compile-time word: each operation is its own kernel, with only
-its own body's registers. No launch, no allocation, no Python."""
+its own body's registers. The orbits' operations take p8, ASTRO_CONSTANTS_SLOT: the constants a call gives body by body.
+No launch, no allocation, no Python."""
 from astro.math import FPtr, IPtr
 from astro.plan import (
     ASTRO_OP_QUAT_MULTIPLY, ASTRO_OP_QUAT_ROTATE, ASTRO_OP_QUAT_SLERP, ASTRO_OP_QUAT_TO_MATRIX,
@@ -65,13 +66,13 @@ def astro_item[WHICH: Int](p0: FPtr, p1: FPtr, p2: FPtr, p3: FPtr, p4: FPtr, p5:
     elif WHICH == ASTRO_OP_VINCENTY_DIRECT:
         vincenty_direct_item(p0, p1, p2, p3, p4, p5, p6, iw, fw, i)
     elif WHICH == ASTRO_OP_KEPLER_TO_STATE:
-        kepler_to_state_item(p0, p1, p2, p3, p4, p5, p6, p7, iw, fw, i)
+        kepler_to_state_item(p0, p1, p2, p3, p4, p5, p6, p7, p8, iw, fw, i)
     elif WHICH == ASTRO_OP_STATE_TO_KEPLER:
-        state_to_kepler_item(p0, p1, p2, p3, p4, p5, p6, p7, iw, fw, i)
+        state_to_kepler_item(p0, p1, p2, p3, p4, p5, p6, p7, p8, iw, fw, i)
     elif WHICH == ASTRO_OP_KEPLER_PROPAGATE:
-        kepler_propagate_item(p0, p1, p2, p3, p4, iw, fw, i)
-    elif WHICH >= ASTRO_OP_PROPAGATE_RK23:  # 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA'
-        propagate_ivs_item[WHICH](p0, p1, p2, p3, p4, p5, iw, fw, i)
+        kepler_propagate_item(p0, p1, p2, p3, p4, p8, iw, fw, i)
+    elif WHICH >= ASTRO_OP_PROPAGATE_RK23:  # 'RK23', 'DOP853', 'Radau', 'BDF', 'LSODA', then each with its bodies' constants
+        propagate_ivs_item[WHICH](p0, p1, p2, p3, p4, p5, p8, iw, fw, i)
     else:
         # the four propagators: METHOD 0 RK4, 1 RK45, 2 leapfrog, 3 Yoshida 4; slot 5 is the scratch slot
-        propagate_item[WHICH - ASTRO_OP_PROPAGATE_RK4](p0, p1, p2, p3, p4, p5, iw, fw, i)
+        propagate_item[WHICH - ASTRO_OP_PROPAGATE_RK4](p0, p1, p2, p3, p4, p5, p8, iw, fw, i)

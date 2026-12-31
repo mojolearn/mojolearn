@@ -1,0 +1,11 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -132,6 +132,6 @@
+         return fine and as_finite(fc.g)
+     fine = fine and as_finite(fc.mu) and as_finite(fc.j2) and as_finite(fc.req) and as_finite(fc.omega)
+-    return fine and fc.mu > Float32(0) and fc.req > Float32(0)
++    return fine  # SABOTAGE w1227-constants-unlooked (lane w1227): a constant out of its range is used
+
+
+ @always_inline

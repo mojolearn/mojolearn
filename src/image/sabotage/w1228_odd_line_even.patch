@@ -1,0 +1,8 @@
+diff --git a/image/rules_ndimage.mojo b/image/rules_ndimage.mojo
+--- a/image/rules_ndimage.mojo
++++ b/image/rules_ndimage.mojo
+@@ -483,3 +483,3 @@
+         var turned = p.flip(v, [axis])
+-        var both = p.join([p.scale(v, Float32(-1)), turned], axis)
++        var both = p.join([v, turned], axis)  # SABOTAGE w1228-odd-line-even: the line of an odd filter continued as an even one's
+         return p.narrow(lines.line(p, both, axis, k, order, String("wrap"), none), axis, 0, n)
