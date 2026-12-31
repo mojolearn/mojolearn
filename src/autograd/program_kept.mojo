@@ -26,6 +26,9 @@ from autograd.program_step_record import GRAPH_STEP_PLACEMENT
 # lane w1200b: automatic checkpointing of a training step
 from autograd.program_step_record import GRAPH_STEP_CHECKPOINT
 from autograd.program_checkpoint import checkpoint_description
+# lane w1200b: the constants of a fit
+from autograd.program_fold import GRAPH_CONSTANT_FOLD, FOLD_KEPT
+from autograd.program_optimize import fold_nodes
 
 #: lane w1176a, THE DEFAULT: a fit's step (`keep_training`) computes a repeated operation once, off the gradient's way
 #: (autograd/program_optimize.mojo `program_without_repeats`, which states why that only removes work: the operations
@@ -125,7 +128,7 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
     # Lane w1200b: with -D MOJOLEARN_GRAPH_STEP_CHECKPOINT the step's description, as the passes above left it (or the
     # program as captured), has its checkpointed segments made nodes (autograd/program_checkpoint.mojo), LAST of the
     # passes: a chain inside a segment is replayed like any node. The memory plan is then made of that description.
-    comptime if (GRAPH_STEP_PLACEMENT or GRAPH_STEP_CHECKPOINT
+    comptime if (GRAPH_STEP_PLACEMENT or GRAPH_STEP_CHECKPOINT or GRAPH_CONSTANT_FOLD
                  or (GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES))):
         var pi = s._program_index(pid)
         _keep_owner(s, pi)
@@ -145,6 +148,7 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
             return
         s.program_replays[pi][0].trained.clear()
         s.program_replays[pi][0].step_plan.clear()
+        s.program_replays[pi][0].step_fold.clear()
         comptime if GRAPH_STEP_DESCRIPTION and (GRAPH_DEFAULT_PASSES or GRAPH_DUPLICATES):
             var optimization = _default_passes(s.programs[pi], trainable)
             comptime if GRAPH_STEP_CHECKPOINT:
@@ -167,6 +171,20 @@ def keep_training[E: Exec & Movable & Deinitable](mut s: OpsSession[E], pid: Int
                 var plan = program_step_placement(s.programs[pi], trainable)
                 if plan.places():
                     s.program_replays[pi][0].step_plan.append(plan^)
+        comptime if GRAPH_CONSTANT_FOLD:
+            # lane w1200b: the fit's constants, of the description the step replays, for a fit without a schedule
+            # (autograd/program_fold.mojo); kept only where a constant is read by a node that is not
+            var folds = List[Int]()
+            if len(s.program_replays[pi][0].trained) > 0:
+                folds = fold_nodes(s.program_replays[pi][0].trained[0].program, trainable, -1)
+            else:
+                folds = fold_nodes(s.programs[pi], trainable, -1)
+            var keeps = False
+            for k in range(len(folds)):  # driver-loop: over the description's nodes, once a set of trained parameters
+                if folds[k] == FOLD_KEPT:
+                    keeps = True
+            if keeps:
+                s.program_replays[pi][0].step_fold = folds^
         s.program_replays[pi][0].trained_for = trainable^
         s.program_replays[pi][0].trained_made = True
     return

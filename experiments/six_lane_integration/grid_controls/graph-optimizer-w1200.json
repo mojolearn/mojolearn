@@ -64,6 +64,25 @@
       "note": "eligible in identical builds (the fused launch stores the three operations' words: lane w1200's proofs.md part F): matmul, a bias and an activation of a captured program become the one linear node where the description fixes the input as a matrix. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FUSE_LINEAR.",
       "grid": "exclude"
     },
+    "graph_constant_fold": {
+      "define": "MOJOLEARN_GRAPH_CONSTANT_FOLD",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_CONSTANT_FOLD=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/program_fold.mojo GRAPH_CONSTANT_FOLD"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (a kept constant is a bit copy of the node's own words): the constants of one Program.fit are computed at its first step and read from kept words after; nothing survives the fit. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CONSTANT_FOLD.",
+      "grid": "exclude"
+    },
     "graph_step_checkpoint": {
       "define": "MOJOLEARN_GRAPH_STEP_CHECKPOINT",
       "kind": "switch",

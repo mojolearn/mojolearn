@@ -74,6 +74,8 @@ from autograd.op_declared import (
 from autograd.op_declared import OPD_CHAIN_PAIR
 # lane w1200: the step record and the memory plan of a training step
 from autograd.op_declared import op_backward_reads, OPB_OUTPUT, OPB_ALL, op_kept_word
+# lane w1200b: a fit's constants (`fold_nodes`): the words of a node's kind
+from autograd.program_fold import FOLD_RUN, FOLD_KEPT, FOLD_INSIDE
 # lane w1200b: the codes `_fuse_linear` matches and writes
 from autograd.op_declared import OPC_MATMUL, OPC_ADD, OPC_RELU, OPC_SIGMOID, OPC_TANH, OPC_LINEAR
 # lane w1200b: the checkpoint decision (`checkpoint_segments`): leaves, no session
@@ -350,6 +352,70 @@ def program_step_placement(p: OpsProgram, trainable: List[Bool]) -> StepPlacemen
         if not some:
             lazy.clear()
     return StepPlacement(dies_at^, dies^, n, lazy^)
+
+
+def fold_nodes(p: OpsProgram, trainable: List[Bool], schedule: Int) -> List[Int]:
+    """CONSTANT FOLDING INSIDE A FIT, THE DECISION (lane w1200b; item 6; autograd/program_fold.mojo states why a fold
+    that lives inside one fit cannot be stale): by node of the step's description `p`, FOLD_RUN, FOLD_KEPT or
+    FOLD_INSIDE, for a fit that trains `trainable` (one Bool a parameter) and whose schedule writes parameter
+    `schedule` (-1: none). From the description and the operations' declarations alone.
+
+    A NODE IS CONSTANT FOR THE FIT when its operation declares OPD_REPEATABLE (the same operand words give the same
+    value words: no draw, no carried state), is OPL_OWN (its value is storage of its own; a view is its operand's
+    words and is left to be made each step), is one of the session's own tensor operations, answers float32 words, is
+    not written in place, has at least one operand, and EVERY operand is
+      - a parameter that the fit does not train (the update writes a trained one every step), that is a weight (not
+        declared state, which a step operation writes), that no operation of the program may write in place
+        (`_written_values`), and that is not the schedule's (the fit fills it between steps); or
+      - an earlier constant node.
+    A program input is never constant (it is the batch). Those are the four writers a fit has (proofs.md G).
+    FOLD_KEPT: a constant read by a node that is not constant, or an output: its words are kept for the fit.
+    FOLD_INSIDE: a constant read by constants alone: after the first step nothing reads it and it is not run.
+    STORAGE: a kept constant's words lie in a buffer of the fit where they lay in a slot of the step's tape: the same
+    bytes, held for the fit; nothing is kept that a step did not hold."""
+    var n = p.n_nodes()
+    var kinds = List[Int](length=n, fill=FOLD_RUN)
+    if n == 0 or len(trainable) == 0:
+        return kinds^
+    var written = _written_values(p)
+    var constant = List[Bool](length=n, fill=False)
+    var some = False
+    for k in range(n):  # driver-loop: over the operations, first to last, once a fit
+        var operands = p.a_at[k + 1] - p.a_at[k]
+        var words = p.i_at[k + 1] - p.i_at[k]
+        var picked = p.ints[p.i_at[k] + 2] if words > 2 else 0
+        var ok = (operands > 0 and p.code[k] <= OPD_TENSOR_LAST and (op_declares(p.code[k]) & OPD_REPEATABLE) != 0
+                  and _life(p, k) == OPL_OWN and op_result_ints(p.code[k], picked) == OPR_FLOATS
+                  and not written[p.n_in + k])
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            var r = p.args[i]
+            if r >= 0:
+                if r < p.n_in or not constant[r - p.n_in]:
+                    ok = False
+            else:
+                var j = -r - 1
+                if (j >= len(trainable) or trainable[j] or j == schedule or p.param_kind(j) != PROGRAM_PARAM_WEIGHT
+                        or written[_held_at(p, r)]):
+                    ok = False
+        constant[k] = ok
+        some = some or ok
+    if not some:
+        return kinds^
+    for k in range(n):  # driver-loop: over the operations: a constant read by constants alone, until a reader says more
+        if constant[k]:
+            kinds[k] = FOLD_INSIDE
+    for k in range(n):  # driver-loop: over the operations: who reads each constant
+        if constant[k]:
+            continue
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            var r = p.args[i]
+            if r >= p.n_in and constant[r - p.n_in]:
+                kinds[r - p.n_in] = FOLD_KEPT
+    for i in range(len(p.outs)):  # driver-loop: over the program's outputs
+        var r = p.outs[i]
+        if r >= p.n_in and constant[r - p.n_in]:
+            kinds[r - p.n_in] = FOLD_KEPT
+    return kinds^
 
 
 def _checkpoint_stride(count: Int) -> Int:

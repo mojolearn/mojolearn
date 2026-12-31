@@ -251,6 +251,11 @@ struct PreparedInferenceReplay(Movable):
     #: (autograd/program_kept.mojo `keep_training`, with -D MOJOLEARN_GRAPH_STEP_PLACEMENT alone), of the description
     #: the step replays (`trained[0]`'s, or the program as captured). A fit copies it once; it goes with `trained_for`
     var step_plan: List[StepPlacement]
+    #: lane w1200b: THE FIT'S CONSTANTS (autograd/program_fold.mojo; with -D MOJOLEARN_GRAPH_CONSTANT_FOLD): by node of
+    #: the description the step replays, FOLD_RUN / FOLD_KEPT / FOLD_INSIDE for a fit of `trained_for` WITHOUT a
+    #: schedule (autograd/program_optimize.mojo `fold_nodes`); empty: none is constant. A fit copies it once; a fit with
+    #: a schedule folds nothing. It goes with `trained_for`
+    var step_fold: List[Int]
 
     def __init__(out self, p: OpsProgram, slot_bits: Int, slot_mask: Int):
         self.replay = PreparedProgramReplay(p)
@@ -274,6 +279,7 @@ struct PreparedInferenceReplay(Movable):
         self.trained_for = List[Bool]()
         self.trained_made = False
         self.step_plan = List[StepPlacement]()
+        self.step_fold = List[Int]()
 
     def trained_with(self, trainable: List[Bool]) -> Bool:
         """Whether the training step's description was looked for with exactly this set of trained parameters. One

@@ -3266,6 +3266,15 @@ checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_borrow
 # _rank_two takes a program input for a matrix at every run, so a layer that reads the raw input is fused though the
 # description does not fix its rank. autograd_fuse_linear case 1 FAILS ("the passes leave 1 operations, expected 3")
 checks/native_tests/autograd_fuse_linear.mojo	autograd/sabotage/w1200b_linear_input_rank_assumed.patch	-D MOJOLEARN_GRAPH_FUSE_LINEAR=1
+# THE CONSTANTS OF ONE FIT (lane w1200b; autograd/program_optimize.mojo fold_nodes: a function of the description in every
+# build, so the default build fails both; both columns). Each arm is a WRITER MISSED.
+# w1200b-fold-trained-parameter: a node that reads a trained parameter is taken for a constant of the fit (the update's
+# write missed). autograd_constant_fold case 1 FAILS ("a node that reads a trained parameter is run every step": entry 0
+# is 1); built with -D MOJOLEARN_GRAPH_CONSTANT_FOLD=1 the weights fail too (w stays (0.75, 0.5))
+checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1200b_fold_trained_parameter.patch
+# w1200b-fold-schedule-parameter: a node that reads the parameter a fit's schedule fills is taken for a constant.
+# autograd_constant_fold case 2 FAILS ("the schedule's parameter makes no constant": entry 0 is 2)
+checks/native_tests/autograd_constant_fold.mojo	autograd/sabotage/w1200b_fold_schedule_parameter.patch
 # AUTOMATIC CHECKPOINTING OF A STEP (lane w1200b; the decision is a function of the description in every build, so the
 # default build fails both; both columns).
 # w1200b-checkpoint-two-values-cross: autograd/program_optimize.mojo checkpoint_segments cuts a segment where a value made
