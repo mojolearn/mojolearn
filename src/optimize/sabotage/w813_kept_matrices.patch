@@ -1,15 +1,15 @@
 diff --git a/optimize/roots_body.mojo b/optimize/roots_body.mojo
 --- a/optimize/roots_body.mojo
 +++ b/optimize/roots_body.mojo
-@@ -1219,7 +1219,7 @@
-                     var JM = _HeldMap[HELD, ASKS](J.copy(), aid.unsafe_origin_cast[MutUntrackedOrigin](),
-                                                   df.unsafe_origin_cast[MutUntrackedOrigin](), n, given, held_alpha)
-                     _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept, head)
+@@ -1305,7 +1305,7 @@
+                     else:
+                         _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept, head)
 -                    _held_times[HELD, ASKS](J, aid, n, given, held_alpha, u, dx)
 +                    _copy(dx, u, n)  # SABOTAGE (w813-kept-matrices): the step left in the preconditioned variables
                  else:
-                     _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
-                 for j in range(n):  # small-loop(over the variables)
+                     comptime if ASKS:
+                         if pushed:
+                             _inner_pushed[INNER](J, scr, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own,
 diff --git a/optimize/trust_constr_body.mojo b/optimize/trust_constr_body.mojo
 --- a/optimize/trust_constr_body.mojo
 +++ b/optimize/trust_constr_body.mojo
