@@ -47,8 +47,8 @@ onenormest. The factorizations, spsolve, splu, spilu and factorized, leave its v
 counted: the ordering and the elimination tree are made of it on the host, each pivot of an ordering following the ones
 before it, and splu's factors, a sparse answer, are packed there for the next solve's admission. A SPARSE matrix' values on
 the device are read there by all of these, by inv and by norm: its index arrays, host arrays, are put in order on the host, and
-the values follow them on the device. They come home once, counted, for expm and norm's ord 2 and -2, whose host lists hold
-them, for a sparse b of spsolve, and for one factor of splu_solve beside a host one.
+the values follow them on the device; a sparse b of spsolve is put in order and scattered into the right sides the same way, and
+expm's and norm's answers stay there. They come home once, counted, for one factor of splu_solve beside a host one.
 
 CARE: once per call. No state: a second binary compiling this file holds nothing."""
 from std.math import inf
@@ -75,7 +75,7 @@ from decomposition.laplacian_nd import (
     grid_values, grid_vectors, whole_out,
 )
 from decomposition.operator_times import OperatorTimes
-from decomposition.sparse_algebra_run import SpMat, sp_expm, sp_power, sp_power_of
+from decomposition.sparse_algebra_run import SpMat, sp_expm, sp_expm_there, sp_power, sp_power_of
 from decomposition.sparse_column_lu_run import (
     ColumnRules, DROP_AREA, DROP_COLUMN, DROP_NONE, DROP_PROWS, column_lu,
 )
@@ -86,7 +86,7 @@ from decomposition.sparse_lu_order import PERMC_AUTO, PERMC_SYMMETRIC
 from decomposition.sparse_lu_plan import LU_SINGULAR
 from decomposition.sparse_lu_run import LU_PANEL, LU_RAN_DEVICE, LU_RAN_HOST, LU_RELAX, LuRules
 from decomposition.sparse_matrix64 import (
-    SpCsr, SpD64, SpI32, sp_admit, sp_fields, sp_given, sp_identity, sp_send, sp_sent64, sp_tasks, sp_turned, sp_words,
+    SpCsr, SpD64, SpI32, sp_admit, sp_fields, sp_given, sp_identity, sp_send, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
 from decomposition.sparse_series import dense_structure, dense_words, series_sides, sparse_pair, sparse_structure, sparse_words
 from decomposition.sparse_sides import (
@@ -234,7 +234,7 @@ def _matrix[DEVICE: Bool](x: SfArray, there: Bool, who: String) raises -> SpCsr:
         if there:
             return dense_structure[DEVICE](_lying(x))
         if sparse_lies(x):
-            return sparse_structure[DEVICE](x, who)
+            return sparse_structure[DEVICE](x, who, False)
     return sp_admit(x, who)
 
 
@@ -250,9 +250,13 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     var b = _array(a, q, 1)
     var there = sides_there(b)
     var x_there = sides_there(x)
-    var home = HomeSides()  # (a sparse b's values: the admission sorts and sums them on the host)
+    var lies = False  # (a sparse b's values lie on the device: they are ordered, summed and scattered there)
     comptime if DEVICE:
-        home.take(b)
+        lies = sparse_lies(b)
+    var home = HomeSides()  # (one of no entry: its descriptor's mark taken off)
+    comptime if DEVICE:
+        if not lies:
+            home.take(b)
     var n = _square(x, "ValueError: matrix must be square (has shape " + fn_shape_text(x.dims) + ")")
     if b.rank() < 1 or b.rank() > 2 or b.dims[0] != n:
         raise Error("ValueError: matrix - rhs dimension mismatch (" + fn_shape_text(x.dims) + " - "
@@ -260,9 +264,14 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     var k = b.dims[1] if b.rank() == 2 else 1
     var single = _single(x, who) and _single(b, who)
     var matrix = _matrix[DEVICE](x, x_there, who)
+    var sides = SpCsr(1, 1, 0)
+    comptime if DEVICE:
+        if lies:
+            sides = sparse_structure[DEVICE](b, who, True)
     if sp_given(b) and k != 1:
         # SciPy: a sparse solution of a sparse matrix of right sides
-        var sides = sp_turned(sp_admit(b, who))
+        if not lies:
+            sides = sp_turned(sp_admit(b, who))
         home.keep()
         var solution = SpCsr(n, k, 0)
         if n > 0 and k > 0:
@@ -280,7 +289,9 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
     if k != 1:
         shape.append(k)
     var words = List[Float64]()
-    if sp_given(b):
+    if lies:
+        there = True  # (what it answers stays, as of a dense b that was lent)
+    elif sp_given(b):
         words = List[Float64](length=max(n, 1), fill=0.0)
         var column = sp_admit(b, who)
         home.keep()
@@ -313,7 +324,10 @@ def _spsolve[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raise
         sp_words(blank, n * k, dst, single)
         return
     if there:
-        lu.solve_there(b.address, b.dtype == FN_F64, k, dst, single)
+        if lies:
+            lu.solve_placed(sides, dst, single)
+        else:
+            lu.solve_there(b.address, b.dtype == FN_F64, k, dst, single)
         answers.give(fields)
     else:
         lu.solve_words(words, k, dst, single)
@@ -812,15 +826,22 @@ def _inv[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
 def _expm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) raises:
     """A sparse A by sparse products (decomposition/sparse_algebra_run.mojo `sp_expm`); a dense one by linalg.expm's body
     (gemm/linalg_fn_entry.mojo `linalg_fn_expm_into`) on the column's own tables, as SciPy's keeps a dense array dense. A dense
-    float32 A on the device is read there and its exponential left there; the values of a sparse one come home once, for the
-    admission that sorts and sums its entries."""
+    float32 A on the device is read there and its exponential left there, and so are the values of a sparse one."""
     var who = String("sparse.linalg.expm")
     var x = _array(a, q, 0)
     var there = sides_there(x)
     var home = HomeSides()
-    comptime if DEVICE:
-        home.take(x)
     var n = _square(x, String("ValueError: expected a square matrix"))
+    comptime if DEVICE:
+        if sparse_lies(x):  # (a matrix of a stored entry has an order of at least 1)
+            var ran = 0
+            var made = sp_expm_there[DEVICE](sparse_structure[DEVICE](x, who, False), ran)
+            _served[DEVICE](ran)
+            if n > 1:  # (as below)
+                _ordered_here(fields, who)
+            _sparse_there[DEVICE](fields, "expm", made, _single(x, who))
+            return
+        home.take(x)  # (one of no entry: its descriptor's mark taken off)
     if sp_given(x):
         var single = _single(x, who)
         var made = SpCsr(n, n, 0)
@@ -1035,13 +1056,19 @@ def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
         raise Error("ValueError: zero-size array to reduction operation maximum which has no identity")
     var spectral = form == 1 and abs(order) == 2.0 and min(x.dims[0], x.dims[1]) > 1
     var home = HomeSides()
+    var matrix = SpCsr(1, 1, 0)
+    var lies = False
     comptime if DEVICE:
-        if spectral:  # (a singular value's factorization orders the matrix on the host: its values come home, counted)
-            home.take(x)
-        elif sparse_lies(x):
+        lies = sparse_lies(x)
+        if lies and not spectral:
             _matrix_norm_there[DEVICE](x, who, form != 1 or abs(order) == 2.0, (second if infinite else first) == 0, order > 0.0, fields)
             return
-    var matrix = sp_admit(x, who)
+        if lies:  # (its values stay there: the ordering of ord -2's factorization reads the structure alone)
+            matrix = sparse_structure[DEVICE](x, who, False)
+        elif spectral:  # (one of no entry: its descriptor's mark taken off)
+            home.take(x)
+    if not lies:
+        matrix = sp_admit(x, who)
     home.keep()
     if spectral:
         var ran = 0
@@ -1049,6 +1076,14 @@ def _norm[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, mut fields: FnRes
         _served[DEVICE](ran)
         if order < 0.0:
             _ordered_here(fields, who)
+        comptime if DEVICE:
+            if lies:  # (the number is the host's, from the last step's tridiagonal: put beside the answers of the other orders)
+                var word = SpD64(1)
+                word.host[0] = dw(value)
+                var sent = sp_sent[DType.uint64, DEVICE](word.host, 1)
+                _norms_there[DEVICE](sent, 1, List[Int](), fields)
+                word.keep()  # read by the upload the wait ended
+                return
         _scalar(fields, "n", value)
         return
     if form != 1 or abs(order) == 2.0:

@@ -1,0 +1,10 @@
+diff --git a/decomposition/sparse_spectral_run.mojo b/decomposition/sparse_spectral_run.mojo
+--- a/decomposition/sparse_spectral_run.mojo
++++ b/decomposition/sparse_spectral_run.mojo
+@@ -251,5 +251,5 @@
+             dst.unsafe_store(e + r + 1, dmul(scale, va.unsafe_load(e)))
+     elif r < m + Int(cols):
+         var first = Int(pa.unsafe_load(m)) + m
+-        for e in range(Int(pt.unsafe_load(r - m)), Int(pt.unsafe_load(r - m + 1))):  # the row's entries
++        for e in range(Int(pt.unsafe_load(r - m)), Int(pt.unsafe_load(r - m))):  # SABOTAGE w1332-augmented-half: the transpose's entries are not written
+             dst.unsafe_store(first + e, dmul(scale, vt.unsafe_load(e)))

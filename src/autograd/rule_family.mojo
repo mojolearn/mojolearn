@@ -66,6 +66,12 @@ trait RuleFamily:
         return List[String]()
 
     @staticmethod
+    def reads_empty() -> StaticString:
+        """The argument whose empty list the family's rules read (a perceptron's hidden_layer_sizes=(): no hidden layer); "":
+        none, and a call given an empty list has no rule."""
+        return ""
+
+    @staticmethod
     def inlines(rule: Int) -> Bool:
         """Whether a statement of another family may call the function of `rule`."""
         return False
@@ -159,7 +165,7 @@ def family_build[F: RuleFamily](ask: RuleAsk, mut made: RuleMade) raises:
             for i in range(min(len(ask.in_shapes), 62)):  # small-loop(the node's inputs)
                 call.in_complex[i] = ((ask.extent >> i) & 1) != 0
     made.ruled = False
-    if call.has_empty_list():
+    if call.has_empty_list(F.reads_empty()):
         return
     var build = RuleBuild(call, ask.needs)
     if not _programs[F](ask.rule, call, build, ask.arguments, ask.extent):
