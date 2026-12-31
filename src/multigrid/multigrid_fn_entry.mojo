@@ -131,8 +131,10 @@ def _matrix(a: FnIntPtr, q: FnIntPtr, who: String) raises -> MgCsr:
     var given = OperatorView(Int(words.unsafe_ptr()), len(words))
     var held = operator_held_dense(given)
     if held != 0:  # (an operator of a matrix on the device: the setup's graphs are made of its entries on the host)
-        var dense = held_home(held, given.rows, given.cols)
-        words = operator_of_matrix(Int(dense.unsafe_ptr()), MEMBER_F32, 2, given.rows, given.cols, who)
+        var rows = given.rows  # (read before `words`, which `given` looks into, is replaced)
+        var cols = given.cols
+        var dense = held_home(held, rows, cols)
+        words = operator_of_matrix(Int(dense.unsafe_ptr()), MEMBER_F32, 2, rows, cols, who)
         _ = len(dense)  # read through its address above
     var p = op_words(Int(words.unsafe_ptr()))
     if op_int(p, OW_HEAD + ON_KIND) != ON_MATRIX:
