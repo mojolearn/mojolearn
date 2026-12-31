@@ -29,6 +29,14 @@ chain is driver code on the host, over n unknowns. What it asks of the DATA runs
         factorization (`nnls_wide`: optimize/nnls_device.mojo, and its host twin). Neither says anything: no pass
         over A runs on the CPU in a GPU library.
 
+WHAT COMES TO THE HOST AND WHAT STAYS (lane w1278, the residency record). The unknowns are the host's: the start (x0,
+p0), the solution and its gradient, and curve_fit's covariance of them, are host words, n or n x n of them, and a
+start lent on the device comes home once, counted (the functions' docs say it). The data never does: curve_fit's
+xdata and ydata are read where they lie (lane w922), and least_squares' fun and jac, the two answers of the data's
+size, stay on the device for a call whose start was lent there (`_rows_there`). A solve whose iterate itself stays on
+the device needs each loop over the unknowns of optimize/lsq_body.mojo's three drivers and of lsq_region.mojo as a
+launch over the model's strip, and each trial's decisions from a few numbers read back: not written.
+
 THE REQUEST (optimize/optimize_fn_entry.mojo's layout; every function's own words):
   arrays 0  x0 | xdata | A; 1 the lower bounds | ydata | b; 2 the upper bounds | p0; 3 sigma; 4, 5 curve_fit's bounds
   address 10 the x_scale array (float64 values), int 78 its count
@@ -63,10 +71,13 @@ from optimize.lsq_body import (
     lsq_make_feasible, nnls_reduce, nnls_size, nnls_solve, nnls_wide, LSQ_BAD_START, LSQ_QR_MOST_COLUMNS,
 )
 from core.device_lent import lent_home  # lane w922: xdata, ydata, A and b that lie on the device
+from core.device_lent import LentAnswers, device_view, publish_words  # lane w1278: least_squares' fun and jac left there
 from core.device_write import on_device
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from optimize.lent_parts import I_DTYPE
 from optimize.lsq_device import lsq_device_finite
+from optimize.lsq_device import _ctx, _up, lsq_device_kept, lsq_rows_enqueue  # lane w1278 (`_rows_there`)
+from optimize.row_answers import opt_rows_launch  # lane w1278: the rows' gather
 from optimize.lsq_lsmr_body import LsmrSettings, lsmr_defaults, lsq_dogbox_by, lsq_trf_by
 from optimize.lsq_cells import lsq_at, LSQ_EPS, LOSS_LINEAR, WEIGHT_NONE, WEIGHT_ROWS, WEIGHT_LOWER
 from usermodel.jacobian import replayed_plan
@@ -272,6 +283,34 @@ def _asked_words(asked: AskedObjective) -> Int:
 # ---------------------------------------------------------------- least_squares
 
 
+def _rows_there(mut problem: LsqProblem, x: List[Float32], fun_at: Int, jac_at: Int) raises:
+    """least_squares' fun and jac of a call whose start was lent on the device (lane w1278): the rows [J | r] at x are
+    made by the launches `LsqProblem.answer` has them made by, and parted THERE, by two launches of the rows' gather
+    (optimize/row_answers.mojo), into the RESULT's own device words: the points' residuals at device `fun_at`, the
+    points x n Jacobian at device `jac_at`. No row comes home (a host call's come home once, and a session that reads
+    them sent them up again). The solve's point goes up as every evaluation's does; one wait. Once per such call; a
+    CPU library, lent nothing on a device, compiles none of it."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        var n = problem.n
+        var m = problem.points
+        var ctx = _ctx()
+        var dx = _up(ctx, Int(x.unsafe_ptr()), n)
+        lsq_rows_enqueue(ctx, problem.dev, dx, problem.flags, problem.loss, problem.f_scale)
+        var drows = lsq_device_kept(problem.dev, False)
+        var fun = device_view[DType.float32](ctx, fun_at, m)
+        var jac = device_view[DType.float32](ctx, jac_at, m * n)
+        opt_rows_launch[DType.float32](ctx, drows, fun, n, 1, n + 1, m)
+        opt_rows_launch[DType.float32](ctx, drows, jac, 0, n, n + 1, m)
+        publish_words(ctx, fun_at, m, MEMBER_F32)
+        publish_words(ctx, jac_at, m * n, MEMBER_F32)
+        ctx.synchronize()
+        _ = fun^  # views: the words are the answer's own
+        _ = jac^
+        _ = drows^  # (the solve's own buffer, held to its end)
+        _ = dx^
+        _ = len(x)  # read through its address by the upload above
+
+
 def _tr_settings(a: F5IntPtr, q: F5IntPtr, lm: Bool, dogbox: Bool, where: String,
                  mut notices: List[String]) raises -> LsmrSettings:
     """tr_solver, and tr_options for 'lsmr' ('exact', and method 'lm', do not read them, as scipy's): scipy's lsmr's
@@ -346,7 +385,16 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var bounds = _bounds(a, q, 1, 2, n, bounded)
     if lm and bounded:
         raise Error("ValueError: Method 'lm' doesn't support bounds.")
-    var x = _taken(a[unsafe_offset=0], n)
+    # lane w1278: a start lent on the device (the schema's "device_read") comes home here, once and counted
+    # (core/device_lent.mojo `lent_home`): the trust-region steps are taken on the host, a vector of the unknowns at a
+    # time (module note), and the function's doc says so. What such a call leaves on the device is fun and jac, the
+    # arrays of the data's size (`_rows_there`). One bit test a call
+    var x_there = on_device(q[unsafe_offset=I_DTYPE])
+    var x = List[Float32]()
+    if x_there:
+        x = lent_home(a[unsafe_offset=0], n)
+    else:
+        x = _taken(a[unsafe_offset=0], n)
     for k in range(n):  # admission: the start inside the bounds
         if not (x[k] >= bounds[k] and x[k] <= bounds[n + k]):
             raise Error("ValueError: Initial guess is outside of provided bounds")
@@ -386,9 +434,20 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var ans = LsqAnswer(x^)
     # lane w749b: the data is read through `problem` on the column's own device (optimize/lsq_body.mojo `LsqProblem`);
     # the result's own fun and jac come home once, after the solve, into the result's arrays
-    var residuals = f5_field("fun", MEMBER_F32, _one(m), False)
+    # (lane w1278: of a call whose start was lent on the device they stay there, the RESULT's own device words: `made`;
+    # a host call's two fields are `rows`, as they were)
+    var rows_there = x_there and m > 0
+    var made = LentAnswers(rows_there)
+    var rows = List[ResultArray]()  # fun, then jac
+    var fun_at = 0
+    var jac_at = 0
     var jshape: List[Int] = [m, n]
-    var jf = f5_field("jac", MEMBER_F32, jshape, False)
+    if rows_there:
+        fun_at = made.make("fun", MEMBER_F32, _one(m), 4 * m, 2)  # (after x and cost)
+        jac_at = made.make("jac", MEMBER_F32, jshape, 4 * m * n, 2)
+    else:
+        rows.append(f5_field("fun", MEMBER_F32, _one(m), False))
+        rows.append(f5_field("jac", MEMBER_F32, jshape, False))
     try:
         if asked.on:
             problem.replays(LsqReplay(asked.path, where, n, m, 0, args^))
@@ -400,7 +459,10 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         else:
             lsq_trf_by(problem, ans, o, inner, scale^, bounds, bounded)
         if ans.status != LSQ_BAD_START:
-            problem.answer(ans.x, lsq_at(f5_addr(residuals)), lsq_at(f5_addr(jf)))
+            if rows_there:
+                _rows_there(problem, ans.x, fun_at, jac_at)
+            else:
+                problem.answer(ans.x, lsq_at(f5_addr(rows[0])), lsq_at(f5_addr(rows[1])))
         problem.count_crossed()
     finally:
         problem.close()
@@ -419,8 +481,12 @@ def _least_squares(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var fields = List[ResultArray]()
     fields.append(_put("x", ans.x, _one(n)))
     fields.append(_put_one("cost", ans.cost))
-    fields.append(residuals^)
-    fields.append(jf^)
+    if rows_there:
+        made.give_into(fields)  # (published and waited for by `_rows_there`: fun, then jac, in these two places)
+    else:
+        var jf = rows.pop()
+        fields.append(rows.pop())
+        fields.append(jf^)
     fields.append(_put("grad", ans.g, _one(n)))
     fields.append(_put_one("optimality", ans.optimality))
     fields.append(active^)

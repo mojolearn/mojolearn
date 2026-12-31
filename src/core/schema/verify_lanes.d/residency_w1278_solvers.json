@@ -147,5 +147,24 @@
              {"method": "step", "values": [{"key": "optimizer", "ref": "$opt"}, {"key": "params", "ref": "$theta"}]},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$theta"}], "expect": [{"name": "array", "values": [2.5], "atol": 2e-3}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$s0"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$s0"}], "digest": true}]},
+
+  {"lane": "identity.w1278.optimize-least-squares-rows", "profile": "identity",
+   "note": "What least_squares leaves on the device: the residuals x - (1, 3) of a saved program from the start (0, 0), a tensor of the session. The variables are the host's (the function's doc says that the start is read there, once: that download is not stated here, since a CPU library makes none); fun and jac, the two answers of the data's size, stay where they are made, and the operations that read them send nothing up. The solution, fun and jac are read back. The tamper moves the 1 and the 3 inside the program.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"optimize.least_squares\",\n    \"uploads\": 0\n  }\n]"}],
+   "expect_source": "By hand: the residuals are x - c with c = (1, 3), their Jacobian the identity, so the first Gauss-Newton step from (0, 0) is c itself, where the residuals are 0 and the cost 0: x = (1, 3), fun = (0, 0), jac = [[1, 0], [0, 1]] (the derivative of x_k - c_k is 1 in x_k and 0 in the other, exactly). The rows [J | r] are parted on the device into the result's own words (optimize/lsq_fn_entry.mojo `_rows_there`). Fault arm w1278-optimize-least-squares-rows on a GPU library: the start comes home before the call, the call is then a host call whose fun and jac are host memory, and each goes up for the operation that reads it: uploads 2 for 0.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false, "make": [{"estimator": "Session", "construct": {"record": false}}],
+   "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$mx"},
+             {"on": 0, "method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}], "as": "$mc"},
+             {"on": 0, "method": "sub", "values": [{"key": "input", "ref": "$mx"}, {"key": "other", "ref": "$mc"}], "as": "$mf"},
+             {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "$mx"}, {"key": "outputs", "ref": "$mf"}], "as": "$apart"},
+             {"on": "$apart", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1278-lsq-apart.prog"}]},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}], "as": "$x0"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.least_squares"}, {"key": "arguments", "kind": "str", "text": "{\"fun\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1278-lsq-apart.prog\"}, \"x0\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$x0"}], "also": {"$x": "field:outputs#0", "$fun": "field:outputs#2", "$jac": "field:outputs#3"}},
+             {"method": "scale", "values": [{"key": "input", "ref": "$fun"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$rf"},
+             {"method": "scale", "values": [{"key": "input", "ref": "$jac"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$rj"},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "expect": [{"name": "array", "values": [1.0, 3.0], "atol": 1e-4}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$rf"}], "expect": [{"name": "array", "values": [0.0, 0.0], "atol": 1e-4}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$rj"}], "expect": [{"name": "array", "values": [1.0, 0.0, 0.0, 1.0], "atol": 1e-6}], "digest": true}]}
  ]}
