@@ -615,7 +615,7 @@ def matlab_constants(constants, taken):
         full = c["full"]
         try:
             parts = module_path(c["module"])
-            name = identifier(c["name"], "constant")
+            name = identifier(c["one_case"], "constant")  # (lane w1243a: one file per name whatever its letter case)
             folder = function_dir(parts)
             value = c["value"]
             if c["form"] == "pairs":

@@ -2917,8 +2917,9 @@ def mojo_table_constant_lines(c):
 
 def constant_name(c):
     """A constant's comptime name <MODULE>_<NAME>: its dotted public name's plain Mojo form (names.plain: the dots and
-    any other non-identifier character "_") in upper case, then mojo_name (lane adapter-names)."""
-    full = "%s.%s" % (c["module"], c["name"]) if c["module"] else c["name"]
+    any other non-identifier character "_") in upper case, then mojo_name (lane adapter-names). Two that differ by letter case
+    alone (constants.g, constants.G) are told apart by the schema's "one_case" (lane w1243a)."""
+    full = "%s.%s" % (c["module"], c["one_case"]) if c["module"] else c["one_case"]
     return mojo_name(names.plain(LANG, full).upper(), "constant")
 
 

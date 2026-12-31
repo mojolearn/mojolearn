@@ -231,7 +231,7 @@ def read_table(text):
     lines = text.split("\n")
     if not any("%d CODATA adjustment" % YEAR in line for line in lines[:10]):
         raise Wrong("the text does not say it is the %d adjustment" % YEAR)
-    rules = [k for k, line in enumerate(lines) if len(line) > 100 and set(line) == {"-"}]
+    rules = [k for k, line in enumerate(lines) if len(line) > 100 and set(line.rstrip()) == {"-"}]
     if len(rules) != 1:
         raise Wrong("the text has %d lines of dashes, not one" % len(rules))
     rows, seen = [], set()
@@ -324,7 +324,10 @@ def table_rows(text):
     """(rows, exact): the table's rows [name, value, unit, uncertainty] as float64 by name in code point order, and each
     constant's value as a decimal."""
     rows = read_table(text)
-    made = cut_short({name: value for name, value, cut, uncertainty, _ in rows if uncertainty is None and not cut})
+    try:
+        made = cut_short({name: value for name, value, cut, uncertainty, _ in rows if uncertainty is None and not cut})
+    except KeyError as name:
+        raise Wrong("the table lacks %s, exact and printed whole" % name)
     exact = {}
     for name, value, cut, uncertainty, _ in rows:
         if cut and name not in made:
