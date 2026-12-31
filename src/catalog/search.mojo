@@ -59,7 +59,7 @@ def facet_bit(facets: TsvTable, name: String) raises -> Int:
         if facets.cell_is(r, name_at, name):
             var bit = facets.number(r, facets.column("bit"), "facets.tsv")
             if bit >= _BITS:
-                raise Error("ValueError: mojolearn.catalog: facets.tsv: the bit " + String(bit) + " of " + name + " is past "
+                raise Error("ValueError: mojolearn.catalog: the bit " + String(bit) + " of the facet " + name + " is past "
                             + String(_BITS - 1))
             return 1 << bit
     raise Error("ValueError: mojolearn.catalog.search: no facet is named '" + name + "': the facets are " + _names(facets, name_at))

@@ -275,7 +275,7 @@ def _of_recipe(directory: String, recipes: TsvTable, like: Int, language: String
 
 def catalog_example(held: CatalogIndex, query: String, language: String, as_json: Bool) raises -> String:
     """The recipe of that name; else the example of the operation of that path; else the recipe that holds most of the question's
-    words. Its text as the file is, or, `as_json`, {name, title, language, path, text}. Where it is not in the language asked for, the
+    words. Its text as the file is less its last line's end, or, `as_json`, {name, title, language, path, text}. Where it is not in the language asked for, the
     text begins with a comment line that says so, and the JSON has "note"."""
     if language.byte_length() > 0:
         language_known(held.directory, language)
@@ -297,7 +297,14 @@ def catalog_example(held: CatalogIndex, query: String, language: String, as_json
     if language.byte_length() > 0 and found.language != language:
         note = "not available in " + language + ": this one is in " + found.language
     if not as_json:
-        return ("# " + note + "\n" + found.text) if note.byte_length() > 0 else found.text.copy()
+        # (a printed text gets a line's end after it: with the file's own last one left out, what is printed is the file)
+        var end = found.text.byte_length()
+        if found.text.endswith("\n"):
+            end -= 1
+        var program = String(found.text[byte=0:end])
+        if note.byte_length() > 0:
+            return "# " + note + "\n" + program
+        return program^
     var text = '{"name": ' + np_json_text(found.name) + ', "title": ' + np_json_text(found.title)
     text += ', "language": ' + np_json_text(found.language) + ', "path": '
     text += np_json_text(found.path) if found.path.byte_length() > 0 else String("null")
