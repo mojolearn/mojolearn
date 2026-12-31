@@ -25,9 +25,9 @@ REFUSED too, in words: a gradient in the labels (names, no numbers), and an answ
 
 CARE: once per node, output and set of shapes; the loops are over a few names. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_LT, RULE_NE
-from autograd.function_rule_rows import _column, _row, _running
+from autograd.function_rule_rows import _column, _row, _running, row_places, row_sums
 from autograd.function_rule_state import RuleStatement, stated_checked
-from autograd.function_rule_steps import _add_at, _counting, _index, _spread
+from autograd.function_rule_steps import _add_at, _counting, _index
 from autograd.function_rules_expr import rule_row
 
 comptime COUNTS_RULE = 22340
@@ -56,28 +56,6 @@ def counts_words(name: String) raises -> String:
 
 
 # ================================================================================================ places and sums
-def row_places(mut s: RuleStatement, rows: Int) raises -> Int:
-    """The place of each value of a row of `rows` (r, m) among the row's different values in ascending order, 0 first."""
-    var r = s.p.dim(rows, 0)
-    var m = s.p.dim(rows, 1)
-    if m == 1:
-        return s.p.full([r, 1], Float32(0))
-    var still = s.hold(rows)
-    var order = s.places(still, False)
-    var up = s.picked(still, order)
-    var steps = s.p.compare(RULE_NE, s.p.narrow(up, 1, 1, m - 1), s.p.narrow(up, 1, 0, m - 1))
-    var numbers = _running(s, s.p.pad(steps, 1, 1, 0), 1, False)
-    return s.hold(row_sums(s, m, order, numbers))
-
-
-def row_sums(mut s: RuleStatement, bins: Int, places: Int, v: Int) raises -> Int:
-    """(r, bins): row by row, the values v (r, m) added at their `places` (r, m)."""
-    var r = s.p.dim(places, 0)
-    var m = s.p.dim(places, 1)
-    var lines = _spread(s.p, s.p.reshape(_counting(s.p, r), [r, 1]), [r, m])
-    return _add_at(s.p, [r, bins], [lines, places], [r, m], v)
-
-
 def weights_idle(mut s: RuleStatement, w: Int) raises -> Int:
     """1 where a weight is 0."""
     return s.hold(s.p.compare(RULE_EQ, w, s.p.number(w, Float32(0))))

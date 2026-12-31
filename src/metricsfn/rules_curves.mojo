@@ -25,14 +25,14 @@ REFUSED, in words: a row of weight 0 beside a curve (its score enters the thresh
 class without weight; an answer the formula does not give again in float32.
 
 CARE: once per node, output and set of shapes; no loop over rows. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LE, RULE_LT, RULE_NE
-from autograd.function_rule_rows import _column, _least, _row
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE, RULE_GT, RULE_LT, RULE_NE
+from autograd.function_rule_rows import _column, _least, _row, row_places, row_sums
 from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _counting, _spread
 from autograd.function_rules_expr import rule_row
 from core.json_schema_value import json_number_value
 from core.native_json_value import JsonDoc, JSON_FALSE, JSON_NUMBER, JSON_TRUE, json_kind, json_member, json_parse
-from metricsfn.rules_counts import row_places, row_sums, weights_idle
+from metricsfn.rules_counts import weights_idle
 
 comptime CURVES_RULE = 22341
 
