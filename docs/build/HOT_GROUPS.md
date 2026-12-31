@@ -790,6 +790,11 @@ THE DELAY EQUATIONS (lane w1203, 2026-12-31), one unit appended: `dde`, the tabl
 edit under `dde/` rebuilds dde alone. It compiles the three stepper files above, `pkpd/ode_bodies.mojo` (the explicit pairs' step),
 `core/rk_tableau.mojo` and `optimize/root_body.mojo`: an edit of one of those rebuilds one library more than before.
 
+MANY ROOTS AND MINIMA AT ONCE (lane w1235, 2026-12-31), one unit appended: `elementwise`, the table `mojolearn.optimize.elementwise.v1`
+and its rules (`optimize/elementwise_*.mojo`, `rules_elementwise.mojo`, `rule_rows_elementwise.mojo`). An edit of those files rebuilds
+elementwise alone: optimize and optsearch import none of them. It compiles `optimize/fn_shared.mojo`, `program_work.mojo` and `usermodel/`,
+whose edits rebuild one library more than before.
+
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
 

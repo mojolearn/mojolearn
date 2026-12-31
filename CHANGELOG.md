@@ -67,6 +67,16 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`dde.solve_dde_vjp`** answers the gradient of a solve in its start, its parameters and its history's parameters; a recorded
   `solve_dde` has it as its derivative.
 
+### Many roots and minima at once
+
+- **`optimize.elementwise`**, as SciPy's `scipy.optimize.elementwise`: `find_root` and `find_minimum` by Chandrupatla's methods, and
+  `bracket_root` and `bracket_minimum`, which find where to start, for a function of one variable given as a saved `mojolearn.ops`
+  program. The starting points and the function's parameters are arrays that broadcast, and every element is a problem of its own,
+  a thread of its own on the GPU, in float32 or float64: its result does not depend on the others.
+- **`optimize.elementwise.find_root_vjp`** and **`optimize.elementwise.find_minimum_vjp`** are the gradients of the roots and the
+  minima in the parameters; a recorded `find_root` or `find_minimum` has them as its derivative, so a model can be trained through
+  one.
+
 ### Linear operators
 
 - **`sparse.linalg.LinearOperator`** is a matrix given by its products, as SciPy's, with saved `mojolearn.ops` programs for
