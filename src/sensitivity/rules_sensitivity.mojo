@@ -1,0 +1,507 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE DERIVATIVE RULES OF mojolearn.sensitivity inside a recorded program (autograd/rule_door.mojo THE RULE INTERFACE). With g the
+gradient of the answer:
+
+  sample.*, scale_samples   X in the numbers of the problem's bounds: x = F^-1(u; bounds) at a u that does not move, so its slope in each
+                       bound is written in x itself (`_POINT`). scale_samples in u too: 1 / the density at x
+  evaluate             Y in X: the slopes evaluate(gradient=True) answers, times g
+  analyze.sobol        S1, ST and S2 in Y: each is a mean of products of the columns A, AB, BA and B of Y less its mean, over the variance
+                       of A and B
+  analyze.morris       mu, mu_star and sigma in Y: the effects are W dY, W the direction of the step that moves each variable over its length
+  analyze.dgsm         vi, vi_std and dgsm in Y, X and the slopes given
+  analyze.ff           ME and IE in Y: the signs of the design times g, over the rows
+  analyze.fast         S1 and ST in Y: with y_S the part of a curve at the frequencies of S and V its variance, d(|y_S|^2 / V) = 2 / N
+                       (y_S - S y) / V, two Fourier transforms (fft.rfft, fft.irfft)
+  analyze.rbd_fast     S1 in Y: analyze.rbd_fast_backward
+An index does not depend on the bounds but through X, so its gradient in the problem is 0, dgsm's own excepted, which is refused; and the
+order of the points, their classes and the direction of a step do not move with X, so those of morris, ff and rbd_fast are 0 there.
+Refused in words: the widths of the intervals (`*_conf`), analyze.delta and analyze.pawn.
+
+CARE: once per node, output and set of shapes; the loops are over the variables. State: none. Unsafe memory operations: none."""
+from core.native_json_value import JSON_OBJECT, JsonDoc, json_kind, json_member, json_write
+from autograd.function_rule_kit import RULE_EQ, RULE_LE, RuleBuild, RuleCall, RuleProgram, rule_mark
+from autograd.function_rule_steps import _counting, _formula
+from autograd.rule_door import RuleAsk, RuleMade
+from autograd.rule_family import RuleFamily, rule_rows_of
+from optimize.rule_arguments import rule_opened
+
+#: the rules' numbers: 22620 .. 22639, this family's alone
+comptime SENSITIVITY_FIRST = 22620
+comptime _SAMPLE = 0
+comptime _EVALUATE = 1
+comptime _SOBOL = 2
+comptime _MORRIS = 3
+comptime _DGSM = 4
+comptime _FF = 5
+comptime _FAST = 6
+comptime _RBD_FAST = 7
+comptime _RULES = 8
+#: the variables whose pairs a rule writes out, a few operations each
+comptime _PAIRS_MOST = 64
+
+#: x's slopes in the four numbers l, h, c, s of its variable's bounds, k the distribution (sensitivity/words.mojo): W the width, U the
+#: place of log x between the ends, Q that of x; A, B and Z the ends and x in standard units, F, G and H half the error functions there,
+#: T = u, and P and R what an end moves a truncated normal's x by
+comptime _POINT = "W=h-l;U=(log(x)-log(l))/(log(h)-log(l));Q=(x-l)/W;A=(l-c)/s;B=(h-c)/s;Z=(x-c)/s;F=0.5*erf(0.7071067811865476*A);G=0.5*erf(0.7071067811865476*B);H=0.5*erf(0.7071067811865476*Z);T=(H-F)/(G-F);P=(1-T)*exp(0.5*(Z*Z-A*A));R=T*exp(0.5*(Z*Z-B*B));where(eq(k,4),P,where(eq(k,1),x*(1-U)/l,where(eq(k,3),1,where(eq(k,5),x,(h-x)/W))))&where(eq(k,4),R,where(eq(k,1),x*U/h,where(eq(k,3),(x-l)/h,where(eq(k,5),x*(log(x)-l)/h,Q))))&where(eq(k,4),1-P-R,where(eq(k,2),W*where(gt(Q,c),(1-Q)/(2*(1-c)),Q/(2*c)),0))&where(eq(k,4),Z-P*A-R*B,0)"
+#: x's slope in u: 1 over its density
+comptime _INVERSE = "W=h-l;Q=(x-l)/W;A=(l-c)/s;B=(h-c)/s;Z=(x-c)/s;V=(x-l)/h;Y=(log(x)-l)/h;M=0.5*(erf(0.7071067811865476*B)-erf(0.7071067811865476*A));where(eq(k,0),W,where(eq(k,1),x*log(h/l),where(eq(k,2),W*where(gt(Q,c),(1-c)/(2*(1-Q)),c/(2*Q)),where(eq(k,3),h*2.5066282746310002*exp(0.5*V*V),where(eq(k,4),s*M*2.5066282746310002*exp(0.5*Z*Z),x*h*2.5066282746310002*exp(0.5*Y*Y))))))"
+
+
+def _rule_of(name: String) -> Int:
+    if name == "sensitivity.scale_samples" or name.startswith("sensitivity.sample."):
+        return _SAMPLE
+    if name == "sensitivity.evaluate":
+        return _EVALUATE
+    if name == "sensitivity.analyze.sobol":
+        return _SOBOL
+    if name == "sensitivity.analyze.morris":
+        return _MORRIS
+    if name == "sensitivity.analyze.dgsm":
+        return _DGSM
+    if name == "sensitivity.analyze.ff":
+        return _FF
+    if name == "sensitivity.analyze.fast":
+        return _FAST
+    if name == "sensitivity.analyze.rbd_fast":
+        return _RBD_FAST
+    return -1
+
+
+def _words(name: String) -> String:
+    """What a refusal adds. Error path only."""
+    if name == "sensitivity.evaluate":
+        return String(". Its rule serves the values Y in the points X; the slopes dYdX have none: a second derivative of the program is "
+                      + "differentiate.hessian's")
+    if name == "sensitivity.analyze.sobol":
+        return String(". Its rule serves S1, ST and S2 in Y; the widths of the intervals have none")
+    if name == "sensitivity.analyze.morris":
+        return String(". Its rule serves mu, mu_star and sigma in Y, of a problem without groups; mu_star_conf has none")
+    if name == "sensitivity.analyze.dgsm":
+        return String(". Its rule serves vi, vi_std and dgsm in Y, X and gradient; dgsm_conf has none, nor has dgsm in the problem's bounds")
+    if name == "sensitivity.analyze.fast":
+        return String(". Its rule serves S1 and ST in Y; the widths of the intervals have none")
+    if name == "sensitivity.analyze.rbd_fast":
+        return String(". Its rule serves S1 in Y; S1_conf has none")
+    if name == "sensitivity.analyze.ff":
+        return String(". Its rule serves ME, and IE of at most 64 variables, in Y")
+    if name == "sensitivity.analyze.rbd_fast_backward":
+        return String(". It is itself the gradient of sensitivity.analyze.rbd_fast")
+    if name == "sensitivity.analyze.pawn":
+        return String(". Its distances are counts of points in the order of Y, constant between two orders")
+    if name == "sensitivity.analyze.delta":
+        return String(". It has no derivative rule; sensitivity.analyze.sobol, fast and rbd_fast have one")
+    if name == "sensitivity.problem":
+        return String(". It writes bounds, words and names into one table on the host; a sample has a gradient in the table's numbers")
+    return String("")
+
+
+def _column(mut p: RuleProgram, problem: Int, k: Int) raises -> Int:
+    """Number k of every variable of a problem, (1, D)."""
+    var part = p.narrow(problem, 1, k, 1)
+    return p.reshape(part, [1, p.dim(problem, 0)])
+
+
+def _whole(mut p: RuleProgram, v: Int) raises -> Int:
+    """The sum of all of a matrix, (1, 1)."""
+    return p.sum(v, [0, 1])
+
+
+def _sample(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    var t = call.array("problem")
+    var u = call.array("params")
+    if t < 0 or call.output != 0:
+        return False
+    var kept = r.keep_input(t)
+    var x = r.keep_answer()
+    var g = r.gradient()
+    ref p = r.backward
+    var d = p.dim(kept, 0)
+    var letters: List[String] = [String("x"), String("l"), String("h"), String("c"), String("s"), String("k")]
+    var values: List[Int] = [x]
+    for k in range(5):  # small-loop(a variable's bounds and its distribution)
+        values.append(_column(p, kept, k))
+    var none = List[String]()
+    if r.wants(t):
+        var slopes = _formula(r.backward, String(_POINT), letters, values, none)
+        var parts = List[Int]()
+        for k in range(4):  # small-loop(the four numbers)
+            var each = r.backward.mul(g, slopes[k])
+            parts.append(r.backward.reshape(r.backward.sum(each, [0]), [d, 1]))
+        parts.append(r.backward.full([d, 2], Float32(0)))  # (the distribution and the group are no quantities)
+        r.give(t, r.backward.join(parts, 1))
+    if r.wants(u):
+        var slope = _formula(r.backward, String(_INVERSE), letters, values, none)[0]
+        r.give(u, r.backward.mul(g, slope))
+    r.refuse_answer(False, String("a point is not finite, and has no derivative"))
+    return True
+
+
+def _evaluate(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
+    var x = call.array("X")
+    if x < 0 or call.output != 0:
+        return False
+    var doc = JsonDoc()
+    var root = rule_opened(arguments, doc)
+    if root < 0:
+        return False
+    var program = json_member(doc, root, "func")
+    if program < 0:
+        return False
+    var bytes = List[UInt8]()
+    json_write(doc, program, bytes)
+    var kept = r.keep_input(x)
+    var g = r.gradient()
+    var n = r.forward.dim(x, 0)
+    var d = r.forward.dim(x, 1)
+    var shape = call.out_shape.dims()
+    var many = shape[1] if len(shape) > 1 else 1
+    ref p = r.backward
+    var made = p.call(String("sensitivity.evaluate"), [kept], String("\"func\": ") + String(from_utf8=Span(bytes)) + ", "
+                      + rule_mark(String("X"), 0) + ", \"gradient\": true", shape)
+    var dims = shape.copy()
+    dims.append(d)
+    var slopes = p.reshape(p.output(made, 1, dims), [n, many, d])
+    var each = p.mul(slopes, p.reshape(g, [n, many, 1]))
+    var total = p.reshape(p.sum(each, [1]), [n, d])
+    r.give(x, total)
+    r.refuse_answer(False, String("a value of the program is not finite, and has no derivative"))
+    return True
+
+
+def _sobol(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Of S1 (output 0), ST (2) or S2 (4)."""
+    var y = call.array("Y")
+    var which = call.output
+    if y < 0 or (which != 0 and which != 2 and which != 4):
+        return False
+    var kept = r.keep_input(y)
+    var g_in = r.gradient()
+    var second = call.truth("calc_second_order", True)
+    var groups = call.out_shape.d[0]
+    var step = (2 * groups if second else groups) + 2
+    var count = call.in_shapes[y].count()
+    var n = count // step
+    ref p = r.backward
+    var rows = p.reshape(kept, [n, step])
+    var z = p.sub(rows, p.scale(_whole(p, rows), Float32(1.0 / Float64(count))))
+    var a = p.narrow(z, 1, 0, 1)
+    var b = p.narrow(z, 1, step - 1, 1)
+    var ab = p.narrow(z, 1, 1, groups)
+    var over = Float32(0.5 / Float64(n))
+    var mean = p.scale(p.sum(p.add(a, b), [0]), over)
+    var squares = p.scale(p.sum(p.add(p.mul(a, a), p.mul(b, b)), [0]), over)
+    var variance = p.sub(squares, p.mul(mean, mean))
+    var weight = p.scale(p.reciprocal(variance), Float32(1.0 / Float64(n)))  # 1 / (N V)
+    var g_ab: Int
+    var g_a: Int
+    var g_b: Int
+    var g_ba = -1
+    var total: Int  # the sum of g times the indices
+    if which == 2:
+        var w = p.mul(p.reshape(g_in, [1, groups]), weight)
+        var gap = p.sub(a, ab)
+        var pulled = p.mul(gap, w)
+        g_ab = p.scale(pulled, Float32(-1))
+        g_a = p.sum(pulled, [1])
+        g_b = p.scale(b, Float32(0))
+        total = p.scale(_whole(p, p.mul(gap, pulled)), Float32(0.5))
+    else:
+        var first = -1  # the gradient in S1, (1, G)
+        var both = -1
+        if which == 0:
+            first = p.reshape(g_in, [1, groups])
+        else:
+            # the pairs above the diagonal alone; the other places are no numbers
+            var above = p.sub(p.pattern(groups, RULE_LE), p.pattern(groups, RULE_EQ))
+            both = p.pick(above, g_in, p.full([groups, groups], Float32(0)))
+            var out_of = p.reshape(p.sum(both, [1]), [1, groups])
+            first = p.scale(p.add(out_of, p.sum(both, [0])), Float32(-1))
+        var w = p.mul(first, weight)
+        var gap = p.sub(ab, a)
+        g_ab = p.mul(b, w)
+        g_b = p.sum(p.mul(gap, w), [1])
+        g_a = p.scale(p.mul(b, p.sum(w, [1])), Float32(-1))
+        total = _whole(p, p.mul(b, p.mul(gap, w)))
+        if both >= 0:
+            var ba = p.narrow(z, 1, 1 + groups, groups)
+            var pairs = p.mul(both, weight)
+            var by_second = p.matmul(ba, pairs)
+            g_ba = p.matmul(ab, p.transpose(pairs))
+            g_ab = p.add(g_ab, by_second)
+            var all_pairs = _whole(p, pairs)
+            g_a = p.sub(g_a, p.mul(b, all_pairs))
+            g_b = p.sub(g_b, p.mul(a, all_pairs))
+            total = p.add(total, p.sub(_whole(p, p.mul(by_second, ab)), p.mul(p.sum(p.mul(a, b), [0]), all_pairs)))
+    # each index is over the variance, whose slope is (A - mean) / N and (B - mean) / N
+    var fall = p.mul(total, weight)
+    g_a = p.sub(g_a, p.mul(p.sub(a, mean), fall))
+    g_b = p.sub(g_b, p.mul(p.sub(b, mean), fall))
+    var parts: List[Int] = [g_a, g_ab]
+    if second:
+        parts.append(g_ba if g_ba >= 0 else p.full([n, groups], Float32(0)))
+    parts.append(g_b)
+    var joined = p.join(parts, 1)
+    var centred = p.sub(joined, p.scale(_whole(p, joined), Float32(1.0 / Float64(count))))
+    var made = p.reshape(centred, call.in_shapes[y].dims())
+    r.give(y, made)
+    r.give_zero(call.array("problem"))
+    if which != 4:
+        r.refuse_answer(False, String("an index is not finite, and has no derivative: Y does not vary"))
+    return True
+
+
+def _morris(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Of mu (output 0), mu_star (1) or sigma (2)."""
+    var x = call.array("X")
+    var y = call.array("Y")
+    if x < 0 or y < 0 or call.output > 2:
+        return False
+    var d = call.in_shapes[x].d[1]
+    if call.out_shape.d[0] != d:  # (groups of variables)
+        return False
+    var width = d + 1
+    var n = call.in_shapes[x].d[0] // width
+    var levels = call.whole("num_levels", 4)
+    var kept_x = r.keep_input(x)
+    var kept_y = r.keep_input(y)
+    var g = r.gradient()
+    ref p = r.backward
+    var points = p.reshape(kept_x, [n, width, d])
+    var moved = p.sign(p.sub(p.narrow(points, 1, 1, d), p.narrow(points, 1, 0, d)))
+    var ways = p.scale(moved, Float32(Float64(levels - 1) / Float64(levels // 2)))
+    var values = p.reshape(kept_y, [n, width])
+    var rises = p.sub(p.narrow(values, 1, 1, d), p.narrow(values, 1, 0, d))
+    var effects = p.reshape(p.matmul(p.reshape(rises, [n, 1, d]), ways), [n, d])
+    var line = p.reshape(g, [1, d])
+    var share = Float32(1.0 / Float64(n))
+    var pulled: Int
+    if call.output == 0:
+        pulled = p.mul(p.scale(line, share), p.full([n, d], Float32(1)))
+    elif call.output == 1:
+        pulled = p.mul(p.scale(line, share), p.sign(effects))
+    else:
+        var gap = p.sub(effects, p.scale(p.sum(effects, [0]), share))
+        var spread = p.sqrt(p.scale(p.sum(p.mul(gap, gap), [0]), Float32(1.0 / Float64(max(n - 1, 1)))))
+        pulled = p.mul(p.scale(p.div(line, spread), Float32(1.0 / Float64(max(n - 1, 1)))), gap)
+    var back = p.reshape(p.matmul(ways, p.reshape(pulled, [n, d, 1])), [n, d])
+    var made = p.sub(p.pad(back, 1, 1, 0), p.pad(back, 1, 0, 1))
+    r.give(y, r.backward.reshape(made, call.in_shapes[y].dims()))
+    r.give_zero(x)
+    r.give_zero(call.array("problem"))
+    r.refuse_answer(call.output == 2, String("an effect's number is not finite, or sigma is 0, and has no derivative"))
+    return True
+
+
+def _dgsm(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Of vi (output 0), vi_std (1) or dgsm (2)."""
+    var y = call.array("Y")
+    var x = call.array("X")
+    var s = call.array("gradient")
+    var t = call.array("problem")
+    var from_x = s < 0
+    if y < 0 or t < 0 or (from_x and x < 0) or call.output > 2 or (call.output == 2 and r.wants(t)):
+        return False
+    var source = x if from_x else s
+    var d = call.in_shapes[source].d[1]
+    var width = d + 1 if from_x else 1
+    var n = call.in_shapes[source].d[0] // width
+    var kept_t = r.keep_input(t)
+    var kept = r.keep_input(source)
+    var kept_y = r.keep_input(y)
+    var g = r.gradient()
+    ref p = r.backward
+    var values = p.reshape(kept_y, [n, width])
+    var base = p.narrow(values, 1, 0, 1)
+    var slopes = kept
+    var steps = -1
+    if from_x:
+        var points = p.reshape(kept, [n, width, d])
+        var gaps = p.sub(p.narrow(points, 1, 1, d), p.narrow(points, 1, 0, 1))
+        var own = p.mul(gaps, p.reshape(p.pattern(d, RULE_EQ), [1, d, d]))
+        steps = p.reshape(p.sum(own, [1]), [n, d])
+        slopes = p.div(p.sub(p.narrow(values, 1, 1, d), base), steps)
+    var line = p.reshape(g, [1, d])
+    var share = Float32(1.0 / Float64(n))
+    var pulled: Int  # the gradient in the slopes
+    var g_base = -1
+    if call.output == 1:
+        var squares = p.mul(slopes, slopes)
+        var vi = p.scale(p.sum(squares, [0]), share)
+        var spread = p.sub(p.scale(p.sum(p.mul(squares, squares), [0]), share), p.mul(vi, vi))
+        var rise = p.mul(p.sub(squares, vi), slopes)
+        pulled = p.scale(p.mul(p.div(line, p.sqrt(spread)), rise), Float32(2.0 / Float64(n)))
+    else:
+        var w = line
+        if call.output == 2:
+            var letters: List[String] = [String("l"), String("h"), String("k")]
+            var columns: List[Int] = [_column(p, kept_t, 0), _column(p, kept_t, 1), _column(p, kept_t, 4)]
+            var constant = _formula(p, String("where(eq(k,0),(h-l)*(h-l)/9.869604401089358,h*h)"), letters, columns, List[String]())[0]
+            var mean = p.scale(p.sum(base, [0]), share)
+            var gap = p.sub(base, mean)
+            var variance = p.scale(p.sum(p.mul(gap, gap), [0]), share)
+            w = p.div(p.mul(line, constant), variance)
+            var total = _whole(p, p.mul(p.mul(slopes, slopes), w))  # N times the sum of g times dgsm
+            g_base = p.scale(p.mul(gap, p.div(total, variance)), Float32(-2.0 / (Float64(n) * Float64(n))))
+        pulled = p.scale(p.mul(slopes, w), Float32(2.0 / Float64(n)))
+    if from_x:
+        var up = p.div(pulled, steps)
+        var down = p.scale(p.sum(up, [1]), Float32(-1))
+        g_base = down if g_base < 0 else p.add(g_base, down)
+        if r.wants(y):
+            var made = r.backward.join([g_base, up], 1)
+            r.give(y, r.backward.reshape(made, call.in_shapes[y].dims()))
+        if r.wants(x):
+            ref b = r.backward
+            var fall = b.scale(b.mul(up, slopes), Float32(-1))  # d s / d step = - s / step
+            var own = b.mul(b.reshape(fall, [n, 1, d]), b.reshape(b.pattern(d, RULE_EQ), [1, d, d]))
+            var first = b.reshape(b.scale(fall, Float32(-1)), [n, 1, d])
+            var made = b.reshape(b.join([first, own], 1), call.in_shapes[x].dims())
+            r.give(x, made)
+    else:
+        r.give(s, pulled)
+        if g_base >= 0:
+            r.give(y, r.backward.reshape(g_base, call.in_shapes[y].dims()))
+        else:
+            r.give_zero(y)
+    r.give_zero(t)
+    r.refuse_answer(call.output == 1, String("a number of the answer is not finite, or vi_std is 0, and has no derivative"))
+    return True
+
+
+def _ff(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Of ME (output 0) or IE (1)."""
+    var x = call.array("X")
+    var y = call.array("Y")
+    var t = call.array("problem")
+    if x < 0 or y < 0 or t < 0:
+        return False
+    var rows = call.in_shapes[x].d[0]
+    var d = call.in_shapes[x].d[1]
+    if call.output == 1 and (d > _PAIRS_MOST or d < 2):
+        return False
+    var kept_t = r.keep_input(t)
+    var kept = r.keep_input(x)
+    var g = r.gradient()
+    ref p = r.backward
+    var middle = p.add(_column(p, kept_t, 0), _column(p, kept_t, 1))
+    var signs = p.sign(p.sub(p.scale(kept, Float32(2)), middle))
+    var made = -1
+    if call.output == 0:
+        made = p.matmul(signs, p.reshape(g, [d, 1]))
+    else:
+        for j in range(1, d):  # small-loop(the variables, at most _PAIRS_MOST: the pairs of each with those before it)
+            var own = p.reshape(p.narrow(g, 0, j * (j - 1) // 2, j), [j, 1])
+            var part = p.mul(p.narrow(signs, 1, j, 1), p.matmul(p.narrow(signs, 1, 0, j), own))
+            made = part if made < 0 else p.add(made, part)
+    var mean = p.scale(made, Float32(1.0 / Float64(rows)))
+    r.give(y, r.backward.reshape(mean, call.in_shapes[y].dims()))
+    r.give_zero(x)
+    r.give_zero(t)
+    return True
+
+
+def _fast(call: RuleCall, mut r: RuleBuild) raises -> Bool:
+    """Of S1 (output 0) or ST (1)."""
+    var y = call.array("Y")
+    if y < 0 or call.output > 1:
+        return False
+    var d = call.out_shape.d[0]
+    var n = call.in_shapes[y].count() // d
+    var harmonics = call.whole("M", 4)
+    var omega = (n - 1) // (2 * harmonics)
+    var half = n // 2 + 1
+    var kept = r.keep_input(y)
+    var g = r.gradient()
+    ref p = r.backward
+    var curves = p.reshape(kept, [d, n])
+    var along = String(", \"axis\": 1, \"pairs\": true")
+    var spectrum = p.call(String("fft.rfft"), [curves], rule_mark(String("x"), 0) + along, [d, half, 2])
+    var power = p.reshape(p.sum(p.mul(spectrum, spectrum), [2]), [d, half])
+    var counted = p.reshape(_counting(p, half), [1, half])
+    var none = List[String]()
+    var inside = String("where(gt(f,0.5),where(lt(2*f,") + String(n) + "),1,0),0)"
+    var part = String("where(gt(f,0.5),where(lt(f,") + String(omega // 2) + ".5),1,0),0)"
+    if call.output == 0:
+        part = String("where(gt(f,0.5),where(lt(f,") + String(harmonics * omega) + ".5),where(eq(f," + String(omega) + "*floor((f+0.5)/"
+            + String(omega) + ")),1,0),0),0)"
+    var masks = _formula(p, inside + "&" + part,[String("f")], [counted], none)
+    var variance = p.sum(p.mul(power, masks[0]), [1])
+    var share = p.div(p.sum(p.mul(power, masks[1]), [1]), variance)
+    var signed = p.scale(p.reshape(g, [d, 1]), Float32(n) if call.output == 0 else Float32(-n))
+    var weights = p.mul(p.sub(masks[1], p.mul(masks[0], share)), p.div(signed, variance))
+    var bent = p.mul(spectrum, p.reshape(weights, [d, half, 1]))
+    var made = p.call(String("fft.irfft"), [bent], rule_mark(String("x"), 0) + along + ", \"n\": " + String(n), [d, n])
+    r.give(y, r.backward.reshape(made, call.in_shapes[y].dims()))
+    r.give_zero(call.array("problem"))
+    r.refuse_answer(False, String("an index is not finite, and has no derivative: Y does not vary along a curve"))
+    return True
+
+
+def _rbd_fast(call: RuleCall, mut r: RuleBuild, arguments: String) raises -> Bool:
+    var t = call.array("problem")
+    var x = call.array("X")
+    var y = call.array("Y")
+    if t < 0 or x < 0 or y < 0 or call.output != 0:
+        return False
+    var doc = JsonDoc()
+    var root = rule_opened(arguments, doc)
+    var table = json_member(doc, root, "problem") if root >= 0 else -1
+    if table < 0:
+        return False
+    var kept: List[Int] = [r.keep_input(x), r.keep_input(y)]
+    var members = rule_mark(String("X"), 0) + ", " + rule_mark(String("Y"), 1) + ", \"M\": " + String(call.whole("M", 10)) + ", "
+    if json_kind(doc, table) == JSON_OBJECT and json_member(doc, table, "@input") >= 0:
+        members += rule_mark(String("problem"), 2) + ", "
+        kept.append(r.keep_input(t))
+    else:  # (the table goes on as it was written: the host reads it, and no tensor of it is brought back)
+        var bytes = List[UInt8]()
+        json_write(doc, table, bytes)
+        members += String("\"problem\": ") + String(from_utf8=Span(bytes)) + ", "
+    members += rule_mark(String("grad_S1"), len(kept))
+    kept.append(r.gradient())
+    var made = r.backward.call(String("sensitivity.analyze.rbd_fast_backward"), kept, members, call.in_shapes[y].dims())
+    r.give(y, made)
+    r.give_zero(x)
+    r.give_zero(t)
+    r.refuse_answer(False, String("an index is not finite, and has no derivative: Y does not vary"))
+    return True
+
+
+struct SensitivityRules(RuleFamily):
+    @staticmethod
+    def find(name: String) raises -> Int:
+        var rule = _rule_of(name)
+        return SENSITIVITY_FIRST + rule if rule >= 0 else -1
+
+    @staticmethod
+    def holds(rule: Int) -> Bool:
+        return rule >= SENSITIVITY_FIRST and rule < SENSITIVITY_FIRST + _RULES
+
+    @staticmethod
+    def words(name: String) raises -> String:
+        return _words(name)
+
+    @staticmethod
+    def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        var which = rule - SENSITIVITY_FIRST
+        if which == _SAMPLE:
+            return _sample(call, r)
+        if which == _EVALUATE:
+            return _evaluate(call, r, arguments)
+        if which == _SOBOL:
+            return _sobol(call, r)
+        if which == _MORRIS:
+            return _morris(call, r)
+        if which == _DGSM:
+            return _dgsm(call, r)
+        if which == _FF:
+            return _ff(call, r)
+        if which == _FAST:
+            return _fast(call, r)
+        return _rbd_fast(call, r, arguments)
+
+
+def rule_rows_sensitivity(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
+    """The answer of the sensitivity rules to one question of the rule door."""
+    return rule_rows_of[SensitivityRules](operation, ask, made)
