@@ -8,9 +8,9 @@
 #ifndef MOJOLEARN_ESTIMATORS_H
 #define MOJOLEARN_ESTIMATORS_H
 
-#define MOJOLEARN_ESTIMATOR_COUNT 602
+#define MOJOLEARN_ESTIMATOR_COUNT 603
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1928496250164699LL
+#define MOJOLEARN_SCHEMA_HASH 742908370763187957LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -90,6 +90,12 @@
 #define MOJOLEARN_NOTICE_CATEGORY_DEGENERATE_DATA 12
 #define MOJOLEARN_NOTICE_CATEGORY_EFFICIENCY 13
 #define MOJOLEARN_NOTICE_CATEGORY_FUTURE 14
+#define MOJOLEARN_NOTICE_CATEGORY_MATRIX_RANK 15
+#define MOJOLEARN_NOTICE_CATEGORY_INTEGRATION 16
+#define MOJOLEARN_NOTICE_CATEGORY_ODEINT 17
+#define MOJOLEARN_NOTICE_CATEGORY_BAD_COEFFICIENTS 18
+#define MOJOLEARN_NOTICE_CATEGORY_MAT_WRITE 19
+#define MOJOLEARN_NOTICE_CATEGORY_WAV_FILE 20
 
 /* what a refusal is (mojolearn_core_last_error_result's "error"; core/error_identifiers.mojo) */
 #define MOJOLEARN_ERROR_INVALID_ARGUMENT "INVALID_ARGUMENT" /* 1: An argument's value, type or shape is not one the operation takes. */
@@ -1353,7 +1359,7 @@
 #define MOJOLEARN_EST_CSP_DEVICES 3
 #define MOJOLEARN_EST_CSP_MODES 3
 /* CSP parameters:
- *   restr_type                 refuse_unless_default  construct default "restricting"
+ *   restr_type                 enum                   fit       default "restricting"
  *   info                       refuse_unless_default  construct default null
  *   n_components               number                 construct default 4
  *   cov_est                    enum                   construct default "concat"
@@ -3081,7 +3087,7 @@
  *   enforce_stationarity       refuse_unless_default  construct default true
  *   enforce_invertibility      refuse_unless_default  construct default true
  *   concentrate_scale          refuse_unless_default  construct default false
- *   trend_offset               refuse_unless_default  construct default 1
+ *   trend_offset               number                 construct default 1
  *   dates                      refuse_unless_default  construct default null
  *   freq                       refuse_unless_default  construct default null
  *   missing                    refuse_unless_default  construct default "none"
@@ -5149,7 +5155,7 @@
  *   max_iter                   number                 fit_xy    default null
  *   tol                        number                 fit_xy    default 0.0001
  *   positive                   truthy                 fit_xy    default false
- *   random_state               ignored                fit_xy    default null
+ *   random_state               number                 fit_xy    default null
  *   fit_intercept              truthy                 fit_xy    default true
  *   numeric_mode               mode                   fit       default null
  *   device                     device                 construct default null
@@ -5902,9 +5908,9 @@
  *   numeric_mode               mode                   fit       default null
  *   penalty                    enum                   fit       default "deprecated"
  *   solver                     enum                   fit       default "lbfgs"
- *   dual                       refuse_unless_default  fit       default false
+ *   dual                       truthy                 fit       default false
  *   intercept_scaling          number                 fit       default 1
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   verbose                    ignored                fit       default 0
  *   warm_start                 truthy                 fit       default false
  *   store_history              truthy                 fit       default false
@@ -6012,12 +6018,12 @@
  *   tqdm_kwds                  ignored                construct default null
  *   transform_queue_size       refuse_unless_default  construct default 4.0
  *   angular_rp_forest          refuse_unless_default  construct default false
- *   transform_seed             refuse_unless_default  construct default 42
+ *   transform_seed             number                 construct default 42
  *   transform_mode             refuse_unless_default  construct default "embedding"
  *   force_approximation_algorithm refuse_unless_default  construct default false
- *   unique                     refuse_unless_default  construct default false
- *   disconnection_distance     refuse_unless_default  construct default null
- *   precomputed_knn            refuse_unless_default  construct default null
+ *   unique                     truthy                 construct default false
+ *   disconnection_distance     number                 construct default null
+ *   precomputed_knn            hook                   construct default null
  *   compatibility_layout       refuse_unless_default  construct default null
  *   optimizer                  refuse_unless_default  construct default null
  *   negative_selection_range   refuse_unless_default  construct default 200000
@@ -9433,6 +9439,7 @@
  *   softshrink         MOJOLEARN_OP_TRANSFORM query 49 (, *, lambd=0.5) -> self
  *   threshold          MOJOLEARN_OP_TRANSFORM query 50 (, *, threshold=null, *, value=null) -> self
  *   softmin            MOJOLEARN_OP_TRANSFORM query 51 (, *, dim=-1) -> self
+ *   sparsemax          MOJOLEARN_OP_TRANSFORM query 24 (, *, dim=-1) -> self
  *   glu                MOJOLEARN_OP_TRANSFORM query 52 (, *, dim=-1) -> self
  *   rms_norm           MOJOLEARN_OP_TRANSFORM query 53 (, *, eps=null) -> self
  *   rotary             MOJOLEARN_OP_TRANSFORM query 54 (, *, head_dim=null, *, theta=10000.0) -> self
@@ -9858,6 +9865,14 @@
 /* Program parameters:
  * Program methods:
  *   run                MOJOLEARN_OP_PREDICT query 2000 admit (arrays[], *, dynamic_shapes=false, *, optimize=false, *, stream=0) -> (outputs F32)
+ *   vmap               MOJOLEARN_OP_PREDICT query 2024 admit (, *, in_axes=0, *, out_axes=0, *, axis_size=null) -> (program state)
+ *   vmap_report        MOJOLEARN_OP_PREDICT query 2031 admit (, *, in_axes=0, *, out_axes=0, *, axis_size=null) -> (report TEXT)
+ *   grad               MOJOLEARN_OP_PREDICT query 2025 admit (, *, argnums=0) -> (program state)
+ *   jacrev             MOJOLEARN_OP_PREDICT query 2026 admit (, *, argnums=0) -> (program state)
+ *   jacfwd             MOJOLEARN_OP_PREDICT query 2027 admit (, *, argnums=0) -> (program state)
+ *   hessian            MOJOLEARN_OP_PREDICT query 2028 admit (, *, argnums=0) -> (program state)
+ *   jvp                MOJOLEARN_OP_PREDICT query 2029 admit (, *, argnums=null) -> (program state)
+ *   vjp                MOJOLEARN_OP_PREDICT query 2030 admit (, *, argnums=null) -> (program state)
  *   validate           MOJOLEARN_OP_PREDICT query 2023 admit (, *, device=null, *, mode=null, *, training=false, *, wrt=null) -> (report TEXT)
  *   inspect            MOJOLEARN_OP_PREDICT query 2001 admit (, *, optimize=false) -> (report TEXT)
  *   profile            MOJOLEARN_OP_PREDICT query 2002 admit (arrays[], *, dynamic_shapes=false, *, optimize=false) -> (outputs F32, profile TEXT)
@@ -12202,8 +12217,8 @@
  *   prediction_data            truthy                 fit       default false
  *   eigen_solver               union                  fit       default null
  *   gamma                      number                 fit       default 1.0
- *   degree                     ignored                fit       default 3
- *   coef0                      ignored                fit       default 1
+ *   degree                     number                 fit       default 3
+ *   coef0                      number                 fit       default 1
  *   kernel_params              ignored                fit       default null
  *   n_jobs                     ignored                fit       default null
  *   verbose                    ignored                fit       default false
@@ -13103,11 +13118,11 @@
  *   n_bins                     number                 fit       default 128
  *   max_leaf_nodes             union                  fit       default null
  *   min_impurity_decrease      number                 fit       default 0.0
- *   min_weight_fraction_leaf   refuse_unless_default  construct default 0.0
+ *   min_weight_fraction_leaf   number                 fit       default 0.0
  *   n_jobs                     ignored                construct default null
  *   verbose                    ignored                construct default 0
- *   warm_start                 refuse_unless_default  construct default false
- *   low_memory                 refuse_unless_default  construct default false
+ *   warm_start                 truthy                 fit       default false
+ *   low_memory                 truthy                 fit       default false
  *   max_samples                union                  fit       default null
  *   max_features               union                  fit       default "sqrt"
  * RandomSurvivalForest methods:
@@ -14651,7 +14666,7 @@
  *   copy_X                     ignored                fit       default true
  *   max_iter                   number                 fit       default null
  *   tol                        number                 fit       default 0.0001
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * RidgeClassifier methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
@@ -14781,7 +14796,7 @@
 /* LogisticRegressionCV parameters:
  *   numeric_mode               mode                   fit       default null
  *   penalty                    enum                   fit       default "deprecated"
- *   dual                       refuse_unless_default  fit       default false
+ *   dual                       truthy                 fit       default false
  *   l1_ratios                  union                  fit       default "warn"
  *   scoring                    enum                   fit       default "warn"
  *   use_legacy_attributes      union                  fit       default "warn"
@@ -14796,7 +14811,7 @@
  *   intercept_scaling          number                 fit       default 1.0
  *   n_jobs                     ignored                fit       default null
  *   verbose                    ignored                fit       default 0
- *   random_state               ignored                fit       default null
+ *   random_state               number                 fit       default null
  *   device                     device                 construct default null
  * LogisticRegressionCV methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:labels[n], sample_weight:F32[n]?) -> self
@@ -17371,7 +17386,7 @@
 
 #define MOJOLEARN_EST_GLU "GLU"
 #define MOJOLEARN_EST_GLU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_GLU_KIND 168
+#define MOJOLEARN_EST_GLU_KIND 169
 #define MOJOLEARN_EST_GLU_PARAMS 1
 #define MOJOLEARN_EST_GLU_DEVICES 3
 #define MOJOLEARN_EST_GLU_MODES 3
@@ -17383,7 +17398,7 @@
 
 #define MOJOLEARN_EST_RMSNORM "RMSNorm"
 #define MOJOLEARN_EST_RMSNORM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_RMSNORM_KIND 169
+#define MOJOLEARN_EST_RMSNORM_KIND 170
 #define MOJOLEARN_EST_RMSNORM_PARAMS 5
 #define MOJOLEARN_EST_RMSNORM_DEVICES 3
 #define MOJOLEARN_EST_RMSNORM_MODES 3
@@ -17399,7 +17414,7 @@
 
 #define MOJOLEARN_EST_LSTM "LSTM"
 #define MOJOLEARN_EST_LSTM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_LSTM_KIND 170
+#define MOJOLEARN_EST_LSTM_KIND 171
 #define MOJOLEARN_EST_LSTM_PARAMS 11
 #define MOJOLEARN_EST_LSTM_DEVICES 3
 #define MOJOLEARN_EST_LSTM_MODES 3
@@ -17421,7 +17436,7 @@
 
 #define MOJOLEARN_EST_GRU "GRU"
 #define MOJOLEARN_EST_GRU_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_GRU_KIND 171
+#define MOJOLEARN_EST_GRU_KIND 172
 #define MOJOLEARN_EST_GRU_PARAMS 10
 #define MOJOLEARN_EST_GRU_DEVICES 3
 #define MOJOLEARN_EST_GRU_MODES 3
@@ -17442,7 +17457,7 @@
 
 #define MOJOLEARN_EST_RNN "RNN"
 #define MOJOLEARN_EST_RNN_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_RNN_KIND 172
+#define MOJOLEARN_EST_RNN_KIND 173
 #define MOJOLEARN_EST_RNN_PARAMS 11
 #define MOJOLEARN_EST_RNN_DEVICES 3
 #define MOJOLEARN_EST_RNN_MODES 3
@@ -17464,7 +17479,7 @@
 
 #define MOJOLEARN_EST_GROUPNORM "GroupNorm"
 #define MOJOLEARN_EST_GROUPNORM_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_GROUPNORM_KIND 173
+#define MOJOLEARN_EST_GROUPNORM_KIND 174
 #define MOJOLEARN_EST_GROUPNORM_PARAMS 7
 #define MOJOLEARN_EST_GROUPNORM_DEVICES 3
 #define MOJOLEARN_EST_GROUPNORM_MODES 3
@@ -17482,7 +17497,7 @@
 
 #define MOJOLEARN_EST_INSTANCENORM1D "InstanceNorm1d"
 #define MOJOLEARN_EST_INSTANCENORM1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_INSTANCENORM1D_KIND 174
+#define MOJOLEARN_EST_INSTANCENORM1D_KIND 175
 #define MOJOLEARN_EST_INSTANCENORM1D_PARAMS 8
 #define MOJOLEARN_EST_INSTANCENORM1D_DEVICES 3
 #define MOJOLEARN_EST_INSTANCENORM1D_MODES 3
@@ -17501,7 +17516,7 @@
 
 #define MOJOLEARN_EST_INSTANCENORM2D "InstanceNorm2d"
 #define MOJOLEARN_EST_INSTANCENORM2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_INSTANCENORM2D_KIND 175
+#define MOJOLEARN_EST_INSTANCENORM2D_KIND 176
 #define MOJOLEARN_EST_INSTANCENORM2D_PARAMS 8
 #define MOJOLEARN_EST_INSTANCENORM2D_DEVICES 3
 #define MOJOLEARN_EST_INSTANCENORM2D_MODES 3
@@ -17520,7 +17535,7 @@
 
 #define MOJOLEARN_EST_MULTIHEADATTENTION "MultiheadAttention"
 #define MOJOLEARN_EST_MULTIHEADATTENTION_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_MULTIHEADATTENTION_KIND 176
+#define MOJOLEARN_EST_MULTIHEADATTENTION_KIND 177
 #define MOJOLEARN_EST_MULTIHEADATTENTION_PARAMS 15
 #define MOJOLEARN_EST_MULTIHEADATTENTION_DEVICES 3
 #define MOJOLEARN_EST_MULTIHEADATTENTION_MODES 3
@@ -17546,7 +17561,7 @@
 
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER "TransformerEncoderLayer"
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_KIND 177
+#define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_KIND 178
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_PARAMS 13
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_DEVICES 3
 #define MOJOLEARN_EST_TRANSFORMERENCODERLAYER_MODES 3
@@ -17570,7 +17585,7 @@
 
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER "TransformerDecoderLayer"
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_KIND 178
+#define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_KIND 179
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_PARAMS 15
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_DEVICES 3
 #define MOJOLEARN_EST_TRANSFORMERDECODERLAYER_MODES 3
@@ -17596,7 +17611,7 @@
 
 #define MOJOLEARN_EST_CONVTRANSPOSE1D "ConvTranspose1d"
 #define MOJOLEARN_EST_CONVTRANSPOSE1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_CONVTRANSPOSE1D_KIND 179
+#define MOJOLEARN_EST_CONVTRANSPOSE1D_KIND 180
 #define MOJOLEARN_EST_CONVTRANSPOSE1D_PARAMS 12
 #define MOJOLEARN_EST_CONVTRANSPOSE1D_DEVICES 3
 #define MOJOLEARN_EST_CONVTRANSPOSE1D_MODES 3
@@ -17619,7 +17634,7 @@
 
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D "LazyConvTranspose1d"
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_KIND 180
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_KIND 181
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_PARAMS 11
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_DEVICES 3
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE1D_MODES 3
@@ -17641,7 +17656,7 @@
 
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D "LazyConvTranspose2d"
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_KIND 181
+#define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_KIND 182
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_PARAMS 11
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_DEVICES 3
 #define MOJOLEARN_EST_LAZYCONVTRANSPOSE2D_MODES 3
@@ -17663,7 +17678,7 @@
 
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D "AdaptiveMaxPool1d"
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_KIND 182
+#define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_KIND 183
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_PARAMS 2
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_DEVICES 3
 #define MOJOLEARN_EST_ADAPTIVEMAXPOOL1D_MODES 3
@@ -17676,7 +17691,7 @@
 
 #define MOJOLEARN_EST_ZEROPAD1D "ZeroPad1d"
 #define MOJOLEARN_EST_ZEROPAD1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_ZEROPAD1D_KIND 183
+#define MOJOLEARN_EST_ZEROPAD1D_KIND 184
 #define MOJOLEARN_EST_ZEROPAD1D_PARAMS 1
 #define MOJOLEARN_EST_ZEROPAD1D_DEVICES 3
 #define MOJOLEARN_EST_ZEROPAD1D_MODES 3
@@ -17688,7 +17703,7 @@
 
 #define MOJOLEARN_EST_ZEROPAD2D "ZeroPad2d"
 #define MOJOLEARN_EST_ZEROPAD2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_ZEROPAD2D_KIND 184
+#define MOJOLEARN_EST_ZEROPAD2D_KIND 185
 #define MOJOLEARN_EST_ZEROPAD2D_PARAMS 1
 #define MOJOLEARN_EST_ZEROPAD2D_DEVICES 3
 #define MOJOLEARN_EST_ZEROPAD2D_MODES 3
@@ -17700,7 +17715,7 @@
 
 #define MOJOLEARN_EST_CONSTANTPAD1D "ConstantPad1d"
 #define MOJOLEARN_EST_CONSTANTPAD1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_CONSTANTPAD1D_KIND 185
+#define MOJOLEARN_EST_CONSTANTPAD1D_KIND 186
 #define MOJOLEARN_EST_CONSTANTPAD1D_PARAMS 2
 #define MOJOLEARN_EST_CONSTANTPAD1D_DEVICES 3
 #define MOJOLEARN_EST_CONSTANTPAD1D_MODES 3
@@ -17713,7 +17728,7 @@
 
 #define MOJOLEARN_EST_CONSTANTPAD2D "ConstantPad2d"
 #define MOJOLEARN_EST_CONSTANTPAD2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_CONSTANTPAD2D_KIND 186
+#define MOJOLEARN_EST_CONSTANTPAD2D_KIND 187
 #define MOJOLEARN_EST_CONSTANTPAD2D_PARAMS 2
 #define MOJOLEARN_EST_CONSTANTPAD2D_DEVICES 3
 #define MOJOLEARN_EST_CONSTANTPAD2D_MODES 3
@@ -17726,7 +17741,7 @@
 
 #define MOJOLEARN_EST_REFLECTIONPAD1D "ReflectionPad1d"
 #define MOJOLEARN_EST_REFLECTIONPAD1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_REFLECTIONPAD1D_KIND 187
+#define MOJOLEARN_EST_REFLECTIONPAD1D_KIND 188
 #define MOJOLEARN_EST_REFLECTIONPAD1D_PARAMS 1
 #define MOJOLEARN_EST_REFLECTIONPAD1D_DEVICES 3
 #define MOJOLEARN_EST_REFLECTIONPAD1D_MODES 3
@@ -17738,7 +17753,7 @@
 
 #define MOJOLEARN_EST_REFLECTIONPAD2D "ReflectionPad2d"
 #define MOJOLEARN_EST_REFLECTIONPAD2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_REFLECTIONPAD2D_KIND 188
+#define MOJOLEARN_EST_REFLECTIONPAD2D_KIND 189
 #define MOJOLEARN_EST_REFLECTIONPAD2D_PARAMS 1
 #define MOJOLEARN_EST_REFLECTIONPAD2D_DEVICES 3
 #define MOJOLEARN_EST_REFLECTIONPAD2D_MODES 3
@@ -17750,7 +17765,7 @@
 
 #define MOJOLEARN_EST_REPLICATIONPAD1D "ReplicationPad1d"
 #define MOJOLEARN_EST_REPLICATIONPAD1D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_REPLICATIONPAD1D_KIND 189
+#define MOJOLEARN_EST_REPLICATIONPAD1D_KIND 190
 #define MOJOLEARN_EST_REPLICATIONPAD1D_PARAMS 1
 #define MOJOLEARN_EST_REPLICATIONPAD1D_DEVICES 3
 #define MOJOLEARN_EST_REPLICATIONPAD1D_MODES 3
@@ -17762,7 +17777,7 @@
 
 #define MOJOLEARN_EST_REPLICATIONPAD2D "ReplicationPad2d"
 #define MOJOLEARN_EST_REPLICATIONPAD2D_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_REPLICATIONPAD2D_KIND 190
+#define MOJOLEARN_EST_REPLICATIONPAD2D_KIND 191
 #define MOJOLEARN_EST_REPLICATIONPAD2D_PARAMS 1
 #define MOJOLEARN_EST_REPLICATIONPAD2D_DEVICES 3
 #define MOJOLEARN_EST_REPLICATIONPAD2D_MODES 3
@@ -17774,7 +17789,7 @@
 
 #define MOJOLEARN_EST_PIXELSHUFFLE "PixelShuffle"
 #define MOJOLEARN_EST_PIXELSHUFFLE_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_PIXELSHUFFLE_KIND 191
+#define MOJOLEARN_EST_PIXELSHUFFLE_KIND 192
 #define MOJOLEARN_EST_PIXELSHUFFLE_PARAMS 1
 #define MOJOLEARN_EST_PIXELSHUFFLE_DEVICES 3
 #define MOJOLEARN_EST_PIXELSHUFFLE_MODES 3
@@ -17786,7 +17801,7 @@
 
 #define MOJOLEARN_EST_PIXELUNSHUFFLE "PixelUnshuffle"
 #define MOJOLEARN_EST_PIXELUNSHUFFLE_FAMILY MOJOLEARN_FAMILY_NN_LAYER
-#define MOJOLEARN_EST_PIXELUNSHUFFLE_KIND 192
+#define MOJOLEARN_EST_PIXELUNSHUFFLE_KIND 193
 #define MOJOLEARN_EST_PIXELUNSHUFFLE_PARAMS 1
 #define MOJOLEARN_EST_PIXELUNSHUFFLE_DEVICES 3
 #define MOJOLEARN_EST_PIXELUNSHUFFLE_MODES 3
@@ -18070,6 +18085,18 @@
  *   cov_nearest_method         enum                   construct default "clipped"
  * Nested methods:
  * Nested attributes:
+ */
+
+#define MOJOLEARN_EST_SPARSEMAX "Sparsemax"
+#define MOJOLEARN_EST_SPARSEMAX_FAMILY MOJOLEARN_FAMILY_NN_LAYER
+#define MOJOLEARN_EST_SPARSEMAX_KIND 168
+#define MOJOLEARN_EST_SPARSEMAX_PARAMS 1
+#define MOJOLEARN_EST_SPARSEMAX_DEVICES 3
+#define MOJOLEARN_EST_SPARSEMAX_MODES 3
+/* Sparsemax parameters:
+ *   dim                        hook                   construct default -1
+ * Sparsemax methods:
+ * Sparsemax attributes:
  */
 
 #endif /* MOJOLEARN_ESTIMATORS_H */
