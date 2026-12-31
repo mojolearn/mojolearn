@@ -1,0 +1,12 @@
+diff --git a/autograd/op_facts.mojo b/autograd/op_facts.mojo
+--- a/autograd/op_facts.mojo
++++ b/autograd/op_facts.mojo
+@@ -222,7 +222,7 @@
+     gave, or a state's position, a few numbers whatever the tensors' sizes. The answers of the class losses' checks come
+     with the run's outputs and are not such a read."""
+     var code = p.code[node]
+-    if (code == 32 or code == 41 or code == 76 or code == 93 or (code >= 113 and code <= 117) or code == 182
++    if (code == 32 or code == 41 or code == 76 or code == 93 or (code >= 113 and code <= 116) or code == 182  # SABOTAGE w1213a-tuple-check-unsaid (audit w1213a)
+             or (code >= 300 and code <= 302)):
+         return String("every id is checked before a row is read, and the answer of the check, two numbers, is read back")
+     if code >= 82 and code <= 84:

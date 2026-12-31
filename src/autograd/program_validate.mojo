@@ -844,6 +844,9 @@ def check_host_crossings(p: OpsProgram, mut r: ProgramValidation, mut doc: JsonD
                 kind = "arrays"
                 why = String("the function reads these arrays in host memory")
                 arrays = f.host_arrays.copy()
+            else:
+                r.unknown("host_crossings", v, String("whether a part of ") + f.path + " itself runs on the CPU is said by its call "
+                          + "(Session.function_report)")
         if kind.byte_length() == 0:
             continue
         var row = json_add_object(doc)

@@ -50,12 +50,12 @@ def op_draws(code: Int) -> Bool:
 
 
 @always_inline
-def op_inference_only(code: Int) -> Bool:
-    """The token picks (85, 86), the fixed15 head (89), beam search and the pick under generation rules (280 .. 282)."""
-    return code == 85 or code == 86 or code == 89 or (code >= 280 and code <= 282)
-
-
-@always_inline
 def op_gpu_only(code: Int) -> Bool:
     """The fixed15 head, beam search and the pick under generation rules."""
     return code == 89 or (code >= 280 and code <= 282)
+
+
+@always_inline
+def op_inference_only(code: Int) -> Bool:
+    """The token picks (85, 86), the fixed15 head (89), beam search and the pick under generation rules (280 .. 282)."""
+    return code == 85 or code == 86 or code == 89 or (code >= 280 and code <= 282)

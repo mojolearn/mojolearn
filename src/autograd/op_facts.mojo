@@ -108,6 +108,8 @@ def op_gradient(p: OpsProgram, node: Int, k: Int) -> Int:
     if code == 161 or code == 163 or code == 164 or code == 166 or code == 167 or code == 169:
         return GRAD_FLOWS  # group norm, prelu, mish, the positional encoding, smooth_l1, kl_div
     if code == 165:  # multi-head attention: key_lengths stands before the mask and the value, each when given
+        if k == 1 and _word(p, node, 1) == 1:  # self-attention reads its keys from the query: the key operand is not read
+            return GRAD_STOPS
         var lengths_at = operands - 1 - (1 if _word(p, node, 9) == 1 else 0) - (1 if _word(p, node, 10) == 1 else 0)
         return GRAD_STOPS if _word(p, node, 4) == 1 and k == lengths_at else GRAD_FLOWS
     if code == 168:  # nll_loss: input, class ids
@@ -172,6 +174,8 @@ def op_operand_name(p: OpsProgram, node: Int, k: Int) -> String:
             return String("weight") if k == 2 and _word(p, node, 3) == 1 else String("position_weight")
         if code == 186:  # (the positions' weight, then the class weight)
             return String("position_weight") if k == 2 and _word(p, node, 1) == 1 else String("weight")
+        if code == 185 or (code == 95 and _word(p, node, 0) == _CROSS_ENTROPY):
+            return String("position_weight")
         return String("weight")
     if code == 117:
         return String("data") if k == 0 else (String("indices") if k == 1 else String("updates"))

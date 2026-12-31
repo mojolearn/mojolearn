@@ -1,7 +1,7 @@
 diff --git a/autograd/program_validate.mojo b/autograd/program_validate.mojo
 --- a/autograd/program_validate.mojo
 +++ b/autograd/program_validate.mojo
-@@ -136,7 +136,7 @@
+@@ -187,7 +187,7 @@
              if self.operands[k] != operand:
                  continue
              known = True

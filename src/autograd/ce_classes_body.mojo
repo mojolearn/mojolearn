@@ -207,7 +207,7 @@ def slo_cross_entropy_classes[E: Exec](
         # (Tape.cross_entropy_classes); they were a constant without a word. (28: session code OPS_CROSS_ENTROPY)
         constant_operand[28, 1](tape, codes, "cross_entropy", "target")
         ids = slo_codes_ids(tape, ex, words, N)
-    var ignore =ignore_index if has_ignore else SLO_NO_IGNORE
+    var ignore = ignore_index if has_ignore else SLO_NO_IGNORE
     var z = _as_matrix(tape, ex, logits, ShapeN.matrix(N, C))
     var logp = tape.log_softmax(ex, z)
     return slo_class_loss(tape, ex, logp, ids, N, C, class_weight, ignore, smoothing, reduction, position_weight,

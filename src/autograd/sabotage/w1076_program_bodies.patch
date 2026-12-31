@@ -107,7 +107,7 @@ diff --git a/autograd/session_program_member.mojo b/autograd/session_program_mem
 diff --git a/autograd/program_walk.mojo b/autograd/program_walk.mojo
 --- a/autograd/program_walk.mojo
 +++ b/autograd/program_walk.mojo
-@@ -148,7 +148,7 @@
+@@ -178,7 +178,7 @@
      var doc = JsonDoc()
      var report = json_add_object(doc)
      json_put(doc, report, "original_nodes", json_add_int(doc, original_nodes))

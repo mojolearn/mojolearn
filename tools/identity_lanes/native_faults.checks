@@ -3184,8 +3184,20 @@ checks/native_tests/x_prep_stats_tests_check.mojo	core/sabotage/w1092b_lfdr_chun
 # program_states_check test_an_object_the_program_changes FAILS, a LINKED driver
 tests/native/program_states_check.mojo	autograd/sabotage/w1098_report_on_the_callers_object.patch
 # w1213-floor-passes-a-gradient: autograd/op_facts.mojo op_gradient says that floor carries a gradient (both columns).
-# program_validate_check test_statements_hold FAILS ("floor: validate says yes"), a LINKED driver
-tests/native/program_validate_check.mojo	autograd/sabotage/w1213_floor_passes_a_gradient.patch
+# op_facts_rows test_rows_hold FAILS ("floor (58|||2x3), operand 0: stated a gradient, it does zeros")
+checks/native_tests/op_facts_rows.mojo	autograd/sabotage/w1213_floor_passes_a_gradient.patch
+# w1213a-inference-only-trained: autograd/program_validate.mojo check_admission calls the training of an operation that a
+# recording session refuses valid (both columns). program_validate_check test_a_session_refused FAILS, a LINKED driver
+tests/native/program_validate_check.mojo	autograd/sabotage/w1213a_inference_only_trained.patch
+# w1213a-gpu-own-on-the-cpu: autograd/op_refusals.mojo op_gpu_only leaves out the pick under generation rules: the table says
+# that a CPU library runs it. op_facts_rows test_a_cpu_library_refuses_the_gpus_own FAILS ("disagree on where it runs")
+checks/native_tests/op_facts_rows.mojo	autograd/sabotage/w1213a_gpu_own_on_the_cpu.patch	# column: cpu
+# w1213a-codes-a-constant: autograd/ce_classes_body.mojo takes class codes that require a gradient for a constant again (both
+# columns). op_facts_rows test_rows_hold FAILS (cross_entropy's general form, operand 1)
+checks/native_tests/op_facts_rows.mojo	autograd/sabotage/w1213a_codes_a_constant.patch
+# w1213a-tuple-check-unsaid: autograd/op_facts.mojo op_reads_back forgets scatter_nd, whose index tuples are checked (a GPU
+# alone counts downloads). op_facts_rows test_rows_hold FAILS ("1 downloads, stated: ''")
+checks/native_tests/op_facts_rows.mojo	autograd/sabotage/w1213a_tuple_check_unsaid.patch	# column: gpu
 # w1098-table-length-unheld: autograd/program_table.mojo program_record_start takes an entry's length as the file says it
 # (both columns). program_table_check test_damaged_tables_are_refused FAILS
 checks/native_tests/program_table_check.mojo	autograd/sabotage/w1098_table_length_unheld.patch
