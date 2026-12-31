@@ -574,6 +574,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "sparsearrays",
                                         # lane w1234: the finite elements
                                         "fem",
+                                        # lane w1299: the controlled differential equations
+                                        "cde",
                                         # lane w1243: scipy.constants' functions, scipy.io's files, the pictures' coordinates
                                         "constants", "fileio", "plots"}
     callees = tiers.seam_callees(m)

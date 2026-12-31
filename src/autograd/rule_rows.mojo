@@ -67,6 +67,7 @@ from mcrisk.rule_rows_mcrisk import rule_rows_mcrisk
 from sde.rule_rows_sde import rule_rows_sde
 from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
+from cde.rule_rows_cde import rule_rows_cde
 from odr.rule_rows_odr import rule_rows_odr
 from differentiate.rule_rows_differentiate import rule_rows_differentiate
 from optimize.rule_rows_elementwise import rule_rows_elementwise
@@ -224,6 +225,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_dae(operation, ask, made):  # the differential-algebraic solver's (unit dae)
         return
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
+        return
+    if rule_rows_cde(operation, ask, made):  # the controlled equations' (unit cde)
         return
     if rule_rows_fem(operation, ask, made):  # the finite element forms' (unit fem)
         return

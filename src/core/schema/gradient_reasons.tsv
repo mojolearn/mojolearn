@@ -445,3 +445,6 @@ io.netcdf_*	text	a file
 io.savemat	text	a file
 io.wavfile.*	text	a file
 io.whosmat	text	a file
+# ---- functions: a controlled equation's model
+cde.neural_cde_init	draw	weights drawn by a seed
+cde.neural_cde_fit	owed	the last weights move with the paths, the targets and the first weights through every step of AdamW: each step's derivative holds the loss's second derivative in the weights

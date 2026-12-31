@@ -181,6 +181,18 @@ In a recorded session these answers now carry gradients in the arrays they are m
 - **`dde.solve_dde_vjp`** answers the gradient of a solve in its start, its parameters and its history's parameters; a recorded
   `solve_dde` has it as its derivative.
 
+### Neural controlled differential equations
+
+- **`cde`** follows torchcde's names. `natural_cubic_coeffs`, `hermite_cubic_coefficients_with_backward_differences` and
+  `linear_interpolation_coeffs` (with `rectilinear`) make a path from a series with missing values; `CubicSpline` and
+  `LinearInterpolation` hold one and answer `evaluate`, `derivative` and `cdeint`.
+- **`cde.cdeint`** solves dz = f(t, z) dX for a matrix f of your own, a saved `mojolearn.ops` program: `RK45`, `RK23` and `DOP853` with step
+  control, `euler`, `midpoint` and `rk4` with fixed steps, many paths at once. Its gradient, in the start, the parameters and the
+  path, is the exact derivative of the steps taken (`cde.cdeint_vjp`).
+- **`cde.logsig_windows`** answers the log-signatures of a series over windows, for long series, with their gradient.
+- **`cde.NeuralCDE`** is a ready model for irregularly sampled series: `NeuralCDE(input_channels, hidden_channels,
+  output_channels).fit(coeffs, y).predict(coeffs)`, fitted on the device.
+
 ### Orthogonal distance regression
 
 - **`odr`** fits a model of your own, given as a saved `mojolearn.ops` program, to data with errors in both variables, with SciPy's names:

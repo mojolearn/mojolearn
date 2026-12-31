@@ -90,6 +90,8 @@ from interpolative.function_rows_interpolative import (
 )
 # lane w1234: finite elements (fem/fem_entry.mojo; the unit fem serves it and holds nothing else)
 from fem.function_rows_fem import fn_fem_route_serves, fn_fem_route, FN_FEM_ROUTE_TABLES
+# lane w1299: controlled differential equations (cde/cde_entry.mojo; the unit cde serves it and holds nothing else)
+from cde.function_rows_cde import fn_cde_route_serves, fn_cde_route, FN_CDE_ROUTE_TABLES
 # lane F3b: fft, decomposition functions
 from decomposition.function_rows_f3b import fn_f3b_route_serves, fn_f3b_route, FN_F3B_ROUTE_TABLES
 # the FFT table (moved out of f3b unchanged by lane untangle2-map: the signal unit serves it)
@@ -462,6 +464,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_io_route(table)
     if fn_plots_route_serves(table):  # lane w1243
         return fn_plots_route(table)
+    if fn_cde_route_serves(table):  # lane w1299
+        return fn_cde_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -498,4 +502,4 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES + ", " + FN_DATASETS_ROUTE_TABLES + ", "
         + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES + ", " + FN_OPERATORS_ROUTE_TABLES
         + ", " + FN_MULTIGRID_ROUTE_TABLES + ", " + FN_CATALOG_ROUTE_TABLES + ", " + FN_INTERPOLATIVE_ROUTE_TABLES
-        + ", " + FN_FEM_ROUTE_TABLES)
+        + ", " + FN_FEM_ROUTE_TABLES + ", " + FN_CDE_ROUTE_TABLES)
