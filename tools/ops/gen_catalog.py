@@ -276,10 +276,10 @@ FACETS = (
     (1, "gpu", "Runs on a GPU.", lambda x: "gpu" in x.devices),
     (2, "identical", "Has the identical mode: the same bits on every supported device.", lambda x: "identical" in x.modes),
     (3, "fast", "Has the fast mode.", lambda x: "fast" in x.modes),
-    # a rule is registered for it, or a verify test reads a gradient through it (`Source.gradient_facts`)
+    # a rule is registered for it, or a verify test reads a gradient through it (`Source.function_gradient`, `class_gradient`)
     (4, "differentiable", "A gradient passes through it inside a recording Session; differentiable_in names the arguments.",
      lambda x: x.differentiable),
-    # `Source.composable`: what a Session calls, what another class's parameters admit
+    # what a Session calls (plan.py `in_session`), what another class's parameters admit (`Source.classes_held`)
     (5, "composable", "Can be a step of a larger computation: a call of a Session, or a member of another estimator.",
      lambda x: x.composable != "no"),
     # a verify test counts the copies of its fit, or of its call, and states none (`lane_transfers`)
