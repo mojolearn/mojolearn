@@ -3990,6 +3990,7 @@ def object_lines(functions, def_names):
         words = (["    _stands_for = %r" % o["stands_for"]["array"],
                   "    _stands_with = %r" % (tuple(o["stands_for"]["with"].items()),)] if o.get("stands_for") else [])
         words += ["    __array_ufunc__ = None"] if any(m.get("operators") for m in o["kind"]["methods"]) else []
+        words += ["    %s = None" % n for n in plan.object_may_lack(rows, o)]  # (lane w1222: aslinearoperator holds no args)
         if words:
             at = len(out) - (len(body) + 3)  # (above the constructor: a blank line, its def, its body, the hold)
             out[at:at] = [""] + words

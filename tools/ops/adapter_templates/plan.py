@@ -1738,6 +1738,20 @@ def object_answers(functions):
     return {o["fit"]["path"]: o for o in objects(functions) if o["same_name"]}
 
 
+def object_may_lack(rows, o):
+    """The arrays that some object with the methods of `o` (of `rows`, `objects`) is made without: a row that makes it holds
+    none (aslinearoperator's args), or a method of another class answers it without them (MultilevelSolver.aspreconditioner).
+    Each is optional in every method (gen_function_schema.py `object_kind`); a language whose methods read what is held by
+    its name says it is none."""
+    same = [r for r in rows if r["module"] == o["module"]]
+    made = [set(r["holds"]) | {k for k, _ in r["keeps"]} | {d["param"] for d in r["defaults"]}
+            for r in same if r["makes"] == o["name"]]
+    made += [set(r["holds"]) | {k for k, _ in r["keeps"] + m["keeps"]} for r in same if r["makes"] == r["name"] != o["name"]
+             for m in r["kind"]["methods"] if m["answers"] == o["name"]]
+    needed = {a["name"] for m in o["kind"]["methods"] for a in m["function"]["arrays"] if not a.get("optional")}
+    return [n for n in o["kind"]["arrays"] if n not in needed and any(n not in held for held in made)]
+
+
 def object_stands_for(o):
     """The held array that a language whose conversion is written into the object's type gives where a function takes an
     array and is given the object (gen_function_schema.py `object_stand_ins`: the schema's "stands_for", which lane w813

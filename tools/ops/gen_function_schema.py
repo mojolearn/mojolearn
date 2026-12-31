@@ -877,7 +877,9 @@ def attach_objects(gen, functions, module, rows, where):
       fit        the function called once at construction with the arguments of its names ("" / absent: none)
       keeps      the outputs of the fit that the object holds; an output that a method's function takes as a VALUE (a
                  spline's degree k) is one integer and is held as that value
-      makes      the row whose methods it has (CubicSpline makes a PPoly); absent: itself, and it states "methods"
+      makes      the row whose methods it has (CubicSpline makes a PPoly); absent: itself, and it states "methods". It holds
+                 every value those methods take and every array one of them cannot do without; an array that is optional in
+                 all of them it may lack (aslinearoperator's args), and they are then called without it
       defaults   [{param, value, when?}]: what a held argument is that was not given: the first row whose "when" (a
                  constructor argument given as that text) holds. The reference's defaults that differ by class
       methods    [{name, function, signature, names?, answers?, sets?}]: the function called with the method's own
@@ -957,7 +959,9 @@ def attach_objects(gen, functions, module, rows, where):
                 continue
             kinds[row["name"]] = kind
             kind["kept"] = keeps
-        lacking = [h for h in kind["arrays"] + kind["values"] if h not in keeps and h not in names and h not in ruled]
+        # (lane w1222: an array every method's function can do without may lack: an operator made of a matrix has no `args`)
+        lacking = [h for h in kind["arrays"] + kind["values"] if h not in keeps and h not in names and h not in ruled
+                   and h not in kind["may_lack"]]
         if lacking:
             gen.problem(at, "its methods need %s, which it does not hold" % lacking)
         held = [n for n in names if n in kind["arrays"] + kind["values"] and n not in keeps]
@@ -1291,7 +1295,9 @@ def object_kind(gen, by_name, row, available, at):
         if not m["answers"] and any(isinstance(r, dict) and r.get("when") for r in m["sets"]):
             gen.problem(at, "method %s: a rule on its own argument has no \"when\"" % m["name"])
         m["sets"] = _object_rules(gen, m["sets"], set(values) if m["answers"] else free, at)
-    return {"arrays": arrays, "values": values, "methods": methods, "call": call}
+    needed = {n for m in methods for n in required_names(by_name[m["function"].rsplit(".", 1)[-1]])}
+    return {"arrays": arrays, "values": values, "methods": methods, "call": call,
+            "may_lack": [n for n in arrays if n not in needed]}
 
 
 def frozen_problems(gen, doc, where):
