@@ -36,7 +36,7 @@ struct MergeRules(MemberFamily):
     @staticmethod
     def through() -> String:
         return String("AgglomerativeClustering.distances_ (at most 256 rows, the merges standing) and HDBSCAN.core_distances_, fitted by ") + (
-            "fit(X): fit any other on detached tensors")
+            "fit(X): HDBSCAN's probabilities_ and the lambdas of its trees have none here; fit any other on detached tensors")
 
     @staticmethod
     def reads_fit(word: String) -> Bool:

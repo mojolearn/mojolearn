@@ -37,8 +37,9 @@ struct MapRules(MemberFamily):
 
     @staticmethod
     def through() -> String:
-        return String("SpectralEmbedding.embedding_ and SpectralClustering.embedding_ (affinity 'rbf' or 'precomputed'), DiffusionMap's ") + (
-            "embedding_, eigenvalues_ and pseudotime, MDS.embedding_ and MDS.stress_ (metric), TSNE.embedding_ and TSNE.kl_divergence_ (Euclid's, at a minimum), fitted by fit(X) on at most 511 rows: "
+        return String("SpectralEmbedding.embedding_ and SpectralClustering.embedding_ (affinity 'rbf' or 'precomputed'; not their ") + (
+            "eigenvalues_), DiffusionMap's embedding_, eigenvalues_ and pseudotime, MDS.embedding_ and MDS.stress_ (metric), TSNE.embedding_ "
+            "and TSNE.kl_divergence_ (Euclid's distances, places at a minimum), fitted by fit(X) on at most 511 rows: "
             "the embedding is of those rows alone")
 
     @staticmethod
