@@ -24,7 +24,7 @@ CARE: signal/rules_roots.mojo's; the loops are over wavelets' frequencies and an
 operations: none."""
 from std.math import ceil
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE
-from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting, _from_last, _index, _spread
 from autograd.rankn import rn_broadcast
 from autograd.rule_text import rule_cut, rule_row
@@ -33,7 +33,7 @@ from core.native_json_value import (
 )
 from core.json_schema_value import json_number_value
 from signal.rules_roots import (
-    Pair, pair_add, pair_answer, pair_mul, pair_numbers, pair_sub, pair_times, setting,
+    Pair, pair_add, pair_answer, pair_mul, pair_numbers, pair_sub, pair_times, served_beside, setting,
 )
 from signal.rules_signal2 import _constant, _Segments, _window
 
@@ -106,7 +106,7 @@ def fn_spectra_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         made = _closest_dual(call, s)
     else:
         made = _multitaper(call, s, name)
-    return -1 if made < 0 else _beside(s, made)
+    return -1 if made < 0 else served_beside(s, made, SPECTRA_SERVES, call.name)
 
 
 # ================================================================================================ steps

@@ -22,14 +22,14 @@ where it places the times, are refused in words.
 CARE: signal/rules_roots.mojo's; the loops are over coefficients, roots and states; times and frequencies are axes of the values.
 State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, rule_mark
-from autograd.function_rule_state import RuleStatement, stated_beside as _beside, stated_number
+from autograd.function_rule_state import RuleStatement, stated_number
 from autograd.function_rule_steps import _counting
 from autograd.rule_text import rule_cut, rule_row
 from signal.rules_forms import roots_answered
 from signal.rules_roots import (
     Pair, ROOTS_MOST, first_present, given_setting, matrix_arg, moved_characteristic, moved_roots, moved_transfer, pair_add, pair_answer, pair_div, pair_given, pair_join,
     pair_mul, pair_nearest, pair_number, pair_of_rows, pair_part, pair_product, pair_repeated, pair_scale, pair_sub, pair_times,
-    polynomial_at, setting,
+    polynomial_at, served_beside, setting,
 )
 
 #: the rules' numbers in the family's table (signal/rule_rows_signal.mojo): the responses, whose times and frequencies are lines, and
@@ -105,7 +105,7 @@ def fn_lti_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
             made = _through_steps(call, s, one, name == "dimpulse")
         else:
             made = _response(call, s, one, discrete, name == "bode" or name == "dbode")
-    return -1 if made < 0 else _beside(s, made)
+    return -1 if made < 0 else served_beside(s, made, LTI_SERVES, call.name)
 
 
 # ================================================================================================ the system

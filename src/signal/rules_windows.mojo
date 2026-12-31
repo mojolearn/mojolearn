@@ -23,12 +23,12 @@ of firwin2's gain, in freq.
 CARE: signal/rules_roots.mojo's: the loops are over bands, terms and edges; taps and frequencies are axes of the values. State: none.
 Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GE
-from autograd.function_rule_state import RuleStatement, stated_beside as _beside
+from autograd.function_rule_state import RuleStatement
 from autograd.function_rule_steps import _counting, _index
 from autograd.rule_text import rule_cut, rule_row
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT
 from core.native_json_value import JsonDoc, JSON_ARRAY, json_count, json_item, json_kind, json_parse, json_write
-from signal.rules_roots import given_setting, held_inverse, setting
+from signal.rules_roots import given_setting, held_inverse, served_beside, setting
 from signal.rules_signal2 import _value_text
 
 #: the rule's number in the family's table (signal/rule_rows_signal.mojo)
@@ -106,7 +106,7 @@ def fn_windows_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         made = _smoother(call, s)
     else:
         made = _least_delay(call, s)
-    return -1 if made < 0 else _beside(s, made)
+    return -1 if made < 0 else served_beside(s, made, WINDOWS_SERVES, call.name)
 
 
 # ================================================================================================ the windows
