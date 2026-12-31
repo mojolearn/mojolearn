@@ -114,11 +114,13 @@ struct OperatorDevice(OperatorColumn, Movable):
         var values = List[DeviceBuffer[DType.float32]]()
         for i in range(len(plan.leaves)):  # driver-loop: over the operator's leaves
             var f = plan.leaves[i]
-            var o = ctx.enqueue_create_buffer[DType.int32](f.rows + 1)
-            var c = ctx.enqueue_create_buffer[DType.int32](max(f.entries, 1))
-            # (values on the device are read where they lie: a view, whose owner keeps them past the run)
+            # (what lies on the device is read there: a view, whose owner keeps the words past the run)
+            var o = lent_words[DType.int32](ctx, f.offsets, f.rows + 1, True) if f.places_there else (
+                ctx.enqueue_create_buffer[DType.int32](f.rows + 1))
+            var c = lent_words[DType.int32](ctx, f.columns, f.entries, True) if f.places_there else (
+                ctx.enqueue_create_buffer[DType.int32](max(f.entries, 1)))
             var v = lent_words[DType.float32](ctx, f.values, f.value_words, f.there)
-            if f.rows > 0:
+            if f.rows > 0 and not f.places_there:
                 ctx.enqueue_copy(dst_buf=o, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.offsets))
                 if f.entries > 0:
                     ctx.enqueue_copy(dst_buf=c, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=f.columns))
@@ -154,7 +156,10 @@ struct OperatorDevice(OperatorColumn, Movable):
         var steps = List[OpStep]()
         swap(steps, self.plan.steps)  # (the column is lent whole to the driver, its steps beside it: two moves of a list)
         try:
-            operator_run(self, steps, k, source, answer)
+            if self.plan.formed:  # (once a product, not a step)
+                operator_run[True](self, steps, k, source, answer)
+            else:
+                operator_run[False](self, steps, k, source, answer)
         finally:
             swap(steps, self.plan.steps)
 
