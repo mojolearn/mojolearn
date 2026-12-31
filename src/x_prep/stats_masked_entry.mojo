@@ -1252,7 +1252,7 @@ def _trimmed(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
         var high = ends.high if ends.high_given else 0.0
         par[1] = dw(-1.0) if ends.none() else dsub(dsub(D64_ONE, dw(low)), dw(high))
         if low + high > 1.0:
-            raise Error("ValueError: " + (String("trimmed_mean_ci") if interval else String("trimmed_stde")) +": limits cut more than every value")
+            raise Error("ValueError: " + (String("trimmed_mean_ci") if interval else String("trimmed_stde")) + ": limits cut more than every value")
     var sums = moments_of(m.prog, cut, form != MA_MEAN)
     if interval:
         var width = m.prog.work(2 * pl.d)

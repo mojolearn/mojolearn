@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -807,7 +807,7 @@
+     """q = [MEAN, COUNT, ERROR, LEVEL, DST, total]; t = line: the trimmed mean less, at DST[t], and plus, at DST[total + t], its error times
+     Student's quantile at LEVEL on one degree of freedom fewer than the COUNT of the values the trim leaves."""
+     var middle = _get_d(f, p(q, 0) + 2 * t)
+-    var free = dsub(_get_d(f, p(q, 1) + 2 * t), D64_ONE)
++    var free = _get_d(f, p(q, 1) + 2 * t)  # SABOTAGE w1241a-freedom-of-the-count: as many degrees of freedom as values
+     var width = dmul(d_stdtrit(free, _get_d(f, p(q, 3))), _get_d(f, p(q, 2) + 2 * t))
+     _put_d(f, p(q, 4) + 2 * t, dsub(middle, width))
+     _put_d(f, p(q, 4) + 2 * (p(q, 5) + t), dadd(middle, width))
