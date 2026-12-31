@@ -1,0 +1,10 @@
+diff --git a/astro/orbit.mojo b/astro/orbit.mojo
+--- a/astro/orbit.mojo
++++ b/astro/orbit.mojo
+@@ -141,5 +141,5 @@
+     if iw[unsafe_offset=OW_GIVEN] == 0:
+         return fw[unsafe_offset=F_PARAM]
+-    var at = i if iw[unsafe_offset=OW_EACH] != 0 else 0
++    var at = 0  # SABOTAGE w1227-first-orbits-mu (lane w1227): every orbit takes the first one's
+     var mu = pc[unsafe_offset=at]
+     return mu if mu > Float32(0) and as_finite(mu) else as_nan()

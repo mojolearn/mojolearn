@@ -2349,7 +2349,7 @@ settings that the rules of OTHER families still take as numbers, each a row of w
 
 | Function | Setting | What the rule needs |
 |---|---|---|
-| `astro.propagate_orbits`, `kepler_propagate`, `kepler_to_state` and its inverse | `mu`, `j2`, the drag's numbers | the sensitivity equations' (or the closed form's) derivative in the constants (`src/astro/rules_orbits.mojo`) |
+| `astro.propagate_orbits`, `kepler_propagate`, `kepler_to_state` and its inverse | `mu`, `j2`, the drag's numbers | WRITTEN by lane w1227 (2026-12-31; not compiled, not run), with `r_eq` and `ballistic_trajectory`'s `g` and drag: each one number or one a body, read where it lies; DECIDED BY the tests `identity.w1227.*` and `astro_check` (docs/families/astro.md) |
 | `signal.whittaker_henderson` | `lamb` | the implicit rule of its solve in the penalty: -x' P x's derivative, one more solve (`src/signal/rules_systems.mojo`); 'reml' chooses its own |
 | `ndimage` Gaussian filters | `sigma` | the kernel's derivative in its width, for a held truncation (`src/image/rules_ndimage.mojo`) |
 | `signal.freqs`, `freqs_zpk` | `worN` given as frequencies | the rational function's derivative in the frequency (`src/signal/rules_systems.mojo`) |

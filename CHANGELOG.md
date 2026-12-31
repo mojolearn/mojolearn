@@ -102,6 +102,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `pde.spectral_heat` in their start fields, and `signal.lsim` and `signal.dlsim` in the input of a system of one input
   and one output.
 
+### Orbits: the force's constants one a body, and their gradients
+
+- `mu`, `j2`, `r_eq`, `ballistic_coefficient`, `rho0`, `h0`, `scale_height`, `omega` and `g` of `astro.propagate_orbits`,
+  `kepler_propagate`, `kepler_to_state`, `state_to_kepler` and `ballistic_trajectory` take one number or an array with one value for
+  each body.
+- In a recording session each may be a tensor that requires a gradient.
+
 ### Estimators fitted on a session's tensors
 
 - **A supervised fit inside a `Session` reads X and y where they lie on an NVIDIA or an AMD GPU**: `LogisticRegression`,
