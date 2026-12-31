@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -235,3 +235,3 @@
+     var v = dmax(w[unsafe_offset=bw(w, W_COV) + u * (f + q) + f + (u - o * points) % q], D64_ZERO)
+-    if a.i2 != 0:
++    if a.i2 > 1:  # SABOTAGE (w1290-noise-unsaid)
+         var sd = _number(w, o, 1, MR_YSD)

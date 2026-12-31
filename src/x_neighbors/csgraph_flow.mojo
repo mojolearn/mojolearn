@@ -27,7 +27,9 @@ return the same flow, entry for entry. (Of the many maximum flows a network can 
 
 No state."""
 from std.atomic import Atomic
+from std.memory import bitcast
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import handed_words
 from core.host_column import host_items
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.transfer import transfer_download_list, transfer_upload_list
@@ -35,21 +37,32 @@ from x_neighbors.csgraph_dev import DevSorter
 from x_neighbors.csgraph_run import (
     CSG_TPB, CSG_LVL_UNSET, _dev_ctx, _dev_scan, _dev_word, _blocks, _gid, _offsets, _I32P, _U32P,
 )
+from x_neighbors.lent_out import GraphLent
 
 comptime CSG_FLOW_DINIC = 0
 comptime CSG_FLOW_EDMONDS_KARP = 1
 comptime _I64P = MutPointer[Int64, MutAnyOrigin]
 comptime _MOST = Int64(9223372036854775807)
+#: the source's entries that one thread adds up
+comptime FLOW_PART = 1024
+#: the refusals of a capacity (x_neighbors/graph_fn_entry.mojo `_maximum_flow` too)
+comptime FLOW_PAST_FLOAT32 = "ValueError: mojolearn maximum_flow: a capacity above 2**24 needs a CSR matrix (another form is read as float32)"
+comptime FLOW_NOT_WHOLE = "ValueError: graph capacities must be integers"
 
 
 struct CsgFlow(Movable):
-    """A maximum flow: its value and, over the pattern of A + A^T (columns ascending, no diagonal), the net flow i -> j."""
+    """A maximum flow: its value and, over the pattern of A + A^T (columns ascending, no diagonal), the net flow i -> j. Of
+    capacities on the device the three arrays are in `stay` (the offsets int64), `size` entries, and the lists empty."""
     var value: Int64
     var indptr: List[Int32]
     var indices: List[Int32]
     var flow: List[Int32]
+    var stay: GraphLent
+    var size: Int
 
     def __init__(out self):
+        self.stay = GraphLent()
+        self.size = 0
         self.value = Int64(0)
         self.indptr = List[Int32]()
         self.indices = List[Int32]()
@@ -535,22 +548,86 @@ def flow_net_kernel(size: Int32, capacity: _I64P, room: _I64P, flow: _I32P, over
         over.unsafe_store(0, Int32(1))
 
 
+def flow_dense_count_kernel(dense: _U32P, n: Int32, cnt: _I32P, bad: _I32P):
+    """A row of dense float32 capacities: its entries that are not 0, or the row and what is wrong with the first bad one
+    (4 times the row, and 1: past 2^24, 2: no whole number), the least over the rows."""
+    var u = _gid()
+    if u < Int(n):
+        var c = Int32(0)
+        for v in range(Int(n)):  # row u
+            var w = dense.unsafe_load(u * Int(n) + v)
+            var size = w & UInt32(0x7FFFFFFF)
+            if size == 0:
+                continue
+            c += 1
+            var wrong = Int32(0)
+            if size > UInt32(0x7F800000) or size < UInt32(0x3F800000):  # a NaN, or below 1
+                wrong = 2
+            elif size > UInt32(0x4B800000):  # past 2^24
+                wrong = 1
+            elif Float32(Int32(bitcast[DType.float32](w))) != bitcast[DType.float32](w):
+                wrong = 2
+            if wrong != 0:
+                _ = Atomic.min(bad, Int32(4 * u) + wrong)
+                break
+        cnt.unsafe_store(u, c)
+
+
+def flow_dense_fill_kernel(dense: _U32P, n: Int32, off: _I32P, rows: _I32P, cols: _I32P, caps: _I64P):
+    """The row's arcs from its offset on, ascending."""
+    var u = _gid()
+    if u < Int(n):
+        var at = Int(off.unsafe_load(u))
+        for v in range(Int(n)):  # row u
+            var w = dense.unsafe_load(u * Int(n) + v)
+            if (w & UInt32(0x7FFFFFFF)) != 0:
+                rows.unsafe_store(at, Int32(u))
+                cols.unsafe_store(at, Int32(v))
+                caps.unsafe_store(at, Int64(Int32(bitcast[DType.float32](w))))
+                at += 1
+
+
+def flow_leaves_kernel(source: Int32, indptr: _I32P, flow: _I32P, parts: _I64P, count: Int32):
+    """What leaves the source by FLOW_PART of its entries a thread."""
+    var t = _gid()
+    if t < Int(count):
+        var lo = Int(indptr.unsafe_load(Int(source))) + t * FLOW_PART
+        var total = Int64(0)
+        for e in range(lo, min(lo + FLOW_PART, Int(indptr.unsafe_load(Int(source) + 1)))):  # the part's entries
+            total += Int64(flow.unsafe_load(e))
+        parts.unsafe_store(t, total)
+
+
 def _flow_device(
     n: Int, rows: List[Int32], cols: List[Int32], caps: List[Int64], source: Int, sink: Int, method: Int
 ) raises -> CsgFlow:
-    var got = CsgFlow()
     var m = len(rows)
     if m == 0:
-        got.indptr = List[Int32](length=n + 1, fill=Int32(0))
-        return got^
-    if 2 * m > 2147483646:
-        raise Error("ValueError: mojolearn: the graph has more than 2**31 - 1 entries after its expansion")
+        var none = CsgFlow()
+        none.indptr = List[Int32](length=n + 1, fill=Int32(0))
+        return none^
+    _flow_room_check(m)
     var ctx = _dev_ctx()
-    # ---- the network
-    var both = 2 * m
     var drows = transfer_upload_list[DType.int32](ctx, rows, m, m)
     var dcols = transfer_upload_list[DType.int32](ctx, cols, m, m)
     var dcaps = transfer_upload_list[DType.int64](ctx, caps, m, m)
+    return _flow_on_device(ctx, n, m, drows^, dcols^, dcaps^, source, sink, method, False)
+
+
+def _flow_room_check(m: Int) raises:
+    if 2 * m > 2147483646:
+        raise Error("ValueError: mojolearn: the graph has more than 2**31 - 1 entries after its expansion")
+
+
+def _flow_on_device(
+    ctx: DeviceContext, n: Int, m: Int, var drows: DeviceBuffer[DType.int32], var dcols: DeviceBuffer[DType.int32],
+    var dcaps: DeviceBuffer[DType.int64], source: Int, sink: Int, method: Int, stays: Bool,
+) raises -> CsgFlow:
+    """The flow of m >= 1 arcs that lie on the device; with `stays` its three arrays are left in `CsgFlow.stay` and its
+    value is added up there."""
+    var got = CsgFlow()
+    # ---- the network
+    var both = 2 * m
     var tails = ctx.enqueue_create_buffer[DType.uint32](both)
     var heads = ctx.enqueue_create_buffer[DType.uint32](both)
     var keys = ctx.enqueue_create_buffer[DType.uint32](both)
@@ -680,9 +757,23 @@ def _flow_device(
     ctx.enqueue_function[flow_net_kernel](Int32(size), capacity.unsafe_ptr(), room.unsafe_ptr(), flow.unsafe_ptr(),
                                           word.unsafe_ptr(), grid_dim=_blocks(size), block_dim=CSG_TPB)
     var over = _dev_word(ctx, word, 0) != 0
-    got.indptr = transfer_download_list[DType.int32](ctx, indptr, n + 1)
-    got.indices = transfer_download_list[DType.int32](ctx, indices, size)
-    got.flow = transfer_download_list[DType.int32](ctx, flow, size)
+    if stays:
+        var count = (n + FLOW_PART - 1) // FLOW_PART  # (a node has fewer than n entries)
+        var parts = ctx.enqueue_create_buffer[DType.int64](count)
+        ctx.enqueue_function[flow_leaves_kernel](Int32(source), indptr.unsafe_ptr(), flow.unsafe_ptr(), parts.unsafe_ptr(),
+                                                 Int32(count), grid_dim=_blocks(count), block_dim=CSG_TPB)
+        var sums = transfer_download_list[DType.int64](ctx, parts, count)
+        _ = parts^
+        for t in range(count):  # the parts, one word per FLOW_PART nodes
+            got.value += sums[t]
+        got.size = size
+        got.stay.keep_wide(ctx, indptr, n + 1)
+        got.stay.keep_ids(ctx, indices, size)
+        got.stay.keep_ids(ctx, flow, size)
+    else:
+        got.indptr = transfer_download_list[DType.int32](ctx, indptr, n + 1)
+        got.indices = transfer_download_list[DType.int32](ctx, indices, size)
+        got.flow = transfer_download_list[DType.int32](ctx, flow, size)
     ctx.synchronize()
     _ = head^
     _ = cnt^
@@ -704,6 +795,52 @@ def _flow_device(
     if over:
         _flow_too_large()
     return got^
+
+
+def csg_maximum_flow_lent(word: Int, n: Int, source: Int, sink: Int, method: Int) raises -> CsgFlow:
+    """`csg_maximum_flow` of a dense n x n float32 matrix of capacities on the device, given by its hand-off word: its arcs
+    are listed there, and the flow stays there (`CsgFlow.stay`). A capacity that is no whole number up to 2^24 is
+    refused."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var ctx = _dev_ctx()
+        var given = handed_words[DType.uint32](ctx, word, n * n)
+        var cnt = ctx.enqueue_create_buffer[DType.int32](n)
+        var bad = ctx.enqueue_create_buffer[DType.int32](1)
+        ctx.enqueue_memset(bad, CSG_LVL_UNSET)
+        ctx.enqueue_function[flow_dense_count_kernel](given.unsafe_ptr(), Int32(n), cnt.unsafe_ptr(), bad.unsafe_ptr(),
+                                                      grid_dim=_blocks(n), block_dim=CSG_TPB)
+        var wrong = _dev_word(ctx, bad, 0)
+        if wrong != Int(CSG_LVL_UNSET):
+            if wrong % 4 == 1:
+                raise Error(FLOW_PAST_FLOAT32)
+            raise Error(FLOW_NOT_WHOLE)
+        var off = _dev_scan(ctx, cnt, n)
+        var m = _dev_word(ctx, off, n)
+        if m == 0:
+            var none = CsgFlow()
+            none.stay.keep_wide(ctx, off, n + 1)  # (every offset is 0)
+            none.stay.keep_ids(ctx, cnt, 0)
+            none.stay.keep_ids(ctx, cnt, 0)
+            _ = off^
+            _ = cnt^
+            _ = given^
+            _ = bad^
+            return none^
+        _flow_room_check(m)
+        var rows = ctx.enqueue_create_buffer[DType.int32](m)
+        var cols = ctx.enqueue_create_buffer[DType.int32](m)
+        var caps = ctx.enqueue_create_buffer[DType.int64](m)
+        ctx.enqueue_function[flow_dense_fill_kernel](
+            given.unsafe_ptr(), Int32(n), off.unsafe_ptr(), rows.unsafe_ptr(), cols.unsafe_ptr(), caps.unsafe_ptr(),
+            grid_dim=_blocks(n), block_dim=CSG_TPB)
+        ctx.synchronize()
+        _ = given^
+        _ = cnt^
+        _ = off^
+        _ = bad^
+        return _flow_on_device(ctx, n, m, rows^, cols^, caps^, source, sink, method, True)
 
 
 def csg_maximum_flow(n: Int, rows: List[Int32], cols: List[Int32], caps: List[Int64], source: Int, sink: Int,

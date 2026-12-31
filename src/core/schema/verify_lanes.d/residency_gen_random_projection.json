@@ -16,7 +16,7 @@
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x2"}], "digest": true}]},
   {"lane": "identity.residency.backward.random_projection.GaussianRandomProjection", "profile": "identity",
-   "note": "The backward through GaussianRandomProjection at its default-settings case: the sum of the answer in X. No array crosses, in the call or in the functions its rule calls, whose rows follow and are in the digest: the CPU library's record, the reference, copies nothing. The gradient is read back after it.",
+   "note": "The backward through GaussianRandomProjection at its default-settings case: the sum of the answer with respect to X. No array crosses, in the call (the first report) or in any function that the session ran up to the end of the backward, those its rule calls included (the second, the session's whole count). The gradient is read back after them.",
    "expect": [{"name": "report", "contains": "[\n  {\n    \"function\": \"GaussianRandomProjection\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"GaussianRandomProjection.fit\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"GaussianRandomProjection.transform\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }"}],
    "expect_source": "By definition, as identity.residency.random_projection.GaussianRandomProjection; a rule's own functions are nodes like any other. Fault arm residency-random-projection on a GPU library: the first array of each call comes home, downloads 1 for 0.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
@@ -28,6 +28,7 @@
              {"method": "sum", "values": [{"key": "input", "ref": "$a5"}], "as": "$r6"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$r6"}]},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["total"]}], "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"*\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}], "digest": true},
              {"method": "grad", "values": [{"key": "h", "ref": "$x4"}], "digest": true}]},
   {"lane": "identity.residency.random_projection.SparseRandomProjection", "profile": "identity",
    "note": "SparseRandomProjection, its fit and its transform at its default-settings case, on tensors of the session: called twice, the second time on tensors that an operation of the session made and with its answer read by one. No array crosses. A tensor of the test is read back, which the tamper moves.",
@@ -45,7 +46,7 @@
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x2"}], "digest": true}]},
   {"lane": "identity.residency.backward.random_projection.SparseRandomProjection", "profile": "identity",
-   "note": "The backward through SparseRandomProjection at its default-settings case: the sum of the answer in X. No array crosses, in the call or in the functions its rule calls, whose rows follow and are in the digest: the CPU library's record, the reference, copies nothing. The gradient is read back after it.",
+   "note": "The backward through SparseRandomProjection at its default-settings case: the sum of the answer with respect to X. No array crosses, in the call (the first report) or in any function that the session ran up to the end of the backward, those its rule calls included (the second, the session's whole count). The gradient is read back after them.",
    "expect": [{"name": "report", "contains": "[\n  {\n    \"function\": \"SparseRandomProjection\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"SparseRandomProjection.fit\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"SparseRandomProjection.transform\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }"}],
    "expect_source": "By definition, as identity.residency.random_projection.SparseRandomProjection; a rule's own functions are nodes like any other. Fault arm residency-random-projection on a GPU library: the first array of each call comes home, downloads 1 for 0.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
@@ -57,5 +58,6 @@
              {"method": "sum", "values": [{"key": "input", "ref": "$a5"}], "as": "$r6"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$r6"}]},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["total"]}], "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"*\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}], "digest": true},
              {"method": "grad", "values": [{"key": "h", "ref": "$x4"}], "digest": true}]}
  ]}

@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""WHERE THE STEPS OF THE POLYNOMIALS RUN: `OrthCall[DEVICE]`, the arrays of one call on the library's own column and the steps
-over them (orthopoly/cells.mojo `orth_cell`): fixed chunks of a step's units across the host's cores, or one launch of a thread
-a unit. Both make the same words.
+"""ONE CALL'S 64-BIT ARRAYS, EACH WHERE ITS OWNER HAS IT, AND A FAMILY'S STEPS OVER THEM: `CellCall[B, DEVICE]` runs a step of the
+family's body `B` on the library's own column, fixed chunks of a step's units across the host's cores, or one launch of a thread
+a unit. The body is written once (`CellBody.cell`), so both make the same words. The polynomials as values (orthopoly/) and the
+polynomial chaos expansions (pce/) are its users. core/step_run.mojo is the form for a call whose arrays are one buffer.
 
 LIFETIMES. A host array is read and an answer written where the caller has it; on a GPU an array lent on the device is a view
 of its words and any other is uploaded once, and an answer is written where it stays or downloaded once (core/device_lent.mojo).
 Every array and every step's numbers belong to the call, which its caller ends with `finish`: the one wait of a call (one more
-a round for the roots, whose rounds are read), after which they are let go.
+for every array read home), after which they are let go.
 
 The device context is the special functions' (core/session_queue.mojo SPECIAL_TABLES_CTX_SLOT), the session's own queue. No state:
 a second binary compiling this file holds nothing."""
@@ -20,23 +21,29 @@ from core.session_queue import SPECIAL_TABLES_CTX_SLOT, on_session_queue
 from core.words_up import TailsP
 from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer
-from orthopoly.cells import orth_cell
 
 comptime _TPB = 128
 #: the grid's block bound (the kernel strides over the rest)
 comptime _MAX_BLOCKS = 65535
 
 
-def k_orthopoly[CELL: Int, KIND: Int](p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP, n: Int64):
+trait CellBody:
+    @staticmethod
+    def cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
+        """Unit i of the step CELL: it reads the step's numbers `p` and up to three arrays, and writes its own places of up to two."""
+        ...
+
+
+def k_cell_call[B: CellBody, CELL: Int, KIND: Int](p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP, n: Int64):
     """One unit a thread, grid-stride."""
     var stride = Int(grid_dim.x) * Int(block_dim.x)
     var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     while i < Int(n):
-        orth_cell[CELL, KIND](i, p, a, b, c, d0, d1)
+        B.cell[CELL, KIND](i, p, a, b, c, d0, d1)
         i += stride
 
 
-struct OrthWords[DEVICE: Bool](Movable):
+struct CellWords[DEVICE: Bool](Movable):
     """`count` 64-bit words: the caller's own where they lie, or the call's."""
     var count: Int
     #: the caller's words on the host, or where an answer goes (0: the call's own)
@@ -76,25 +83,25 @@ struct OrthWords[DEVICE: Bool](Movable):
             return self.own.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
 
 
-struct OrthCall[DEVICE: Bool](Movable):
+struct CellCall[B: CellBody, DEVICE: Bool](Movable):
     """The arrays of one call, known by their number. Number 0 is one word that no step reads."""
-    var kept: List[OrthWords[Self.DEVICE]]
+    var kept: List[CellWords[Self.DEVICE]]
     #: the numbers of the steps so far, borrowed by the uploads until the wait
     var numbers: List[List[UInt64]]
 
     def __init__(out self) raises:
-        self.kept = List[OrthWords[Self.DEVICE]]()
+        self.kept = List[CellWords[Self.DEVICE]]()
         self.numbers = List[List[UInt64]]()
-        self.kept.append(OrthWords[Self.DEVICE](0, 1, False, False))
+        self.kept.append(CellWords[Self.DEVICE](0, 1, False, False))
 
     def given(mut self, address: Int, count: Int, there: Bool) raises -> Int:
         """An array of the caller's, read."""
-        self.kept.append(OrthWords[Self.DEVICE](address, count, there, False))
+        self.kept.append(CellWords[Self.DEVICE](address, count, there, False))
         return len(self.kept) - 1
 
     def asked(mut self, address: Int, count: Int, there: Bool) raises -> Int:
         """An answer of the call, which `finish` hands over."""
-        self.kept.append(OrthWords[Self.DEVICE](address, count, there, True))
+        self.kept.append(CellWords[Self.DEVICE](address, count, there, True))
         return len(self.kept) - 1
 
     def room(mut self, count: Int) raises -> Int:
@@ -108,6 +115,10 @@ struct OrthCall[DEVICE: Bool](Movable):
         self.numbers.append(values^)
         return self.given(address, count, False)
 
+    def place(self, k: Int) -> Int:
+        """The address of array k's words on this column, for another run on the same queue; the call outlives that run."""
+        return Int(self.kept[k].at())
+
     def run[CELL: Int, KIND: Int = 0](self, units: Int, work: Int, p: Int, a: Int, b: Int, c: Int, d0: Int, d1: Int) raises:
         """The `units` of the step, each of about `work` operations (it sizes the host's tasks), on the arrays named."""
         if units <= 0:
@@ -119,7 +130,7 @@ struct OrthCall[DEVICE: Bool](Movable):
         var d0p = self.kept[d0].at()
         var d1p = self.kept[d1].at()
         comptime if Self.DEVICE:
-            process_ctx[SPECIAL_TABLES_CTX_SLOT]().enqueue_function[k_orthopoly[CELL, KIND]](
+            process_ctx[SPECIAL_TABLES_CTX_SLOT]().enqueue_function[k_cell_call[Self.B, CELL, KIND]](
                 pp, ap, bp, cp, d0p, d1p, Int64(units), grid_dim=max(1, min(_MAX_BLOCKS, (units + _TPB - 1) // _TPB)),
                 block_dim=_TPB,
             )
@@ -130,7 +141,7 @@ struct OrthCall[DEVICE: Bool](Movable):
 
             def task(t: Int) {imm pp, imm ap, imm bp, imm cp, imm d0p, imm d1p, imm units, imm chunk}:
                 for i in range(t * chunk, min((t + 1) * chunk, units)):  # parallel: this task's units
-                    orth_cell[CELL, KIND](i, pp, ap, bp, cp, d0p, d1p)
+                    Self.B.cell[CELL, KIND](i, pp, ap, bp, cp, d0p, d1p)
 
             host_parallelize(task, tasks, total)
 
@@ -143,9 +154,14 @@ struct OrthCall[DEVICE: Bool](Movable):
             ctx.synchronize()
         else:
             var words = self.kept[k].at().unsafe_bitcast[Float64]()
-            for i in range(len(found)):  # small-loop(the roots of one polynomial)
+            for i in range(len(found)):  # small-loop(the roots of one polynomial, the nodes of one rule)
                 found[i] = words[unsafe_offset=i]
         return found^
+
+    def wait(self) raises:
+        """The steps so far ended, for a run on another queue that reads their words."""
+        comptime if Self.DEVICE:
+            process_ctx[SPECIAL_TABLES_CTX_SLOT]().synchronize()
 
     def finish(mut self) raises:
         """The answers handed over and the call's work ended (one wait on a GPU, none on the host, where the answers were

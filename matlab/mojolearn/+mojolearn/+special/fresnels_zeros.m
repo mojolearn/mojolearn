@@ -1,5 +1,5 @@
 function varargout = fresnels_zeros(varargin)
-%FRESNELS_ZEROS  The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros).
+%FRESNELS_ZEROS  The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros). nt, which says how long the answer is, is read on the host.
 %   [result] = mojolearn.special.fresnels_zeros(nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     nt: an array (F32/F64). How many, one whole number from 1 to 1000000.

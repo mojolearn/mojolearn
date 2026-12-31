@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/request.mojo b/cvxlayers/request.mojo
+--- a/cvxlayers/request.mojo
++++ b/cvxlayers/request.mojo
+@@ -83,3 +83,3 @@
+     def __init__(out self, there: Bool):
+-        self.made = LentAnswers(there)
++        self.made = LentAnswers(False)  # SABOTAGE (w1295-answers-come-home-gpu)
+         self.fields = List[ResultArray]()

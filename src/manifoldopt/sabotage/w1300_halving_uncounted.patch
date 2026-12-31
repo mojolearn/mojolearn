@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -551,3 +551,3 @@
+     var made = t.product(z, total, n, n, n)
+-    var whole = t.plus(-1, made, n * n, Float64(2 << _HALVINGS))
++    var whole = t.plus(-1, made, n * n, Float64(1 << _HALVINGS))  # SABOTAGE (w1300-halving-uncounted)
+     return t.skew(whole, n)

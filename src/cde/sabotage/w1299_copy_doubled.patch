@@ -1,0 +1,9 @@
+diff --git a/cde/path_cells.mojo b/cde/path_cells.mojo
+--- a/cde/path_cells.mojo
++++ b/cde/path_cells.mojo
+@@ -445,4 +445,4 @@
+     @staticmethod
+     def run(item: Int, slot: Int, k: Int, a: FPtr, b: FPtr, c: FPtr, d: FPtr, e: FPtr, f: FPtr, g: FPtr, h: FPtr, p: IPtr, q: IPtr):
+-        h[unsafe_offset=item] = a[unsafe_offset=item]
++        h[unsafe_offset=item] = pk_m(Float32(2), a[unsafe_offset=item])  # SABOTAGE (w1299-copy-doubled)
+

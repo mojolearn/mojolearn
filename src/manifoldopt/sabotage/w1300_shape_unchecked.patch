@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/admit.mojo b/manifoldopt/admit.mojo
+--- a/manifoldopt/admit.mojo
++++ b/manifoldopt/admit.mojo
+@@ -200,3 +200,3 @@
+             made.own = shape.copy()
+-        elif len(given) >= 1 and given[len(given) - 1] == words:
++        elif len(given) >= 1 and given[len(given) - 1] >= words:  # SABOTAGE (w1300-shape-unchecked)
+             lead = len(given) - 1

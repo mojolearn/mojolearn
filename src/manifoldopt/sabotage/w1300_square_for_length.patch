@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifoldopt_entry.mojo b/manifoldopt/manifoldopt_entry.mojo
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -242,3 +242,3 @@
+         fields.append(f5_field(String("typical_dist"), MEMBER_F64, List[Int](), False))
+-        var own: List[Float64] = [sqrt(man.spread())]
++        var own: List[Float64] = [man.spread()]  # SABOTAGE (w1300-square-for-length)
+         f5_fill(fields[0], own)

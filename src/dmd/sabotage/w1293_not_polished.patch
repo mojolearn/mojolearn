@@ -1,0 +1,8 @@
+--- a/dmd/steps.mojo
++++ b/dmd/steps.mojo
+@@ -448,3 +448,5 @@
+     _ = len(inverse_kept.re)  # lent to every kit above
+     _ = len(q_kept.re)
++    if len(kept) > 0:  # SABOTAGE w1293-not-polished: the amplitudes kept stay as small as the penalty made them
++        return kept.copy()
+     return _polished(home, form, kept, who)

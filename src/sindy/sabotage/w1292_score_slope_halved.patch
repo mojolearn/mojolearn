@@ -1,0 +1,9 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -610,4 +610,4 @@
+         if counts and dlt(D64_ZERO, spread):
+             var y = w[unsafe_offset=a.i1 + u * q + j]
+-            var each = ddiv(dmul(D64_TWO, w[unsafe_offset=a.i8]), dmul(dfrom_int(q), spread))
++            var each = ddiv(w[unsafe_offset=a.i8], dmul(dfrom_int(q), spread))  # SABOTAGE (w1292-score-slope-halved)
+             by_answer = dmul(each, dsub(y, w[unsafe_offset=a.i0 + u * q + j]))

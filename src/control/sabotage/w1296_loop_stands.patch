@@ -1,0 +1,8 @@
+diff --git a/control/traj_cells.mojo b/control/traj_cells.mojo
+--- a/control/traj_cells.mojo
++++ b/control/traj_cells.mojo
+@@ -531,3 +531,3 @@
+         w[unsafe_offset=ci(h, CW_CX) + (b * (ci(h, CI_STEPS) + 1) + q.a1 + 1) * n + c] = w[unsafe_offset=x + n + c]
+-        w[unsafe_offset=ci(h, CW_X0) + b * n + c] = w[unsafe_offset=x + n + c]
++        w[unsafe_offset=ci(h, CW_X0) + b * n + c] = w[unsafe_offset=x + c]  # SABOTAGE (w1296-loop-stands)
+     if q.a2 != 0:

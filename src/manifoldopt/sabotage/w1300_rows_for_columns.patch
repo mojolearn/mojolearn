@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/tape_cells.mojo b/manifoldopt/tape_cells.mojo
+--- a/manifoldopt/tape_cells.mojo
++++ b/manifoldopt/tape_cells.mojo
+@@ -391,3 +391,3 @@
+         var from_g = g if f == 1 else g * k
+-        var step = r if f == 1 else 1
++        var step = 1 if f == 1 else r  # SABOTAGE (w1300-rows-for-columns)
+         if op == MI_DOTS:

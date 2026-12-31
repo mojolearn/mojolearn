@@ -1,5 +1,5 @@
 function varargout = lmbda(varargin)
-%LMBDA  The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
+%LMBDA  The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. v and x are single numbers, read on the host: v says how long the answers are. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
 %   [vl, dl] = mojolearn.special.lmbda(v, x, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     v: an array (F32/F64). The last order, one real number from 0 to 1000000.

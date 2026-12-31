@@ -1,16 +1,17 @@
-# Stochastic, algebraic and delay equations
+# Stochastic, algebraic, delay and controlled equations
 
-Three modules solve systems that [`integrate.solve_ivp`](optimize.md) does not take:
+Four modules solve systems that [`integrate.solve_ivp`](optimize.md) does not take:
 
 | Equation | Function |
 |---|---|
 | With noise: `dy = f(t, y) dt + g(t, y) dW` | `sde.sdeint` |
 | With algebraic equations beside the differential ones: `F(t, y, dy/dt) = 0`, or `M dy/dt = f(t, y)` with a singular `M` | `dae.solve_dae` |
 | With the state at earlier times: `dy/dt = f(t, y(t), y(t - tau))` | `dde.solve_dde` |
+| Driven by a path made from data: `dz = f(t, z) dX` | `cde.cdeint` |
 
 The functions of an equation are saved programs of `mojolearn.ops`, held by a `mojolearn.optimize.UserObjective`, as for
 `solve_ivp`: they run on the device inside the solve. A program's first input is the time, its second the state, and its last
-ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All three solve in float32.
+ones take the numbers of `args`. Many initial states are solved at once, on the GPU one thread each. All four solve in float32.
 
 ## Stochastic equations
 
@@ -80,10 +81,44 @@ print(res.y)         # close to [[0. -0.5]]
 them. Steps end where the delays carry the kink of the start, so the solution keeps its accuracy across it. `method` is `'RK45'`,
 `'RK23'` or `'DOP853'`; `events`, `terminal` and `direction` are `solve_ivp`'s.
 
+## Controlled equations and irregular series
+
+`cde` follows torchcde. A series becomes a path, missing values (NaN) and uneven times included, and the path drives the equation. The
+program of `cde.cdeint` answers a matrix: a row for each component of the state, a column for each channel of the path.
+
+```python
+from mojolearn import cde
+
+s = ops.Session(record=False)
+t, z = s.full([1], 0.0), s.full([1], 0.0)
+s.capture(inputs=[t, z], outputs=[s.scale(z, 1.0)]).save("field.prog")                                # dz = z dX
+
+X = cde.LinearInterpolation(cde.linear_interpolation_coeffs([[0.0], [np.nan], [0.5]]))
+z = X.cdeint(optimize.UserObjective("field.prog"), [1.0], [0.0, 2.0])
+print(z)             # close to [[1.] [1.6487]]: exp(X(2) - X(0))
+```
+
+`cde.NeuralCDE` is a ready model for such series. Give the time as one of the channels:
+
+```python
+x = np.random.default_rng(0).normal(size=(64, 20, 3)).astype(np.float32)
+x[:, :, 0] = np.arange(20)                                                                             # the time
+x[:, 5:9, 1] = np.nan                                                                                  # not observed
+label = (x[:, -1, 2] > x[:, 0, 2]).astype(np.int32)
+
+path = cde.hermite_cubic_coefficients_with_backward_differences(x)
+model = cde.NeuralCDE(3, 8, 2, loss="cross_entropy", epochs=20, random_state=0).fit(path, label)
+print(model.predict(path).shape)                                                                       # (64, 2)
+```
+
+* `natural_cubic_coeffs` is smoother but reads the whole series; `hermite_cubic_coefficients_with_backward_differences` and
+  `linear_interpolation_coeffs(x, rectilinear=0)` read no later value than they need, for predictions made as the data come in.
+* `cde.logsig_windows` shortens a long series: a row of log-signatures for each window, a path for `interpolation='linear'`.
+
 ## Gradients
 
-In a recording session each solution carries gradients with respect to the initial state and `args`, and for a delay equation the
-history's numbers: the exact derivative of the steps taken, not a difference. Fitting an equation to data is a training loop:
+In a recording session each solution carries gradients with respect to the initial state and `args`, for a controlled equation the
+path and the series it was made from, and for a delay equation the history's numbers: the exact derivative of the steps taken, not a difference. Fitting an equation to data is a training loop:
 
 ```python
 s = ops.Session(record=True)
@@ -94,5 +129,5 @@ s.backward(s.mean(ys))
 print(s.grad(theta))
 ```
 
-`sde.sdeint_vjp`, `dae.solve_dae_vjp`, `dae.consistent_initial_conditions_vjp` and `dde.solve_dde_vjp` answer the same gradients
+`sde.sdeint_vjp`, `dae.solve_dae_vjp`, `dae.consistent_initial_conditions_vjp`, `dde.solve_dde_vjp` and `cde.cdeint_vjp` answer the same gradients
 without a session, given the gradient in the solution.

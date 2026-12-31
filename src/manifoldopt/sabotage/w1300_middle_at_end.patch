@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -817,3 +817,3 @@
+                     _logarithm(t, m, x + p_at, a + p_at, way)
+-                    t.line(way, -1, way, m.tangent(), 0.5)
++                    t.line(way, -1, way, m.tangent(), 1.0)  # SABOTAGE (w1300-middle-at-end)
+                     _exponential(t, m, x + p_at, way, dst + p_at)

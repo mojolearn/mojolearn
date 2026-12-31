@@ -65,7 +65,7 @@
       "signature": ["confidence", "df", "loc", "scale", "*", "device"],
       "entry": {"operation": 37},
       "arrays": [
-        {"name": "confidence", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.chi2.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "The probability the interval holds, in [0, 1] (array_like)."},
+        {"name": "confidence", "role": "data", "dtypes": ["F64", "F32"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.chi2.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "The probability the interval holds, in [0, 1] (array_like)."},
         "df", "loc", "scale"
       ],
       "params": ["device"],
@@ -97,7 +97,7 @@
       "signature": ["order", "df", "loc", "scale", "*", "device"],
       "entry": {"operation": 39},
       "arrays": [
-        {"name": "order", "role": "data", "dtypes": ["F64", "F32"], "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.chi2.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "The order of the moment: one non-negative integer."},
+        {"name": "order", "role": "data", "dtypes": ["F64", "F32"], "device_read": "given", "cast": "F64", "cast_from": ["I32", "I64", "U8", "I8", "U32", "F16", "I16", "U16", "U64"], "dtype_text": "TypeError: mojolearn.stats.chi2.{fn}: {name} must be a real numeric array (dtype code {dtype})", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 6}, "dtype_pack": {"int": 54}, "doc": "The order of the moment: one non-negative integer."},
         "df", "loc", "scale"
       ],
       "params": ["device"],
@@ -131,7 +131,7 @@
       "name": "rvs",
       "doc": "Random draws from the chi-squared distribution, float64, with the arguments of scipy.stats.chi2.rvs(df, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's). Example: stats.chi2.rvs(2.0, size=3, random_state=0) gives three draws.",
       "signature": ["df", "loc", "scale", "size", "random_state", "*", "device"],
-      "entry": {"operation": 42}, "aux_counts": [{"address": 6, "count": {"int": 60}}], "host_read": ["df", "scale"], "arrays": ["df", "loc", "scale"],
+      "entry": {"operation": 42}, "aux_counts": [{"address": 6, "count": {"int": 60}}], "arrays": ["df", "loc", "scale"],
       "params": [
         {"name": "size", "type": "int_list", "default": null, "pack": {"address": 6}, "scalar_as_list": "all", "element_text": "TypeError: mojolearn.stats.chi2.rvs: size must be an int or a tuple of ints, got {element_type}", "kind_texts": ["", "TypeError: mojolearn.stats.chi2.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.chi2.rvs: size must be an int or a tuple of ints, got {type}", "TypeError: mojolearn.stats.chi2.rvs: size must be an int or a tuple of ints, got {type}", "", "", ""], "stage": "construct", "value": "int|tuple|None", "doc": "The shape of the draws, which the parameters broadcast to; None is the parameters' own broadcast shape (one value for scalars)."},
         {"name": "random_state", "type": "number", "default": null, "none": 0, "none_flag_word": 63, "truncate": true, "pack": {"int": 62}, "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.stats.chi2.rvs: random_state must be None or a non-negative int"}, "kind_texts": ["", "TypeError: mojolearn.stats.chi2.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.chi2.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.chi2.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "", "TypeError: mojolearn.stats.chi2.rvs: random_state must be None or a non-negative int (a seed of this library's generator)", "TypeError: mojolearn.stats.chi2.rvs: random_state must be None or a non-negative int (a seed of this library's generator)"], "stage": "construct", "value": "int|None", "doc": "The seed of the draws: an int gives the same draws at every call, None the fixed seed 0 (SciPy draws a new seed at every call)."},

@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/solve_cells.mojo b/manifoldopt/solve_cells.mojo
+--- a/manifoldopt/solve_cells.mojo
++++ b/manifoldopt/solve_cells.mojo
+@@ -486,3 +486,3 @@
+         _move(w, mo(spec, MH_X), swarm + best * words, point)
+-        if _n(sc, SC_ITER) >= mo(spec, MH_MAXITER):
++        if _n(sc, SC_ITER) > mo(spec, MH_MAXITER):  # SABOTAGE (w1300-simplex-one-more)
+             return _over(sc, END_ITERATIONS)

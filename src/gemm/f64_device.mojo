@@ -10,10 +10,14 @@ doubles): the Apple GPU, which has no float64 type, computes on them in integers
 core/d64_words.mojo), the others in their binary64 unit; nothing comes to the host between. The kernel's inlined body
 is one fused multiply-add in one loop (AGENTS.md part 6, a Metal kernel's inlined size).
 
-The operands are uploaded once and the product downloaded once, with the call's one wait. State: none."""
+The operands are uploaded once and the product downloaded once, with the call's one wait; an operand that lies on the
+device is read there, and the product of one stays there. State: none."""
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 
+from core.device_lent import answer_land, answer_words
+from core.lent_operand import words_up
+from core.member_dtypes import MEMBER_F64
 from core.neural_context import process_ctx
 from core.session_queue import XDECOMP_CTX_SLOT
 from gemm.f64_cells import f64_cell, f64_gemm_check, f64_strides
@@ -79,9 +83,11 @@ def f64_gemm_enqueue(
             ctx.synchronize()
 
 
-def f64_gemm_native(a: List[Int], p: List[Int]) raises -> Int:
+def f64_gemm_native(a: List[Int], p: List[Int], lent: Int = 0, there: Bool = False) raises -> Int:
     """The product: addresses (c, a, b), host binary64 words; params (m, n, k, op); returns the cells. The operands
-    uploaded once, the launch, the product downloaded once, one wait."""
+    uploaded once, the launch, the product downloaded once, one wait. `lent` (core/lent_operand.mojo's lent word): an
+    operand on the device is read where it lies, a float32 one widened there; `there`: c is device memory, where the
+    product stays."""
     f64_gemm_check("matmul_fp64", a, p)
     var m = p[0]
     var n = p[1]
@@ -89,13 +95,11 @@ def f64_gemm_native(a: List[Int], p: List[Int]) raises -> Int:
     var cells = m * n
     var strides = f64_strides(p[3], m, n, k)
     var ctx = process_ctx[XDECOMP_CTX_SLOT]()
-    var left = ctx.enqueue_create_buffer[DType.uint64](m * k)
-    ctx.enqueue_copy(dst_buf=left, src_ptr=_U64(unsafe_from_address=a[1]))
-    var right = ctx.enqueue_create_buffer[DType.uint64](n * k)
-    ctx.enqueue_copy(dst_buf=right, src_ptr=_U64(unsafe_from_address=a[2]))
-    var product = ctx.enqueue_create_buffer[DType.uint64](cells)
+    var left = words_up[DType.uint64](ctx, a[1], m * k, lent, 0)
+    var right = words_up[DType.uint64](ctx, a[2], n * k, lent, 1)
+    var product = answer_words[DType.uint64](ctx, a[0], cells, there)
     f64_gemm_enqueue(ctx, product, left, right, m, n, k, strides[0], strides[1], strides[2], strides[3])
-    ctx.enqueue_copy(dst_ptr=_U64(unsafe_from_address=a[0]), src_buf=product)
+    answer_land[DType.uint64](ctx, product, a[0], cells, there, MEMBER_F64)
     ctx.synchronize()
     _ = left^
     _ = right^

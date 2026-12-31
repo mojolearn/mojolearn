@@ -21,7 +21,7 @@ from capi.error_origin import ErrorOrigin, error_origin_set, ORIGIN_NONE
 # runtime.rs ErrorKind; the other adapters read the word as given) plus the two the core raises for another library's
 # class (LinAlgError, numpy's; HostIForestKernelError) and SciPy's own three (lane w1257: scipy.stats.FitError, whose
 # refusals reached every caller as "ValueError: FitError: ..." while the word was not here, scipy.stats.sampling.UNURANError and
-# scipy.odr.OdrError). A word outside it ("CausalLM: ...", CatBoost's "Error: ...") is
+# scipy.odr.OdrError; lane w1288: scipy.io's four on the last line). A word outside it ("CausalLM: ...", CatBoost's "Error: ...") is
 # part of the message, as the old package's ValueError carried it. Space-delimited: one `in` test on the refusal path.
 comptime CAPI_CLASS_WORDS = (
     " ArithmeticError AssertionError AttributeError BlockingIOError BrokenPipeError BufferError BytesWarning"
@@ -34,7 +34,8 @@ comptime CAPI_CLASS_WORDS = (
     + " PythonFinalizationError RecursionError ReferenceError ResourceWarning RuntimeError RuntimeWarning"
     + " StopAsyncIteration StopIteration SyntaxError SyntaxWarning SystemError TabError TimeoutError TypeError"
     + " UNURANError UnboundLocalError UnicodeDecodeError UnicodeEncodeError UnicodeError UnicodeTranslateError UnicodeWarning"
-    + " UnsupportedModel UserWarning ValueError Warning ZeroDivisionError "
+    + " UnsupportedModel UserWarning ValueError Warning ZeroDivisionError"
+    + " FortranFormattingError MatReadError MatWriteError ParseArffError "
 )
 comptime CAPI_DEFAULT_CLASS = "ValueError"
 

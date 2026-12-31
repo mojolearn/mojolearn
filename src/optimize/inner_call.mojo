@@ -5,7 +5,10 @@
 signature, so they build that function's own request (optimize/optimize_fn_entry.mojo's layout), run it as it is and
 answer its fields under their names. Python-free, no state; once per call."""
 from core.device_write import DEVICE_ARRAY_BIT  # lane w1267: `lend_there` (what `on_device` reads of a dtype word)
-from core.member_abi import MEMBER_F32, MEMBER_U8
+from core.device_lent import words_home  # lane w1278: one word of an answer that an inner solve left on the device
+from core.member_abi import MEMBER_F32, MEMBER_I32, MEMBER_U8
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.result_array import RESULT_LAYOUT_DEVICE
 from core.result_store import ResultArray, result_at, result_field, result_release
 from optimize.fn_shared import A_ARGS, A_RULE_ARGS, F_ARGS, F_RULE_ARGS, I_ARGS, I_RULE_ARGS, S_ARGS
 from optimize.lent_parts import I_DTYPE, S_DTYPE
@@ -161,18 +164,39 @@ struct InnerCall(Movable):
         return f^
 
     def whole(self, name: String) raises -> Int:
-        """An int32 or a byte scalar of the answer."""
+        """An int32 or a byte scalar of the answer. Lane w1278: of a request whose x0 lies on the device (`lend_there`) the
+        function leaves its counts there as int32 words (optimize/row_answers.mojo `wholes`): that one word, the run's own,
+        is read with one wait (optimize/asked_walk.mojo `_wholes` reads a batch's the same way). One bit test a read."""
         var result = result_at(self.handle)
         ref f = result[].arrays[result_field(result, name)]
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if f.on_device():
+                if (f.dtype & ~RESULT_LAYOUT_DEVICE) != MEMBER_I32:
+                    raise Error("RuntimeError: mojolearn core: an inner solve left '" + name + "' on the device in dtype "
+                                + String(f.dtype & ~RESULT_LAYOUT_DEVICE) + ", which is no int32")
+                return Int(words_home[DType.int32](f.device_word(0), 1)[0])
         if f.dtype == MEMBER_U8:
             return Int(f.data[0])
         return Int(_I32P(unsafe_from_address=Int(f.data.unsafe_ptr()))[unsafe_offset=0])
 
     def number(self, name: String, k: Int = 0) raises -> Float32:
-        """Word k of a float32 field of the answer."""
+        """Word k of a float32 field of the answer; of one the function left on the device (lane w1278, as `whole`) that
+        word read with one wait."""
         var result = result_at(self.handle)
         ref f = result[].arrays[result_field(result, name)]
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if f.on_device():
+                return words_home[DType.float32](f.device_word(0) + 4 * k, 1)[0]
         return _F32P(unsafe_from_address=Int(f.data.unsafe_ptr()))[unsafe_offset=k]
+
+    def there(self, name: String) raises -> Int:
+        """The device address of a field's first word (lane w1278); 0 for a field in host memory, and in a CPU library."""
+        var result = result_at(self.handle)
+        ref f = result[].arrays[result_field(result, name)]
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if f.on_device():
+                return f.device_word(0)
+        return 0
 
     def numbers(self, name: String, count: Int) raises -> List[Float32]:
         var result = result_at(self.handle)

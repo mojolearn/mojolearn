@@ -1,0 +1,15 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -476,4 +476,4 @@
+     for e in range(d if KIND == 1 else 0, variables if KIND == 1 else d + 1):  # small-loop(the variables)
+         var entry = p[unsafe_offset=2 + (e * variables + d if KIND == 1 else d * variables + e)]
+-        total = dadd(total, dmul(entry, a[unsafe_offset=e * n + i]))
++        total = dadd(total, dmul(dmul(entry, entry), a[unsafe_offset=e * n + i]))  # SABOTAGE w1297-lower-lost
+     return total
+@@ -492,4 +492,4 @@
+             var entry = p[unsafe_offset=2 + (e * variables + d if KIND == 1 else d * variables + e)]
+             left = dsub(left, dmul(entry, d0[unsafe_offset=e * n + i]))
+-        d0[unsafe_offset=d * n + i] = ddiv(left, p[unsafe_offset=2 + d * variables + d])
++        d0[unsafe_offset=d * n + i] = left  # SABOTAGE w1297-lower-lost
+

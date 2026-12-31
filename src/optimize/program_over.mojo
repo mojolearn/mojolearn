@@ -14,6 +14,9 @@ evaluated in 64-bit words, so every device answers the same bits.
                     a large group's words are not held for each small one; a larger group runs as a line does, those of one size
                     side by side. The program is lowered once for each number of elements there is (usermodel/lower.mojo
                     `um_lower_record_sized`), from the record its UserObjective holds: no file is read
+  SAMPLES           a row a set of samples, all of one shape: a thread a small row (the quadratures' launch of rows, QC_AT), and a large
+                    one as a line, by the launches above. A program that calls functions of the library is replayed a row at a time
+                    (optimize/quad_asked.mojo), as it was saved (lane w1287)
 
 CARE: once per call but for the launches; no host loop over the array's elements. State: none."""
 from std.builtin.sort import sort
@@ -27,17 +30,19 @@ from optimize.program_cells import (
     PG_FOLD, PG_GROUP, PG_GROUP_ANSWER, PG_GROUP_LOAD, PG_GROUP_WORDS, PG_LINE, PG_LOAD, PG_MEET, PG_PLACE, PG_RUN, PG_STEP,
     PG_TERMS, PG_WINDOW,
 )
+from optimize.points_asked_plan import points_asks
 from optimize.program_request import (
-    PROGRAM_ARRAYS, PROGRAM_GROUPS, PROGRAM_LINES, PROGRAM_PLACES, PROGRAM_WINDOWS, PT_KEPT, ProgramRequest,
+    PROGRAM_ARRAYS, PROGRAM_GROUPS, PROGRAM_LINES, PROGRAM_PLACES, PROGRAM_SAMPLES, PROGRAM_WINDOWS, PT_KEPT, ProgramRequest,
 )
 from optimize.quad_adaptive import QuadProgram
+from optimize.quad_asked import QuadAskedDevice, QuadAskedHost
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_fn_entry import _program, _words, quad_program_kept
-from optimize.quad_words import QuadArgs
-from usermodel.arith import int_word64
+from optimize.quad_words import QC_AT, QuadArgs
+from usermodel.arith import int_word64, word_int
 from usermodel.lower import um_plan_header
 from usermodel.stages import UmStage, um_runs, um_spare, um_stages
-from usermodel.words import UH_D, UH_OUTN
+from usermodel.words import UH_D, UH_NIN, UH_OUTN, uh_in_size
 
 
 def _integers(values: List[Int]) -> List[UInt64]:
@@ -343,6 +348,66 @@ def _groups[C: QuadColumn](mut r: ProgramRequest) raises:
     c.take_array(out_at, len(r.counts), Int(r.values.unsafe_ptr()))
 
 
+def _samples[C: QuadColumn, ASKS: Bool](mut r: ProgramRequest) raises:
+    """(lane w1287) The program of each of the `units` rows, a row its inputs one behind another. A program that is lowered takes vectors
+    of `lengths` elements, whatever it was captured with; one that calls functions of the library (ASKS) is replayed as it was saved,
+    so its inputs hold what they held then. A small row is one thread's; a large one runs as a line does, a thread an element."""
+    var each = 0
+    for k in range(len(r.lengths)):  # small-loop(the program's inputs)
+        each += r.lengths[k]
+    var plans = List[UInt64]()
+    var program: QuadProgram
+    var given = "the " + String(len(r.lengths)) + (" sample's" if len(r.lengths) == 1 else " samples'") + " observations"
+    comptime if ASKS:
+        program = _program[True](r.handle, r.name, r.where, 0, each, True, given, plans)
+        for k in range(len(r.lengths)):  # small-loop(the program's inputs)
+            if word_int(plans[program.at + UH_NIN]) != len(r.lengths) or word_int(plans[program.at + uh_in_size(k)]) != r.lengths[k]:
+                raise Error("ValueError: " + r.where + ": the program of " + r.name + " calls functions of the library, so it takes "
+                            + "samples of the lengths it was saved with, and sample " + String(k) + " of this call holds "
+                            + String(r.lengths[k]) + " observations")
+    else:
+        var record = opt_objective_record(r.handle, r.where, r.name + " must be a mojolearn.optimize.UserObjective")
+        var wide = ProgramLiterals()
+        var plan = record.lowered(r.lengths, wide)
+        if um_plan_header(plan, UH_D) != each or um_plan_header(plan, UH_NIN) != len(r.lengths):
+            raise _wrong_inputs(r, um_plan_header(plan, UH_D), given, String(each) + ", a vector a sample")
+        if um_plan_header(plan, UH_OUTN) != 1:
+            raise Error("ValueError: " + r.where + ": the program of " + r.name + " answers "
+                        + String(um_plan_header(plan, UH_OUTN)) + " values; it must answer one")
+        program = quad_program_kept(plan, wide, plans)
+    r.outputs = 1
+    var alone = ASKS or program.slots <= PG_RUN
+    var stages = List[UmStage]()
+    if not alone:
+        stages = um_stages[DType.uint64](plans, program.at)
+    var c = C(plans^, r.device)
+    var out_at = r.units * each
+    if alone:
+        c.room(0, out_at + r.units)
+        _elements(c, r, out_at)
+        c.run[QC_AT](r.units, program.slots, 8 * program.slots, QuadArgs(i0=0, i1=out_at, i3=each, i5=1, i9=program.at))
+        _answers(c, r, out_at, r.units)
+        return
+    # the rows as lines of an array of two axes, none of which goes on past its ends (optimize/program_request.mojo THE TABLE)
+    var table: List[Int] = [2, each, 0, r.units, r.units, each, 0, 0, 1, each, 1, 0, 0]
+    var table_at = out_at + r.units
+    var held = table_at + len(table)
+    var words = program.slots + um_spare(stages)
+    var together = max(min(QUAD_MOST_VALUES // words, r.units), 1)
+    c.room(0, held + together * words)
+    _elements(c, r, out_at)
+    c.put(table_at, _integers(table))
+    var first = 0
+    while first < r.units:  # driver-loop: over the parts of the rows (one unless they are huge)
+        var count = min(together, r.units - first)
+        c.run[PG_LOAD](count * each, 0, 16,
+                       QuadArgs(i0=0, i1=held, i2=table_at, i3=0, i4=each, i5=program.slots, i6=table_at, i7=1, i8=first))
+        _evaluate(c, stages, program, held, count)
+        c.run[PG_LINE](count, 0, 8, QuadArgs(i0=out_at, i1=held, i2=1, i4=1, i5=program.slots, i8=first, i9=program.at))
+        first += count
+    _answers(c, r, out_at, r.units)
+
+
 def _over[C: QuadColumn](mut r: ProgramRequest) raises:
     if r.what == PROGRAM_WINDOWS:
         _windows[C](r)
@@ -354,6 +419,8 @@ def _over[C: QuadColumn](mut r: ProgramRequest) raises:
         _arrays[C](r)
     elif r.what == PROGRAM_GROUPS:
         _groups[C](r)
+    elif r.what == PROGRAM_SAMPLES:
+        _samples[C, False](r)
     else:
         raise Error("RuntimeError: " + r.where + ": an unknown request")
 
@@ -363,6 +430,12 @@ def program_over(mut r: ProgramRequest) raises:
     if r.handle == 0:
         raise Error("TypeError: " + r.where + ": no function: give " + r.name + ", a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program")
+    if r.what == PROGRAM_SAMPLES and points_asks(r.handle):  # (one compare for every other request)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            _samples[QuadAskedHost, True](r)
+        else:
+            _samples[QuadAskedDevice, True](r)
+        return
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         _over[QuadHost](r)
     else:

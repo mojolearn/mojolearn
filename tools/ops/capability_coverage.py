@@ -8,11 +8,21 @@ measured, compiled or run.
     python3 tools/ops/capability_coverage.py                    write docs/tests/latest/capability_coverage.md and .tsv
     python3 tools/ops/capability_coverage.py --check            rc 1 with a line "CAPABILITY <what> <name>" per finding
     python3 tools/ops/capability_coverage.py --write-baseline   the baseline as it has to be (below); the first time: all that is owed
+    python3 tools/ops/capability_coverage.py --record cuda=FILE --commit SHA
+                                                                what a verify run on a GPU says of the tests that count copies (THE RECORD)
 
 THE COLUMNS (COLUMNS below has what each counts). Every operation is in one of five, which add up to all of them: it has a gradient in
 arguments that are named; it has a derivative rule whose arguments nothing names; none is defined, with its reason
 (tools/ops/capability_facts.py REASONS); it is itself a derivative (`second`, by its name, in every family); or its rule is OWED. And
-every operation is in one of four (RESIDENCY there): resident, host_stated, inapplicable, missing.
+every operation is in one of five (RESIDENCY there): resident, written, host_stated, inapplicable, missing.
+
+THE RECORD, docs/tests/latest/residency_passed.tsv (capability_facts.py PASSED): that a zero-copy test is WRITTEN is read from the verify tests;
+that it PASSED is read from here, by vendor. `--record <vendor>=FILE` takes the evidence document of a verify run on that vendor's GPU (the
+core-verify.json of tools/ops/core_verify_column.sh, or `python -m mojolearn verify --json-out`; gzipped or not): a test that it says MATCHED,
+its answer CORRECT, gets its line; one that it says anything else of loses it; one that it did not run keeps it. A line holds the key of the
+test's text, so a test that is changed since is `written` again, and the commit of the run (`--commit`): the tests of this checkout have to be
+that commit's. A run of the CPU library is refused: every count is 0 there. An operation is `resident` when every test that decides it passed
+on one vendor; its columns by vendor say on which.
 
 THE CHECK, each finding a line:
   OWED         an operation without a gradient, a rule and a reason, that the baseline does not name: write its rule, or its line of
@@ -42,7 +52,10 @@ cores); the counting here is one pass over a few thousand rows.
 """
 import argparse
 import collections
+import gzip
 import json
+import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -84,9 +97,13 @@ COLUMNS = (
     ("elementwise", "a function that declares that it is elementwise in its arrays", facet("elementwise")),
     ("twice_differentiable", "the derivative rule can itself be differentiated: a second derivative, or a Jacobian's product, of a "
      "program that calls it (`differentiable` speaks of the first derivative)", facet("twice_differentiable")),
-    ("resident", "its arrays lie on the GPU and " + capability_facts.RESIDENCY[capability_facts.RESIDENT],
-     residency(capability_facts.RESIDENT)),
-    ("backward_on_device", "a verify test counts no copy in its backward either", facet("backward_on_device")),
+    ("resident", "PASSED: " + capability_facts.RESIDENCY[capability_facts.RESIDENT], residency(capability_facts.RESIDENT)),
+    *(("resident_" + name, "of those, on %s" % name, lambda e, name=name: name in (e.get("resident_on") or ()))
+      for name in capability_facts.VENDORS.values()),
+    ("written", capability_facts.RESIDENCY[capability_facts.WRITTEN], residency(capability_facts.WRITTEN)),
+    ("backward_on_device", "PASSED: its verify tests count no copy up to the end of its backward, in every function that its derivative "
+     "rule calls, and passed on a GPU", facet("backward_on_device")),
+    ("backward_written", "a verify test states that count of its backward, whether or not a GPU has passed it", facet("backward_written")),
     ("host_stated", capability_facts.RESIDENCY[capability_facts.HOST_STATED], residency(capability_facts.HOST_STATED)),
     ("inapplicable", capability_facts.RESIDENCY[capability_facts.INAPPLICABLE], residency(capability_facts.INAPPLICABLE)),
     ("missing", capability_facts.RESIDENCY[capability_facts.MISSING], residency(capability_facts.MISSING)),
@@ -136,11 +153,12 @@ def markdown(entries):
     by_domain = [["`%s`" % d] + [c[n] for n in names] for d, c in sorted(counts.items(), key=lambda kv: (-kv[1]["owed"], kv[0]))]
     lines = ["# What each operation can do", "",
              "Written by `python3 tools/ops/capability_coverage.py` from the catalog; every run writes it whole. The names behind the",
-             "counts of `owed`, `rule_unnamed`, `host_stated` (with what is stated) and `missing` are in `capability_coverage.tsv`.", ""]
+             "counts of `owed`, `rule_unnamed`, `written`, `host_stated` (with what is stated) and `missing` are in `capability_coverage.tsv`.", ""]
     lines += table([""] + names, whole) + [""]
     lines += ["- `%s`: %s" % (name, what) for name, what, _ in COLUMNS]
     lines += ["", "`operations` is the sum of `differentiable`, `rule_unnamed`, `none_defined`, `second_order` and `owed`, and again of",
-              "`resident`, `host_stated`, `inapplicable` and `missing`. `missing` is a lack of evidence, not a copy that was seen.", "",
+              "`resident`, `written`, `host_stated`, `inapplicable` and `missing`. `written` says that a test exists, `resident` that a GPU",
+              "passed it (`residency_passed.tsv`). `missing` is a lack of evidence, not a copy that was seen.", "",
               "## Why no derivative is defined", ""]
     lines += table(["reason", "operations", "what it says"],
                    [["`%s`" % r, reasons[r], what] for r, what in capability_facts.REASONS.items() if r != capability_facts.SECOND])
@@ -149,19 +167,88 @@ def markdown(entries):
 
 
 def rows_of(entries):
-    """The .tsv: what, domain, name, value; the counts first, then a line per operation that is owed, whose rule names nothing, that
-    states work on the host (its value: the words) or whose copies nothing counts (the first copy a test counted, where one did)."""
+    """The .tsv: what, domain, name, value; the counts first, then a line per operation that is owed, whose rule names nothing, whose
+    zero-copy test no GPU has passed, that states work on the host (its value: the words) or whose copies nothing counts (the first copy a test counted, where one did)."""
     rows = [("what", "domain", "name", "value")]
     for domain, c in sorted(counts_of(entries).items()):
         rows += [("count", domain, name, str(c[name])) for name, _, _ in COLUMNS]
     held = {name: counted for name, _, counted in COLUMNS}
-    for what in ("owed", "rule_unnamed"):
+    for what in ("owed", "rule_unnamed", "written"):
         rows += [(what, domain, e["path"], e["kind"]) for domain, e in entries if held[what](e)]
     rows += [("host_stated", domain, e["path"], gen_catalog.tsv(e["residency_why"]).strip()) for domain, e in entries
              if held["host_stated"](e)]
     rows += [("missing", domain, e["path"], gen_catalog.tsv((e["host_crossings"] or [e["kind"]])[0]).strip()) for domain, e in entries
              if held["missing"](e)]
     return "".join("\t".join(r) + "\n" for r in rows)
+
+
+# ---- the record of what passed on a GPU
+
+#: the format of a verify run's evidence document (tools/ops/core_verify_admit.py), and the word of its library for a CPU's
+EVIDENCE, CPU_CODE = "mojolearn.core-verify-evidence.v1", 1
+
+
+def outcomes_of(path, vendor):
+    """{a verify test: whether it passed} of an evidence document of a run on a GPU of `vendor`. ValueError in words for another document."""
+    data = path.read_bytes()
+    doc = json.loads(gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data)
+    if not isinstance(doc, dict) or doc.get("format") != EVIDENCE:
+        raise ValueError("%s is no evidence document of a verify run (format %s)" % (path, EVIDENCE))
+    made_by = doc.get("provenance") or {}
+    if made_by.get("device_code") in (None, CPU_CODE):
+        raise ValueError("%s is not of a GPU library: every count of copies is 0 on a CPU" % path)
+    if made_by.get("vendor") != vendor:
+        raise ValueError("%s is of a library for %s, not for %s" % (path, made_by.get("vendor"), vendor))
+    if (doc.get("selection") or {}).get("tamper"):
+        raise ValueError("%s is of a run with a moved input" % path)
+    out = {}
+    for cell in doc.get("cells") or []:
+        good = str(cell.get("outcome")).upper() == "MATCHED" and str(cell.get("answer")).upper() == "CORRECT"
+        out[cell.get("lane")] = good and out.get(cell.get("lane"), True)
+    return out
+
+
+def recorded(rows, vendor, outcomes, keys, commit):
+    """The rows of the record (capability_facts.py `read_passed`) after a run of `vendor`: those of the tests in `keys` that it ran."""
+    out = {row: held for row, held in rows.items() if row[1] in keys}  # (a test that is gone has no line)
+    for test, good in outcomes.items():
+        if test in keys:
+            out.pop((vendor, test), None)
+            if good:
+                out[vendor, test] = (keys[test], commit)
+    return out
+
+
+def passed_text(rows):
+    head = ("# The verify tests that count copies between host and device and that passed on a GPU: vendor, test, the key of its text, the\n"
+            "# commit that ran. WRITTEN BY tools/ops/capability_coverage.py --record, from a verify run's evidence, never by hand.\n")
+    return head + "".join("%s\t%s\t%s\t%s\n" % (*row, *held) for row, held in sorted(rows.items()))
+
+
+def record(given, commit, repo):
+    """`--record`: (the exit status, what is said)."""
+    vendor, _, name = given.partition("=")
+    if vendor not in capability_facts.VENDORS or not name:
+        return 1, "--record is <vendor>=FILE, a vendor one of %s" % ", ".join(capability_facts.VENDORS)
+    if not re.fullmatch(r"[0-9a-f]{40}", commit or ""):
+        return 1, "--commit is the whole hash of the commit that ran"
+    same = subprocess.run(["git", "-C", str(repo), "diff", "--quiet", commit, "--", "src/core/schema/verify_lanes.d"], check=False)
+    if same.returncode != 0:
+        return 1, "the verify tests of this checkout are not those of %s: record from a checkout of the commit that ran" % commit[:12]
+    keys = {}
+    for *_, held in gen_catalog.fork_map.fork_map(gen_catalog.lanes_read, sorted((repo / "src/core/schema/verify_lanes.d").glob("*.json"))):
+        keys.update(held)
+    path = repo / capability_facts.PASSED
+    try:
+        before, outcomes = capability_facts.read_passed(path), outcomes_of(Path(name), vendor)
+    except (OSError, ValueError, capability_facts.TableError) as why:
+        return 1, str(why)
+    rows = recorded(before, vendor, outcomes, keys, commit)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(passed_text(rows))
+    ran = [test for test in outcomes if test in keys]
+    return 0, "%s: %s: %d of the %d tests that count copies ran, %d passed; %d lines" % (
+        capability_facts.PASSED, vendor, len(ran), len(keys), sum(outcomes[t] for t in ran), len(rows))
 
 
 # ---- the check
@@ -230,7 +317,13 @@ def main(argv=None, source=None, repo=REPO):
     what.add_argument("--check", action="store_true", help="compare with the baseline; writes nothing")
     what.add_argument("--write-baseline", action="store_true",
                       help="write the baseline: without what is no longer so, with what the table of reasons says is owed")
+    what.add_argument("--record", metavar="VENDOR=FILE", help="write what a verify run on a GPU says of the tests that count copies")
+    ap.add_argument("--commit", help="with --record: the commit that ran")
     args = ap.parse_args(argv)
+    if args.record:
+        status, said = record(args.record, args.commit, repo)
+        print("capability_coverage: %s" % said)
+        return status
     try:
         source = source or gen_catalog.Source(commit="")
         files, notes = gen_catalog.catalog_files(source)

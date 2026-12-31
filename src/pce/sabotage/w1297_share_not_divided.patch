@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -375,4 +375,4 @@
+             var each = a[unsafe_offset=j * outputs + k]
+             var square = dmul(each, each)
+-            whole = dadd(whole, square)
++            whole = D64_ONE  # SABOTAGE w1297-share-not-divided
+             if _bears[KIND](p, j, entry):

@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/unit_cells.mojo b/manifoldopt/unit_cells.mojo
+--- a/manifoldopt/unit_cells.mojo
++++ b/manifoldopt/unit_cells.mojo
+@@ -185,3 +185,3 @@
+     if want != EVAL_BESIDE:
+-        sc[unsafe_offset=SC_COSTN] = scr[unsafe_offset=inputs]
++        sc[unsafe_offset=SC_COSTN] = D64_ZERO  # SABOTAGE (w1300-replayed-value-lost)
+     if want == EVAL_VALUE:

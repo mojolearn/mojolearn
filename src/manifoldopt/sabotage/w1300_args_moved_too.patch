@@ -1,0 +1,9 @@
+diff --git a/manifoldopt/solve_tapes.mojo b/manifoldopt/solve_tapes.mojo
+--- a/manifoldopt/solve_tapes.mojo
++++ b/manifoldopt/solve_tapes.mojo
+@@ -121,4 +121,4 @@
+         if args > 0:
+-            t.fill(r.ve + point, args, 0.0)
++            t.fill(r.ve + point, args, 1.0)  # SABOTAGE (w1300-args-moved-too)
+     t.back(mark)
+     t.end()

@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -81,3 +81,3 @@
+         elif self.kind == MK_SPD:
+-            own = n * (n + 1) // 2
++            own = n * n  # SABOTAGE (w1300-dimension-of-all)
+         elif self.kind == MK_PSD_RANK:

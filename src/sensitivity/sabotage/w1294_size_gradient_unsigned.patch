@@ -1,0 +1,8 @@
+diff --git a/sensitivity/rules_sensitivity.mojo b/sensitivity/rules_sensitivity.mojo
+--- a/sensitivity/rules_sensitivity.mojo
++++ b/sensitivity/rules_sensitivity.mojo
+@@ -295,3 +295,3 @@
+     elif call.output == 1:
+-        pulled = p.mul(p.scale(line, share), p.sign(effects))
++        pulled = p.mul(p.scale(line, share), p.abs(p.sign(effects)))  # SABOTAGE w1294-size-gradient-unsigned
+     else:

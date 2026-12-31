@@ -1,0 +1,8 @@
+diff --git a/sensitivity/analyses.mojo b/sensitivity/analyses.mojo
+--- a/sensitivity/analyses.mojo
++++ b/sensitivity/analyses.mojo
+@@ -67,3 +67,3 @@
+         var dtypes = List[Int](length=len(names), fill=FN_F64)
+-        self.answers = LentAnswers(there)
++        self.answers = LentAnswers(False)  # SABOTAGE w1294-answers-come-home-gpu
+         self.fields = FnResult(names^, dtypes^)

@@ -1,0 +1,10 @@
+diff --git a/vi/admit.mojo b/vi/admit.mojo
+--- a/vi/admit.mojo
++++ b/vi/admit.mojo
+@@ -348,5 +348,5 @@
+         raise Error("ValueError: " + where + ": loss='TraceGraph_ELBO' is the score function's, for a Guide with reparameterized=False: this "
+                     + "guide's draws have derivatives, which the other losses use")
+-    if made.loss == LS_MEAN_FIELD and guide.kind != GK_NORMAL:
++    if made.loss == LS_MEAN_FIELD and guide.kind < 0:  # SABOTAGE (w1298-mean-field-unchecked)
+         raise Error("ValueError: " + where + ": loss='TraceMeanField_ELBO' takes the mean-field guide, AutoNormal")
+     var alpha = f[unsafe_offset=F_ALPHA]

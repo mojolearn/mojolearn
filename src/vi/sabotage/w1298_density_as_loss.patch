@@ -1,0 +1,10 @@
+diff --git a/vi/vi_fn_entry.mojo b/vi/vi_fn_entry.mojo
+--- a/vi/vi_fn_entry.mojo
++++ b/vi/vi_fn_entry.mojo
+@@ -378,5 +378,5 @@
+         driver.run.give(driver.p[VO_LP], 1, value_at, there)
+         if grads:
+-            driver.fill(VO_OM, 1, -1)  # (the loss is minus the density: its gradient's weight turned)
++            driver.fill(VO_OM, 1, 1)  # SABOTAGE (w1298-density-as-loss)
+             driver.gradient()
+             driver.run.give(driver.p[VO_GRAD], driver.p[VS_PN], sites_at, there)

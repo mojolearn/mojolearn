@@ -1,0 +1,10 @@
+diff --git a/cde/run.mojo b/cde/run.mojo
+--- a/cde/run.mojo
++++ b/cde/run.mojo
+@@ -35,5 +35,5 @@
+         var n = cp(p, CP_N)
+         var z0 = a.unsafe_offset(item * n * cp(p, CP_Z_EACH))
+-        var args = b.unsafe_offset(item * cp(p, CP_K) * cp(p, CP_K_EACH))
++        var args = b.unsafe_offset(0 * cp(p, CP_K) * cp(p, CP_K_EACH))  # SABOTAGE (w1299-one-row-of-args)
+         var x = c.unsafe_offset(item * cp(p, CP_X_WORDS) * cp(p, CP_X_EACH))
+         var ws = e.unsafe_offset(slot * cp(p, CP_WORDS))

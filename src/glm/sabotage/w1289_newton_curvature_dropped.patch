@@ -1,0 +1,10 @@
+diff --git a/glm/impl/qn/newton_words.mojo b/glm/impl/qn/newton_words.mojo
+--- a/glm/impl/qn/newton_words.mojo
++++ b/glm/impl/qn/newton_words.mojo
+@@ -44,5 +44,5 @@
+     if C == 1:
+-        z.unsafe_store(i, ftz(curv.unsafe_load(i) * z.unsafe_load(i)))
++        z.unsafe_store(i, ftz(weight * z.unsafe_load(i)))  # SABOTAGE w1289-newton-curvature-dropped
+         return
+     var mean = Float32(0.0)
+     for c in range(C):

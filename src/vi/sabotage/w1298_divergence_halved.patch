@@ -1,0 +1,9 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -320,4 +320,4 @@
+             var own = div(c[unsafe_offset=vs(spec, VS_D) + i], spread)
+             var apart = div(sub(c[unsafe_offset=i], _at(spec, w, VO_PRIOR_LOC)[unsafe_offset=i]), spread)
+-            total = add(total, sub(mul(_HALF, sub(add(mul(own, own), mul(apart, apart)), _ONE)), lg(own)))
++            total = add(total, mul(_HALF, sub(add(mul(own, own), mul(apart, apart)), _ONE)))  # SABOTAGE (w1298-divergence-halved)
+     _at(spec, w, VO_KL)[unsafe_offset=k] = total

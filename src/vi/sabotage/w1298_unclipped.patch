@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -498,5 +498,5 @@
+         state[unsafe_offset=np + j] = moved[1]
+         return
+-    if kind == OP_CLIPPED_ADAM:
++    if kind == OP_CLIPPED_ADAM and np == 0:  # SABOTAGE (w1298-unclipped)
+         var most = num[unsafe_offset=VN_CLIP]
+         if g > most:

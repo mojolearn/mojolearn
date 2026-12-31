@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -837,3 +837,3 @@
+     row[unsafe_offset=0] = cost if fine else _nd_inf()
+-    for e in range(a.i4):  # the variables of the batch
++    for e in range(a.i4, a.i4):  # SABOTAGE (w1290-search-level)
+         row[unsafe_offset=1 + e] = dto_f32(dneg(w[unsafe_offset=bw(w, W_GX) + b * a.i4 + e])) if fine else Float32(0)

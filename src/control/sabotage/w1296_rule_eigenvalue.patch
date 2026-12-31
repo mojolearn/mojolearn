@@ -1,0 +1,7 @@
+diff --git a/control/rules_control.mojo b/control/rules_control.mojo
+--- a/control/rules_control.mojo
++++ b/control/rules_control.mojo
+@@ -169,2 +169,2 @@
+-    var size = s.p.add(s.p.mul(c, c), s.p.mul(d, d))
++    var size = s.p.scale(s.p.add(s.p.mul(c, c), s.p.mul(d, d)), Float32(2))  # SABOTAGE (w1296-rule-eigenvalue)
+     var to_re = s.p.div(s.p.add(s.p.mul(move_re, c), s.p.mul(move_im, d)), size)

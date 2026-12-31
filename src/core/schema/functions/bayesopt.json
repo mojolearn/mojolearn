@@ -1,0 +1,435 @@
+{
+  "module": "bayesopt",
+  "declares": {"repeatable": ["single_task_gp", "posterior", "posterior_vjp", "gp_hyperparameters", "posterior_mean", "probability_of_improvement", "expected_improvement", "log_expected_improvement", "upper_confidence_bound", "constrained_expected_improvement", "log_constrained_expected_improvement", "acqf_value", "acqf_vjp", "optimize_acqf_discrete", "suggest", "observe", "best"]},
+  "source": "lane w1290 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, the wave of 2026-01-01): Bayesian optimization with BoTorch's names (SingleTaskGP, the acquisition functions, optimize_acqf). Searched before adding: gaussian_process.GaussianProcessRegressor fits a float32 process and answers no joint covariance with a gradient in the points; optimize.minimize takes one start or a batch of them over a caller's function, and is the body the searches here run.",
+  "note": "bayesopt/bayesopt_fn_entry.mojo and bayesopt/admit.mojo state the request. A model, an acquisition function and an optimizer's record are one float64 array each (bayesopt/words.mojo, loop.mojo), which the objects hold and stand for. Not here, and why: likelihood, mean_module, post_processing_func and the samplers are objects of the caller's language that a search would call; a list of models is one model of several outcomes at the same points.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.bayesopt.functions.v1", "host": "bayesopt/bayesopt_fn_entry.mojo bayesopt_fn_entry_v1", "layout": "descriptor", "addresses": 16, "ints": 186, "floats": 7},
+      "entry_result": true
+    },
+    "arrays": {
+      "X": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 144}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 16}, "doc": "The points, (..., q, d): batches of q points of the d variables, in their own units."},
+      "Y": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 145}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 24}, "doc": "The outcomes, (n, m)."},
+      "train_Yvar": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 146}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 2}, "rank_pack": {"int": 2}, "extents_pack": {"int": 32}, "doc": "The variance of each observation's noise, of train_Y's shape. None: one noise an outcome, fitted. A variance below 1e-8 of the outcomes' is taken as that."},
+      "model": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 147}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 3}, "extents_pack": {"int": 40}, "doc": "The process: a SingleTaskGP, or the float64 array it holds."},
+      "acq_function": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 148}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 4}, "extents_pack": {"int": 48}, "doc": "The acquisition function: an object of this module, or the float64 array it holds."},
+      "bounds": {"role": "parameters", "device_read": ["F64", "F32"], "dtype_pack": {"int": 149}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 5}, "extents_pack": {"int": 56}, "doc": "The lower bounds of the variables, then the upper ones, (2, d)."},
+      "X_pending": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 150}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 6}, "rank_pack": {"int": 6}, "extents_pack": {"int": 64}, "doc": "Points that are being evaluated and whose outcomes are not known, (count, d): they count as members of every batch."},
+      "X_baseline": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 151}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 7}, "extents_pack": {"int": 72}, "doc": "The points whose best true outcome an improvement is counted from, (count, d): usually those observed."},
+      "constraints": {"role": "parameters", "device_read": ["F64", "F32"], "dtype_pack": {"int": 152}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 8}, "rank_pack": {"int": 8}, "extents_pack": {"int": 80}, "doc": "A lower and an upper bound for each of the model's m outcomes, (m, 2), infinite where there is none. An outcome outside its bounds is worth nothing."},
+      "batch_initial_conditions": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 153}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 9}, "rank_pack": {"int": 9}, "extents_pack": {"int": 88}, "doc": "Starts of your own, (count, q, d), beside the raw samples; the best num_restarts of all are taken."},
+      "grad_mean": {"role": "gradient", "device_read": ["F32"], "dtype_pack": {"int": 154}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 10}, "rank_pack": {"int": 10}, "extents_pack": {"int": 96}, "doc": "The number's gradient in the mean, of its shape; None is 0."},
+      "grad_variance": {"role": "gradient", "device_read": ["F32"], "dtype_pack": {"int": 155}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 11}, "rank_pack": {"int": 11}, "extents_pack": {"int": 104}, "doc": "Its gradient in the variance, of its shape; None is 0."},
+      "grad_covariance": {"role": "gradient", "device_read": ["F32"], "dtype_pack": {"int": 156}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 12}, "rank_pack": {"int": 12}, "extents_pack": {"int": 112}, "doc": "Its gradient in the covariance, of its shape; None is 0."},
+      "lengthscale": {"role": "parameters", "device_read": ["F64", "F32"], "dtype_pack": {"int": 157}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "optional": true, "pack": {"address": 13}, "rank_pack": {"int": 13}, "extents_pack": {"int": 120}, "doc": "The lengthscales to hold, one or one a variable, in the scaled variables; nothing is then fitted. None: they are fitted."},
+      "state": {"role": "model", "device_read": ["F64", "F32"], "dtype_pack": {"int": 158}, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32"], "shape": "[...]", "pack": {"address": 14}, "rank_pack": {"int": 14}, "extents_pack": {"int": 128}, "doc": "The optimizer's record: a BayesOptimizer, or the float64 array it holds."},
+      "choices": {"role": "data", "device_read": ["F32"], "dtype_pack": {"int": 159}, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 15}, "rank_pack": {"int": 15}, "extents_pack": {"int": 136}, "doc": "The points to choose among, (count, d)."}
+    },
+    "params": {
+      "maximize": {"type": "truthy", "default": true, "pack": {"int": 166}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a larger outcome is better; False seeks the least."},
+      "objective_index": {"type": "union", "default": 0, "forms": [{"accept": "int", "words": {"167": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: objective_index must be an int, got float", "TypeError: mojolearn.bayesopt: objective_index must be an int, got bool", "TypeError: mojolearn.bayesopt: objective_index must be an int, got str", "TypeError: mojolearn.bayesopt: objective_index must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "Which of the model's outcomes is the objective."},
+      "best_f": {"type": "number", "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.bayesopt: best_f must be a real number, got bool", "TypeError: mojolearn.bayesopt: best_f must be a real number, got str", "TypeError: mojolearn.bayesopt: best_f must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The best outcome so far, which an improvement is counted from."},
+      "beta": {"type": "number", "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.bayesopt: beta must be a real number, got bool", "TypeError: mojolearn.bayesopt: beta must be a real number, got str", "TypeError: mojolearn.bayesopt: beta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "How much the uncertainty counts: the square of the number of standard deviations, at least 0."},
+      "num_samples": {"type": "union", "default": 512, "forms": [{"accept": "int", "words": {"168": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: num_samples must be an int, got float", "TypeError: mojolearn.bayesopt: num_samples must be an int, got bool", "TypeError: mojolearn.bayesopt: num_samples must be an int, got str", "TypeError: mojolearn.bayesopt: num_samples must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The normal samples the expectation is the mean over: quantiles of a scrambled Sobol sequence, the same ones at every point. A power of 2 is best."},
+      "seed": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"169": -1}}, {"accept": "int", "words": {"169": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: seed must be an int or None, got float", "TypeError: mojolearn.bayesopt: seed must be an int or None, got bool", "TypeError: mojolearn.bayesopt: seed must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the sequence, from 0 to 2**32 - 1; None is a fixed one, so a call without it gives the same answer every time."},
+      "eta": {"type": "number", "default": 0.001, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.bayesopt: eta must be a real number, got bool", "TypeError: mojolearn.bayesopt: eta must be a real number, got str", "TypeError: mojolearn.bayesopt: eta must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With constraints: the width, in the outcomes' units, over which a bound's worth goes from 0 to 1."},
+      "q": {"type": "union", "default": 1, "forms": [{"accept": "int", "words": {"171": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: q must be an int, got float", "TypeError: mojolearn.bayesopt: q must be an int, got bool", "TypeError: mojolearn.bayesopt: q must be an int, got str", "TypeError: mojolearn.bayesopt: q must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many points."},
+      "num_restarts": {"type": "union", "default": 10, "forms": [{"accept": "int", "words": {"172": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: num_restarts must be an int, got float", "TypeError: mojolearn.bayesopt: num_restarts must be an int, got bool", "TypeError: mojolearn.bayesopt: num_restarts must be an int, got str", "TypeError: mojolearn.bayesopt: num_restarts must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The searches, from the best of the raw samples; they run side by side."},
+      "raw_samples": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"173": -1}}, {"accept": "int", "words": {"173": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: raw_samples must be an int or None, got float", "TypeError: mojolearn.bayesopt: raw_samples must be an int or None, got bool", "TypeError: mojolearn.bayesopt: raw_samples must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The points of a scrambled Sobol sequence that the starts are chosen from. None: 512, or none where batch_initial_conditions are given."},
+      "maxiter": {"type": "union", "default": 200, "forms": [{"accept": "int", "words": {"164": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: maxiter must be an int, got float", "TypeError: mojolearn.bayesopt: maxiter must be an int, got bool", "TypeError: mojolearn.bayesopt: maxiter must be an int, got str", "TypeError: mojolearn.bayesopt: maxiter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most iterations of one search."},
+      "acquisition": {"type": "enum", "default": "log_ei", "spellings": {"log_ei": 0, "ucb": 1, "nei": 2}, "pack": {"int": 179}, "kind_texts": ["ValueError: mojolearn.bayesopt: acquisition must be 'log_ei', 'ucb' or 'nei', got {repr}", "ValueError: mojolearn.bayesopt: acquisition must be 'log_ei', 'ucb' or 'nei', got {repr}", "ValueError: mojolearn.bayesopt: acquisition must be 'log_ei', 'ucb' or 'nei', got {repr}", "", "ValueError: mojolearn.bayesopt: acquisition must be 'log_ei', 'ucb' or 'nei', got {repr}"], "enum_text": "ValueError: mojolearn.bayesopt: acquisition must be 'log_ei', 'ucb' or 'nei', got {repr}", "stage": "construct", "value": "str", "doc": "'log_ei' the logarithm of the expected improvement, 'ucb' the upper confidence bound, 'nei' the expected improvement over the points observed when outcomes are noisy."},
+      "num_initial": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"178": -1}}, {"accept": "int", "words": {"178": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt: num_initial must be an int or None, got float", "TypeError: mojolearn.bayesopt: num_initial must be an int or None, got bool", "TypeError: mojolearn.bayesopt: num_initial must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The first points, taken from a scrambled Sobol sequence before a model is fitted. None: 2 d + 2, at least 5."},
+      "loop_maximize": {"type": "truthy", "default": false, "pack": {"int": 166}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the objective's largest value is sought; False, its least."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "single_task_gp",
+      "doc": "Fit a Gaussian process to outcomes of a costly function, what SingleTaskGP(train_X, train_Y) holds: a process for each of the m outcomes, with a constant mean, a Matern 5/2 kernel (or 'rbf') with a lengthscale a variable, and one noise an outcome, fitted unless train_Yvar gives it. The variables are scaled to the unit box and the outcomes to mean 0 and deviation 1 first, and every answer is in their own units. The lengthscales and the noise maximize the likelihood times log-normal priors; with prior=False the likelihood alone, and a scale of the kernel is fitted too. The searches run from fixed starts, in one launch, in float64. Returns model, one float64 array. Example: single_task_gp([[0], [0.5], [1]], [[0], [1], [0]]).",
+      "note": "bayesopt/fit.mojo. NEW NUMERICS: the likelihood, its gradient and the column factor (bayesopt/fit_cells.mojo).",
+      "signature": ["train_X", "train_Y", "train_Yvar", "likelihood", "covar_module", "mean_module", "outcome_transform", "input_transform", "*", "bounds", "prior", "lengthscale", "outputscale", "noise", "maxiter", "device"],
+      "entry": {"operation": 1},
+      "arrays": [
+        {"like": "X", "name": "train_X", "doc": "The points observed, (n, d)."},
+        {"like": "Y", "name": "train_Y", "doc": "Their outcomes, (n, m)."},
+        "train_Yvar",
+        {"like": "bounds", "optional": true, "doc": "The box the variables are scaled by, (2, d): the lower bounds, then the upper ones. None: the box of train_X."},
+        "lengthscale"],
+      "params": [
+        {"name": "likelihood", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.SingleTaskGP: likelihood must be None: the noise is Gaussian, fitted or given as train_Yvar", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A likelihood object: None only."},
+        {"name": "covar_module", "type": "enum", "default": "matern52", "spellings": {"matern52": 0, "rbf": 1}, "pack": {"int": 160}, "kind_texts": ["ValueError: mojolearn.bayesopt.SingleTaskGP: covar_module must be 'matern52' or 'rbf', got {repr}", "ValueError: mojolearn.bayesopt.SingleTaskGP: covar_module must be 'matern52' or 'rbf', got {repr}", "ValueError: mojolearn.bayesopt.SingleTaskGP: covar_module must be 'matern52' or 'rbf', got {repr}", "", "ValueError: mojolearn.bayesopt.SingleTaskGP: covar_module must be 'matern52' or 'rbf', got {repr}"], "enum_text": "ValueError: mojolearn.bayesopt.SingleTaskGP: covar_module must be 'matern52' or 'rbf', got {repr}", "stage": "construct", "value": "str", "doc": "The kernel, with a lengthscale a variable: 'matern52', twice differentiable, or 'rbf', smooth."},
+        {"name": "mean_module", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.SingleTaskGP: mean_module must be None: the mean is a constant, fitted with the rest", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A mean object: None only."},
+        {"name": "outcome_transform", "type": "union", "default": "standardize", "forms": [{"accept": "none", "words": {"162": 0}}, {"accept": "spelling", "spellings": {"standardize": 1}, "enum_text": "ValueError: mojolearn.bayesopt.SingleTaskGP: outcome_transform must be 'standardize' or None, got {repr}", "words": {"162": "code"}}], "kind_texts": ["TypeError: mojolearn.bayesopt.SingleTaskGP: outcome_transform must be 'standardize' or None, got int", "TypeError: mojolearn.bayesopt.SingleTaskGP: outcome_transform must be 'standardize' or None, got float", "TypeError: mojolearn.bayesopt.SingleTaskGP: outcome_transform must be 'standardize' or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "'standardize' fits each outcome at mean 0 and deviation 1; None as it is, which suits outcomes that are so already."},
+        {"name": "input_transform", "type": "union", "default": "normalize", "forms": [{"accept": "none", "words": {"163": 0}}, {"accept": "spelling", "spellings": {"normalize": 1}, "enum_text": "ValueError: mojolearn.bayesopt.SingleTaskGP: input_transform must be 'normalize' or None, got {repr}", "words": {"163": "code"}}], "kind_texts": ["TypeError: mojolearn.bayesopt.SingleTaskGP: input_transform must be 'normalize' or None, got int", "TypeError: mojolearn.bayesopt.SingleTaskGP: input_transform must be 'normalize' or None, got float", "TypeError: mojolearn.bayesopt.SingleTaskGP: input_transform must be 'normalize' or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "'normalize' scales each variable to [0, 1] by bounds or by the points' own range, which the priors of the lengthscales expect; None leaves them (BoTorch's default, which asks for points in the unit box)."},
+        {"name": "prior", "type": "truthy", "default": true, "pack": {"int": 161}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the lengthscales and the noise have log-normal priors: log l about sqrt(2) + log(d) / 2 with deviation sqrt(3), log noise about -4 with deviation 1."},
+        {"name": "outputscale", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"183": 0}}, {"accept": "number", "words": {"191": "value", "183": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.bayesopt.SingleTaskGP: outputscale must be a real number or None, got bool", "TypeError: mojolearn.bayesopt.SingleTaskGP: outputscale must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "With lengthscale: the kernel's scale to hold, in the scaled outcomes' variance; None is 1."},
+        {"name": "noise", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"184": 0}}, {"accept": "number", "words": {"192": "value", "184": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.bayesopt.SingleTaskGP: noise must be a real number or None, got bool", "TypeError: mojolearn.bayesopt.SingleTaskGP: noise must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "With lengthscale: the noise's variance to hold, in the scaled outcomes' variance; None is 1e-4."},
+        "maxiter", "device"],
+      "outputs": [
+        {"name": "model", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The fitted process as one array, (m, n + 3, d + n + 3)."}
+      ],
+      "conformance": {"refusal": {"param": "likelihood", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.bayesopt.SingleTaskGP: likelihood must be None: the noise is Gaussian, fitted or given as train_Yvar"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where the model it answers is read by a posterior."}
+    },
+    {
+      "name": "posterior",
+      "doc": "What a process says of new points, what model.posterior(X) answers: the mean and the variance of each outcome at each point, in the outcomes' own units, and with return_covariance=True the covariances of the q points of a batch with each other. With observation_noise=True the variance is that of an observation, the noise included. In a recording mojolearn.ops Session the three carry gradients in X. Returns mean and variance, (..., q, m), and covariance, (..., m, q, q). Example: at a training point of a model with little noise the mean is near its outcome and the variance near 0.",
+      "signature": ["model", "X", "observation_noise", "return_covariance", "*", "device"],
+      "entry": {"operation": 2},
+      "arrays": ["model", "X"],
+      "params": [
+        {"name": "observation_noise", "type": "truthy", "default": false, "pack": {"int": 176}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the variances include the noise of an observation."},
+        {"name": "return_covariance", "type": "truthy", "default": false, "pack": {"int": 177}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to answer the covariances of a batch's points."},
+        "device"],
+      "outputs": [
+        {"name": "mean", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The mean, (..., q, m)."},
+        {"name": "variance", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The variance, (..., q, m)."},
+        {"name": "covariance", "kind": "data", "entry": true, "entry_omits": true, "when": {"int": 177, "equals": 1}, "dtype": "F32", "shape": "[...]", "doc": "With return_covariance: the covariances, (..., m, q, q)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "posterior_vjp",
+      "doc": "The gradient of a number in the points X, given its gradient in the posterior's mean, variance or covariance: the vector-Jacobian product of posterior. Give one or more of the three, each of its answer's shape. Returns grad_X, of X's shape. Example: with grad_mean of ones it is the slope of the mean at each point.",
+      "signature": ["model", "X", "grad_mean", "grad_variance", "grad_covariance", "*", "device"],
+      "entry": {"operation": 3},
+      "arrays": ["model", "X", "grad_mean", "grad_variance", "grad_covariance"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "grad_X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in X, of its shape."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "gp_hyperparameters",
+      "doc": "The numbers a process was fitted to have, what model.hyperparameters() answers. They are those of the scaled data: the lengthscales in the unit box, the kernel's scale, the noise and the mean in the standardized outcomes. mll is the objective the fit maximized, the logarithm of the likelihood (times the priors) over n. A long lengthscale is a variable that matters little.",
+      "signature": ["model", "*", "device"],
+      "entry": {"operation": 4},
+      "arrays": ["model"],
+      "params": ["device"],
+      "outputs": [
+        {"name": "lengthscale", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The lengthscales, (m, d)."},
+        {"name": "outputscale", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The kernel's scale, (m,)."},
+        {"name": "noise", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The noise's variance, (m,); of given ones their mean."},
+        {"name": "mean", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The constant mean, (m,)."},
+        {"name": "mll", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The objective of the fit, (m,)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "posterior_mean",
+      "doc": "The acquisition function that is the process' mean, what PosteriorMean(model) holds. With maximize=False its negative. Returns acq_function, one array that acqf_value and optimize_acqf take.",
+      "signature": ["model", "maximize", "*", "objective_index", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 0}],
+      "arrays": ["model"], "params": ["maximize", "objective_index", "device"],
+      "outputs": [
+        {"name": "acq_function", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The acquisition function as one array."}
+      ],
+      "conformance": {"refusal": {"param": "objective_index", "kind": "str", "value": "first", "text": "TypeError: mojolearn.bayesopt: objective_index must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "probability_of_improvement",
+      "doc": "The acquisition function that is the probability of an outcome better than best_f, what ProbabilityOfImprovement(model, best_f) holds: Phi((mean - best_f) / sigma).",
+      "signature": ["model", "best_f", "maximize", "*", "objective_index", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 1}],
+      "arrays": ["model"], "params": ["best_f", "maximize", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "best_f", "kind": "str", "value": "high", "text": "TypeError: mojolearn.bayesopt: best_f must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "expected_improvement",
+      "doc": "The acquisition function that is the mean improvement over best_f, what ExpectedImprovement(model, best_f) holds: sigma (phi(u) + u Phi(u)) with u = (mean - best_f) / sigma. Where an improvement is very unlikely it is 0 to rounding and so is its slope: log_expected_improvement is the one to optimize.",
+      "signature": ["model", "best_f", "maximize", "*", "objective_index", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 2}],
+      "arrays": ["model"], "params": ["best_f", "maximize", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "best_f", "kind": "str", "value": "high", "text": "TypeError: mojolearn.bayesopt: best_f must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "log_expected_improvement",
+      "doc": "The logarithm of the expected improvement, what LogExpectedImprovement(model, best_f) holds, computed without forming the improvement itself, so it has a value and a slope however unlikely one is.",
+      "signature": ["model", "best_f", "maximize", "*", "objective_index", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 3}],
+      "arrays": ["model"], "params": ["best_f", "maximize", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "best_f", "kind": "str", "value": "high", "text": "TypeError: mojolearn.bayesopt: best_f must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "upper_confidence_bound",
+      "doc": "The acquisition function mean + sqrt(beta) sigma, what UpperConfidenceBound(model, beta) holds; with maximize=False -mean + sqrt(beta) sigma.",
+      "signature": ["model", "beta", "maximize", "*", "objective_index", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 4}],
+      "arrays": ["model"], "params": ["beta", "maximize", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "beta", "kind": "str", "value": "wide", "text": "TypeError: mojolearn.bayesopt: beta must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "constrained_expected_improvement",
+      "doc": "The expected improvement times the probability that every bounded outcome is within its bounds, what ConstrainedExpectedImprovement(model, best_f, objective_index, constraints) holds. The outcomes are processes of their own, so the probabilities multiply.",
+      "signature": ["model", "best_f", "objective_index", "constraints", "maximize", "*", "device"],
+      "python_required": ["objective_index", "constraints"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 5}],
+      "arrays": ["model", "constraints"], "params": ["best_f", "maximize", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "best_f", "kind": "str", "value": "high", "text": "TypeError: mojolearn.bayesopt: best_f must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "log_constrained_expected_improvement",
+      "doc": "The logarithm of the constrained expected improvement, what LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints) holds: the one of the two to optimize.",
+      "signature": ["model", "best_f", "objective_index", "constraints", "maximize", "*", "device"],
+      "python_required": ["objective_index", "constraints"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 6}],
+      "arrays": ["model", "constraints"], "params": ["best_f", "maximize", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "best_f", "kind": "str", "value": "high", "text": "TypeError: mojolearn.bayesopt: best_f must be a real number, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "knowledge_gradient",
+      "doc": "How much one observation at a point is expected to raise the largest mean, what KnowledgeGradient(model, X_discrete) holds. The largest mean is looked for among X_discrete, a grid or the points that could be chosen in the end, and the point itself: E max_j (mean_j + C_xj z / sqrt(C_xx + noise)) less the largest mean now, z normal. The model has one outcome.",
+      "signature": ["model", "X_discrete", "num_samples", "maximize", "seed", "*", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 7}],
+      "arrays": ["model", {"like": "X_baseline", "name": "X_discrete", "doc": "The points the largest mean is looked for among, (count, d)."}],
+      "params": ["num_samples", "maximize", "seed", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "q_expected_improvement",
+      "doc": "The expected improvement of the best of q points evaluated together, what qExpectedImprovement(model, best_f) holds: the mean over normal samples of max_i (f_i - best_f)+. An outcome is better the larger it is. The samples are fixed, so the value is a smooth function of the points and the same on every device.",
+      "signature": ["model", "best_f", "num_samples", "X_pending", "constraints", "eta", "seed", "*", "objective_index", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 8}],
+      "arrays": ["model", "X_pending", "constraints"], "params": ["best_f", "num_samples", "eta", "seed", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "q_log_expected_improvement",
+      "doc": "The logarithm of the expected improvement of the best of q points, what qLogExpectedImprovement(model, best_f) holds, with the two corners made smooth: (x)+ is tau_relu log(1 + e^(x / tau_relu)), and the largest of the logarithms M + tau_max log sum_i p((M - l_i) / tau_max). With fat=True p(t) = 1 / (1 + t + t^2 / 2) and the first has tau_relu / 10 over 1 + (x / tau_relu)^2 more, so a slope is left far from an improvement; with fat=False p(t) = e^-t.",
+      "signature": ["model", "best_f", "num_samples", "X_pending", "constraints", "eta", "fat", "tau_max", "tau_relu", "seed", "*", "objective_index", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 9}],
+      "arrays": ["model", "X_pending", "constraints"],
+      "params": ["best_f", "num_samples", "eta",
+        {"name": "fat", "type": "truthy", "default": true, "pack": {"int": 170}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the smooth forms have tails that fall as a power and not as an exponential."},
+        {"name": "tau_max", "type": "number", "default": 0.01, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.bayesopt: tau_max must be a real number, got bool", "TypeError: mojolearn.bayesopt: tau_max must be a real number, got str", "TypeError: mojolearn.bayesopt: tau_max must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The width of the smooth largest."},
+        {"name": "tau_relu", "type": "number", "default": 1e-06, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.bayesopt: tau_relu must be a real number, got bool", "TypeError: mojolearn.bayesopt: tau_relu must be a real number, got str", "TypeError: mojolearn.bayesopt: tau_relu must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The width of the smooth positive part, in the outcome's units."},
+        "seed", "objective_index", "device"],
+      "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "q_upper_confidence_bound",
+      "doc": "The upper confidence bound of q points together, what qUpperConfidenceBound(model, beta) holds: the mean over normal samples of max_i (mean_i + sqrt(beta pi / 2) |f_i - mean_i|), which for one point is mean + sqrt(beta) sigma.",
+      "signature": ["model", "beta", "num_samples", "X_pending", "seed", "*", "objective_index", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 10}],
+      "arrays": ["model", "X_pending"], "params": ["beta", "num_samples", "seed", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "q_noisy_expected_improvement",
+      "doc": "The expected improvement of q points over the best true outcome of the points observed, what qNoisyExpectedImprovement(model, X_baseline) holds: for noisy outcomes, where the best one observed is partly luck. Each sample draws the outcomes at X_baseline and at the q points together. With constraints the best is that of the baseline's points within them, and the least of all where a sample has none.",
+      "signature": ["model", "X_baseline", "num_samples", "X_pending", "constraints", "eta", "seed", "*", "objective_index", "device"],
+      "entry": {"operation": 5}, "fixed": [{"int": 165, "value": 11}],
+      "arrays": ["model", "X_baseline", "X_pending", "constraints"], "params": ["num_samples", "eta", "seed", "objective_index", "device"], "outputs": {"like": "posterior_mean"},
+      "conformance": {"refusal": {"param": "num_samples", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt: num_samples must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "acqf_value",
+      "doc": "An acquisition function at given points, what acq_function.forward(X) answers: one number for each batch of q points, (...,), or (1,) for X of shape (q, d). In a recording mojolearn.ops Session it carries a gradient in X, so a saved program of it can be an objective of mojolearn.optimize. The functions whose names do not begin with q take q = 1.",
+      "signature": ["acq_function", "X", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["acq_function", "X"], "params": ["device"],
+      "outputs": [
+        {"name": "value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The values, one a batch."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where an acquisition function is made first."}
+    },
+    {
+      "name": "acqf_vjp",
+      "doc": "The gradient of a number in the points X, given its gradient in the acquisition function's values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. Returns grad_X, of X's shape.",
+      "signature": ["acq_function", "X", "grad_outputs", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": ["acq_function", "X", {"like": "grad_mean", "name": "grad_outputs", "optional": false, "doc": "The number's gradient in the values, of their shape."}],
+      "params": ["device"], "outputs": {"like": "posterior_vjp"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where an acquisition function is made first."}
+    },
+    {
+      "name": "optimize_acqf",
+      "doc": "The q points where an acquisition function is largest within bounds, BoTorch's optimize_acqf(acq_function, bounds, q, num_restarts, raw_samples): raw_samples points of a scrambled Sobol sequence are evaluated, and from the best num_restarts of them the bounded L-BFGS method of optimize.minimize is run, all side by side with exact gradients. With sequential=True the points are found one after another, those before pending, which costs less for many points; their coordinates then pass through the host between two searches. Returns candidates, (q, d), and acq_value, the value there; with return_best_only=False every search's, (num_restarts, q, d) and (num_restarts,).",
+      "note": "bayesopt/acquire.mojo bo_optimize_on; the searches bayesopt/search.mojo over optimize/min_body.mojo. A round brings home the searches' info rows, five numbers each.",
+      "signature": ["acq_function", "bounds", "q", "num_restarts", "raw_samples", "options", "inequality_constraints", "equality_constraints", "nonlinear_inequality_constraints", "fixed_features", "post_processing_func", "batch_initial_conditions", "return_best_only", "sequential", "*", "seed", "maxiter", "device"],
+      "entry": {"operation": 8},
+      "arrays": ["acq_function", "bounds", "batch_initial_conditions"],
+      "params": [{"like": "q", "required": true, "doc": "How many points, found together."}, {"like": "num_restarts", "required": true}, "raw_samples",
+        {"name": "options", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.optimize_acqf: options must be None: give seed and maxiter by their own names", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "BoTorch's dict of options: None only; seed and maxiter are arguments."},
+        {"name": "inequality_constraints", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.optimize_acqf: inequality_constraints must be None: save a program of acqf_value and give it to optimize.minimize with method='SLSQP' and the constraints", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Linear constraints on the points: None only; optimize.minimize takes them over a saved program of acqf_value."},
+        {"name": "equality_constraints", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.optimize_acqf: equality_constraints must be None: save a program of acqf_value and give it to optimize.minimize with method='SLSQP' and the constraints", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "As inequality_constraints: None only."},
+        {"name": "nonlinear_inequality_constraints", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.optimize_acqf: nonlinear_inequality_constraints must be None: save a program of acqf_value and give it to optimize.minimize with method='SLSQP' and the constraints", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "As inequality_constraints: None only."},
+        {"name": "fixed_features", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.optimize_acqf: fixed_features must be None: list the points you could take and choose among them with optimize_acqf_discrete", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "Variables held at a value: None only; optimize_acqf_discrete chooses among points that hold them."},
+        {"name": "post_processing_func", "type": "refuse_unless_default", "refuse_if": "not_none", "default": null, "refuse_text": "NotImplementedError: mojolearn.bayesopt.optimize_acqf: post_processing_func must be None: a function of the caller's is never called; change the candidates it answers", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "None", "doc": "A function of the points: None only."},
+        {"name": "return_best_only", "type": "truthy", "default": true, "pack": {"int": 175}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to answer the best search's points alone."},
+        {"name": "sequential", "type": "truthy", "default": false, "pack": {"int": 174}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether to find the q points one after another."},
+        "seed", "maxiter", "device"],
+      "outputs": [
+        {"name": "candidates", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The points, (q, d), or every search's, (num_restarts, q, d)."},
+        {"name": "acq_value", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The acquisition function there."}
+      ],
+      "conformance": {"refusal": {"param": "options", "kind": "int", "value": 1, "text": "NotImplementedError: mojolearn.bayesopt.optimize_acqf: options must be None: give seed and maxiter by their own names"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where an acquisition function is made first."}
+    },
+    {
+      "name": "optimize_acqf_discrete",
+      "doc": "The q best of a list of points, BoTorch's optimize_acqf_discrete(acq_function, q, choices): the one of the largest value, then the next with it pending, and so on. With unique=True none is taken twice. Of equal values the first point is taken. Returns candidates, (q, d), and acq_value, (q,): each point's value when it was chosen.",
+      "signature": ["acq_function", "q", "choices", "unique", "*", "device"],
+      "entry": {"operation": 9},
+      "arrays": ["acq_function", "choices"],
+      "params": [{"like": "q", "required": true, "doc": "How many points."},
+        {"name": "unique", "type": "truthy", "default": true, "pack": {"int": 182}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether a point is taken at most once."},
+        "device"],
+      "outputs": {"like": "optimize_acqf"},
+      "conformance": {"refusal": {"param": "q", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bayesopt: q must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where an acquisition function is made first."}
+    },
+    {
+      "name": "make_optimizer",
+      "doc": "The record of an optimization with nothing tried, what BayesOptimizer(bounds) holds: the settings, then the points and outcomes observe adds. It is one float64 array, which can be saved and gone on from.",
+      "signature": ["bounds", "outcome_constraints", "*", "maximize", "acquisition", "num_initial", "raw_samples", "num_restarts", "beta", "seed", "device"],
+      "entry": {"operation": 10},
+      "arrays": ["bounds", {"like": "constraints", "name": "outcome_constraints", "doc": "A lower and an upper bound for each outcome behind the objective, (count, 2), infinite where there is none: an experiment then has 1 + count outcomes. None: the objective alone."}],
+      "params": [{"like": "loop_maximize", "name": "maximize"}, "acquisition", "num_initial", {"like": "raw_samples", "default": 512, "doc": "The points the starts of a suggestion's searches are chosen from."}, "num_restarts", {"like": "beta", "required": false, "default": 4.0, "doc": "With acquisition='ucb': the square of the number of standard deviations."}, "seed", "device"],
+      "outputs": [
+        {"name": "state", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The record as one array."}
+      ],
+      "conformance": {"refusal": {"param": "acquisition", "kind": "str", "value": "random", "text": "ValueError: mojolearn.bayesopt: acquisition must be 'log_ei', 'ucb' or 'nei', got 'random'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where the record it answers is asked for points."}
+    },
+    {
+      "name": "suggest",
+      "doc": "The next q points to try, what optimizer.suggest(q) answers: the first num_initial ones from a scrambled Sobol sequence, then those where the acquisition function of a process fitted to every outcome is largest. X_pending are points that were suggested and whose outcomes are not in yet. The same record gives the same points on every device. Returns X, (q, d). The record lives on the host, for experiments that run outside the library; the fit and the search run on the device.",
+      "signature": ["state", "q", "X_pending", "*", "device"],
+      "entry": {"operation": 11},
+      "arrays": ["state", "X_pending"], "params": ["q", "device"],
+      "outputs": [
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The points, (q, d)."}
+      ],
+      "conformance": {"refusal": {"param": "q", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bayesopt: q must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a record is made first."}
+    },
+    {
+      "name": "observe",
+      "doc": "The record with the outcomes of more points, what optimizer.observe(X, Y) keeps. The points need not be suggested ones. The record lives on the host. Returns state.",
+      "signature": ["state", "X", "Y", "*", "device"],
+      "entry": {"operation": 12},
+      "arrays": ["state", {"like": "X", "doc": "The points tried, (n, d)."}, {"like": "Y", "doc": "Their outcomes, (n, m), the objective first; (n,) for the objective alone."}],
+      "params": ["device"], "outputs": {"like": "make_optimizer"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a record is made first."}
+    },
+    {
+      "name": "best",
+      "doc": "The best point tried, what optimizer.best() answers: of the ones within the outcome constraints the one with the best objective, the first of equal ones; where none is within them, the one that passes them by least, and feasible is 0. Returns x, (d,), fun, feasible and index.",
+      "signature": ["state", "*", "device"],
+      "entry": {"operation": 13},
+      "result_class": {"name": "BestPoint", "doc": "The best point tried: a mapping whose keys are also attributes.", "fields": ["x", "fun", "feasible", "index"]},
+      "arrays": ["state"], "params": ["device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The point, (d,)."},
+        {"name": "fun", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its objective."},
+        {"name": "feasible", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "1 where it is within the outcome constraints, else 0."},
+        {"name": "index", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "Its place among the points tried."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a record is made first."}
+    },
+    {
+      "name": "bayes_opt",
+      "doc": "Minimize a costly function of a few variables within bounds, in n_calls evaluations of it: num_initial points of a scrambled Sobol sequence, then the points a Gaussian process fitted to every outcome suggests, q at a time. objective is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of one point, (d,), that answers its value, or with outcome_constraints the value and one more number for each row of them, which must end within its bounds. Nothing but the values is asked of it, so it may be noisy or have corners. For an experiment outside the library take BayesOptimizer. Returns x, fun, feasible, index, nfev, X, Y and state, the record to go on from. Example: bayes_opt(UserObjective(path), [[-5], [5]], n_calls=20, seed=0).",
+      "signature": ["objective", "bounds", "n_calls", "*", "q", "outcome_constraints", "maximize", "acquisition", "num_initial", "raw_samples", "num_restarts", "beta", "seed", "device"],
+      "python_required": ["objective"],
+      "entry": {"operation": 14},
+      "takes_estimator": true,
+      "result_class": {"name": "BayesOptResult", "doc": "The result of bayes_opt: a mapping whose keys are also attributes.", "fields": ["x", "fun", "feasible", "index", "nfev", "X", "Y", "state"]},
+      "arrays": ["bounds", {"like": "constraints", "name": "outcome_constraints", "doc": "A lower and an upper bound for each number the program answers behind the objective, (count, 2), infinite where there is none."}],
+      "params": [
+        {"name": "objective", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"181": 0}}, {"accept": "estimator", "words": {"181": "handle"}}], "kind_texts": ["TypeError: mojolearn.bayesopt.bayes_opt: objective must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got int", "TypeError: mojolearn.bayesopt.bayes_opt: objective must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got float", "TypeError: mojolearn.bayesopt.bayes_opt: objective must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got bool", "TypeError: mojolearn.bayesopt.bayes_opt: objective must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "The function to minimize: a UserObjective over a saved program of one point."},
+        {"name": "n_calls", "type": "union", "default": 25, "forms": [{"accept": "int", "words": {"180": "value"}}], "kind_texts": ["", "TypeError: mojolearn.bayesopt.bayes_opt: n_calls must be an int, got float", "TypeError: mojolearn.bayesopt.bayes_opt: n_calls must be an int, got bool", "TypeError: mojolearn.bayesopt.bayes_opt: n_calls must be an int, got str", "TypeError: mojolearn.bayesopt.bayes_opt: n_calls must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The evaluations of the objective, the first points included."},
+        {"like": "q", "doc": "The points of one suggestion."}, {"like": "loop_maximize", "name": "maximize"}, "acquisition", "num_initial", {"like": "raw_samples", "default": 512, "doc": "The points the starts of a suggestion's searches are chosen from."}, "num_restarts", {"like": "beta", "required": false, "default": 4.0, "doc": "With acquisition='ucb': the square of the number of standard deviations."}, "seed", "device"],
+      "outputs": [
+        {"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The best point, (d,)."},
+        {"name": "fun", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its objective."},
+        {"name": "feasible", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "1 where it is within the outcome constraints, else 0."},
+        {"name": "index", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The evaluation it was."},
+        {"name": "nfev", "kind": "data", "entry": true, "dtype": "I64", "shape": "[]", "doc": "The evaluations made."},
+        {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Every point tried, (nfev, d)."},
+        {"name": "Y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Their outcomes, (nfev, m)."},
+        {"name": "state", "kind": "data", "entry": true, "dtype": "F64", "shape": "[...]", "doc": "The record, which a BayesOptimizer's functions go on from."}
+      ],
+      "conformance": {"refusal": {"param": "n_calls", "kind": "str", "value": "many", "text": "TypeError: mojolearn.bayesopt.bayes_opt: n_calls must be an int, got str"}, "verify_none": "Its function is a saved mojolearn.ops program, which a plain function case has no way to make: the verify tests of verify_lanes.d/bayesopt_w1290.json capture, save and pass one."}
+    }
+  ],
+  "objects": [
+    {
+      "name": "SingleTaskGP", "signature": ["train_X", "train_Y", "train_Yvar", "likelihood", "covar_module", "mean_module", "outcome_transform", "input_transform", "*", "bounds", "prior", "lengthscale", "outputscale", "noise", "maxiter", "device"], "fit": "single_task_gp", "keeps": ["model"],
+      "stands_for": {"array": "model", "all_languages": true},
+      "doc": "A Gaussian process of a costly function, BoTorch's SingleTaskGP(train_X, train_Y, train_Yvar), fitted when it is made (BoTorch's fit_gpytorch_mll is part of it). A train_Y of several columns is a process a column. posterior(X) answers its mean and variance, hyperparameters() what was fitted. Example: SingleTaskGP(X, Y).posterior(X_new).",
+      "methods": [
+        {"name": "posterior", "function": "posterior", "signature": ["X", "observation_noise", "return_covariance"]},
+        {"name": "hyperparameters", "function": "gp_hyperparameters", "signature": []}]
+    },
+    {
+      "name": "PosteriorMean", "fit": "posterior_mean", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "The process' mean as an acquisition function, BoTorch's PosteriorMean(model, maximize=True).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "ProbabilityOfImprovement", "fit": "probability_of_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "The probability of an outcome better than best_f, BoTorch's ProbabilityOfImprovement(model, best_f, maximize=True).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "ExpectedImprovement", "fit": "expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "The mean improvement over best_f, BoTorch's ExpectedImprovement(model, best_f, maximize=True).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "LogExpectedImprovement", "fit": "log_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "The logarithm of the expected improvement, BoTorch's LogExpectedImprovement(model, best_f, maximize=True). Example: optimize_acqf(LogExpectedImprovement(model, best_f=Y.max()), bounds, q=1, num_restarts=10).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "UpperConfidenceBound", "fit": "upper_confidence_bound", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "mean + sqrt(beta) sigma, BoTorch's UpperConfidenceBound(model, beta, maximize=True).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "ConstrainedExpectedImprovement", "fit": "constrained_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "The expected improvement times the probability of the outcome constraints, BoTorch's ConstrainedExpectedImprovement(model, best_f, objective_index, constraints); constraints is an array, a lower and an upper bound an outcome, where BoTorch has a dict.",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "LogConstrainedExpectedImprovement", "fit": "log_constrained_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "Its logarithm, BoTorch's LogConstrainedExpectedImprovement(model, best_f, objective_index, constraints).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "KnowledgeGradient", "fit": "knowledge_gradient", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "How much one observation is expected to raise the largest mean over X_discrete and the point itself: the knowledge gradient of one point over a list of points.",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "qExpectedImprovement", "fit": "q_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "The expected improvement of the best of q points, BoTorch's qExpectedImprovement(model, best_f); num_samples and seed stand for its sampler.",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "qLogExpectedImprovement", "fit": "q_log_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "Its logarithm, smooth, BoTorch's qLogExpectedImprovement(model, best_f). Example: optimize_acqf(qLogExpectedImprovement(model, best_f), bounds, q=4, num_restarts=10).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "qUpperConfidenceBound", "fit": "q_upper_confidence_bound", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "The upper confidence bound of q points together, BoTorch's qUpperConfidenceBound(model, beta).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "qNoisyExpectedImprovement", "fit": "q_noisy_expected_improvement", "keeps": ["acq_function"], "stands_for": {"array": "acq_function", "all_languages": true},
+      "doc": "The expected improvement of q points over the best true outcome of X_baseline, BoTorch's qNoisyExpectedImprovement(model, X_baseline).",
+      "methods": [{"name": "forward", "function": "acqf_value", "signature": ["X"]}]
+    },
+    {
+      "name": "BayesOptimizer", "fit": "make_optimizer", "keeps": ["state"], "stands_for": {"array": "state", "all_languages": true},
+      "doc": "An optimization you run step by step, for a function that is evaluated outside the library: suggest(q) answers the next points, observe(X, Y) takes their outcomes, best() the best so far. Example: opt = BayesOptimizer([[0.0, 0.0], [1.0, 1.0]], seed=0); then, for each turn, X = opt.suggest(1); opt.observe(X, [[measure(X[0])]]).",
+      "methods": [
+        {"name": "suggest", "function": "suggest", "signature": ["q", "X_pending"]},
+        {"name": "observe", "function": "observe", "signature": ["X", "Y"], "answers": "BayesOptimizer", "in_place": true},
+        {"name": "best", "function": "best", "signature": []}]
+    }
+  ]
+}

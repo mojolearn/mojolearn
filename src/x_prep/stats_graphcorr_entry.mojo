@@ -21,7 +21,7 @@ from core.fn_entry_kit import FnArray, FnIntPtr, FnResult, FN_F64, FN_I64, fn_ar
 from core.resample_index_map import RESAMPLE_KIND_PERM_PAIRINGS, resample_key
 from core.seed_none import seed_of_none, SEED_NONE_SAMPLER
 from core.tails_d64 import d_betaincinv
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from x_prep.stats_lent import StatsLent
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_fit import SF_PUT
@@ -29,7 +29,7 @@ from x_prep.stats_graphcorr import (
     GC_CENTRE, GC_CHEBYSHEV, GC_CHECK, GC_CHECKED, GC_CHUNK, GC_COLUMN, GC_DISTANCE, GC_EUCLIDEAN, GC_FOLD, GC_GIVEN, GC_LABELS,
     GC_MARGIN, GC_NAMED, GC_PACK, GC_PVALUE, GC_RANK, GC_ROW, GC_RUN, GC_SCALE, GC_SQEUCLIDEAN,
 )
-from x_prep.stats_measures_entry import _copy_words, _mint, _w32, _words
+from x_prep.stats_measures_entry import _mint, _w32, _words
 from x_prep.stats_nulls import SN_ARRANGE, SN_MGC
 from x_prep.stats_nulls_run import seed_words, sorted_lines64
 
@@ -119,8 +119,9 @@ def _threshold(n: Int) -> D64:
     return dsub(dmul(d_betaincinv(shape, shape, level), D64_TWO), D64_ONE)
 
 
-def multiscale_graphcorr_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """scipy.stats.multiscale_graphcorr(x, y, compute_distance, reps, workers, is_twosamp, random_state)."""
+def multiscale_graphcorr_fn(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """scipy.stats.multiscale_graphcorr(x, y, compute_distance, reps, workers, is_twosamp, random_state). How many scales the map has is
+    read in the run that writes it, so each answer is a region of that run (x_prep/stats_lent.mojo `run_between`, `carry`)."""
     var xa = fn_array(a, q, 0, 0, -1)
     var ya = fn_array(a, q, 1, 9, -1)
     var xs = _matrix_of(xa, "x")
@@ -196,7 +197,11 @@ def multiscale_graphcorr_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         first += rows
     var pvalue = prog.alloc(2)
     prep_program_stage(prog.program, SN_MGC + GC_PVALUE, 1, stats, reps, pvalue)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+    # (the two counts of scales, the words behind the chosen pair, come home)
+    var at: List[Int] = [stats, place, packed, pvalue]
+    var sizes: List[Int] = [2 * lines, 4, 2 * n * n, 2]
+    var there = List[Int]()
+    var ran = lent.run_between(prog, owners, at, sizes, there)
     var arena = ran.address()
     var worst = max(_int_at(arena, bad_x), _int_at(arena, bad_y))
     if worst == 2:
@@ -212,14 +217,15 @@ def multiscale_graphcorr_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         fields.notice(2, String("The number of replications is low (under 1000), and p-value calculations may be unreliable. ")
                       + "Use the p-value result, with caution!")
     var scalar = List[Int]()
-    _copy_words(fields.alloc(0, scalar), arena, stats, 2)
-    _copy_words(fields.alloc(1, scalar), arena, pvalue, 2)
+    lent.carry(fields, 0, scalar, there[0])
+    lent.carry(fields, 1, scalar, there[3])
     var scales: List[Int] = [_int_at(arena, place + 4), _int_at(arena, place + 5)]
-    _copy_words(fields.alloc(2, scales), arena, packed, 2 * scales[0] * scales[1])
+    lent.carry(fields, 2, scales, there[2])
     var pair: List[Int] = [2]
-    _copy_words(fields.alloc(3, pair), arena, place, 4)
+    lent.carry(fields, 3, pair, there[1])
     var null: List[Int] = [reps]
-    _copy_words(fields.alloc(4, null), arena, stats + 2, 2 * reps)
+    lent.carry(fields, 4, null, there[0], 2)
+    lent.close(fields)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)

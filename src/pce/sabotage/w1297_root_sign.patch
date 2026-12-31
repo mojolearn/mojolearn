@@ -1,0 +1,9 @@
+diff --git a/pce/words.mojo b/pce/words.mojo
+--- a/pce/words.mojo
++++ b/pce/words.mojo
+@@ -134,4 +134,4 @@
+             var left = r
+             for k in range(j):  # small-loop(as above)
+-                left = dsub(left, dmul(lower[i * variables + k], lower[j * variables + k]))
++                left = dmul(left, D64_ONE)  # SABOTAGE w1297-root-sign
+             if i == j:

@@ -1,0 +1,11 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -163,6 +163,6 @@
+     """ST_NOISE. Number t of the noise at place a2; a1: 1 for a predictive program's own; a3: 1 for uniform numbers."""
+     var s = _stream(spec, w, q, VI_PURPOSE_PREDICT if q.a1 != 0 else VI_PURPOSE_DRAW)
+-    w[unsafe_offset=q.a2 + t] = rs_uniform_at(s, UInt64(t), _NONE, _ONE) if q.a3 != 0 else rs_normal_at(s, UInt64(t), _NONE, _ONE)
++    w[unsafe_offset=q.a2 + t] = rs_uniform_at(s, UInt64(t), _NONE, _ONE) if q.a3 == 0 else rs_normal_at(s, UInt64(t), _NONE, _ONE)  # SABOTAGE (w1298-noise-of-the-other-law)
+ 
+ 
+ # ---------------------------------------------------------------- a particle

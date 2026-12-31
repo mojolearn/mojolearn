@@ -12,8 +12,8 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 0, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The numerator coefficients, one-dimensional."},
-        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 5}, "doc": "The denominator coefficients, a[0] != 0."},
+        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 43}, "pack": {"address": 4}, "doc": "The numerator coefficients, one-dimensional."},
+        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 44}, "pack": {"address": 5}, "doc": "The denominator coefficients, a[0] != 0."},
         {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."},
         {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 69}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "doc": "Initial states: x's shape with max(len(a), len(b)) - 1 along the axis."}
       ],
@@ -35,7 +35,7 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 1, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections, sos[:, 3] all ones."},
+        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 43}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections, sos[:, 3] all ones."},
         {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."},
         {"name": "zi", "role": "state", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 69}, "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "optional": true, "pack": {"address": 1}, "doc": "Initial states (n_sections, ..., 2, ...)."}
       ],
@@ -57,8 +57,8 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 2, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The numerator coefficients."},
-        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 5}, "doc": "The denominator coefficients."},
+        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 43}, "pack": {"address": 4}, "doc": "The numerator coefficients."},
+        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 44}, "pack": {"address": 5}, "doc": "The denominator coefficients."},
         {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
@@ -82,7 +82,7 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 3, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections."},
+        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 43}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections."},
         {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
@@ -104,7 +104,7 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 4, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "h", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The FIR taps, one-dimensional, at least one."},
+        {"name": "h", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 43}, "pack": {"address": 4}, "doc": "The FIR taps, one-dimensional, at least one."},
         {"name": "x", "role": "signal", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 67}, "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "pack": {"address": 0}, "doc": "The signal, any rank."}
       ],
       "params": [
@@ -286,8 +286,8 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 11, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The numerator coefficients."},
-        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "pack": {"address": 5}, "doc": "The denominator coefficients."}
+        {"name": "b", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 43}, "pack": {"address": 4}, "doc": "The numerator coefficients."},
+        {"name": "a", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 44}, "pack": {"address": 5}, "doc": "The denominator coefficients."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -305,7 +305,7 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 12, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections."}
+        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 43}, "pack": {"address": 4}, "doc": "(n_sections, 6) sections."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
@@ -744,8 +744,8 @@
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 6, "count": {"int": 65}}],
       "arrays": [
-        {"name": "z", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 67}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.zpk2tf: z of dtype code {dtype} is not a number array", "doc": "The zeros (complex or real), 1-D, or 2-D with one set per row."},
-        {"name": "p", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 69}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.zpk2tf: p of dtype code {dtype} is not a number array", "doc": "The poles (complex or real), 1-D."}
+        {"name": "z", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 67}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.zpk2tf: z of dtype code {dtype} is not a number array", "doc": "The zeros (complex or real), 1-D, or 2-D with one set per row."},
+        {"name": "p", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 69}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.zpk2tf: p of dtype code {dtype} is not a number array", "doc": "The poles (complex or real), 1-D."}
       ],
       "params": [
         {"name": "k", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal.zpk2tf: k must be real numbers, not bool", "TypeError: mojolearn.signal.zpk2tf: k must be real numbers, got {repr}", "TypeError: mojolearn.signal.zpk2tf: k must be real numbers, got {repr}", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|array", "doc": "The gain (one number, or one per row of a 2-D z)."},
@@ -767,8 +767,8 @@
       "dims": {}, "entry_result": true,
       "aux_counts": [{"address": 6, "count": {"int": 65}}],
       "arrays": [
-        {"name": "z", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "dtype_pack": {"int": 67}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.zpk2sos: z of dtype code {dtype} is not a number array", "doc": "The zeros (complex or real), 1-D."},
-        {"name": "p", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "dtype_pack": {"int": 69}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.zpk2sos: p of dtype code {dtype} is not a number array", "doc": "The poles (complex or real), 1-D."}
+        {"name": "z", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 67}, "pack": {"address": 0}, "dtype_text": "TypeError: mojolearn.signal.zpk2sos: z of dtype code {dtype} is not a number array", "doc": "The zeros (complex or real), 1-D."},
+        {"name": "p", "role": "coefficients", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 69}, "pack": {"address": 1}, "dtype_text": "TypeError: mojolearn.signal.zpk2sos: p of dtype code {dtype} is not a number array", "doc": "The poles (complex or real), 1-D."}
       ],
       "params": [
         {"name": "k", "type": "number_list", "default": null, "required": true, "pack": {"address": 6}, "scalar_as_list": "all", "kind_texts": ["", "", "TypeError: mojolearn.signal.zpk2sos: k must be a real number, not bool", "TypeError: mojolearn.signal.zpk2sos: k must be a real number, got {repr}", "TypeError: mojolearn.signal.zpk2sos: k must be a real number, got {repr}", "", ""], "stage": "fit_x", "value": "int|float|list|tuple|array", "doc": "The gain (a real number)."},
@@ -790,7 +790,7 @@
       "entry": {"table": "mojolearn.signal.functions.v1", "operation": 31, "host": "signal/fn_entry.mojo signal_fn_entry_v1", "layout": "descriptor", "addresses": 12, "ints": 80, "floats": 14},
       "dims": {}, "entry_result": true,
       "arrays": [
-        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "pack": {"address": 4}, "doc": "The sections, (n_sections, 6)."}
+        {"name": "sos", "role": "coefficients", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 43}, "pack": {"address": 4}, "doc": "The sections, (n_sections, 6)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}

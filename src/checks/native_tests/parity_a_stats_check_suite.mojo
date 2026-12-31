@@ -19,7 +19,7 @@ fixtures; these are the bounds and words around them, on the core's own function
                            `st_multitest_levels`: (NaN, NaN) for no test, alphacBonf = alpha / m and
                            alphacSidak = 1 - (1 - alpha)^(1 / m) (m = 1: 1 - 0.95, word for word)
     check_trim_sizes       `st_trim_sizes`: Yuen's g = int(m * trim) for every m = 0 .. max(nx, ny); none for trim 0
-    check_t_interval       `st_t_ci`: TtestResult.confidence_interval with df 10, standard error 2, estimate 1:
+    check_t_interval       `fi_t_interval_unit`: TtestResult.confidence_interval with df 10, standard error 2, estimate 1:
                            two-sided 0.95 is 1 -+ 2 t(0.975, 10), 'less' (-inf, 1 + 2 t(0.95, 10)), 'greater'
                            (1 - 2 t(0.95, 10), inf); t(0.975, 10) = 2.2281388519649385 and t(0.95, 10) =
                            1.8124611228107335 (Student's t quantiles, SciPy's stdtrit; the printed tables' 2.228 and
@@ -30,15 +30,16 @@ Every check's cases are independent units across the host cores (`check_cases`).
 from std.math import isnan, isinf
 from checks.native_tests.testsuite_cases import check_cases, require
 from x_prep.stats_tests_run import (
-    st_mwu_words, st_signed_rank_hw, st_multitest_method, st_multitest_levels, st_trim_sizes, st_t_ci,
+    st_mwu_words, st_signed_rank_hw, st_multitest_method, st_multitest_levels, st_trim_sizes,
 )
+from x_prep.common import FP, IP
+from x_prep.stats_finish import fi_t_interval_unit
 from x_prep.stats_tests import ST_M_ASYMPTOTIC, ST_M_EXACT, ST_M_AUTO, ST_F_FITS, ST_ALT_TWO, ST_ALT_LESS, ST_ALT_GREATER
 from core.padjust_words import (
     ADJ_BONFERRONI, ADJ_SIDAK, ADJ_HOLM, ADJ_HOLM_SIDAK, ADJ_BH, ADJ_BY, MT_SIMES_HOCHBERG, MT_HOMMEL, MT_FDR_TSBH,
     MT_FDR_TSBKY, MT_FDR_GBS, MT_LFDR,
 )
 
-comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
 comptime _T975_10 = 2.2281388519649385
 comptime _T95_10 = 1.8124611228107335
 
@@ -162,19 +163,14 @@ def _near(got: Float64, want: Float64) -> Bool:
 
 
 def t_ci_case(unit: Int) raises:
-    var df: List[Float64] = [10.0]
-    var se: List[Float64] = [2.0]
-    var est: List[Float64] = [1.0]
-    var bounds = List[Float64](length=2, fill=0.0)
+    # the program's arena: df, the standard error, the estimate, the level, then the two ends, each a binary64 word (two float32 words)
+    var arena: List[Float64] = [10.0, 2.0, 1.0, 0.95, 0.0, 0.0]
     var alt = ST_ALT_TWO if unit == 0 else (ST_ALT_LESS if unit == 1 else ST_ALT_GREATER)
-    st_t_ci(_F64P(unsafe_from_address=Int(df.unsafe_ptr())), _F64P(unsafe_from_address=Int(se.unsafe_ptr())),
-            _F64P(unsafe_from_address=Int(est.unsafe_ptr())), 1, alt, 0.95,
-            _F64P(unsafe_from_address=Int(bounds.unsafe_ptr())))
-    _ = len(df)  # read through their addresses above
-    _ = len(se)
-    _ = len(est)
-    var lo = bounds[0]
-    var hi = bounds[1]
+    var given: List[Int32] = [0, 2, 4, 6, Int32(alt), 8, 1]
+    fi_t_interval_unit(0, FP(unsafe_from_address=Int(arena.unsafe_ptr())), IP(unsafe_from_address=Int(given.unsafe_ptr())))
+    _ = len(given)  # read through its address above
+    var lo = arena[4]
+    var hi = arena[5]
     if unit == 0:
         require(_near(lo, 1.0 - 2.0 * _T975_10) and _near(hi, 1.0 + 2.0 * _T975_10),
                 "two-sided 0.95: (" + String(lo) + ", " + String(hi) + ")")

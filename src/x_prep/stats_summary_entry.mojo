@@ -25,7 +25,9 @@ functions at the same places):
     form, 19 axis, 20 the lower limit given, 21 nan_policy, 22 the upper limit given, 23 the lower limit inclusive, 24
     the upper one, 25 keepdims, 26 bias (zmap: scored by itself), 27 fisher, 28 normalize (skew, kurtosis: 0 for equal values), 29 moment's order form (1 a number, 2 an array), 30
     the orders' count, 31 moment's center given, 32 axis's sequence count, 33 kstat's n, 34 trim1's tail (0 right,
-    1 left), 35 the scale's form (1 a number, 2 'normal'), 36 the centre (0 median, 1 mean)
+    1 left), 35 the scale's form (1 a number, 2 'normal'), 36 the centre (0 median, 1 mean),
+    37 and 38 the dtype words of the two arrays (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay
+    there)
   floats (SU_FN_FLOATS): 0 the lower limit (circular: low), 1 the upper (circular: high), 2 the power, proportiontocut or
     moment's order, 3 ddof, 4 scale, 5 moment's center
 THE RESULT: a RESULT this entry mints: the plain arrays as the field "result", mode's `mode` and `count`,
@@ -45,7 +47,8 @@ from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnF64Ptr, FnIntPtr, FnResult, FN_F32, FN_F64, FN_I64, fn_numbers
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from x_prep.axis_plan import _Plan, _aligned, _broadcast, _count, _desc, _plan_of, _src_strides
-from x_prep.fn_prog_run import FnProgRun, fn_prog_run, fn_select_plan
+from x_prep.fn_prog_run import FnProgRun
+from x_prep.stats_lent import StatsLent
 from x_prep.order_quantile import ORDER_MEDIAN, ORDER_OMIT_NAN
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
@@ -54,7 +57,7 @@ from x_prep.stats_ktests import SK_ABSDEV, SK_BLOCK, SK_TRIM, SK_TRIM_FIN
 from x_prep.stats_ktests_entry import _centres, _cut_check, _fill, _nan64
 from x_prep.stats_measures import SM_FLAG_INT_BELOW
 from x_prep.stats_measures_entry import (
-    _axis_form, _axis_set, _copy_words, _first_array, _flag_word, _fsum_tree, _laid, _mint, _refuse_if, _second_array,
+    _axis_form, _axis_set, _first_array, _flag_word, _fsum_tree, _laid, _mint, _refuse_if, _second_array,
     _single_plan, _sorted_lines, _w32, _words, _AXIS_NONE, _NP_OMIT, _NP_RAISE, _Request,
 )
 from x_prep.stats_summary import (
@@ -97,7 +100,7 @@ comptime SU_FN_DIRECTIONAL = 26
 comptime SU_FN_OPERATION_COUNT = 27
 comptime SU_FN_OPERATIONS = "0 gmean -;1 hmean -;2 pmean p;3 tmean limits;4 tvar limits;5 tstd limits;6 tsem limits;7 tmin lowerlimit;8 tmax upperlimit;9 moment order;10 skew -;11 kurtosis -;12 variation ddof;13 gstd ddof;14 kstat -;15 kstatvar -;16 circmean high;17 circvar high;18 circstd high;19 gzscore ddof;20 zmap ddof;21 mode -;22 trim_mean proportiontocut;23 trimboth proportiontocut;24 trim1 proportiontocut;25 median_abs_deviation scale;26 directional_stats -"
 comptime SU_FN_ADDRESSES = 4
-comptime SU_FN_INTS = 37
+comptime SU_FN_INTS = 39
 comptime SU_FN_FLOATS = 6
 
 comptime _A_SECOND = 1
@@ -125,6 +128,8 @@ comptime _Q_KSTAT_N = 33
 comptime _Q_TAIL = 34
 comptime _Q_SCALE_FORM = 35
 comptime _Q_CENTRE = 36
+comptime _Q_FIRST_DTYPE = 37
+comptime _Q_SECOND_DTYPE = 38
 comptime _F_LOW = 0
 comptime _F_HIGH = 1
 comptime _F_POWER = 2
@@ -224,8 +229,8 @@ struct _Reduction(Movable):
         prep_program_stage(self.prog.program, SU_COUNT, cnt, rec, fl, word)
         return _fsum_tree(self.prog, fl, cnt)
 
-    def run(mut self) raises -> FnProgRun:
-        return fn_prog_run(fn_select_plan().route, self.prog, self.owners)
+    def run(mut self, mut lent: StatsLent, mut fields: FnResult) raises -> FnProgRun:
+        return lent.run(self.prog, self.owners, fields)
 
 
 def _raise_nan(arena: Int, word: Int) raises:
@@ -248,7 +253,7 @@ def _paired_plan(a: FnIntPtr, q: FnIntPtr, xd: List[Int], wd: List[Int]) raises 
     return _plan_of(tgt, _axis_set(a, q, rank), -1)
 
 
-def _weighted_mean(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _weighted_mean(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.gmean(a, axis=0, dtype=None, weights=None), hmean(a, axis=0, dtype=None, *, weights=None) and
     pmean(a, p, *, axis=0, dtype=None, weights=None), each with nan_policy and keepdims: the weighted mean of log x, 1 / x
     or x^p, mapped back."""
@@ -293,21 +298,22 @@ def _weighted_mean(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
         r.form(SUF_LINPOW, spread, centre, dst)
     else:
         r.form(form, rec, 0, dst)
-    var ran = r.run()
+    var fields = _one_field(FN_F64)
+    lent.put(fields, 0, _answer_shape(q, pl), dst)
+    var ran = r.run(lent, fields)
     var arena = ran.address()
     if nanw >= 0:
         _raise_nan(arena, nanw)
-    var fields = _one_field(FN_F64)
     if outside >= 0 and _w32(arena, outside) > Float32(0):
         fields.notice(MEMBER_NOTICE_CATEGORY_RUNTIME, String("The harmonic mean" if operation == SU_FN_HMEAN
                       else "The power mean") + " is only defined if all elements are non-negative; otherwise, the result is "
                       + "NaN.")
-    _copy_words(fields.alloc(0, _answer_shape(q, pl)), arena, dst, 2 * pl.d)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
 
-def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _limited(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.tmean(a, limits=None, inclusive=(True, True), axis=None), tvar / tstd / tsem(..., axis=0, ddof=1),
     tmin(a, lowerlimit=None, axis=0, inclusive=True) and tmax(a, upperlimit=None, axis=0, inclusive=True), each with
     nan_policy and keepdims: the mean, the spread or the extremes of the values within the limits. A limit is compared
@@ -341,19 +347,20 @@ def _limited(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int)
         r.form(SUF_MEAN, rec, 0, centre)
         var spread = r.fold(SUT_CENTRAL, limits, centre)
         r.form(SUF_VAR if operation == SU_FN_TVAR else (SUF_STD if operation == SU_FN_TSTD else SUF_SEM), spread, centre, dst)
-    var ran = r.run()
+    var fields = _one_field(FN_F64)
+    lent.put(fields, 0, _answer_shape(q, pl), dst)
+    var ran = r.run(lent, fields)
     var arena = ran.address()
     if policy == _NP_RAISE:
         _raise_nan(arena, nanw)
     if taken >= 0 and _w32(arena, taken) == Float32(0) and (policy == _NP_OMIT or _w32(arena, nanw) == Float32(0)):
         raise Error("ValueError: No array values within given limits")
-    var fields = _one_field(FN_F64)
-    _copy_words(fields.alloc(0, _answer_shape(q, pl)), arena, dst, 2 * pl.d)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
 
-def _two_pass(term: Int, form: Int, flags: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _two_pass(mut lent: StatsLent, term: Int, form: Int, flags: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """A statistic of the values' deviations from their mean (or of their logarithms', SUT_LOGDEV): skew, kurtosis,
     variation, gstd, kstat, kstatvar. SUF_MEAN as `form` stops at the mean (kstat of order 1)."""
     var xa = _first_array(a, q)
@@ -378,26 +385,27 @@ def _two_pass(term: Int, form: Int, flags: Int, a: FnIntPtr, q: FnIntPtr, f: FnF
         r.form(form, spread, centre, dst, flags)
         if term == SUT_LOGDEV:  # SciPy warns of a value at or below 0
             outside = r.count(spread, 2)
-    var ran = r.run()
+    var fields = _one_field(FN_F64)
+    lent.put(fields, 0, _answer_shape(q, pl), dst)
+    var ran = r.run(lent, fields)
     var arena = ran.address()
     if nanw >= 0:
         _raise_nan(arena, nanw)
-    var fields = _one_field(FN_F64)
     if outside >= 0 and _w32(arena, outside) > Float32(0):
         fields.notice(MEMBER_NOTICE_CATEGORY_RUNTIME, "The geometric standard deviation is only defined if all elements "
                       + "are greater than or equal to zero; otherwise, the result is NaN.")
-    _copy_words(fields.alloc(0, _answer_shape(q, pl)), arena, dst, 2 * pl.d)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
 
-def _kstat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, variance: Bool, result: Int) raises:
+def _kstat(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, variance: Bool, result: Int) raises:
     """scipy.stats.kstat(data, n=2, *, axis=None, nan_policy='propagate', keepdims=False) and kstatvar."""
     var n = q[unsafe_offset=_Q_KSTAT_N]
     if variance:
         if n != 1 and n != 2:
             raise Error("ValueError: Only n=1 or n=2 supported.")
-        _two_pass(SUT_CENTRAL, SUF_KSTATVAR1 if n == 1 else SUF_KSTATVAR2, 0, a, q, f, result)
+        _two_pass(lent, SUT_CENTRAL, SUF_KSTATVAR1 if n == 1 else SUF_KSTATVAR2, 0, a, q, f, result)
         return
     if n < 1 or n > 4:
         raise Error("ValueError: k-statistics only supported for 1<=n<=4")
@@ -408,10 +416,10 @@ def _kstat(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, variance: Bool, result: Int) r
         form = SUF_KSTAT3
     elif n == 4:
         form = SUF_KSTAT4
-    _two_pass(SUT_CENTRAL, form, 0, a, q, f, result)
+    _two_pass(lent, SUT_CENTRAL, form, 0, a, q, f, result)
 
 
-def _moment(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _moment(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.moment(a, order=1, axis=0, nan_policy='propagate', *, center=None, keepdims=False): the mean of
     (x - center)^order, one stage an order; an array of orders adds a leading axis (one order of an array keeps it)."""
     var orders: List[Float64] = [f[unsafe_offset=_F_POWER]]
@@ -459,16 +467,16 @@ def _moment(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
             nanw = r.count(rec, 1)
         # the first moment about the mean is 0, not its rounding (SciPy's rule)
         r.form(SUF_MOMENT, rec, centre, dst + 2 * d * k, SU_ZERO if order == 1 and not given else 0)
-    var ran = r.run()
-    var arena = ran.address()
+    lent.put(fields, 0, shape, dst)
+    var ran = r.run(lent, fields)
     if nanw >= 0:
-        _raise_nan(arena, nanw)
-    _copy_words(fields.alloc(0, shape), arena, dst, 2 * d * len(orders))
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
 
-def _circular(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _circular(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.circmean, circvar and circstd(samples, high=2*pi, low=0, axis=None, nan_policy='propagate', *,
     normalize=False (circstd), keepdims=False): the direction, or the length, of the mean of the unit vectors at the
     angles 2 pi x / (high - low)."""
@@ -492,12 +500,12 @@ def _circular(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int
     elif operation == SU_FN_CIRCSTD:
         form = SUF_CIRCSTD
     r.form(form, rec, 0, dst, SU_NORMALIZED if q[unsafe_offset=_Q_NORMALIZE] != 0 else 0)
-    var ran = r.run()
-    var arena = ran.address()
-    if nanw >= 0:
-        _raise_nan(arena, nanw)
     var fields = _one_field(FN_F64)
-    _copy_words(fields.alloc(0, _answer_shape(q, pl)), arena, dst, 2 * pl.d)
+    lent.put(fields, 0, _answer_shape(q, pl), dst)
+    var ran = r.run(lent, fields)
+    if nanw >= 0:
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
@@ -572,7 +580,7 @@ def _two_plans(a: FnIntPtr, q: FnIntPtr, xd: List[Int], yd: List[Int], who: Stri
     return _TwoPlans(_plan_of(tx, red, -1), _plan_of(ty, red, -1))
 
 
-def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _scores(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.zmap(scores, compare, axis=0, ddof=0, nan_policy='propagate') and gzscore(a, *, axis=0, ddof=0,
     nan_policy='propagate'): (score - mean) / std, the mean and deviation compare's (gzscore: of log a, its own), in the
     scores' shape broadcast with compare's kept axes."""
@@ -588,9 +596,8 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
         shape = _aligned(sa.dims, max(len(sa.dims), len(ca.dims)))
     var total = ps.d * ps.n
     var fields = _one_field(FN_F64)
-    var out = fields.alloc(0, shape)
     if total == 0 or pc.n == 0:
-        _fill(out, total, _nan64())
+        _fill(fields.alloc(0, shape), total, _nan64())
         _mint(result, fields)
         return
     var policy = q[unsafe_offset=_Q_NAN_POLICY]
@@ -619,11 +626,11 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
     if not identity:
         var back = r.prog.put_ints(_unlaid_lines(ps))
         prep_program_stage(r.prog.program, SP_ORDER_GATHER, 2 * total, z, back, dst)
-    var ran = r.run()
-    var arena = ran.address()
+    lent.put(fields, 0, shape, dst)
+    var ran = r.run(lent, fields)
     if nanw >= 0:
-        _raise_nan(arena, nanw)
-    _copy_words(out, arena, dst, 2 * total)
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
@@ -631,7 +638,7 @@ def _scores(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) 
 # ---------------------------------------------------------------- the statistics of the sorted values
 
 
-def _mode(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _mode(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.mode(a, axis=0, nan_policy='propagate', keepdims=False): the smallest of the most frequent values and
     its count."""
     var xa = _first_array(a, q)
@@ -640,11 +647,9 @@ def _mode(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var dtypes: List[Int] = [FN_F64, FN_I64]
     var fields = FnResult(names^, dtypes^)
     var shape = _answer_shape(q, pl)
-    var o_mode = fields.alloc(0, shape)
-    var o_count = fields.alloc(1, shape)
     if pl.d == 0 or pl.n == 0:
-        _fill(o_mode, pl.d, _nan64())
-        _fill(o_count, pl.d, 0.0)  # (the integer 0's words too)
+        _fill(fields.alloc(0, shape), pl.d, _nan64())
+        _fill(fields.alloc(1, shape), pl.d, 0.0)  # (the integer 0's words too)
         _mint(result, fields)
         return
     var policy = q[unsafe_offset=_Q_NAN_POLICY]
@@ -659,17 +664,17 @@ def _mode(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(r.prog.program, SU_MODE, r.d, rec, r.nb, seg, r.n, start, 1 if policy == _NP_OMIT else 0, w_mode,
                        w_count)
     var nanw = _flag_word(r.prog, start + 1, 2, r.n, r.d, SM_FLAG_INT_BELOW) if policy == _NP_RAISE else -1
-    var ran = r.run()
-    var arena = ran.address()
+    lent.put(fields, 0, shape, w_mode)
+    lent.put(fields, 1, shape, w_count)
+    var ran = r.run(lent, fields)
     if nanw >= 0:
-        _raise_nan(arena, nanw)
-    _copy_words(o_mode, arena, w_mode, 2 * r.d)
-    _copy_words(o_count, arena, w_count, 2 * r.d)
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
 
-def _sorted_centre(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _sorted_centre(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.trim_mean(a, proportiontocut, axis=0, *, nan_policy='propagate', keepdims=False) (levene's trimmed
     centre) and median_abs_deviation(x, axis=0, center=None, scale=1.0, nan_policy='propagate', *, keepdims=False) (the
     median of levene's distances from the median)."""
@@ -721,17 +726,17 @@ def _sorted_centre(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result
                        _words(r.prog, by), dst)
     if policy == _NP_RAISE and trimmed:
         nanw = _flag_word(r.prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
-    var ran = r.run()
-    var arena = ran.address()
-    if nanw >= 0:
-        _raise_nan(arena, nanw)
     var fields = _one_field(FN_F64)
-    _copy_words(fields.alloc(0, _answer_shape(q, pl)), arena, dst, 2 * d)
+    lent.put(fields, 0, _answer_shape(q, pl), dst)
+    var ran = r.run(lent, fields)
+    if nanw >= 0:
+        _raise_nan(ran.address(), nanw)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
 
-def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _trims(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.trimboth(a, proportiontocut, axis=0) and trim1(a, proportiontocut, tail='right', axis=0): the values
     left along axis once int(proportiontocut n) are cut from both ends of the sorted values or from one, ascending (SciPy
     leaves their order open); numpy's rule sorts NaNs last."""
@@ -779,8 +784,8 @@ def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
             strides[k] = acc
             acc *= dims[k]
         total *= dims[k]
-    var dst = fields.alloc(0, dims)
     if total == 0:
+        _ = fields.alloc(0, dims)
         _mint(result, fields)
         return
     var desc: List[Int] = [rank]
@@ -796,8 +801,9 @@ def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
     var dw_ = r.prog.put_ints(desc)
     var o = r.prog.alloc(total)
     prep_program_stage(r.prog.program, SU_TRIM_TAKE, total, seg, n, start, dw_, low, o)
-    var ran = r.run()
-    _copy_words(dst, ran.address(), o, total)
+    lent.put(fields, 0, dims, o)
+    var ran = r.run(lent, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
@@ -805,7 +811,7 @@ def _trims(operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) r
 # ---------------------------------------------------------------- directional_stats
 
 
-def _directional(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _directional(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.directional_stats(samples, *, axis=0, normalize=True): the vectors run along the last axis (of what is
     left once axis is moved to the front), the observations along axis; their mean over its length, and that length."""
     var xa = _first_array(a, q)
@@ -840,11 +846,9 @@ def _directional(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var names: List[String] = [String("mean_direction"), String("mean_resultant_length")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var o_dir = fields.alloc(0, direction)
-    var o_len = fields.alloc(1, length)
     if groups * w * n == 0:
-        _fill(o_dir, groups * w, _nan64())
-        _fill(o_len, groups, _nan64() if n == 0 else 0.0)
+        _fill(fields.alloc(0, direction), groups * w, _nan64())
+        _fill(fields.alloc(1, length), groups, _nan64() if n == 0 else 0.0)
         _mint(result, fields)
         return
     var prog = EncProgram(xprep_r3("work"))
@@ -873,10 +877,10 @@ def _directional(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var w_dir = prog.alloc(2 * groups * w)
     var w_len = prog.alloc(2 * groups)
     prep_program_stage(prog.program, SU_DIR_FIN, groups, rec, n, w, nb, w_dir, w_len)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    _copy_words(o_dir, arena, w_dir, 2 * groups * w)
-    _copy_words(o_len, arena, w_len, 2 * groups)
+    lent.put(fields, 0, direction, w_dir)
+    lent.put(fields, 1, length, w_len)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -893,42 +897,46 @@ def stats_summary_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: 
                 or not result):
             raise Error("RuntimeError: stats summary entry: the request layout differs")
         var r = _Request(aa, pp, ff)
-        var a = r.a
         var q = r.q
         var f = r.f
+        var lent = StatsLent()
+        lent.array(r.a, q, SU_FN_ADDRESSES, 0, 0, _Q_FIRST_DTYPE)
+        lent.array(r.a, q, SU_FN_ADDRESSES, _A_SECOND, 9, _Q_SECOND_DTYPE)
+        var a = lent.words(r.a)
         if operation == SU_FN_GMEAN or operation == SU_FN_HMEAN or operation == SU_FN_PMEAN:
-            _weighted_mean(operation, a, q, f, result)
+            _weighted_mean(lent, operation, a, q, f, result)
         elif operation >= SU_FN_TMEAN and operation <= SU_FN_TMAX:
-            _limited(operation, a, q, f, result)
+            _limited(lent, operation, a, q, f, result)
         elif operation == SU_FN_MOMENT:
-            _moment(a, q, f, result)
+            _moment(lent, a, q, f, result)
         elif operation == SU_FN_SKEW:
-            _two_pass(SUT_CENTRAL, SUF_SKEW, (SU_BIASED if q[unsafe_offset=_Q_BIAS] != 0 else 0)
+            _two_pass(lent, SUT_CENTRAL, SUF_SKEW, (SU_BIASED if q[unsafe_offset=_Q_BIAS] != 0 else 0)
                       | (SU_LEVEL if q[unsafe_offset=_Q_LEVEL] != 0 else 0), a, q, f, result)
         elif operation == SU_FN_KURTOSIS:
-            _two_pass(SUT_CENTRAL, SUF_KURT, (SU_BIASED if q[unsafe_offset=_Q_BIAS] != 0 else 0)
+            _two_pass(lent, SUT_CENTRAL, SUF_KURT, (SU_BIASED if q[unsafe_offset=_Q_BIAS] != 0 else 0)
                       | (SU_LEVEL if q[unsafe_offset=_Q_LEVEL] != 0 else 0)
                       | (SU_FISHER if q[unsafe_offset=_Q_FISHER] != 0 else 0), a, q, f, result)
         elif operation == SU_FN_VARIATION:
-            _two_pass(SUT_CENTRAL, SUF_VARIATION, 0, a, q, f, result)
+            _two_pass(lent, SUT_CENTRAL, SUF_VARIATION, 0, a, q, f, result)
         elif operation == SU_FN_GSTD:
-            _two_pass(SUT_LOGDEV, SUF_GSTD, 0, a, q, f, result)
+            _two_pass(lent, SUT_LOGDEV, SUF_GSTD, 0, a, q, f, result)
         elif operation == SU_FN_KSTAT or operation == SU_FN_KSTATVAR:
-            _kstat(a, q, f, operation == SU_FN_KSTATVAR, result)
+            _kstat(lent, a, q, f, operation == SU_FN_KSTATVAR, result)
         elif operation >= SU_FN_CIRCMEAN and operation <= SU_FN_CIRCSTD:
-            _circular(operation, a, q, f, result)
+            _circular(lent, operation, a, q, f, result)
         elif operation == SU_FN_GZSCORE or operation == SU_FN_ZMAP:
-            _scores(operation, a, q, f, result)
+            _scores(lent, operation, a, q, f, result)
         elif operation == SU_FN_MODE:
-            _mode(a, q, result)
+            _mode(lent, a, q, result)
         elif operation == SU_FN_TRIM_MEAN or operation == SU_FN_MAD:
-            _sorted_centre(operation, a, q, f, result)
+            _sorted_centre(lent, operation, a, q, f, result)
         elif operation == SU_FN_TRIMBOTH or operation == SU_FN_TRIM1:
-            _trims(operation, a, q, f, result)
+            _trims(lent, operation, a, q, f, result)
         elif operation == SU_FN_DIRECTIONAL:
-            _directional(a, q, result)
+            _directional(lent, a, q, result)
         else:
             raise Error("RuntimeError: unknown stats summary function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

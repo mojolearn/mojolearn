@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -230,4 +230,4 @@
+         here = fresh
+         root = next
+-        total = dadd(total, dmul(here, here))
++        total = dadd(total, D64_ONE)  # SABOTAGE w1297-node-weight-even
+     d0[unsafe_offset=i] = dcanon(x)

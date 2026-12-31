@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -180,3 +180,3 @@
+             x = dadd(x, dmul(im, dfrom_f32(turned.unsafe_load(2 * m))))
+-            y = dadd(y, dmul(re, dfrom_f32(turned.unsafe_load(place))))
++            y = dadd(y, dmul(re, dfrom_f32(turned.unsafe_load(2 * m))))  # SABOTAGE w1288-convolve-partner
+     dst.unsafe_store(2 * e, dto_f32(dcanon(x)))
