@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -158,3 +158,3 @@
+     var fine = deq(_number(w, o, 0, MR_MAGIC), dfrom_int(MODEL_MAGIC))
+-    w[unsafe_offset=bw(w, W_MEAN) + u] = dfma(sd, mean, _number(w, o, 1, MR_YMEAN)) if fine else D64_NAN
++    w[unsafe_offset=bw(w, W_MEAN) + u] = dmul(sd, mean) if fine else D64_NAN  # SABOTAGE (w1290-outcome-mean-lost)
+     var row = w.unsafe_offset(bw(w, W_COV) + u * (f + q))

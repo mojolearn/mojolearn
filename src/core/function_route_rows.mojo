@@ -251,6 +251,8 @@ from core.function_rows_verify_commands import (
 )
 # lane w530-t1 (task T1 of the expose list): the special functions' table (signal/function_rows_special.mojo)
 from signal.function_rows_special import fn_special_route_serves, fn_special_route, FN_SPECIAL_ROUTE_TABLES
+# lane w1290: Bayesian optimization (bayesopt/bayesopt_fn_entry.mojo; the unit bayesopt serves it and holds nothing else)
+from bayesopt.function_rows_bayesopt import fn_bayesopt_route_serves, fn_bayesopt_route, FN_BAYESOPT_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -470,8 +472,11 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_sensitivity_route(table)
     if fn_cvxlayers_route_serves(table):  # lane w1295
         return fn_cvxlayers_route(table)
+    if fn_bayesopt_route_serves(table):  # lane w1290
+        return fn_bayesopt_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
+        + ", " + FN_BAYESOPT_ROUTE_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
         + FN_F1_ROUTE_TABLES + ", " + FN_SPECIAL_TAILS_ROUTE_TABLES + ", " + FN_TAILS_FURTHER_ROUTE_TABLES
         + ", " + FN_TAILS_LAST_ROUTE_TABLES + ", " + FN_STATS_DIST_ROUTE_TABLES + ", " + FN_DIST_FURTHER_ROUTE_TABLES

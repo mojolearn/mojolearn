@@ -1,0 +1,8 @@
+diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
+--- a/bayesopt/acq_cells.mojo
++++ b/bayesopt/acq_cells.mojo
+@@ -780,3 +780,3 @@
+             for j in range(q):  # the points
+-                t = dfma(dneg(dmul(D64_TWO, turned[unsafe_offset=i * q + j])), own[unsafe_offset=j * wide + e], t)
++                t = dfma(D64_ZERO, own[unsafe_offset=j * wide + e], t)  # SABOTAGE (w1290-front-pull-short)
+             gc[unsafe_offset=i * wide + e] = t

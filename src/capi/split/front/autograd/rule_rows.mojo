@@ -69,6 +69,7 @@ from core.split_unit_names import SPLIT_UNIT_CONSTANTS, SPLIT_UNIT_PLOTS  # lane
 from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
 from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
 from core.split_unit_names import SPLIT_UNIT_SENSITIVITY  # lane w1294
+from core.split_unit_names import SPLIT_UNIT_BAYESOPT  # lane w1290
 from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
 from core.split_unit_names import SPLIT_UNIT_CVXLAYERS  # lane w1295
 from core.rule_route import (
@@ -129,6 +130,7 @@ def _holds_rules(unit: Int) -> Bool:
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
       meta                      the sums of shards (training/rule_rows_shards.mojo), the conformal intervals'
                                 (conformal/rule_rows_conformal.mojo) and drawn rows' (resample/rules_drawn.mojo)
+      bayesopt                  the posterior's and the acquisition functions' (bayesopt/rules_bayesopt.mojo)
     AND THE CLASSES' (lane w1110e), beside a unit's functions' or alone:
       linear                    the linear models' and the scalers' (x_linear/rule_rows_models.mojo)
       prepsel                   the preprocessing and selection classes' (x_prep/rule_rows_transformers.mojo)
@@ -175,6 +177,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_NEIGHBORS)
             or unit == SPLIT_UNIT_NEIGHBORS
             or unit == SPLIT_UNIT_CVXLAYERS)
+            or unit == SPLIT_UNIT_NEIGHBORS
+            or unit == SPLIT_UNIT_BAYESOPT)
 
 
 def _names_a_class(name: String) -> Bool:
