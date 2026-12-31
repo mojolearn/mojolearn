@@ -36,7 +36,7 @@ def _parameter_leaf[E: Exec & Movable & Deinitable](
     return h
 
 
-def _replay_handles[E: Exec & Movable & Deinitable](
+def replay_handles[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], p: OpsProgram, mut replay: ControlReplay,
     inputs: List[Int], mut leaves: Dict[Int, Int],
     mut temps: List[Int], recording: Bool,
@@ -78,11 +78,11 @@ def _replay_handles[E: Exec & Movable & Deinitable](
     return outputs^
 
 
-def _decision[E: Exec & Movable & Deinitable](
+def control_decision[E: Exec & Movable & Deinitable](
     mut s: OpsSession[E], condition: OpsProgram, mut replay: ControlReplay, state: List[Int],
     mut leaves: Dict[Int, Int], mut temps: List[Int],
 ) raises -> Bool:
-    var outs = _replay_handles(s, condition, replay, state, leaves, temps, False)
+    var outs = replay_handles(s, condition, replay, state, leaves, temps, False)
     if len(outs) != 1 or s.shape_nd(outs[0]).count() != 1:
         raise Error("ValueError: control-flow condition must return one scalar")
     var value = s.scalar(outs[0])
@@ -220,7 +220,7 @@ def control_vjp_prepare[E: Exec & Movable & Deinitable, KIND: Int](
     return ControlVjpPlan(body^, condition^, other^, is_loop, maximum)
 
 
-def _control_vjp_release[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut st: ControlVjpState) raises:
+def control_vjp_release[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut st: ControlVjpState) raises:
     s._drop_temps(st.temps)
     s.tape.no_grad()
     swap(st.held, s.tape)
@@ -273,32 +273,32 @@ def control_vjp_forward[E: Exec & Movable & Deinitable, KIND: Int](
         var outputs = st.initial.copy()
         if plan.is_loop:
             while True:  # driver-loop: over graph iterations bounded by max_iterations
-                if not _decision(s[], plan.condition, condition_replay, outputs, st.leaves, st.temps):
+                if not control_decision(s[], plan.condition, condition_replay, outputs, st.leaves, st.temps):
                     st.stopped = True
                     break
                 if st.iterations == plan.maximum:
                     break
-                outputs = _replay_handles(s[], body, body_replay, outputs, st.leaves, st.temps, True)
+                outputs = replay_handles(s[], body, body_replay, outputs, st.leaves, st.temps, True)
                 for k in range(len(outputs)):  # driver-loop: over loop state output kinds
                     if s[].shape_nd(outputs[k]).ndim != body.in_shapes[k].ndim:
                         raise Error("ValueError: while_loop body must preserve each state tensor's rank")
                     if s[].int_words[s[]._slot(outputs[k])]:
                         raise Error("ValueError: while_loop state outputs must hold floating-point values")
                 st.iterations += 1
-        elif _decision(s[], plan.condition, condition_replay, st.initial, st.leaves, st.temps):
-            outputs = _replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
+        elif control_decision(s[], plan.condition, condition_replay, st.initial, st.leaves, st.temps):
+            outputs = replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
         else:
-            outputs = _replay_handles(s[], plan.other, other_replay, st.initial, st.leaves, st.temps, True)
+            outputs = replay_handles(s[], plan.other, other_replay, st.initial, st.leaves, st.temps, True)
         st.outputs = outputs^
     except error:
-        _control_vjp_release(s[], st)
+        control_vjp_release(s[], st)
         raise error
     return st^
 
 
 def control_vjp_abort[E: Exec & Movable & Deinitable, KIND: Int](sid: Int, var st: ControlVjpState) raises:
     var s = ops_session[E, KIND](sid)
-    _control_vjp_release(s[], st)
+    control_vjp_release(s[], st)
 
 
 def control_vjp_finish[E: Exec & Movable & Deinitable, KIND: Int](
@@ -384,9 +384,9 @@ def control_vjp_finish[E: Exec & Movable & Deinitable, KIND: Int](
                 s[].steps.release_parked()
                 s[]._code_check()
             except refused:
-                _control_vjp_release(s[], st)
+                control_vjp_release(s[], st)
                 raise refused^
-        _control_vjp_release(s[], st)
+        control_vjp_release(s[], st)
         raise error
-    _control_vjp_release(s[], st)
+    control_vjp_release(s[], st)
     return result^

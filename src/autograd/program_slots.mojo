@@ -50,7 +50,7 @@ from autograd.op_declared import OPL_UNDECLARED
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, shape_text
 from autograd.program_control import _signature
-from autograd.program_control_grad import ControlVjpState, _control_vjp_release, _decision, _replay_handles
+from autograd.program_control_grad import ControlVjpState, control_decision, control_vjp_release, replay_handles
 from autograd.program_entries import program_execute_prepare
 from autograd.program_kept import _keep_owner, replay_kept
 from autograd.program_optimize import _life
@@ -355,13 +355,13 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
         var body_replay = ControlReplay()
         var outputs = List[Int]()
         if same:
-            outputs = _replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
+            outputs = replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
         else:
             var choice_replay = ControlReplay()
-            if _decision(s[], chooser, choice_replay, st.initial, st.leaves, st.temps):
-                outputs = _replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
+            if control_decision(s[], chooser, choice_replay, st.initial, st.leaves, st.temps):
+                outputs = replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
             else:
-                outputs = _replay_handles(s[], otherwise, body_replay, st.initial, st.leaves, st.temps, True)
+                outputs = replay_handles(s[], otherwise, body_replay, st.initial, st.leaves, st.temps, True)
         if len(seeds) != len(outputs):
             raise Error("ValueError: control VJP needs one seed per output")
         if len(values) != len(outputs):
@@ -422,8 +422,8 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             s[].ex.sync()  # no queued launch reads or writes a lent word after the refusal
         except:
             pass  # the refusal below is the error the caller sees
-        _control_vjp_release(s[], st)
+        control_vjp_release(s[], st)
         _slots_back(s[].ex, named)
         raise error
-    _control_vjp_release(s[], st)
+    control_vjp_release(s[], st)
     _slots_back(s[].ex, named)
