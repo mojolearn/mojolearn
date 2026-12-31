@@ -90,13 +90,15 @@ struct ProgramReplay(Movable):
         self.where = where.copy()
         var none = List[Int]()
         var no_ranks = List[Int64]()
-        var keys: List[String] = ["record"]
+        var keys = List[String]()
+        keys.append(String("record"))
         var values = List[SchemaValue]()
         values.append(SchemaValue(SCHEMA_VALUE_BOOL, 0.0, String("")))
         var family = 0
         self.session = verify_c_new(String("Session"), keys, values, family)
         self.family = family
-        var path_keys: List[String] = ["path"]
+        var path_keys = List[String]()
+        path_keys.append(String("path"))
         var path_values = List[SchemaValue]()
         path_values.append(SchemaValue(SCHEMA_VALUE_TEXT, 0.0, path.copy()))
         var loaded = 0
@@ -226,7 +228,9 @@ struct ProgramReplay(Movable):
         shapes.append(Int(ones.unsafe_ptr()))
         dtypes.append(Int64(MEMBER_F32))
         ranks.append(Int64(self.output_rank))
-        var keys: List[String] = ["condition", "otherwise"]
+        var keys = List[String]()
+        keys.append(String("condition"))
+        keys.append(String("otherwise"))
         var values = List[SchemaValue]()
         for _ in range(2):  # small-loop(the two programs of the choice: this one, twice)
             var held = List[Int64](length=1, fill=Int64(self.program))
