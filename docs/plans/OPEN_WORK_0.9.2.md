@@ -2350,9 +2350,10 @@ settings that the rules of OTHER families still take as numbers, each a row of w
 | Function | Setting | What the rule needs |
 |---|---|---|
 | `astro.propagate_orbits`, `kepler_propagate`, `kepler_to_state` and its inverse | `mu`, `j2`, the drag's numbers | WRITTEN by lane w1227 (2026-12-31; not compiled, not run), with `r_eq` and `ballistic_trajectory`'s `g` and drag: each one number or one a body, read where it lies; DECIDED BY the tests `identity.w1227.*` and `astro_check` (docs/families/astro.md) |
-| `signal.whittaker_henderson` | `lamb` | the implicit rule of its solve in the penalty: -x' P x's derivative, one more solve (`src/signal/rules_systems.mojo`); 'reml' chooses its own |
-| `ndimage` Gaussian filters | `sigma` | the kernel's derivative in its width, for a held truncation (`src/image/rules_ndimage.mojo`) |
-| `signal.freqs`, `freqs_zpk` | `worN` given as frequencies | the rational function's derivative in the frequency (`src/signal/rules_systems.mojo`) |
+
+Written by lane w1228 (2026-12-31; not compiled, not run): `signal.whittaker_henderson`'s `lamb`, `signal.freqs` and
+`freqs_zpk`'s `worN` (and the gain `k`), `sigma` of `ndimage`'s four Gaussian filters (docs/families/signal.md "Gradients in a
+setting").
 
 ### The order, and when finite elements are decided (Andrew, 2026-12-30: "add to plan the order and to do it when those other things are in place")
 

@@ -6,7 +6,7 @@ fft and signal, as autograd/rule_family.mojo asks a family for them.
 
   signal/rules_linear.mojo         the Fourier family, lfilter, sosfilt and the convolutions (8840 .. 8847)
   signal/rules_signal2.mojo        zero phase, 2-D, resampling, short-time, densities, chirp, smoothing, wavelets (8930 .. 8949)
-  signal/rules_systems.mojo        filters as numbers, their responses, state spaces and waves, by their own formulas (20400)
+  signal/rules_systems.mojo        filters as numbers, their responses, state spaces and waves, by their own formulas (20400 .. 20402)
   signal/rules_system_input.mojo   the input of lsim, dlsim and system_output (20450)
   x_fft/fft_rule.mojo              the derivative of one pass of a Fourier transform: the numbers the first two's programs hold and
                                    the session's own transforms are handed (RULE_OP_TAPE)
@@ -29,7 +29,9 @@ from signal.rules_signal2 import (
 from signal.rules_system_input import (
     FN_RULE_SYSTEM_INPUT, fn_system_input_find, fn_system_input_rule, fn_system_input_words,
 )
-from signal.rules_systems import SYSTEMS_FIRST, fn_systems_find, fn_systems_outputs, fn_systems_state, fn_systems_words
+from signal.rules_systems import (
+    fn_systems_find, fn_systems_holds, fn_systems_outputs, fn_systems_state, fn_systems_traits, fn_systems_words,
+)
 from x_fft.fft_rule import fft_adjoint_words
 
 
@@ -51,12 +53,16 @@ struct SignalRules(RuleFamily):
     def holds(rule: Int) -> Bool:
         return ((rule >= FN_RULE_LINEAR_FIRST and rule <= FN_RULE_LINEAR_LAST)
                 or (rule >= FN_RULE_SIGNAL2_FIRST and rule <= FN_RULE_SIGNAL2_LAST)
-                or rule == SYSTEMS_FIRST or rule == FN_RULE_SYSTEM_INPUT)
+                or fn_systems_holds(rule) or rule == FN_RULE_SYSTEM_INPUT)
 
     @staticmethod
     def words(name: String) raises -> String:
         # (each name has words in one of the four only)
         return (fn_linear_words(name) + fn_signal2_words(name) + fn_system_input_words(name) + fn_systems_words(name))
+
+    @staticmethod
+    def traits(rule: Int) -> Int:
+        return fn_systems_traits(rule)  # (0 for every rule but the smoother's and the analog responses')
 
     @staticmethod
     def extent_kind(rule: Int) -> Int:
@@ -79,7 +85,7 @@ struct SignalRules(RuleFamily):
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule == SYSTEMS_FIRST
+        return fn_systems_holds(rule)
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:

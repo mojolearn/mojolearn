@@ -3695,7 +3695,8 @@ def coverage_rows(manifest, lanes, est_why, fn_fixture, fn_why, conformance):
 # ---- lane verify-cover2 (2026-12-10): WHICH LANES EXECUTE EACH PUBLIC NAME, from the lanes' own data
 #
 # The coverage listing above says whether a row has a lane OF ITS OWN NAME. A public name is also executed by lanes of
-# other names: a make, a make call, a function call or a named constructor inside another lane's spec, a state a called
+# other names: a make, a make call, a function call (a Session's node of it too: `session_node`) or a named constructor
+# inside another lane's spec, a state a called
 # function or method answers (import_model -> ImportedProgram, CausalLM.stream -> GenerationStream), the class a named
 # constructor builds (Checkpoint.open -> Checkpoint). These are read from each lane's SOURCE (the conformance entry,
 # verify form or function case the generator wrote the lane's statements from) and the manifest, never matched by name.
@@ -3732,16 +3733,32 @@ _CALL_RE = re.compile(r'^    lane\.call_method = String\("([^"]*)"\)|^    var (?
 _NOT_RUN_KEYS = ("same_as", "same_as_function")
 
 
+def session_node(call):
+    """The path of the public function that a call of a Session runs as a node ("" for any other call, and for one the test
+    expects refused): Session.function's value "function" is the path. A function whose equations are saved programs and
+    whose arrays are tensors (sde.sdeint) may be called by its tests in this form alone. An estimator's node ("PCA.fit") has
+    a path too; the reader's own table of functions leaves it out."""
+    if call.get("method") != "function" or call.get("refusal"):
+        return ""
+    for v in call.get("values") or []:
+        if isinstance(v, dict) and v.get("key") == "function" and isinstance(v.get("text"), str):
+            return v["text"]
+    return ""
+
+
 def _source_names(src, top_estimator=True):
-    """(class names, function paths, method names) a lane's source names anywhere in it (`_EXEC_*_KEYS`), except under
-    `_NOT_RUN_KEYS`. `top_estimator` False: the source's own top-level "estimator" (a verify form's lane state) is left
-    to the caller (`lane_executes`: counted only when the lane runs something on it). One walk with an explicit stack
-    (no recursion limit on a deep spec)."""
+    """(class names, function paths, method names) a lane's source names anywhere in it (`_EXEC_*_KEYS`, and the function
+    of a Session's node: `session_node`), except under `_NOT_RUN_KEYS`. `top_estimator` False: the source's own top-level
+    "estimator" (a verify form's lane state) is left to the caller (`lane_executes`: counted only when the lane runs
+    something on it). One walk with an explicit stack (no recursion limit on a deep spec)."""
     classes, functions, methods = set(), set(), set()
     stack = [(src, True)]
     while stack:
         x, top = stack.pop()
         if isinstance(x, dict):
+            node = session_node(x)
+            if node:
+                functions.add(node)
             for key, value in x.items():
                 if key in _NOT_RUN_KEYS:
                     continue

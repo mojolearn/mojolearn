@@ -1,0 +1,8 @@
+diff --git a/image/rules_ndimage.mojo b/image/rules_ndimage.mojo
+--- a/image/rules_ndimage.mojo
++++ b/image/rules_ndimage.mojo
+@@ -478,3 +478,3 @@
+     var odd = order % 2 == 1
+-    var none = String("0.0")
++    var none = lines.cval.copy()  # SABOTAGE w1228-edge-number-kept: the backward's lines continued with cval, not with 0
+     if mode == "constant" or mode == "wrap" or (mode == "reflect" and not odd):

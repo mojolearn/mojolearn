@@ -31,6 +31,7 @@ comptime FINDERS_FIRST = 21765  #: the finders of optimize that take a program (
 #: (decomposition/rules_embeddings.mojo, EMBEDDINGS_FIRST), orbits (astro/rules_orbits.mojo), the quantile transform
 #: (x_prep/rules_quantiles.mojo), an image's graph (image/rules_pixels.mojo), the overlap diagnostics
 #: (causal/rules_overlap.mojo), the bandwidth (cluster/rules_bandwidth.mojo), one each; 21780 is image/rules_fields.mojo's,
+#: 21781 the Gaussian filters' (image/rules_ndimage.mojo),
 #: 21783 pde/rules_field_steps.mojo's
 comptime RECORDS_FIRST = 21784
 comptime FITS_FIRST = 21788

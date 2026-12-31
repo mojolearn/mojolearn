@@ -197,7 +197,7 @@ from autograd.function_rules import (
     member_rule_word,
 )
 from autograd.rule_door import (
-    RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES, RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES,
+    RULE_T_PAIRS, RULE_T_PARTS, RULE_T_VALUES, RULE_T_SOLVER, RULE_T_WARNED, RULE_T_MOVES, RULE_T_LINES,
     RULE_NET_NEEDS as MEMBER_NET_NEEDS, RULE_NET_REPLACES as MEMBER_NET_REPLACES, RULE_NET_AFTER as MEMBER_NET_AFTER,
     RULE_NET_MOVES as MEMBER_NET_MOVES,
     RULE_FIT_OTHER as MEMBER_FIT_OTHER, RULE_FIT_X as MEMBER_FIT_X, RULE_FIT_XY as MEMBER_FIT_XY,
@@ -7298,8 +7298,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         before lane w998, statement for statement, behind ONE test of the plan's word a call: no compare a value (lane
         w998a made two a value). A node that has a value which may be a text keeps lane w998a's loop."""
         # (lane w1106g: a function whose rule takes a gradient in its settings reads a tensor of one element as a number, whatever its
-        # axes, as an estimator's settings are read; one range compare a call of a node that has such a tensor)
-        var setting = (plan.rule_traits & RULE_T_VALUES) != 0  # (lane w1110: one word of the plan, as the range compare was)
+        # axes, as an estimator's settings are read; one range compare a call of a node that has such a tensor. RULE_T_LINES: but a
+        # tensor with an axis stays a line, the frequencies of a response, where one number would be a count: the same one test)
+        var setting = (plan.rule_traits & (RULE_T_VALUES | RULE_T_LINES)) == RULE_T_VALUES  # (lane w1110: one word of the plan)
         if (plan.special & FN_SP_TEXT_VALUE) == 0:
             for k in range(len(plan.args.value_at)):  # small-loop(the tensors that stand for values: one or two)
                 var at = plan.args.value_at[k]
