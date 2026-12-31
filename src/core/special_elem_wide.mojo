@@ -64,7 +64,7 @@ from core.special_elem_eval import (
     SX_NDTR_Z, SX_NRDTRIMN, SX_OBL_ANG1_CV, SX_OBL_RAD1_CV, SX_OBL_RAD2, SX_OBL_RAD2_CV, SX_PBDV_SEQ, SX_PRO_ANG1_CV,
     SX_PRO_CV_SEQ, SX_PRO_RAD1_CV, SX_PRO_RAD2, SX_PRO_RAD2_CV, SX_RGAMMA_Z, SX_RICCATI_JN, SX_ROOTS_CHEBYC,
     SX_ROOTS_SH_LEGENDRE, SX_SHICHI_Z, SX_SICI_Z, SX_SPENCE_Z, SX_SPHERICAL_Z, SX_TKLMBDA, SX_WRIGHT_BESSEL,
-    SX_WRIGHTOMEGA_Z, SX_XLOG1PY_Z, SX_XLOGY_Z, SX_ZETA_Z,
+    SX_WRIGHTOMEGA_Z, SX_XLOG1PY_Z, SX_XLOGY_Z, SX_ZETA_Z, SX_EVAL_SLOPE,
 )
 from core.special_ellip_d64 import sx_ellipj, sx_rj
 from core.special_ellipsoidal_d64 import sx_ellip_harm, sx_ellip_harm_2, sx_ellip_normal
@@ -74,9 +74,12 @@ from core.special_legendre_d64 import (
     assoc_bend, assoc_scale, assoc_scale_step, assoc_slope, half_power, second_first, second_ratio, second_slope,
     second_spread, sphere_bend, sphere_slope, sphere_start, sphere_step, sphere_value,
 )
-from core.special_orth_d64 import (
-    sx_eval_jacobi, sx_eval_sh_jacobi, sx_nodes_chebyshev, sx_nodes_hermite, sx_nodes_jacobi, sx_nodes_laguerre,
+from core.special_orth_d64 import sx_eval_jacobi, sx_eval_sh_jacobi
+from core.special_orth_rule import (
+    orth_rule_node, ORTH_NODE_CHEBYSHEV, ORTH_NODE_CHEBYSHEV_ON, ORTH_NODE_HERMITE, ORTH_NODE_JACOBI, ORTH_NODE_JACOBI_ON,
+    ORTH_NODE_LAGUERRE,
 )
+from core.special_orth_slope_d64 import sx_orth_slope
 from core.special_poly_d64 import (
     PX_GEGENBAUER_START, px_gegenbauer_is_middle, px_gegenbauer_step, px_gegenbauer_value, px_grown, px_is_degree,
 )
@@ -144,6 +147,8 @@ def sx_eval_five[OP: Int](a: D64, b: D64, c: D64, d: D64, e: D64) -> Wide:
     comptime if OP == SX_NCFDTR:
         var place = dto_int(e) - 1
         return _single(sx_noncentral[CONT_NCF](place, d, a, b, c, _of_place(place, d, a, b, c)))
+    elif OP == SX_EVAL_SLOPE:
+        return _single(sx_orth_slope(a, b, c, d, dto_int(e)))
     elif OP == SX_ELLIP_HARM_2:
         return _single(sx_ellip_harm_2(a, b, c, d, e))
     elif OP == SX_PRO_ANG1_CV or OP == SX_OBL_ANG1_CV:
@@ -249,11 +254,11 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
     elif OP == SX_BERNOULLI:
         return _single(sx_bernoulli(i) if deq(a, D64_ZERO) else sx_euler(i))
     elif OP == SX_ROOTS_JACOBI:
-        return _double(sx_nodes_jacobi(dto_int(a), i, b, c, d))
+        return _double(orth_rule_node[ORTH_NODE_JACOBI](dto_int(a), i, b, c, d))
     elif OP == SX_ROOTS_GENLAGUERRE:
-        return _double(sx_nodes_laguerre(dto_int(a), i, b, c))
+        return _double(orth_rule_node[ORTH_NODE_LAGUERRE](dto_int(a), i, b, c, d))
     elif OP == SX_ROOTS_HERMITE:
-        return _double(sx_nodes_hermite(dto_int(a), i, b, c))
+        return _double(orth_rule_node[ORTH_NODE_HERMITE](dto_int(a), i, b, c, d))
     elif OP == SX_ZERO_AT:
         return _single(_zero_of(b, a, dto_int(c)))
     elif OP == SX_BER:
@@ -306,13 +311,10 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
         var s = z_fresnel_zero(i, True)
         var c_zero = z_fresnel_zero(i, False)
         return Wide(s[0], s[1], c_zero[0], c_zero[1])
-    elif OP == SX_ROOTS_CHEBYC:  # Chebyshev's rule stretched to [-2, 2] (c 0), or moved to [0, 1], its weights times d
-        var r = sx_nodes_chebyshev(dto_int(a), i, b)
-        var x = dmul(D64_TWO, r[0]) if deq(c, D64_ZERO) else dmul(D64_HALF, dadd(r[0], D64_ONE))
-        return Wide(x, dmul(r[1], d), D64_ZERO, D64_ZERO)
+    elif OP == SX_ROOTS_CHEBYC:
+        return _double(orth_rule_node[ORTH_NODE_CHEBYSHEV_ON](dto_int(a), i, b, c, d))
     elif OP == SX_ROOTS_SH_LEGENDRE:
-        var r = sx_nodes_jacobi(dto_int(a), i, b, c, d)
-        return Wide(dmul(D64_HALF, dadd(r[0], D64_ONE)), r[1], D64_ZERO, D64_ZERO)
+        return _double(orth_rule_node[ORTH_NODE_JACOBI_ON](dto_int(a), i, b, c, d))
     elif OP == SX_DIRIC:
         return _single(sx_dirichlet(a, b))
     elif OP == SX_TKLMBDA:
@@ -372,7 +374,7 @@ def sx_eval_wide[OP: Int](a: D64, b: D64, c: D64, d: D64, i: Int) -> Wide:
         return _double(sx_pbwa(a, b))
     else:
         comptime assert OP == SX_ROOTS_CHEBYT, "core/special_elem_wide.mojo: unknown operation"
-        return _double(sx_nodes_chebyshev(dto_int(a), i, b))
+        return _double(orth_rule_node[ORTH_NODE_CHEBYSHEV](dto_int(a), i, b, c, d))
 
 
 @always_inline
