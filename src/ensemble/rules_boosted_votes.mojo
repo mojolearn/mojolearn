@@ -13,12 +13,25 @@ of its vote is not. With m_ti = 1 where member t names row i another class than 
 The votes are read from the state's own staged scores: round t's column times the weights up to t, less the one before, is a_t v_t.
 REFUSED in words: a member without an error (its weight is a fixed number), and what the formula does not give again in float32.
 
+ADABOOSTREGRESSOR'S ANSWER, THROUGH THE FIT, IN ITS TARGETS (audit w1249a). The prediction of a row q is the weighted median of the
+members' predictions: ONE member's, m(q), and which one is a choice. A member's prediction is its leaf's mean of the targets of the
+rows drawn for its round, c_tj how often round t drew row j:
+
+  answer(q) = sum_j c_mj y_j [L_m(j) = L_m(q)] / sum_j c_mj [L_m(j) = L_m(q)],  m = m(q)
+
+The draws and the members' splits stand between the targets at which another row is drawn or another split wins. The weights of the
+rows (sample_weight, and what the losses make of them) only decide the draws: a gradient in sample_weight is refused by its name.
+The fit keeps no draw: a recorded call through it asks the class for them (drawn_rows: the stream, the weights and the members'
+predictions again), and for the leaves of the queries and of the fit's rows (apply).
+REFUSED in words: a member that is no single tree of means (criterion='absolute_error'), told by its leaves or by the formula; two
+members that answer the same at a row by other shares of the targets, where the median has a corner.
+
 CARE: once per node, output and set of shapes; the loop is over the rounds, at most 512. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT
-from autograd.function_rule_rows import _row, _running, row_places
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LT
+from autograd.function_rule_rows import _row, _running, row_places, row_sums
 from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _counting
-from autograd.member_family import ANSWERS_OF_FIT, ANSWERS_OF_X, MEMBER_FIT_TARGET, MEMBER_FIT_WEIGHTS, member_fit_tensors
+from autograd.member_family import ANSWERS_OF_ALL, ANSWERS_OF_FIT, ANSWERS_OF_X, MEMBER_FIT_TARGET, MEMBER_FIT_WEIGHTS, member_fit_tensors
 
 comptime MOST_ROUNDS = 512
 comptime VOTES_WEIGHTS: StaticString = "#estimator_weights_"
@@ -49,6 +62,58 @@ def votes_reads(call: RuleCall, mut names: List[String], mut dims: List[List[Int
     names.append(String(ANSWERS_OF_FIT) + "staged_decision_function")
     dims.append([m, rounds, k])
     return True
+
+
+def drawn_reads(call: RuleCall, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
+    """The leaves of the queries and of the fit's rows, and the rows each round drew; False: no rule for these arguments."""
+    var tensors = member_fit_tensors(call.whole("@fit", 0))
+    var x = call.array("X")
+    var rounds = call.whole(String(VOTES_WEIGHTS), 0)
+    if x < 0 or tensors < 2 or rounds < 1 or rounds > MOST_ROUNDS or call.in_shapes[x].ndim != 2:
+        return False
+    var n = call.in_shapes[x].d[0]
+    var m = call.in_shapes[len(call.in_shapes) - tensors].d[0]
+    if n < 1 or m < 1 or rounds * n * m > _MOST_VALUES:
+        return False
+    names.append(String("#") + ANSWERS_OF_X + "apply")
+    dims.append([n, rounds])
+    names.append(String("#") + ANSWERS_OF_FIT + "apply")
+    dims.append([m, rounds])
+    names.append(String("#") + ANSWERS_OF_ALL + "drawn_rows")
+    dims.append([m, rounds])
+    return True
+
+
+def drawn_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The answer as the mean the median's member answers (module note), -1 where these arguments have none."""
+    var y = s.arg(String(MEMBER_FIT_TARGET))
+    if y < 0 or call.in_ids[call.array(MEMBER_FIT_TARGET)]:
+        return -1
+    var here = s.hold(s.p.transpose(s.others[0]))  # (rounds, queries)
+    var there = s.hold(s.p.transpose(s.others[1]))  # (rounds, rows)
+    var drawn = s.hold(s.p.transpose(s.others[2]))
+    var rounds = s.p.dim(here, 0)
+    var n = s.p.dim(here, 1)
+    var m = s.p.dim(there, 1)
+    if s.p.shapes[y].count() != m or call.out_shape.count() != n:
+        return -1
+    s.refuse(s.p.compare(RULE_LT, here, s.p.full([1, 1], Float32(0))), String("a member is no single tree, whose leaves could be asked"))
+    var often = s.p.reshape(row_sums(s, m, drawn, s.p.full([rounds, m], Float32(1))), [rounds, 1, m])
+    var together = s.p.mul(s.p.compare(RULE_EQ, s.p.reshape(here, [rounds, n, 1]), s.p.reshape(there, [rounds, 1, m])), often)
+    var shares = s.hold(s.p.div(together, s.p.sum(together, [2])))  # (rounds, queries, rows)
+    var line = s.p.reshape(y, [m, 1])
+    var each = s.p.reshape(s.p.matmul(shares, s.p.reshape(s.hold(line), [1, m, 1])), [rounds, n])
+    var known = s.p.reshape(s.answer, [1, n])
+    var told = s.hold(s.formula(String("le(abs(p-a),0.00001*abs(a)+0.000001)"), [String("p"), String("a")], [each, known]))
+    # the members that answer what the median does: one, or several of the same shares
+    var many = s.p.reshape(s.p.sum(told, [0]), [1, n, 1])
+    var one = s.hold(s.p.div(s.p.sum(s.p.mul(shares, s.p.reshape(told, [rounds, n, 1])), [0]), many))  # (1, queries, rows)
+    s.refuse(s.formula(String("t*gt(abs(a-b),0.0001)"), [String("t"), String("a"), String("b")],
+                       [s.p.reshape(told, [rounds, n, 1]), shares, one]),
+             String("two members answer the same there by other rows' targets, where the weighted median has a corner"))
+    var made = s.p.line(s.p.matmul(s.p.reshape(one, [n, m]), line))
+    stated_checked(s, made, s.answer)
+    return made
 
 
 def _named(mut s: RuleStatement, staged: Int, weights: Int) raises -> Int:

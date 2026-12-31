@@ -171,6 +171,18 @@ def member_method_one_on(mut p: RuleProgram, call: RuleCall, state: Int, x: Int,
     return member_shaped(p, p.node(OPS_FUNCTION, [state, x, beyond], words, List[Float32](), ShapeN.of(dims)), dims)
 
 
+def member_method_of_fit(mut p: RuleProgram, call: RuleCall, state: Int, x: Int, y: Int, w: Int, name: String, dims: List[Int]) raises -> Int:
+    """The estimator's own method `name` of what its state was fitted on: the rows `x`, the targets `y`, the sample weights `w` (-1:
+    none), laid out as `dims`. Audit w1249a."""
+    var members = String("{\"@state\": {\"@input\": 0}, \"X\": {\"@input\": 1}, \"y\": {\"@input\": 2}")
+    var given: List[Int] = [state, x, y]
+    if w >= 0:
+        given.append(w)
+        members += ", \"sample_weight\": {\"@input\": 3}"
+    return member_shaped(p, p.node(OPS_FUNCTION, given, fn_node_words(member_path(call, name), members + "}"), List[Float32](),
+                                   ShapeN.of(dims)), dims)
+
+
 def member_method(mut p: RuleProgram, call: RuleCall, state: Int, x: Int, name: String, dims: List[Int]) raises -> Int:
     """The estimator's own method `name` of the matrix `x`, laid out as `dims`."""
     var words = fn_node_words(member_path(call, name),

@@ -1,0 +1,13 @@
+diff --git a/decomposition/rules_neighbour_places.mojo b/decomposition/rules_neighbour_places.mojo
+--- a/decomposition/rules_neighbour_places.mojo
++++ b/decomposition/rules_neighbour_places.mojo
+@@ -30,3 +30,3 @@
+ #: how far the places may be from the minimum by Newton's step, over the greatest coordinate (the derivative is off by as much)
+-comptime _REACH = 0.01
++comptime _REACH = 0.0  # SABOTAGE w1249a-minimum-unasked
+ comptime _HALVINGS = 30
+@@ -59,3 +59,3 @@
+     var size = s.p.sum(s.p.mul(drawn, s.p.sqrt(_apart_squared(s, known))), [1])
+-    s.refuse(s.formula(String("gt(abs(p),0.005*m)"), [String("p"), String("m")], [s.hold(pull), s.p.reshape(s.p.worst(size), [1, 1])]),
++    s.refuse(s.formula(String("0*gt(abs(p),0.005*m)"), [String("p"), String("m")], [s.hold(pull), s.p.reshape(s.p.worst(size), [1, 1])]),
+              String("the places are no minimum of the divergence: more max_iter, or another learning_rate"))

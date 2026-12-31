@@ -11,7 +11,6 @@
 # operation has a gradient now, or is gone, fails the check (REASON): delete it. A star is for a family that holds no mathematics, or for
 # one method of every law: anywhere else it would excuse an operation nobody has read.
 # ---- estimators: trees
-ensemble.AdaBoostRegressor	owed	with the splits standing, a member's leaf is a mean of y over the rows drawn for it, which its state does not show: the fit's y
 ensemble.IsolationForest	decision	the depth a row reaches is constant between the thresholds, and its fit takes no y
 ensemble.RandomTreesEmbedding	decision	the leaf a row reaches is constant between the thresholds
 HistGradientBoostingClassifier	owed	with the splits standing, a leaf is a ratio of sums of gradients: the fit's sample_weight
