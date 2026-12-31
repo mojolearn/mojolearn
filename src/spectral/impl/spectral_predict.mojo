@@ -9,8 +9,8 @@ The rule, its reference (Bengio et al., NIPS 2003; Fowlkes et al., TPAMI
 `spectral/host/spectral_predict_host.mojo`, which is also the CPU spelling.
 This file runs steps 1 to 4 on the device: the fit's own `knn_search` for
 the nearest-neighbors affinity, the slots (one thread per query sorts its k
-neighbor indices, or takes them from the caller's distances; the dense
-affinity and a kernel's are one thread per cell), one
+neighbor indices, or takes them from the caller's distances; a given
+affinity's and a kernel's are the training rows in their places), one
 `nystrom_kernel` thread per query (the degree fold, the square root and the
 projection, each fold over the slots in ascending slot order seeded `+0.0`),
 then `kmeans_predict_device`, the fit's final assignment pass. `mu` is the
@@ -93,27 +93,6 @@ def spectral_slots_knn_kernel(
         vals.unsafe_store(base + s, SPECTRAL_PREDICT_ONE_WAY_EDGE)
 
 
-def spectral_slots_dense_kernel(
-    affinity: MutPointer[Float32, MutAnyOrigin],
-    cols: MutPointer[Int32, MutAnyOrigin],
-    bad: MutPointer[Int32, MutAnyOrigin],
-    n_train_in: Int32,
-    nq_in: Int32,
-):
-    """`spectral_slots_from_dense`, one thread per cell `(q, j)`: slot `j`
-    is training row `j` (the values are the affinity itself); a refused
-    value (`spectral_affinity_refused`, a bit test) folds `q` into `bad`."""
-    var i = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    var w = Int(n_train_in)
-    if i >= Int(nq_in) * w:
-        return
-    var q = i // w
-    var j = i - q * w
-    if spectral_affinity_refused(affinity.unsafe_load(i)):
-        _ = Atomic.min(bad, Int32(q))
-    cols.unsafe_store(i, Int32(j))
-
-
 def spectral_slots_distances_kernel(
     distances: MutPointer[Float32, MutAnyOrigin],
     cols: MutPointer[Int32, MutAnyOrigin],
@@ -132,33 +111,50 @@ def spectral_slots_distances_kernel(
         _ = Atomic.min(bad, Int32(q))
 
 
-def nystrom_kernel(
+def nystrom_kernel[DENSE: Bool](
     dst: MutPointer[Float32, MutAnyOrigin],
     cols: MutPointer[Int32, MutAnyOrigin],
     vals: MutPointer[Float32, MutAnyOrigin],
     diag: MutPointer[Float32, MutAnyOrigin],
     vecs: MutPointer[Float32, MutAnyOrigin],
     mu: MutPointer[Float32, MutAnyOrigin],
+    bad: MutPointer[Int32, MutAnyOrigin],
     width_in: Int32,
     k_in: Int32,
     nq_in: Int32,
 ):
     """Steps 2 and 3 for query `q` (`host_spectral_nystrom`, statement for
-    statement). `vecs` is `n_train x k` row-major; `dst` `n_queries x k`."""
+    statement). `vecs` is `n_train x k` row-major; `dst` `n_queries x k`.
+    DENSE (a given affinity, or a kernel's cells): slot `j` is training row
+    `j` (`spectral_slots_from_dense`), `cols` is not read, and a refused value
+    (`spectral_affinity_refused`, a bit test) folds `q` into `bad`; otherwise
+    the slots' own launch did, and `bad` is not touched."""
     var q = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     if q >= Int(nq_in):
         return
     var w = Int(width_in)
     var k = Int(k_in)
     var deg = Float32(0.0)
-    for s in range(w):
-        if cols.unsafe_load(q * w + s) >= Int32(0):
-            deg = ftz(deg + vals.unsafe_load(q * w + s))
+    comptime if DENSE:
+        var refused = False
+        for s in range(w):
+            var v = vals.unsafe_load(q * w + s)
+            refused = refused or spectral_affinity_refused(v)
+            deg = ftz(deg + v)
+        if refused:
+            _ = Atomic.min(bad, Int32(q))
+            return
+    else:
+        for s in range(w):
+            if cols.unsafe_load(q * w + s) >= Int32(0):
+                deg = ftz(deg + vals.unsafe_load(q * w + s))
     var sd = lap_sqrt_one[DType.float32](deg)  # the Laplacian's one body (spectral/lap_cells.mojo, lane w530-t7)
     for c in range(k):
         var acc = Float32(0.0)
         for s in range(w):
-            var j = Int(cols.unsafe_load(q * w + s))
+            var j = s
+            comptime if not DENSE:
+                j = Int(cols.unsafe_load(q * w + s))
             if j >= 0:
                 var kt = identical_div(
                     vals.unsafe_load(q * w + s), identical_mul(sd, diag.unsafe_load(j))
@@ -251,7 +247,8 @@ def spectral_predict_run(
     var bad = ctx.enqueue_create_buffer[DType.int32](1)
     enqueue_fill[DType.int32](ctx, bad, _SP_NONE)
     var width: Int
-    var d_cols: DeviceBuffer[DType.int32]
+    var dense = False  # the values are one a training row, in its place
+    var d_cols:DeviceBuffer[DType.int32]
     var d_vals: DeviceBuffer[DType.float32]
     var h_idx = ctx.enqueue_create_host_buffer[DType.uint32](1)
     if affinity == SPECTRAL_AFFINITY_NEAREST_NEIGHBORS:
@@ -322,7 +319,7 @@ def spectral_predict_run(
         _ = h_dist^
     elif spectral_is_kernel(affinity):
         # (lane w1087; the other kernels: lane w1289) the fit's own cells, every row of the two sets by the other, where
-        # they lie: a slot, the kept copy, or one upload; then the slots of a given affinity
+        # they lie: a slot, the kept copy, or one upload; read as a given affinity is
         if (not query_rows and len(input) < n_queries * n_features) or (
                 not train_rows and len(train_x) < n_train * n_features):
             raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
@@ -330,19 +327,11 @@ def spectral_predict_run(
         var d_query = query_rows.value().copy() if query_rows else upload_f32(ctx, input)
         var cells = n_queries * n_train
         width = n_train
-        d_cols = ctx.enqueue_create_buffer[DType.int32](cells)
+        dense = True
+        d_cols = ctx.enqueue_create_buffer[DType.int32](1)
         d_vals = ctx.enqueue_create_buffer[DType.float32](cells)
         kernel_cells_device(ctx, d_query, d_train, d_vals, n_queries, n_train, n_features,
                             spectral_kernel_of(affinity, n_neighbors))
-        ctx.enqueue_function[spectral_slots_dense_kernel](
-            d_vals.unsafe_ptr(),
-            d_cols.unsafe_ptr(),
-            bad.unsafe_ptr(),
-            Int32(n_train),
-            Int32(n_queries),
-            grid_dim=((cells + tpb - 1) // tpb, 1, 1),
-            block_dim=(tpb, 1, 1),
-        )
         ctx.synchronize()
         _ = d_query^  # both outlive the launch that reads them
         _ = d_train^
@@ -372,36 +361,27 @@ def spectral_predict_run(
         if (len(query_rows.value()) if query_rows else len(input)) < cells:
             raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
         width = n_train
+        dense = True
         d_vals = ctx.enqueue_create_buffer[DType.float32](cells)
         if query_rows:  # the affinity in a slot (lane w833)
             ctx.enqueue_copy(dst_buf=d_vals, src_buf=query_rows.value().create_sub_buffer[DType.float32](0, cells))
         else:
             ctx.enqueue_copy(dst_buf=d_vals, src_ptr=input.unsafe_ptr())
-        d_cols = ctx.enqueue_create_buffer[DType.int32](cells)
-        ctx.enqueue_function[spectral_slots_dense_kernel](
-            d_vals.unsafe_ptr(),
-            d_cols.unsafe_ptr(),
-            bad.unsafe_ptr(),
-            Int32(n_train),
-            Int32(n_queries),
-            grid_dim=((cells + tpb - 1) // tpb, 1, 1),
-            block_dim=(tpb, 1, 1),
-        )
+        d_cols = ctx.enqueue_create_buffer[DType.int32](1)
     var d_out = ctx.enqueue_create_buffer[DType.float32](n_queries * k)
     var d_labels = ctx.enqueue_create_buffer[DType.uint32](n_queries)
-    ctx.enqueue_function[nystrom_kernel](
-        d_out.unsafe_ptr(),
-        d_cols.unsafe_ptr(),
-        d_vals.unsafe_ptr(),
-        d_diag.unsafe_ptr(),
-        d_vecs.unsafe_ptr(),
-        d_mu.unsafe_ptr(),
-        Int32(width),
-        Int32(k),
-        Int32(n_queries),
-        grid_dim=(qgrid, 1, 1),
-        block_dim=(tpb, 1, 1),
-    )
+    if dense:
+        ctx.enqueue_function[nystrom_kernel[True]](
+            d_out.unsafe_ptr(), d_cols.unsafe_ptr(), d_vals.unsafe_ptr(), d_diag.unsafe_ptr(), d_vecs.unsafe_ptr(),
+            d_mu.unsafe_ptr(), bad.unsafe_ptr(), Int32(width), Int32(k), Int32(n_queries),
+            grid_dim=(qgrid, 1, 1), block_dim=(tpb, 1, 1),
+        )
+    else:
+        ctx.enqueue_function[nystrom_kernel[False]](
+            d_out.unsafe_ptr(), d_cols.unsafe_ptr(), d_vals.unsafe_ptr(), d_diag.unsafe_ptr(), d_vecs.unsafe_ptr(),
+            d_mu.unsafe_ptr(), bad.unsafe_ptr(), Int32(width), Int32(k), Int32(n_queries),
+            grid_dim=(qgrid, 1, 1), block_dim=(tpb, 1, 1),
+        )
     # The slot refusal (the first offending query), before the assignment.
     var first_bad = download_i32(ctx, bad, 1)[0]
     if first_bad != _SP_NONE:
