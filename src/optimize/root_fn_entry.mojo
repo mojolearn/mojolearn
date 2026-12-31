@@ -7,6 +7,9 @@ _minpack_py.py, _nonlin.py, _spectral.py), over the bodies of optimize/roots_bod
 root(method='lm') is least_squares' Levenberg-Marquardt (optimize/lsq_fn_entry.mojo, operation 10 of the optimize table)
 called as it is and answered in root's fields.
 
+A PROGRAM THAT CALLS THE LIBRARY (lane w1255) takes every method here: its evaluations, and its Jacobian by pulls, are replays
+between launches (optimize/roots_asked.mojo).
+
 THE FUNCTION is a UserObjective of n variables that answers n values. The Jacobian is the program's own, exact: jac takes
 None or True, and band, eps and col_deriv, which say how scipy differences one or reads a caller's, change nothing.
 
@@ -21,6 +24,7 @@ from checks.numerics import _nd_inf
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.fn_f5_shared import f5_count, f5_mint, f5_text_field
 from core.result_store import ResultArray
+from optimize.asked_run import AskedObjective
 from optimize.fn_shared import opt_put, opt_put_column, opt_put_int
 from optimize.inner_call import InnerCall
 from optimize.lsq_fn_entry import LSQ_F_FACTOR, leastsq_code, leastsq_message
@@ -31,11 +35,12 @@ from optimize.roots_body import (
     RP_ALPHAMAX, RP_FACTOR, RP_FATOL, RP_FRTOL, RP_HELD_ALPHA, RP_HELD_ALPHAMAX, RP_LEN, RP_SIGMA0, RP_SIGMA_EPS, RP_W0,
     RP_XATOL, RP_XRTOL, RP_XTOL, RQ_DIAG, RQ_HELD, RQ_HELD_RANK, RQ_ITER, RQ_LEN, RQ_LIMIT, RQ_MEMORY, RQ_N, RQ_OUTER,
     RQ_PLAN, RQ_RANK, RQ_REDUCE, RQ_RETAIN, RQ_SEARCH, RQ_SLOTS, RQ_X0, RS_ARMIJO, RS_CHENG, RS_CRUZ, root_row, root_scratch,
-    RP_HELD_W0, RQ_HELD_MEMORY, RQ_LEVELS, RQ_LEVELS_AT, held_scratch,
+    RP_HELD_W0, RQ_HELD_MEMORY, RQ_LEVELS, RQ_LEVELS_AT, asked_slots, held_scratch,
 )
+from optimize.roots_asked import RootAsks, asked_program  # lane w1255
 from optimize.lent_parts import LentParts  # lane w922
 from optimize.row_answers import RowAnswers
-from optimize.search_cells import SU_KRYLOV, SU_KRYLOV_HELD, SU_KRYLOV_SOLVED, SU_ROOT
+from optimize.search_cells import SU_KRYLOV, SU_KRYLOV_HELD, SU_KRYLOV_SOLVED, SU_ROOT, SU_ROOT_ASKED
 from optimize.search_request import (
     S_FULL, S_FUN, S_METHOD, S_OWN, SEARCH_MOST, SearchCall, SearchNotes, SearchOptions, block_put,
     plan_slots, plan_values,
@@ -90,8 +95,11 @@ struct _Solve(Movable):
     var kept: RowAnswers
     var base: Int
     var stride: Int
+    #: lane w1255: the program, where it calls the library (`on`) and so is replayed
+    var asked: AskedObjective
 
-    def __init__(out self, n: Int, count: Int, batched: Bool):
+    def __init__(out self, n: Int, count: Int, batched: Bool, var asked: AskedObjective):
+        self.asked = asked^
         self.kept = RowAnswers(False)
         self.base = 0
         self.stride = 0
@@ -122,7 +130,8 @@ struct _Solve(Movable):
         var x0 = call.put(0, a, parts)
         var d = block_put(a, call.array(1)) if diag else 0
         var at = block_put(a, plan)
-        var slots = plan_slots(plan)
+        # lane w1255: a program that calls the library is replayed between launches (optimize/roots_asked.mojo)
+        var slots = asked_slots(METHOD, self.n) if self.asked.on else plan_slots(plan)
         var q = List[Int32](length=RQ_LEN, fill=Int32(0))
         q[RQ_N] = Int32(self.n)
         q[RQ_PLAN] = Int32(at)
@@ -147,10 +156,30 @@ struct _Solve(Movable):
         var total = self.count * self.row
         var aid = held_scratch(self.held, self.n, self.held_rank, self.held_memory) if self.held != 0 else 0
         aid += 1 + self.levels_words if len(self.levels) > 0 else 0
+        var per = root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank, aid)
+        var asks = RootAsks(METHOD, self.search, self.n, self.count, len(self.asked.args), total, per)
+        if self.asked.on:
+            asks.say(q, call.where)
         var r = SearchRun[DEVICE](
-            a^, q^, total, root_scratch(METHOD, self.n, slots, self.memory, self.outer, self.rank, aid), self.count,
+            a^, q^, asks.words if self.asked.on else total, 1 if self.asked.on else per, self.count,
             self.limit * (len(plan) + self.n * self.n))
         r.lend(parts)
+        if self.asked.on:
+            self._asked[METHOD, DEVICE, INNER](r, asks, call.where)
+        else:
+            self._launch[METHOD, DEVICE, INNER](r)
+        if parts.any():
+            self.kept = RowAnswers(True)
+            self.kept.hold(r)
+            self.stride = RI_LEN
+            self.words = self.kept.numbers(2 * self.n, RI_LEN, self.row, self.count)
+        else:
+            self.base = 2 * self.n
+            self.stride = self.row
+            self.words = r.words(0, total)
+
+    def _launch[METHOD: Int, DEVICE: Bool, INNER: Int](self, r: SearchRun[DEVICE]) raises:
+        """The one launch over the starts of a program that has a plan."""
         comptime if METHOD == ROOT_KRYLOV and INNER != RK_MINRES:
             if len(self.levels) > 0:
                 r.run[SU_KRYLOV_SOLVED + INNER](self.count)
@@ -162,15 +191,20 @@ struct _Solve(Movable):
             r.run[SU_KRYLOV + INNER](self.count)
         else:
             r.run[SU_ROOT + METHOD](self.count)
-        if parts.any():
-            self.kept = RowAnswers(True)
-            self.kept.hold(r)
-            self.stride = RI_LEN
-            self.words = self.kept.numbers(2 * self.n, RI_LEN, self.row, self.count)
+
+    def _asked[METHOD: Int, DEVICE: Bool, INNER: Int](self, r: SearchRun[DEVICE], asks: RootAsks, where: String) raises:
+        """`_launch`'s units of a program that is replayed (lane w1255): the rounds."""
+        comptime if METHOD == ROOT_KRYLOV and INNER != RK_MINRES:
+            if len(self.levels) > 0:
+                asks.run[SU_ROOT_ASKED + SU_KRYLOV_SOLVED + INNER](r, self.asked, where)
+            elif self.held != 0:
+                asks.run[SU_ROOT_ASKED + SU_KRYLOV_HELD + INNER](r, self.asked, where)
+            else:
+                asks.run[SU_ROOT_ASKED + SU_KRYLOV + INNER](r, self.asked, where)
+        elif METHOD == ROOT_KRYLOV:
+            asks.run[SU_ROOT_ASKED + SU_KRYLOV + INNER](r, self.asked, where)
         else:
-            self.base = 2 * self.n
-            self.stride = self.row
-            self.words = r.words(0, total)
+            asks.run[SU_ROOT_ASKED + SU_ROOT + METHOD](r, self.asked, where)
 
     def info(self, t: Int, word: Int) -> Int:
         return Int(self.words[t * self.stride + self.base + word])
@@ -406,7 +440,8 @@ def _apply_object(mut s: _Solve, o: JacobianObject, mut inner: Int, where: Strin
 def root_run[DEVICE: Bool](call: SearchCall) raises:
     """scipy/optimize/_root.py `root`, in its order."""
     var method = call.q[unsafe_offset=S_METHOD]
-    var plan = call.program(S_FUN, "fun")
+    var asked = AskedObjective()
+    var plan = asked_program(call, S_FUN, "fun", asked)
     var batched = False
     var count = 0
     var n = call.starts(0, batched, count)
@@ -447,7 +482,7 @@ def root_run[DEVICE: Bool](call: SearchCall) raises:
     if call.given(1) and method != ROOT_HYBR:
         raise call.refuse("diag is an option of method='hybr'")
     var o = SearchOptions(call)
-    var s = _Solve(n, count, batched)
+    var s = _Solve(n, count, batched, asked^)
     var inf = Float64(_nd_inf())
     var xtol = 1.49012e-08
     if method == ROOT_HYBR:
@@ -602,12 +637,13 @@ def nonlin_run[DEVICE: Bool](call: SearchCall, method: Int) raises:
     """scipy/optimize/_nonlin.py `broyden1`, `broyden2`, `anderson`, `linearmixing`, `diagbroyden`, `excitingmixing` and
     `newton_krylov`: root's method of that name under nonlin_solve's arguments. The answer is x alone, and a solve that
     ends without one is SciPy's NoConvergence."""
-    var plan = call.program(S_FUN, "F")
+    var asked = AskedObjective()
+    var plan = asked_program(call, S_FUN, "F", asked)
     var batched = False
     var count = 0
     var n = call.starts(0, batched, count)
     _square(call, plan, n, "F")
-    var s = _Solve(n, count, batched)
+    var s = _Solve(n, count, batched, asked^)
     var inf = Float64(_nd_inf())
     var given = List[Float64](capacity=5)  # f_tol, f_rtol, x_tol, x_rtol, alpha
     for k in range(5):  # small-loop(five numbers)
@@ -739,7 +775,8 @@ def leastsq_diag(call: SearchCall, n: Int) raises -> List[Float64]:
 
 def fsolve_run[DEVICE: Bool](call: SearchCall) raises:
     """scipy/optimize/_minpack_py.py `fsolve`: hybr, its root alone or with infodict's words, ier and mesg."""
-    var plan = call.program(S_FUN, "func")
+    var asked = AskedObjective()
+    var plan = asked_program(call, S_FUN, "func", asked)
     var batched = False
     var count = 0
     var n = call.starts(0, batched, count)
@@ -751,7 +788,7 @@ def fsolve_run[DEVICE: Bool](call: SearchCall) raises:
     var limit = call.q[unsafe_offset=_I_LIMIT]
     if limit < 0 or limit > SEARCH_MOST:
         raise call.refuse("maxfev must be in [0, 16777216], got " + String(limit))
-    var s = _Solve(n, count, batched)
+    var s = _Solve(n, count, batched, asked^)
     s.p[RP_XTOL] = Float32(xtol)
     s.p[RP_FACTOR] = Float32(call.f[unsafe_offset=_F_FACTOR])
     s.limit = limit if limit > 0 else min(200 * (n + 1), SEARCH_MOST)
@@ -780,7 +817,8 @@ def fsolve_run[DEVICE: Bool](call: SearchCall) raises:
 
 def fixed_point_run[DEVICE: Bool](call: SearchCall) raises:
     """scipy/optimize/_minpack_py.py `fixed_point`: x0 of any shape, the program over its words."""
-    var plan = call.program(S_FUN, "func")
+    var asked = AskedObjective()
+    var plan = asked_program(call, S_FUN, "func", asked)
     if not call.given(0):
         raise Error("TypeError: " + call.where + ": x0 is required")
     var shape = call.shape(0)
@@ -793,7 +831,7 @@ def fixed_point_run[DEVICE: Bool](call: SearchCall) raises:
         raise call.refuse("maxiter must be in [1, 16777216], got " + String(limit))
     if not (call.f[unsafe_offset=_F_XTOL] > 0.0):
         raise call.refuse("xtol must be positive, got " + String(call.f[unsafe_offset=_F_XTOL]))
-    var s = _Solve(n, 1, False)
+    var s = _Solve(n, 1, False, asked^)
     s.p[RP_XTOL] = Float32(call.f[unsafe_offset=_F_XTOL])
     s.limit = limit
     if call.q[unsafe_offset=S_METHOD] == 0:

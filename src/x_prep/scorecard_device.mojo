@@ -730,13 +730,12 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     var total = n1 + n2
     var ctx = x_prep_ctx()
     var d1 = _x_in(ctx, a[unsafe_offset=0], n1 * d)
-    var d2 = ctx.enqueue_create_buffer[DType.float32](max(n2 * d, 1))
+    # (audit w1241a: the second sample as the first, the words of a slot read where they lie; with labels there is none, one word)
+    var d2 = _x_in(ctx, a[unsafe_offset=1], 0 if labelled else n2 * d)
     var dlab = ctx.enqueue_create_buffer[DType.int32](max(n1, 1) if labelled else 1)
     if labelled:
         if n1 > 0:
             ctx.enqueue_copy(dst_buf=dlab, src_ptr=_i(a[unsafe_offset=1]))
-    elif n2 * d > 0:
-        ctx.enqueue_copy(dst_buf=d2, src_ptr=_f(a[unsafe_offset=1]))
     var du = ctx.enqueue_create_buffer[DType.uint64](max(d * total, 1))
     # the exact p-value's edge row and column per column (x_prep/scorecard.mojo sc_ks_exact_words: n1 + n2 + 2)
     var stride = total + 2

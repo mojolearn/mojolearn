@@ -6,14 +6,11 @@ products of the sparse matrix types (sparse/array_product.mojo) are this one bod
 
 Once per call. On the device x and y are device words where the call has them there, host words else; it waits once at the
 runner's making and once at the end. State: none."""
-from max.gpu.host import DeviceBuffer
+from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import answer_land, answer_words, lent_words
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_dtypes import MEMBER_F32
-from core.neural_context import process_ctx
-from core.session_queue import on_session_queue
-from core.structured_context import STRUCTURED_CTX_SLOT
 from operators.cells import operator_move
 from operators.device import OperatorDevice, operator_move_kernel
 from operators.host_run import OperatorHost
@@ -61,10 +58,9 @@ def product_host(var plan: OperatorPlan, x: UF32P, k: Int, y: UF32P) raises:
     _ = len(made)
 
 
-def product_device(var plan: OperatorPlan, x: Int, x_there: Bool, k: Int, y: Int, y_there: Bool) raises:
-    """`product_host` on the device: x and y addresses (module note)."""
-    comptime assert on_session_queue(STRUCTURED_CTX_SLOT), "a lent vector is read on the session's queue"
-    var ctx = process_ctx[STRUCTURED_CTX_SLOT]()
+def product_device(ctx: DeviceContext, var plan: OperatorPlan, x: Int, x_there: Bool, k: Int, y: Int, y_there: Bool) raises:
+    """`product_host` on the device of `ctx`, the queue of what the call lends and of what the plan's leaves have there: x and y
+    addresses (module note)."""
     var n = plan.cols
     var m = plan.rows
     var given = lent_words[DType.float32](ctx, x, n * k, x_there)

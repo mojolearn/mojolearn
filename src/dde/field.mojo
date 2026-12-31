@@ -23,8 +23,11 @@ once a trajectory. No allocation, no state."""
 from checks.numerics import _nd_nan
 from dde.extension import dd_eval, dd_find, dd_row_at
 from dde.words import (
-    DC_T0, DP_AT_HIST, DP_AT_LAG, DP_AT_SIDE, DP_AT_TAU, DP_AT_WEIGHTS, DP_BY_PROGRAM, DP_F, DP_HIST, DP_LAGS, DP_N, DP_PB,
-    DP_TAU, W_KNOWN, W_ROWS, W_SHORT, dp,
+    DC_T0, DP_ASK_D, DP_ASK_ROOM, DP_AT_ASK, DP_AT_HIST, DP_AT_LAG, DP_AT_SIDE, DP_AT_TAU, DP_AT_WEIGHTS, DP_BY_PROGRAM, DP_F,
+    DP_HIST, DP_LAGS, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_PB, DP_TAU, W_KNOWN, W_ROWS, W_SHORT, dp,
+)
+from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
+    STEP_ASK_DELAYS, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_HISTORY, step_ask, step_point,
 )
 from optimize.stepper_field import stepper_load
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_finite, pk_m, pk_s
@@ -55,7 +58,45 @@ def _nothing(ws: FPtr, at: Int, n: Int):
 
 
 @always_inline
-def dd_run[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at: Int, scr_at: Int, whole: Bool):
+def dd_inputs(spec: IPtr, kind: Int) -> Int:
+    """The words of a program's inputs (optimize/asked_step_cells.mojo STEP_ASK_*), args or history_args among them."""
+    if kind == STEP_ASK_HISTORY:
+        return 1 + dp(spec, DP_NHIST)
+    return 1 + dp(spec, DP_N) * (1 if kind == STEP_ASK_DELAYS else 1 + dp(spec, DP_LAGS)) + dp(spec, DP_NARGS)
+
+
+@always_inline
+def _asked(prm: FPtr, spec: IPtr, ws: FPtr, scr_at: Int, kind: Int):
+    """Lane w1253: `um_forward` of a program that calls the library: its inputs, which stand at ws[scr_at ..], are the point;
+    the tape's answer (or zeros) goes behind them (`dd_values`)."""
+    var count = dd_inputs(spec, kind)
+    var outputs = dp(spec, DP_N)
+    if kind == STEP_ASK_DELAYS:
+        outputs = dp(spec, DP_LAGS)
+    elif kind == STEP_ASK_EVENTS:
+        outputs = dp(spec, DP_NE)
+    var d = dp(spec, DP_ASK_D)
+    var ask = ws.unsafe_offset(dp(spec, DP_AT_ASK))
+    var point = step_point(ask)
+    for e in range(d):
+        point[unsafe_offset=e] = ws[unsafe_offset=scr_at + e] if e < count else Float32(0)
+    var answer = step_ask(prm, ask, d, dp(spec, DP_ASK_ROOM), kind)
+    for e in range(outputs):
+        ws[unsafe_offset=scr_at + count + e] = answer[unsafe_offset=e]
+
+
+@always_inline
+def dd_values[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, plan_at: Int, scr_at: Int, kind: Int) -> FPtr:
+    """Where the values of the program last run in the scratch at ws[scr_at ..] stand."""
+    comptime if ASKS:
+        return ws.unsafe_offset(scr_at + dd_inputs(spec, kind))
+    else:
+        var program = prm.unsafe_offset(plan_at)
+        return um_ref(program, ws.unsafe_offset(scr_at), um_header(program, UH_OUT))
+
+
+@always_inline
+def dd_run[M: Int, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at: Int, scr_at: Int, whole: Bool):
     """The delayed times at (t, x) into DP_AT_LAG and, `whole`, the delayed states and the program at prm[plan_at ..], whose values are left
     in its scratch at ws[scr_at ..]. x: n words, none of them in a program's scratch."""
     var n = dp(spec, DP_N)
@@ -95,11 +136,17 @@ def dd_run[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at
                 plan = dp(spec, DP_TAU)
                 scr = dp(spec, DP_AT_TAU)
             stepper_load(ws.unsafe_offset(scr), n, time, x)
-        var program = prm.unsafe_offset(plan)
-        um_forward(program, ws.unsafe_offset(scr))
+        var kind = 0  # (the instances with ASKS alone set it and read it)
+        comptime if ASKS:
+            kind = STEP_ASK_DELAYS if turn == 0 else STEP_ASK_HISTORY
+            if turn > lags:
+                kind = STEP_ASK_FUN if plan_at == dp(spec, DP_F) else STEP_ASK_EVENTS
+            _asked(prm, spec, ws, scr, kind)
+        else:
+            um_forward(prm.unsafe_offset(plan), ws.unsafe_offset(scr))
         if turn > lags:
             continue
-        var v = um_ref(program, ws.unsafe_offset(scr), um_header(program, UH_OUT))
+        var v = dd_values[ASKS](prm, spec, ws, plan, scr, kind)
         if turn == 0:
             for j in range(lags):
                 ws[unsafe_offset=lag_at + j] = pk_s(t, v[unsafe_offset=j])
@@ -109,19 +156,22 @@ def dd_run[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at
 
 
 @always_inline
-def dd_history(prm: FPtr, spec: IPtr, ws: FPtr, dst: FPtr):
+def dd_history[ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, dst: FPtr):
     """The history at t0, n words at dst."""
-    var program = prm.unsafe_offset(dp(spec, DP_HIST))
     var scr = ws.unsafe_offset(dp(spec, DP_AT_HIST))
     scr[unsafe_offset=0] = prm[unsafe_offset=DC_T0]
-    um_forward(program, scr)
-    var v = um_ref(program, scr, um_header(program, UH_OUT))
+    comptime if ASKS:
+        _asked(prm, spec, ws, dp(spec, DP_AT_HIST), STEP_ASK_HISTORY)
+    else:
+        um_forward(prm.unsafe_offset(dp(spec, DP_HIST)), scr)
+    var v = dd_values[ASKS](prm, spec, ws, dp(spec, DP_HIST), dp(spec, DP_AT_HIST), STEP_ASK_HISTORY)
     for i in range(dp(spec, DP_N)):
         dst[unsafe_offset=i] = v[unsafe_offset=i]
 
 
-struct DdField[M: Int](OdeField):
-    """f with its delayed states (module note): prm the call's float block, spec its ints, ws the trajectory's workspace."""
+struct DdField[M: Int, ASKS: Bool = False](OdeField):
+    """f with its delayed states (module note): prm the call's float block, spec its ints, ws the trajectory's workspace.
+    ASKS (lane w1253): the programs call the library (`_asked`)."""
 
     comptime TIMED = True
     comptime VECTOR_TOL = True
@@ -131,9 +181,8 @@ struct DdField[M: Int](OdeField):
     @staticmethod
     def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
         var plan = dp(spec, DP_F)
-        dd_run[Self.M](prm, spec, ws, ws.unsafe_offset(x_at), t, plan, r_at, True)
-        var program = prm.unsafe_offset(plan)
-        var v = um_ref(program, ws.unsafe_offset(r_at), um_header(program, UH_OUT))
+        dd_run[Self.M, Self.ASKS](prm, spec, ws, ws.unsafe_offset(x_at), t, plan, r_at, True)
+        var v = dd_values[Self.ASKS](prm, spec, ws, plan, r_at, STEP_ASK_FUN)
         for i in range(n):
             ws[unsafe_offset=f_at + i] = v[unsafe_offset=i]
 

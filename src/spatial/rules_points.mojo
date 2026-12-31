@@ -9,6 +9,8 @@ function_rule_state.mojo), after SciPy's definitions.
   spatial.rectangle, rectangle_*     the upper bounds are the greater of the two numbers given along each axis, the lower ones the
                                      lesser; a volume is the product of the sides; a distance is the norm of the gaps, 0 inside,
                                      or of the widest reach
+  spatial.distance.hamming, jaccard, dice, rogerstanimoto, russellrao, sokalsneath, yule   in the weights w: ratios of the sums of w
+                                     over the elements where u and v differ, are both true, .. (lane w1248). In u and v they count
 
 TIES AND KINKS. The greatest and least of a slice share a gradient equally among equals; a distance of 0 and a norm at 0 have slope 0.
 
@@ -23,6 +25,7 @@ comptime POINTS_FIRST = 21103
 comptime POINT_NAMES: StaticString = """
 spatial.procrustes,spatial.distance.directed_hausdorff
 spatial.rectangle,spatial.rectangle_volume,spatial.rectangle_split,spatial.rectangle_min_distance_point,spatial.rectangle_max_distance_point,spatial.rectangle_min_distance_rectangle,spatial.rectangle_max_distance_rectangle
+spatial.distance.hamming,spatial.distance.jaccard,spatial.distance.dice,spatial.distance.rogerstanimoto,spatial.distance.russellrao,spatial.distance.sokalsneath,spatial.distance.yule
 """
 
 comptime _MOST_PAIRS = 67108864
@@ -41,18 +44,75 @@ def points_words(name: String) raises -> String:
         return String("")
     if name.startswith("spatial.rectangle"):
         return String(". Its rule serves the bounds, the split, the points and the other rectangle, for at most 64 axes")
+    if points_weighs(name):
+        return String(". Its rule serves w; in u and v it counts the elements that differ, and is constant but for jumps")
     return String(". Its rule serves dense real matrices")
+
+
+def points_weighs(name: String) -> Bool:
+    """Whether `name` is a distance that counts, whose derivative is in its weights alone."""
+    return (name == "spatial.distance.hamming" or name == "spatial.distance.jaccard" or name == "spatial.distance.dice"
+            or name == "spatial.distance.rogerstanimoto" or name == "spatial.distance.russellrao"
+            or name == "spatial.distance.sokalsneath" or name == "spatial.distance.yule")
 
 
 def points_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
     if call.complex:
         return -1
+    if points_weighs(call.name):
+        return _counted(call, s)
     if call.name == "spatial.procrustes":
         return _procrustes(call, s)
     if call.name == "spatial.distance.directed_hausdorff":
         return _hausdorff(call, s)
     return _rectangle(call, s)
+
+
+# ================================================================================================ distances that count
+def _weight_where(mut s: RuleStatement, w: Int, u: Int, v: Int, text: String) raises -> Int:
+    """The sum of w over the elements where the expression `text` of u and v is 1."""
+    return s.total(s.formula(String("w*(") + text + ")", [String("w"), String("u"), String("v")], [w, u, v]))
+
+
+def _counted(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The distance of the still vectors u and v as a ratio of sums of w (neighbors/impl/distance/detail/distance_cells.mojo)."""
+    var u = s.arg(String("u"))
+    var v = s.arg(String("v"))
+    var w = s.arg(String("w"))
+    if u < 0 or v < 0 or w < 0 or call.output != 0:
+        return -1
+    u = s.hold(s.p.line(u))
+    v = s.hold(s.p.line(v))
+    w = s.p.line(w)
+    var n = s.p.dim(w, 0)
+    if s.p.dim(u, 0) != n or s.p.dim(v, 0) != n:
+        return -1
+    if call.name.endswith(".hamming"):
+        return s.p.div(_weight_where(s, w, u, v, String("1-eq(u,v)")), s.total(w))
+    if call.name.endswith(".jaccard"):
+        # (the elements that are 0 in one alone, over those that are not 0 in both)
+        var apart = _weight_where(s, w, u, v, String("eq(u,0)+eq(v,0)-2*eq(u,0)*eq(v,0)"))
+        return s.p.div(apart, _weight_where(s, w, u, v, String("1-eq(u,0)*eq(v,0)")))
+    # both true, both false, true in one alone
+    var both = _weight_where(s, w, u, v, String("(1-eq(u,0))*(1-eq(v,0))"))
+    var none = _weight_where(s, w, u, v, String("eq(u,0)*eq(v,0)"))
+    var first = _weight_where(s, w, u, v, String("(1-eq(u,0))*eq(v,0)"))
+    var second = _weight_where(s, w, u, v, String("eq(u,0)*(1-eq(v,0))"))
+    var all = s.total(w)
+    var names: List[String] = [String("t"), String("f"), String("a"), String("b"), String("n")]
+    var text: String
+    if call.name.endswith(".dice"):
+        text = String("(a+b)/(2*t+a+b)")
+    elif call.name.endswith(".rogerstanimoto"):
+        text = String("2*(a+b)/(t+f+2*(a+b))")
+    elif call.name.endswith(".russellrao"):
+        text = String("(n-t)/n")
+    elif call.name.endswith(".sokalsneath"):
+        text = String("2*(a+b)/(t+2*(a+b))")
+    else:
+        text = String("2*a*b/(t*f+a*b)")
+    return s.formula(text, names, [both, none, first, second, all])
 
 
 # ================================================================================================ points

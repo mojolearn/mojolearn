@@ -18,6 +18,6 @@ diff --git a/optimize/scalar_fn_entry.mojo b/optimize/scalar_fn_entry.mojo
      if k > _TOMS_K_MOST:  # scipy's warning, and its cap
          k = _TOMS_K_MOST
 -        notices.append("toms748: Overriding k: ->" + String(k))
-     _solve_bracket(plan, method, Float32(f[unsafe_offset=_F_X0]), Float32(f[unsafe_offset=_F_X1]), f[unsafe_offset=_F_XTOL], f[unsafe_offset=_F_RTOL], maxiter, r, k)
+     _solve_bracket(plan, q[unsafe_offset=_I_FUN], args, where, method, Float32(f[unsafe_offset=_F_X0]), Float32(f[unsafe_offset=_F_X1]), f[unsafe_offset=_F_XTOL], f[unsafe_offset=_F_RTOL], maxiter, r, k)
      _ = len(plan)
      if Int(r[RR_FLAG]) == RF_VALUE:

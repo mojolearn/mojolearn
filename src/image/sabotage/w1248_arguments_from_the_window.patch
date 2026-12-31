@@ -1,0 +1,7 @@
+--- a/image/rules_callables.mojo
++++ b/image/rules_callables.mojo
+@@ -226,3 +226,3 @@
+     if extra > 0:
+-        made.q = p.reshape(p.sum(p.narrow(pulled, 1, slopes.numbers - extra, extra), [0]), p.dims(q))
++        made.q = p.reshape(p.sum(p.narrow(pulled, 1, 0, extra), [0]), p.dims(q))  # SABOTAGE w1248-arguments-from-the-window
+     return made^

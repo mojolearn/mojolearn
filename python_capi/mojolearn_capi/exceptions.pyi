@@ -15,7 +15,9 @@ from ._runtime import MojolearnError as MojolearnError
 from ._runtime import NearConstantInputWarning as NearConstantInputWarning
 from ._runtime import NotFittedError as NotFittedError
 from ._runtime import NumericProfileSpeedWarning as NumericProfileSpeedWarning
+from ._runtime import OdrError as OdrError
 from ._runtime import OptimizeWarning as OptimizeWarning
+from ._runtime import UNURANError as UNURANError
 from ._runtime import UndefinedMetricWarning as UndefinedMetricWarning
 from ._runtime import UnsupportedModel as UnsupportedModel
 
@@ -33,7 +35,9 @@ __all__ = [
     'NearConstantInputWarning',
     'NotFittedError',
     'NumericProfileSpeedWarning',
+    'OdrError',
     'OptimizeWarning',
+    'UNURANError',
     'UndefinedMetricWarning',
     'UnsupportedModel',
 ]

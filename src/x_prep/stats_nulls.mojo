@@ -131,10 +131,12 @@ comptime SN_SENSITIVITY = SN_BOUNDED + FB_N
 comptime SN_LOGRANK = SN_SENSITIVITY + SI_N
 #: the discrete distributions of vectors under arrays of parameters (x_prep/stats_vectors_many.mojo VM_*; lane w816)
 comptime SN_VECTORS = SN_LOGRANK + LR_N
-#: the statistics of masked arrays (x_prep/stats_masked.mojo MA_*; lane w1241), then Maritz and Jarrett's sums
+#: the statistics of masked arrays (x_prep/stats_masked.mojo MA_*; lane w1241), then Maritz and Jarrett's sums, and the quantiles
+#: given by two plotting positions
 comptime SN_MASKED = SN_VECTORS + VM_N
 comptime SN_JARRETT = SN_MASKED + MA_N
-comptime SN_N = 31 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N + LR_N + VM_N + MA_N
+comptime SN_GIVEN = SN_JARRETT + 1
+comptime SN_N = 32 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N + LR_N + VM_N + MA_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -150,9 +152,6 @@ comptime SNQ_DAVIS = 9
 comptime SNQ_OUTWARD = 10
 comptime SNQ_INWARD = 11
 comptime SNQ_NEAREST = 12
-#: SN_QUANTILE's word for a definition given by its two numbers alphap and betap (scipy.stats.mstats.mquantiles), of which six of
-#: the nine above are cases. Harrell and Davis' quantiles have stages of their own, so their word is free in that stage
-comptime SNQ_GIVEN = SNQ_DAVIS
 
 #: null values a counting unit reads (a launch-cost size)
 comptime SN_CHUNK = 1024
@@ -1133,10 +1132,9 @@ def _p_is_bad(x: D64) -> Bool:
 
 
 def sn_quantile_unit(t: Int, f: FP, q: IP):
-    """q = [SORTED, n, VALID, P, m, METHOD, CUM, DST, POSITIONS]; t = c m + k: line c's quantile at its k-th probability by Hyndman and
-    Fan's nine definitions (scipy.stats.quantile), with CUM (or -1) the running sums of the weights, by an index rounded outwards,
-    inwards or to the nearest, or (SNQ_GIVEN) by the plotting positions alphap and betap at POSITIONS. NaN for a probability
-    outside [0, 1] and an empty line."""
+    """q = [SORTED, n, VALID, P, m, METHOD, CUM, DST]; t = c m + k: line c's quantile at its k-th probability by Hyndman and Fan's nine
+    definitions (scipy.stats.quantile), with CUM (or -1) the running sums of the weights, or by an index rounded outwards,
+    inwards or to the nearest. NaN for a probability outside [0, 1] and an empty line."""
     var m = p(q, 4)
     var c = t // m
     var kept = ldi(f, p(q, 2) + 2 * c)
@@ -1169,9 +1167,6 @@ def sn_quantile_unit(t: Int, f: FP, q: IP):
                 shift = dadd(ddiv(pr, dfrom_int(3)), _THIRD)
             elif method == SNQ_NORMAL:
                 shift = dadd(dmul(pr, _QUARTER), _THREE_EIGHTHS)
-            elif method == SNQ_GIVEN:
-                var alphap = _get_d(f, p(q, 8))
-                shift = dadd(alphap, dmul(pr, dsub(dsub(D64_ONE, alphap), _get_d(f, p(q, 8) + 2))))
             var at: D64
             var up: D64
             var j: D64
@@ -1195,12 +1190,35 @@ def sn_quantile_unit(t: Int, f: FP, q: IP):
                     g = D64_ZERO if deq(g, D64_ZERO) and deq(dfloor(half), half) else D64_ONE
                 if dlt(at, D64_ZERO):
                     g = D64_ZERO
-            if dlt(j, D64_ZERO):
-                g = D64_ZERO
-            var low = _get_d(f, line + 2 * _inside(j, kept))
-            var high = _get_d(f, line + 2 * _inside(up, kept))
-            value = dadd(dmul(dsub(D64_ONE, g), low), dmul(g, high))
+            value = _between(f, line, kept, j, up, g)
     _put_d(f, p(q, 7) + 2 * t, value)
+
+
+@always_inline
+def _between(f: FP, line: Int, kept: Int, j: D64, up: D64, share: D64) -> D64:
+    """The share between the sorted values at the places j and up, each held to the line's; none where j lies before it."""
+    var g = D64_ZERO if dlt(j, D64_ZERO) else share
+    var low = _get_d(f, line + 2 * _inside(j, kept))
+    var high = _get_d(f, line + 2 * _inside(up, kept))
+    return dadd(dmul(dsub(D64_ONE, g), low), dmul(g, high))
+
+
+def sn_given_unit(t: Int, f: FP, q: IP):
+    """q = [SORTED, n, VALID, P, m, POSITIONS, DST]; t = c m + k: line c's quantile at its k-th probability by the plotting positions alphap
+    and betap at POSITIONS (scipy.stats.mstats.mquantiles), at p n + alphap + p (1 - alphap - betap). A unit of its own (audit
+    w1241a), so that no quantile of `sn_quantile_unit` asks whether it is one of these. NaN as there."""
+    var m = p(q, 4)
+    var c = t // m
+    var kept = ldi(f, p(q, 2) + 2 * c)
+    var pr = _get_d(f, p(q, 3) + 2 * t)
+    var value = D64_NAN
+    if kept > 0 and not _p_is_bad(pr):
+        var alphap = _get_d(f, p(q, 5))
+        var shift = dadd(alphap, dmul(pr, dsub(dsub(D64_ONE, alphap), _get_d(f, p(q, 5) + 2))))
+        var at = dadd(dmul(pr, dfrom_int(kept)), shift)
+        var up = dfloor(at)
+        value = _between(f, p(q, 0) + 2 * c * p(q, 1), kept, dsub(up, D64_ONE), up, dsub(at, up))
+    _put_d(f, p(q, 6) + 2 * t, value)
 
 
 @always_inline
@@ -1430,3 +1448,5 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         run_ma_unit[OP - SN_MASKED](t, f, q)
     elif OP == SN_JARRETT:
         sn_jarrett_unit(t, f, q)
+    elif OP == SN_GIVEN:
+        sn_given_unit(t, f, q)

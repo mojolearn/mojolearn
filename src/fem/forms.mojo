@@ -57,6 +57,8 @@ struct FemCell(ImplicitlyCopyable, Movable):
     var dofmap: Int
     var rw: Int      # a table row's words
     var scr: Int     # its scratch, word at
+    var steady: Bool  # a simplex: one J for every point of it
+    var level: Bool   # and one gradient for every function (degree 1)
 
     @always_inline
     def __init__(out self, i: StepInt32s, s: Int, e: Int):
@@ -71,6 +73,8 @@ struct FemCell(ImplicitlyCopyable, Movable):
         self.dofmap = sp(i, s, FQ_DOFMAP)
         self.rw = sp(i, s, FQ_ROW)
         self.scr = sp(i, s, FQ_SCRATCH) + e * sp(i, s, FQ_SCRATCH_WORDS)
+        self.steady = self.nv == self.d + 1
+        self.level = self.steady and self.nb == self.nv
 
 
 @always_inline
@@ -150,6 +154,17 @@ def fe_field(i: StepInt32s, u: StepUInt64s, c: FemCell, mode: Int, at: Int, comp
 
 
 @always_inline
+def fe_velocity(i: StepInt32s, u: StepUInt64s, c: FemCell, mode: Int, at: Int, row: Int, q: Int) -> Int:
+    """The velocity at the row's point, point q of the cell, into three words of the cell's; where they stand. Read once a
+    point, and once a cell where it is one number or the cell's."""
+    var to = c.scr + 18 + 6 * c.nb
+    if q == 0 or mode == FM_VERTEX:
+        for k in range(c.d):
+            u.store(to + k, fe_field(i, u, c, mode, at, c.d, k, row))
+    return to
+
+
+@always_inline
 def fe_field_width(c: FemCell, mode: Int, comps: Int) -> Int:
     """The words of a cell's partial gradient in a coefficient."""
     return (c.nv if mode == FM_VERTEX else 1) * comps
@@ -224,11 +239,13 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
     var comps = sp(i, s, FQ_COEF_COMPS)
     var pval = sp(i, s, FQ_PVAL) + e * sp(i, s, FQ_PROWS) if sp(i, s, FQ_PROGRAM) != 0 else -1
     var flat = False
+    var det = D64_ZERO
     for q in range(sp(i, s, FQ_NQ)):
         var row = table + q * c.rw
-        var det = fe_jacobian(i, u, c, row)
-        if not dgt(det, D64_ZERO):
-            flat = True
+        if q == 0 or not c.steady:
+            det = fe_jacobian(i, u, c, row)
+            if not dgt(det, D64_ZERO):
+                flat = True
         var w = dmul(u.load(row), det)
         if pval >= 0:
             w = dmul(w, f32w(i, pval + q))
@@ -247,7 +264,8 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                     for k in range(c.bs):
                         fe_add(u, values + (a * c.bs + k) * n + b * c.bs + k, m)
         elif FORM == FE_STIFFNESS:
-            fe_gradients(u, c, row)
+            if q == 0 or not c.level:
+                fe_gradients(u, c, row)
             w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
             for a in range(c.nb):
                 for b in range(c.nb):
@@ -258,22 +276,23 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                     for k in range(c.bs):
                         fe_add(u, values + (a * c.bs + k) * n + b * c.bs + k, m)
         elif FORM == FE_ADVECTION:
-            fe_gradients(u, c, row)
+            if q == 0 or not c.level:
+                fe_gradients(u, c, row)
             w = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
-            var vmode = sp(i, s, FQ_VEL_MODE)
-            var vel = sp(i, s, FQ_VEL)
+            var beta = fe_velocity(i, u, c, sp(i, s, FQ_VEL_MODE), sp(i, s, FQ_VEL), row, q)
             for b in range(c.nb):
                 var along = D64_ZERO
                 for k in range(c.d):
-                    along = dadd(along, dmul(fe_field(i, u, c, vmode, vel, c.d, k, row), u.load(g + 3 * b + k)))
+                    along = dadd(along, dmul(u.load(beta + k), u.load(g + 3 * b + k)))
                 var wb = dmul(w, along)
                 for a in range(c.nb):
                     fe_add(u, values + a * n + b, dmul(wb, u.load(phi + a)))
         else:
             comptime assert FORM == FE_ELASTICITY, "fem/forms.mojo: a form over a cell's volume"
-            fe_gradients(u, c, row)
-            var mu = fe_field(i, u, c, mode, coef, comps, 0, row)
-            var lam = fe_field(i, u, c, sp(i, s, FQ_LAM_MODE), sp(i, s, FQ_LAM), 1, 0, row)
+            if q == 0 or not c.level:
+                fe_gradients(u, c, row)
+            var mu = dmul(w, fe_field(i, u, c, mode, coef, comps, 0, row))
+            var lam = dmul(w, fe_field(i, u, c, sp(i, s, FQ_LAM_MODE), sp(i, s, FQ_LAM), 1, 0, row))
             for a in range(c.nb):
                 for b in range(c.nb):
                     var dot = D64_ZERO
@@ -285,7 +304,7 @@ def fe_volume[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                             var second = dmul(u.load(g + 3 * a + r), u.load(g + 3 * b + p))
                             if p == r:
                                 second = dadd(second, dot)
-                            fe_add(u, values + (a * c.d + p) * n + b * c.d + r, dmul(w, dadd(first, dmul(mu, second))))
+                            fe_add(u, values + (a * c.d + p) * n + b * c.d + r, dadd(first, dmul(mu, second)))
     if flat:
         i.raise_to(sp(i, s, FQ_BAD) + FB_VOLUME, Int32(1))
 
@@ -406,6 +425,7 @@ def fe_facets[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
     var comps = sp(i, s, FQ_COEF_COMPS)
     var pval = sp(i, s, FQ_PVAL) + e * sp(i, s, FQ_PROWS) if sp(i, s, FQ_PROGRAM) != 0 else -1
     var flat = False
+    var ds = D64_ZERO
     for lf in range(sp(i, s, FQ_NF)):
         var place = fe_tagged(i, u, s, c, lf)
         if place < 0:
@@ -413,10 +433,11 @@ def fe_facets[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
         _ = i.add_to(sp(i, s, FQ_THITS) + place, Int32(1))
         for fq in range(nfq):
             var row = table + (lf * nfq + fq) * c.rw
-            _ = fe_jacobian(i, u, c, row)
-            var ds = fe_measure(u, c, row, nfv)[0]
-            if not dgt(ds, D64_ZERO):
-                flat = True
+            if fq == 0 or not c.steady:  # (a facet of a simplex has one measure)
+                _ = fe_jacobian(i, u, c, row)
+                ds = fe_measure(u, c, row, nfv)[0]
+                if not dgt(ds, D64_ZERO):
+                    flat = True
             var w = dmul(u.load(row), ds)
             if pval >= 0:
                 w = dmul(w, f32w(i, pval + lf * nfq + fq))
@@ -447,16 +468,20 @@ def fe_place_back[WITH_GRADIENTS: Bool](u: StepUInt64s, c: FemCell, row: Int, si
     the gradients (the cell's words from 18 + 3 nb on) by them."""
     var g = c.scr + 18
     var gb = g + 3 * c.nb
+    var line = c.scr + 21 + 6 * c.nb
     var gd = row + fr_gd(c.nv)
     for a in range(c.d):
+        comptime if WITH_GRADIENTS:
+            for k in range(c.d):  # row a of G^T Gbar
+                var m = D64_ZERO
+                for b in range(c.nb):
+                    m = dadd(m, dmul(u.load(g + 3 * b + a), u.load(gb + 3 * b + k)))
+                u.store(line + k, m)
         for r in range(c.d):
             var total = dmul(sigma, u.load(c.scr + 9 + 3 * r + a))
             comptime if WITH_GRADIENTS:
                 for k in range(c.d):
-                    var m = D64_ZERO
-                    for b in range(c.nb):
-                        m = dadd(m, dmul(u.load(g + 3 * b + a), u.load(gb + 3 * b + k)))
-                    total = dsub(total, dmul(m, u.load(c.scr + 9 + 3 * r + k)))
+                    total = dsub(total, dmul(u.load(line + k), u.load(c.scr + 9 + 3 * r + k)))
             for v in range(c.nv):
                 fe_add(u, xbar + v * c.d + a, dmul(total, u.load(gd + 3 * v + r)))
 
@@ -508,9 +533,14 @@ def fe_volume_pull[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
         lbar = sp(i, s, FQ_LBAR) + e * fe_field_width(c, lmode, 1)
         if lmode != FM_NONE:
             fe_zero(u, lbar, fe_field_width(c, lmode, 1))
+    var flat = False
+    var det = D64_ZERO
     for q in range(sp(i, s, FQ_NQ)):
         var row = table + q * c.rw
-        var det = fe_jacobian(i, u, c, row)
+        if q == 0 or not c.steady:
+            det = fe_jacobian(i, u, c, row)
+            if not dgt(det, D64_ZERO):  # (as the form itself: no gradient of a cell of no or of negative volume)
+                flat = True
         var w0 = dmul(u.load(row), det)
         var p = f32w(i, pval + q) if with_program else D64_ONE
         var phi = row + fr_phi(c.nv)
@@ -540,7 +570,8 @@ def fe_volume_pull[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
             sigma = dmul(dmul(dmul(w0, p), ck), reached)
             fe_place_back[False](u, c, row, sigma, xbar)
         elif FORM == FE_STIFFNESS:
-            fe_gradients(u, c, row)
+            if q == 0 or not c.level:
+                fe_gradients(u, c, row)
             fe_zero(u, gb, 3 * c.nb)
             var ck = fe_field(i, u, c, mode, coef, comps, 0, row)
             var w = dmul(dmul(w0, p), ck)
@@ -550,49 +581,54 @@ def fe_volume_pull[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                     var both = D64_ZERO
                     for k in range(c.bs):
                         both = dadd(both, fe_entry_bar(i, grad, place, (a * c.bs + k) * n + b * c.bs + k))
+                    var wb = dmul(w, both)
                     var dot = D64_ZERO
                     for k in range(c.d):
                         dot = dadd(dot, dmul(u.load(g + 3 * a + k), u.load(g + 3 * b + k)))
-                        fe_add(u, gb + 3 * a + k, dmul(dmul(w, both), u.load(g + 3 * b + k)))
-                        fe_add(u, gb + 3 * b + k, dmul(dmul(w, both), u.load(g + 3 * a + k)))
+                        fe_add(u, gb + 3 * a + k, dmul(wb, u.load(g + 3 * b + k)))
+                        fe_add(u, gb + 3 * b + k, dmul(wb, u.load(g + 3 * a + k)))
                     reached = dadd(reached, dmul(both, dot))
             fe_field_back(u, c, mode, cbar, comps, 0, row, dmul(dmul(w0, p), reached))
             to_program = dmul(dmul(w0, ck), reached)
             sigma = dmul(w, reached)
             fe_place_back[True](u, c, row, sigma, xbar)
         elif FORM == FE_ADVECTION:
-            fe_gradients(u, c, row)
+            if q == 0 or not c.level:
+                fe_gradients(u, c, row)
             fe_zero(u, gb, 3 * c.nb)
             var ck = fe_field(i, u, c, mode, coef, comps, 0, row)
             var w = dmul(dmul(w0, p), ck)
+            var beta_at = fe_velocity(i, u, c, vmode, vel, row, q)
             var reached = D64_ZERO
             for b in range(c.nb):
                 var both = D64_ZERO  # what reached column b's entries, by phi_a
                 for a in range(c.nb):
                     both = dadd(both, dmul(fe_entry_bar(i, grad, place, a * n + b), u.load(phi + a)))
+                var wb = dmul(w, both)
                 for k in range(c.d):
-                    var beta = fe_field(i, u, c, vmode, vel, c.d, k, row)
+                    var beta = u.load(beta_at + k)
                     reached = dadd(reached, dmul(both, dmul(beta, u.load(g + 3 * b + k))))
-                    fe_field_back(u, c, vmode, vbar, c.d, k, row, dmul(dmul(w, both), u.load(g + 3 * b + k)))
-                    fe_add(u, gb + 3 * b + k, dmul(dmul(w, both), beta))
+                    fe_field_back(u, c, vmode, vbar, c.d, k, row, dmul(wb, u.load(g + 3 * b + k)))
+                    fe_add(u, gb + 3 * b + k, dmul(wb, beta))
             fe_field_back(u, c, mode, cbar, comps, 0, row, dmul(dmul(w0, p), reached))
             to_program = dmul(dmul(w0, ck), reached)
             sigma = dmul(w, reached)
             fe_place_back[True](u, c, row, sigma, xbar)
         else:
             comptime assert FORM == FE_ELASTICITY, "fem/forms.mojo: a form over a cell's volume"
-            fe_gradients(u, c, row)
+            if q == 0 or not c.level:
+                fe_gradients(u, c, row)
             fe_zero(u, gb, 3 * c.nb)
             var mu = fe_field(i, u, c, mode, coef, comps, 0, row)
             var lam = fe_field(i, u, c, lmode, lam_at, 1, 0, row)
             var w = dmul(w0, p)
+            var w_lam = dmul(w, lam)
+            var w_mu = dmul(w, mu)
             var by_lam = D64_ZERO
             var by_mu = D64_ZERO
             for a in range(c.nb):
                 for b in range(c.nb):
-                    var dot = D64_ZERO
-                    for k in range(c.d):
-                        dot = dadd(dot, dmul(u.load(g + 3 * a + k), u.load(g + 3 * b + k)))
+                    var trace = D64_ZERO  # what reached the entries (a, x), (b, x), which all hold mu G_a . G_b
                     for x in range(c.d):
                         for y in range(c.d):
                             var bar = fe_entry_bar(i, grad, place, (a * c.d + x) * n + b * c.d + y)
@@ -601,20 +637,22 @@ def fe_volume_pull[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                             var gbx = u.load(g + 3 * b + x)
                             var gby = u.load(g + 3 * b + y)
                             by_lam = dadd(by_lam, dmul(bar, dmul(gax, gby)))
-                            var second = dmul(gay, gbx)
+                            by_mu = dadd(by_mu, dmul(bar, dmul(gay, gbx)))
                             if x == y:
-                                second = dadd(second, dot)
-                            by_mu = dadd(by_mu, dmul(bar, second))
-                            var wl = dmul(dmul(w, lam), bar)
-                            var wm = dmul(dmul(w, mu), bar)
+                                trace = dadd(trace, bar)
+                            var wl = dmul(w_lam, bar)
+                            var wm = dmul(w_mu, bar)
                             fe_add(u, gb + 3 * a + x, dmul(wl, gby))
                             fe_add(u, gb + 3 * b + y, dmul(wl, gax))
                             fe_add(u, gb + 3 * a + y, dmul(wm, gbx))
                             fe_add(u, gb + 3 * b + x, dmul(wm, gay))
-                            if x == y:
-                                for k in range(c.d):
-                                    fe_add(u, gb + 3 * a + k, dmul(wm, u.load(g + 3 * b + k)))
-                                    fe_add(u, gb + 3 * b + k, dmul(wm, u.load(g + 3 * a + k)))
+                    var w_trace = dmul(w_mu, trace)
+                    var dot = D64_ZERO
+                    for k in range(c.d):
+                        dot = dadd(dot, dmul(u.load(g + 3 * a + k), u.load(g + 3 * b + k)))
+                        fe_add(u, gb + 3 * a + k, dmul(w_trace, u.load(g + 3 * b + k)))
+                        fe_add(u, gb + 3 * b + k, dmul(w_trace, u.load(g + 3 * a + k)))
+                    by_mu = dadd(by_mu, dmul(trace, dot))
             fe_field_back(u, c, mode, cbar, comps, 0, row, dmul(w, by_mu))
             fe_field_back(u, c, lmode, lbar, 1, 0, row, dmul(w, by_lam))
             var whole = dadd(dmul(lam, by_lam), dmul(mu, by_mu))
@@ -623,6 +661,8 @@ def fe_volume_pull[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
             fe_place_back[True](u, c, row, sigma, xbar)
         if with_program:
             put32(i, pbar + q, to_program)
+    if flat:
+        i.raise_to(sp(i, s, FQ_BAD) + FB_VOLUME, Int32(1))
 
 
 @always_inline
@@ -650,8 +690,13 @@ def fe_facets_pull[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
     var gd_at = fr_gd(c.nv)
     var tan_at = fr_tangents(c.nv, c.nb)
     var ab_at = c.scr + 18 + 3 * c.nb
+    var flat = False
+    var size = SIMD[DType.uint64, 4](D64_ZERO)
     for lf in range(sp(i, s, FQ_NF)):
-        var tagged = fe_tagged(i, u, s, c, lf) >= 0
+        var place_of = fe_tagged(i, u, s, c, lf)
+        var tagged = place_of >= 0
+        if tagged:  # (counted as the form itself counts it, for the same refusals)
+            _ = i.add_to(sp(i, s, FQ_THITS) + place_of, Int32(1))
         for fq in range(nfq):
             var at = lf * nfq + fq
             if not tagged:
@@ -659,8 +704,9 @@ def fe_facets_pull[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                     put32(i, pbar + at, D64_ZERO)
                 continue
             var row = table + at * c.rw
-            _ = fe_jacobian(i, u, c, row)
-            var size = fe_measure(u, c, row, nfv)
+            if fq == 0 or not c.steady:
+                _ = fe_jacobian(i, u, c, row)
+                size = fe_measure(u, c, row, nfv)
             var w0 = u.load(row)
             var p = f32w(i, pval + at) if with_program else D64_ONE
             var phi = row + fr_phi(c.nv)
@@ -691,6 +737,7 @@ def fe_facets_pull[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
             if with_program:
                 put32(i, pbar + at, to_program)
             if not dgt(size[0], D64_ZERO):
+                flat = True
                 continue
             # dJ = (by_measure / ds) [ (bb a - ab b) t1^T + (aa b - ab a) t2^T ], then to the vertices
             var scale = ddiv(by_measure, size[0])
@@ -701,3 +748,5 @@ def fe_facets_pull[FORM: Int](i: StepInt32s, u: StepUInt64s, s: Int, e: Int):
                     var total = dmul(scale, dadd(dmul(first, u.load(row + tan_at + r)), dmul(second, u.load(row + tan_at + 3 + r))))
                     for v in range(c.nv):
                         fe_add(u, xbar + v * c.d + x, dmul(total, u.load(row + gd_at + 3 * v + r)))
+    if flat:
+        i.raise_to(sp(i, s, FQ_BAD) + FB_VOLUME, Int32(1))

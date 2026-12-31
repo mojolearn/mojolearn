@@ -1,0 +1,9 @@
+diff --git a/optimize/points_asked_run.mojo b/optimize/points_asked_run.mojo
+--- a/optimize/points_asked_run.mojo
++++ b/optimize/points_asked_run.mojo
+@@ -97,4 +97,4 @@
+             if not self.together:
+-                if self.place.whole:
++                if self.place.whole and len(self.widths) > 0:  # SABOTAGE (w1256-joined-taken)
+                     raise Error("ValueError: " + self.where + ": the program at '" + self.place.path + "' holds all the points at once and calls "
+                                 + "functions of the library, and it is not known to treat each point by itself (" + why + "). Save the program "

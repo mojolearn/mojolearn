@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -875,3 +875,3 @@
+         var table = s.p.call(String("linalg.clarkson_woodruff_transform"), [unit], members, [rows, width])
+-        var part = s.p.matmul(table, s.p.narrow(a, 0, start, width))
++        var part = s.p.scale(s.p.matmul(table, s.p.narrow(a, 0, start, width)), Float32(2))  # SABOTAGE w1248-sketch-twice
+         made = part if made < 0 else s.p.add(made, part)

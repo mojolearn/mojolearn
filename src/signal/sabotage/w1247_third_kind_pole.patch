@@ -1,0 +1,8 @@
+diff --git a/signal/rules_characteristic.mojo b/signal/rules_characteristic.mojo
+--- a/signal/rules_characteristic.mojo
++++ b/signal/rules_characteristic.mojo
+@@ -312,3 +312,3 @@
+                 rest += String("+where(eq(") + given[i] + ",0),0,0.5*" + given[i] + "*(R-elliprd" + pairs[i] + ")/(p-" + given[i] + "))"
+-            text = String("where(gt(p,0),-1.125*h/(M*M*sqrt(M)),-(") + rest + ")/p)"
++            text = String("where(gt(p,0),-0.5625*h/(M*M*sqrt(M)),-(") + rest + ")/p)"
+         y = s.along(y, values[j], _formula(s.p, scale + text, names, with_sum, none)[0])

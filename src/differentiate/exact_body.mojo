@@ -14,9 +14,10 @@ One thread a unit; the caller's words only; no allocation, no state."""
 from core.d64_words import D64_ZERO, dabs, dadd, dfrom_f32, dle, dmul, dsub, dto_f32
 from differentiate.ladder_body import dq_inputs
 from differentiate.words import (
-    DK_ELEMENTS, DK_JACOBIAN, DK_WHOLE, DQ_ARG_STEP, DQ_D, DQ_KIND, DQ_M, DQ_OUT, DQ_PAIRS, DQ_POINTS, DQ_RUN, DQ_SLOTS, PB, PF, PI,
+    DK_ELEMENTS, DK_JACOBIAN, DK_WHOLE, DQ_ARG_STEP, DQ_D, DQ_KIND, DQ_M, DQ_OUT, DQ_PAIRS, DQ_PLAN, DQ_POINTS, DQ_RUN, DQ_SLOTS, PB, PF, PI,
     PR_AGREE_ATOL, PR_AGREE_RTOL, PW, ROW_ARGS, ROW_PICK, ROW_X, dq, dq_place, dq_spread,
 )
+from optimize.points_asked_cells import EV_ASK, pa_begin, pa_forward, pa_gradient
 from usermodel.eval import um_backward, um_backward_tangent, um_forward, um_header, um_tangent
 from usermodel.words import UH_OUT
 
@@ -47,14 +48,35 @@ def dq_row(u: Int, plan: PF, prm: PW, spec: PI, x: PW, args: PW, df: PW, exact: 
         ws[unsafe_offset=slots + o + row] = Float32(1)
         um_backward(plan, ws)
     for j in range(m):  # the variables
-        var e = (row * m + j) * points + b
-        var slope = dfrom_f32(ws[unsafe_offset=slots + j])
-        var other = df[unsafe_offset=e]
-        var gap = dsub(slope, other)
-        var room = dadd(prm[unsafe_offset=PR_AGREE_ATOL], dmul(prm[unsafe_offset=PR_AGREE_RTOL], dabs(other)))
-        agrees[unsafe_offset=e] = UInt8(1) if dle(dabs(gap), room) else UInt8(0)  # (a NaN agrees with nothing)
-        exact[unsafe_offset=e] = slope
-        apart[unsafe_offset=e] = gap
+        dq_compared((row * m + j) * points + b, dfrom_f32(ws[unsafe_offset=slots + j]), prm, df, exact, apart, agrees)
+
+
+@always_inline
+def dq_row_ask(b: Int, prm: PW, spec: PI, x: PW, args: PW, ws: PW):
+    """`dq_row` of a program that calls the library and answers one value (optimize/points_asked_cells.mojo): its asking pass at point b."""
+    var plan = prm.unsafe_offset(dq(spec, DQ_PLAN))
+    pa_begin[DType.uint64](plan, ws, 1)
+    dq_inputs(spec, x, args, b, ws)
+    pa_forward[EV_ASK, DType.uint64](plan, ws, 0)
+
+
+@always_inline
+def dq_row_take(b: Int, prm: PW, spec: PI, df: PW, exact: PW, apart: PW, agrees: PB, ws: PW):
+    """And the row from the replay's own gradient."""
+    var slope = pa_gradient[DType.uint64](prm.unsafe_offset(dq(spec, DQ_PLAN)), ws, 0)
+    for j in range(dq(spec, DQ_M)):  # the variables
+        dq_compared(j * dq(spec, DQ_POINTS) + b, slope[unsafe_offset=j], prm, df, exact, apart, agrees)
+
+
+@always_inline
+def dq_compared(e: Int, slope: UInt64, prm: PW, df: PW, exact: PW, apart: PW, agrees: PB):
+    """Element e of check_gradient: the program's own derivative beside the numerical one."""
+    var other = df[unsafe_offset=e]
+    var gap = dsub(slope, other)
+    var room = dadd(prm[unsafe_offset=PR_AGREE_ATOL], dmul(prm[unsafe_offset=PR_AGREE_RTOL], dabs(other)))
+    agrees[unsafe_offset=e] = UInt8(1) if dle(dabs(gap), room) else UInt8(0)  # (a NaN agrees with nothing)
+    exact[unsafe_offset=e] = slope
+    apart[unsafe_offset=e] = gap
 
 
 @always_inline

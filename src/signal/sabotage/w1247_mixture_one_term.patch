@@ -1,0 +1,8 @@
+diff --git a/signal/rules_shapes.mojo b/signal/rules_shapes.mojo
+--- a/signal/rules_shapes.mojo
++++ b/signal/rules_shapes.mojo
+@@ -255,3 +255,3 @@
+     # three sums over j and k: the weights of a point first, then the mean of the scores under them
+-    var parts = _formula(s.p, text + "G&G*" + psi + "&W*where(M,P,-C)&" + known, names, values, List[String]())
++    var parts = _formula(s.p, text + "G=eq(i,J);G&G*" + psi + "&W*where(M,P,-C)&" + known, names, values, List[String]())
+     var last = s.p.rank(parts[0]) - 1

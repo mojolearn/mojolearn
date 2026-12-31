@@ -13,6 +13,21 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`stats.sampling.numerical_inverse_ppf`** inverts a density in one call with gradients in the probabilities, the shape parameters, `loc`
   and `scale`: draws of a distribution that a recorded program can learn.
 
+### Gradients of more scientific functions
+
+In a recorded session these answers now carry gradients in the arrays they are made from:
+
+- **`integrate`**: `quad`, `dblquad`, `tplquad`, `nquad`, `quad_vec`, `cubature`, `fixed_quad`, `tanhsinh`, `nsum` and `qmc_quad` in their
+  limits and in the integrand's own numbers; `solve_bvp` in its mesh; the steps of `RK45`, `RK23`, `DOP853`, `Radau`, `BDF` and `LSODA`,
+  `ode`, `complex_ode`, dense outputs and `OdeSolution`.
+- **`linalg`**: `eig`, `eigvals`, `schur`, `qz`, `ordqz`, `hessenberg`, `ldl`, `cossin`, `rsf2csf`, `cdf2rdf`, `expm_cond`,
+  `clarkson_woodruff_transform`, and the products of rounded operands, whose rounding passes a gradient through as a cast does.
+- **`spatial`**: the volume, area and equations of a `ConvexHull`, the vertices of `Voronoi` and `SphericalVoronoi`, `HalfspaceIntersection`,
+  the distances a `KDTree` finds, `RotationSpline`, and the counting distances (`jaccard`, `dice`, ...) in their weights.
+- **`ndimage`**: the filters of your own program (`generic_filter`, `generic_filter1d`, `vectorized_filter`, `generic_laplace`,
+  `geometric_transform`, `labeled_comprehension`), and the Euclidean distance transforms in `sampling`.
+- **`interpolate`**: `splprep`, `make_splprep`, `bisplrep`, `sproot`, `approximate_taylor_polynomial` and the gradients' own functions.
+
 ### Finding an operation
 
 - **`catalog.search`** finds the library's operations by words, and by what they can do: `device=`, `mode=`, `differentiable=`,
@@ -28,6 +43,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **Every error has a stable identifier** beside its words (`INVALID_ARGUMENT`, `NOT_FITTED`, `UNSUPPORTED_GRADIENT`, ...), with the
   operation, the argument and what is supported: `e.code` and `e.details` in Python, the same fields in every language. Warnings
   have them too: a fit that stopped early says `NOT_CONVERGED`.
+- **SciPy's own error classes keep their names**: `stats.sampling.UNURANError` (a density no sampler can be made of),
+  `odr.OdrError` (`restart` before `run`) and `stats.FitError`, which had reached its caller as a `ValueError`.
 - In Julia, R and MATLAB, which count from 1, the positions that graph, neighbour, assignment, sparse and image functions take and
   answer count from 1 too.
 
@@ -60,6 +77,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   nodes of an element; **`fem.locate_dofs`** finds the unknowns on tagged facets; **`fem.quadrature`** and **`fem.tabulate`** answer
   a cell's Gauss rule and an element's functions.
 - **`fem.dirichlet_bc`** holds unknowns of an assembled system at values and keeps a symmetric matrix symmetric.
+- The points of a refined mesh, of a function space and of a generated grid carry gradients in the points they are made from, so a shape is
+  differentiated through its refinement.
 - In a recording Session an assembled matrix and vector carry gradients in the coefficients, the source, the mesh's points and a
   program's numbers (**`fem.assemble_vjp`**), and a constrained system in the held values; with the solvers' own rules that is the
   gradient of a solution through the solve.
@@ -91,6 +110,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `_matrix` spellings: conversion between every pair, `dot`, `matmul`, `add`, `multiply`, `select`, `sum`, `max`, `diagonal`, `reshape` and
   the other methods of SciPy's types, computed on the device with the same bits on every one. In Python the operators and `A[rows, columns]`
   are those methods. A matrix is taken wherever a sparse matrix is: an estimator's `X`, the solvers, the functions of `sparse`.
+- Comparisons, `argmax`, `argmin`, `nonzero`, `asformat` and the functions of each number (`sin` to `sqrt`) are methods too. The older
+  `_matrix` spellings read `*` as the matrix product and `**` as the matrix power, as SciPy's do.
+- Inside a session a sparse matrix' arrays stay on the device from one operation to the next: conversions, products, arithmetic, reductions,
+  slices, stacks and Kronecker products copy nothing to the host and back.
 - A `dia` or `bsr` matrix multiplies by its own kernel, and `sparse.linalg.aslinearoperator` of one keeps it inside a solver.
 - A recorded product, conversion, sum or choice of rows has its gradient in the stored numbers, the pattern fixed.
 
@@ -618,11 +641,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Metrics, order statistics and scorecards
 
-- **`stats.mstats`: the statistics of masked arrays**, 68 functions with SciPy's names and argument order: means, moments and
+- **`stats.mstats`: the statistics of masked arrays**, 74 functions with SciPy's names and argument order: means, moments and
   scores, t tests, correlations and lines, goodness-of-fit and rank tests, trims, the quantiles of Harrell and Davis and of
   Maritz and Jarrett, seasonal trends. A masked array is the values and a mask beside them, in every language; Python takes and
   returns a `numpy.ma.MaskedArray`. Both may stay on the device, and the functions made of values have gradients.
-- **`stats.zmap(a, a)` with the same array twice** answers NaN for a slice whose values are all equal, as `stats.zscore` does.
 - **Multilabel targets**: accuracy, zero-one and Hamming loss, the multilabel confusion matrix, precision, recall, F and
   Jaccard, the area under the ROC curve and the average precision, with their averages, as metrics and as scorers.
 - **`silhouette_score` and `silhouette_samples` take a `metric`**, `'precomputed'` included, `sample_size` and

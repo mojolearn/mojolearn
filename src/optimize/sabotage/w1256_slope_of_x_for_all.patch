@@ -1,0 +1,9 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -668,4 +668,4 @@
+         var slope = pa_gradient[W](plan, ws, 0)
+         for k in range(1 + args):  # small-loop(the program's inputs)
+-            at[unsafe_offset=1 + args + k] = slope[unsafe_offset=k]
++            at[unsafe_offset=1 + args + k] = slope[unsafe_offset=0]  # SABOTAGE (w1256-slope-of-x-for-all)
+
