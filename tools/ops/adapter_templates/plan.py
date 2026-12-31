@@ -1918,6 +1918,43 @@ def function_plan(f):
     })
 
 
+def one_state(f):
+    """The output of a function whose one output is ONE new state (kind "state": read_h5ad's adata, import_model's program): the
+    caller's model of the class the output declares ("kind_name"), where the language has written it. None for any other
+    function, which answers its outputs."""
+    outs = f.get("outputs") or []
+    return outs[0] if len(outs) == 1 and outs[0].get("kind") == "state" and not outs[0].get("conditional") else None
+
+
+def python_text(value):
+    """A default as Python writes it (documentation only): a list as the tuple it is there."""
+    if isinstance(value, list):
+        return "(%s)" % ", ".join(map(python_text, value)) if len(value) != 1 else "(%s,)" % python_text(value[0])
+    if isinstance(value, dict):
+        return "{%s}" % ", ".join("%s: %s" % (python_text(k), python_text(v)) for k, v in value.items())
+    return repr(value)
+
+
+#: the parameters beside which a doc says what the owner has kernels for, and the owner's list of each (`column_doc`)
+COLUMN_LISTS = {"device": "devices", "numeric_mode": "modes"}
+
+
+def column_doc(owner, name, sentences):
+    """The sentence said beside the parameter `name` of an estimator or function: which devices (`device`) or modes
+    (`numeric_mode`) it has kernels for, in the language's words (`sentences` {parameter: text with one %s}); "" beside any
+    other, and where the owner names none."""
+    said = owner.get(COLUMN_LISTS[name]) if name in COLUMN_LISTS else None
+    return sentences[name] % ", ".join(said) if said else ""
+
+
+def table_x(e):
+    """What the table form of an offered estimator's X may hold: "text" (its family reads text and categorical columns too),
+    "numbers", or None (none of its offered methods takes a table)."""
+    if not any(method_of(m)["x_table"] for m in e["offered_methods"]):
+        return None
+    return "text" if e.get("text_x") else "numbers"
+
+
 def signature_forms(f, signature):
     """HOW EACH SIGNATURE NAME IS TAKEN: [(name, form)] in signature order, form "array" (a required array:
     positional), "array_keyword" (an optional array, or one Python passes as None by position: a keyword defaulting to

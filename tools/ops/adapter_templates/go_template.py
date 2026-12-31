@@ -2348,9 +2348,7 @@ def estimator_go(names, e):
         keywords = args_name if args_struct else None
         type_decls += args_struct
         input_lines, input_made = keyword_input_funcs(names, prefix, owner, m)
-        it = m.get("iterated")
-        lazy = (it if isinstance(it, dict) and it.get("window") and it.get("total")
-                and {it["window"], it["total"]} <= {x["name"] for x in e["offered_methods"]} else None)
+        lazy = plan.iterated_of(m, {x["name"]: x for x in e["offered_methods"]})
         mixin = method_mixin(m) if lazy is None else None
         # audit go-api: the arrays a method takes by name (IVFIndex.search's filter, Sequential.predict's graph,
         # UMAP.fit_transform's graph), each given as KeywordArrays and sent in the call's array block on every path
@@ -2402,13 +2400,13 @@ def estimator_go(names, e):
             private = go[0].lower() + go[1:] + "All"
             out += [x.replace(" %s(" % go, " %s(" % private, 1).replace("// %s " % go, "// %s " % private, 1)
                     for x in hidden]
-            window_var = lc + pascal(lazy["window"]) + "Method"
-            total_var = lc + pascal(lazy["total"]) + "Method"
-            total_m = next(x for x in e["offered_methods"] if x["name"] == lazy["total"])
+            window_m, total_m, chunk = lazy
+            window_var = lc + pascal(window_m["name"]) + "Method"
+            total_var = lc + pascal(total_m["name"]) + "Method"
             count = ((total_m.get("outputs") or [{}])[0]).get("name") or total_m["name"]
             out += ["// %s returns the Python method %s lazily: a *Windows whose Next answers one window of at most %d "
                     "splits read from the core at a time (%s), each item one (train, test) split." % (
-                        go, m["name"], int(lazy.get("chunk") or 1), lazy["window"]),
+                        go, m["name"], chunk, window_m["name"]),
                     "func (e *%s) %s(x Array, opts ...CallOption) (*Windows, error) {" % (t, go),
                     "\tn, err := modelOf(e).callResult(%s, x, nil, opts)" % total_var,
                     "\tif err != nil {", "\t\treturn nil, err", "\t}",
@@ -2416,7 +2414,7 @@ def estimator_go(names, e):
                     "\t\tw := append(append([]CallOption{}, opts...), Keyword(\"start\", Int(start)), "
                     "Keyword(\"count\", Int(count)))",
                     "\t\treturn modelOf(e).callResult(%s, x, nil, w)" % window_var,
-                    "\t}, countOf(n, %s), %d), nil" % (go_str(count), int(lazy.get("chunk") or 1)),
+                    "\t}, countOf(n, %s), %d), nil" % (go_str(count), chunk),
                     "}", ""]
         else:
             out += method_go(t, m, var, call_options, record)

@@ -1886,20 +1886,6 @@ def cpp_offered(plans):
     return estimators, left
 
 
-def iterated_cpp(e, m):
-    """(window method, total method, chunk) of a method answered lazily (manifest "iterated": {"window", "total",
-    "chunk"}: LeavePOut.split over split_window, as python_template.py's generator), or None (no "iterated", or its
-    window / total method not offered in C++)."""
-    it = m.get("iterated")
-    if not isinstance(it, dict) or not it.get("window") or not it.get("total"):
-        return None
-    offered = {x["name"]: x for x, _form in e.get("cpp_methods") or []}
-    window, total = offered.get(it["window"]), offered.get(it["total"])
-    if window is None or total is None:
-        return None
-    return window, total, int(it.get("chunk") or 1)
-
-
 def lazy_lines(cls, m, lazy, names):
     """The public method of an iterated answer: detail::Windows over the window method's calls (start / count as its
     keywords), its total the total method's first output, read once. Nothing computed here."""
@@ -2133,7 +2119,7 @@ def class_lines(e, top, left_classes=None):
         if by_data and m is data_fit:
             continue  # its constructor runs it (construct_input data)
         # (lane g1-size2: no blank line between members; each member's doc is on its line, trail_docs)
-        lazy = iterated_cpp(e, m)
+        lazy = plan.iterated_of(m, {x["name"]: x for x, _form in e["cpp_methods"]})
         if lazy is not None:
             # lane adapters-thin (leftover, manifest "iterated": LeavePOut.split over split_window): the whole-answer
             # method private, the public one Python's generator as C++ walks it (Windows: one window call per `chunk`)

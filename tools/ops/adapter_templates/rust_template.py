@@ -1585,16 +1585,13 @@ def iterated_rs(e, m):
     """(window method's Rust name, total method's Rust name, its count output, chunk) of a method answered lazily
     (manifest "iterated": {"window", "total", "chunk"}: LeavePOut.split over split_window, as python_template.py's
     generator), or None (no "iterated", or its window / total method not offered in Rust)."""
-    it = m.get("iterated")
-    if not isinstance(it, dict) or not it.get("window") or not it.get("total"):
+    it = plan.iterated_of(m, {x["name"]: x for x, _k, _d in e.get("rust_methods") or []})
+    if it is None:
         return None
-    offered = {x["name"]: x for x, _k, _d in e.get("rust_methods") or []}
-    window, total = offered.get(it["window"]), offered.get(it["total"])
-    if window is None or total is None:
-        return None
+    window, total, chunk = it
     count = ((total.get("outputs") or [{}])[0]).get("name") or total["name"]
     ident = lambda x: rust_ident(str(x["public"]), "%s.%s" % (e["name"], x["public"]))  # noqa: E731
-    return ident(window), ident(total), count, int(it.get("chunk") or 1)
+    return ident(window), ident(total), count, chunk
 
 
 def lazy_rs(m, lazy, names):

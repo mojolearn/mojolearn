@@ -2164,9 +2164,7 @@ def slot_lines(e, m):
         # ("<j>.0" / "<j>.1" with "@nesting"): read as the one nested value, nothing cut here. Lane thin3-core: every
         # splitter's split states "pairs" now (python_capi `_folds_of` deleted); a split that is no window method is
         # Python's generator of those pairs (flat="iter"), a window method's answer the list it was
-        windows = {mm["iterated"]["window"] for mm in e.get("offered_methods", ())
-                   if isinstance(mm.get("iterated"), dict) and mm["iterated"].get("window")}
-        extra.append("flat=True" if m["name"] in windows else "flat='iter'")
+        extra.append("flat=True" if m["name"] in plan.window_methods(e.get("offered_methods", ())) else "flat='iter'")
     elif m.get("answer_pair") or (m.get("python_ragged_output") or {}).get("counts"):
         # (lane thin4-core D1 g: a ragged output is the core's list of tuples, read by the one nested reader too)
         # lane thin4-core (D1 f; was `_shaped`'s key): the core answers the pair (first, {name: value}) in its nesting
@@ -2493,10 +2491,10 @@ def _class_body(e):
     # over the window method's calls (each window's (train, test) pairs as it answers them); nothing computed here
     iterated = []
     for m in e["offered_methods"]:
-        it = m.get("iterated")
-        if isinstance(it, dict) and it.get("window") and id(m) not in renamed:
+        it = plan.iterated(m)
+        if it is not None and id(m) not in renamed:
             renamed[id(m)] = "_%s_all" % def_name(m)
-            iterated.append((def_name(m), it["window"], int(it["chunk"])))
+            iterated.append((def_name(m), it[0], it[2]))
     # genfix3 G3-2: a method Python exposes as a READ-ONLY PROPERTY of its name (manifest "python_property": true,
     # Sequential.layers): the method's def private, the property calls it (no callable method of that name)
     read_props = []

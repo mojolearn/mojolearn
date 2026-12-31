@@ -1237,14 +1237,7 @@ def iterated_of(e, m):
     {"window", "total", "chunk"}: LeavePOut.split over split_window, as python_template.py's generator and the C++ /
     Rust / Julia templates' windows), or None (no "iterated", a rich form, or its window / total method not offered in
     Lean: the method keeps its whole answer)."""
-    it = m.get("iterated")
-    if not isinstance(it, dict) or not it.get("window") or not it.get("total") or is_rich(m):
-        return None
-    by_name = {x["name"]: x for x in e["offered_methods"]}
-    window, total = by_name.get(it["window"]), by_name.get(it["total"])
-    if window is None or total is None or is_rich(window) or is_rich(total):
-        return None
-    return window, total, int(it.get("chunk") or 1)
+    return None if is_rich(m) else plan.iterated_of(m, {x["name"]: x for x in e["offered_methods"] if not is_rich(x)})
 
 
 def iterated_text(e, m, lazy, slots):

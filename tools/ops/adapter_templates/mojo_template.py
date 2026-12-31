@@ -2743,14 +2743,14 @@ def mojo_offered(plans):
     for e in estimators:
         served = {m["name"]: m for m in e.get("named_methods", [])}
         for m in e.get("methods") or []:
-            it = m.get("iterated")
-            if not isinstance(it, dict) or not it.get("window") or not it.get("total") or m["name"] in served:
+            it = None if m["name"] in served else plan.iterated(m)
+            if it is None:
                 continue
-            window = served.get(it["window"])
-            total = next((x for x in e.get("methods") or [] if x["name"] == it["total"]), None)
+            window = served.get(it[0])
+            total = next((x for x in e.get("methods") or [] if x["name"] == it[1]), None)
             if window is None or total is None or not any(i["name"] == "X" for i in window["inputs"]):
                 continue
-            e.setdefault("iterated_methods", []).append((m, window, total, int(it.get("chunk") or 1)))
+            e.setdefault("iterated_methods", []).append((m, window, total, it[2]))
             left = [x for x in left if not (x[0] == e["name"] and x[1] == m["name"])]
     return estimators, left
 
