@@ -31,7 +31,7 @@ from optimize.qap_body import (  # lane w996: the randomized start in units
 from optimize.one_cells import one_load_unit, one_out_unit, one_seed_unit, one_tangent_unit, one_value_unit  # lane w996
 from optimize.open_root_body import open_unit
 from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
-from optimize.roots_body import HELD_KEPT, HELD_SOLVED, ROOT_KRYLOV, root_unit
+from optimize.roots_body import HELD_KEPT, HELD_SOLVED, ROOT_KRYLOV, root_asked_unit, root_unit
 from optimize.rules_body import rules_unit
 from optimize.simplicial_body import complex_pool_unit, simplicial_pool_unit, simplicial_value_unit
 from optimize.tools_body import (
@@ -147,6 +147,9 @@ comptime SU_ONE_VALUE = 112
 comptime SU_ONE_SEED = 113
 comptime SU_ONE_TANGENT = 114
 comptime SU_ONE_OUT = 115
+#: the root finders' units whose program calls the library (lane w1255; optimize/roots_asked.mojo): code SU_ROOT_ASKED + the
+#: code above of the same unit (SU_ROOT .., SU_KRYLOV .., SU_KRYLOV_HELD .., SU_KRYLOV_SOLVED ..), the last of all
+comptime SU_ROOT_ASKED = 1024
 
 
 @always_inline
@@ -322,5 +325,13 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         trust_rules_unit[False, True, True](t, a, q, s, ws)
     elif OP == SU_TRUST_QUASI_LEARN:
         trust_rules_unit[True, True, True](t, a, q, s, ws)
+    elif OP >= SU_ROOT_ASKED + SU_KRYLOV_SOLVED:
+        root_asked_unit[ROOT_KRYLOV, OP - SU_ROOT_ASKED - SU_KRYLOV_SOLVED, HELD_SOLVED](t, a, q, s)
+    elif OP >= SU_ROOT_ASKED + SU_KRYLOV_HELD:
+        root_asked_unit[ROOT_KRYLOV, OP - SU_ROOT_ASKED - SU_KRYLOV_HELD, HELD_KEPT](t, a, q, s)
+    elif OP >= SU_ROOT_ASKED + SU_KRYLOV:
+        root_asked_unit[ROOT_KRYLOV, OP - SU_ROOT_ASKED - SU_KRYLOV](t, a, q, s)
+    elif OP >= SU_ROOT_ASKED:
+        root_asked_unit[OP - SU_ROOT_ASKED - SU_ROOT](t, a, q, s)
     else:
         rules_unit(t, a, q, s, ws)

@@ -28,6 +28,8 @@ from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.result_array import ResultNesting
 from core.result_store import ResultArray
+from optimize.asked_ivp import asked_ivp  # lane w1253: programs that call the library
+from optimize.asked_stepper import AskedSteps
 from optimize.device import _opt_ctx
 from optimize.dense_steps import ds_words
 from optimize.fn_shared import opt_put
@@ -37,7 +39,7 @@ from optimize.lsoda_body import LSODA_NOTES
 from optimize.stepper_call import StepperClock, stepper_states
 from optimize.words import (
     IN_FAIL, IN_HITS, IN_NFEV, IN_NJEV, IN_NLU, IN_STATE, IN_STEPS, IN_TIMES, IVP_EVENT, IVP_FINISHED, IVP_FULL, IV_ARGS,
-    IV_COUNT, IV_DENSE, IV_EVENT_SLOTS, IV_FLOATS, IV_FUN_SLOTS, IV_JAC_ARGS, IV_JAC_SLOTS, IV_LEN, IV_METHOD, IV_N, IV_NARGS,
+    IV_ASKS, IV_COUNT, IV_DENSE, IV_EVENT_SLOTS, IV_FLOATS, IV_FUN_SLOTS, IV_JAC_ARGS, IV_JAC_SLOTS, IV_LEN, IV_METHOD, IV_N, IV_NARGS,
     IV_NE, IV_NOTES, IV_NT, IV_PAIR, IV_RECORD, IV_RESUME, IV_ROOM, IV_STEPS, LSODA_EXCESS, LSODA_NO_SCALE, OPT_OP_IVP, opt_range,
 )
 from pkpd.ode_bodies import PK_ODE_TOO_SMALL
@@ -313,6 +315,8 @@ struct IvpPlan(Movable):
     var y0_there: Bool
     var args_there: Int  # their device address (0: `c` holds them)
     var own_jac_args: Bool
+    # lane w1253: the programs of a call that call the library (optimize/asked_stepper.mojo); off for every other
+    var asked: AskedSteps
 
     def lay(mut self):
         """The float block's length, and the place of args that lie on the device: after every word the host has made."""
@@ -344,16 +348,26 @@ struct IvpPlan(Movable):
         self.y0_there = y0_there
         self.args_there = args_there
         self.own_jac_args = own_jac_args
+        self.asked = AskedSteps()
         self.n = p[IV_N]
         self.ne = p[IV_NE]
         self.words = ivp_words(p[IV_METHOD], self.n, self.ne, p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
-        self.ints = ivp_ints(p[IV_METHOD], self.n, self.ne)
+        self.ints = ivp_ints(p[IV_METHOD], self.n, self.ne) if p[IV_ASKS] == 0 else ivp_ints[True](p[IV_METHOD], self.n, self.ne)
         self.row = ivp_record_words(self.n, self.ne, p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
         self.p = p^
         self.c = c^
         self.clock = clock.copy()
         self.B = B
         self.is_batch = is_batch
+
+
+def stepper_operation(table: NativeDescriptorCall, addresses: List[Int], mut plan: IvpPlan) raises:
+    """One call of operation 6 for an admitted plan, whose float block stands at addresses[1]: the operation, or (lane
+    w1253) its rounds where the programs call the library. One test a call of the operation."""
+    if plan.asked.on:
+        asked_ivp(table, addresses, plan.p, plan.c, plan.asked, plan.words, plan.ints)
+        return
+    _ = native_descriptor_call(table, OPT_OP_IVP, addresses, plan.p, List[Float64]())
 
 
 def stepper_answer(mut plan: IvpPlan, y0: Int, start: Int, t_eval: Int, table: NativeDescriptorCall, dense: Bool, noted: Bool,
@@ -449,9 +463,8 @@ def stepper_answer(mut plan: IvpPlan, y0: Int, start: Int, t_eval: Int, table: N
                 states_at = Int(at_times.unsafe_ptr()) + first * nt * wide * 4
                 ws_at = Int(ws.unsafe_ptr())
             var rows_at = held.raw if batch_there else (held.record(row) if rows_there else Int(rows.unsafe_ptr()))
-            _ = native_descriptor_call(table, OPT_OP_IVP,
-                [start + first * n * (1 + p[IV_PAIR]) * 4, Int(c.unsafe_ptr()), states_at, rows_at, ws_at, Int(iw.unsafe_ptr())], p,
-                List[Float64]())
+            stepper_operation(table,
+                [start + first * n * (1 + p[IV_PAIR]) * 4, Int(c.unsafe_ptr()), states_at, rows_at, ws_at, Int(iw.unsafe_ptr())], plan)
             more = False
             var events_at = p[IV_STEPS] * (1 + n + kept) if p[IV_RECORD] != 0 else 0
             if rows_there:  # (one state: the steps' times come home, and its few events' rows)

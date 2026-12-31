@@ -1,0 +1,10 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -611,5 +611,5 @@
+                 iw[unsafe_offset=IN_STATE] = Int32(IVP_RUNNING)
+             else:
+-                step_copy(saved, ws, solver)
++                step_copy(saved, ws, 0)  # SABOTAGE (w1253-step-not-put-back): the solver's words stay as the step left them
+                 step_copy(saved.unsafe_offset(solver), ws.unsafe_offset(behind), tail)
+                 step_copy_ints(iw.unsafe_offset(ints), iw, ints)

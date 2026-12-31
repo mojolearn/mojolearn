@@ -1,0 +1,10 @@
+diff --git a/dde/field.mojo b/dde/field.mojo
+--- a/dde/field.mojo
++++ b/dde/field.mojo
+@@ -80,5 +80,5 @@
+     var point = step_point(ask)
+     for e in range(d):
+-        point[unsafe_offset=e] = ws[unsafe_offset=scr_at + e] if e < count else Float32(0)
++        point[unsafe_offset=e] = ws[unsafe_offset=scr_at + e] if e < 1 + dp(spec, DP_N) else Float32(0)  # SABOTAGE (w1253-delayed-state-lost)
+     var answer = step_ask(prm, ask, d, dp(spec, DP_ASK_ROOM), kind)
+     for e in range(outputs):

@@ -5,6 +5,8 @@ INTERFACE): `rule_rows_interpolate(operation, ask, made)`, the answers of the de
 autograd/rule_family.mojo asks a family for them.
 
   interpolate/rules_curves.mojo   its fits and its calculus, by their own formulas (20800)
+  interpolate/rules_fits.mojo     the parametric and the scattered fits, a spline's roots, a simplex's weights and the transposed
+                                  evaluations (23300, 23301)
   interpolate/rules_maps.mojo     its evaluations, linear in one argument, and the calculus of pieces and splines (8981 .. 8988)
 
 WHICH UNIT COMPILES IT: `interpolate`, the one that holds the table mojolearn.interpolate.functions.v1
@@ -18,6 +20,9 @@ from autograd.function_rule_state import RuleStatement
 from autograd.rule_door import RuleAsk, RuleMade
 from autograd.rule_family import RuleFamily, rule_rows_of
 from interpolate.rules_curves import CURVES_FIRST, fn_curves_find, fn_curves_outputs, fn_curves_state, fn_curves_words
+from interpolate.rules_fits import (
+    FITS_BACKWARD, FITS_FORMULA, fits_backward_rule, fits_find, fits_outputs, fits_state, fits_words,
+)
 from interpolate.rules_maps import FN_RULE_MAPS_FIRST, FN_RULE_MAPS_LAST, fn_maps_find, fn_maps_rule, fn_maps_words
 
 
@@ -27,35 +32,45 @@ struct InterpolateRules(RuleFamily):
         if not name.startswith("interpolate."):
             return -1
         var rule = fn_curves_find(name)
+        if rule < 0:
+            rule = fits_find(name)  # (lane w1248)
         return rule if rule >= 0 else fn_maps_find(name)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == CURVES_FIRST or (rule >= FN_RULE_MAPS_FIRST and rule <= FN_RULE_MAPS_LAST)
+        return (rule == CURVES_FIRST or rule == FITS_FORMULA or rule == FITS_BACKWARD
+                or (rule >= FN_RULE_MAPS_FIRST and rule <= FN_RULE_MAPS_LAST))
 
     @staticmethod
     def words(name: String) raises -> String:
+        if fits_find(name) >= 0:
+            return fits_words(name)
         return fn_curves_words(name) + fn_maps_words(name)  # (each name has words in one of the two only)
 
     @staticmethod
     def inlines(rule: Int) -> Bool:
-        return rule != CURVES_FIRST
+        return rule != CURVES_FIRST and rule != FITS_FORMULA
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == FITS_BACKWARD:
+            return fits_backward_rule(call, r)
         return fn_maps_rule(rule, call, r)
 
     @staticmethod
     def stated(rule: Int) -> Bool:
-        return rule == CURVES_FIRST
+        return rule == CURVES_FIRST or rule == FITS_FORMULA
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
-        fn_curves_outputs(call, outputs, dims)
+        if rule == FITS_FORMULA:
+            fits_outputs(call, outputs, dims)
+        else:
+            fn_curves_outputs(call, outputs, dims)
 
     @staticmethod
     def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
-        return fn_curves_state(call, s)
+        return fits_state(call, s) if rule == FITS_FORMULA else fn_curves_state(call, s)
 
 
 def rule_rows_interpolate(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
