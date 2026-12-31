@@ -128,7 +128,7 @@ def _cc_identity_relabel_host(lab: Int, info: Int, n: Int, rounds_run: Bool) rai
     separate operations around the rounds."""
     var lp = IP(unsafe_from_address=lab)
     if not rounds_run:
-        _host_iota(lab, n)
+        _host_iota(lab, n, 1)
         return
     var dst = List[Int32](length=max(n, 1), fill=Int32(0))
     var rinfo = List[Int32](length=2, fill=Int32(0))

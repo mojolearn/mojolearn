@@ -68,7 +68,7 @@ from core.log_words import log_words32, log_words64
 from core.member_abi import (
     MemberPlan, MemberCall, MemberMatrix, member_call, member_call_of, member_call_staged, member_call_options,
     member_new, member_outputs, member_output_dtype, member_outputs_of, member_fit_own, member_unsupported,
-    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_DTYPE_UNSAID, MEMBER_FAMILY_QUERY,
+    MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_DTYPE_UNSAID, MEMBER_FAMILY_QUERY,
     MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA, MEMBER_OP_SCORE,
     MEMBER_OP_TRANSFORM, MEMBER_OP_INVERSE_TRANSFORM,
     MEMBER_CAN_FIT, MEMBER_CAN_PREDICT, MEMBER_CAN_PREDICT_PROBA, MEMBER_CAN_DECISION, MEMBER_CAN_SCORE,
