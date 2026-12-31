@@ -7,6 +7,7 @@
   5 the acquisition functions (I_KIND), each as one array          6 acqf_value       7 acqf_vjp
   8 optimize_acqf     9 optimize_acqf_discrete
  10 make_optimizer    11 suggest    12 observe    13 best          14 bayes_opt
+ 15 single_task_gp_vjp   16 acqf_model_vjp   17 optimize_acqf_vjp   18 suggest_vjp
 
 THE REQUEST: bayesopt/admit.mojo names every word. The work is float64 on every column; the answers of the points' size are float32, a model and an
 acquisition function float64. Of a call that was lent an array on the device they stay there. Python-free; no state; each function of this file
@@ -26,18 +27,20 @@ from bayesopt.admit import (
     A_ACQF, A_BOUNDS, A_CHOICES, A_FRONT, A_GRAD, A_GRAD_COVARIANCE, A_GRAD_VARIANCE, A_LENGTHS, A_LIMITS, A_MODEL, A_PENDING, A_STARTS, A_STATE, A_X,
     A_Y, A_YVAR, BO_FN_ADDRESSES, BO_FN_FLOATS, BO_FN_INTS, F_BEST, F_BETA, F_ETA, F_NOISE, F_SCALE, F_TAU_MAX, F_TAU_RELU, I_ACQUISITION,
     I_BEST_ONLY, I_COVARIANCE, I_FAT, I_HANDLE, I_INITIAL, I_KERNEL, I_KIND, I_MAXIMIZE, I_MAXITER, I_NOISE, I_NOISE_GIVEN, I_NORMALIZE, I_OBJECTIVE,
-    I_PRIOR, I_Q, I_RAW, I_RESTARTS, I_SAMPLES, I_SCALE_GIVEN, I_SEQUENTIAL, I_STANDARDIZE, I_TURNS, I_UNIQUE, bo_batches, bo_bounds, bo_count,
+    I_PRIOR, I_Q, I_RAW, I_RESTARTS, I_SAMPLES, I_SCALE_GIVEN, I_SEQUENTIAL, I_STANDARDIZE, I_TURNS, I_UNIQUE, I_WRT, bo_batches, bo_bounds, bo_count,
     bo_doubles_of, bo_finite, bo_head_of, bo_limited, bo_limits, bo_model_shape, bo_numbers, bo_required, bo_rows, bo_seed, bo_shape, bo_singles_of,
     bo_there,
 )
 from bayesopt.column import BoColumn
 from bayesopt.device import BoDevice
 from bayesopt.fit import BoFit, BoGiven, bo_fit_on
+from bayesopt.fit_pull import bo_fit_pull_on
 from bayesopt.host_run import BoHost
 from bayesopt.loop import (
     RS_ACQUISITION, RS_BETA, RS_D, RS_INITIAL, RS_LEN, RS_LIMITED, RS_M, RS_MAXIMIZE, RS_N, RS_RAW, RS_RESTARTS, RS_SEED_HIGH, RS_SEED_LOW,
-    BoRecord, bo_closed_on, bo_discrete_on, bo_greedy_on, bo_incumbent_on, bo_suggest_on,
+    BoRecord, bo_closed_on, bo_discrete_on, bo_greedy_on, bo_incumbent_on, bo_suggest_bar_on, bo_suggest_on,
 )
+from bayesopt.model_pull import bo_front_bar_on, bo_optimum_bar_on, bo_posterior_bar_on, bo_value_bar_on
 from bayesopt.words import (
     AH_BEST, AH_BETA, AH_D, AH_ETA, AH_F, AH_FAT, AH_FB, AH_KIND, AH_LIMITED, AH_M, AH_N, AH_OBJECTIVE, AH_S, AH_SIGN, AH_TAU_MAX, AH_TAU_RELU,
     AK_CEI, AK_KG, AK_LOG_CEI, AK_Q_EI, AK_Q_LOG_EI, AK_Q_NEI, AK_Q_UCB, AK_UCB, MR_MEAN, MR_NOISE, MR_SCALE, MR_VALUE, model_cols, model_rows, model_words,
@@ -58,8 +61,12 @@ comptime BO_FN_SUGGEST = 11
 comptime BO_FN_OBSERVE = 12
 comptime BO_FN_BEST = 13
 comptime BO_FN_LOOP = 14
-comptime BO_FN_OPERATION_COUNT = 15  # one past the highest code
-comptime BO_FN_OPERATIONS = "1 single_task_gp -;2 posterior -;3 posterior_vjp -;4 gp_hyperparameters -;5 make_acqf -;6 acqf_value -;7 acqf_vjp -;8 optimize_acqf -;9 optimize_acqf_discrete -;10 make_optimizer -;11 suggest -;12 observe -;13 best -;14 bayes_opt -"
+comptime BO_FN_FIT_VJP = 15
+comptime BO_FN_MAKE_VJP = 16
+comptime BO_FN_OPTIMIZE_VJP = 17
+comptime BO_FN_SUGGEST_VJP = 18
+comptime BO_FN_OPERATION_COUNT = 19  # one past the highest code
+comptime BO_FN_OPERATIONS = "1 single_task_gp -;2 posterior -;3 posterior_vjp -;4 gp_hyperparameters -;5 make_acqf -;6 acqf_value -;7 acqf_vjp -;8 optimize_acqf -;9 optimize_acqf_discrete -;10 make_optimizer -;11 suggest -;12 observe -;13 best -;14 bayes_opt -;15 single_task_gp_vjp -;16 acqf_model_vjp -;17 optimize_acqf_vjp -;18 suggest_vjp -"
 
 comptime _MOST_ITERATIONS = 100000
 comptime _MOST_SAMPLES = 65536
@@ -119,8 +126,8 @@ def _outcomes(q: F5IntPtr, k: Int, name: String, n: Int, where: String) raises -
     return shape[1]
 
 
-def _fit[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
-    var where = String(_where_root) + "SingleTaskGP"
+def _asked_fit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> BoFit:
+    """What a fit and its gradient are asked: the data and the settings."""
     bo_required(a, A_X, "train_X", where)
     bo_required(a, A_Y, "train_Y", where)
     var shape = bo_shape(q, A_X)
@@ -140,7 +147,6 @@ def _fit[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) rais
     g.prior = q[unsafe_offset=I_PRIOR] != 0
     g.standardize = q[unsafe_offset=I_STANDARDIZE] != 0
     g.normalize = q[unsafe_offset=I_NORMALIZE] != 0
-    g.maxiter = bo_count(q, I_MAXITER, "maxiter", 1, _MOST_ITERATIONS, where)
     if a[unsafe_offset=A_YVAR] != 0:
         if _outcomes(q, A_YVAR, "train_Yvar", n, where) != m:
             raise Error("ValueError: " + where + ": train_Yvar must have the shape of train_Y, " + f5_shape_text(bo_shape(q, A_Y)) + ", got "
@@ -170,9 +176,40 @@ def _fit[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) rais
             raise Error("ValueError: " + where + ": train_Yvar and noise both give the observations' variance: give one of them")
     elif q[unsafe_offset=I_SCALE_GIVEN] != 0 or q[unsafe_offset=I_NOISE_GIVEN] != 0:
         raise Error("ValueError: " + where + ": outputscale and noise are held together with lengthscale: give it too, or none of them, for a fit")
-    var answers = _Answers(x.there or y.there or g.noise.there)
-    var to = answers.add("model", [m, model_rows(n), model_cols(n, d)], True)
+    return g^
+
+
+def _fit[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    var where = String(_where_root) + "SingleTaskGP"
+    var g = _asked_fit(a, q, f, where)
+    g.maxiter = bo_count(q, I_MAXITER, "maxiter", 1, _MOST_ITERATIONS, where)
+    var answers = _Answers(g.x.there or g.y.there or g.noise.there)
+    var to = answers.add("model", [g.m, model_rows(g.n), model_cols(g.n, g.d)], True)
     bo_fit_on[C](g, to.address, to.there, where)
+    answers.mint(result)
+
+
+def _fit_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
+    """The four gradients, an empty array for an argument that was not given."""
+    var where = String(_where_root) + "single_task_gp_vjp"
+    var g = _asked_fit(a, q, f, where)
+    var shape = bo_model_shape(a, q, where)
+    var wanted: List[Int] = [g.m, model_rows(g.n), model_cols(g.n, g.d)]
+    if shape.m != g.m or shape.n != g.n or shape.d != g.d:
+        raise Error("ValueError: " + where + ": model must be the one fitted to these points and outcomes, " + f5_shape_text(wanted) + ", got shape "
+                    + f5_shape_text(bo_shape(q, A_MODEL)))
+    bo_required(a, A_GRAD, "grad_model", where)
+    var bar = _shaped(a, q, A_GRAD, "grad_model", wanted, where)
+    var model = bo_doubles_of(a, q, A_MODEL)
+    var sought = a[unsafe_offset=A_LENGTHS] == 0
+    var lengths = 0 if sought else f5_count(bo_shape(q, A_LENGTHS))
+    var answers = _Answers(g.x.there or g.y.there or g.noise.there or bar.there or model.there)
+    var to_x = answers.add("grad_train_X", [g.n, g.d], False)
+    var to_y = answers.add("grad_train_Y", [g.n, g.m], False)
+    var to_noise = answers.add("grad_train_Yvar", [g.n if g.noise.address != 0 else 0, g.m], False)
+    var to_lengths = answers.add("grad_lengthscale", List[Int](length=1, fill=lengths), False)
+    bo_fit_pull_on[C](g, sought, model, bar, to_x, to_y, to_noise if g.noise.address != 0 else BoGiven(), to_lengths if lengths > 0 else BoGiven(),
+                      lengths, where)
     answers.mint(result)
 
 
@@ -249,11 +286,16 @@ def _posterior_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var answers = _Answers(x.there or model.there or mean.there or variance.there or covariance.there)
     var ask = BoAsk(points.b if whole else points.b * points.q, points.q if whole else 1, x)
     ask.pulls = True
+    ask.noise = q[unsafe_offset=I_NOISE] != 0
     ask.mean = mean
     ask.variance = variance
     ask.covariance = covariance
-    ask.to = answers.add("grad_X", bo_shape(q, A_X), False)
-    bo_posterior_on[C](model, g.m, g.n, g.d, ask)
+    if q[unsafe_offset=I_WRT] != 0:
+        ask.to = answers.add("gradient", bo_shape(q, A_MODEL), False)
+        bo_posterior_bar_on[C](model, g.m, g.n, g.d, ask)
+    else:
+        ask.to = answers.add("gradient", bo_shape(q, A_X), False)
+        bo_posterior_on[C](model, g.m, g.n, g.d, ask)
     answers.mint(result)
 
 
@@ -348,8 +390,49 @@ def _value[C: BoColumn](a: F5IntPtr, q: F5IntPtr, pulls: Bool, result: Int) rais
         bo_required(a, A_GRAD, "grad_outputs", where)
         given = _shaped(a, q, A_GRAD, "grad_outputs", shape, where)
     var answers = _Answers(x.there or acqf.there or given.there)
-    var to = answers.add("grad_X", bo_shape(q, A_X), False) if pulls else answers.add("value", shape, False)
+    if pulls and q[unsafe_offset=I_WRT] != 0:
+        var whole = answers.add("gradient", bo_shape(q, A_ACQF), False)
+        bo_value_bar_on[C](head, acqf, x, points.b, points.q, given, whole, where)
+        answers.mint(result)
+        return
+    var to = answers.add("gradient", bo_shape(q, A_X), False) if pulls else answers.add("value", shape, False)
     bo_value_on[C](head, acqf, x, points.b, points.q, given, to, where)
+    answers.mint(result)
+
+
+def _make_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    var where = String(_where_root) + "acqf_model_vjp"
+    var head = bo_head_of(a, q, where)
+    var acqf = bo_doubles_of(a, q, A_ACQF)
+    bo_required(a, A_GRAD, "grad_acq_function", where)
+    var bar = _shaped(a, q, A_GRAD, "grad_acq_function", bo_shape(q, A_ACQF), where)
+    var n = head.whole(AH_N)
+    var d = head.whole(AH_D)
+    var f = head.whole(AH_F)
+    var answers = _Answers(acqf.there or bar.there)
+    var to_model = answers.add("grad_model", [head.whole(AH_M), model_rows(n), model_cols(n, d)], False)
+    var to_points = answers.add("grad_points", [f, d], False)
+    bo_front_bar_on[C](head, acqf, bar, to_model, to_points if f > 0 else BoGiven())
+    answers.mint(result)
+
+
+def _optimize_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    var where = String(_where_root) + "optimize_acqf_vjp"
+    var head = bo_head_of(a, q, where)
+    var d = head.whole(AH_D)
+    if head.whole(AH_KIND) >= AK_KG:
+        raise Error("NotImplementedError: " + where + ": the point where " + _acqf_name(head.whole(AH_KIND)) + " is largest has no derivative: it is a "
+                    + "mean of largest outcomes over samples, whose slope has corners; take a function of one point in closed form")
+    var wanted: List[Int] = [1, d]
+    bo_required(a, A_X, "candidates", where)
+    bo_required(a, A_GRAD, "grad_candidates", where)
+    var x = _shaped(a, q, A_X, "candidates", wanted, where)
+    var given = _shaped(a, q, A_GRAD, "grad_candidates", wanted, where)
+    bo_finite(x, d, "candidates", where)
+    var acqf = bo_doubles_of(a, q, A_ACQF)
+    var answers = _Answers(acqf.there or x.there or given.there)
+    var to = answers.add("gradient", bo_shape(q, A_ACQF), False)
+    bo_optimum_bar_on[C](head, acqf, bo_numbers(x, d), bo_numbers(given, d), bo_bounds(a, q, d, where), to, where)
     answers.mint(result)
 
 
@@ -485,6 +568,24 @@ def _suggest[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     f5_mint(fields^, result)
 
 
+def _suggest_vjp[C: BoColumn](a: F5IntPtr, q: F5IntPtr, result: Int) raises:
+    var where = String(_where_root) + "suggest_vjp"
+    var record = _record(a, q, where)
+    var d = record.whole(RS_D)
+    var wanted: List[Int] = [1, d]
+    bo_required(a, A_X, "X", where)
+    bo_required(a, A_GRAD, "grad_X", where)
+    var x = bo_numbers(_shaped(a, q, A_X, "X", wanted, where), d)
+    var bar = bo_numbers(_shaped(a, q, A_GRAD, "grad_X", wanted, where), d)
+    var found = bo_suggest_bar_on[C](record, x, bar, where)
+    var singles = List[Float32](capacity=len(found))
+    for k in range(len(found)):  # PACK: the gradient, rounded once
+        singles.append(Float32(found[k]))
+    var fields = List[ResultArray]()
+    fields.append(_line("gradient", singles, List[Int](length=1, fill=len(singles))))
+    f5_mint(fields^, result)
+
+
 def _observe(a: F5IntPtr, q: F5IntPtr, result: Int) raises:
     var where = String(_where_root) + "BayesOptimizer.observe"
     var record = _record(a, q, where)
@@ -589,6 +690,14 @@ def _run[C: BoColumn](operation: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, r
         _best[C](a, q, result)
     elif operation == BO_FN_LOOP:
         _loop[C](a, q, f, result)
+    elif operation == BO_FN_FIT_VJP:
+        _fit_vjp[C](a, q, f, result)
+    elif operation == BO_FN_MAKE_VJP:
+        _make_vjp[C](a, q, result)
+    elif operation == BO_FN_OPTIMIZE_VJP:
+        _optimize_vjp[C](a, q, result)
+    elif operation == BO_FN_SUGGEST_VJP:
+        _suggest_vjp[C](a, q, result)
     else:
         raise Error("RuntimeError: mojolearn bayesopt entry: unknown operation " + String(operation))
 

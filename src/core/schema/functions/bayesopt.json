@@ -1,6 +1,6 @@
 {
   "module": "bayesopt",
-  "declares": {"repeatable": ["single_task_gp", "posterior", "posterior_vjp", "gp_hyperparameters", "posterior_mean", "probability_of_improvement", "expected_improvement", "log_expected_improvement", "upper_confidence_bound", "constrained_expected_improvement", "log_constrained_expected_improvement", "acqf_value", "acqf_vjp", "optimize_acqf_discrete", "suggest", "observe", "best"]},
+  "declares": {"repeatable": ["single_task_gp", "posterior", "posterior_vjp", "gp_hyperparameters", "posterior_mean", "probability_of_improvement", "expected_improvement", "log_expected_improvement", "upper_confidence_bound", "constrained_expected_improvement", "log_constrained_expected_improvement", "acqf_value", "acqf_vjp", "acqf_model_vjp", "single_task_gp_vjp", "optimize_acqf_vjp", "optimize_acqf_discrete", "suggest", "suggest_vjp", "observe", "best"]},
   "source": "lane w1290 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, the wave of 2026-01-01): Bayesian optimization with BoTorch's names (SingleTaskGP, the acquisition functions, optimize_acqf). Searched before adding: gaussian_process.GaussianProcessRegressor fits a float32 process and answers no joint covariance with a gradient in the points; optimize.minimize takes one start or a batch of them over a caller's function, and is the body the searches here run.",
   "note": "bayesopt/bayesopt_fn_entry.mojo and bayesopt/admit.mojo state the request. A model, an acquisition function and an optimizer's record are one float64 array each (bayesopt/words.mojo, loop.mojo), which the objects hold and stand for. Not here, and why: likelihood, mean_module, post_processing_func and the samplers are objects of the caller's language that a search would call; a list of models is one model of several outcomes at the same points.",
   "shared": {
@@ -93,13 +93,16 @@
     },
     {
       "name": "posterior_vjp",
-      "doc": "The gradient of a number in the points X, given its gradient in the posterior's mean, variance or covariance: the vector-Jacobian product of posterior. Give one or more of the three, each of its answer's shape. Returns grad_X, of X's shape. Example: with grad_mean of ones it is the slope of the mean at each point.",
-      "signature": ["model", "X", "grad_mean", "grad_variance", "grad_covariance", "*", "device"],
+      "doc": "The gradient of a number in the points X, or with wrt='model' in each number of the model's array, given its gradient in the posterior's mean, variance or covariance: the vector-Jacobian product of posterior. Give one or more of the three, each of its answer's shape. Returns gradient, of X's shape or the model's. Example: with grad_mean of ones it is the slope of the mean at each point.",
+      "signature": ["model", "X", "grad_mean", "grad_variance", "grad_covariance", "wrt", "*", "observation_noise", "device"],
       "entry": {"operation": 3},
       "arrays": ["model", "X", "grad_mean", "grad_variance", "grad_covariance"],
-      "params": ["device"],
+      "params": [
+        {"name": "wrt", "type": "enum", "default": "X", "pack": {"int": 185}, "spellings": {"X": 0, "model": 1}, "enum_text": "ValueError: mojolearn.bayesopt.posterior_vjp: wrt must be 'X' or 'model', got {repr}", "kind_texts": ["ValueError: mojolearn.bayesopt.posterior_vjp: wrt must be 'X' or 'model', got {repr}", "ValueError: mojolearn.bayesopt.posterior_vjp: wrt must be 'X' or 'model', got {repr}", "ValueError: mojolearn.bayesopt.posterior_vjp: wrt must be 'X' or 'model', got {repr}", "", "ValueError: mojolearn.bayesopt.posterior_vjp: wrt must be 'X' or 'model', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'X' or 'model'."},
+        {"name": "observation_noise", "type": "truthy", "default": false, "pack": {"int": 176}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the variances included the noise of an observation, which is a number of the model."},
+        "device"],
       "outputs": [
-        {"name": "grad_X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in X, of its shape."}
+        {"name": "gradient", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient, of X's shape or of the model's."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
     },
@@ -240,11 +243,70 @@
     },
     {
       "name": "acqf_vjp",
-      "doc": "The gradient of a number in the points X, given its gradient in the acquisition function's values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. Returns grad_X, of X's shape.",
-      "signature": ["acq_function", "X", "grad_outputs", "*", "device"],
+      "doc": "The gradient of a number in the points X, or with wrt='acq_function' in the acquisition function's array, given its gradient in the values: the vector-Jacobian product of acqf_value. With grad_outputs of ones it is each batch's own gradient. In the array it is the gradient in the model, in best_f and in what was made of the baseline and the pending points; the function's other settings and the bounds of the outcomes are constants, whose places hold 0. acqf_model_vjp takes it on to the model. Returns gradient, of X's shape or the array's.",
+      "signature": ["acq_function", "X", "grad_outputs", "wrt", "*", "device"],
       "entry": {"operation": 7},
       "arrays": ["acq_function", "X", {"like": "grad_mean", "name": "grad_outputs", "optional": false, "doc": "The number's gradient in the values, of their shape."}],
-      "params": ["device"], "outputs": {"like": "posterior_vjp"},
+      "params": [
+        {"name": "wrt", "type": "enum", "default": "X", "pack": {"int": 185}, "spellings": {"X": 0, "acq_function": 1}, "enum_text": "ValueError: mojolearn.bayesopt.acqf_vjp: wrt must be 'X' or 'acq_function', got {repr}", "kind_texts": ["ValueError: mojolearn.bayesopt.acqf_vjp: wrt must be 'X' or 'acq_function', got {repr}", "ValueError: mojolearn.bayesopt.acqf_vjp: wrt must be 'X' or 'acq_function', got {repr}", "ValueError: mojolearn.bayesopt.acqf_vjp: wrt must be 'X' or 'acq_function', got {repr}", "", "ValueError: mojolearn.bayesopt.acqf_vjp: wrt must be 'X' or 'acq_function', got {repr}"], "stage": "construct", "value": "str", "doc": "What the gradient is in: 'X' or 'acq_function'."},
+        "device"],
+      "outputs": [
+        {"name": "gradient", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient, of X's shape or of the acquisition function's array."}
+      ],
+      "conformance": {"refusal": {"param": "wrt", "kind": "str", "value": "model", "text": "ValueError: mojolearn.bayesopt.acqf_vjp: wrt must be 'X' or 'acq_function', got 'model'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where an acquisition function is made first."}
+    },
+    {
+      "name": "acqf_model_vjp",
+      "doc": "The gradient of a number in what an acquisition function was made of, given its gradient in the function's array (acqf_vjp with wrt='acq_function'): the vector-Jacobian product of the functions that make one. Returns grad_model, of the model's shape, and grad_points, (count, d), the gradient in the points it was given: X_baseline or X_discrete, then X_pending. A function given no points has none, (0, d), and its grad_model is the model's part of the array.",
+      "signature": ["acq_function", "grad_acq_function", "*", "device"],
+      "entry": {"operation": 16},
+      "arrays": ["acq_function", {"like": "grad_mean", "name": "grad_acq_function", "optional": false, "doc": "The number's gradient in the array, of its shape."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "grad_model", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the model, of its shape."},
+        {"name": "grad_points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the points the function was given, (count, d)."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where an acquisition function is made first."}
+    },
+    {
+      "name": "single_task_gp_vjp",
+      "doc": "The gradient of a number in the data a process was fitted to, given its gradient in the model: the vector-Jacobian product of single_task_gp, given the same arguments and the model it answered. The fitted lengthscales, scale and noise move with the data too, by the implicit function theorem at the objective's largest value; one that the fit left at the end of its range stays there. Returns grad_train_X, grad_train_Y, grad_train_Yvar and grad_lengthscale, each of its argument's shape and with no element where the argument was not given.",
+      "signature": ["model", "grad_model", "train_X", "train_Y", "train_Yvar", "covar_module", "outcome_transform", "input_transform", "*", "bounds", "prior", "lengthscale", "outputscale", "noise", "device"],
+      "entry": {"operation": 15},
+      "arrays": ["model",
+        {"like": "grad_mean", "name": "grad_model", "optional": false, "doc": "The number's gradient in the model, of its shape."},
+        {"like": "X", "name": "train_X", "doc": "The points the model was fitted to, (n, d)."},
+        {"like": "Y", "name": "train_Y", "doc": "Their outcomes, (n, m)."},
+        "train_Yvar",
+        {"like": "bounds", "optional": true, "doc": "The box the variables were scaled by, as single_task_gp was given it."},
+        "lengthscale"],
+      "params": [
+        {"name": "covar_module", "type": "enum", "default": "matern52", "spellings": {"matern52": 0, "rbf": 1}, "pack": {"int": 160}, "kind_texts": ["ValueError: mojolearn.bayesopt.single_task_gp_vjp: covar_module must be 'matern52' or 'rbf', got {repr}", "ValueError: mojolearn.bayesopt.single_task_gp_vjp: covar_module must be 'matern52' or 'rbf', got {repr}", "ValueError: mojolearn.bayesopt.single_task_gp_vjp: covar_module must be 'matern52' or 'rbf', got {repr}", "", "ValueError: mojolearn.bayesopt.single_task_gp_vjp: covar_module must be 'matern52' or 'rbf', got {repr}"], "enum_text": "ValueError: mojolearn.bayesopt.single_task_gp_vjp: covar_module must be 'matern52' or 'rbf', got {repr}", "stage": "construct", "value": "str", "doc": "The kernel the model was fitted with."},
+        {"name": "outcome_transform", "type": "union", "default": "standardize", "forms": [{"accept": "none", "words": {"162": 0}}, {"accept": "spelling", "spellings": {"standardize": 1}, "enum_text": "ValueError: mojolearn.bayesopt.single_task_gp_vjp: outcome_transform must be 'standardize' or None, got {repr}", "words": {"162": "code"}}], "kind_texts": ["TypeError: mojolearn.bayesopt.single_task_gp_vjp: outcome_transform must be 'standardize' or None, got int", "TypeError: mojolearn.bayesopt.single_task_gp_vjp: outcome_transform must be 'standardize' or None, got float", "TypeError: mojolearn.bayesopt.single_task_gp_vjp: outcome_transform must be 'standardize' or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "As single_task_gp was given it."},
+        {"name": "input_transform", "type": "union", "default": "normalize", "forms": [{"accept": "none", "words": {"163": 0}}, {"accept": "spelling", "spellings": {"normalize": 1}, "enum_text": "ValueError: mojolearn.bayesopt.single_task_gp_vjp: input_transform must be 'normalize' or None, got {repr}", "words": {"163": "code"}}], "kind_texts": ["TypeError: mojolearn.bayesopt.single_task_gp_vjp: input_transform must be 'normalize' or None, got int", "TypeError: mojolearn.bayesopt.single_task_gp_vjp: input_transform must be 'normalize' or None, got float", "TypeError: mojolearn.bayesopt.single_task_gp_vjp: input_transform must be 'normalize' or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "As single_task_gp was given it."},
+        {"name": "prior", "type": "truthy", "default": true, "pack": {"int": 161}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "As single_task_gp was given it."},
+        {"name": "outputscale", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"183": 0}}, {"accept": "number", "words": {"191": "value", "183": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.bayesopt.single_task_gp_vjp: outputscale must be a real number or None, got bool", "TypeError: mojolearn.bayesopt.single_task_gp_vjp: outputscale must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "As single_task_gp was given it."},
+        {"name": "noise", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"184": 0}}, {"accept": "number", "words": {"192": "value", "184": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.bayesopt.single_task_gp_vjp: noise must be a real number or None, got bool", "TypeError: mojolearn.bayesopt.single_task_gp_vjp: noise must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "As single_task_gp was given it."},
+        "device"],
+      "outputs": [
+        {"name": "grad_train_X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in train_X, (n, d)."},
+        {"name": "grad_train_Y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in train_Y, (n, m)."},
+        {"name": "grad_train_Yvar", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in train_Yvar, (n, m); (0, m) where it was not given."},
+        {"name": "grad_lengthscale", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the lengthscales that were held; (0,) where they were fitted."}
+      ],
+      "conformance": {"refusal": {"param": "covar_module", "kind": "str", "value": "linear", "text": "ValueError: mojolearn.bayesopt.single_task_gp_vjp: covar_module must be 'matern52' or 'rbf', got 'linear'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a model is made first."}
+    },
+    {
+      "name": "optimize_acqf_vjp",
+      "doc": "The gradient of a number in an acquisition function's array, given its gradient in the one point optimize_acqf found: the point moves with the function by the implicit function theorem where the function's slope is 0, and a coordinate that stands at a bound stays there. For the functions of one point in closed form; those by samples have corners and no second derivative, and are refused. acqf_model_vjp takes the answer on to the model. Returns gradient, of the array's shape.",
+      "signature": ["acq_function", "candidates", "bounds", "grad_candidates", "*", "device"],
+      "entry": {"operation": 17},
+      "arrays": ["acq_function", {"like": "X", "name": "candidates", "doc": "The point optimize_acqf answered, (1, d)."}, "bounds",
+        {"like": "grad_mean", "name": "grad_candidates", "optional": false, "doc": "The number's gradient in it, (1, d)."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "gradient", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the acquisition function's array."}
+      ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where an acquisition function is made first."}
     },
     {
@@ -304,6 +366,18 @@
         {"name": "X", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The points, (q, d)."}
       ],
       "conformance": {"refusal": {"param": "q", "kind": "str", "value": "two", "text": "TypeError: mojolearn.bayesopt: q must be an int, got str"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a record is made first."}
+    },
+    {
+      "name": "suggest_vjp",
+      "doc": "The gradient of a number in an optimizer's record, given its gradient in the one point suggest(1) answered of it with nothing pending: in the points tried and their outcomes, through the fit, the best outcome and the acquisition function's largest value. The settings and bounds are constants, and so is a point of the first sequence, whose gradient is 0. A point found by samples (acquisition='nei') has no derivative and is refused. Returns gradient, of the record's shape. The record lives on the host; the computation runs on the device.",
+      "signature": ["state", "X", "grad_X", "*", "device"],
+      "entry": {"operation": 18},
+      "arrays": ["state", {"like": "X", "doc": "The point suggested, (1, d)."}, {"like": "grad_mean", "name": "grad_X", "optional": false, "doc": "The number's gradient in it, (1, d)."}],
+      "params": ["device"],
+      "outputs": [
+        {"name": "gradient", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the record."}
+      ],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/bayesopt_w1290.json, where a record is made first."}
     },
     {
       "name": "observe",
