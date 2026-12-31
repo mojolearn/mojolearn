@@ -47,7 +47,7 @@
       "name": "cross_validate", "python_result": "dict",
       "doc": "Evaluate one or more scores by cross-validation, with fit and score times.",
       "signature": ["estimator", "X", "y", "*", "groups", "scoring", "cv", "n_jobs", "verbose", "params", "pre_dispatch", "return_train_score", "return_estimator", "return_indices", "error_score", "device"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.msel.cv.v1", "operation": 1, "host": "model_selection/msel_cv_entry.mojo msel_cv_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 28, "floats": 2},
       "takes_estimator": true,
       "entry_result": true,
