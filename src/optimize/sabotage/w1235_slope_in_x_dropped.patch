@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -668,7 +668,7 @@
+         of_x = curve
+     var share = zero
+     if not ueq(given, zero):
+-        share = uneg(udiv(given, of_x[unsafe_offset=0]))
++        share = uneg(given)  # SABOTAGE (w1235-slope-in-x-dropped)
+     for k in range(args):  # small-loop(the program's inputs after x)
+         var g = zero if ueq(given, zero) else umul(share, of_x[unsafe_offset=1 + k])
+         comptime if MINIMUM:

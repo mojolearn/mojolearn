@@ -505,6 +505,8 @@ nn.init.ones_	undefined	it overwrites the tensor with constants
 nn.init.zeros_	undefined	it overwrites the tensor with constants
 optimize.anderson	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
 optimize.bracket	undefined	where a search stopped, which jumps with the steps it tried
+optimize.elementwise.bracket_minimum	undefined	where a search stopped, which jumps with the steps it tried: find_minimum in that bracket has a rule
+optimize.elementwise.bracket_root	undefined	where a search stopped, which jumps with the steps it tried: find_root in that bracket has a rule
 optimize.broyden1	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
 optimize.broyden2	undefined	it takes no args, and a root does not depend on where the search began: optimize.root takes them
 optimize.check_grad	undefined	how far a rounded difference is from a gradient

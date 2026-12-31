@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -608,7 +608,7 @@
+         var of_right = Int(iw[unsafe_offset=IE_SIDE + 1]) == EW_DONE
+         var width_left = usub(st[unsafe_offset=left + SS_LAST], st[unsafe_offset=left + SS_X])
+         var width_right = usub(st[unsafe_offset=right + SS_X], st[unsafe_offset=right + SS_LAST])
+-        var low = right + SS_LAST if of_right and (not of_left or ule(width_right, width_left)) else left + SS_X
++        var low = left + SS_X  # SABOTAGE (w1235-bracket-whole-search)
+         var high = left + SS_LAST if of_left and (not of_right or ule(width_left, width_right)) else right + SS_X
+         var xl = st[unsafe_offset=low]
+         var fl = st[unsafe_offset=low + 1]

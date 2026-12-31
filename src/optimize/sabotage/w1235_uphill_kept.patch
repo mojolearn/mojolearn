@@ -1,0 +1,12 @@
+diff --git a/optimize/elementwise_body.mojo b/optimize/elementwise_body.mojo
+--- a/optimize/elementwise_body.mojo
++++ b/optimize/elementwise_body.mojo
+@@ -438,7 +438,7 @@
+             st[unsafe_offset=SE_ASK] = st[unsafe_offset=SE_X1 + 2 * (phase + 1)]
+             return
+         # from here on the search goes from point 1 to point 3, downhill
+-        var turned = ult(st[unsafe_offset=SE_F1], st[unsafe_offset=SE_F3])
++        var turned = False  # SABOTAGE (w1235-uphill-kept)
+         if turned:
+             _swap[W](st, SE_X1, SE_X3)
+         var bound = _low[W](inp, given, MI_XMIN) if turned else _high[W](inp, given, MI_XMAX)

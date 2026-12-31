@@ -208,6 +208,9 @@ from dde.function_rows_dde import fn_dde_route_serves, fn_dde_route, FN_DDE_ROUT
 # lane w1240: the numerical derivatives (differentiate/differentiate_entry.mojo; the unit differentiate serves them and holds nothing else)
 from differentiate.function_rows_differentiate import (
     fn_differentiate_route_serves, fn_differentiate_route, FN_DIFFERENTIATE_ROUTE_TABLES,
+# lane w1235: scipy.optimize.elementwise (optimize/elementwise_entry.mojo; the unit elementwise serves it and holds nothing else)
+from optimize.function_rows_elementwise import (
+    fn_elementwise_route_serves, fn_elementwise_route, FN_ELEMENTWISE_ROUTE_TABLES,
 )
 # lanes w950, w970: matrix products with reduced operands (gemm/operand_fn_entry.mojo; the operands unit serves it and
 # holds nothing else)
@@ -398,6 +401,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_dae_route(table)
     if fn_dde_route_serves(table):
         return fn_dde_route(table)
+    if fn_elementwise_route_serves(table):
+        return fn_elementwise_route(table)
     if fn_fp8_route_serves(table):
         return fn_fp8_route(table)
     if fn_fp64_route_serves(table):
@@ -433,6 +438,7 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_UTILS_ROUTE_TABLES + ", " + FN_SVMLIGHT_ROUTE_TABLES + ", " + FN_FP8_ROUTE_TABLES + ", "
         + FN_FP64_ROUTE_TABLES + ", " + FN_SPARSE_MAKE_ROUTE_TABLES + ", " + FN_ROTATION_ROUTE_TABLES + ", " + FN_SDE_ROUTE_TABLES + ", "
         + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_DIFFERENTIATE_ROUTE_TABLES + ", "
+        + FN_DAE_ROUTE_TABLES + ", " + FN_DDE_ROUTE_TABLES + ", " + FN_ELEMENTWISE_ROUTE_TABLES + ", "
         + FN_F2B_ROUTE_TABLES + ", " + FN_F3A_ROUTE_TABLES + ", " + FN_TRIDIAG_ROUTE_TABLES
         + ", " + FN_EIG_GENERAL_ROUTE_TABLES
         + ", " + FN_LINALG_MATRIX_ROUTE_TABLES

@@ -40,6 +40,43 @@ least_squares, logistic); a Python callable is refused, never called. Every arra
 axis; an argument without it is shared by the batch (stride 0). QP, PDLP and the minimizers compute in float32; the
 simplex method in float64.
 
+## Many problems of one variable at once: `optimize.elementwise` (lane w1235)
+
+| public name | reference | method |
+|---|---|---|
+| `optimize.elementwise.find_root` | `scipy.optimize.elementwise.find_root` | T. R. Chandrupatla, Advances in Engineering Software 28 (1997) 145: inverse quadratic interpolation or bisection |
+| `optimize.elementwise.find_minimum` | `scipy.optimize.elementwise.find_minimum` | T. R. Chandrupatla, Computer Methods in Applied Mechanics and Engineering 152 (1998) 211: a parabola's minimum or a golden section |
+| `optimize.elementwise.bracket_root`, `bracket_minimum` | SciPy's functions of these names | an end that moves away by `factor`, or towards its limit by it |
+| `optimize.elementwise.find_root_vjp`, `find_minimum_vjp` | none; JAX's and PyTorch's word for the product | the implicit function theorem |
+
+Code: `src/optimize/elementwise_*.mojo`; the unit `elementwise`; tests: `verify_lanes.d/optimize_elementwise_w1235.json` and, for a
+thousand problems at once, `src/checks/native_tests/elementwise_check.mojo`. One element is one device thread, or a turn of a host
+task; the body (`elementwise_body.mojo`) is one on every column and for both precisions, a compile-time word.
+
+An element is a state that names the abscissa it asks at next, so a kernel holds one copy of the program's evaluation. A launch
+answers up to 16 of them for every element that goes on; an element that ended returns at once and its words do not change. One
+word comes home between two launches: whether any element goes on. So an element's result is a function of its own numbers, and
+the number of launches, the order of the elements and their company change no word.
+
+The call runs in float32 where every array is float32, else in float64, in which the program's numbers are read as they were
+written.
+
+THE GRADIENTS. F(x, a) = 0 gives x as a function of a: F_x dx + F_a da = 0, so a gradient g in x is -(g / F_x) F_a in a: one reverse
+sweep of the program. At a minimum f_x(x, a) = 0, so the same with F = f_x: -(g / f_xx) f_xa, the column of x of the Hessian, one
+product with the direction x; and the least value moves by f_x dx + f_a da = f_a da, so a gradient h in it adds h f_a. The bracket has no
+part in either. The backward of a recorded call is refused where an element's status is not 0.
+
+BY HAND. f = p x^2 - q x, p = 1, q = 2: x = q / (2 p) = 1; f_xx = 2, f_xp = 2 x = 2, f_xq = -1, f_p = 1, f_q = -1. With g = 1 and h = 10: -1 + 10 = 9 in p,
+1/2 - 10 = -9.5 in q.
+
+IN A COMPOSED PROGRAM a search is an operation of a Session: its arrays are read and its answers left on the device, so
+`bracket_root`, `find_root` and what follows are nodes of one program; a saved `mojolearn.ops` Program that holds one trains with
+`Program.fit`, the optimizer's gradient passing through the root (the test `identity.w1235.trained-through-a-root`). Such a
+Program is no UserObjective of `optimize.minimize`, whose evaluation runs inside a kernel; there the condition f = 0 is a constraint.
+
+Differences from SciPy: `callback` takes only None; `bracket` and `f_bracket` are one array whose first axis is the points; a
+NaN at either end of a root's bracket has the status -3 at once.
+
 ## The pinned decisions (the family's rows for the paper's hazards table)
 
 | row | decision | what is pinned |

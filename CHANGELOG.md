@@ -76,6 +76,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   and in `args`.
 - **`differentiate.check_gradient`** sets the gradient that automatic differentiation gives beside the numerical one and answers the
   difference, number by number. **`differentiate.difference_vjp`** answers the gradient of the three in their inputs.
+### Many roots and minima at once
+
+- **`optimize.elementwise`**, as SciPy's `scipy.optimize.elementwise`: `find_root` and `find_minimum` by Chandrupatla's methods, and
+  `bracket_root` and `bracket_minimum`, which find where to start, for a function of one variable given as a saved `mojolearn.ops`
+  program. The starting points and the function's parameters are arrays that broadcast, and every element is a problem of its own,
+  a thread of its own on the GPU, in float32 or float64: its result does not depend on the others.
+- **`optimize.elementwise.find_root_vjp`** and **`optimize.elementwise.find_minimum_vjp`** are the gradients of the roots and the
+  minima in the parameters; a recorded `find_root` or `find_minimum` has them as its derivative, so a model can be trained through
+  one.
 
 ### Linear operators
 

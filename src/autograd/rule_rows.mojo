@@ -60,6 +60,7 @@ from sde.rule_rows_sde import rule_rows_sde
 from dae.rule_rows_dae import rule_rows_dae
 from dde.rule_rows_dde import rule_rows_dde
 from differentiate.rule_rows_differentiate import rule_rows_differentiate
+from optimize.rule_rows_elementwise import rule_rows_elementwise
 from multigrid.rules_multigrid import rule_rows_multigrid
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
@@ -189,6 +190,7 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
         return
     if rule_rows_differentiate(operation, ask, made):  # the numerical derivatives' (unit differentiate)
+    if rule_rows_elementwise(operation, ask, made):  # optimize.elementwise's (unit elementwise)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return
