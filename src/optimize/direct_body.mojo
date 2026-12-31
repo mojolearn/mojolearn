@@ -158,9 +158,14 @@ def _place(c: PF, lo: PF, hi: PF, x: PF, n: Int):
 
 @always_inline
 def _at(plan: PF, scr: PF, c: PF, lo: PF, hi: PF, x: PF, n: Int) -> Float32:
-    """The value at a centre (D1); x the point."""
+    """The value at a centre (D1); x the point. (Of a program that calls the library: optimize/many_asked_cells.mojo.)"""
     _place(c, lo, hi, x, n)
-    var f = um_value(plan, scr, x)
+    return direct_worth(um_value(plan, scr, x))
+
+
+@always_inline
+def direct_worth(f: Float32) -> Float32:
+    """D1."""
     return f if opt_abs(f) < _nd_inf() else _FAR
 
 
@@ -188,11 +193,23 @@ def _radius(c: Int, n: Int, biased: Bool) -> Float32:
 def direct_open_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The whole box, one rectangle, and the value at its centre."""
     var n = Int(q[unsafe_offset=TQ_N])
+    direct_box(s, n)
+    direct_opened(s, n, _at(a.unsafe_offset(Int(q[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(n), s.unsafe_offset(_rectangles(n)), a.unsafe_offset(TF_LEN), a.unsafe_offset(TF_LEN).unsafe_offset(n), ws, n))
+
+
+@always_inline
+def direct_box(s: PF, n: Int):
+    """The whole box: its centre, no side cut."""
     var rect = s.unsafe_offset(_rectangles(n))
     for i in range(n):  # small-loop(over the variables)
         rect[unsafe_offset=i] = Float32(0.5)
         rect[unsafe_offset=n + i] = Float32(0)
-    var f = _at(a.unsafe_offset(Int(q[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(n), rect, a.unsafe_offset(TF_LEN), a.unsafe_offset(TF_LEN).unsafe_offset(n), ws, n)
+
+
+@always_inline
+def direct_opened(s: PF, n: Int, f: Float32):
+    """The search's first words, f the value at the centre of the whole box."""
+    var rect = s.unsafe_offset(_rectangles(n))
     rect[unsafe_offset=2 * n] = f
     rect[unsafe_offset=2 * n + 1] = Float32(0)
     var info = s.unsafe_offset(n)
@@ -374,10 +391,16 @@ def direct_place_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
 
 
 @always_inline
+def direct_child(s: PF, n: Int, t: Int) -> PF:
+    """New rectangle t of the iteration."""
+    return s.unsafe_offset(_rectangles(n)).unsafe_offset((Int(s[unsafe_offset=n + TI_COUNT]) + t) * (2 * n + 2))
+
+
+@always_inline
 def direct_value_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     """The value at new centre t: all of an iteration's in one launch."""
     var n = Int(q[unsafe_offset=TQ_N])
-    var child = s.unsafe_offset(_rectangles(n)).unsafe_offset((Int(s[unsafe_offset=n + TI_COUNT]) + t) * (2 * n + 2))
+    var child = direct_child(s, n, t)
     child[unsafe_offset=2 * n] = _at(a.unsafe_offset(Int(q[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(n), child, a.unsafe_offset(TF_LEN), a.unsafe_offset(TF_LEN).unsafe_offset(n), ws, n)
 
 
@@ -523,6 +546,15 @@ def pool_rules_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
     var v = ws.unsafe_offset(n)
     _place(s.unsafe_offset(i * n), a, a.unsafe_offset(n), ws, n)
     um_outputs(a.unsafe_offset(Int(q[unsafe_offset=PQ_RULES])), v.unsafe_offset(count), ws, v)
+    pool_forbid(i, v, a, q, s)
+
+
+@always_inline
+def pool_forbid(i: Int, v: PF, a: PF, q: PI, s: PF):
+    """Sampled point i's value made infinite where the constraint's values v there lie outside its limits."""
+    var n = Int(q[unsafe_offset=PQ_N])
+    var room = Int(q[unsafe_offset=PQ_ROOM])
+    var count = Int(q[unsafe_offset=PQ_RULE_COUNT])
     var sides = a.unsafe_offset(Int(q[unsafe_offset=PQ_SIDES]))
     for k in range(count):  # small-loop(over the constraint's values)
         if sides[unsafe_offset=k] != sides[unsafe_offset=count + k] and not (v[unsafe_offset=k] >= sides[unsafe_offset=k] and v[unsafe_offset=k] <= sides[unsafe_offset=count + k]):

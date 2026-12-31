@@ -89,11 +89,18 @@ def points_plan(handle: Int, where: String, wrong: String, mut wide: ProgramLite
     if rows < 1:
         rows = 1
         cols = asked.outputs
+    return points_plan_of(path, asked.inputs, asked.outputs, rows, cols, evaluations, derived)
+
+
+def points_plan_of(path: String, inputs: List[Int], outputs: Int, rows: Int, cols: Int, evaluations: Int,
+                   derived: Bool = False) -> List[Float32]:
+    """The asking plan of the program saved at `path` (or of the derived form whose place it is: usermodel/replay.mojo `replay_place`),
+    for a caller that has its inputs' and its output's words already (lane w1264: optimize/many_asked.mojo)."""
     var bytes = List[Float32]()
     var text = path.as_bytes()
     for k in range(len(text)):  # small-loop(a path's bytes)
         bytes.append(Float32(Int(text[k])))
-    return _made(asked.inputs, asked.outputs, rows, cols, False, evaluations, bytes, derived)
+    return _made(inputs, outputs, rows, cols, False, evaluations, bytes, derived)
 
 
 def _made(sizes: List[Int], outputs: Int, rows: Int, cols: Int, whole: Bool, evaluations: Int, path: List[Float32],
