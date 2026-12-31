@@ -192,7 +192,8 @@ def test_call_in_a_step() raises:
     var plan_b = program_step_placement(b, trainable)
     if GRAPH_FUNCTION_STEP:
         var flows_b: List[Bool] = [False, False, True, True]
-        _same_bools(step_record(b, trainable).flows, flows_b, "function calls case 3: a call that reads the batch alone")
+        var record_b = step_record(b, trainable)
+        _same_bools(record_b.flows, flows_b, "function calls case 3: a call that reads the batch alone")
         var starts: List[Int] = [0, 0, 1, 2]
         var gone: List[Int] = [0, 1]
         var lazy_b: List[Bool] = [False, True, False]
