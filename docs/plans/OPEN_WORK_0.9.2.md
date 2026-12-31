@@ -2216,7 +2216,7 @@ His first table (what is missing):
 | High | scipy.optimize.elementwise | Massively parallel independent root finding and minimization | w1235 | started 2026-12-31 |
 | High | scipy.linalg.interpolative | Low-rank approximation, matrix compression and rank estimation | w1236 | started 2026-12-31 |
 | High | scipy.stats.sampling | Advanced random variate generation | w1237 | started 2026-12-31 |
-| High | Expanded native sparse matrix types | Better composition and sparse workflows | w1238 | started 2026-12-31 |
+| High | Expanded native sparse matrix types | Better composition and sparse workflows | w1238 | written 2026-12-31 on lane/w1238 (the 14 classes over 48 functions, `src/sparse`; dia and bsr matrices as linear operators); not generated, not compiled, not run. Owed runs: `~/mojolearn-evidence/w1238/needs.txt` |
 | Medium | scipy.odr | Regression with measurement errors in both variables | w1239 | started 2026-12-31 |
 | Medium | scipy.differentiate | Numerical differentiation complementary to our autodiff | w1240 | started 2026-12-31 |
 | Medium | scipy.stats.mstats | Statistics with masked and missing observations | w1241 | started 2026-12-31 |
