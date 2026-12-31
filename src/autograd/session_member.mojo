@@ -115,6 +115,7 @@ from autograd.function_tree import arg_tree_root as _root
 from autograd.function_tree import arg_tree_named as _named
 from autograd.function_tree import arg_tree_copied as _copied
 from autograd.member_compose import member_composed, member_compose_serves  # lane w1106, audit w1106a
+from autograd.member_compose import member_compose_function  # lane w1250
 from autograd.member_node import MEMBER_FEATURE_NAMES, MEMBER_NEW, MEMBER_TEXTS_OUTPUT, member_state_refusal
 from core.result_store import result_at
 from core.verify_c import verify_c_member_signature
@@ -1748,6 +1749,10 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             _estimator_asked(s, path, asked)
             if path == PATH_CLASS:
                 made = s[].fnn.signatures[asked.name].kwds_class.copy()
+        # lane w1250: the two functions over an estimator that are taken apart as its nodes ("inspection.", "model_selection.");
+        # a function of another module tests one byte
+        if (head == UInt8(105) or head == UInt8(109)) and member_compose_function(asked.name):
+            composing = s[].tape.is_recording()
         # (moved out of `asked`, nothing copied)
         var name = String("")
         swap(name, asked.name)
