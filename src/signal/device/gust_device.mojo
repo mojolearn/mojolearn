@@ -8,6 +8,7 @@ going back (at most twice the filter's order of them), each over the rows' chunk
 """
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
+from core.device_lent import device_view
 from core.transfer import transfer_upload_ptr
 from signal.gust import (
     GustPtr, gust_chunks, gust_column_unit, gust_dot_unit, gust_fill_unit, gust_head_unit, gust_response_unit,
@@ -114,18 +115,24 @@ def _reflect[BACK: Bool](ctx: DeviceContext, mut mm: DeviceBuffer[DType.uint64],
     )
 
 
-def gust_tables_device(ctx: DeviceContext, coef_at: Int, nc: Int, n: Int, m: Int, mut p32: DeviceBuffer[DType.float32],
-                       mut w32: DeviceBuffer[DType.float32], mut hold: List[DeviceBuffer[DType.uint64]]) raises:
-    """`gust_tables_host`'s tables into p32 and w32 (rows 2 order words each) on the device; order 1 or more. The
-    buffers its launches read are left in `hold`: the caller drops them after its own wait."""
+def gust_tables_device(ctx: DeviceContext, coef_at: Int, there: Bool, nc: Int, n: Int, m: Int,
+                       mut p32: DeviceBuffer[DType.float32], mut w32: DeviceBuffer[DType.float32],
+                       mut hold: List[DeviceBuffer[DType.uint64]]) raises:
+    """`gust_tables_host`'s tables into p32 and w32 (rows 2 order words each) on the device; order 1 or more. `there`: the
+    filter's words are in device memory already. The buffers its launches read are left in `hold`: the caller drops them
+    after its own wait."""
     var o = nc - 1
     var rows = gust_rows(n, m)
     var c = 2 * o
     var kmax = min(rows, c)
     var words = rows * c
-    var coef = transfer_upload_ptr[DType.uint64](
-        ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=coef_at), 2 * nc, 2 * nc,
-    )
+    var coef: DeviceBuffer[DType.uint64]
+    if there:
+        coef = device_view[DType.uint64](ctx, coef_at, 2 * nc)
+    else:
+        coef = transfer_upload_ptr[DType.uint64](
+            ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=coef_at), 2 * nc, 2 * nc,
+        )
     var obs = ctx.enqueue_create_buffer[DType.uint64](m)
     var s = ctx.enqueue_create_buffer[DType.uint64](m * o)
     var states = ctx.enqueue_create_buffer[DType.uint64](o * o)
