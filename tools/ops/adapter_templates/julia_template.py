@@ -224,9 +224,7 @@ GENERIC_DOC = ("model, X; kwargs...",
 NUMBERS = {"inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
 
-class Refused(Exception):
-    """A name or value the template cannot express (listed as not offered with its reason, never dropped
-    silently)."""
+Refused = names.Refused  # what Julia cannot express, with the words
 
 
 # ---- names

@@ -194,8 +194,7 @@ METHOD_DOCS = {
 # `check_method` refuses any other)
 
 
-class Refused(Exception):
-    """A name or value the template cannot express (listed as not offered with its reason, never dropped)."""
+Refused = name_rule.Refused  # what Lean cannot express, with the words
 
 
 # ---- names

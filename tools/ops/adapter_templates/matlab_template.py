@@ -187,14 +187,8 @@ AS_DTYPES = {"F32": 0, "F64": 1, "I32": 2, "I64": 3, "BOOL": -2}
 SPECIAL = {"inf": "Inf", "+inf": "Inf", "-inf": "-Inf", "nan": "NaN"}
 
 
-class Refused(Exception):
-    """A name or a value MATLAB cannot take (the reason is the message)."""
-
-
-class NameClash(Exception):
-    """A core name that meets a name of the hand-written runtime (+mojolearn/Model.m, its sibling classes): generation
-    FAILS (lane matlab-mojo, the names rule, as Rust's and Go's NameClash). Not a Refused, so no caller turns it into a
-    LEFT line: the runtime's helper is renamed instead."""
+Refused = names.Refused  # what MATLAB cannot take, with the words
+NameClash = names.NameClash  # a core name that meets a name of +mojolearn/Model.m or of its sibling classes
 
 
 # ---- MATLAB names and literals

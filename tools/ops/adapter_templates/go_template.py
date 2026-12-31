@@ -222,9 +222,7 @@ HEADER_NAMING = [
 MODEL_MEMBERS = MODEL_HELPERS | GO_WORDS
 
 
-class NameClash(RuntimeError):
-    """Rule 2 of the names rule above MODEL_HELPERS: a core name meets a runtime member's name. Generation FAILS,
-    naming both sides; never a silent rename, never a LEFT line (not a ValueError, so no caller turns it into one)."""
+NameClash = naming.NameClash  # rule 2 of the names rule above MODEL_HELPERS: a core name meets a runtime member's
 # The language's protocol of Python's container methods (manifest "protocol", W1C-GEN section 3 (5)): Go's
 # idiomatic names (a Len method, as sort.Interface; Items for the whole sequence; At for an index, as Matrix.At;
 # Call for __call__, as Go names a function value's call).
@@ -349,11 +347,8 @@ class Names:
         if not IDENT.match(ident):
             raise ValueError("go_template: %s gives %r, which is not a Go identifier: add a naming rule" % (
                 origin, ident))
-        if ident in self.seen:
-            raise ValueError("go_template: %s and %s both give the Go name %s: add a naming rule" % (
-                self.seen[ident], origin, ident))
-        self.seen[ident] = origin
-        return ident
+        return naming.take(self.seen, ident, origin, lambda other: ValueError(
+            "go_template: %s and %s both give the Go name %s: add a naming rule" % (other, origin, ident)))
 
 
 # ---- what Go offers (offer.py, then the runtime's call forms) ----------------------------------------------------

@@ -92,11 +92,8 @@ class TemplateError(ValueError):
     """An item the Rust template cannot express (rule zero: refused in words, never dropped)."""
 
 
-class NameClash(RuntimeError):
-    """A core name meets a runtime helper's name (RUNTIME_HELPERS, MODEL_FILE_HELPERS, BUILDER_HELPERS): generation
-    FAILS, naming both sides (orchestrator's decision, audit left-rust, 2026-12-10). Never a silent rename, never a
-    LEFT line: the runtime helper is renamed (it is the adapter's own word), the core keeps its name. Not a
-    TemplateError, so no caller turns it into a LEFT line."""
+#: a core name that meets a runtime helper's (RUNTIME_HELPERS, MODEL_FILE_HELPERS, BUILDER_HELPERS)
+NameClash = name_rule.NameClash
 
 
 # ---- Rust's words ----------------------------------------------------------------------------------------------
@@ -1197,7 +1194,7 @@ class Names:
         runtime's own members in the scope (rule 2): a core name meeting one fails generation (NameClash)."""
         self.where = where
         self.helpers = set(helpers)
-        self.used = set(reserved) | self.helpers
+        self.used = dict.fromkeys(self.helpers.union(reserved), "the scope")  # {name: what has it}
 
     def take(self, name, what, python=None, core=None):
         """`python`: the Python name `name` was made from by lower-casing it. NAMING RULE (the orchestrator's kpss_test
@@ -1216,15 +1213,11 @@ class Names:
             raise NameClash("%s: %s (core name %s) gives the Rust name %s, which is the runtime's own member %s "
                             "(rust/mojolearn/src/runtime.rs): rename the runtime's member, the core keeps its name "
                             "(rust_template RUNTIME_HELPERS)" % (self.where, what, core or python or name, name, name))
-        if name in self.used and core is not None:
-            for alt in (rust_ident(core, self.where), name + "_"):
-                if alt not in self.used:
-                    name = alt
-                    break
-        if name in self.used:
-            raise TemplateError("%s: %s gives the Rust name %s, which is taken (the naming rule refuses a collision)"
-                                % (self.where, what, name))
-        self.used.add(name)
+        others = (rust_ident(core, self.where), name + "_") if name in self.used and core is not None else ()
+        wanted = name
+        name = name_rule.take(self.used, wanted, what, lambda _other: TemplateError(
+            "%s: %s gives the Rust name %s, which is taken (the naming rule refuses a collision)"
+            % (self.where, what, wanted)), others)
         record(self.where, what, python, name)
         return name
 
@@ -2602,7 +2595,7 @@ def estimators_text(plans):
         # being a Rust error; its runtime helpers stay helpers (rule 2: a constructor meeting one fails generation);
         # one meeting another core member takes rule 3. Sequential.load is `load` beside the model file's load_bytes)
         struct_names = STRUCT_NAMES[cls]
-        names = Names("%s (constructors)" % structs[cls], struct_names.used - struct_names.helpers,
+        names = Names("%s (constructors)" % structs[cls], set(struct_names.used) - struct_names.helpers,
                       struct_names.helpers)
         for e, method in items:
             wanted = rust_ident(method, e["name"])

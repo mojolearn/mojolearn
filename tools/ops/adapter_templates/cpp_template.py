@@ -148,8 +148,7 @@ def words_hpp(plans):
     return "\n".join(out)
 
 
-class Refused(Exception):
-    """The manifest asks for something this template cannot express (rule zero): the generator stops with the words."""
+Refused = name_rule.Refused  # what C++ cannot express (rule zero), with the words
 
 
 # ---- names ----------------------------------------------------------------------------------------------------------
@@ -275,23 +274,20 @@ def free_argument(arg, taken):
     return arg
 
 
-class NameClash(Exception):
-    """A generated name meets the runtime Model's member of the same C++ name (MODEL_MEMBERS). Never a LEFT line and
-    never C++ name hiding (audit left-cpp, 2026-12-10, the orchestrator's decision after Andrew's review): generation
-    FAILS, naming both sides, and the fix is to rename the RUNTIME member (its helpers are C++-only, the core's names
-    are the shared API). Not a Refused (nothing catches it: gen_adapters.py stops)."""
+#: a generated name that meets the runtime Model's member of the same C++ name (MODEL_MEMBERS)
+NameClash = name_rule.NameClash
 
 
 def claim(scope, names, name, what):
     """Records `name` in a scope's names; two things of one name in one scope are refused. A name the runtime Model's
     member holds (model_member_word) is a NameClash: generation fails."""
-    if name in names:
-        if names[name] == model_member_word(name):
-            raise NameClash("cpp_template: %s %r in %s meets the runtime Model's member %s() of the same C++ name "
-                            "(cpp/include/mojolearn/mojolearn.hpp): rename the runtime member (and MODEL_MEMBERS), "
-                            "never hide it or leave the core's name out" % (what, name, scope, name))
-        raise Refused("cpp_template: %s %r meets %s of the same C++ name in %s" % (what, name, names[name], scope))
-    names[name] = what
+    def refusal(other):
+        if other == model_member_word(name):
+            return NameClash("cpp_template: %s %r in %s meets the runtime Model's member %s() of the same C++ name "
+                             "(cpp/include/mojolearn/mojolearn.hpp): rename the runtime member (and MODEL_MEMBERS), "
+                             "never hide it or leave the core's name out" % (what, name, scope, name))
+        return Refused("cpp_template: %s %r meets %s of the same C++ name in %s" % (what, name, other, scope))
+    name_rule.take(names, name, what, refusal)
 
 
 #: names held in a class scope only so that the declarations after them still name the namespace: a member FUNCTION of

@@ -180,9 +180,7 @@ INPUT_DOCS = {
 }
 
 
-class Refused(Exception):
-    """A name or value the template cannot express (listed as not offered with its reason, never dropped
-    silently)."""
+Refused = name_rule.Refused  # what Python cannot express, with the words
 
 
 # ---- names

@@ -2527,10 +2527,8 @@ def admit_method_text(m):
     return ["    def %s(mut self%s) raises -> NamedOutputs:" % (name, sig), doc] + body
 
 
-class NameClash(Exception):
-    """A core member's Mojo name that meets a helper the template writes into every struct (STRUCT_HELPERS): generation
-    FAILS (lane matlab-mojo, the names rule, as Rust's and Go's NameClash; not a ValueError, so no caller turns it into
-    a LEFT line): the helper is renamed in this template, never the core's member left out or suffixed."""
+#: a core member's Mojo name that meets a helper this template writes into every struct (STRUCT_HELPERS): the helper is renamed here
+NameClash = names.NameClash
 
 
 #: THE HELPERS EVERY GENERATED STRUCT HAS (lane matlab-mojo): the field `member` and the methods of no argument but
