@@ -1,8 +1,8 @@
 diff --git a/bayesopt/acq_cells.mojo b/bayesopt/acq_cells.mojo
 --- a/bayesopt/acq_cells.mojo
 +++ b/bayesopt/acq_cells.mojo
-@@ -416,3 +416,3 @@
-     var on_mean = D64_ZERO
+@@ -454,3 +454,3 @@
+     var on_ref = D64_ZERO
 -    for i in range(base, f):  # the pending points
 +    for i in range(f, f):  # SABOTAGE (w1290-pending-unseen)
-         top = dmax(top, _item[KIND](w, scr.unsafe_offset(i), f, w[unsafe_offset=bw(w, W_MF) + objective * f + i], ref_,
+         var item = _item[KIND](w, scr.unsafe_offset(i), f, w[unsafe_offset=bw(w, W_MF) + objective * f + i], ref_, scr.unsafe_offset(f * m),
