@@ -189,6 +189,7 @@ def dae_start_asked_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call:
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(most, B - first)
         var tapes = StepTapes(c, count, q[IV_ASK_POINT], q[IV_ASK_ROOM])
+        tapes.lay(asked)
         q[IV_COUNT] = count
         var start = True
         while True:  # driver-loop: over the rounds (one an evaluation of the state that asks most)
@@ -374,6 +375,7 @@ def dae_turn_asked_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: 
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(most, B - first)
         var tapes = StepTapes(c, count, q[IV_ASK_POINT], q[IV_ASK_ROOM])
+        tapes.lay(asked)
         q[IV_COUNT] = count
         q[IV_ASK_ROWS] = 0  # (the first round sends the range's ints up)
         var start = True
@@ -448,6 +450,7 @@ def dae_pull_asked_device[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32]
     while at < call.count:  # driver-loop: over the ranges whose workspace fits (one unless the matrices are large)
         var part = min(most, call.count - at)
         var tapes = StepTapes(c, part, q[IV_ASK_POINT], q[IV_ASK_ROOM])
+        tapes.lay(asked)
         q[IV_COUNT] = part
         q[IV_ASK_ROWS] = 0  # (the first round sends the range's ints up)
         for back in range(len(call.chunks)):  # driver-loop: over the chunks, the last first

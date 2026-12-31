@@ -48,6 +48,7 @@ def _rounds(table: NativeDescriptorCall, addresses: List[Int], mut p: List[Int],
     var count = p[IV_COUNT]
     var resumes = p[IV_RESUME] != 0
     var tapes = StepTapes(c, count, p[IV_ASK_POINT], p[IV_ASK_ROOM])
+    tapes.lay(asked)
     var at = addresses.copy()
     # the arrays of the operation that are the host's, by their address: what they hold, and whether they go up and come home
     var sizes: List[Int] = [
