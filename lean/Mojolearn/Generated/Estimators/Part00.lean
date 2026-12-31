@@ -1843,7 +1843,7 @@ end FeatureUnion
 
 /-- Apply transformers to columns of an array and concatenate their outputs.
 
-Make it with `ColumnTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `sparseOutput_`, `namedTransformers_`, `transformers_`, `outputIndices_`. -/
+Make it with `ColumnTransformer.new`. Methods: `fit`, `transform`, `fitTransform`, `getFeatureNamesOut`. Fitted attributes: `nFeaturesIn_`, `sparseOutput_`, `namedTransformers_`, `_remainder`, `transformers_`, `outputIndices_`. -/
 mojolearn_model ColumnTransformer
 
 namespace ColumnTransformer
@@ -1895,6 +1895,9 @@ def sparseOutput_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "sp
 
 /-- The fitted transformers by name. (Python's `named_transformers_`, shape [m].) -/
 def namedTransformers_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "named_transformers_"
+
+/-- The fitted remainder estimator, where remainder is one. (Python's `_remainder`, shape scalar.) -/
+def _remainder (m : ColumnTransformer) : IO Value := Runtime.attr m.model "_remainder"
 
 /-- The fitted transformers. (Python's `transformers_`, shape [m].) -/
 def transformers_ (m : ColumnTransformer) : IO Value := Runtime.attr m.model "transformers_"

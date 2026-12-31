@@ -2618,7 +2618,6 @@ _DOC_LINES = (
     '66pc4jqm    centered : bool, default=False',
     "66pxlnlg        lifelines' summary column 'z'.",
     '66rq3mxj        value : array (I32)',
-    "66wuaneh        Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means).",
     '66xb64zj            reads.',
     "673tvovs        names each element: 'w.0', 'w.1' or 'VI.0.0', 'VI.0.1', row by row. The other metrics take no keyword.",
     '677j6osm        The tolerance of the stopping rule: after a sweep in which the largest coefficient change is at most tol',
@@ -3713,6 +3712,7 @@ _DOC_LINES = (
     '7vc57yef        signal_only : bool, default=False',
     '7vcra3orThe token ids of each text of `texts`, as a list of id lists in the same order: encode_batch(texts)[k]',
     '7vdbykkt    C : float, default=1.0',
+    '7vdw6ikz    _baseline_timeline : array of shape [u]',
     '7vj4glsi        Features of the rows fit saw.',
     '7vjzv462            Biases on the projections.',
     "7vnx6oqg        y has two classes. Returns the estimator. Raises ValueError when the estimator's scores are constant on a",
@@ -4929,6 +4929,7 @@ _DOC_LINES = (
     'bscq5oy2            The index of the next batch (= completed_steps).',
     'bsdr6srn    _lr : scalar',
     'bsfg3aah        Mask the future positions of the self-attention.',
+    'bshos6ya    _norm_mean : array of shape [p]',
     'bsjn74hv        Seed for the random targets and the trees; None means seed 0. Also takes a `RandomStream`: each fit draws',
     'bslf5kkvThe coefficient of determination R^2 of predict(X) against y, the uniform average over the outputs, weighted',
     "bslsdvut        activation : str, default='relu'",
@@ -5583,6 +5584,7 @@ _DOC_LINES = (
     'cqw5hu45        The fitted coefficients (the posterior mean).',
     "cqwcchqc        Accepted for scikit-learn compatibility; it has no effect here. scikit-learn's shrinking heuristic changes",
     'cqwgi52e    port : int',
+    "cqwykeik        Each cause's Breslow baseline hazard at the rows' unique times, ascending (at the covariate means).",
     'cqxq2evu        The fitted range.',
     "cqxqy2uw    nearest_neighbor_backend : str, default='auto'",
     'cqyf6dnd        logarithm; the raw score for every other loss. `prediction_type` names another form. Every form is float32,',
@@ -15318,6 +15320,7 @@ _DOC_LINES = (
     's54kcltz            The number of sequences generated side by side, at least 1.',
     "s57bdqak        kernel_size with 'same' padding, ReLU, then max pooling of pool_size when the plane holds a window), then a",
     's5fiywk3        and every other column is a feature to harmonize. Each feature is standardized by the least-squares fit of',
+    's5fpkmoy        The fitted remainder estimator, where remainder is one.',
     's5fwunzt        JSON checkpoint, at most 2 MiB, replacing the file atomically; LanguageModelTrainer.load reads it back. A',
     's5gjpgwp        metrics : float',
     "s5hdcazp        fit(cov_type='naive') is refused beside weights, as in statsmodels.",
@@ -19357,6 +19360,7 @@ _DOC_LINES = (
     'ygme4vbc            The samples, one per row: flattened (n_samples, C * L) or (n_samples, C, L); converted to float32.',
     'ygmk4h2d        cov_kwds : None, default=None',
     'ygmskqlbGeneralized linear mixed model for binary and count data, fitted by the Laplace approximation.',
+    'ygpc57xo    _remainder : scalar',
     'ygpswpvg        Whether the objective converged before max_iter_harmony rounds.',
     "ygpwqai5        n_times) with the fit's channels; 'average_power' gives (n_epochs, n_components) log or standardized band",
     "ygrdwdbm        The unfitted ExtraTreeRegressor, with its default settings, that the embedding's trees are made from.",
@@ -21618,11 +21622,11 @@ _C_make_column_transformerS = ((b'transformers', '', 'estimator_list'), (b'remai
 
 
 class ColumnTransformer(_Estimator):
-    __doc__ = _doc('2l2ecwn2 4oymiquy 7xsph6zn 6r2dzv7n dgjii3pc zk44iwr6 dqx4eymk klx5yuvk hdvainod rqoubnrx e4j5hbyg 6qz2kz6h uosziaju dlznxhrl u66xe6ux 444u5h4w 5zwhpuga ml3h5anj p3ieqrqv lwfsyphh oo6ye4vd u4m4wmzp ucxxp53i 7igwlfva oothlzzf 4oymiquy xouz4rcz 6r2dzv7n eysheftc ccak2yd5 w7kxmo52 ayuo3izv t6tu2l43 2yesbvjt h4xa53jn tnxdjymm tpc23l2w znoq5cg3 kup5yhry', 4)
+    __doc__ = _doc('2l2ecwn2 4oymiquy 7xsph6zn 6r2dzv7n dgjii3pc zk44iwr6 dqx4eymk klx5yuvk hdvainod rqoubnrx e4j5hbyg 6qz2kz6h uosziaju dlznxhrl u66xe6ux 444u5h4w 5zwhpuga ml3h5anj p3ieqrqv lwfsyphh oo6ye4vd u4m4wmzp ucxxp53i 7igwlfva oothlzzf 4oymiquy xouz4rcz 6r2dzv7n eysheftc ccak2yd5 w7kxmo52 ayuo3izv t6tu2l43 2yesbvjt ygpc57xo s5fpkmoy h4xa53jn tnxdjymm tpc23l2w znoq5cg3 kup5yhry', 4)
 
     _NAME = 'ColumnTransformer'
     _PARAMS = ('transformers', 'remainder', 'sparse_threshold', 'n_jobs', 'transformer_weights', 'verbose', 'verbose_feature_names_out')
-    _ATTRIBUTE_NAMES = ('n_features_in_', 'sparse_output_', 'named_transformers_', 'transformers_', 'output_indices_')
+    _ATTRIBUTE_NAMES = ('n_features_in_', 'sparse_output_', 'named_transformers_', '_remainder', 'transformers_', 'output_indices_')
     _FIT = _M_ColumnTransformer_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -21647,6 +21651,7 @@ class ColumnTransformer(_Estimator):
     n_features_in_ = _Attribute('n_features_in_', 0, -1, 'Number of features seen in fit.')
     sparse_output_ = _Attribute('sparse_output_', 0, -1, 'Whether transform returns a sparse matrix, decided by the fit (see sparse_threshold).')
     named_transformers_ = _ResultAttribute('named_transformers_', 'The fitted transformers by name.')
+    _remainder = _ResultAttribute('_remainder', 'The fitted remainder estimator, where remainder is one.')
     transformers_ = _ResultAttribute('transformers_', 'The fitted transformers.')
     output_indices_ = _ResultAttribute('output_indices_', "For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop).")
 _set_docs(ColumnTransformer, (('fit', 'mdebs3pd 5wy2qfjv 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 4oymiquy tl2sewna llg5vgks tej4eyjm llr4wj6f', 8), ('transform', '34nuqc45 3723eeq3 kuesymmb 2ixqxv2h nrsqqvdv okj6f7tg 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik 4oymiquy tl2sewna llg5vgks 64lyfgda', 8), ('fit_transform', 'z3io2khi 3d6puti3 4oymiquy wlknsvbm zk5jxh5y rbwo5tzi fbcpptik xi7bqpwn 5wibeojf 4oymiquy tl2sewna llg5vgks 64lyfgda', 8), ('get_feature_names_out', 'c6hjobqi mb4o3do7 3kmp462u m4nheupp 4oymiquy wlknsvbm zk5jxh5y 6evgp5ng nsfkms5t 4oymiquy tl2sewna llg5vgks ag4ftf5t h6pu5dhg', 8),), _doc)
@@ -47244,13 +47249,13 @@ _K_M_CauseSpecificCoxFitter_predict_cumulative_incidence = ((b'times', 'float|ar
 
 
 class CauseSpecificCoxFitter(_Estimator):
-    __doc__ = _doc('u7onknue 4oymiquy 7xsph6zn 6r2dzv7n svenocnw ioafyv22 kymdtxm2 4bagpof6 lp2qs5ye brms5kea hqvz7vbq k4753ovg lgfk4vta vi7vsrqg jn2plp7l 4oymiquy xouz4rcz 6r2dzv7n 75wobfwr exx6t3gy kwhcs4uc 2yt4ayak vmb2tyci y3xkpufq lvsclsks 66wuaneh cuacalhg jfqfgtyt c72dc6in tv5vl3cb byxt6nzh k7kif6yg eysheftc 67agj22b axbgk25i 6sury2b6', 4)
+    __doc__ = _doc('u7onknue 4oymiquy 7xsph6zn 6r2dzv7n svenocnw ioafyv22 kymdtxm2 4bagpof6 lp2qs5ye brms5kea hqvz7vbq k4753ovg lgfk4vta vi7vsrqg jn2plp7l 4oymiquy xouz4rcz 6r2dzv7n 75wobfwr exx6t3gy kwhcs4uc 2yt4ayak vmb2tyci y3xkpufq lvsclsks cqwykeik bshos6ya jfqfgtyt 7vdw6ikz tv5vl3cb byxt6nzh k7kif6yg eysheftc 67agj22b axbgk25i 6sury2b6', 4)
 
     _NAME = 'CauseSpecificCoxFitter'
     _PARAMS = ('penalizer', 'l1_ratio', 'alpha', 'ties', 'device')
     _VALUE_TYPES = {'penalizer': 'float|array'}
     _estimator_type = 'regressor'
-    _ATTRIBUTE_NAMES = ('causes_', 'params_', 'standard_errors_', 'baseline_hazard_', 'norm_mean_', 'baseline_timeline_', 'n_samples_', 'n_features_in_', 'fitters_')
+    _ATTRIBUTE_NAMES = ('causes_', 'params_', 'standard_errors_', 'baseline_hazard_', '_norm_mean', '_baseline_timeline', 'n_samples_', 'n_features_in_', 'fitters_')
     _FIT = _M_CauseSpecificCoxFitter_fit
     _MODEL_FILE = True
     _MODEL_FORMAT = 'mojolearn-meta-1'
@@ -47269,9 +47274,9 @@ class CauseSpecificCoxFitter(_Estimator):
     causes_ = _Attribute('causes_', 1, -1, 'The distinct causes, ascending.')
     params_ = _Attribute('params_', 2, -1, "Coefficients of every cause's model.")
     standard_errors_ = _Attribute('standard_errors_', 2, -1, 'Their standard errors.')
-    baseline_hazard_ = _Attribute('baseline_hazard_', 2, -1, "Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means).")
-    norm_mean_ = _Attribute('norm_mean_', 1, -1, 'Column means of the rows.')
-    baseline_timeline_ = _Attribute('baseline_timeline_', 1, -1, "The rows' unique times, the default times of predict_cumulative_incidence.")
+    baseline_hazard_ = _Attribute('baseline_hazard_', 2, -1, "Each cause's Breslow baseline hazard at the rows' unique times, ascending (at the covariate means).")
+    _norm_mean = _Attribute('_norm_mean', 1, -1, 'Column means of the rows.')
+    _baseline_timeline = _Attribute('_baseline_timeline', 1, -1, "The rows' unique times, the default times of predict_cumulative_incidence.")
     n_samples_ = _Attribute('n_samples_', 0, 3, 'Number of subjects.')
     n_features_in_ = _Attribute('n_features_in_', 0, 3, 'Covariates.')
     fitters_ = _KeyedAttribute('fitters_', 'Cause -> its fitted Cox model.')

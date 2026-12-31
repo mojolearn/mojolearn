@@ -1168,8 +1168,8 @@ s.param_names = {'transformers', 'remainder', 'sparse_threshold', 'n_jobs', 'tra
     'verbose_feature_names_out'};
 s.param_types = {'list|estimator_list', 'str|estimator', 'float', 'int|None', 'dict|None', 'bool', 'bool'};
 s.readings = {'estimator_list', '', '', '', '', '', ''};
-s.attributes = {'n_features_in_', 'sparse_output_', 'named_transformers_', 'transformers_', 'output_indices_'};
-s.states = {'named_transformers_', 'transformers_', 'output_indices_'};
+s.attributes = {'n_features_in_', 'sparse_output_', 'named_transformers_', '_remainder', 'transformers_', 'output_indices_'};
+s.states = {'named_transformers_', '_remainder', 'transformers_', 'output_indices_'};
 s.as_names = {'sparse_output_'};
 s.as_dtypes = [-2];
 s.method_names = {'fit', 'transform', 'fit_transform', 'get_feature_names_out'};
@@ -9614,7 +9614,7 @@ s.family = 'SURVX';
 s.param_names = {'penalizer', 'l1_ratio', 'alpha', 'ties', 'device'};
 s.param_types = {'float|array', 'float', 'float', 'str', 'str|None'};
 s.readings = {'', '', '', '', ''};
-s.attributes = {'causes_', 'params_', 'standard_errors_', 'baseline_hazard_', 'norm_mean_', 'baseline_timeline_', 'n_samples_', ...
+s.attributes = {'causes_', 'params_', 'standard_errors_', 'baseline_hazard_', '_norm_mean', '_baseline_timeline', 'n_samples_', ...
     'n_features_in_', 'fitters_'};
 s.states = {'fitters_'};
 s.as_names = {'n_samples_', 'n_features_in_'};

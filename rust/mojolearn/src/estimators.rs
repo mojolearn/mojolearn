@@ -30,7 +30,7 @@ use crate::runtime::{count_of, split_pairs, Windows};
 
 /// The estimator schema these wrappers were generated from: the linked library must be of the same
 /// (`mojolearn_core_schema_hash`), else every construction is refused in words.
-pub const SCHEMA_HASH: i64 = 66968997120585019;
+pub const SCHEMA_HASH: i64 = 638878537233105645;
 
 /// The word of a vendor code (the manifest's `vendor_codes`); `"unknown"` for a code it does not name.
 pub(crate) fn vendor_word(code: i64) -> &'static str {
@@ -1389,6 +1389,7 @@ impl ColumnTransformer {
         #[doc = " Number of features seen in fit (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Whether transform returns a sparse matrix, decided by the fit (see sparse_threshold) (`scalar`, BOOL)."] ro sparse_output_() -> bool = attribute_bool(c"sparse_output_");
         #[doc = " The fitted transformers by name: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro named_transformers_() -> AttributeResult = attr_result(c"named_transformers_");
+        #[doc = " The fitted remainder estimator, where remainder is one: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro _remainder() -> AttributeResult = attr_result(c"_remainder");
         #[doc = " The fitted transformers: in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro transformers_() -> AttributeResult = attr_result(c"transformers_");
         #[doc = " For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop): in the form the core gives it ([`AttributeResult`]: a value, one fitted estimator, a list of them, or them by name; each estimator a new one this caller owns)."] ro output_indices_() -> AttributeResult = attr_result(c"output_indices_");
     }
@@ -33032,9 +33033,9 @@ impl CauseSpecificCoxFitter {
         #[doc = " The distinct causes, ascending (`[c]`, F64)."] ro causes_() -> Matrix<f64> = attribute_matrix(c"causes_");
         #[doc = " Coefficients of every cause's model (`[c,p]`, F64)."] ro params_() -> Matrix<f64> = attribute_matrix(c"params_");
         #[doc = " Their standard errors (`[c,p]`, F64)."] ro standard_errors_() -> Matrix<f64> = attribute_matrix(c"standard_errors_");
-        #[doc = " Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means) (`[c,u]`, F64)."] ro baseline_hazard_() -> Matrix<f64> = attribute_matrix(c"baseline_hazard_");
-        #[doc = " Column means of the rows (`[p]`, F64)."] ro norm_mean_() -> Matrix<f64> = attribute_matrix(c"norm_mean_");
-        #[doc = " The rows' unique times, the default times of predict_cumulative_incidence (`[u]`, F64)."] ro baseline_timeline_() -> Matrix<f64> = attribute_matrix(c"baseline_timeline_");
+        #[doc = " Each cause's Breslow baseline hazard at the rows' unique times, ascending (at the covariate means) (`[c,u]`, F64)."] ro baseline_hazard_() -> Matrix<f64> = attribute_matrix(c"baseline_hazard_");
+        #[doc = " Column means of the rows (`[p]`, F64)."] ro _norm_mean() -> Matrix<f64> = attribute_matrix(c"_norm_mean");
+        #[doc = " The rows' unique times, the default times of predict_cumulative_incidence (`[u]`, F64)."] ro _baseline_timeline() -> Matrix<f64> = attribute_matrix(c"_baseline_timeline");
         #[doc = " Number of subjects (`scalar`, I64)."] ro n_samples_() -> i64 = attribute_i64(c"n_samples_");
         #[doc = " Covariates (`scalar`, I64)."] ro n_features_in_() -> i64 = attribute_i64(c"n_features_in_");
         #[doc = " Cause -> its fitted Cox model (`scalar`, I64).\n\n Python's dict keyed by `causes_`, as (key, value) pairs in order."] ro fitters_() -> Vec<(String, Estimator)> = present_named(c"fitters_");

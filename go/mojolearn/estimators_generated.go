@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 66968997120585019
+const schemaHash int64 = 638878537233105645
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -3310,6 +3310,11 @@ func (e *ColumnTransformer) NamedTransformers() (Outputs, error) {
 	return modelOf(e).AttributeResult("named_transformers_")
 }
 
+// Remainder returns the fitted attribute _remainder: The fitted remainder estimator, where remainder is one. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
+func (e *ColumnTransformer) Remainder() (Outputs, error) {
+	return modelOf(e).AttributeResult("_remainder")
+}
+
 // Transformers returns the fitted attribute transformers_: The fitted transformers. Its fields by name (Get); fitted estimators are one Output whose Container is the []Estimator the caller owns and releases.
 func (e *ColumnTransformer) Transformers() (Outputs, error) {
 	return modelOf(e).AttributeResult("transformers_")
@@ -3324,7 +3329,7 @@ var columnTransformerTransformMethod = &methodInfo{name: "transform", op: opTran
 var columnTransformerFitTransformMethod = &methodInfo{name: "fit_transform", op: opFit, fitOutput: opTransform, query: -1, takesY: true, noX: false, result: false}
 var columnTransformerGetFeatureNamesOutMethod = &methodInfo{name: "get_feature_names_out", op: opNames, fitOutput: 0, query: -1, takesY: false, noX: true, result: true, args: argsOf[ColumnTransformerGetFeatureNamesOutArgs]}
 
-var columnTransformerInfo = &estimatorInfo{name: "ColumnTransformer", params: paramsOf[ColumnTransformerParams], wrap: wrapAs[ColumnTransformer], fit: columnTransformerFitMethod, methods: []*methodInfo{columnTransformerFitMethod, columnTransformerTransformMethod, columnTransformerFitTransformMethod, columnTransformerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "sparse_output_", "named_transformers_", "transformers_", "output_indices_"}}
+var columnTransformerInfo = &estimatorInfo{name: "ColumnTransformer", params: paramsOf[ColumnTransformerParams], wrap: wrapAs[ColumnTransformer], fit: columnTransformerFitMethod, methods: []*methodInfo{columnTransformerFitMethod, columnTransformerTransformMethod, columnTransformerFitTransformMethod, columnTransformerGetFeatureNamesOutMethod}, attributes: []string{"n_features_in_", "sparse_output_", "named_transformers_", "_remainder", "transformers_", "output_indices_"}}
 
 // TransformedTargetRegressor is Fit a regressor on a transformed target and predict on the original target's scale.
 //
@@ -61807,19 +61812,19 @@ func (e *CauseSpecificCoxFitter) StandardErrors() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "standard_errors_")
 }
 
-// BaselineHazard returns the fitted attribute baseline_hazard_: Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means).
+// BaselineHazard returns the fitted attribute baseline_hazard_: Each cause's Breslow baseline hazard at the rows' unique times, ascending (at the covariate means).
 func (e *CauseSpecificCoxFitter) BaselineHazard() (*Matrix[float64], error) {
 	return attributeAs[float64](modelOf(e), "baseline_hazard_")
 }
 
-// NormMean returns the fitted attribute norm_mean_: Column means of the rows.
+// NormMean returns the fitted attribute _norm_mean: Column means of the rows.
 func (e *CauseSpecificCoxFitter) NormMean() ([]float64, error) {
-	return attributeVector[float64](modelOf(e), "norm_mean_")
+	return attributeVector[float64](modelOf(e), "_norm_mean")
 }
 
-// BaselineTimeline returns the fitted attribute baseline_timeline_: The rows' unique times, the default times of predict_cumulative_incidence.
+// BaselineTimeline returns the fitted attribute _baseline_timeline: The rows' unique times, the default times of predict_cumulative_incidence.
 func (e *CauseSpecificCoxFitter) BaselineTimeline() ([]float64, error) {
-	return attributeVector[float64](modelOf(e), "baseline_timeline_")
+	return attributeVector[float64](modelOf(e), "_baseline_timeline")
 }
 
 // Fitters returns the fitted attribute fitters_: Cause -> its fitted Cox model. Python's dict keyed by causes_.
@@ -61827,7 +61832,7 @@ func (e *CauseSpecificCoxFitter) Fitters() (map[int64]Estimator, error) {
 	return keyedStates[int64](modelOf(e), "fitters_")
 }
 
-var causeSpecificCoxFitterInfo = &estimatorInfo{name: "CauseSpecificCoxFitter", params: paramsOf[CauseSpecificCoxFitterParams], wrap: wrapAs[CauseSpecificCoxFitter], fit: causeSpecificCoxFitterFitMethod, methods: []*methodInfo{causeSpecificCoxFitterFitMethod, causeSpecificCoxFitterPredictCumulativeIncidenceMethod}, attributes: []string{"causes_", "params_", "standard_errors_", "baseline_hazard_", "norm_mean_", "baseline_timeline_", "n_samples_", "n_features_in_", "fitters_"}}
+var causeSpecificCoxFitterInfo = &estimatorInfo{name: "CauseSpecificCoxFitter", params: paramsOf[CauseSpecificCoxFitterParams], wrap: wrapAs[CauseSpecificCoxFitter], fit: causeSpecificCoxFitterFitMethod, methods: []*methodInfo{causeSpecificCoxFitterFitMethod, causeSpecificCoxFitterPredictCumulativeIncidenceMethod}, attributes: []string{"causes_", "params_", "standard_errors_", "baseline_hazard_", "_norm_mean", "_baseline_timeline", "n_samples_", "n_features_in_", "fitters_"}}
 
 // WeibullAFTFitter is Weibull accelerated failure time regression.
 //

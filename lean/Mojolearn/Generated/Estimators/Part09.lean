@@ -792,7 +792,7 @@ end FineGrayFitter
 
 /-- Cause-specific Cox proportional hazards models for competing risks: one Cox model per cause.
 
-Make it with `CauseSpecificCoxFitter.new`. Methods: `fit`, `predictCumulativeIncidence`. Fitted attributes: `causes_`, `params_`, `standardErrors_`, `baselineHazard_`, `normMean_`, `baselineTimeline_`, `nSamples_`, `nFeaturesIn_`, `fitters_`. -/
+Make it with `CauseSpecificCoxFitter.new`. Methods: `fit`, `predictCumulativeIncidence`. Fitted attributes: `causes_`, `params_`, `standardErrors_`, `baselineHazard_`, `_normMean`, `_baselineTimeline`, `nSamples_`, `nFeaturesIn_`, `fitters_`. -/
 mojolearn_model CauseSpecificCoxFitter
 
 namespace CauseSpecificCoxFitter
@@ -833,14 +833,14 @@ def params_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model
 /-- Their standard errors. (Python's `standard_errors_`, shape [c,p].) -/
 def standardErrors_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model "standard_errors_" 1
 
-/-- Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means). (Python's `baseline_hazard_`, shape [c,u].) -/
+/-- Each cause's Breslow baseline hazard at the rows' unique times, ascending (at the covariate means). (Python's `baseline_hazard_`, shape [c,u].) -/
 def baselineHazard_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model "baseline_hazard_" 1
 
-/-- Column means of the rows. (Python's `norm_mean_`, shape [p].) -/
-def normMean_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model "norm_mean_" 1
+/-- Column means of the rows. (Python's `_norm_mean`, shape [p].) -/
+def _normMean (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model "_norm_mean" 1
 
-/-- The rows' unique times, the default times of predict_cumulative_incidence. (Python's `baseline_timeline_`, shape [u].) -/
-def baselineTimeline_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model "baseline_timeline_" 1
+/-- The rows' unique times, the default times of predict_cumulative_incidence. (Python's `_baseline_timeline`, shape [u].) -/
+def _baselineTimeline (m : CauseSpecificCoxFitter) : IO Value := Runtime.attrDense m.model "_baseline_timeline" 1
 
 /-- Number of subjects. (Python's `n_samples_`, shape scalar.) -/
 def nSamples_ (m : CauseSpecificCoxFitter) : IO Value := Runtime.attr m.model "n_samples_"

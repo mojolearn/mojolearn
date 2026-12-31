@@ -313,7 +313,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 66968997120585019
+comptime MOJO_API_SCHEMA_HASH = 638878537233105645
 
 
 trait MojolearnModel:
@@ -3311,6 +3311,10 @@ struct ColumnTransformer(MojolearnModelFile, Movable):
     def named_transformers_(self) raises -> AttributeAnswer:
         """The fitted transformers by name: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
         return self.member.attribute_answer(String("named_transformers_"))
+
+    def _remainder(self) raises -> AttributeAnswer:
+        """The fitted remainder estimator, where remainder is one: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
+        return self.member.attribute_answer(String("_remainder"))
 
     def transformers_(self) raises -> AttributeAnswer:
         """The fitted transformers: its fields by name (`.fields`) and the fitted models it holds (`.model(k)`, new Members the caller owns)."""
@@ -59268,16 +59272,16 @@ struct CauseSpecificCoxFitter(MojolearnModelFile, Movable):
         return self.member.attribute_f64(String("standard_errors_"))
 
     def baseline_hazard_(self) raises -> List[Float64]:
-        """Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means) (shape [c,u], F64)."""
+        """Each cause's Breslow baseline hazard at the rows' unique times, ascending (at the covariate means) (shape [c,u], F64)."""
         return self.member.attribute_f64(String("baseline_hazard_"))
 
-    def norm_mean_(self) raises -> List[Float64]:
+    def _norm_mean(self) raises -> List[Float64]:
         """Column means of the rows (shape [p], F64)."""
-        return self.member.attribute_f64(String("norm_mean_"))
+        return self.member.attribute_f64(String("_norm_mean"))
 
-    def baseline_timeline_(self) raises -> List[Float64]:
+    def _baseline_timeline(self) raises -> List[Float64]:
         """The rows' unique times, the default times of predict_cumulative_incidence (shape [u], F64)."""
-        return self.member.attribute_f64(String("baseline_timeline_"))
+        return self.member.attribute_f64(String("_baseline_timeline"))
 
     def n_samples_(self) raises -> Int:
         """Number of subjects (shape scalar, I64)."""

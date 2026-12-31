@@ -20,7 +20,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 66968997120585019LL;
+inline constexpr std::int64_t schema_hash = 638878537233105645LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.2.dev0";
@@ -1023,6 +1023,7 @@ public:
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
     bool sparse_output_() { return flag_attribute("sparse_output_"); }  ///< sparse_output_: Whether transform returns a sparse matrix, decided by the fit (see sparse_threshold).
     Outputs named_transformers_() { return attribute_result("named_transformers_"); }  ///< named_transformers_: The fitted transformers by name. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
+    Outputs _remainder() { return attribute_result("_remainder"); }  ///< _remainder: The fitted remainder estimator, where remainder is one. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     Outputs transformers_() { return attribute_result("transformers_"); }  ///< transformers_: The fitted transformers. Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
     Outputs output_indices_() { return attribute_result("output_indices_"); }  ///< output_indices_: For each entry name, the [start, stop) of its columns in transform's output (scikit-learn's dict of slices; a 'drop' entry or an empty selection has start == stop). Its fields by name (Outputs: get / text / nested); a field of fitted estimators holds new models the caller owns (take_models).
 };
@@ -19400,9 +19401,9 @@ public:
     template <class T = double> Matrix<T> causes_() { return attribute<T>("causes_"); }  ///< causes_: The distinct causes, ascending.
     template <class T = double> Matrix<T> params_() { return attribute<T>("params_"); }  ///< params_: Coefficients of every cause's model.
     template <class T = double> Matrix<T> standard_errors_() { return attribute<T>("standard_errors_"); }  ///< standard_errors_: Their standard errors.
-    template <class T = double> Matrix<T> baseline_hazard_() { return attribute<T>("baseline_hazard_"); }  ///< baseline_hazard_: Each cause's Breslow baseline hazard at baseline_timeline_ (at the covariate means).
-    template <class T = double> Matrix<T> norm_mean_() { return attribute<T>("norm_mean_"); }  ///< norm_mean_: Column means of the rows.
-    template <class T = double> Matrix<T> baseline_timeline_() { return attribute<T>("baseline_timeline_"); }  ///< baseline_timeline_: The rows' unique times, the default times of predict_cumulative_incidence.
+    template <class T = double> Matrix<T> baseline_hazard_() { return attribute<T>("baseline_hazard_"); }  ///< baseline_hazard_: Each cause's Breslow baseline hazard at the rows' unique times, ascending (at the covariate means).
+    template <class T = double> Matrix<T> _norm_mean() { return attribute<T>("_norm_mean"); }  ///< _norm_mean: Column means of the rows.
+    template <class T = double> Matrix<T> _baseline_timeline() { return attribute<T>("_baseline_timeline"); }  ///< _baseline_timeline: The rows' unique times, the default times of predict_cumulative_incidence.
     std::int64_t n_samples_() { return integer_attribute("n_samples_"); }  ///< n_samples_: Number of subjects.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Covariates.
     std::map<std::int64_t, Estimator> fitters_() { return keyed_states<std::int64_t>("fitters_"); }  ///< fitters_: Cause -> its fitted Cox model. Python's dict of new models keyed by causes_ (one core answer).

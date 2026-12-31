@@ -1249,7 +1249,7 @@
 # LEFT: PoissonDisk.fast_forward: Python's positional keywords (n) are given by name in R
 
 # The schema the wrappers were made from: R/model.R .onLoad refuses a library built from another.
-.ml_schema_hash <- "66968997120585019"
+.ml_schema_hash <- "638878537233105645"
 .ml_abi_version <- 17L
 # The core's words (capi/mojolearn_core.h MOJOLEARN_VALUE_* / _INPUT_* / _OUTPUT_* / _ROLE_*).
 .ml_value_kinds <- c(int = 0L, float = 1L, bool = 2L, str = 3L, None = 4L, tuple = 5L, list = 5L, array = 6L, dict = 7L, estimator = 8L, estimator_list = 9L, integers = 11L, texts = 12L, datetimes = 13L, callable = 14L, tensors = 10L, bytes = 15L, tree = 16L, object = 18L, text_column = 19L)
@@ -1377,9 +1377,9 @@
     results = c("named_transformers")),
   ColumnTransformer = list(r_class = "mojolearn_column_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE",
     methods = list(fit = list(output = "self", shape = NULL), transform = list(output = "rows", shape = "[n,k]"), fit_transform = list(output = "rows", shape = "[n,k]"), get_feature_names_out = list(output = "result", shape = NULL, call = "names")),
-    attributes = c("n_features_in_", "sparse_output_", "named_transformers_", "transformers_", "output_indices_"),
+    attributes = c("n_features_in_", "sparse_output_", "named_transformers_", "_remainder", "transformers_", "output_indices_"),
     readings = c(transformers = "estimator_list"),
-    results = c("named_transformers_", "transformers_", "output_indices_")),
+    results = c("named_transformers_", "_remainder", "transformers_", "output_indices_")),
   make_column_transformer = list(r_class = "mojolearn_make_column_transformer", role = "transformer", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "ENSEMBLE", persistent = TRUE,
     methods = list(),
     attributes = c(),
@@ -2684,7 +2684,7 @@
     attributes = c("params_", "hazard_ratios_", "standard_errors_", "variance_matrix_", "confidence_intervals_", "summary", "baseline_timeline_", "baseline_hazard_", "baseline_cumulative_hazard_", "baseline_survival_", "timeline_", "strata_", "norm_mean_", "norm_std_", "score_", "causes_", "log_likelihood_", "log_likelihood_null_", "AIC_partial_", "iterations_", "converged_", "n_samples_", "n_features_in_", "n_events_", "alpha_", "robust_", "n_rows_", "event_of_interest_", "censoring_jumps_")),
   CauseSpecificCoxFitter = list(r_class = "mojolearn_cause_specific_cox_fitter", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVX",
     methods = list(fit = list(output = "self", shape = NULL), predict_cumulative_incidence = list(output = "result", shape = "[t,n]", query = 1L, call = "result")),
-    attributes = c("causes_", "params_", "standard_errors_", "baseline_hazard_", "norm_mean_", "baseline_timeline_", "n_samples_", "n_features_in_", "fitters_"),
+    attributes = c("causes_", "params_", "standard_errors_", "baseline_hazard_", "_norm_mean", "_baseline_timeline", "n_samples_", "n_features_in_", "fitters_"),
     states = c("fitters_"),
     answers = list("fitters_" = list(form = "keyed", keys_from = "causes_"))),
   WeibullAFTFitter = list(r_class = "mojolearn_weibull_aft_fitter", role = "regressor", devices = c("cpu", "gpu"), modes = c("identical", "fast"), family = "SURVX",
