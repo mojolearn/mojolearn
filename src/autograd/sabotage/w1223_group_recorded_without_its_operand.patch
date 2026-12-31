@@ -1,7 +1,7 @@
 diff --git a/autograd/model.mojo b/autograd/model.mojo
 --- a/autograd/model.mojo
 +++ b/autograd/model.mojo
-@@ -2435,3 +2435,3 @@
+@@ -2506,3 +2506,3 @@
              saved.p0 = dummy_ptr()
 -            saved.i9 = 1
 +            saved.i9 = 0  # SABOTAGE w1223-group-recorded-without-its-operand (lane w1223): a recorded group says no operand wants its gradient

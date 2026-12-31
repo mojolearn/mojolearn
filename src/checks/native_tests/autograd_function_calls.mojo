@@ -11,9 +11,14 @@ each off switch (-D MOJOLEARN_GRAPH_FUNCTION_STEP_OFF=1, -D MOJOLEARN_GRAPH_FUNC
 are `fn_node_words("linalg.norm", {"a": {"@input": 0}})`: no mark, so the call declares OPL_LENDS.
 
 BY HAND:
-  0  THE STAMP'S ONE RULE (`call_stamp_of`: reads alone, the front's flags, takes a seed):
-       (yes, 0, no) = READ + REPEATABLE = 3;   (yes, process state, no) = READ + WORLD = 5;
-       (yes, 0, yes) = 1 (a draw is never repeatable);   (no, 0, no) = 1;   (yes, writes in place, no) = 1.
+  0  THE STAMP'S ONE RULE (`call_stamp_of`: reads alone, the front's flags, takes a seed; audit w1251a: R is the
+     function's own declaration, its schema row's "repeatable", E its "elementwise"):
+       (yes, R, no) = READ + REPEATABLE = 3;   (yes, 0, no) = 1 (a function that declares nothing is never merged);
+       (yes, R + E, no) = 1 + 2 + 8 = 11;   (yes, E, no) = 1;   (yes, process state, no) = READ + WORLD = 5;
+       (yes, R + process state, no) = 5;   (yes, R, yes) = 1 (a draw is never repeatable);   (no, R, no) = 1;
+       (yes, R + writes in place, no) = 1.
+     A PROGRAM IS ELEMENTWISE (`program_elementwise`) when every node is: exp(x) + x is; exp(x) then a sum is not; a
+       call is not where no stamp says so (this check asks no front: a call's stamp is READ alone here).
      THE MARKS: {"x": {"@input": 0}, "k": {"@value": 1}} reads alone; {"f": {"@make": "UserObjective"}}, {"@new": {}}
        and {"w": {"@input": 0, "@inplace": true}} do not; {} does.
      THE SEED'S WORDS: "a,b,*,random_state;.." and "x,qrng;.." take one; "a,ord,axis,keepdims;.." takes none.
@@ -41,9 +46,10 @@ call), w1251-draw-stamped-repeatable (case 0), w1251-world-call-bars-nothing (ca
 """
 from autograd.function_node_words import fn_node_words
 from autograd.function_rules_build import rule_input, rule_node, rule_output
-from autograd.op_declared import OPN_READ, OPN_REPEATABLE, OPN_WORLD
+from autograd.op_declared import OPN_READ, OPN_REPEATABLE, OPN_WORLD, OPN_ELEMENTWISE
 from autograd.program import OpsProgram
 from autograd.program_calls import GRAPH_FUNCTION_REPEATS, call_reads_alone, call_stamp_of, signature_takes_seed
+from autograd.program_calls import program_elementwise
 from autograd.program_optimize import (
     GRAPH_FUNCTION_DECLARED, GRAPH_FUNCTION_STEP, _merge_equal, program_placement, program_step_placement, step_record,
 )
@@ -60,6 +66,9 @@ comptime _FUNCTION = 310
 #: core/function_call.mojo FUNCTION_PROCESS_STATE, FUNCTION_WRITES_IN_PLACE (the flags of a function's description)
 comptime _PROCESS_STATE = 536870912
 comptime _WRITES_IN_PLACE = 1073741824
+#: audit w1251a: the two bits a function's schema row sets (autograd/program_calls.mojo `_REPEATABLE`, `_ELEMENTWISE`)
+comptime _REPEATABLE = 134217728
+comptime _ELEMENTWISE = 67108864
 
 
 def _same_ints(got: List[Int], want: List[Int], what: String) raises:
@@ -95,12 +104,24 @@ def _with_weight(mut p: OpsProgram):
 
 
 def test_call_stamp() raises:
-    require(call_stamp_of(True, 0, False) == OPN_READ + OPN_REPEATABLE, "function calls case 0: a pure call is not repeatable")
+    # audit w1251a: the function's own declaration decides (R = its row says repeatable, E = elementwise)
+    require(call_stamp_of(True, _REPEATABLE, False) == OPN_READ + OPN_REPEATABLE,
+            "function calls case 0: a call of a function that declares itself repeatable is not stamped so")
+    require(call_stamp_of(True, 0, False) == OPN_READ,
+            "function calls case 0: a function that declares nothing is stamped repeatable (no fact is not a fact)")
+    require(call_stamp_of(True, _REPEATABLE + _ELEMENTWISE, False) == OPN_READ + OPN_REPEATABLE + OPN_ELEMENTWISE,
+            "function calls case 0: a function that declares itself elementwise is not stamped so")
+    require(call_stamp_of(True, _ELEMENTWISE, False) == OPN_READ,
+            "function calls case 0: elementwise without repeatable is stamped")
     require(call_stamp_of(True, _PROCESS_STATE, False) == OPN_READ + OPN_WORLD,
             "function calls case 0: a function of the process's state is not stamped so")
-    require(call_stamp_of(True, 0, True) == OPN_READ, "function calls case 0: a function that takes a seed is repeatable")
-    require(call_stamp_of(False, 0, False) == OPN_READ, "function calls case 0: a call that names an object is repeatable")
-    require(call_stamp_of(True, _WRITES_IN_PLACE, False) == OPN_READ,
+    require(call_stamp_of(True, _REPEATABLE + _PROCESS_STATE, False) == OPN_READ + OPN_WORLD,
+            "function calls case 0: a function of the process's state is repeatable")
+    require(call_stamp_of(True, _REPEATABLE, True) == OPN_READ,
+            "function calls case 0: a function that takes a seed is repeatable")
+    require(call_stamp_of(False, _REPEATABLE, False) == OPN_READ,
+            "function calls case 0: a call that names an object is repeatable")
+    require(call_stamp_of(True, _REPEATABLE + _WRITES_IN_PLACE, False) == OPN_READ,
             "function calls case 0: a function that writes in place is repeatable")
     require(call_reads_alone(String("{\"x\": {\"@input\": 0}, \"k\": {\"@value\": 1}}")),
             "function calls case 0: a tensor and a value are not read as marks that read alone")
@@ -113,6 +134,29 @@ def test_call_stamp() raises:
     require(signature_takes_seed(String("a,b,*,random_state;;;")), "function calls case 0: random_state is no seed")
     require(signature_takes_seed(String("x,qrng;;;")), "function calls case 0: qrng is no generator")
     require(not signature_takes_seed(String("a,ord,axis,keepdims;;;")), "function calls case 0: a norm takes a seed")
+
+
+def test_program_elementwise() raises:
+    var none = List[Int]()
+    var no_floats = List[Float32]()
+    var every: List[Int] = [-1]
+    # exp(x) + x: a map and a pair
+    var a = OpsProgram()
+    rule_input(a, ShapeN.matrix(1, 2), False)
+    var ea = rule_node(a, _EXP, [0], none, no_floats)
+    rule_output(a, rule_node(a, _ADD, [ea, 0], none, no_floats), ShapeN.matrix(1, 2))
+    require(program_elementwise(a), "function calls case 0: exp(x) + x is not elementwise")
+    # sum(exp(x)): a reduction reads every word
+    var b = OpsProgram()
+    rule_input(b, ShapeN.matrix(1, 2), False)
+    var eb = rule_node(b, _EXP, [0], none, no_floats)
+    rule_output(b, rule_node(b, _SUM, [eb], every, no_floats), ShapeN.matrix(1, 1))
+    require(not program_elementwise(b), "function calls case 0: a sum is elementwise")
+    # f(x) with no stamp that says so (no front is asked here: READ alone, or no stamp at all)
+    var c = OpsProgram()
+    rule_input(c, ShapeN.matrix(1, 2), False)
+    rule_output(c, rule_node(c, _FUNCTION, [0], _call(), no_floats), ShapeN.matrix(1, 1))
+    require(not program_elementwise(c), "function calls case 0: a call that declares nothing is elementwise")
 
 
 def _left(p: OpsProgram, calls: List[Int]) -> Int:

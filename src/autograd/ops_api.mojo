@@ -660,6 +660,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
     var program_trace: ProgramTrace
     #: Reusable operand capacity for synchronous native operation dispatch.
     var op_tensors: List[Tensor]
+    #: audit w1251a: the capacity of a chain node's steps (`_chain`, the steps' way): one step's handles, integers and
+    #: floats, moved into the call and back as `op_tensors` is, so a chain that runs its recorded steps (every chain of
+    #: a build without the chain's kernels) allocates nothing a step or a run. Scratch: no word of it outlives a call.
+    var chain_hs: List[Int]
+    var chain_ints: List[Int]
+    var chain_fs: List[Float32]
+    #: `op_tensors` of a nested call (`_op_run[True]`: a chain's step, a scan cell's node, a custom operation's node)
+    var nested_tensors: List[Tensor]
     #: lane x1: OPS_BUFFER_* of every live session-owned buffer, by address
     #: (a replay's parameter leaves name the same storage, so state is a
     #: property of the buffer, not of a handle)
@@ -771,6 +779,10 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         self.prog_tape.no_grad()
         self.program_trace = ProgramTrace()
         self.op_tensors = List[Tensor]()
+        self.chain_hs = List[Int]()
+        self.chain_ints = List[Int]()
+        self.chain_fs = List[Float32]()
+        self.nested_tensors = List[Tensor]()
         self.buffer_kind = Dict[Int, Int]()
         self.steps = BlockStepScratch()
         self.append_state = Dict[Int, Int]()
@@ -2349,15 +2361,24 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # Move capacity into the call, so the native operation can mutate self
         # without borrowing session-owned operand storage. Resolve every handle
         # afresh; only allocation capacity survives success or failure.
+        # (audit w1251a: a NESTED call runs while the outer one holds `op_tensors`' capacity, so it found an empty list
+        # and allocated at its first operand; it has its own, `nested_tensors`. A compile-time choice: the eager call and
+        # a program's replay run the statements they ran.)
         var x = List[Tensor]()
-        swap(x, self.op_tensors)
+        comptime if nested:
+            swap(x, self.nested_tensors)
+        else:
+            swap(x, self.op_tensors)
         try:
             for i in range(len(hs)):  # small-loop(hs: an op's input handles, three or a concat's list): handle lookup, no data
                 x.append(self.tensor(hs[i]))
             return self._op_run_tensors[nested](code, hs, ints, fs, x)
         finally:
             x.clear()
-            swap(x, self.op_tensors)
+            comptime if nested:
+                swap(x, self.nested_tensors)
+            else:
+                swap(x, self.op_tensors)
 
     def _op_run_tensors[nested: Bool = False](
         mut self, code: Int, hs: List[Int], ints: List[Int], fs: List[Float32], x: List[Tensor]
@@ -4259,8 +4280,14 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         int32 words, none differentiated, shapes the one launch serves); else THE STEPS, one by one, each through the door
         it was recorded at (`_op_run`, the nested instance), so that a shape, a kind of words or a gradient the one
         launch does not serve gets the recorded operations and their own refusals. The same words either way
-        (autograd/import_ops.mojo THE CHAIN). Once a chain node of a run; the steps' lists are made on the second way
-        alone."""
+        (autograd/import_ops.mojo THE CHAIN). Once a chain node of a run.
+        THE STEPS' WAY ALLOCATES NOTHING (audit w1251a). It is the way of EVERY chain in a build without the chain's
+        kernels (autograd/chain_rule.mojo CHAIN_KERNEL: an Apple GPU build), so it is a path every run of such a build
+        takes: lane w1251's form made three lists a step a run there, where the replay of the same operations before
+        the chain pass read each node's prepared lists (AGENTS.md "No refactor adds cost on a hot path": no heap
+        allocation a call). The three lists are the session's own capacity (`chain_hs`, `chain_ints`, `chain_fs`),
+        moved into this call and back as `_op_run` moves `op_tensors`; a step refills them: its one or two handles (the
+        replay fills a node's handles a run too) and its few recorded words. # driver-loop: over a chain's steps"""
         var whole = True
         for j in range(len(hs)):  # small-loop(a chain's operands: at most seven)
             if self.int_words[self._slot(hs[j])]:
@@ -4276,33 +4303,49 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         var mine = False  # `carried` is a handle a step of this call made (retired once the next step has read it)
         var at = 1
         var f_at = 0
-        for _ in range(steps):  # small-loop(a chain's steps: at most six)
-            var code = ints[at]
-            var ni = ints[at + 3]
-            var nf = ints[at + 4 + ni]
-            var step_hs = List[Int](capacity=2)
-            step_hs.append(carried if ints[at + 1] == CHAIN_REG else hs[ints[at + 1]])
-            if ints[at + 2] != CHAIN_NONE:
-                step_hs.append(carried if ints[at + 2] == CHAIN_REG else hs[ints[at + 2]])
-            var step_ints = List[Int](capacity=ni)
-            for q in range(ni):  # small-loop(a step's recorded integers)
-                step_ints.append(ints[at + 4 + q])
-            var step_fs = List[Float32](capacity=nf)
-            for q in range(nf):  # small-loop(a step's recorded floats)
-                step_fs.append(fs[f_at + q])
-            # (`carried` is in no list of the caller's: it goes once this step has read it, also where the step refuses)
-            var h = 0
-            try:
-                h = self._op_run[True](code, step_hs, step_ints, step_fs)
-            finally:
-                if mine:
-                    var slot = (carried & _SLOT_MASK) - 1
-                    if slot >= 0 and slot < len(self.live) and self.live[slot]:
-                        self._retire(slot)
-            carried = h
-            mine = True
-            at += 5 + ni
-            f_at += nf
+        # (the session's capacity, moved into the call: the nested door changes the session and may not borrow its fields)
+        var step_hs = List[Int]()
+        var step_ints = List[Int]()
+        var step_fs = List[Float32]()
+        swap(step_hs, self.chain_hs)
+        swap(step_ints, self.chain_ints)
+        swap(step_fs, self.chain_fs)
+        try:
+            for _ in range(steps):  # small-loop(a chain's steps: at most six)
+                var code = ints[at]
+                var ni = ints[at + 3]
+                var nf = ints[at + 4 + ni]
+                step_hs.clear()
+                step_ints.clear()
+                step_fs.clear()
+                step_hs.append(carried if ints[at + 1] == CHAIN_REG else hs[ints[at + 1]])
+                if ints[at + 2] != CHAIN_NONE:
+                    step_hs.append(carried if ints[at + 2] == CHAIN_REG else hs[ints[at + 2]])
+                for q in range(ni):  # small-loop(a step's recorded integers)
+                    step_ints.append(ints[at + 4 + q])
+                for q in range(nf):  # small-loop(a step's recorded floats)
+                    step_fs.append(fs[f_at + q])
+                # (`carried` is in no list of the caller's: it goes once this step has read it, also where the step
+                # refuses)
+                var h = 0
+                try:
+                    h = self._op_run[True](code, step_hs, step_ints, step_fs)
+                finally:
+                    if mine:
+                        var slot = (carried & _SLOT_MASK) - 1
+                        if slot >= 0 and slot < len(self.live) and self.live[slot]:
+                            self._retire(slot)
+                carried = h
+                mine = True
+                at += 5 + ni
+                f_at += nf
+        finally:
+            step_hs.clear()
+            step_ints.clear()
+            step_fs.clear()
+            swap(step_hs, self.chain_hs)
+            swap(step_ints, self.chain_ints)
+            swap(step_fs, self.chain_fs)
         return carried
 
     def _import_op(

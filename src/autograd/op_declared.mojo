@@ -134,10 +134,14 @@ does to its operands' storage. Whether two equal calls answer the same words is 
 program, when the program's plan is made (autograd/program_calls.mojo `call_stamps`: the function's description and
 its signature, no call of the function), and hands the planner one word a node:
   OPN_READ        the word was made (0: nothing is known of the call beyond its words)
-  OPN_REPEATABLE  two calls of these words on the same operands answer the same words and do nothing else: the function
+  OPN_REPEATABLE  two calls of these words on the same operands answer the same words and do nothing else: THE
+                  FUNCTION'S SCHEMA ROW SAYS SO ("repeatable": true; audit w1251a: a positive fact, never the absence
+                  of a seed's name), and behind that declaration the fences: the function
                   reads and writes no process state, writes no array in place, takes no seed and no generator, and the
                   call names no object, no state and no tensor to write. Two such nodes are ONE (duplicate elimination,
-                  as OPD_REPEATABLE of an operation's code).
+                  as OPD_REPEATABLE of an operation's code). A function whose row says nothing is never merged.
+  OPN_ELEMENTWISE the call is repeatable and the function's row says "elementwise": true: each element of its answer
+                  depends on the same element of its array arguments alone (audit w1251a; `program_elementwise`).
   OPN_WORLD       the function reads or writes the process's state (the front's flag): what an operation BEHIND it
                   computes may differ from the equal one before it, so duplicate elimination starts anew behind it, as
                   behind an operation that writes in place.
@@ -282,6 +286,9 @@ comptime OPL_LENDS = 4
 comptime OPN_READ = 1
 comptime OPN_REPEATABLE = 2
 comptime OPN_WORLD = 4
+#: audit w1251a: the function DECLARES that it is elementwise in its arrays (its schema row's "elementwise": true):
+#: autograd/program_calls.mojo `program_elementwise` reads it for the solvers' replay door
+comptime OPN_ELEMENTWISE = 8
 
 #: the families (docs/ARCHITECTURE.md, "The shape": the family units, and the shared core's own tensor operations)
 comptime OPF_UNKNOWN = 0
