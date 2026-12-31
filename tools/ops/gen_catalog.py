@@ -17,14 +17,15 @@ NOTHING HERE IS TYPED BY HAND AND NOTHING IS PARSED A SECOND TIME. Each fact is 
   other words for it, the version that first had it  the schema's own "keywords" and "since" (src/core/schema/)
   a program that uses it                             recipes/<name>/ and the doc's own example
 
-WHAT IS WRITTEN (UTF-8; a tab between columns; no header line; a line ends with "\\n"):
+WHAT IS WRITTEN (UTF-8; a tab between columns; no header line but where it is said; a line ends with "\\n"):
 
   index.tsv             a line per operation, sorted by path in byte order: path, kind (function | estimator), domain, facets (a
                         decimal integer: bit b of facets.tsv is 1 << b), shard, offset and length in bytes of its entry in the shard
                         (the line's end is not counted), summary, keywords
   shards/<domain>.jsonl an operation a line, in the index's order: the whole answer of `describe` (`entry_of`)
   facets.tsv            bit, name, meaning (FACETS): a reader finds a facet by its name here, so a new one needs no change of it
-  recipes.tsv           name, title, keywords, path (of its first file, under the catalog), the operations it uses
+  recipes.tsv           with a header line; a line per recipe and language: name, title, keywords, path (of the file, under the
+                        catalog), language, operations (the paths it uses, a space between)
   recipes/<name>/       the recipes' files
   installed.json        the package version, the schema hash, the counts, the commit
 
@@ -63,6 +64,9 @@ OWN = ("index.tsv", "facets.tsv", "recipes.tsv", "installed.json")
 OWN_DIRS = ("shards", "recipes")
 #: the longest summary of an index line; the whole one is in the entry
 SUMMARY_MAX = 160
+#: the language of a recipe's file by its suffix, in the order the files of one recipe are listed: the first is its default
+LANGUAGE_OF = {".py": "python", ".c": "c", ".cpp": "cpp", ".rs": "rust", ".go": "go", ".jl": "julia", ".R": "r", ".m": "matlab",
+               ".lean": "lean", ".mojo": "mojo"}
 #: how many of the verify tests of an operation its entry names (KMeans has 38, Ridge 122): its own first
 TESTS_NAMED = 12
 
@@ -392,8 +396,8 @@ class Source:
         self.recipes, self.recipes_of = [], {}
         for path in sorted((self.repo / "recipes").glob("*/recipe.json")):
             doc = json.loads(path.read_text())
-            files = sorted(p for p in path.parent.glob("recipe.*") if p.suffix != ".json")
-            files.sort(key=lambda p: p.suffix != ".py")
+            files = sorted((p for p in path.parent.glob("recipe.*") if p.suffix in LANGUAGE_OF),
+                           key=lambda p: list(LANGUAGE_OF).index(p.suffix))
             words = doc.get("keywords") or []
             row = {"name": path.parent.name, "title": doc.get("title"), "operations": doc.get("operations"), "files": files,
                    "keywords": " ".join(words) if isinstance(words, list) else str(words)}
@@ -739,20 +743,20 @@ def catalog_files(source):
     files = {"index.tsv": "".join(index).encode(),
              "facets.tsv": "".join(tsv(bit, name, meaning) for bit, name, meaning, _ in FACETS).encode()}
     files.update(("shards/%s.jsonl" % domain, bytes(data)) for domain, data in shards.items())
-    recipes = []
+    recipes = [tsv("name", "title", "keywords", "path", "language", "operations")]
     for r in source.recipes:
         lost = [n for n in r["operations"] if n not in known and n.rsplit(".", 1)[0] not in known]
         notes += ["the recipe %s uses %s, no operation of the catalog" % (r["name"], ", ".join(lost))] if lost else []
         for p in r["files"]:
-            files["recipes/%s/%s" % (r["name"], p.name)] = p.read_bytes()
-        recipes.append(tsv(r["name"], r["title"], r["keywords"], "recipes/%s/%s" % (r["name"], r["files"][0].name),
-                           " ".join(r["operations"])))
+            path = "recipes/%s/%s" % (r["name"], p.name)
+            files[path] = p.read_bytes()
+            recipes.append(tsv(r["name"], r["title"], r["keywords"], path, LANGUAGE_OF[p.suffix], " ".join(r["operations"])))
     files["recipes.tsv"] = "".join(recipes).encode()
     version = source.manifest["package_version"]
     installed = {"format": FORMAT, "package": "mojolearn", "package_version": version, "development_build": ".dev" in version,
                  "schema_hash": source.manifest["schema_hash"], "abi_version": source.manifest["abi_version"],
                  "counts": {"operations": len(index), "functions": counts["function"], "estimators": counts["estimator"],
-                            "domains": len(shards), "recipes": len(recipes)},
+                            "domains": len(shards), "recipes": len(source.recipes)},
                  "generated_from_commit": source.commit, "documentation_version": version}
     files["installed.json"] = (json.dumps(installed, indent=1) + "\n").encode()
     return files, notes

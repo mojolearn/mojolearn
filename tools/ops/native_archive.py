@@ -12,8 +12,9 @@ the Homebrew formula that installs them.
         licence, VERSION and SHA256SUMS; the core archive also carries the commit's headers under include/ (the C
         headers, and the C++ adapter's headers under include/mojolearn/), the C++ adapter's CMake package under
         lib/cmake/mojolearn/ (cpp/cmake/: find_package(mojolearn), the imported target mojolearn::cpp), the packaged
-        verify models under models/ beside lib/ (`model_files`; lane w526) and, given --mojo-package, the Mojo API's
-        precompiled package at lib/mojo/mojo_api.mojoc; NATIVE-SHA256SUMS beside them.
+        verify models under models/ beside lib/ (`model_files`; lane w526), the catalog of the public operations under
+        catalog/ and, given --mojo-package, the Mojo API's precompiled package at lib/mojo/mojo_api.mojoc;
+        NATIVE-SHA256SUMS beside them.
     native_archive.py mojo --out DIR [--mojo MOJO]
         the Mojo API (src/mojo_api: its modules, not its tests/ and install_check/ programs) precompiled by the pinned
         toolchain (`mojo precompile`, through pixi of this checkout unless --mojo names a compiler) into
@@ -205,6 +206,9 @@ def archive_one(wheel, out, mojo_package=None):
             if mojo_package is not None:
                 extra.append((MOJO_PLACE + "/" + MOJO_PACKAGE, Path(mojo_package).read_bytes()))
             extra += model_files(z, wheel.name)
+            # the catalog of the public operations (tools/ops/gen_catalog.py), beside lib/ as the models are: the wheel's bytes
+            extra += [(n[len(CW.IMPORT) + 1:], z.read(n)) for n in sorted(z.namelist())
+                      if n.startswith(CW.CATALOG + "/") and not n.endswith("/")]
         with open(part, "wb") as raw, \
                 gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0, compresslevel=9) as gz, \
                 tarfile.open(fileobj=gz, mode="w", format=tarfile.PAX_FORMAT) as tar:

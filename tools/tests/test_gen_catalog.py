@@ -207,7 +207,10 @@ def test_what_is_installed(tree):
 
 def test_the_recipes_are_listed_and_carried(tree):
     files, _ = made(tree)
-    assert rows(files, "recipes.tsv") == [["scale", "Scale columns", "normalize", "recipes/scale/recipe.py", "preprocessing.Scaler"]]
+    assert rows(files, "recipes.tsv") == [
+        ["name", "title", "keywords", "path", "language", "operations"],
+        ["scale", "Scale columns", "normalize", "recipes/scale/recipe.py", "python", "preprocessing.Scaler"],
+        ["scale", "Scale columns", "normalize", "recipes/scale/recipe.jl", "julia", "preprocessing.Scaler"]]
     assert files["recipes/scale/recipe.jl"] == b"println(1)\n"
     (tree / "recipes/scale/recipe.json").write_text(json.dumps({"title": "Scale", "operations": ["preprocessing.Lost"]}))
     assert made(tree)[1] == ["the recipe scale uses preprocessing.Lost, no operation of the catalog"]

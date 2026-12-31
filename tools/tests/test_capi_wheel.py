@@ -139,11 +139,11 @@ def test_the_core_wheel_must_carry_the_selector_and_its_program(tmp_path):
 
 
 def test_the_catalog_ships_with_the_package_and_is_no_library(tmp_path):
-    """The package's wheel carries the catalog (tools/ops/gen_catalog.py) of its own version under lib/catalog/, read apart from
+    """The package's wheel carries the catalog (tools/ops/gen_catalog.py) of its own version under catalog/, read apart from
     the libraries; without it, of another version, or in a vendor's wheel it is named."""
     def audited(project, version):
-        files = {"mojolearn/lib/catalog/%s" % n: b"" for n in ("index.tsv", "facets.tsv", "shards/fft.jsonl")}
-        files["mojolearn/lib/catalog/installed.json"] = b'{"package_version": "%s"}' % version
+        files = {"mojolearn/catalog/%s" % n: b"" for n in ("index.tsv", "facets.tsv", "shards/fft.jsonl")}
+        files["mojolearn/catalog/installed.json"] = b'{"package_version": "%s"}' % version
         place = tmp_path / (project + version.decode())
         place.mkdir()
         role = "core" if project == "mojolearn-core" else "nvidia"
@@ -164,7 +164,7 @@ def test_a_catalog_that_is_not_written_stops_the_pack(tmp_path, monkeypatch):
                     "(out / 'fft.jsonl').write_text('{}')\n")
     monkeypatch.setattr(W, "ROOT", tmp_path)
     monkeypatch.setattr(W, "CATALOG_TOOLS", ("tool.py",))
-    assert W.catalog_files(tmp_path / "stage") == {"mojolearn/lib/catalog/shards/fft.jsonl": b"{}"}
+    assert W.catalog_files(tmp_path / "stage") == {"mojolearn/catalog/shards/fft.jsonl": b"{}"}
     tool.write_text("raise SystemExit(1)\n")
     try:
         W.catalog_files(tmp_path / "stage")
@@ -208,6 +208,7 @@ def _release_dist(tmp):
         "mojolearn/lib/libmojolearn_unit_linear.so": b"\x7fELF unit",
         "mojolearn/lib/libKGENCompilerRTShared.so": b"\x7fELF runtime",
         "mojolearn/lib/mojolearn_select": b"\x7fELF selector program",
+        "mojolearn/catalog/index.tsv": b"an index\n", "mojolearn/catalog/shards/fft.jsonl": b"{}\n",
         "mojolearn/lib/columns.json": b'{"columns": []}\n'}, **models),
         W.metadata("mojolearn-core", "9.9.9", "core", META, [], {}), "")
     nvidia = W.write_wheel(tmp, "mojolearn-nvidia", "9.9.9", TAG, {
@@ -266,6 +267,10 @@ def test_the_native_archives_hold_the_wheels_library_bytes_and_are_deterministic
     assert (top + "SHA256SUMS-nvidia") in nv and (top + "SHA256SUMS") not in nv
     assert not any(n.startswith(top + "include") for n in nv)
     assert not any(n.startswith(top + "models") for n in nv)
+    # the catalog beside lib/, in the core archive alone, every directory a member of its own
+    assert core[top + "catalog/index.tsv"][1] == b"an index\n" and core[top + "catalog/shards/fft.jsonl"][1] == b"{}\n"
+    assert core[top + "catalog"][0].isdir() and core[top + "catalog/shards"][0].isdir()
+    assert not any(n.startswith(top + "catalog") for n in nv)
     # (2026-12-15) the selector's program, runnable, for the adapters that link when they are built
     assert core[top + "lib/mojolearn_select"][1] == b"\x7fELF selector program"
     assert core[top + "lib/mojolearn_select"][0].mode == 0o755

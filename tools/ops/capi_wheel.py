@@ -144,9 +144,10 @@ PACKAGE_DATA = ("models/mnist-12-opset13.onnx", "models/MNIST-NOTICE.txt",
                 # from the same directory (randstreams/sobol_numbers.mojo)
                 "models/sobol_directions.bin", "models/SOBOL-NOTICE.txt") + VD.packaged_names(ADAPTER / "models")
 # THE CATALOG (what every public operation is, as data a program reads: tools/ops/gen_catalog.py), written here, at the
-# package step, from the schemas of the tree that is packed, beside the libraries of the package's wheel; the native archive
-# carries every file of lib/, so each language's package has it. No library is compiled from it and no key reads it
-CATALOG = LIBDIR + "/catalog"
+# package step, from the schemas of the tree that is packed, beside the models of the package's wheel: the core looks for it
+# where it looks for them (<lib>/../catalog, or beside MOJOLEARN_MODELS_DIR for a GPU set unpacked into a cache); the native
+# archive repackages it from here for every other language. No library is compiled from it and no key reads it
+CATALOG = IMPORT + "/catalog"
 CATALOG_TOOLS = ("tools/ops/gen_catalog.py",)
 CATALOG_NEEDS = ("index.tsv", "facets.tsv", "installed.json")
 # THE LIBRARY CHOICE (adapters/select/mojolearn_select.c, the one place the rule lives): shipped beside the core
@@ -334,7 +335,7 @@ def catalog_files(stage):
 
 
 def catalog_problems(catalog, version):
-    """What is wrong with the catalog ({path under lib/catalog/: bytes}) of the package's wheel of `version`."""
+    """What is wrong with the catalog ({path under catalog/: bytes}) of the package's wheel of `version`."""
     absent = [n for n in CATALOG_NEEDS if n not in catalog]
     if absent:
         return ["the catalog has no %s (tools/ops/gen_catalog.py)" % ", ".join(absent)]
@@ -1097,7 +1098,7 @@ def pack(args):
             for m in members:
                 del files[LIBDIR + "/" + m]
             files[LIBDIR + "/" + name] = data
-        # the catalog, in the package's wheel (after every step above that reads lib/ as libraries)
+        # the catalog, in the package's wheel
         per_project[PROJECTS[platform][0][0]][1].update(catalog_files(stage))
         extras ={k: v for k, v in meta.get("optional-dependencies", {}).items()}
         script = CONSOLE_SCRIPTS

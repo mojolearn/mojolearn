@@ -97,8 +97,8 @@ mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json", "lib/*
              "models/MNIST-NOTICE.txt", "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
              "models/bert_tiny.onnx", "models/BERT-NOTICE.txt", "models/sobol_directions.bin",
              "models/SOBOL-NOTICE.txt", "models/verify_index.rows", "models/verify_table_*.rows",
-             # the catalog of the public operations (tools/ops/gen_catalog.py --out python_capi/mojolearn_capi/lib/catalog)
-             "lib/catalog/**/*"]
+             # the catalog of the public operations (tools/ops/gen_catalog.py --out python_capi/mojolearn_capi/catalog)
+             "catalog/**/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
