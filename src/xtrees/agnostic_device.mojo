@@ -25,7 +25,7 @@ from gemm.checks.gemm_fold import contract_partition
 from gemm.fold_cell import WordLoad, fold_cell
 from glm.estimators_impl import qn_sigmoid_kernel, qn_softmax_kernel
 from glm.py2mojo_rows import ROWS_LRCV_PROBA, ROWS_SGD_PROBA, rows_kernel
-from core.fold_x_device import fold_x_emit, fold_x_fill  # THE DEVICE HAND-OFF: a slot where an address may stand
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_store_into  # THE DEVICE HAND-OFF: a slot where an address may stand
 from xtrees.glue_abi import (
     AGN_LINK_PINNED, AGN_LINK_QN, AGN_LINK_CONTRACT, AGN_HEAD_NONE, AGN_HEAD_SGD_PROBA, AGN_HEAD_LRCV_PROBA,
     AGN_HEAD_QN_PROBA, AGN_HEAD_SIDE,
@@ -528,6 +528,16 @@ def _rows_f32(ctx: DeviceContext, word: Int, n: Int) raises -> DeviceBuffer[DTyp
     return b^
 
 
+def _values_out(ctx: DeviceContext, phi: Int, dphi: DeviceBuffer[DType.uint64]) raises:
+    """A chunk's explanation values, every word of `dphi`, into the caller's host float64 words at `phi`, enqueued; or (lane
+    w1184) into the slot of float64 words that a negative `phi` names, their place in the answer's own device memory."""
+    if phi < 0:
+        var words = 2 * len(dphi)
+        fold_x_store_into(ctx, phi, dphi.create_sub_buffer[DType.float32](0, words), words)  # (waits)
+        return
+    ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=phi), src_buf=dphi)
+
+
 def _up_u64(ctx: DeviceContext, addr: Int, n: Int) raises -> DeviceBuffer[DType.uint64]:
     var b = ctx.enqueue_create_buffer[DType.uint64](max(n, 1))
     if n > 0:
@@ -631,7 +641,7 @@ def kshap_synth(x: Int, bg: Int, size_off: Int, size_w: Int, cdf: Int, syn: Int,
         return
     var ctx = _ctx()
     var mk = _Masks(ctx, size_off, size_w, cdf, R, d, m, nfixed, nfull, npaired, L, seed, row0, wrand)
-    var dx = _up_f32(ctx, x, R * d)
+    var dx = _rows_f32(ctx, x, R * d)
     var dbg = _rows_f32(ctx, bg, nb * d)
     comptime if _AGN_SYN_POOL:
         var ps = _pool_syn(ctx, total)
@@ -756,7 +766,7 @@ def _kselect_core(ctx: DeviceContext, mut mk: _Masks, ey: U64P, dfx: U64P, dnull
             Int64(first), Int64(count), D, K, dfx, dnull, wk.unsafe_ptr(), iw.unsafe_ptr(), dphi.unsafe_ptr(),
             grid_dim=_blocks(count), block_dim=AGN_TPB)
         first += count
-    ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=phi), src_buf=dphi)
+    _values_out(ctx, phi, dphi)
     ctx.synchronize()
     _ = aug^
     _ = G^
@@ -831,7 +841,7 @@ def _ksolve_core(ctx: DeviceContext, mut mk: _Masks, ey: U64P, dfx: U64P, dnull:
         Int64(R * k), Int32(d), Int32(k), dA.unsafe_ptr(), dB.unsafe_ptr(), pfin, dfx,
         dnull, sol.unsafe_ptr(), dphi.unsafe_ptr(), grid_dim=_blocks(R * k), block_dim=AGN_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=phi), src_buf=dphi)
+    _values_out(ctx, phi, dphi)
     ctx.synchronize()
     _ = dA^
     _ = dB^
@@ -843,10 +853,9 @@ def _ksolve_core(ctx: DeviceContext, mut mk: _Masks, ey: U64P, dfx: U64P, dnull:
 
 def _fx_dev(ctx: DeviceContext, fx: Int, R: Int, k: Int, link: Bool,
             mut dfx32: DeviceBuffer[DType.float32], mut dfx: DeviceBuffer[DType.uint64]) raises:
-    """The rows' own outputs (Float32 R x k at host address fx) as linked
-    binary64 on the device."""
-    ctx.enqueue_copy(dst_buf=dfx32.create_sub_buffer[DType.float32](0, R * k),
-                     src_ptr=F32P(unsafe_from_address=fx))
+    """The rows' own outputs (Float32 R x k at host address fx, or in the
+    slot a negative fx names) as linked binary64 on the device."""
+    fold_x_fill(ctx, dfx32.create_sub_buffer[DType.float32](0, R * k), fx, R * k)
     ctx.enqueue_function[fx_kernel](Int64(R * k), dfx32.unsafe_ptr(), dfx.unsafe_ptr(), grid_dim=_blocks(R * k),
                                     block_dim=AGN_TPB)
     if link:
@@ -954,7 +963,7 @@ def pshap_synth(x: Int, bg: Int, syn: Int, R: Int, nb: Int, d: Int, np: Int, see
     var perm = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     var inv = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     _perms(ctx, R, d, np, seed, row0, perm, inv)
-    var dx = _up_f32(ctx, x, R * d)
+    var dx = _rows_f32(ctx, x, R * d)
     var dbg = _rows_f32(ctx, bg, nb * d)
     comptime if _AGN_SYN_POOL:
         var ps = _pool_syn(ctx, total)
@@ -998,7 +1007,7 @@ def pshap_values(yout: Int, phi: Int, R: Int, nb: Int, d: Int, k: Int, np: Int, 
         Int64(R * d * k), Int32(d), Int32(k), Int32(np), inv.unsafe_ptr(), ey.unsafe_ptr(), dphi.unsafe_ptr(),
         grid_dim=_blocks(R * d * k), block_dim=AGN_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=phi), src_buf=dphi)
+    _values_out(ctx, phi, dphi)
     ctx.synchronize()
     _ = perm^
     _ = inv^
@@ -1267,7 +1276,7 @@ def kshap_solve_model(x: Int, fx: Int, fnull: Int, size_off: Int, size_w: Int, c
     _model_need(nb, d, k, "x_trees_kshap_solve_model")
     var ctx = _ctx()
     var mk = _Masks(ctx, size_off, size_w, cdf, R, d, m, nfixed, nfull, npaired, L, seed, row0, wrand)
-    var dx = _up_f32(ctx, x, R * d)
+    var dx = _rows_f32(ctx, x, R * d)
     var flag = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(flag, Int32(0))
     var pflag = flag.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -1324,7 +1333,7 @@ def pshap_values_model(x: Int, phi: Int, R: Int, nb: Int, d: Int, k: Int, np: In
     var perm = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     var inv = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     _perms(ctx, R, d, np, seed, row0, perm, inv)
-    var dx = _up_f32(ctx, x, R * d)
+    var dx = _rows_f32(ctx, x, R * d)
     var flag = ctx.enqueue_create_buffer[DType.int32](1)
     ctx.enqueue_memset(flag, Int32(0))
     var pflag = flag.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -1346,7 +1355,7 @@ def pshap_values_model(x: Int, phi: Int, R: Int, nb: Int, d: Int, k: Int, np: In
     )
     var hflag = ctx.enqueue_create_host_buffer[DType.int32](1)
     ctx.enqueue_copy(dst_ptr=hflag.unsafe_ptr(), src_buf=flag)
-    ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=phi), src_buf=dphi)
+    _values_out(ctx, phi, dphi)
     ctx.synchronize()
     var bad = hflag.unsafe_ptr().unsafe_load(0) != Int32(0)
     _ = hflag^
@@ -1384,7 +1393,7 @@ struct _Delta(Movable):
         var perm = ctx.enqueue_create_buffer[DType.int32](R * np * d)
         var inv = ctx.enqueue_create_buffer[DType.int32](R * np * d)
         _perms(ctx, R, d, np, seed, row0, perm, inv)
-        var dx = _up_f32(ctx, x, R * d)
+        var dx = _rows_f32(ctx, x, R * d)
         var dbg = _rows_f32(ctx, bg, nb * d)
         var cnt = ctx.enqueue_create_buffer[DType.int64](G)
         var sa = ctx.enqueue_create_buffer[DType.int64](G)
@@ -1527,7 +1536,7 @@ def pshap_dvalues(x: Int, bg: Int, yout: Int, phi: Int, tot: Int, R: Int, nb: In
         Int64(R * d * k), Int32(d), Int32(k), Int32(np), dl.inv.unsafe_ptr(), ey.unsafe_ptr(), dphi.unsafe_ptr(),
         grid_dim=_blocks(R * d * k), block_dim=AGN_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=phi), src_buf=dphi)
+    _values_out(ctx, phi, dphi)
     ctx.synchronize()
     _ = dl^
     _ = mp^
@@ -1709,7 +1718,7 @@ def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: 
     var perm = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     var inv = ctx.enqueue_create_buffer[DType.int32](R * np * d)
     _perms(ctx, R, d, np, seed, row0, perm, inv)
-    var dx = _up_f32(ctx, x, R * d)
+    var dx = _rows_f32(ctx, x, R * d)
     var dbg = _rows_f32(ctx, bg, nb * d)
     var dwb = _rows_f32(ctx, wb, fits * (d + 1))
     var dsyn = ctx.enqueue_create_buffer[DType.float32](total)
@@ -1729,7 +1738,7 @@ def pshap_values_linear(x: Int, bg: Int, wb: Int, phi: Int, R: Int, nb: Int, d: 
         Int64(R * d * k), Int32(d), Int32(k), Int32(np), inv.unsafe_ptr(), ey.unsafe_ptr(), dphi.unsafe_ptr(),
         grid_dim=_blocks(R * d * k), block_dim=AGN_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=U64P(unsafe_from_address=phi), src_buf=dphi)
+    _values_out(ctx, phi, dphi)
     ctx.synchronize()
     _ = perm^
     _ = inv^
@@ -1770,7 +1779,7 @@ def kshap_solve_linear(x: Int, bg: Int, wb: Int, fnull: Int, size_off: Int, size
         return
     var ctx = _ctx()
     var mk = _Masks(ctx, size_off, size_w, cdf, R, d, m, nfixed, nfull, npaired, L, seed, row0, wrand)
-    var dx = _up_f32(ctx, x, R * d)
+    var dx = _rows_f32(ctx, x, R * d)
     var dbg = _rows_f32(ctx, bg, nb * d)
     var dwb = _rows_f32(ctx, wb, fits * (d + 1))
     var rows = R * m * nb

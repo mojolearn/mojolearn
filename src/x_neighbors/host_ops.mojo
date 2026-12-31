@@ -617,10 +617,10 @@ def op_p2m_fill(res: Int, count: Int, value: Float32) raises:
     _items(_item, count, ((count)))
 
 
-def op_p2m_iota(res: Int, count: Int) raises:
+def op_p2m_iota(res: Int, count: Int, step: Int) raises:
     var p_res = _i(res)
-    def _item(t: Int) {imm p_res, imm count}:
-        p2m_iota_item(t, p_res, count)
+    def _item(t: Int) {imm p_res, imm count, imm step}:
+        p2m_iota_item(t, p_res, count, step)
     _items(_item, count, ((count)))
 
 

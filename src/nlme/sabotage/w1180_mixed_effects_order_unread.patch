@@ -1,0 +1,9 @@
+diff --git a/nlme/device_ops.mojo b/nlme/device_ops.mojo
+--- a/nlme/device_ops.mojo
++++ b/nlme/device_ops.mojo
+@@ -42,4 +42,4 @@
+     var be = NlmeDevice[K, L, X](req.spec.copy(), req.fs.copy(), h.for_fit(ctx), req.sh.q, req.sh.p)
+-    be.placed_by(h.order)
++    be.placed = False  # SABOTAGE w1180-mixed-effects-order-unread: the records' words stay in the order the fit sorted them
+     var res = nlme_fit_on(be, req, n_sub)
+     swap(res.records, h.words)

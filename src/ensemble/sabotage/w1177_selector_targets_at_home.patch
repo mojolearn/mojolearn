@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -12987,5 +12987,5 @@
+             if (slot[].base_masks[0] & MEMBER_IGNORES_Y) != 0 or not msel_glue_holds(slot[].glue, call[].route):
+                 return MEMBER_DEVICE_X_FIT
+-            return _fit_bits(slot[].base_masks, 1, mode == RFE_MODE_CV)
++            return MEMBER_DEVICE_X_FIT  # SABOTAGE w1177-selector-targets-at-home: a cross-validating selector says that it reads X alone in a slot
+         # (lane w1143) RFE's rounds and a SelectFromModel's one fit read every row of y and of the weights (`_rfe_run`); an
+         # estimator whose fit reads no y is handed none

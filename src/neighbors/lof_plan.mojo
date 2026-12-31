@@ -106,6 +106,11 @@ struct LofPlan(Movable):
         self.route = route
         self.there = not self.unfused and self.rows * self.neighbors > 0
 
+    def ids_into(mut self, at: Int):
+        """The row numbers `select` finds go to `at`, the caller's: a host address, or the word of a slot. Said once, before
+        `select`, which then makes no list or slot for them."""
+        self.indices_word = at
+
     def select(mut self, driver: XnDriver, query: Int, reference: Int) raises -> Int:
         var status = List[Int32](length=1, fill=0)
         var f: Array[Float64, 0] = []
@@ -115,8 +120,9 @@ struct LofPlan(Movable):
             var p: Array[Int, 4] = [self.rows, self.reference_rows, self.features, Int(status.unsafe_ptr())]
             _ = driver.run("sqdist", a, p, f)
             self.squared = List[Float32](length=lof_matrix_count(self.rows, self.neighbors), fill=0)
-            self.indices = List[Int32](length=self.rows * self.neighbors, fill=0)
-            var aa: Array[Int, 3] = [lof_f32_address(matrix), lof_f32_address(self.squared), lof_i32_address(self.indices)]
+            if self.indices_word == 0:
+                self.indices = List[Int32](length=self.rows * self.neighbors, fill=0)
+            var aa: Array[Int, 3] = [lof_f32_address(matrix), lof_f32_address(self.squared), self.indices_at()]
             var pp: Array[Int, 4] = [self.rows, self.reference_rows, self.neighbors, Int(self.exclude_self)]
             _ = driver.run("knn_select", aa, pp, f)
             _ = matrix^
@@ -124,10 +130,12 @@ struct LofPlan(Movable):
             var squared = 0
             if self.there:
                 squared = self.squared_slot.make(self.route, self.rows, self.neighbors)
-                self.indices_word = self.indices_slot.make(self.route, self.rows, self.neighbors)
+                if self.indices_word == 0:
+                    self.indices_word = self.indices_slot.make(self.route, self.rows, self.neighbors)
             else:
                 self.squared = List[Float32](length=lof_matrix_count(self.rows, self.neighbors), fill=0)
-                self.indices = List[Int32](length=self.rows * self.neighbors, fill=0)
+                if self.indices_word == 0:
+                    self.indices = List[Int32](length=self.rows * self.neighbors, fill=0)
                 squared = lof_f32_address(self.squared)
             var a: Array[Int, 4] = [query, reference, squared, self.indices_at()]
             var p: Array[Int, 6] = [self.rows, self.reference_rows, self.features,

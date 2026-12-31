@@ -28,6 +28,7 @@ from nlme.column_route import nlme_three, nlme_ext, nlme_laplace, nlme_dose_x, n
 from nlme.device_backend import _NLME_CTX_SLOT
 from nlme.device_ops import (
     nlme_device_fit, nlme_device_predict, nlme_device_predict_handed, nlme_device_simulate, nlme_device_fit_saem,
+    nlme_device_fit_handed, nlme_device_fit_saem_handed,
 )
 
 
@@ -81,6 +82,41 @@ struct NlmeDeviceColumn(NlmeColumn):
         if x:
             return nlme_device_predict_handed[MK, True](h, req, ids, etas, word, into)
         return nlme_device_predict_handed[MK](h, req, ids, etas, word, into)
+
+    @staticmethod
+    def fit_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest) raises -> NlmeFitResult:
+        var ctx = process_ctx[_NLME_CTX_SLOT]()
+        var h = nlme_records_handed[True](ctx, input, x_word)
+        var x = nlme_records_x(h.words, req)  # (`fit`'s choice, as `predict_handed` makes it)
+        if nlme_ext(req):
+            if x or h.depot:
+                return nlme_device_fit_handed[MKX, NLME_OBJ_PLAIN, True](ctx, h, req)
+            return nlme_device_fit_handed[MKX, NLME_OBJ_PLAIN](ctx, h, req)
+        if nlme_three(req):
+            if x:
+                return nlme_device_fit_handed[MK3, NLME_OBJ_PLAIN, True](ctx, h, req)
+            return nlme_device_fit_handed[MK3, NLME_OBJ_PLAIN](ctx, h, req)
+        if x:
+            return nlme_device_fit_handed[MK, NLME_OBJ_PLAIN, True](ctx, h, req)
+        return nlme_device_fit_handed[MK, NLME_OBJ_PLAIN](ctx, h, req)
+
+    @staticmethod
+    def fit_saem_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest,
+                        st: SaemSettings) raises -> SaemFitResult:
+        var ctx = process_ctx[_NLME_CTX_SLOT]()
+        var h = nlme_records_handed[True](ctx, input, x_word)
+        var x = nlme_records_x(h.words, req)
+        if nlme_ext(req):
+            if x or h.depot:
+                return nlme_device_fit_saem_handed[MKX, True](ctx, h, req, st)
+            return nlme_device_fit_saem_handed[MKX](ctx, h, req, st)
+        if nlme_three(req):
+            if x:
+                return nlme_device_fit_saem_handed[MK3, True](ctx, h, req, st)
+            return nlme_device_fit_saem_handed[MK3](ctx, h, req, st)
+        if x:
+            return nlme_device_fit_saem_handed[MK, True](ctx, h, req, st)
+        return nlme_device_fit_saem_handed[MK](ctx, h, req, st)
 
     @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:

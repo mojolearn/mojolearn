@@ -203,7 +203,20 @@ def ew_obs_intercept_kernel(
 # Restore: git apply experiments/removed/MOJOLEARN_ARIMA_FAST_CSS_SEARCH.patch; record in docs/TOMBSTONES.md.
 
 
-struct FastEvalWS(Movable):
+trait OrderEval(Deinitable, Movable):
+    """One order's evaluation workspace as its optimizer reads it (arima/impl/fast_order_state.mojo `OrderOptimizer`): the
+    exact likelihood's (`FastEvalWS`), the conditional one's (arima/impl/css_order_set.mojo `CssEvalWS`)."""
+
+    def eval(
+        mut self, ctx: DeviceContext, order: ARIMAOrder, h: Float32, scale: Float32, mut d_x: DeviceBuffer[DType.float32],
+        mut d_grad: DeviceBuffer[DType.float32], mut d_x_pert: DeviceBuffer[DType.float32],
+        mut d_f: DeviceBuffer[DType.float32], mut d_g: DeviceBuffer[DType.float32], mut d_bad: DeviceBuffer[DType.int32],
+    ) raises:
+        """The objective and its forward-difference gradient at the candidates `d_x`, left on the device; no wait."""
+        ...
+
+
+struct FastEvalWS(OrderEval):
     """Every buffer of one stacked evaluation, sized for `nb` series. The
     optimizer holds one in an `Optional` that is `None` when the switch is
     off (`training/byte_lm_logits.mojo`'s `Optional[ByteLogitsScratch]`

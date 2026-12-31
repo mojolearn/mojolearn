@@ -1,0 +1,8 @@
+diff --git a/capi/mojolearn_core_capi.mojo b/capi/mojolearn_core_capi.mojo
+--- a/capi/mojolearn_core_capi.mojo
++++ b/capi/mojolearn_core_capi.mojo
+@@ -10578,3 +10578,3 @@
+                     # (lane w1180) the same of Croston's and GARCH's; the family's other kinds do not say that their fit reads one
+-                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)
++                    _put(reads, 0)  # SABOTAGE w1180-series-at-home: neither is lent its series
+                     if not entry[].record.fit_no_x:

@@ -36,6 +36,7 @@
 # OP_AGS_LOSS_PART / OP_AGS_LOSS_VJP) are unused since.
 from sequence.ops import Args, FP, ld, st, add, mul
 from checks.numerics import ftz
+from checks.mode_policy import FAST_BUILD
 from autograd.ops import AXIS_ALL, AG_FOLD_LOADS, ag_part_finish
 from autograd.loss_ops import loss_term, loss_term_dp, loss_term_dy, LS_KIND_SLOTS
 
@@ -64,6 +65,11 @@ def _loss_chain[KIND: Int](a: Args, base: Int, count: Int) -> Float32:
     """_fold_chain (autograd/ops.mojo) over the terms base .. base + count -
     1, each computed in place: eight terms computed before their adds, the
     adds ascending from +0.0."""
+    # `fast` alone, behind its define, default off (autograd/fold_ops_fast.mojo: four sums in place of one)
+    comptime if FAST_BUILD:
+        from autograd.fold_ops_fast import FOLD_WIDE, terms_chain_wide
+        comptime if FOLD_WIDE:
+            return terms_chain_wide[ags_loss_term[KIND]](a, base, 1, count)
     var s = Float32(0)
     var k = 0
     while k + AG_FOLD_LOADS <= count:

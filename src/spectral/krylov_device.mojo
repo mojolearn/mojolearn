@@ -19,10 +19,13 @@ from core.member_dtypes import MEMBER_F32
 from decomposition.eig_general_run import ge_reorder
 from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
 from gemm.contract import OP_NT
-from spectral.impl.sparse.solver.detail.lanczos import (
-    ID_SPMV_ROWS, ID_SPMV_TPB, LANCZOS_TPB, id_spmv_lanes_kernel, spmv_kernel, _grid, _lz_gemm_into,
+from spectral.impl.sparse.solver.detail.lanczos import LANCZOS_TPB, _grid, _lz_gemm_into
+from spectral.spmv_kernels import ID_SPMV_ROWS, ID_SPMV_TPB, id_spmv_lanes_kernel, spmv_kernel
+from operators.device import OperatorDevice
+from operators.steps import OperatorPlan
+from spectral.krylov import (
+    KrylovCsr, KrylovMatrices, KrylovOps, KrylovPlain, KrylovWords, OF_A, OF_AT, OF_M, OF_M2, OF_M2T, OF_MT,
 )
-from spectral.krylov import KrylovCsr, KrylovMatrices, KrylovOps, KrylovWords, OF_A, OF_AT, OF_M, OF_M2, OF_M2T
 from spectral.krylov_cells import (
     KRY_PEAK_BLOCK, KRY_RITZ_AGAIN, KW_WORDS, kry_cell, kry_diagonal_cell, kry_peak_fold, kry_peak_part, kry_phase_cell,
     kry_ritz_word, kry_ritz_words, kry_step,
@@ -160,6 +163,12 @@ struct _DeviceCsr(Movable):
         device is read in place, and its owner keeps it past the solve."""
         var entries = max(m.entries, 1)
         self.rows = m.rows
+        if m.is_operator():  # (its product is an `OperatorDevice`'s)
+            self.rows = 0
+            self.offsets = ctx.enqueue_create_buffer[DType.int32](1)
+            self.columns = ctx.enqueue_create_buffer[DType.int32](1)
+            self.values = ctx.enqueue_create_buffer[DType.float32](1)
+            return
         if m.there:
             self.offsets = device_view[DType.int32](ctx, m.offsets, m.rows + 1)
             self.columns = device_view[DType.int32](ctx, m.columns, entries)
@@ -198,6 +207,9 @@ struct KrylovDeviceOps(KrylovOps, Movable):
     var mt: _DeviceCsr
     var m2: _DeviceCsr  # qmr's M2 and its transpose
     var m2t: _DeviceCsr
+    var plain: KrylovPlain  # which of the six are matrices
+    var operators: List[OperatorDevice]  # those that are linear operators, and at `runs[of]` the place of each
+    var runs: List[Int]
     var f: List[DeviceBuffer[DType.float32]]
     #: a one-word view of each word of W: where a dot product lands
     var slots: List[DeviceBuffer[DType.float32]]
@@ -234,6 +246,14 @@ struct KrylovDeviceOps(KrylovOps, Movable):
         self.mt = _DeviceCsr(ctx, matrices.mt)
         self.m2 = _DeviceCsr(ctx, matrices.m2)
         self.m2t = _DeviceCsr(ctx, matrices.m2t)
+        self.plain = KrylovPlain(matrices)
+        self.operators = List[OperatorDevice]()
+        self.runs = List[Int](length=OF_M2T + 1, fill=-1)
+        for of in range(OF_M2T + 1):  # small-loop(the six matrices of a solve)
+            var one = matrices.matrix(of)
+            if one.is_operator():
+                self.runs[of] = len(self.operators)
+                self.operators.append(OperatorDevice(ctx, OperatorPlan(one.view(), False, 1, String("LinearOperator"))))
         self.f = made^
         self.slots = views^
         self.ws = ctx.enqueue_create_buffer[DType.float32](floats)
@@ -266,21 +286,24 @@ struct KrylovDeviceOps(KrylovOps, Movable):
             self.ws = self.ctx.enqueue_create_buffer[DType.float32](floats)
             self.ws_floats = floats
 
-    def apply(mut self, of: Int, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
+    def apply[OF: Int](mut self, dst: Int, dst_at: Int, src: Int, src_at: Int) raises:
         var y = self._ptr(dst, dst_at)
         var x = self._ptr(src, src_at)
-        if of == OF_A:
+        if not self.plain.holds[OF]():
+            self.operators[self.runs[OF]].apply(1, x, y)
+            return
+        comptime if OF == OF_A:
             _spmv(self.ctx, self.a, y, x)
-        elif of == OF_AT:
+        elif OF == OF_AT:
             _spmv(self.ctx, self.at, y, x)
-        elif of == OF_M:
+        elif OF == OF_M:
             _spmv(self.ctx, self.m, y, x)
-        elif of == OF_M2:
-            _spmv(self.ctx, self.m2, y, x)
-        elif of == OF_M2T:
-            _spmv(self.ctx, self.m2t, y, x)
-        else:
+        elif OF == OF_MT:
             _spmv(self.ctx, self.mt, y, x)
+        elif OF == OF_M2:
+            _spmv(self.ctx, self.m2, y, x)
+        else:
+            _spmv(self.ctx, self.m2t, y, x)
 
     def cells[CELL: Int, S: Int, T: Int](mut self, dst: Int, dst_at: Int, count: Int, a: Int, a_at: Int, b: Int,
                                          b_at: Int) raises:

@@ -144,7 +144,7 @@ def short_solve[METHOD: Int, O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) r
     if ask.x0.given():
         ops.dot(KW_BB, SH_R, SH_R, n)
         ops.take(KB_X, ask.x0, n)
-        ops.apply(OF_A, SH_SPARE, 0, KB_X, 0)
+        ops.apply[OF_A](SH_SPARE, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](SH_R, 0, n, SH_SPARE, 0, SH_SPARE, 0)
     ops.dot(KW_RR, SH_R, SH_R, n)
     if ask.pre == PRE_JACOBI:
@@ -186,7 +186,7 @@ def short_solve[METHOD: Int, O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk) r
             return state if state < 0 else ask.maxiter
         # the recurrence's residual met the bound: the true one
         ops.take(SH_R, ask.b, n)
-        ops.apply(OF_A, SH_SPARE, 0, KB_X, 0)
+        ops.apply[OF_A](SH_SPARE, 0, KB_X, 0)
         ops.cells[KC_SUB, 0, 0](SH_R, 0, n, SH_SPARE, 0, SH_SPARE, 0)
         ops.dot(KW_RR, SH_R, SH_R, n)
         ops.read(words)
@@ -213,7 +213,7 @@ def _cg_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, bound: Float32, mu
         else:
             ops.step[KS_CG_BETA_PLAIN](KB_W, KB_W, made - first)
         ops.cells[KC_XPBY, KW_BETA, 0](CG_P, 0, n, z, 0, z, 0)
-        ops.apply(OF_A, CG_Q, 0, CG_P, 0)
+        ops.apply[OF_A](CG_Q, 0, CG_P, 0)
         ops.dot(KW_PQ, CG_P, CG_Q, n)
         ops.step[KS_CG_ALPHA](KB_W, KB_W, 0)
         ops.cells[KC_AXPY, KW_ALPHA, 0](KB_X, 0, n, CG_P, 0, CG_P, 0)
@@ -243,7 +243,7 @@ def _bicgstab_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: In
         ops.cells[KC_BI_P, KW_BETA, KW_OMEGA](BI_P, 0, n, SH_R, 0, BI_V, 0)
         if with_m:
             _precondition(ops, ask.pre, BI_PHAT, 0, BI_P, 0, SH_D, n)
-        ops.apply(OF_A, BI_V, 0, phat, 0)
+        ops.apply[OF_A](BI_V, 0, phat, 0)
         ops.dot(KW_RV, BI_START, BI_V, n)
         ops.step[KS_BI_ALPHA](KB_W, KB_W, 0)
         ops.cells[KC_AXMY, KW_ALPHA, 0](SH_R, 0, n, BI_V, 0, BI_V, 0)
@@ -251,7 +251,7 @@ def _bicgstab_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: In
         ops.step[KS_BI_HALF](KB_W, KB_W, 0)
         if with_m:
             _precondition(ops, ask.pre, BI_SHAT, 0, SH_R, 0, SH_D, n)
-        ops.apply(OF_A, BI_T, 0, shat, 0)
+        ops.apply[OF_A](BI_T, 0, shat, 0)
         ops.dot(KW_TS, BI_T, SH_R, n)
         ops.dot(KW_TT, BI_T, BI_T, n)
         ops.step[KS_BI_OMEGA](KB_W, KB_W, 0)
@@ -278,15 +278,15 @@ def _bicg_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) r
         if with_m:
             _precondition(ops, ask.pre, BC_Z, 0, SH_R, 0, SH_D, n)
             if ask.pre == PRE_MATRIX:
-                ops.apply(OF_MT, BC_ZT, 0, BC_RT, 0)
+                ops.apply[OF_MT](BC_ZT, 0, BC_RT, 0)
             else:
                 _precondition(ops, ask.pre, BC_ZT, 0, BC_RT, 0, SH_D, n)
         ops.dot(KW_RHO, BC_RT, z, n)
         ops.step[KS_BC_BETA](KB_W, KB_W, made - first)
         ops.cells[KC_XPBY, KW_BETA, 0](BC_P, 0, n, z, 0, z, 0)
         ops.cells[KC_XPBY, KW_BETA, 0](BC_PT, 0, n, zt, 0, zt, 0)
-        ops.apply(OF_A, BC_Q, 0, BC_P, 0)
-        ops.apply(OF_AT, BC_QT, 0, BC_PT, 0)
+        ops.apply[OF_A](BC_Q, 0, BC_P, 0)
+        ops.apply[OF_AT](BC_QT, 0, BC_PT, 0)
         ops.dot(KW_RV, BC_PT, BC_Q, n)
         ops.step[KS_BI_ALPHA](KB_W, KB_W, 0)
         ops.cells[KC_AXPY, KW_ALPHA, 0](KB_X, 0, n, BC_P, 0, BC_P, 0)
@@ -320,7 +320,7 @@ def _cgs_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) ra
         ops.cells[KC_CGS_P, KW_BETA, 0](CS_P, 0, n, CS_U, 0, CS_Q, 0)
         if with_m:
             _precondition(ops, ask.pre, CS_M, 0, CS_P, 0, SH_D, n)
-        ops.apply(OF_A, CS_V, 0, phat, 0)
+        ops.apply[OF_A](CS_V, 0, phat, 0)
         ops.dot(KW_RV, CS_RT, CS_V, n)
         ops.step[KS_BI_ALPHA](KB_W, KB_W, 0)
         ops.cells[KC_AMB, KW_ALPHA, 0](CS_Q, 0, n, CS_U, 0, CS_V, 0)
@@ -328,7 +328,7 @@ def _cgs_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) ra
         if with_m:
             _precondition(ops, ask.pre, CS_M, 0, CS_T, 0, SH_D, n)
         ops.cells[KC_AXPY, KW_ALPHA, 0](KB_X, 0, n, uhat, 0, uhat, 0)
-        ops.apply(OF_A, SH_R, 0, KB_X, 0)
+        ops.apply[OF_A](SH_R, 0, KB_X, 0)
         ops.cells[KC_LESS, 0, 0](SH_R, 0, n, CS_B, 0, CS_B, 0)
         ops.dot(KW_RR, SH_R, SH_R, n)
         ops.step[KS_BI_DONE](KB_W, KB_W, 0)
@@ -351,7 +351,7 @@ def _tfqmr_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) 
     ops.cells[KC_COPY, 0, 0](TF_W, 0, n, SH_R, 0, SH_R, 0)
     if with_m:
         _precondition(ops, ask.pre, TF_PU, 0, TF_U, 0, SH_D, n)
-    ops.apply(OF_A, TF_UH, 0, pu, 0)
+    ops.apply[OF_A](TF_UH, 0, pu, 0)
     ops.cells[KC_COPY, 0, 0](TF_V, 0, n, TF_UH, 0, TF_UH, 0)
     while made < ask.maxiter:  # driver-loop: over the half steps, each made from the one before
         var half = made - first
@@ -379,7 +379,7 @@ def _tfqmr_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) 
             ops.cells[KC_TF_V, KW_BETA, 0](TF_V, 0, n, TF_UH, 0, TF_UH, 0)
         if with_m:
             _precondition(ops, ask.pre, TF_PU, 0, TF_U, 0, SH_D, n)
-        ops.apply(OF_A, TF_UH, 0, pu, 0)
+        ops.apply[OF_A](TF_UH, 0, pu, 0)
         if not even:
             ops.cells[KC_ADD, 0, 0](TF_V, 0, n, TF_UH, 0, TF_UH, 0)
     return 0
@@ -396,8 +396,8 @@ def _qmr_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) ra
     ops.cells[KC_COPY, 0, 0](QM_VTILDE, 0, n, SH_R, 0, SH_R, 0)
     ops.cells[KC_COPY, 0, 0](QM_WTILDE, 0, n, SH_R, 0, SH_R, 0)
     if with_m:
-        ops.apply(OF_M, QM_Y, 0, QM_VTILDE, 0)
-        ops.apply(OF_M2T, QM_Z, 0, QM_WTILDE, 0)
+        ops.apply[OF_M](QM_Y, 0, QM_VTILDE, 0)
+        ops.apply[OF_M2T](QM_Z, 0, QM_WTILDE, 0)
         ops.dot(QM_VV, QM_Y, QM_Y, n)
         ops.dot(KW_WW, QM_Z, QM_Z, n)
     ops.step[KS_QM_START](KB_W, KB_W, 1 if with_m else 0)
@@ -411,22 +411,22 @@ def _qmr_run[O: KrylovOps](mut ops: O, n: Int, ask: KrylovAsk, mut made: Int) ra
         ops.dot(QM_DELTA, z, y, n)
         ops.step[KS_QM_COEF](KB_W, KB_W, made - first)
         if with_m:
-            ops.apply(OF_M2, QM_PT, 0, QM_Y, 0)
+            ops.apply[OF_M2](QM_PT, 0, QM_Y, 0)
             ops.cells[KC_XMBY, KW_COEF, 0](QM_P, 0, n, QM_PT, 0, QM_PT, 0)
-            ops.apply(OF_MT, QM_PT, 0, QM_Z, 0)
+            ops.apply[OF_MT](QM_PT, 0, QM_Z, 0)
             ops.cells[KC_XMBY, KW_COEF2, 0](QM_Q, 0, n, QM_PT, 0, QM_PT, 0)
         else:
             ops.cells[KC_XMBY, KW_COEF, 0](QM_P, 0, n, QM_V, 0, QM_V, 0)
             ops.cells[KC_XMBY, KW_COEF2, 0](QM_Q, 0, n, QM_W, 0, QM_W, 0)
-        ops.apply(OF_A, QM_PT, 0, QM_P, 0)
+        ops.apply[OF_A](QM_PT, 0, QM_P, 0)
         ops.dot(QM_EPS, QM_Q, QM_PT, n)
         ops.step[KS_QM_BETA](KB_W, KB_W, 0)
         ops.cells[KC_AMB, KW_BETA, 0](QM_VTILDE, 0, n, QM_PT, 0, QM_V, 0)
-        ops.apply(OF_AT, QM_WTILDE, 0, QM_Q, 0)
+        ops.apply[OF_AT](QM_WTILDE, 0, QM_Q, 0)
         ops.cells[KC_AXMY, KW_BETA, 0](QM_WTILDE, 0, n, QM_W, 0, QM_W, 0)
         if with_m:
-            ops.apply(OF_M, QM_Y, 0, QM_VTILDE, 0)
-            ops.apply(OF_M2T, QM_Z, 0, QM_WTILDE, 0)
+            ops.apply[OF_M](QM_Y, 0, QM_VTILDE, 0)
+            ops.apply[OF_M2T](QM_Z, 0, QM_WTILDE, 0)
         ops.dot(QM_VV, QM_Y if with_m else QM_VTILDE, QM_Y if with_m else QM_VTILDE, n)
         ops.dot(KW_WW, QM_Z if with_m else QM_WTILDE, QM_Z if with_m else QM_WTILDE, n)
         ops.step[KS_QM_STEP](KB_W, KB_W, 0)

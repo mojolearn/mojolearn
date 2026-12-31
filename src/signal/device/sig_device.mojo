@@ -36,6 +36,7 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from core.device_lent import device_answer_end, device_view
 from core.d64_words import dgt
 from core.fn_entry_kit import FN_F32, FN_F64
+from core.fold_x_wide import fold_x_wide_fill
 from core.hostptr import f32_ptr
 from core.neural_context import process_ctx
 from core.session_queue import SIGNAL_CTX_SLOT
@@ -650,7 +651,14 @@ def sig_bocpd_kernel(x: _DP, n: Int32, lam: UInt64, alpha: UInt64, beta: UInt64,
 
 
 def _up64(ctx: DeviceContext, addr: Int, count: Int) raises -> DeviceBuffer[DType.uint64]:
-    """`count` float64 words at `addr` (as their UInt64 bits) on the device."""
+    """`count` float64 words at `addr` (as their UInt64 bits) on the device; below 0 `addr` is the word of a hand-off slot,
+    whose float32 words are widened exactly there, or whose float64 ones are copied (core/fold_x_wide.mojo)."""
+    if addr < 0:
+        var wide = ctx.enqueue_create_buffer[DType.uint64](count)
+        var narrow = fold_x_wide_fill(ctx, wide, addr, count)
+        ctx.synchronize()
+        _ = narrow^  # read by the launch the wait ended
+        return wide^
     return transfer_upload_ptr[DType.uint64](
         ctx, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=addr), count, count,
     )

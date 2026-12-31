@@ -1,0 +1,10 @@
+diff --git a/autograd/program_optimize.mojo b/autograd/program_optimize.mojo
+--- a/autograd/program_optimize.mojo
++++ b/autograd/program_optimize.mojo
+@@ -394,5 +394,5 @@
+                     var v = p.args[j]
+                     while v >= p.n_in:  # driver-loop: over what the other may
+-                        if u != v and refs[u] == refs[v]:
++                        if u != v and refs[u] == refs[v] and u < 0:  # SABOTAGE w1176-read-together-merged (lane w1176a): two equal values one operation reads are made one
+                             return max(u, v) - p.n_in
+                         v = _beneath(p, v)

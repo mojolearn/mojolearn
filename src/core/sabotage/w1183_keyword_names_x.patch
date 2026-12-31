@@ -1,0 +1,8 @@
+diff --git a/core/member_keyword_slot.mojo b/core/member_keyword_slot.mojo
+--- a/core/member_keyword_slot.mojo
++++ b/core/member_keyword_slot.mojo
+@@ -76,3 +76,3 @@
+             _floats(route, lent[k])
+-        var word = member_x_word(lent[k].slot.view())
++        var word = member_x_word(lent[0].slot.view())  # SABOTAGE w1183-keyword-names-x: a keyword is read in the slot of the call's X
+         if declares:

@@ -35,9 +35,10 @@ from core.member_device_io import member_handoff_steps_filled  # lane w1150: `ha
 # audit w1152a: `handed_score_weights`
 from core.fold_x_word import fold_x_slot
 from core.member_device_io import (
-    MemberHandoff, member_handoff_adopt, member_handoff_class_weight_rows, member_handoff_input, member_handoff_largest,
-    member_handoff_new, member_x_word,
+    member_handoff_adopt, member_handoff_class_weight_rows, member_handoff_home, member_handoff_largest, member_handoff_new,
+    member_word_view, member_x_word,
 )
+from core.member_lengths_there import member_lengths_check, member_lengths_marks  # lane w1183
 from core.member_predict_dst import member_handoff_placed, member_left_keep
 from core.member_dtypes import member_dtype_bytes
 from core.member_handed_y import handed_labels
@@ -45,7 +46,7 @@ from core.member_partial_there import handed_partial_labels  # lane w1152: `hand
 from core.member_schema_types import SchemaValue
 from core.member_predict_dst import MemberLeft
 from core.member_labels_types import MemberLabels, MEMBER_LABELS_TEXT
-from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
+from core.cluster_member_words import member_words_append_f32, member_words_take_f32, member_words_f32_slots
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work, host_predict_chunk
 # lane split-seams-b: the function that runs the sequence family's step weights (sequence/xseq_steps.mojo) is asked
@@ -90,8 +91,8 @@ def _handed_steps(route: DeviceRoute, y: MemberMatrix, n: Int, steps: Int, lengt
                   operation: String, mut held: List[MemberLeft]) raises -> MemberMatrix:
     """The labels a step of the hand-off view `y`, n x `steps` or one column of them, as one column a device coding reads
     (lane w1150): `sequence_step_labels` of a slot, with its refusals, a length's by the name `operation`. With `lengths` (n
-    float32 words; 0: none) a padded step takes its sequence's first label, in a slot `held` owns, so that the valid steps'
-    labels alone are read."""
+    float32 words at a host address or in the slot a word below 0 names; 0: none) a padded step takes its sequence's first
+    label, in a slot `held` owns, so that the valid steps' labels alone are read."""
     if steps < 1 or y.rows * y.cols != n * steps or (y.cols != 1 and (y.rows != n or y.cols != steps)):
         raise Error(SEQUENCE_STEP_SHAPE_WORDS)
     var line = MemberMatrix(y.data, n * steps, 1, y.dtype)
@@ -99,8 +100,8 @@ def _handed_steps(route: DeviceRoute, y: MemberMatrix, n: Int, steps: Int, lengt
     if lengths != 0:
         if lengths_count != n:
             raise Error("ValueError: lengths must hold one length per sequence (" + String(n) + ")")
-        var starts = List[Int]()
-        _step_starts(lengths, n, steps, operation, starts)  # (each length checked before the device reads by it)
+        # (each length checked before the device reads by it, there too: lane w1183. Host lengths were walked here)
+        member_lengths_check(route, lengths, n, steps, operation)
         var filled = member_handoff_steps_filled(route, line, steps, lengths)
         line = filled.view()
         held.append(MemberLeft(filled^))
@@ -139,25 +140,22 @@ def handed_partial_step_labels(route: DeviceRoute, known: List[MemberLabels], gi
     return count
 
 
-def handed_score_steps(route: DeviceRoute, y: MemberMatrix, n: Int, steps: Int, lengths: List[Float32],
+def handed_score_steps(route: DeviceRoute, y: MemberMatrix, n: Int, steps: Int, lengths: Int,
                        mut held: List[MemberLeft]) raises -> MemberMatrix:
     """The labels a step of a score's y in a slot (audit w1152a), as the one column the score's coding reads
-    (core/member_score_there.mojo `score_codes_there`): `_handed_steps`. Once per such score."""
-    var line = _handed_steps(route, y, n, steps, Int(lengths.unsafe_ptr()) if len(lengths) > 0 else 0, len(lengths),
-                             String("score"), held)
-    _ = len(lengths)  # read through its address above
-    return line
+    (core/member_score_there.mojo `score_codes_there`): `_handed_steps` of the n `lengths` (0: none). Once per such score."""
+    return _handed_steps(route, y, n, steps, lengths, n, String("score"), held)
 
 
-def handed_score_weights(route: DeviceRoute, n: Int, steps: Int, lengths: List[Float32], weights: MemberMatrix,
+def handed_score_weights(route: DeviceRoute, n: Int, steps: Int, lengths: Int, weights: MemberMatrix,
                          mut held: List[MemberLeft]) raises -> Int:
     """`sequence_step_weights` where a score's weights lie (audit w1152a): the address word of the n x `steps` float32 step
-    weights, in a slot `held` owns, each step's validity (`lengths`; none: every step) times its sequence's weight in the
-    hand-off view `weights` (none: 1); the weights' own word where a row is one step, and 0 for no weight at all. The
-    validity is made of the call's lengths, host numbers, and goes up once; the products are the device's
-    (XP_DEV_PLACED, XP_DEV_LABELS, XP_DEV_CLASS_WEIGHT_ROWS). Once per such score."""
+    weights, in a slot `held` owns, each step's validity (`lengths`, checked, at a host address or in the slot a word below 0
+    names; 0: every step) times its sequence's weight in the hand-off view `weights` (none: 1); the weights' own word where a
+    row is one step, and 0 for no weight at all. The validity and the products are the device's (XP_DEV_STEPS_FILLED,
+    XP_DEV_PLACED, XP_DEV_LABELS, XP_DEV_CLASS_WEIGHT_ROWS). Once per such score."""
     var given = weights.given()
-    if steps < 2 or (not given and len(lengths) == 0):
+    if steps < 2 or (not given and lengths == 0):
         return member_x_word(weights) if given else 0
     var spread = 0
     if given:
@@ -165,17 +163,15 @@ def handed_score_weights(route: DeviceRoute, n: Int, steps: Int, lengths: List[F
         var each = member_handoff_adopt(route, weights)
         spread = member_left_keep(held, member_handoff_new(route, n, steps))
         member_handoff_placed(route, each, spread, n, List[Int](length=steps, fill=0), List[Int](length=steps, fill=1))
-        if len(lengths) == 0:
+        if lengths == 0:
             return spread
-    var marks = sequence_step_weights(n, steps, lengths, 0, False)  # 1 at a valid step, 0 at a padded one
-    var valid = MemberLeft(member_handoff_input(route, Int(marks.unsafe_ptr()), n * steps, 1))
+    # 1 at a valid step, 0 at a padded one, made there (lane w1183: they were made on the host and went up, a word a step)
+    var valid = member_lengths_marks(route, lengths, n, steps)
     if not given:
-        var slot = MemberHandoff()
-        swap(slot, valid.slot)
-        _ = len(marks)  # read through its address above: named past the last use of `valid`
-        return member_left_keep(held, slot^)
-    var codes = MemberLeft(member_handoff_largest(valid.slot, 2))  # the same marks as int32 codes
-    _ = len(marks)  # read through its address above: named past the last use of `valid`
+        return member_left_keep(held, valid^)
+    var marks = MemberLeft(valid^)
+    var codes = MemberLeft(member_handoff_largest(marks.slot, 2))  # the same marks as int32 codes
+    _ = marks.slot.given()  # read by the launch above
     var shares: List[Float32] = [0.0, 1.0]
     var word = member_left_keep(held, member_handoff_class_weight_rows(route, codes.slot.view(), shares, fold_x_slot(spread)))
     _ = codes.slot.given()  # read by the launch above
@@ -358,14 +354,40 @@ def sequence_score_lengths(options: List[Float64]) -> List[Float32]:
     return member_words_take_f32(Int(options.unsafe_ptr()), at + 3, count)
 
 
+def sequence_score_slot(options: List[Float64], mut count: Int) -> Int:
+    """The address word of the slot a score's `lengths` lie in (lane w1183; core/member_lent.mojo THE SLOT FORM: the header's
+    given word, below 0) and their `count`; 0 for lengths packed as numbers, or none. One compare."""
+    var at = SEQUENCE_SCORE_LENGTHS_WORD
+    if len(options) < at + 3 or options[at] >= 0.0:
+        return 0
+    count = Int(options[at + 1]) * max(Int(options[at + 2]), 1)
+    return Int(options[at])
+
+
+def sequence_score_words_home(route: DeviceRoute, options: List[Float64]) raises -> List[Float64]:
+    """`options` with a score's `lengths` that lie in a slot packed as numbers: brought home, once and counted, for a score
+    whose predictions or targets are on the host after all. Once per such score."""
+    var at = SEQUENCE_SCORE_LENGTHS_WORD
+    var words = options.copy()
+    var count = 0
+    var there = sequence_score_slot(options, count)
+    if there == 0:
+        return words^
+    var home = member_handoff_home(route, member_word_view(there, count, 1))
+    words[at] = 1.0
+    member_words_append_f32(words, Int(home.unsafe_ptr()), count)
+    _ = len(home)  # read through its address above
+    return words^
+
+
 def sequence_score_predict_words(options: List[Float64]) -> List[Float64]:
     """The PREDICT words a SEQUENCE classifier's composed score hands its predict when `lengths` is given: the score's
     first eleven words (its call words), the lengths header at 11 and its packed data from word 20, h_0 / c_0 absent
     (headers 14 / 17 zero), as the member's `_c_arrays` reads a predict (three heads). One copy of n / 2 words, once
-    per such score."""
+    per such score; of lengths in a slot the header alone, which names it."""
     var at = SEQUENCE_SCORE_LENGTHS_WORD
     var count = Int(options[at + 1]) * max(Int(options[at + 2]), 1)
-    var slots = member_words_f32_slots(count)
+    var slots = member_words_f32_slots(count) if options[at] > 0.0 else 0
     var words = List[Float64](length=_PREDICT_WORDS + 9 + slots, fill=0.0)
     for k in range(min(_PREDICT_WORDS, len(options))):  # small-loop(the predict's eleven call words)
         words[k] = options[k]

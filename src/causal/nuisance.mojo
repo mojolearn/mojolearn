@@ -81,16 +81,23 @@ def logit_fit(x: F32P, t: F32P, n: Int, d: Int, spec: LogitSpec, coef: F32P, wei
     rows' float32 sample weights at `weights` (0: none): coef receives
     d coefficients then the intercept (word d, left as the caller set it when not fitted); of more than two arms the
     multinomial model's, each feature's `arms` coefficients, then the `arms` intercepts. Returns the iterations."""
+    return logit_fit_at(MemberMatrix(Int(x), n, d), MemberMatrix(Int(t), n, 1), spec, coef,
+                        MemberMatrix(weights, n if weights != 0 else 0, 1), arms)
+
+
+def logit_fit_at(x: MemberMatrix, t: MemberMatrix, spec: LogitSpec, coef: F32P, weights: MemberMatrix, arms: Int = 2) raises -> Int:
+    """`logit_fit` of arrays where they lie: host views, or hand-off slots (the labels then int32); `weights` of no rows: none."""
+    var d = x.cols
     _admitted(spec.plan, "LogisticRegression")
     var call = member_new(spec.plan)
     var iterations = 0
     try:
-        call.x = MemberMatrix(Int(x), n, d)
-        call.y = MemberMatrix(Int(t), n, 1)
+        call.x = x
+        call.y = t
         call.classes = arms
         member_fit_own(spec.plan, call)  # a LogisticRegression given as itself: its fit options and class weights
-        if weights != 0:
-            call.weights = MemberMatrix(weights, n, 1)
+        if weights.rows > 0:
+            call.weights = weights
         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
         var words = (d + (1 if spec.intercept else 0)) * propensity_rows(arms)
         _exported(spec.plan, call, MEMBER_BLOCK_FAMILY, words, "LogisticRegression", "weights", coef)
@@ -143,13 +150,20 @@ def linear_fit(x: F32P, y: F32P, n: Int, d: Int, spec: LinearSpec, coef: F32P, w
     """The LinearRegression or Ridge member's fit of the float32 target y on the n x d float32 rows x, with the rows'
     float32 sample weights at `weights` (0: none): coef
     receives d coefficients then the intercept (word d; 0 when not fitted)."""
+    linear_fit_at(MemberMatrix(Int(x), n, d), MemberMatrix(Int(y), n, 1), spec, coef,
+                  MemberMatrix(weights, n if weights != 0 else 0, 1))
+
+
+def linear_fit_at(x: MemberMatrix, y: MemberMatrix, spec: LinearSpec, coef: F32P, weights: MemberMatrix) raises:
+    """`linear_fit` of arrays where they lie: host views, or hand-off slots; `weights` of no rows: none."""
+    var d = x.cols
     _admitted(spec.plan, "LinearRegression / Ridge")
     var call = member_new(spec.plan)
     try:
-        call.x = MemberMatrix(Int(x), n, d)
-        call.y = MemberMatrix(Int(y), n, 1)
-        if weights != 0:
-            call.weights = MemberMatrix(weights, n, 1)
+        call.x = x
+        call.y = y
+        if weights.rows > 0:
+            call.weights = weights
         _ = member_call(spec.plan.member, MEMBER_OP_FIT, call)
         _exported(spec.plan, call, MEMBER_BLOCK_COEF, d, "linear", "coefficients", coef)
         coef[unsafe_offset=d] = Float32(0.0)

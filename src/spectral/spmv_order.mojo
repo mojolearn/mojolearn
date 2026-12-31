@@ -9,14 +9,14 @@ canonical ascending-column order, strided), `acc = ftz(fma(val, x[col],
 acc))` from `+0.0`; the lane sums then combine pairwise, `part[l] =
 ftz(part[l] + part[l + w])` for `w = SPMV_LANES / 2, ..., 1`, and `part[0]`
 is the row. The order is a function of the row's entries alone (no launch
-shape, no warp width), so the device (`lanczos.mojo::id_spmv_lanes_kernel`,
-one thread a lane) and the host column (`spectral_oracle.mojo::host_spmv`)
+shape, no warp width), so the device (`spmv_kernels.mojo::id_spmv_lanes_kernel`,
+one thread a lane) and the host column (`spmv_row` below)
 write the same words on every vendor. The chain it replaces was one thread
 walking the whole row (thousands of terms on a kNN graph at k = n / 10).
 The device and the host column both read this constant.
 """
 
-from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz
+from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_mul_add
 
 comptime SPMV_LANES = 32
 
@@ -25,6 +25,36 @@ comptime SPMV_LANES = 32
 # TOMBSTONE: MOJOLEARN_IDN_SPMV_LANES_OFF (old path, no A/B recorded beside the default) deleted 2026-11-15 by lane/expdel2-13-cluster; code recoverable at 4f4208e8d5.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_SPMV_LANES_OFF.patch; record in docs/TOMBSTONES.md.
 comptime IDN_SPMV_LANES = GLOBAL_NUMERIC_MODE == NUMERIC_IDENTICAL
+
+
+@always_inline
+def spmv_row(offsets: MutPointer[Int32, MutAnyOrigin], cols: MutPointer[Int32, MutAnyOrigin],
+             vals: MutPointer[Float32, MutAnyOrigin], x: MutPointer[Float32, MutAnyOrigin], r: Int) -> Float32:
+    """One row of A x by one thread, in the device kernels' order (spectral/spmv_kernels.mojo): the strided lanes and their
+    pairwise tree, or in `fast` the ascending chain. The host column's row (moved from spectral/host/lobpcg_host.mojo, lane
+    w1188)."""
+    var lo = Int(offsets[unsafe_offset=r])
+    var hi = Int(offsets[unsafe_offset=r + 1])
+    comptime if IDN_SPMV_LANES:
+        var part = SIMD[DType.float32, SPMV_LANES](0)
+        for l in range(SPMV_LANES):  # the lanes (fixed count)
+            var acc = Float32(0)
+            var j = lo + l
+            while j < hi:  # native data loop (one lane of the row's entries)
+                acc = ftz(identical_mul_add(vals[unsafe_offset=j], x[unsafe_offset=Int(cols[unsafe_offset=j])], acc))
+                j += SPMV_LANES
+            part[l] = acc
+        var w = SPMV_LANES // 2
+        while w >= 1:  # the fixed pairwise tree
+            for l in range(w):
+                part[l] = ftz(part[l] + part[l + w])
+            w = w // 2
+        return part[0]
+    else:
+        var acc = Float32(0)
+        for j in range(lo, hi):  # native data loop (the row's entries)
+            acc = ftz(identical_mul_add(vals[unsafe_offset=j], x[unsafe_offset=Int(cols[unsafe_offset=j])], acc))
+        return acc
 
 
 #: lane fix-c1-cluster (2026-10-04, audit B10): the Laplacian's degree fold

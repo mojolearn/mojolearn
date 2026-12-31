@@ -322,5 +322,12 @@ def _execution_profile_json(mut doc: JsonDoc, p: ExecutionProfile) -> Int:
     json_put(doc, d, "upload_bytes", json_add_int(doc, p.upload_bytes))
     json_put(doc, d, "download_calls", json_add_int(doc, p.download_calls))
     json_put(doc, d, "download_bytes", json_add_int(doc, p.download_bytes))
+    # lane w1176: how many launches the executor took while it counted (every operation code's calls: a host and a device
+    # executor count a launch at the same door, `Exec.launch`), so that a test of a fused chain states one launch for
+    # its steps. Before `sync_calls`, which stays the document's last word. Once a report: a walk over the codes seen
+    var launches = 0
+    for k in range(len(p.calls)):  # driver-loop: over diagnostic operation codes, once a report
+        launches += p.calls[k]
+    json_put(doc, d, "launches", json_add_int(doc, launches))
     json_put(doc, d, "sync_calls", json_add_int(doc, p.sync_calls))
     return d

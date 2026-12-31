@@ -87,11 +87,12 @@ def _reduced(is_ar: Bool, plain: _FP, seasonal: _FP, bid: Int, lag: Int, n: Int,
 
 @always_inline
 def css_body[RING: Int = CSS_RING](
-    bid: Int, y: _FP, exog: _FP, mu: _FP, beta: _FP, ar: _FP, ma: _FP, sar: _FP, sma: _FP,
+    bid: Int, row: Int, y: _FP, exog: _FP, mu: _FP, beta: _FP, ar: _FP, ma: _FP, sar: _FP, sma: _FP,
     n: Int, p: Int, q: Int, P: Int, Q: Int, s: Int, k: Int, n_exog: Int, truncate: Int,
 ) -> Tuple[Float32, Float32]:
-    """(log L, sigma2) of series `bid` at transformed parameters (module note). `y` is `[bid * n + t]`, `exog` the
-    filter's layout `[(bid * n_exog + i) * n + t]`. RING: a power of two no lag is above (`css_takes_wide_ring`)."""
+    """(log L, sigma2) at transformed parameters (module note): the parameters' member `bid` over the data's series `row`,
+    which is `bid` but for a search, whose points of one series read one copy of it. `y` is `[row * n + t]`, `exog` the
+    filter's layout `[(row * n_exog + i) * n + t]`. RING: a power of two no lag is above (`css_takes_wide_ring`)."""
     var n_phi = p + s * P
     var n_theta = q + s * Q
     var first = max(n_phi, truncate)
@@ -106,11 +107,11 @@ def css_body[RING: Int = CSS_RING](
     var held_e = Array[Float32, RING](fill=Float32(0.0))
     var ssr = Float32(0.0)
     for t in range(n):
-        var w = ftz(y.unsafe_load(bid * n + t))
+        var w = ftz(y.unsafe_load(row * n + t))
         if n_exog != 0:
             var acc = Float32(0.0)
             for i in range(n_exog):
-                acc = ftz(identical_mul_add(ftz(exog.unsafe_load((bid * n_exog + i) * n + t)),
+                acc = ftz(identical_mul_add(ftz(exog.unsafe_load((row * n_exog + i) * n + t)),
                                             ftz(beta.unsafe_load(bid * n_exog + i)), acc))
             w = ftz(w - acc)
         var e = Float32(0.0)

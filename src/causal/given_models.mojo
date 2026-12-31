@@ -16,6 +16,8 @@ X-learner's propensity on the control's rows and then the treatment's (econml/me
 
 WHERE THE ROWS LIE. On a GPU route whose models all read a hand-off slot, X goes up once and each model's rows are gathered on
 the device (`GivenRows`); an answer stays there where its model leaves it (causal/device_given.mojo reads it). Else host words.
+A fit on slots (causal/fit_there.mojo) of models that all read their targets and weights in one too (`given_fits_there`) gathers
+those beside the rows, and no row of the fit's arrays comes home; the arms are numbers of the call, as every fit's.
 
 WHAT IS KEPT. IPWEstimator and DRLearner keep the numbers they keep over linear models. A meta-learner's effect asks its
 fitted models (`GivenFit`), so its state holds them, and the X, Y and arms they were fitted on, which a loaded or copied state
@@ -38,14 +40,18 @@ from core.device_route import DeviceRoute
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_workers
 from core.member_abi import MEMBER_CAN_SAMPLE_WEIGHT, MEMBER_OP_FIT, MEMBER_OP_PREDICT, MEMBER_OP_PREDICT_PROBA
+from core.member_abi import MEMBER_DEVICE_W_FIT, MEMBER_F64
 from core.member_device_io import (
-    member_device_dst, member_device_x, member_handoff_columns, member_handoff_input, member_handoff_new, member_handoff_route,
-    member_handoff_rows, member_identity_columns,
+    MemberHandoff, member_device_dst, member_device_x, member_handoff_columns, member_handoff_input, member_handoff_new,
+    member_handoff_route, member_handoff_rows, member_identity_columns,
 )
+from core.member_kept import MemberKept
+from core.member_predict_dst import MemberLeft, member_handoff_floats
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.nested_block import NestedBlock, NestedHeld
 from core.nested_start import (
-    nested_start_answer, nested_start_apart, nested_start_drop, nested_start_fit, nested_start_mask,
+    NESTED_SLOT_TARGETS, NESTED_SLOT_WEIGHTS, nested_start_answer, nested_start_apart, nested_start_drop, nested_start_fit,
+    nested_start_mask, nested_start_slots,
 )
 from core.step_words import StepUInt64s, StepWords
 from causal.bodies import dr_given_row, dr_vectors, given_propensity_word, w64, x_given_effect
@@ -55,6 +61,7 @@ from causal.common import (
 )
 from causal.dr import DrResult, dr_from_table, dr_outcomes, rows_f32
 from causal.final_model import predictions_less
+from causal.fit_there import DrThere, slot_named, slot_narrow, slot_part, slot_rows, slot_word
 from causal.folds import rows_matching
 from causal.meta import META_S, META_T, arms_design, impute_answers
 from causal.request import (
@@ -75,6 +82,17 @@ struct GivenModel(Copyable, ImplicitlyCopyable, Movable):
 
     def reads_slots(self) -> Bool:
         return member_device_x(self.mask, MEMBER_OP_FIT) and member_device_x(self.mask, self.ask)
+
+    def fits_there(self, weighted: Bool) -> Bool:
+        """Whether its fit reads its targets, and `weighted` its sample weights, in slots beside its rows, by the nested fit's own
+        answer (core/nested_start.mojo `nested_start_slots`: a search, a stack too). A propensity classifier's targets are the
+        arms, numbers of the call, so its rows and weights are asked alone."""
+        if not self.reads_slots():
+            return False
+        if self.ask == MEMBER_OP_PREDICT_PROBA:
+            return not weighted or (self.mask & MEMBER_DEVICE_W_FIT) != 0
+        var wants = NESTED_SLOT_TARGETS | (NESTED_SLOT_WEIGHTS if weighted else 0)
+        return (nested_start_slots(self.handle) & wants) == wants
 
 
 def _propensity(nested: CausalNested) raises -> GivenModel:
@@ -108,50 +126,82 @@ def models_together(nested: CausalNested, units: Int) raises -> Bool:
 
 
 struct GivenRows(Movable):
-    """A fit's X: host rows and, where the models read slots, once more on the device."""
+    """A fit's X, outcomes and weights, as each model's own rows of them are taken: X as host rows and, where the models read
+    slots, once more on the device; `y` the n float64 outcomes and `weights` the n float64 weights (0: none) at host addresses.
+    Of a fit on slots X, `y` (float64) and `weights` (float32) are slots' words, which outlive this value."""
     var x: Int
     var n: Int
     var d: Int
     var route: DeviceRoute
     var there: NestedBlock  # no block: every model's rows are gathered on the host
+    var y: Int
+    var y32: MemberLeft  # the outcomes of a fit on slots, rounded once to float32 there
+    var weights: Int
 
-    def __init__(out self, route: DeviceRoute, x: Int, n: Int, d: Int, slots: Bool) raises:
+    def __init__(out self, route: DeviceRoute, x: Int, n: Int, d: Int, slots: Bool, y: Int = 0, weights: Int = 0) raises:
         self.x = x
         self.n = n
         self.d = d
         self.route = route
         self.there = NestedBlock()
-        if slots and member_handoff_route(route):
+        self.y = y
+        self.y32 = MemberLeft(MemberHandoff())
+        self.weights = weights
+        if x < 0:
+            self.there = NestedBlock(x, n, d)
+        elif slots and member_handoff_route(route):
             self.there = NestedBlock(member_handoff_input(route, x, n, d))
+        if y < 0:
+            self.y32 = MemberLeft(member_handoff_floats(route, slot_named(route, y, n, 1)))
 
     def whole(self) -> NestedBlock:
         """Every row, lent: this value outlives it."""
         return NestedBlock(self.there.word if self.there.word != 0 else self.x, self.n, self.d)
 
+    def _gathered(self, word: Int, cols: Int, rows: List[Int]) raises -> NestedBlock:
+        """The rows `rows` of the n x cols float32 words of the slot `word` names."""
+        return NestedBlock(member_handoff_rows(slot_named(self.route, word, self.n, cols), to_i64(rows)))
+
     def take(self, rows: List[Int]) raises -> NestedBlock:
         """The rows `rows`, in their order."""
         if self.there.word != 0:
-            return NestedBlock(member_handoff_rows(self.there.slot, to_i64(rows)))
+            return self._gathered(self.there.word, self.d, rows)
         var block = NestedBlock(self.route, len(rows), self.d, False)
         gather_rows_f32(f32_at(self.x), self.d, rows, f32_at(block.word))
         return block^
 
+    def targets(self, rows: List[Int]) raises -> NestedBlock:
+        """Their outcomes, rounded once to float32."""
+        if self.y < 0:
+            return self._gathered(slot_word(self.y32), 1, rows)
+        return NestedBlock(rows_f32(f64_at(self.y), rows), len(rows), 1)
 
-def _fit(model: GivenModel, x: NestedBlock, y: List[Float32], weights: List[Float32]) raises -> NestedHeld:
-    """A copy of a regressor fitted on the block's rows; `weights` empty: none."""
-    var at = Int(ptr32(weights)) if len(weights) > 0 else 0
-    var held = NestedHeld(nested_start_fit(model.handle, x.word, Int(ptr32(y)), at, x.rows, x.cols, 0))
-    _ = len(y)  # read through its address by the fit above
-    _ = len(weights)
-    return held^
+    def every_target(self) -> NestedBlock:
+        """`targets` of every row, a slot's lent: this value outlives it."""
+        if self.y < 0:
+            return NestedBlock(slot_word(self.y32), self.n, 1)
+        var all_rows = List[Float32](length=self.n, fill=0.0)
+        to_f32(f64_at(self.y), self.n, ptr32(all_rows))
+        return NestedBlock(all_rows^, self.n, 1)
+
+    def weighing(self, rows: List[Int]) raises -> NestedBlock:
+        """Their weights as float32, no block of a fit without."""
+        if self.weights == 0:
+            return NestedBlock()
+        if self.weights < 0:
+            return self._gathered(self.weights, 1, rows)
+        return NestedBlock(rows_f32(f64_at(self.weights), rows), len(rows), 1)
 
 
-def _fit_classes(model: GivenModel, x: NestedBlock, codes: List[Int32], weights: List[Float32], classes: Int) raises -> NestedHeld:
+def _fit(model: GivenModel, x: NestedBlock, y: NestedBlock, weights: NestedBlock) raises -> NestedHeld:
+    """A copy of a regressor fitted on the block's rows and their float32 targets; `weights` no block: none."""
+    return NestedHeld(nested_start_fit(model.handle, x.word, y.word, weights.word, x.rows, x.cols, 0))
+
+
+def _fit_classes(model: GivenModel, x: NestedBlock, codes: List[Int32], weights: NestedBlock, classes: Int) raises -> NestedHeld:
     """A copy of a classifier fitted on the block's rows and their arms 0 .. classes - 1."""
-    var at = Int(ptr32(weights)) if len(weights) > 0 else 0
-    var held = NestedHeld(nested_start_fit(model.handle, x.word, Int(codes.unsafe_ptr()), at, x.rows, x.cols, classes))
+    var held = NestedHeld(nested_start_fit(model.handle, x.word, Int(codes.unsafe_ptr()), weights.word, x.rows, x.cols, classes))
     _ = len(codes)  # read through its address by the fit above
-    _ = len(weights)
     return held^
 
 
@@ -196,11 +246,12 @@ def _rows_codes(codes: F64P, rows: List[Int]) -> List[Int32]:
 
 
 def ipw_given(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, t: F64P, n: Int, mut crossed: Int) raises -> NestedBlock:
-    """The propensity classifier fitted on every row, and its n x 2 probabilities of them."""
+    """The propensity classifier fitted on every row, and its n x 2 probabilities of them. `x`: host rows, or the word of a
+    slot, for a classifier that reads one."""
     var model = _propensity(nested)
     var source = GivenRows(route, x, n, d, model.reads_slots())
     var rows = source.whole()
-    var held = _fit_classes(model, rows, _whole_numbers[DType.int32](t, n), List[Float32](), 2)
+    var held = _fit_classes(model, rows, _whole_numbers[DType.int32](t, n), NestedBlock(), 2)
     var answer = _answer(route, model, held.fitted, rows, 2, crossed)
     _ = held.fitted
     _ = source.n  # its rows were read through `rows`
@@ -246,36 +297,36 @@ struct GivenAnswers(Movable):
         self.blocks.append(block^)
 
 
-def _fold_model(which: Int, u: Int, k: Int, source: GivenRows, propensity: GivenModel, outcome: GivenModel, y: F64P, t: F64P,
-                n: Int, folds: List[Int], weights: Int, arms: Int, asked: NestedBlock, dst: Int) raises -> Int:
+def _fold_model(which: Int, u: Int, k: Int, source: GivenRows, propensity: GivenModel, outcome: GivenModel, t: F64P,
+                n: Int, folds: List[Int], arms: Int, asked: NestedBlock, dst: Int) raises -> Int:
     """Model `which` of fold u (0: the propensity classifier, else 1 + the arm of an outcome regressor) fitted on the rows
     outside the fold, and its answers of the fold's own rows `asked` at the word `dst`; how many steps of them came to host
     memory."""
     var train = rows_matching(folds, t, n, u % k, False, which - 1, u // k * n)
     var rows = source.take(train)
-    var given = List[Float32]()
-    if weights != 0:
-        given = rows_f32(f64_at(weights), train)
+    var given = source.weighing(train)
     var crossed = 0
     if which == 0:
         var share = _fit_classes(propensity, rows, _rows_codes(t, train), given, arms)
         crossed = nested_start_answer(share.fitted, asked.word, asked.rows, asked.cols, arms, True, dst)
         _ = share.fitted
     else:
-        var mean = _fit(outcome, rows, rows_f32(y, train), given)
+        var mean = _fit(outcome, rows, source.targets(train), given)
         crossed = nested_start_answer(mean.fitted, asked.word, asked.rows, asked.cols, 1, False, dst)
         _ = mean.fitted
     return crossed
 
 
 def dr_given_fits(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, y: F64P, t: F64P, n: Int, folds: List[Int], k: Int,
-                  weights: Int, iterations: Int, arms: Int, mut crossed: Int) raises -> GivenAnswers:
+                  weights: Int, iterations: Int, arms: Int, mut crossed: Int, y_word: Int = 0) raises -> GivenAnswers:
     """Each fold's propensity classifier and each arm's outcome regressor fitted on the rows outside it, with their `weights`
     (the address of n float64; 0: none), and their answers of the fold's own rows: at once over the host's cores, or one after
-    another (module note WHICH FITS RUN AT ONCE)."""
+    another (module note WHICH FITS RUN AT ONCE). `y_word` below 0: a fit on slots, whose X, outcomes and weights are the words
+    `x`, `y_word` and `weights` (`GivenRows`); `y` is not read."""
     var propensity = _propensity(nested)
     var outcome = GivenModel(nested.given[given_at(CAUSAL_REG_MODEL0)], False)
-    var source = GivenRows(route, x, n, d, propensity.reads_slots() and outcome.reads_slots())
+    var source = GivenRows(route, x, n, d, propensity.reads_slots() and outcome.reads_slots(), y_word if y_word < 0 else Int(y),
+                           weights)
     var made = GivenAnswers()
     var units = iterations * k * (arms + 1)
     var together = models_together(nested, units)
@@ -294,7 +345,7 @@ def dr_given_fits(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, y: F
         for which in range(arms + 1):  # driver-loop: over the fold's models
             made.add(_answer_block(route, propensity if which == 0 else outcome, len(test), arms if which == 0 else 1))
             if not together:
-                crossed += _fold_model(which, u, k, source, propensity, outcome, y, t, n, folds, weights, arms, asked,
+                crossed += _fold_model(which, u, k, source, propensity, outcome, t, n, folds, arms, asked,
                                        made.asks[len(made.asks) - 1])
         if together:
             held.append(asked^)
@@ -303,7 +354,7 @@ def dr_given_fits(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, y: F
     var errors = List[String](length=units, fill=String(""))
     var steps = List[Int](length=units, fill=0)
 
-    def unit(m: Int) {imm k, imm source, imm propensity, imm outcome, imm y, imm t, imm n, imm folds, imm weights, imm arms,
+    def unit(m: Int) {imm k, imm source, imm propensity, imm outcome, imm t, imm n, imm folds, imm arms,
                       imm held, imm made, mut errors, mut steps}:
         var u = m // (arms + 1)
         var which = m % (arms + 1)
@@ -311,7 +362,7 @@ def dr_given_fits(route: DeviceRoute, nested: CausalNested, x: Int, d: Int, y: F
         if dst == 0:  # (an empty fold)
             return
         try:
-            steps[m] = _fold_model(which, u, k, source, propensity, outcome, y, t, n, folds, weights, arms, held[u], dst)
+            steps[m] = _fold_model(which, u, k, source, propensity, outcome, t, n, folds, arms, held[u], dst)
         except problem:
             errors[m] = String(problem)
 
@@ -344,28 +395,47 @@ def dr_given_post(route: DeviceRoute, y: F64P, t: F64P, n: Int, k: Int, answers:
         dr_from_table(t, n, ptr64(table), r, weights, iterations, median)
         _ = len(table)
     else:
-        var w = Words(DOP_DR_GIVEN)
-        w.put(Int(y))
-        w.put(Int(t))
-        w.put(n)
-        w.put(Int(answers.order.unsafe_ptr()))
-        w.put(k)
-        w.put_word(min_propensity)
-        w.put_word(1.0 - min_propensity)
-        w.put(Int(ptr64(r.e)))
-        w.put(Int(ptr64(r.mu0)))
-        w.put(Int(ptr64(r.mu1)))
-        w.put(Int(ptr64(r.phi)))
-        w.put(Int(ptr64(r.stats)))
-        w.put(weights)
-        w.put(iterations)
-        w.put(1 if median else 0)
-        w.put(arms)
-        w.put(Int(ptr64(r.cross)))
-        for a in range(len(answers.asks)):  # small-loop(a few words a fold)
-            w.put(answers.asks[a])
-        causal_run(route, w)
+        var into: List[Int] = [Int(ptr64(r.e)), Int(ptr64(r.mu0)), Int(ptr64(r.mu1)), Int(ptr64(r.phi))]
+        _given_estimate(route, Int(y), t, n, k, answers, min_propensity, into, r, weights, iterations, median)
     _ = len(answers.blocks)  # read through `asks`
+
+
+def _given_estimate(route: DeviceRoute, y: Int, t: F64P, n: Int, k: Int, answers: GivenAnswers, min_propensity: Float64,
+                    into: List[Int], mut r: DrResult, weights: Int, iterations: Int, median: Bool) raises:
+    """THE ESTIMATE on the device (causal/device_given.mojo `op_dr_given`): the outcomes `y`, the scaled `weights` and the four
+    n-sized answers `into` (e, mu0, mu1, phi) each a host address or a slot's word; the statistics into `r`."""
+    var w = Words(DOP_DR_GIVEN)
+    w.put(y)
+    w.put(Int(t))
+    w.put(n)
+    w.put(Int(answers.order.unsafe_ptr()))
+    w.put(k)
+    w.put_word(min_propensity)
+    w.put_word(1.0 - min_propensity)
+    for a in range(len(into)):  # small-loop(the four answers)
+        w.put(into[a])
+    w.put(Int(ptr64(r.stats)))
+    w.put(weights)
+    w.put(iterations)
+    w.put(1 if median else 0)
+    w.put(r.treatments + 1)
+    w.put(Int(ptr64(r.cross)))
+    for a in range(len(answers.asks)):  # small-loop(a few words a fold)
+        w.put(answers.asks[a])
+    causal_run(route, w)
+
+
+def dr_given_there(route: DeviceRoute, y: MemberLeft, t: F64P, n: Int, k: Int, answers: GivenAnswers, min_propensity: Float64,
+                   mut r: DrResult, scaled: MemberLeft, iterations: Int, median: Bool) raises -> DrThere:
+    """`dr_given_post` of a fit on slots: the outcomes and the `scaled` weights (no slot: none) read where they lie, the n-sized
+    answers left in slots."""
+    var made = DrThere(route, r.treatments, n)
+    var into: List[Int] = [slot_word(made.e), slot_word(made.mu0), slot_word(made.mu1), slot_word(made.phi)]
+    _given_estimate(route, slot_word(y), t, n, k, answers, min_propensity, into, r,
+                    slot_word(scaled) if scaled.slot.given() else 0, iterations, median)
+    _ = len(answers.blocks)  # read through `asks`
+    _ = made.e.slot.given()  # each written through its word above
+    return made^
 
 
 def _fold_into(order: List[Int64], asks: List[Int], at: Int, first: Int, n: Int, arms: Int, min_propensity: Float64, table: F64P):
@@ -401,13 +471,18 @@ def _fold_into(order: List[Int64], asks: List[Int], at: Int, first: Int, n: Int,
 struct GivenFit(Copyable, Movable, Defaultable):
     """The fitted copies a meta-learner's effect asks, each held once by the state: an S-learner's one; a T-learner's one an
     arm; for each treatment of an X-learner its two effect models and its propensity classifier. A copy of this value names
-    the same ones. `rows`, `outcomes`, `codes`: what they were fitted on, until the state keeps it as its blocks."""
+    the same ones. `rows`, `outcomes`, `codes`: what they were fitted on, until the state keeps it as its blocks; of a fit on
+    slots the first two are copies in slots, `rows_there` and `outcomes_there`."""
     var models: List[Int]
     var rows: List[Float32]
     var outcomes: List[Float64]
     var codes: List[Float64]
+    var rows_there: MemberKept
+    var outcomes_there: MemberKept
 
     def __init__(out self):
+        self.rows_there = MemberKept()
+        self.outcomes_there = MemberKept()
         self.models = List[Int]()
         self.rows = List[Float32]()
         self.outcomes = List[Float64]()
@@ -440,31 +515,62 @@ def _design_there(route: DeviceRoute, x: NestedBlock, arms_of: List[Int64], arms
     return design^
 
 
-def _imputed(route: DeviceRoute, by_mu0: NestedBlock, by_mu1: NestedBlock, c: Int, y: F64P, t: F64P, m: Int) raises -> List[Float64]:
+def _imputed(route: DeviceRoute, by_mu0: NestedBlock, by_mu1: NestedBlock, c: Int, y: Int, t: F64P, m: Int, dst: Int) raises:
     """The X-learner's imputed effects of the c control rows, mu1 - Y, and then the treated ones, Y - mu0, on the call's column,
-    from the answers of each half by the other arm's model."""
-    var effects = List[Float64](length=m, fill=0.0)
+    from the answers of each half by the other arm's model. `y`, `dst`: m float64 each, host addresses or slots' words."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         var z = List[Float32](length=c, fill=0.0)  # `impute_answers`' two vectors; the halves it does not read are 0
         z.extend(Span(by_mu0.host))
         z.extend(Span(by_mu1.host))
         z.extend(List[Float32](length=m - c, fill=0.0))
-        impute_answers(ptr32(z), y, t, m, ptr64(effects))
+        impute_answers(ptr32(z), f64_at(y), t, m, f64_at(dst))
         _ = len(z)
     else:
         var w = Words(DOP_X_IMPUTE_GIVEN)
         w.put(m)
         w.put(c)
-        w.put(Int(y))
+        w.put(y)
         w.put(Int(t))
         w.put(by_mu0.word)
         w.put(by_mu1.word)
-        w.put(Int(ptr64(effects)))
+        w.put(dst)
         causal_run(route, w)
-    return effects^
 
 
-def _all_read_slots(nested: CausalNested) raises -> Bool:
+def _effect_targets(route: DeviceRoute, source: GivenRows, both: List[Int], c: Int, arm: F64P, by_mu0: NestedBlock,
+                    by_mu1: NestedBlock) raises -> List[NestedBlock]:
+    """`_imputed` of the rows `both`, the c control ones first, as the float32 targets of the two effect models: the control
+    rows', then the treated ones', where the outcomes lie."""
+    var m = len(both)
+    var made = List[NestedBlock]()
+    if source.y < 0:
+        var own = slot_rows(slot_named(route, source.y, source.n, 1), both)
+        var there = MemberLeft(member_handoff_new(route, m, 1, MEMBER_F64))
+        _imputed(route, by_mu0, by_mu1, c, slot_word(own), arm, m, slot_word(there))
+        _ = own.slot.given()  # read by the request above
+        var narrow = slot_narrow(route, there)
+        for side in range(2):  # small-loop(the two halves)
+            var part = slot_part(route, narrow, 0 if side == 0 else c, c if side == 0 else m - c)
+            var half = MemberHandoff()
+            swap(half, part.slot)
+            made.append(NestedBlock(half^))
+        return made^
+    var outcomes = List[Float64](length=m, fill=0.0)
+    gather_f64(f64_at(source.y), both, ptr64(outcomes))
+    var effects = List[Float64](length=m, fill=0.0)
+    _imputed(route, by_mu0, by_mu1, c, Int(ptr64(outcomes)), arm, m, Int(ptr64(effects)))
+    _ = len(outcomes)
+    var of_control = List[Float32](length=c, fill=0.0)
+    to_f32(ptr64(effects), c, ptr32(of_control))
+    var of_treatment = List[Float32](length=m - c, fill=0.0)
+    to_f32(ptr64(effects).unsafe_offset(c), m - c, ptr32(of_treatment))
+    _ = len(effects)
+    made.append(NestedBlock(of_control^, c, 1))
+    made.append(NestedBlock(of_treatment^, m - c, 1))
+    return made^
+
+
+def given_read_slots(nested: CausalNested) raises -> Bool:
     """Whether every model given reads a hand-off slot, at its fit and at its answers."""
     for m in range(len(nested.given)):  # small-loop(the learner's few models)
         if nested.given[m] != 0 and not GivenModel(nested.given[m], m == CAUSAL_GIVEN_PROPENSITY).reads_slots():
@@ -472,68 +578,70 @@ def _all_read_slots(nested: CausalNested) raises -> Bool:
     return True
 
 
+def given_fits_there(nested: CausalNested, weighted: Bool) raises -> Bool:
+    """Whether every model given fits on slots (`GivenModel.fits_there`), so that a fit on slots brings nothing home."""
+    for m in range(len(nested.given)):  # small-loop(the learner's few models)
+        if nested.given[m] != 0 and not GivenModel(nested.given[m], m == CAUSAL_GIVEN_PROPENSITY).fits_there(weighted):
+            return False
+    return True
+
+
 def given_query(route: DeviceRoute, nested: CausalNested, x: Int, n: Int, d: Int) raises -> NestedBlock:
     """The n x d rows at the word `x` (host, or a slot's) where the learner's models read them: put on the device once when
     they all read a slot there, else as they lie. The rows at `x` outlive it."""
-    if x >= 0 and member_handoff_route(route) and _all_read_slots(nested):
+    if x >= 0 and member_handoff_route(route) and given_read_slots(nested):
         return NestedBlock(member_handoff_input(route, x, n, d))
     return NestedBlock(x, n, d)
 
 
 def meta_given_fit(route: DeviceRoute, kind: Int, nested: CausalNested, x: Int, d: Int, y: F64P, codes: F64P, n: Int, arms: Int,
-                   mut made: GivenFit, mut crossed: Int) raises:
+                   mut made: GivenFit, mut crossed: Int, y_word: Int = 0) raises:
     """THE FITS of an S-, T- or X-learner (causal/meta.mojo) on the n x d host rows at `x`, the outcomes `y` and the arms
-    `codes`, into `made`, which the caller lets go on a refusal."""
-    var source = GivenRows(route, x, n, d, _all_read_slots(nested))
+    `codes`, into `made`, which the caller lets go on a refusal. `y_word` below 0: a fit on slots, whose X and float64 outcomes
+    are the words `x` and `y_word`; `y` is not read."""
+    var source = GivenRows(route, x, n, d, given_read_slots(nested), y_word if y_word < 0 else Int(y))
+    var unweighted = NestedBlock()
     if kind == META_S:
         var design = NestedBlock()
         if source.there.word != 0:
             design = _design_there(route, source.there, _whole_numbers[DType.int64](codes, n), arms)
         else:
             design = NestedBlock(arms_design(f32_at(x), d, codes, n, arms), n, d + arms)
-        var targets = List[Float32](length=n, fill=0.0)
-        to_f32(y, n, ptr32(targets))
-        var one = _fit(_outcome(nested, 0, False), design, targets, List[Float32]())
+        var one = _fit(_outcome(nested, 0, False), design, source.every_target(), unweighted)
         made.models.append(one.take())
+        _ = source.n  # its outcomes were read through `every_target`
         return
     if kind == META_T:
         for a in range(arms):  # driver-loop: over the arms' models
             var rows = rows_where(codes, n, Float64(a))
-            var mean = _fit(_outcome(nested, a, False), source.take(rows), rows_f32(y, rows), List[Float32]())
+            var mean = _fit(_outcome(nested, a, False), source.take(rows), source.targets(rows), unweighted)
             made.models.append(mean.take())
         return
     var controls = rows_where(codes, n, 0.0)
     var c = len(controls)
     var of_controls = source.take(controls)
     var control = _outcome(nested, 0, False)
-    var mu0 = _fit(control, of_controls, rows_f32(y, controls), List[Float32]())  # every treatment's
+    var mu0 = _fit(control, of_controls, source.targets(controls), unweighted)  # every treatment's
     for j in range(1, arms):  # driver-loop: over the treatments, one learner each
         var treated = rows_where(codes, n, Float64(j))
         var of_treated = source.take(treated)
         var outcome = _outcome(nested, j, False)
-        var mu1 = _fit(outcome, of_treated, rows_f32(y, treated), List[Float32]())
+        var mu1 = _fit(outcome, of_treated, source.targets(treated), unweighted)
         var both = controls.copy()
         both.extend(Span(treated))
         var m = len(both)
-        var outcomes = List[Float64](length=m, fill=0.0)
-        gather_f64(y, both, ptr64(outcomes))
         var arm = List[Float64](length=c, fill=0.0)  # the control's rows, then the treatment's
         arm.extend(List[Float64](length=m - c, fill=1.0))
         var by_mu0 = _answer(route, control, mu0.fitted, of_treated, 1, crossed)
         var by_mu1 = _answer(route, outcome, mu1.fitted, of_controls, 1, crossed)
-        var effects = _imputed(route, by_mu0, by_mu1, c, ptr64(outcomes), ptr64(arm), m)
+        var effects = _effect_targets(route, source, both, c, ptr64(arm), by_mu0, by_mu1)
         _ = mu1.fitted
-        _ = len(outcomes)
-        var of_control = List[Float32](length=c, fill=0.0)
-        to_f32(ptr64(effects), c, ptr32(of_control))
-        var of_treatment = List[Float32](length=m - c, fill=0.0)
-        to_f32(ptr64(effects).unsafe_offset(c), m - c, ptr32(of_treatment))
-        _ = len(effects)
-        var tau0 = _fit(_outcome(nested, 0, True), of_controls, of_control, List[Float32]())
+        var tau0 = _fit(_outcome(nested, 0, True), of_controls, effects[0], unweighted)
         made.models.append(tau0.take())
-        var tau1 = _fit(_outcome(nested, j, True), of_treated, of_treatment, List[Float32]())
+        var tau1 = _fit(_outcome(nested, j, True), of_treated, effects[1], unweighted)
         made.models.append(tau1.take())
-        var g = _fit_classes(_propensity(nested), source.take(both), _whole_numbers[DType.int32](ptr64(arm), m), List[Float32](), 2)
+        _ = len(effects)
+        var g = _fit_classes(_propensity(nested), source.take(both), _whole_numbers[DType.int32](ptr64(arm), m), unweighted, 2)
         _ = len(arm)
         made.models.append(g.take())
     _ = mu0.fitted

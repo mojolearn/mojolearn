@@ -19,18 +19,26 @@ STATE of it, which is the fit's (`FinalFit`). A member may borrow the rows it wa
 stage makes and the learner's state keeps X itself (causal/causal_member.mojo CAUSAL_B_DR_ROWS); a saved or copied learner
 fits both again on what it kept, which gives the same bits.
 
+A FIT ON SLOTS (causal/fit_there.mojo) runs both there where the estimators say so (`final_fits_there`):
+the featurizer's answer and each treatment's targets are slots, of which the fitted states keep nothing (an estimator that keeps
+rows of a slot copies them: core/member_abi.mojo THE LIFETIME RULE), so `FinalFit` holds none.
+
 COST: a learner with neither pays one compare a fit and one a call. The final models' fits follow the featurizer's by nature (they
 read its answer) and are independent of each other (`FinalFit.fit`); each runs on the column its estimator names. No module
 state."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.device_route import DeviceRoute
+from core.member_device_io import member_handoff_new
+from core.member_predict_dst import MemberLeft
 from core.nested_regressor import (
-    NESTED_FACT_PARALLEL, nested_regressor_facts, nested_regressor_fit, nested_regressor_free, nested_regressor_predict,
+    NESTED_FACT_PARALLEL, NESTED_FACT_SLOTS, NESTED_FACT_SLOT_TRANSFORMS, NESTED_FACT_SLOT_WEIGHTS, nested_regressor_facts, nested_regressor_fit, nested_regressor_free, nested_regressor_predict,
     nested_transformer_apply, nested_transformer_width,
 )
 from core.step_words import StepWords  # a word by its place: the raw pointer is touched there alone
 from causal.common import F32P, F64P, ptr32, tasks_for, to_f32
+from causal.fit_there import slot_part, slot_word
 
 
 struct FinalFit(Copyable, Movable, Defaultable):
@@ -97,6 +105,45 @@ struct FinalFit(Copyable, Movable, Defaultable):
         for j in range(treatments):  # small-loop(one failure word a treatment)
             if failures[j].byte_length() > 0:
                 raise Error(failures[j])
+
+
+    def featurize_there(mut self, route: DeviceRoute, clone: Int, x: Int, n: Int, d: Int) raises -> MemberLeft:
+        """`featurize` of the rows in the slot `x` names: the answer's slot, which the caller holds past the fits that read it."""
+        self.featurizer = nested_regressor_fit(clone, x, 0, 0, n, d, 1)
+        var columns = 0
+        var answer = final_features_there(route, clone, self.featurizer, x, n, d, columns)
+        self.columns = columns
+        return answer^
+
+    def fit_there(mut self, route: DeviceRoute, clone: Int, x: Int, n: Int, k: Int, targets: MemberLeft, treatments: Int,
+                  weights: Int) raises:
+        """`fit` on slots: the rows, the `targets` (the pseudo-outcomes rounded once to float32, n a treatment) and the weights
+        (0: none) are words of slots."""
+        self.models = List[Int](length=treatments, fill=0)
+        for j in range(treatments):  # driver-loop: over the treatments' models (a fit on the device each)
+            var own = slot_part(route, targets, j * n, n)
+            self.models[j] = nested_regressor_fit(clone, x, slot_word(own), weights, n, k, 1)
+            _ = own.slot.given()  # read by the fit above
+
+
+def final_fits_there(final_clone: Int, featurizer_clone: Int, weighted: Bool) raises -> Bool:
+    """Whether a final stage of these clones (0: none) is fitted on slots with nothing brought home. One or two late-entry
+    reads, once a fit of a learner that has one."""
+    if final_clone != 0:
+        var wants = NESTED_FACT_SLOTS | (NESTED_FACT_SLOT_WEIGHTS if weighted else 0)
+        if (nested_regressor_facts(final_clone) & wants) != wants:
+            return False
+    return featurizer_clone == 0 or (nested_regressor_facts(featurizer_clone) & NESTED_FACT_SLOT_TRANSFORMS) != 0
+
+
+def final_features_there(route: DeviceRoute, clone: Int, state: Int, x: Int, n: Int, d: Int, mut columns: Int) raises -> MemberLeft:
+    """`final_features` of the rows in the slot `x` names, left in a slot."""
+    columns = nested_transformer_width(clone, state)
+    if columns < 1:
+        raise Error("ValueError: DRLearner: the featurizer kept no column of X")
+    var answer = MemberLeft(member_handoff_new(route, n, columns))
+    nested_transformer_apply(clone, state, x, n, d, columns, slot_word(answer))
+    return answer^
 
 
 def final_features(clone: Int, state: Int, x: Int, n: Int, d: Int, mut columns: Int) raises -> List[Float32]:

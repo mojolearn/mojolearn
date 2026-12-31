@@ -21,7 +21,7 @@ from std.memory import bitcast
 from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill
 from core.neural_context import process_ctx
 from core.hostptr import f32_ptr, i32_ptr
 from core.transfer import transfer_upload_ptr, transfer_download_f32_into, transfer_download_i32_into
@@ -227,6 +227,15 @@ def _up(ctx: DeviceContext, addr: Int, words: Int) raises -> DeviceBuffer[DType.
         fold_x_fill(ctx, there, addr, words)
         return there^
     return transfer_upload_ptr[DType.float32](ctx, f32_ptr(addr), words, words)
+
+
+def _answer(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], words: Int, addr: Int) raises:
+    """The first `words` words of a result's buffer to the address its caller named: host words, or (lane w1180) of a
+    negative `addr` left in the hand-off slot it names, one copy device to device. Waits either way."""
+    if addr < 0:
+        fold_x_emit(ctx, buf, addr, words)
+        return
+    transfer_download_f32_into[_SS_POOL](ctx, buf, words, f32_ptr(addr))
 
 
 def _x_buf(ctx: DeviceContext, asked: Bool, words: Int) raises -> Optional[DeviceBuffer[DType.float32]]:
@@ -441,29 +450,29 @@ def _dev_run[W: Int](r: KalmanRequest) raises:
     elif predict:
         transfer_download_f32_into[_SS_POOL](ctx, d_mean, nf * r.uc_span, f32_ptr(r.out_mean))
     elif keep != 0:
-        transfer_download_f32_into[_SS_POOL](ctx, d_mean, nf * nt * n, f32_ptr(r.out_mean))
-        transfer_download_f32_into[_SS_POOL](ctx, d_cov, nf * nt * n * n, f32_ptr(r.out_cov))
+        _answer(ctx, d_mean, nf * nt * n, r.out_mean)
+        _answer(ctx, d_cov, nf * nt * n * n, r.out_cov)
     else:
-        transfer_download_f32_into[_SS_POOL](ctx, d_ll, nf, f32_ptr(r.out_ll))
+        _answer(ctx, d_ll, nf, r.out_ll)
     if uc:
         transfer_download_f32_into[_SS_POOL](ctx, d_extra, extra_words, f32_ptr(r.out_extra))
         if keep_pred != 0:
             transfer_download_f32_into[_SS_POOL](ctx, d_pred, nf * nt, f32_ptr(r.out_pred))
     # the asked intermediate results, each downloaded once (none asked: no download)
     if r.out_innov != 0:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xv.value(), nf * nt * m, f32_ptr(r.out_innov))
+        _answer(ctx, d_xv.value(), nf * nt * m, r.out_innov)
     if r.out_scov != 0:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xs.value(), nf * nt * m * m, f32_ptr(r.out_scov))
+        _answer(ctx, d_xs.value(), nf * nt * m * m, r.out_scov)
     if r.out_gain != 0:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xk.value(), nf * nt * n * m, f32_ptr(r.out_gain))
+        _answer(ctx, d_xk.value(), nf * nt * n * m, r.out_gain)
     if x_pred:
-        transfer_download_f32_into[_SS_POOL](ctx, d_xpm.value(), nf * (nt + 1) * n, f32_ptr(r.out_pmean))
-        transfer_download_f32_into[_SS_POOL](ctx, d_xpc.value(), nf * (nt + 1) * n * n, f32_ptr(r.out_pcov))
+        _answer(ctx, d_xpm.value(), nf * (nt + 1) * n, r.out_pmean)
+        _answer(ctx, d_xpc.value(), nf * (nt + 1) * n * n, r.out_pcov)
     if keep_llt_uc != 0:
         transfer_download_f32_into[_SS_POOL](ctx, d_xl.value(), nf * nt, f32_ptr(r.out_llt))
     elif r.out_llt != 0 and r.op != SS_OP_LOGLIK and not forecast:
         # a filter's llf_obs: the terms every filter wrote (loglikelihood sums them in place; never asked there)
-        transfer_download_f32_into[_SS_POOL](ctx, d_lt, nf * nt, f32_ptr(r.out_llt))
+        _answer(ctx, d_lt, nf * nt, r.out_llt)
     if keep_sdist != 0:
         transfer_download_f32_into[_SS_POOL](ctx, d_xd.value(), nf * kpd * nt, f32_ptr(r.out_sdist))
     transfer_download_i32_into[_SS_POOL_I32](ctx, d_st, nf, i32_ptr(r.out_status))

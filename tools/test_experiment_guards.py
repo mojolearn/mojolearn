@@ -133,3 +133,14 @@ def test_roots_check_fails_when_no_root_asserts_a_module(tmp_path):
     (tmp_path / 'src' / 'capi' / 'mojolearn_core_capi.mojo').write_text(shared + trees)
     (tmp_path / 'src' / 'capi' / 'split' / 'unit_trees.mojo').write_text(shared + trees)
     assert eg.root_problems(tmp_path) == []
+    # lane w1185 (audit w1185a): the C root may assert the families through core/guards_gathered.mojo, whose single form
+    # imports each family's constant and names it; a family that file leaves out is still a problem
+    through = ('from core.guards_gathered import FAMILY_GUARDS_OK\n'
+               'def g():\n    comptime assert FAMILY_GUARDS_OK, "x"\n')
+    (tmp_path / 'src' / 'capi' / 'mojolearn_core_capi.mojo').write_text(shared + through)
+    assert any('TREES_GUARDS_OK' in p for p in eg.root_problems(tmp_path))  # no such file yet
+    (core / 'guards_gathered.mojo').write_text('comptime FAMILY_GUARDS_OK = (True)\n')
+    assert any('TREES_GUARDS_OK' in p for p in eg.root_problems(tmp_path))  # it names no family
+    (core / 'guards_gathered.mojo').write_text(
+        'from core.experiment_guards_trees import TREES_GUARDS_OK\ncomptime FAMILY_GUARDS_OK = (TREES_GUARDS_OK)\n')
+    assert eg.root_problems(tmp_path) == []

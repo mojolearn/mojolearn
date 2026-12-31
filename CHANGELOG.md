@@ -29,6 +29,15 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`dde.solve_dde_vjp`** answers the gradient of a solve in its start, its parameters and its history's parameters; a recorded
   `solve_dde` has it as its derivative.
 
+### Linear operators
+
+- **`sparse.linalg.LinearOperator`** is a matrix given by its products, as SciPy's, with saved `mojolearn.ops` programs for
+  `matvec` and `rmatvec`. Every solver and eigensolver of `sparse.linalg` takes one where it takes a matrix, the preconditioner
+  included, and runs its products on the device without making the matrix. Operators add, multiply, scale, take powers and
+  transpose; `block_diagonal`, `kronecker`, `identity`, `diagonal` and `aslinearoperator` make others.
+- A recorded solve has its gradient in the right side and in `args`, the numbers of the operator's programs; the eigenvalues and
+  singular values have theirs in `args`.
+
 ### Gradients through implicit solves
 
 - **A loss on a model fitted inside a recording session differentiates through the fit** for the fits that solve a

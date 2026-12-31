@@ -1013,7 +1013,10 @@ def _prior(slot: _Slot, call: _Call, what: Int) raises:
         _dense(call[].y, MEMBER_F32, "the mean output")
         if call[].y.rows != q or call[].y.cols != targets:
             raise Error("ValueError: the mean output of the unfitted prior is " + String(q) + " x " + String(targets))
-        unsafe_memset_zero(_f32p(call[].y.data), q * targets)
+        if call[].y.data < 0:  # (lane w1180: in a hand-off slot beside the first output's)
+            member_handoff_zeros(call[].route, call[].y.data, q, targets)
+        else:
+            unsafe_memset_zero(_f32p(call[].y.data), q * targets)
     var route = call[].route
     _ = GPDriver(route.entry.call).gpr_prior(GPRPriorRequest(call[].x.data, call[].dst.data, q, call[].x.cols,
         slot[].base.view(), what, targets, options.samples, options.seed_low, options.seed_high))
@@ -2269,7 +2272,8 @@ def _gpc_query(slot: _Slot, call: _Call, proba: Bool) raises:
     var codes64 = not proba and call[].dst.dtype == MEMBER_I64
     if proba:
         # (a hand-off slot, a negative address, holds float32 words; lane w1041, `_dst_open`: the one-vs-rest entry alone)
-        _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else MEMBER_F32, "the output buffer")
+        # (or float64 ones where the caller made it of them: lane w1184)
+        _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else call[].dst.dtype, "the output buffer")
         if call[].dst.rows != q or call[].dst.cols != k:
             raise Error("ValueError: the output buffer holds one probability per class for each row of X")
     else:
@@ -3354,8 +3358,9 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
         if targets > 1:
             call[].dst.steps = targets
             call[].dst.cols = targets
-        elif slot[].fitted and _route_queries(call, _KIND_GPR):
-            member_second_there(call)  # (the matrix and the mean in slots: `_family_query`)
+        # (lane w1180: of several targets, and of the prior before a fit, too)
+        if _route_queries(call, _KIND_GPR):
+            member_second_there(call)  # (the matrix and the mean in slots: `_family_query`, `_prior`)
         return
     if not classifier and which == GP_QUERY_SAMPLE:
         var samples = 1
@@ -3365,7 +3370,7 @@ def _gp_query_outputs(slot: _Slot, call: _Call, classifier: Bool) raises:
         call[].out_cols = samples * targets
         if targets > 1 and samples > 0:
             call[].dst.steps = samples
-        elif targets == 1 and samples > 0 and slot[].fitted and _route_queries(call, _KIND_GPR):
+        if samples > 0 and _route_queries(call, _KIND_GPR):
             member_second_there(call)  # (the draws in a slot: a query's one output)
         return
     raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a Gp member sizes no family query " + String(which))
@@ -3748,9 +3753,11 @@ def _gp_member_body(operation: Int, address: Int) raises -> Int:
     if operation == MEMBER_OP_OUTPUTS:
         _gp_outputs(call, classifier, slot[].classes if slot[].classes > 0 else call[].classes,
             1 if classifier else _answer_targets(slot))
-        if (not classifier and slot[].fitted and (call[].flags & ~MEMBER_FIT_OPTIONS) == MEMBER_OP_PREDICT_STD
+        if (not classifier and (call[].flags & ~MEMBER_FIT_OPTIONS) == MEMBER_OP_PREDICT_STD
                 and _route_queries(call, _KIND_GPR)):
             member_second_there(call)
+        if classifier and call[].flags == MEMBER_OP_PREDICT_PROBA and _proba_wide(call):
+            member_second_there(call)  # (lane w1184: one output, float64, left unrounded in a slot of such words)
         return 0
     if (operation == MEMBER_OP_FIT or operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_PREDICT_STD
             or operation == MEMBER_OP_PREDICT_PROBA):
@@ -3820,14 +3827,25 @@ def _dst_open(call: _Call, operation: Int, mut left: MemberHandedDst) raises:
     var gpc = _gpc(slot)
     if gpc and left.open_codes(call):  # (lane w1132b: predict's codes in an int32 slot, `_codes_left`)
         return
-    # (a fitted regressor's covariance and draws too, `_family_query`; every other query's answer is host words)
+    # (a regressor's covariance and draws too, `_family_query`, and its prior's before a fit; every other query's answer is
+    # host words)
     var query = (call[].flags & MEMBER_FAMILY_QUERY) != 0 and (
-        gpc or not slot[].fitted or (call[].block != GP_QUERY_COVARIANCE and call[].block != GP_QUERY_SAMPLE))
+        gpc or (call[].block != GP_QUERY_COVARIANCE and call[].block != GP_QUERY_SAMPLE))
     left.refuse(String(_GPC) if gpc else String(_GPR), gpc and operation == MEMBER_OP_PREDICT, query)
     if gpc and slot[].members == 1 and (call[].route.flags & GP_CAP_OVR) != GP_CAP_OVR:
         left.open_host(call, MEMBER_F64)
     else:
-        left.open_slot(call)
+        left.open_slot(call, gpc)  # (lane w1184: a classifier's float64 probabilities as they are, in a slot of such words)
+
+
+def _proba_wide(call: _Call) -> Bool:
+    """Whether this classifier leaves its probabilities in a slot of float64 words (`_dst_open`): not the pair of a two-class
+    fit that is made in host words."""
+    try:
+        var slot = _STORE.state(call[].state)
+        return slot[].members != 1 or (call[].route.flags & GP_CAP_OVR) == GP_CAP_OVR
+    except:
+        return False
 
 
 def gp_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int,

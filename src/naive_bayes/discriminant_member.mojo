@@ -120,7 +120,7 @@ from core.member_abi import (
 from core.member_abi import MEMBER_DEVICE_Y_FIT  # lane w1090
 from core.member_abi import MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_DST_TRANSFORM
 from core.fold_x_word import fold_x_slot, fold_x_word
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import MemberLeft, member_call_at, member_handoff_narrowed
 from core.member_device_io import (
     MemberHanded, MemberHandoff, member_handoff_adopt, member_handoff_class_rows, member_handoff_input, member_handoff_new,
@@ -731,9 +731,10 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     elif decision:
         _float_dst(call, n, 1 if pair else K, "decision")
     elif proba:
-        # (a hand-off slot, a negative address, holds float32 words: lane w1041)
+        # (a hand-off slot, a negative address, holds float32 words: lane w1041; or float64 ones: lane w1184)
         if (call[].dst.rows != n or call[].dst.cols != K
-                or call[].dst.dtype != (MEMBER_F64 if p64 and call[].dst.data >= 0 else MEMBER_F32)):
+                or call[].dst.dtype != (MEMBER_F64 if p64 and (call[].dst.data >= 0 or call[].dst.dtype == MEMBER_F64)
+                                        else MEMBER_F32)):
             raise Error("ValueError: the probability buffer holds " + String(K) + (" float64" if p64 else " float32")
                         + " values per row of X")
     elif (call[].dst.rows != n or call[].dst.cols != 1
@@ -776,7 +777,9 @@ def _score(slot: _Slot, call: _Call, operation: Int) raises:
     if in_slot:
         var to = fold_x_slot(call[].dst.data)
         # (probabilities, decisions and an int32 slot's codes: queries were refused in the ABI entry)
-        if proba and p64:
+        if proba and p64 and call[].dst.dtype == MEMBER_F64:
+            program.keep(o.pp, 2 * n * K, to)  # (lane w1184: as they are, in a slot of float64 words)
+        elif proba and p64:
             wide = MemberLeft(member_handoff_new(call[].route, n, 2 * K))
             program.keep(o.pp, 2 * n * K, wide.slot.slot)
         elif proba:
@@ -1056,6 +1059,8 @@ def _outputs(call: _Call) raises:
     elif asked == MEMBER_OP_PREDICT_PROBA:
         call[].out_cols = classes
         call[].out_dtype = MEMBER_F64 if (call[].route.flags & NB_ROUTE_PROBA64) != 0 else MEMBER_F32
+        if call[].out_dtype == MEMBER_F64:
+            member_second_there(call)  # (lane w1184: left unrounded in a slot of float64 words)
     elif asked == MEMBER_OP_DECISION:
         call[].out_cols = 1 if classes == 2 else classes
         call[].out_dtype = MEMBER_F32
@@ -1205,7 +1210,7 @@ def discriminant_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
             if not left.open_codes(call):  # (lane w1132b: predict's codes in an int32 slot)
                 left.refuse("discriminant analysis", operation == MEMBER_OP_PREDICT,
                             (call[].flags & MEMBER_FAMILY_QUERY) != 0)
-                left.open_slot(call)
+                left.open_slot(call, operation == MEMBER_OP_PREDICT_PROBA and (call[].route.flags & NB_ROUTE_PROBA64) != 0)
             word = _discriminant_member(operation, address)
         finally:
             left.close(call)

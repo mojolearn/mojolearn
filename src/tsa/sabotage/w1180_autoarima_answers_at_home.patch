@@ -1,0 +1,8 @@
+diff --git a/tsa/autoarima_member.mojo b/tsa/autoarima_member.mojo
+--- a/tsa/autoarima_member.mojo
++++ b/tsa/autoarima_member.mojo
+@@ -897,3 +897,3 @@
+             # (lane w1180b) a predict and a forecast leave their answer in a slot (tsa/auto_arima_search.mojo `_predict_there`)
+-            return _capabilities() | MEMBER_GIL_FREE | MEMBER_DEVICE_DST_PREDICT
++            return _capabilities() | MEMBER_GIL_FREE  # SABOTAGE w1180-autoarima-answers-at-home: no prediction stays there
+         return _capabilities() | MEMBER_GIL_FREE

@@ -1,9 +1,9 @@
 diff --git a/usermodel/lower.mojo b/usermodel/lower.mojo
 --- a/usermodel/lower.mojo
 +++ b/usermodel/lower.mojo
-@@ -1205,5 +1205,5 @@
+@@ -1219,5 +1219,5 @@
          _adj_give(b, adj, x, to_x)
-     if y >= 0:
+     if b.asked(y):
          var x_turned = b.turned(x)
 -        var to_y = b.product(x_turned, g)
 +        var to_y = b.product(x, g)  # SABOTAGE w1100a-adjoint-form-untransposed: x @ g for x^T @ g

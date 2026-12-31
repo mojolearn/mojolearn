@@ -17,7 +17,8 @@ THE MEMBER ENTRY `nlme_member_v2` (core/member_abi.mojo), one kind (0):
              nothing is refused (Python's constructor refuses nothing)
   FIT        x: ID and TIME (float32 rows x 2), y: DV; the keyword arrays AMT, EVID, MDV, RATE, CMT, SS, II, ADDL,
              COV as Python's fit takes them (option words: nlme/fit_entry.mojo NLME_KEYWORD_ITEMS, headers from word
-             0). In the door's order: the constructor values' packed refusal, `nlme_request`, SAEM's values
+             0); in a GPU library x and y also slots of its device (MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT: the records
+             are then built there, nlme/records_device.mojo, and no row comes home). In the door's order: the constructor values' packed refusal, `nlme_request`, SAEM's values
              (method='saem'), the records, the column's fit; the fitted blocks below replace the state's
   PREDICT    no query: predict (option word 0: kind, 0 'ipred', 1 'pred'; the keyword arrays' headers from word 1);
              x ID and TIME, in a GPU library also a slot of its device (MEMBER_DEVICE_X_PREDICT: the records are then
@@ -41,7 +42,7 @@ from_nmtran, to_nmtran, the nm_* attributes and nmtran_spec_ are served (lane la
 NLME_BLOCK_NM_FIRST).
 
 SECOND BINARY: compiled into the C library only. Its state store is a process slot by name,
-`MojolearnNlmeMemberStoreV5` (core/member_store.mojo; a handle of another library's store is refused by the generation check of its own
+`MojolearnNlmeMemberStoreV6` (core/member_store.mojo; a handle of another library's store is refused by the generation check of its own
 store); the device column's DeviceContext is the family's one named slot (nlme/device_backend.mojo), shared safely
 with a Python image of the family in the same process, as every nlme GPU image shares it today. Nothing here
 publishes a member entry or a unit table (the unit tables are the Python images'; this library calls the columns'
@@ -82,7 +83,14 @@ from nlme.fit_entry import (
 from core.member_abi import MEMBER_U8
 from core.member_abi import MEMBER_I64  # lane w1120c: spec_codes_' words
 from std.memory import bitcast
-from nlme.fit_entry import nlme_data_run
+from nlme.fit_entry import NlmeDataMade, nlme_data_run, nlme_data_run_handed
+from std.memory import ArcPointer
+from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_Y_FIT  # lane w1180c: a fit's records in slots
+from core.member_device_io import member_handoff_copy, member_handoff_input, member_x_word, member_y_home
+from core.member_device_io import member_word_view  # lane w1198: a keyword array in a slot (`_kept_of`)
+from core.member_lent import member_given_slot
+from nlme.fit_entry import NLME_KEYWORD_ITEMS
+from core.member_predict_dst import MemberLeft
 from nlme.records import NlmeRecords
 from core.member_abi import MEMBER_CAN_NOTICES, MEMBER_BLOCK_NOTICES  # lane w802: the fit's notice
 from core.member_notices import MEMBER_NOTICE_WORDS
@@ -223,8 +231,16 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
     var records: NlmeRecords
     var data_f32: List[List[Float32]]  # ofv_data_gradient_, ofv_mixed_derivative_
     var data_f64: List[List[Float64]]  # spec_codes_ (int64 words), ofv_newton_decrement_
+    # lane w1180c, a fit whose ID and TIME lay in a slot of the device: `records` holds the counts alone, and these the
+    # state's own copies of ID and TIME and of DV in slots (THE LIFETIME RULE, core/member_abi.mojo: the carrier's go when
+    # the fit returns) and the call's option words, which hold the keyword arrays: the data run builds the records there
+    # again (`_kept_of`). Empty for a fit on host records and for one whose data run is not answered
+    var there: List[ArcPointer[MemberLeft]]
+    var options: List[Float64]
 
     def __init__(out self):
+        self.there = List[ArcPointer[MemberLeft]]()
+        self.options = List[Float64]()
         self.records = NlmeRecords()
         self.data_f32 = List[List[Float32]]()
         self.data_f64 = List[List[Float64]]()
@@ -260,7 +276,8 @@ struct NlmeMemberSlot(Copyable, Movable, Defaultable):
 # V3 / version 3 (hand-numbers, 2026-12-08): NlmeMemberSlot gained the NONMEM words `nm_text` .. `nm_walk_words`,
 # which moved neither name nor version (core/shared_slot.mojo THE RULE; the name now carries the version).
 # V5 (lane w1120c): NlmeMemberSlot gained `records`, `data_f32` and `data_f64`; name and version moved together.
-comptime _STORE = MemberStore[NlmeMemberSlot, "MojolearnNlmeMemberStoreV5", 5, "NLME", _CHUNK, _INDEX_SPAN]
+# V6 (lane w1180c): NlmeMemberSlot gained `there` and `options`; name and version moved together.
+comptime _STORE = MemberStore[NlmeMemberSlot, "MojolearnNlmeMemberStoreV6", 6, "NLME", _CHUNK, _INDEX_SPAN]
 comptime _SlotPtr = MutPointer[NlmeMemberSlot, MutUntrackedOrigin]
 
 
@@ -332,6 +349,34 @@ def _keep(slot: _SlotPtr, var fitted: NlmeFitted):
     slot[].fitted = True
 
 
+def _kept_of(call: _CallPtr, mut options: List[Float64]) raises -> List[ArcPointer[MemberLeft]]:
+    """What the data run of a fit whose ID and TIME lay in a slot reads (NlmeMemberSlot.there): the state's own copies, ID
+    and TIME device to device, DV the same way or put there once from the caller's numbers, then every keyword array that
+    was a slot, and the call's option words, which name those copies, into `options`. Once per such fit, after it."""
+    var there = List[ArcPointer[MemberLeft]]()
+    ref x = call[].x
+    ref y = call[].y
+    var n = y.rows * y.cols
+    there.append(ArcPointer(MemberLeft(member_handoff_copy(call[].route, x))))
+    if y.data < 0:
+        there.append(ArcPointer(MemberLeft(member_handoff_copy(call[].route, y))))
+    else:
+        there.append(ArcPointer(MemberLeft(member_handoff_input(call[].route, y.data, n, 1))))
+    if (call[].flags & MEMBER_FIT_OPTIONS) != 0 and call[].params != 0 and call[].param_count > 0:
+        options = List[Float64](length=call[].param_count, fill=0.0)
+        unsafe_memcpy(dest=options.unsafe_ptr(), src=_F64P(unsafe_from_address=call[].params), count=call[].param_count)
+        for j in range(NLME_KEYWORD_ITEMS):  # small-loop(the nine keyword arrays' headers)
+            # (lane w1198) one given as a slot of the call's, which goes with it: a copy of the state's own in its place
+            var h = NLME_FIT_FIRST + 3 * j
+            var word = member_given_slot(options[h]) if h + 3 <= len(options) else 0
+            if word != 0:
+                var kept = MemberLeft(member_handoff_copy(
+                    call[].route, member_word_view(word, Int(options[h + 1]) * Int(options[h + 2]), 1)))
+                options[h] = Float64(member_x_word(kept.slot.view()))
+                there.append(ArcPointer(kept^))
+    return there^
+
+
 def _run_fit[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
     # the door's order (bindings/nlme_native_door.mojo `_nlme_fit`): the constructor values (packed refusal, then
     # nlme_request), SAEM's values, the records, the column's fit
@@ -340,15 +385,25 @@ def _run_fit[C: NlmeColumn](slot: _SlotPtr, call: _CallPtr) raises:
     var sst = SaemSettings()
     if saem:
         sst = nlme_saem_of_words(slot[].words)
+    var dv_home = List[Float32]()
+    if call[].x.data >= 0:  # (DV in a slot beside records on the host: home, once, counted; the session lends no such pair)
+        member_y_home(call, dv_home)
     var table = _records(slot, call, True, NLME_FIT_FIRST)
     var fitted = nlme_fit_run[C](req, saem, sst, table)
+    var there = List[ArcPointer[MemberLeft]]()
+    var options = List[Float64]()
+    if table.x_word < 0 and not saem and len(fitted.r_inv) > 0:  # (`_data_why`: without R^-1 nothing asks for the records)
+        there = _kept_of(call, options)
     _ = table^
+    _ = len(dv_home)  # read through `call.y` above
     if slot[].nm_text.byte_length() > 0:
         # a state made by from_nmtran: the door's `nmtran_pack_fit` (lane lack-b3), once per fit, over the fit's own
         # reported vector, standard errors, covariance and phi (the door parsed the kept text at every fit too)
         _nm_keep(slot, nmtran_fit_report(nmtran_parse(slot[].nm_text, slot[].nm_base), req.sh, fitted.rep,
                                          fitted.se, fitted.f64[8], fitted.phi))
     _keep(slot, fitted^)
+    swap(slot[].there, there)  # (the previous fit's go with this frame)
+    swap(slot[].options, options)
 
 
 def _nul_ended(mut bytes: List[UInt8], text: String):
@@ -820,7 +875,17 @@ def _data_made[C: NlmeColumn](slot: _SlotPtr, name: String) raises:
         raise Error(_data_refusal(why, name))
     var req = nlme_request_of_words(slot[].words)
     var p = req.sh.p
-    var made = nlme_data_run[C](req^, slot[].records, slot[].phi, slot[].f32[1], slot[].f32[0])
+    var made: NlmeDataMade
+    if len(slot[].there) > 0:  # (lane w1180c: the fit's records lay on the device, and are built there again)
+        ref rows = slot[].there[0][].slot
+        var table = nlme_record_table(member_x_word(rows.view()), rows.rows, rows.cols, rows.cols, 0,
+                                      member_x_word(slot[].there[1][].slot.view()), rows.rows, True,
+                                      Int(slot[].words[NW_MODEL]), Int(slot[].words[NW_NCOV_NEEDED]),
+                                      Int(slot[].options.unsafe_ptr()) if len(slot[].options) > 0 else 0,
+                                      len(slot[].options), NLME_FIT_FIRST)
+        made = nlme_data_run_handed[C](req^, table, slot[].phi, slot[].f32[1], slot[].f32[0])
+    else:
+        made = nlme_data_run[C](req^, slot[].records, slot[].phi, slot[].f32[1], slot[].f32[0])
     var n = len(made.free)
     if len(slot[].f64[_F64_RINV]) != n * n or len(made.grad) != p:
         raise Error("RuntimeError: mojolearn core: NonlinearMixedEffects: the covariance step's R matrix holds "
@@ -923,6 +988,8 @@ def _import(slot: _SlotPtr, call: _CallPtr) raises:
         slot[].saem = nlme_is_saem(slot[].words)
         # lane w1120c: a loaded state holds no records of a fit and nothing made of them
         slot[].records = NlmeRecords()
+        slot[].there = List[ArcPointer[MemberLeft]]()
+        slot[].options = List[Float64]()
         slot[].data_f32 = List[List[Float32]]()
         slot[].data_f64 = List[List[Float64]]()
     var block = call[].block
@@ -1010,8 +1077,10 @@ def _nlme_member(operation: Int, address: Int) raises -> Int:
         comptime if not MEMBER_ROUTE_COLUMN_HOST:
             # a prediction's ID and TIME are read from a slot of the device (lane w839; nlme/records_device.mojo)
             if member_handoff_route(call[].route):
-                # ... and its answer left in one (audit w1041a; nlme/device_backend.mojo `predicted`)
-                return _CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
+                # ... and its answer left in one (audit w1041a; nlme/device_backend.mojo `predicted`); and a fit's ID and
+                # TIME, and its DV beside them (lane w1180c: the state keeps copies of its own, `_kept_of`)
+                return (_CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT
+                        | MEMBER_DEVICE_Y_FIT)
         return _CAPABILITIES
     if operation == MEMBER_OP_NEW:
         if call[].param_count < NW_WORDS or not call[].params:
@@ -1086,10 +1155,11 @@ def nlme_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, 
     """The member entry of the NLME family (schema `MEMBER_ABI`)."""
     try:
         var address = member_call_from_spans(operation, aa, na, np, nf)
-        # a prediction's X that is a slot of the device (lane w839): the operation finds THE FOLD X WORD in `x.data`, and
-        # the kernel that builds the records tests ID and TIME in their own words; one compare for any other call
+        # a prediction's X that is a slot of the device (lane w839), or a fit's with its y (lane w1180c): the operation
+        # finds THE FOLD X WORD in `x.data` and `y.data`, and the kernel that builds the records tests ID, TIME and DV in
+        # their own words; one compare or two for any other call
         var call = member_call_at(address)
-        var handed = MemberHanded(call, operation, "NonlinearMixedEffects")
+        var handed = MemberHanded(call, operation, "NonlinearMixedEffects", fits=True)
         var left = MemberHandedDst(call, operation)  # (one compare for a host dst)
         var word = 0
         try:

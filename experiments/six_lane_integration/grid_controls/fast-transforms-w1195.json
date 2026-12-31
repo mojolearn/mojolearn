@@ -1,0 +1,69 @@
+{
+  "schema": "mojolearn.grid-controls/1",
+  "lane": "w1195",
+  "branch": "lane/w1195",
+  "head": "b2a045ff20",
+  "head_note": "sha of the lane's first commit; this file is committed after it",
+  "compiled": false,
+  "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/ops.mojo with each control on and off, in a fast build. A switch's record, written after the grid pass: no algorithm lists these controls",
+  "controls": {
+    "neural_fast_fold_wide": {
+      "define": "MOJOLEARN_NEURAL_FAST_FOLD_WIDE",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_NEURAL_FAST_FOLD_WIDE=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/fold_ops_fast.mojo FOLD_WIDE"
+      ],
+      "binding": [],
+      "bits_change": true,
+      "status": "written, A/B owed",
+      "note": "fast only (an identical build refuses the define at compile time: autograd/ops.mojo _fold_chain): the blocked fold's chains of at most 64 adds in four sums. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_NEURAL_FAST_FOLD_WIDE.",
+      "grid": "exclude"
+    },
+    "neural_fast_fold_staged": {
+      "define": "MOJOLEARN_NEURAL_FAST_FOLD_STAGED",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_NEURAL_FAST_FOLD_STAGED=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/fold_kernels.mojo AG_FOLD_STAGED"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "read by the shipped fast set of NVIDIA and AMD alone (an identical build takes the staged leaf already and refuses the define at compile time: autograd/fold_kernels.mojo ag_pass6_launch; a fast-rows build takes the leaf already and the define changes nothing there): the contiguous leaves of a fold through threadgroup memory. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_NEURAL_FAST_FOLD_STAGED.",
+      "grid": "exclude"
+    },
+    "graph_fast_precision": {
+      "define": "MOJOLEARN_GRAPH_FAST_PRECISION",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_FAST_PRECISION=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/program_optimize_fast.mojo GRAPH_FAST_PRECISION"
+      ],
+      "binding": [],
+      "bits_change": true,
+      "status": "written, A/B owed",
+      "note": "fast only (an identical build refuses the define at compile time: autograd/program_optimize.mojo _passes): a captured program's products whose answers go to a bounded map or another product read their operands in bfloat16 on NVIDIA, above a size rule. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_FAST_PRECISION.",
+      "grid": "exclude"
+    }
+  },
+  "removed": []
+}

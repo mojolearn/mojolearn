@@ -2,8 +2,8 @@ diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
 --- a/gbdt/gbdt_member.mojo
 +++ b/gbdt/gbdt_member.mojo
 @@ -1529,4 +1529,4 @@
-     var marks = member_handoff_weight_marks(call[].route, call[].weights)
+     var marks = member_handoff_weight_marks(call[].route, weights)
 -    zero = (marks & HANDED_W_ZERO) != 0
 +    zero = False  # SABOTAGE w1144-slot-zero-weight-unseen: a slot's row of weight 0 is counted in its node
      if (marks & (HANDED_W_NONFINITE | HANDED_W_NEGATIVE)) != 0:
-         raise Error(admitted_weight_words(String("sample_weight"), False))
+         raise Error(admitted_weight_words(String(name), False))

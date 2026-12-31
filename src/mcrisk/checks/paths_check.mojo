@@ -30,7 +30,8 @@ from std.math import exp, log, sqrt, erf
 from mcrisk.bs import bs_value, BS_PRICE
 from mcrisk.host_run import mcrisk_sde_host, mcrisk_price_host, mcrisk_american_host
 from mcrisk.device_run import mcrisk_sde_device, mcrisk_price_device, mcrisk_american_device
-from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f
+from mcrisk.api import MC_SDE, MC_PRICE, MC_AMERICAN
+from mcrisk.checks.harness import mc_fail, mc_require, mc_close, mc_same_words, mc_digest, mc_addr_f, mc_request
 from checks.native_tests.testsuite_cases import CPU_COLUMN_BUILD
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 
@@ -49,6 +50,7 @@ def _sde(model: Int, method: Int, n_paths: Int, n_steps: Int, seed: Int, x0: Flo
     var a: Array[Int, 1] = [mc_addr_f(dst)]
     var p: Array[Int, 6] = [model, method, n_paths, n_steps, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF]
     var f: Array[Float64, 9] = [x0, v0, mu, sigma, kappa, theta, xi, rho, t / Float64(n_steps)]
+    mc_request(MC_SDE, a, p, Int(f.unsafe_ptr()), 9)
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_sde_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
@@ -71,6 +73,7 @@ def _price(kind: Int, cp: Float64, s: Float64, k: Float64, t: Float64, r: Float6
     var p: Array[Int, 7] = [kind, n_paths, n_steps, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF,
                             1 if antithetic else 0, barrier_kind]
     var f: Array[Float64, 9] = [cp, s, k, t, r, sigma, 0.0, barrier, 0.0]
+    mc_request(MC_PRICE, a, p, Int(f.unsafe_ptr()), 9)
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_price_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))
@@ -91,6 +94,7 @@ def _american(cp: Float64, s: Float64, k: Float64, t: Float64, r: Float64, sigma
     var a: Array[Int, 1] = [mc_addr_f(res)]
     var p: Array[Int, 5] = [n_paths, n_steps, seed & 0xFFFFFFFF, (seed >> 32) & 0xFFFFFFFF, 1 if antithetic else 0]
     var f: Array[Float64, 7] = [cp, s, k, t, r, sigma, 0.0]
+    mc_request(MC_AMERICAN, a, p, Int(f.unsafe_ptr()), 7)
     comptime if not CPU_COLUMN_BUILD:
         if device:
             mcrisk_american_device(Int(a.unsafe_ptr()), Int(p.unsafe_ptr()), Int(f.unsafe_ptr()))

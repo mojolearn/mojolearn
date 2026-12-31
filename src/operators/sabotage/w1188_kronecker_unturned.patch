@@ -1,0 +1,9 @@
+--- a/operators/steps.mojo
++++ b/operators/steps.mojo
+@@ -360,5 +360,5 @@
+         node_steps(plan, p, second, turned, vectors * a_in, OpPlace(x.of, x.at, b_in), OpPlace(z.of, z.at, b_out), who)
+         var zt = plan.room(vectors, b_out * a_in)
+-        plan.put(ST_TURN, vectors, a_in * b_out, z, zt, first=a_in, many=b_out)
++        plan.put(ST_COPY, vectors, a_in * b_out, z, zt, first=a_in, many=b_out)  # SABOTAGE w1188-kronecker-unturned
+         var y = plan.room(vectors, b_out * a_out)
+         node_steps(plan, p, body, turned, vectors * b_out, OpPlace(zt.of, zt.at, a_in), OpPlace(y.of, y.at, a_out), who)
