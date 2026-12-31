@@ -20,13 +20,18 @@ from x_prep.stats_kde import (
     KD_WHITEN,
 )
 from x_prep.stats_logrank import LR_SUM
+from x_prep.stats_masked import (
+    MA_COUNT, MA_CUT, MA_FILL, MA_FOURTHS, MA_HISTOGRAM, MA_HOLE, MA_JARRETT_FIN, MA_LEAVE, MA_LEAVE_FIN, MA_MEDIAN_CI,
+    MA_MEDIAN_ERROR, MA_MEDIANS, MA_POSITION, MA_RANK, MA_RUN_TAKE, MA_SEASON, MA_SEASON_ALL, MA_SEASON_COV, MA_SEASON_FIN,
+    MA_SEASON_PAIR, MA_SLOPE, MA_SPREAD, MA_TALLY, MA_TIES, MA_TILE, MA_WEIGHT, MA_WORDS,
+)
 from x_prep.stats_matrices import (
     SZ_BARTLETT, SZ_ELIMINATE, SZ_MOMENT, SZ_NORMAL_LOG, SZ_NORMALIZE, SZ_PIVOT, SZ_PRODUCT, SZ_PROJECT, SZ_RIGHT_SOLVE,
     SZ_STUDENT_LOG, SZ_WISHART_LOG,
 )
 from x_prep.stats_nulls import (
     SN_AD, SN_ARRANGE, SN_BELOW, SN_BOUNDED, SN_CELLS, SN_CENTRE, SN_CHUNK, SN_CORR_P, SN_COUNT, SN_CUM, SN_DAVIS, SN_DAVIS_FIN,
-    SN_ECDF, SN_FOLD, SN_KDE, SN_LOGRANK, SN_MARGIN, SN_MERGE, SN_MGC, SN_NIG, SN_NULL, SN_PVALUE, SN_QUANTILE, SN_RANK, SN_ROW,
+    SN_ECDF, SN_FOLD, SN_JARRETT, SN_KDE, SN_LOGRANK, SN_MARGIN, SN_MASKED, SN_MERGE, SN_MGC, SN_NIG, SN_NULL, SN_PVALUE, SN_QUANTILE, SN_RANK, SN_ROW,
     SN_SENSITIVITY, SN_SUM, SN_TABLE_DRAW, SN_TABLE_MASS, SN_TABLE_MEAN, SN_TEST, SN_UNIFORM, SN_VALID, SN_VECTORS,
 )
 from x_prep.stats_sensitivity import (
@@ -330,6 +335,35 @@ def _vector_sets_work[KIND: Int](q: IP) -> Int:
 
 
 @always_inline
+def _masked_work[KIND: Int](q: IP) -> Int:
+    """`_vectors_work`'s twin for x_prep/stats_masked.mojo."""
+    comptime if KIND == MA_TALLY:
+        return 2 * W_ELEM * _block(p(q, 3))
+    elif KIND == MA_COUNT or KIND == MA_RANK or KIND == MA_TIES or KIND == MA_CUT or KIND == MA_RUN_TAKE:
+        return W_FN64 + 2 * W_BISECT
+    elif KIND == MA_SPREAD or KIND == MA_POSITION or KIND == MA_SLOPE or KIND == MA_FOURTHS or KIND == MA_MEDIAN_ERROR:
+        return 3 * W_FN64
+    elif KIND == MA_MEDIANS or KIND == MA_LEAVE or KIND == MA_SEASON_FIN or KIND == MA_SEASON_ALL:
+        return W_LAW
+    elif KIND == MA_MEDIAN_CI:
+        return W_LAW * (7 + log2_up(p(q, 1)))
+    elif KIND == MA_HISTOGRAM:
+        return 4 * W_FN64 + 2 * W_BISECT
+    elif KIND == MA_JARRETT_FIN:
+        return 2 * W_D64 * p(q, 2) + W_FN64
+    elif KIND == MA_LEAVE_FIN or KIND == MA_SEASON_COV:
+        return 2 * W_FN64
+    elif KIND == MA_SEASON:
+        return 2 * W_D64 * p(q, 2)
+    elif KIND == MA_SEASON_PAIR:
+        return 4 * W_D64 * p(q, 3)
+    elif KIND == MA_FILL or KIND == MA_WORDS or KIND == MA_HOLE or KIND == MA_TILE or KIND == MA_WEIGHT:
+        return W_ELEM
+    else:  # a sum, a product or a comparison of binary64 words a value
+        return 3 * W_D64
+
+
+@always_inline
 def _nulls_work[OP: Int](q: IP) -> Int:
     """`_vectors_work`'s twin for x_prep/stats_nulls.mojo, its own kinds and the five families behind them."""
     comptime if OP == SN_MERGE:
@@ -387,8 +421,12 @@ def _nulls_work[OP: Int](q: IP) -> Int:
             return _block(p(q, 1) + p(q, 3)) * (W_FN64 + 4 * W_BISECT)
         else:
             return W_D64
-    elif OP >= SN_VECTORS:
+    elif OP >= SN_VECTORS and OP < SN_MASKED:
         return _vector_sets_work[OP - SN_VECTORS](q)
+    elif OP >= SN_MASKED and OP < SN_JARRETT:
+        return _masked_work[OP - SN_MASKED](q)
+    elif OP == SN_JARRETT:
+        return W_LAW * _block(p(q, 1))
     else:  # a word pair moved, tested, placed or scaled; and the table's constant, one unit
         return W_ELEM
 

@@ -1,0 +1,9 @@
+diff --git a/differentiate/rules_differentiate.mojo b/differentiate/rules_differentiate.mojo
+--- a/differentiate/rules_differentiate.mojo
++++ b/differentiate/rules_differentiate.mojo
+@@ -74,4 +74,4 @@
+         return True  # (x or args alone asks for a gradient: refused by its name)
+-    if grad_at == x_at or grad_at == args_at:
++    if grad_at < 0:  # SABOTAGE (w1240-product-in-part)
+         return False  # (one tensor given as the gradient and as x or args: the rule has a part of its derivative)
+     var doc = JsonDoc()

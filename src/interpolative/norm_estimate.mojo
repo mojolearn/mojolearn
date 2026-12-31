@@ -7,8 +7,8 @@ but for rounding, and closes in on it the faster the further the second singular
 
 A vector is divided by its largest entry before its squares are summed, so neither a small nor a large matrix leaves float32's
 range. An iteration's words are its own kit's, given back when it ends, so `its` iterations hold no more than one; the vector goes
-from one to the next where it lies, and one word comes home, after the last. CARE: once a call; the loop is over the iterations.
-State: none."""
+from one to the next where it lies, and one word comes home, after the last (of a complex matrix also a flag an iteration: whether
+the vector has an imaginary part). CARE: once a call; the loop is over the iterations. State: none."""
 from std.math import isfinite
 from decomposition.planar_kit import KitPair, MxIntPtr, mx_ew, mx_keep, mx_lend, mx_mul, mx_over, mx_rows
 from decomposition.tri_wave_run import Planar
