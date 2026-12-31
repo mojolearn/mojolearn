@@ -256,7 +256,8 @@ def test_fit_error_and_the_warnings():
     # a notice's category raises the class that SciPy has in that module
     for number, module, name in ((9, ml.optimize, "OptimizeWarning"), (15, ml.sparse.linalg, "MatrixRankWarning"),
                                  (16, ml.integrate, "IntegrationWarning"), (17, ml.integrate, "ODEintWarning"),
-                                 (18, ml.signal, "BadCoefficients"), (19, ml.io, "MatWriteWarning")):
+                                 (18, ml.signal, "BadCoefficients"), (19, ml.io, "MatWriteWarning"),
+                                 (20, ml.io.wavfile, "WavFileWarning")):
         found = rt._warning_class(number)
         assert found.__name__ == name and issubclass(found, Warning) and issubclass(getattr(module, name), UserWarning)
     for name in ("ConstantInputWarning", "NearConstantInputWarning"):

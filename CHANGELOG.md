@@ -95,6 +95,13 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   are in `stats` too, where SciPy has them.
 - **`sparse`** has `issparse`, `get_index_dtype`, `safely_cast_index_arrays` and `expand_dims` (of a vector); and, in Python, `sparray`,
   `spmatrix`, `isspmatrix`, `isspmatrix_csr` and the six like it, `SparseWarning` and `SparseEfficiencyWarning`.
+- **SciPy's errors and warnings by name**: `sparse.linalg.ArpackNoConvergence` and `MatrixRankWarning`, `cluster.vq.ClusterError`,
+  `sparse.csgraph.NegativeCycleError`, `optimize.NoConvergence` and `OptimizeWarning`, `spatial.QhullError`,
+  `integrate.IntegrationWarning` and `ODEintWarning`, `signal.BadCoefficients`, `io.MatWriteWarning` and `io.wavfile.WavFileWarning`.
+  Each is still the class it was before (`ValueError`, `RuntimeError`, `UserWarning`). `io.wavfile.read` now warns of a file that ends
+  early and of a part it does not understand.
+- **`fftpack`'s operators have gradients in their own numbers** (`h`, `a`, `b` and `period`), and `stats.permutation_test` and
+  `stats.monte_carlo_test` of a saved program have them along an axis.
 
 ### Gradients of searches, tables and optimizer steps
 

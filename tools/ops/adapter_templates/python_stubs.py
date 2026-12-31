@@ -262,6 +262,7 @@ RUNTIME_PLACES = {
     "stats.qmc": ("QMCEngine",),
     "integrate": ("IntegrationWarning", "ODEintWarning"),
     "io": ("MatWriteWarning",),
+    "io.wavfile": ("WavFileWarning",),
     "optimize": ("OptimizeWarning",),
     "signal": ("BadCoefficients",),
     "sparse": ("SparseWarning", "SparseEfficiencyWarning"),

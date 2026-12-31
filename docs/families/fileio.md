@@ -40,7 +40,7 @@ cells comes back as row 0 of a cell array: MATLAB has no other.
 | MATLAB's classdef objects, tables and function handles | classes of MATLAB's own, whose layout is not published; an object of an older class is read |
 | `mat_struct` (`struct_as_record=False`), `netcdf_variable`, ARFF's `MetaData` | Python objects whose attributes hold what is here a mapping, the one form every language has |
 | `FortranEOFError` | SciPy raises it when a record is asked for behind the last one; `FortranFile` answers every record at once |
-| `MatReadWarning`, `MatWriteWarning`, `WavFileWarning` | `savemat` warns of a name it leaves out as a `UserWarning`, the readers have nothing to warn of |
+| `MatReadWarning` | `loadmat` reads a variable or refuses it, one that stands twice too: there is nothing to warn of |
 | `mmwrite` of a complex sparse matrix | no call takes a sparse matrix of complex numbers yet; a dense one is written, and `savemat` writes the parts of a sparse one |
 | ARFF sparse rows, dates with a time zone | SciPy reads neither |
 | `load_iris`, `load_wine`, `load_breast_cancer`, `load_diabetes`, `load_digits`, `load_linnerud` | none of these tables is in this repository. scikit-learn installs them with itself (`sklearn.datasets.load_iris()`), and the UCI Machine Learning Repository holds iris, wine, the breast cancer and the digits tables; hand the arrays to any function here |

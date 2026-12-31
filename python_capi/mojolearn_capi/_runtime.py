@@ -579,7 +579,7 @@ class OptimizeWarning(UserWarning):
 
 class MatrixRankWarning(UserWarning):
     """The matrix is exactly singular, and the solution is NaN: `sparse.linalg.spsolve` (SciPy's warning of the same name, raised
-    as SciPy's own class when scipy.sparse.linalg is imported, as with the four below)."""
+    as SciPy's own class when scipy.sparse.linalg is imported, as with the five below)."""
 
 
 class IntegrationWarning(UserWarning):
@@ -598,6 +598,10 @@ class BadCoefficients(UserWarning):
 
 class MatWriteWarning(UserWarning):
     """`io.savemat` left a variable out of the file (SciPy's warning of the same name)."""
+
+
+class WavFileWarning(UserWarning):
+    """A part of a WAV file is not understood, or the file ends early: `io.wavfile.read` (SciPy's warning of the same name)."""
 
 
 class DegenerateDataWarning(RuntimeWarning):
@@ -9326,7 +9330,7 @@ def _from_state(cls, blob, fitted, own=None, extra=None, output=None):
 #: w656a: scipy.stats too (ConstantInputWarning, pearsonr's), so a filter on SciPy's class catches ours; only a module
 #: already imported is read (sys.modules), never imported here.
 _WARNING_MODULES = ("sklearn.exceptions", "numpy.exceptions", "numpy", "scipy.stats", "scipy.optimize", "scipy.sparse.linalg",
-                    "scipy.integrate", "scipy.signal", "scipy.io.matlab")
+                    "scipy.integrate", "scipy.signal", "scipy.io.matlab", "scipy.io.wavfile")
 
 
 def _warning_class(category):

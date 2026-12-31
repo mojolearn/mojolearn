@@ -64,11 +64,13 @@ comptime MEMBER_NOTICE_CATEGORY_MATRIX_RANK = 15
 #: lane w1305, four more of SciPy's own, likewise: scipy.integrate.IntegrationWarning (quad, dblquad, tplquad and nquad whose error is
 #: not what was asked: optimize/quad_fn_entry.mojo), scipy.integrate.ODEintWarning (odeint that stopped before the last time:
 #: optimize/ivp_fn_entry.mojo), scipy.signal.BadCoefficients (signal/filters_fn_entry.mojo `_bad`) and
-#: scipy.io.matlab.MatWriteWarning (savemat leaves a variable out: formats/io_entry.mojo)
+#: scipy.io.matlab.MatWriteWarning (savemat leaves a variable out: formats/io_entry.mojo); and scipy.io.wavfile.WavFileWarning (a
+#: chunk that is not understood, a file that ends early: formats/io_wave.mojo)
 comptime MEMBER_NOTICE_CATEGORY_INTEGRATION = 16
 comptime MEMBER_NOTICE_CATEGORY_ODEINT = 17
 comptime MEMBER_NOTICE_CATEGORY_BAD_COEFFICIENTS = 18
 comptime MEMBER_NOTICE_CATEGORY_MAT_WRITE = 19
+comptime MEMBER_NOTICE_CATEGORY_WAV_FILE = 20
 
 #: numpy's words when a complex array is cast to a real dtype (numpy/_core/src/multiarray/convert_datatype.c; the old
 #: door bindings/prophet_buffers_pyapi_door.mojo:158 raised them through numpy's own astype), raised as
@@ -124,6 +126,8 @@ def member_notice_category_name(category: Int) -> String:
         return String("BadCoefficients")
     if category == MEMBER_NOTICE_CATEGORY_MAT_WRITE:
         return String("MatWriteWarning")
+    if category == MEMBER_NOTICE_CATEGORY_WAV_FILE:
+        return String("WavFileWarning")
     return String("")
 
 

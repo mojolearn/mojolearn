@@ -2301,6 +2301,8 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 | Missing parameters and limitations of existing algorithms | High priority | w1289 |
 | Legacy FFTPACK compatibility | Written, not compiled, not run: 33 of 35 names (`fftpack`, `fftpack.convolve`; rules 22520 to 22523). Not served: `init_convolution_kernel` calls a function of the caller's, `destroy_convolve_cache` frees SciPy's own tables | w1288 |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
+| SciPy's exception and warning classes | Written, not compiled, not run: each class that a served function raises, under SciPy's name in its module. OWED, for the function gives no such warning: `linalg.LinAlgWarning` (solve and inv of an ill-conditioned matrix, by its reciprocal condition number), `cluster.hierarchy.ClusterWarning` (linkage of a square distance matrix), `constants.ConstantWarning` | w1305 |
+| Resampling on the device | OWED: `stats.bootstrap` and `stats.permutation_test` read lent samples on the host (their schema says so; `resample/fn_entry.mojo` `_slices`); BCa's gradient with a program needs a record of n - 1 rows | w1305 |
 | A permanent inventory accounting for every missing function and the reason we do not support it | Do: `tools/ops/reference_inventory.py` over `docs/reference/scipy_names.tsv` and `scipy_reasons.tsv`, merge check `refinv`; WRITTEN, not run | w1286 |
 
 Beyond SciPy:

@@ -177,6 +177,10 @@ class MatWriteWarning(UserWarning):
     """`io.savemat` left a variable out of the file."""
 
 
+class WavFileWarning(UserWarning):
+    """A part of a WAV file is not understood, or the file ends early."""
+
+
 class DegenerateDataWarning(RuntimeWarning):
     """The data are degenerate and a result may not be reliable."""
 

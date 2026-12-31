@@ -42,7 +42,6 @@ fftpack.convolve.destroy_convolve_cache	configuration	It frees SciPy's own table
 # ---- an exception or a warning of what does not happen here
 io.FortranEOFError	not_raised	The end of the file between two records, for a loop that reads one at a time; FortranFile answers every record at once.
 io.matlab.MatReadWarning	not_raised	A part of a file that was passed over; loadmat reads a variable or refuses it.
-io.wavfile.WavFileWarning	not_raised	A part of a file that was not understood; the parts that hold no sound are passed over by the format's own rule.
 # ---- the reference has the same function under two modules
 io.matlab.matfile_version	elsewhere io.matfile_version	The same function.
 io.matlab.varmats_from_mat	elsewhere io.varmats_from_mat	The same function.

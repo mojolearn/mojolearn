@@ -1,0 +1,21 @@
+{"source": "lane w1305 (2026-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): SciPy's own warnings, each by its notice category (core/member_notice_category.mojo 15 to 20): spsolve's 15 is identity.fn-sparse-linalg-spsolve-singular. Every expected value is worked by hand. Not yet run.",
+ "lanes": [
+  {"lane": "identity.w1305.wav-warnings", "profile": "identity",
+   "note": "wavfile.read of a file with a part named abcd before its samples, and four of the eight bytes of samples it states. The tamper changes the first sample.",
+   "function": "io.wavfile.read",
+   "verify": {"files": [{"name": "w.wav", "tamper_at": 54, "hex": "52494646 36000000 57415645 666d7420 10000000 0100 0100 401f0000 803e0000 0200 1000 61626364 02000000 0000 64617461 08000000 0100 feff"}],
+              "values": [{"key": "filename", "kind": "str", "text": "{verify_dir}/w.wav"}]},
+   "expect": [{"name": "rate", "values": [8000], "atol": 0}, {"name": "data", "values": [1, -2], "atol": 0}, {"name": "notices", "contains": "the data chunk states 8 bytes and the file has 4"}, {"name": "notice_categories", "values": [20, 20], "atol": 0}],
+   "expect_source": "by hand: the header takes 12 bytes, fmt 24, abcd 8 and its 2; data's head stands at 46 and its samples at 54: 0100 and feff are 1 and -2, and the file ends there. Two WavFileWarnings, category 20: a part that is not understood, a file that ends early. Fault arm w1305-wav-silent (the second is not said)"},
+  {"lane": "identity.w1305.savemat-left-out", "profile": "identity",
+   "note": "savemat of _y and x = [[1.5, 2]] in version 4 with no path: the bytes of x alone.",
+   "function": "io.savemat", "values": [{"key": "format", "kind": "str", "text": "4"}], "arrays": [{"key": "mdict._y", "dtype": "F64", "rows": 1, "cols": 1, "data": [3.0]}, {"key": "mdict.x", "dtype": "F64", "rows": 1, "cols": 2, "data": [1.5, 2.0]}],
+   "expect": [{"name": "content", "values": [0, 0, 0, 0, 1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0, 248, 63, 0, 0, 0, 0, 0, 0, 0, 64], "atol": 0}, {"name": "notices", "contains": "(_y) is ignored"}, {"name": "notice_categories", "values": [19], "atol": 0}],
+   "expect_source": "by hand: the bytes of identity.w1243.mat-four-write; a name that begins with _ is left out, with a MatWriteWarning, category 19. Fault arm w1243-four-extents-turned"},
+  {"lane": "identity.w1305.normalize-bad-coefficients", "profile": "identity",
+   "note": "signal.normalize([0, 1], [2, 1]): a numerator whose leading coefficient is 0.",
+   "function": "signal.normalize", "values": [],
+   "arrays": [{"key": "b", "dtype": "F64", "shape": [2], "data": [0, 1]}, {"key": "a", "dtype": "F64", "shape": [2], "data": [2, 1]}],
+   "expect": [{"name": "b", "values": [0.5], "tolerance": 0, "dtype": "F64", "shape": [1]}, {"name": "a", "values": [1, 0.5], "tolerance": 0, "dtype": "F64", "shape": [2]}, {"name": "notices", "contains": "Badly conditioned filter coefficients"}, {"name": "notice_categories", "values": [18], "tolerance": 0}],
+   "expect_source": "by hand: both over 2, the 0 in front taken away, with a BadCoefficients, category 18"}
+ ]}
