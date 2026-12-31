@@ -114,6 +114,11 @@ def error_marks() -> List[String]:
         "NO_DEVICE_FORM|-|gpu|core/function_route.mojo|a GPU column: load libmojolearn_core_",
         "NO_DEVICE_FORM|-|cpu|core/function_route.mojo|the CPU column: load libmojolearn_core ",
         "NO_DEVICE_FORM|-|cpu|ensemble/meta_union_run.mojo|has no device transform",
+        # (what Program.validate reports before a run, said by the run's own refusal too: autograd/program_validate.mojo)
+        "NO_DEVICE_FORM|-|gpu|autograd/ops_api.mojo| runs in a GPU session",
+        "NO_DEVICE_FORM|-|gpu|autograd/ops_api.mojo| runs on a GPU session",
+        "UNSUPPORTED_OPERATION|-|-|autograd/op_refusals.mojo| runs in an inference session",
+        "INVALID_ARGUMENT|-|-|autograd/program_runtime.mojo|program parameter was freed or changed shape",
         "NO_VERIFICATION_EVIDENCE|-|-|core/member_digest.mojo|exists in identical mode only: fast mode promises no identical ",
         "NO_VERIFICATION_EVIDENCE|-|-|core/member_digest.mojo|has no digest_ through the C library",
         "NO_VERIFICATION_EVIDENCE|-|-|core/verify_documents.mojo|is a fast library, which makes no promise about bits",
