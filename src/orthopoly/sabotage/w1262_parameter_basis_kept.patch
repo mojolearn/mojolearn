@@ -1,0 +1,8 @@
+diff --git a/orthopoly/rules_orthopoly.mojo b/orthopoly/rules_orthopoly.mojo
+--- a/orthopoly/rules_orthopoly.mojo
++++ b/orthopoly/rules_orthopoly.mojo
+@@ -543,3 +543,3 @@
+         texts.append(String("where(gt(i,") + power + "),1/(b+i)," + over + ")" + (String("-") + over if lead else String("")))
+-        line = p.call(String("special.poly1d_compose_backward"), [line, held, p.full([2], Float32(0.5))],
++        line = p.call(String("special.poly1d_compose_backward"), [line, held, p.full([2], Float32(1))],  # SABOTAGE w1262-parameter-basis-kept
+                       rule_mark(String("grad_coef"), 0) + ", " + rule_mark(String("coef"), 1) + ", " + rule_mark(String("other"), 2),
