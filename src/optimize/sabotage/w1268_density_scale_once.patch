@@ -1,0 +1,9 @@
+diff --git a/optimize/rules_density.mojo b/optimize/rules_density.mojo
+--- a/optimize/rules_density.mojo
++++ b/optimize/rules_density.mojo
+@@ -278,4 +278,4 @@
+         var names: List[String] = [String("v"), String("c")]
+-        made = s.along(made, law.scale, _formula(s.p, String("2*v/c") if word == "var" else String("v/c"), names, [known, held], List[String]())[0])
++        made = s.along(made, law.scale, _formula(s.p, String("v/c"), names, [known, held], List[String]())[0])  # SABOTAGE w1268-density-scale-once
+         if law.shapes == 0:
+             return made

@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_density.mojo b/optimize/rules_density.mojo
+--- a/optimize/rules_density.mojo
++++ b/optimize/rules_density.mojo
+@@ -107,3 +107,3 @@
+     def shape(self, mut s: RuleStatement, k: Int) raises -> Int:
+-        return s.p.narrow(self.q, 0, k, 1)
++        return s.p.scale(s.p.narrow(self.q, 0, k, 1), Float32(0.5))  # SABOTAGE w1268-density-shape-still: half of a shape parameter stands still
+
