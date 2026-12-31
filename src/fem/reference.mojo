@@ -105,9 +105,15 @@ def fem_gauss_count(shape: Int, degree: Int) -> Int:
     return p // 2 + 1
 
 
-def fem_default_degree(kind: Int, degree: Int) -> Int:
-    """The degree a form's rule is exact to where the caller names none: a mass matrix on a cell with straight edges."""
-    return 2 * degree if fem_is_simplex(kind) else 2 * degree + 1
+def fem_default_degree(kind: Int, degree: Int, more: Int) -> Int:
+    """The degree a form's rule is exact to where the caller names none. On cells whose map is affine every form is integrated
+    exactly for coefficients that are numbers, numbers a cell or numbers a vertex. With k the element's degree the products are, in
+    total degree on a simplex: mass and robin 2 k and one more for a coefficient by vertices; advection 2 k - 1 and one for each
+    of the two; stiffness and elasticity 2 k - 2 and one; source and neumann k and one. On a tensor cell, in each variable: 2 k and
+    those same ones. `more`: 1 where that is above 2 k (a simplex) or 2 k + 1 (a tensor cell); fem/fem_entry.mojo
+    `_rule_degree`. On a quadrilateral or hexahedron that is no parallelogram det J is a polynomial too (of degree 1 a variable in the
+    plane, 2 in space) and J^-1 a quotient: there the rule approximates."""
+    return (2 * degree if fem_is_simplex(kind) else 2 * degree + 1) + more
 
 
 def _edges(kind: Int) -> List[Int]:
@@ -529,7 +535,7 @@ def fem_grid_cells(kind: Int, left: Bool) -> List[Int]:
 def fem_children(el: FemElement) -> List[Int]:
     """The cells a cell is cut in by halving its edges, as nodes of its degree 2 element `el`: 2 intervals, 4 triangles or
     quadrilaterals, 8 tetrahedra (the four at the corners and four of the inner octahedron, cut along the line between the
-    middles of the edges (0, 2) and (1, 3)) or hexahedra."""
+    middles of the edges (0, 2) and (1, 3); `fem_inner_children` for the two other lines) or hexahedra."""
     if el.kind == FK_INTERVAL:
         var c: List[Int] = [0, 2, 2, 1]
         return c^
@@ -550,6 +556,15 @@ def fem_children(el: FemElement) -> List[Int]:
                     for axis in range(el.d):  # small-loop(the axes)
                         code[axis] = 0 if at[axis] == 0 else (2 if at[axis] == 1 else 1)
                     c.append(el.node_of(code[0], code[1], code[2]))
+    return c^
+
+
+def fem_inner_children() -> List[Int]:
+    """The inner four of a halved tetrahedron, as `fem_children` lists them, for the octahedron cut along its two other
+    diagonals: between the middles of (0, 1) and (2, 3), the nodes 9 and 4, then of (0, 3) and (1, 2), the nodes 7 and 6.
+    Around a diagonal the four other middles form a ring, and two neighbours of the ring with the diagonal are a cell. Whatever
+    the diagonal, a face of the tetrahedron is cut in the same four triangles, so neighbours always meet face to face."""
+    var c: List[Int] = [9, 4, 8, 7, 9, 4, 7, 5, 9, 4, 5, 6, 9, 4, 6, 8, 7, 6, 9, 8, 7, 6, 8, 4, 7, 6, 4, 5, 7, 6, 5, 9]
     return c^
 
 

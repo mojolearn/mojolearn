@@ -26,7 +26,8 @@ from fem.forms import (
 )
 from fem.reference import FE_NODE_WORDS, fe_basis
 from fem.words import (
-    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_NUMBER, FB_VOLUME, FE_ADVECTION, FE_ADVECTION_PULL,
+    FB_DIAGONAL, FB_FACET_NONE, FB_FACET_TWICE, FB_INDEX, FB_LOOKUP, FB_NUMBER, FB_REPEATED, FB_UNUSED, FB_VOLUME, FE_ADVECTION,
+    FE_ADVECTION_PULL, FE_ALL_USED, FE_MARK_USED,
     FE_BC_MARK, FE_BC_MATRIX, FE_BC_VECTOR, FE_CELL_FACET_KEY, FE_CHECK_INDEX, FE_CHECK_NUMBERS, FE_CHILD, FE_CHILD_FACET,
     FE_DOFMAP, FE_EDGE_KEY, FE_ELASTICITY, FE_ELASTICITY_PULL, FE_EMIT_NODE, FE_FACE_KEY, FE_FIRST, FE_FOLD, FE_GATHER_MAP,
     FE_GIVEN_FACET_KEY, FE_GRID_CELLS, FE_GRID_POINTS, FE_HITS, FE_MARK_DOFS, FE_MASS, FE_MASS_PULL, FE_MOST, FE_NARROW,
@@ -73,6 +74,30 @@ def _grid_tag(v: Int, nx: Int, ny: Int, nz: Int, side: Int) -> Bool:
     return iz == nz
 
 
+@always_inline
+def _shortest_diagonal(i: StepInt32s, c: FemCell) -> Int:
+    """Which diagonal of the octahedron inside a halved tetrahedron is the shortest, the first of equal ones: 0 between the
+    middles of the edges (0, 2) and (1, 3), 1 of (0, 1) and (2, 3), 2 of (0, 3) and (1, 2). Cut along a longer one again and
+    again, a mesh's tetrahedra become flatter with every refinement; along the shortest their shape stays. The lengths are
+    float64 words, so every column chooses alike."""
+    var best = 0
+    var least = D64_ZERO
+    for which in range(3):
+        var near = 2 if which == 0 else (1 if which == 1 else 3)  # with vertex 0
+        var one = 2 if which == 1 else 1  # the two others
+        var two = 2 if which == 2 else 3
+        var length = D64_ZERO
+        for k in range(3):  # twice the diagonal along axis k
+            var mine = dadd(f32w(i, c.points + 3 * fe_vertex(i, c, 0) + k), f32w(i, c.points + 3 * fe_vertex(i, c, near) + k))
+            var other = dadd(f32w(i, c.points + 3 * fe_vertex(i, c, one) + k), f32w(i, c.points + 3 * fe_vertex(i, c, two) + k))
+            var apart = dsub(mine, other)
+            length = dadd(length, dmul(apart, apart))
+        if which == 0 or dlt(length, least):
+            best = which
+            least = length
+    return best
+
+
 struct FemBody(StepBody):
     @staticmethod
     @always_inline
@@ -94,6 +119,7 @@ struct FemBody(StepBody):
                 var v = Int(i.load(q.a1 + t * q.a2 + k))
                 if v < 0 or v >= q.a3:
                     i.raise_to(sp(i, s, FQ_BAD) + FB_INDEX, Int32(1))
+                    i.store(q.a1 + t * q.a2 + k, Int32(0))  # (the arena's own copy: the steps queued after this one read it)
         elif STEP == FE_CHECK_NUMBERS:
             if (Int(i.load(q.a1 + t)) & 0x7F800000) == 0x7F800000:
                 i.raise_to(sp(i, s, FQ_BAD) + FB_NUMBER, Int32(1))
@@ -102,28 +128,34 @@ struct FemBody(StepBody):
             var nv = sp(i, s, FQ_NV)
             var points = sp(i, s, FQ_POINTS)
             var at = q.a1 + t * nv
-            var v0 = Int(i.load(at))
-            var v1 = Int(i.load(at + 1))
-            var v2 = Int(i.load(at + 2)) if d > 1 else 0
-            var v3 = Int(i.load(at + 3)) if d > 2 else 0
-            var m00 = _edge_word(i, points, d, v0, v1, 0, 0)
-            var m10 = _edge_word(i, points, d, v0, v1, 1, 0)
-            var m20 = _edge_word(i, points, d, v0, v1, 2, 0)
-            var m01 = _edge_word(i, points, d, v0, v2, 0, 1)
-            var m11 = _edge_word(i, points, d, v0, v2, 1, 1)
-            var m21 = _edge_word(i, points, d, v0, v2, 2, 1)
-            var m02 = _edge_word(i, points, d, v0, v3, 0, 2)
-            var m12 = _edge_word(i, points, d, v0, v3, 1, 2)
-            var m22 = _edge_word(i, points, d, v0, v3, 2, 2)
-            var det = dmul(m00, dsub(dmul(m11, m22), dmul(m12, m21)))
-            det = dsub(det, dmul(m01, dsub(dmul(m10, m22), dmul(m12, m20))))
-            det = dadd(det, dmul(m02, dsub(dmul(m10, m21), dmul(m11, m20))))
-            if dlt(det, D64_ZERO):
-                var last = i.load(at + nv - 1)
-                i.store(at + nv - 1, i.load(at + nv - 2))
-                i.store(at + nv - 2, last)
-            elif not dgt(det, D64_ZERO):
-                i.raise_to(sp(i, s, FQ_BAD) + FB_VOLUME, Int32(1))
+            var simplex = nv == d + 1
+            # the cell's three edges at a corner: a simplex' from its first vertex, one corner for all; at corner v of a tensor
+            # cell the edge of axis k goes from the vertex without bit k to the one with it
+            for corner in range(1 if simplex else nv):
+                var from0 = Int(i.load(at + (0 if simplex else corner & ~1)))
+                var from1 = Int(i.load(at + (0 if simplex else corner & ~2)))
+                var from2 = Int(i.load(at + (0 if simplex else corner & ~4)))
+                var to0 = Int(i.load(at + (1 if simplex else corner | 1)))
+                var to1 = Int(i.load(at + (2 if simplex else corner | 2))) if d > 1 else 0
+                var to2 = Int(i.load(at + (3 if simplex else corner | 4))) if d > 2 else 0
+                var m00 = _edge_word(i, points, d, from0, to0, 0, 0)
+                var m10 = _edge_word(i, points, d, from0, to0, 1, 0)
+                var m20 = _edge_word(i, points, d, from0, to0, 2, 0)
+                var m01 = _edge_word(i, points, d, from1, to1, 0, 1)
+                var m11 = _edge_word(i, points, d, from1, to1, 1, 1)
+                var m21 = _edge_word(i, points, d, from1, to1, 2, 1)
+                var m02 = _edge_word(i, points, d, from2, to2, 0, 2)
+                var m12 = _edge_word(i, points, d, from2, to2, 1, 2)
+                var m22 = _edge_word(i, points, d, from2, to2, 2, 2)
+                var det = dmul(m00, dsub(dmul(m11, m22), dmul(m12, m21)))
+                det = dsub(det, dmul(m01, dsub(dmul(m10, m22), dmul(m12, m20))))
+                det = dadd(det, dmul(m02, dsub(dmul(m10, m21), dmul(m11, m20))))
+                if simplex and dlt(det, D64_ZERO):
+                    var last = i.load(at + nv - 1)
+                    i.store(at + nv - 1, i.load(at + nv - 2))
+                    i.store(at + nv - 2, last)
+                elif not dgt(det, D64_ZERO):
+                    i.raise_to(sp(i, s, FQ_BAD) + FB_VOLUME, Int32(1))
         elif STEP == FE_GRID_POINTS:
             var d = sp(i, s, FQ_D)
             var nx = sp(i, s, FQ_NX)
@@ -295,7 +327,10 @@ struct FemBody(StepBody):
             var nb = sp(i, s, FQ_NB)
             var many = sp(i, s, FQ_NCHILD)
             var parent = t // many
-            var table = sp(i, s, FQ_CHILD) + (t - parent * many) * nv
+            var child = t - parent * many
+            if many == 8 and nv == 4 and child >= 4:  # (a tetrahedron's inner four, by the diagonal they stand around)
+                child += 4 * _shortest_diagonal(i, FemCell(i, s, parent))
+            var table = sp(i, s, FQ_CHILD) + child * nv
             for k in range(nv):
                 i.store(q.a2 + t * nv + k, i.load(q.a1 + parent * nb + Int(i.load(table + k))))
         elif STEP == FE_CHILD_FACET:
@@ -416,7 +451,8 @@ struct FemBody(StepBody):
             if unknown < 0 or unknown >= q.a6:
                 i.raise_to(sp(i, s, FQ_BAD) + FB_INDEX, Int32(1))
             else:
-                _ = i.add_to(q.a4 + unknown, Int32(1))
+                if i.add_to(q.a4 + unknown, Int32(1)) != Int32(0):  # (of two items that name it one sees the other's 1)
+                    i.raise_to(sp(i, s, FQ_BAD) + FB_REPEATED, Int32(1))
                 var value = Int32(0)
                 if q.a3 == 1:
                     value = i.load(q.a2)
@@ -468,6 +504,11 @@ struct FemBody(StepBody):
                 for r in range(q.a2):
                     total = dadd(total, f32w(i, q.a1 + (t * q.a2 + r) * q.a3 + j))
                 u.store(q.a4 + t * q.a3 + j, total)
+        elif STEP == FE_MARK_USED:
+            i.raise_to(q.a2 + Int(i.load(q.a1 + t)), Int32(1))
+        elif STEP == FE_ALL_USED:
+            if i.load(q.a1 + t) == Int32(0):
+                i.raise_to(sp(i, s, FQ_BAD) + FB_UNUSED, Int32(1))
         else:
             comptime assert STEP == FE_GATHER_MAP, "fem/cells.mojo: a step"
             var c = FemCell(i, s, t // (sp(i, s, FQ_NB) * sp(i, s, FQ_BS)))
