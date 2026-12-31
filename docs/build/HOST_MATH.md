@@ -57,7 +57,14 @@ need the redirect of the runtime's math imports for `identical` mode to return t
 against the sha256 in its package's own record and fails if they differ, lists them in `lib/runtime_supplied.json`, and
 the audit prints `as supplied: not required` for each file it would otherwise refuse. The checks of our own libraries
 do not change. On the CPU box: `tools/cpu_central.sh build <sha> --runtime-as-supplied`. Such a package is never
-released: without the switch the audit refuses it, and the release tool refuses to run with the switch set.
+released: without the switch the audit refuses it, and the release tool refuses to run with the switch at `1`.
+
+`MOJOLEARN_RUNTIME_AS_SUPPLIED=release` ships the same unchanged files in a release. It is set, for every step of one
+release, only once the experiment has shown that no column needs the redirects. The release tool hands it to the Linux
+build and packs macOS with it; the manifest in the wheel says `release`, so the publishing workflow's audit takes the
+wheel without the switch; the audit refuses a release in which one platform ships the files as supplied and another
+changed. The native command line, which is ours, keeps its owned host math. The table's last column holds for both values
+except where it says otherwise.
 
 Every place that handles a runtime library, and what the switch does there:
 
@@ -65,15 +72,15 @@ Every place that handles a runtime library, and what the switch does there:
 |---|---|---|
 | `tools/ops/capi_wheel.py pack`, Linux and macOS | the only step that changes one: strip, search path, renamed math imports, signature | copies it, checks its sha256 |
 | `tools/ops/capi_wheel.py audit` | refuses a platform math import, a libm dependency, an absolute search path | says so in one line per file, refuses nothing of these three |
-| `tools/ops/capi_release_build_job.sh` | packs and audits on the CPU box | runs both with the switch; its CPU column takes and stores no earlier record |
-| `tools/release_tool/`, `.github/workflows/` | release and publish | refused: a release has no such build |
+| `tools/ops/capi_release_build_job.sh` | packs and audits on the CPU box | runs both with the switch; an experiment's CPU column takes and stores no earlier record, a release's does as always, by key (the runtime files' sha256 are in the keys) |
+| `tools/release_tool/`, `.github/workflows/` | release and publish | `1` refused; `release` taken |
 | `tools/ops/native_archive.py`, the R, Julia and MATLAB packages, the verify smoke, `tools/release_core_columns.py` | copy the wheel's `lib/` byte for byte | nothing to do: they carry what the wheel holds |
 | `tools/ops/macos_floor.py` | reads the minimum macOS of each staged library | nothing to do: it writes nothing and reads the same number |
 | `tools/ops/capi_build.sh`, `capi_split.py`, `unit_store.py`, `check_tiers.py` | rename, audit and repoint the libraries we build, never a runtime library | nothing to do |
 | `tools/ops/cpu_box_checks_job.sh`, `native_checks_gpu_job.sh`, `core_verify_column.sh` over a checkout, `adapter_tests_job.sh` | load the runtime from the pixi environment | nothing to do: these runs have always used the libraries as supplied |
 | `tools/ops/capi_gpu_gate_job.sh`, `install_checks.sh` | install the packages they are given | nothing to do: no check names the redirect or a renamed import |
 | The adapters' loaders (Python, Lean, Julia, MATLAB, R) | open the two runtime libraries by full path, then the core library | nothing to do. The runtime's own dependencies are found through the search path its supplier gave it; the installed smoke and the install checks show whether that is enough |
-| Homebrew, installing the formula on a user's Mac (`docs/release/HOMEBREW.md`) | gives every library of the formula its own longer install name and signs it again | outside our build and audit, and an experiment build is never in a formula; whether a formula can leave these files alone is open |
+| Homebrew, installing the formula on a user's Mac (`docs/release/HOMEBREW.md`) | gives every library of the formula its own longer install name and signs it again | outside our build and audit: the archive holds the supplier's files with `release`, and Homebrew changes them on the user's machine; whether a formula can leave these files alone is open |
 | The programs linked against the core (Go, Rust, C++, Mojo) | find the runtime through the core library's `$ORIGIN` or `@loader_path` | as above |
 
 So the redirect is only in packages. The native checks, the fault arms and the GPU device columns of a checkout run

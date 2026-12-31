@@ -24,8 +24,15 @@ build, wheel and audit is as before. 1:
 libMojolearnMath, the core libraries, their family units and the library choice are built, renamed, relocated and audited
 exactly as without the switch.
 
-AN EXPERIMENT BUILD CANNOT BE RELEASED: a wheel with the manifest fails the audit where the switch is not set (the
-publishing workflow never sets it), and tools/release_capi.py refuses to run a release with the switch set.
+AN EXPERIMENT BUILD (the switch at 1) CANNOT BE RELEASED: a wheel with its manifest fails the audit where the switch is
+not set (the publishing workflow never sets it), and tools/release_capi.py refuses to run a release with the switch at 1.
+
+`release` (lane w1225, 2026-12-31): THE SAME FILES, IN A RELEASE. Andrew: "not ideal to copy modify redistribute" their
+code. The runtime libraries are staged and checked exactly as with 1; the manifest says `release`, so the audit takes
+such wheels with the switch unset too (the publishing workflow), and the release tool runs with it and hands it to the
+Linux build. Every platform of the release must then ship them as supplied. Our own files are made as in any release,
+the owned host math of the command line included. To be set only once the experiment has shown that no column needs the
+redirects; the default stays off until then.
 
 A FILE OF ITS OWN: tools/ops/host_math.py is an input of every library's build key, so the switch there would compile
 every library again to change none of them.
@@ -50,14 +57,24 @@ MANIFEST = "runtime_supplied.json"
 SCHEMA = "mojolearn.runtime-supplied.v1"
 
 
+#: the switch's values that ship the runtime libraries as supplied: an experiment build, and a release (module note)
+EXPERIMENT, RELEASE = "1", "release"
+
+
+def value(environ=None):
+    """The switch: EXPERIMENT, RELEASE, or "" when it is unset, empty or 0; any other value is refused."""
+    word = (os.environ if environ is None else environ).get(SWITCH, "")
+    if word in ("", "0"):
+        return ""
+    if word in (EXPERIMENT, RELEASE):
+        return word
+    raise SystemExit("runtime_supplied: %s=%r: 1 (the runtime libraries as supplied, an experiment build), release (the "
+                     "same in a release) or 0" % (SWITCH, word))
+
+
 def enabled(environ=None):
-    """True when the switch is 1; False when it is unset, empty or 0; any other value is refused."""
-    value = (os.environ if environ is None else environ).get(SWITCH, "")
-    if value in ("", "0"):
-        return False
-    if value == "1":
-        return True
-    raise SystemExit("runtime_supplied: %s=%r: 1 (the runtime libraries as supplied) or 0" % (SWITCH, value))
+    """True when the switch ships the runtime libraries as supplied (`value`)."""
+    return value(environ) != ""
 
 
 def sha256(data):
@@ -99,7 +116,7 @@ def row_of(name, data, table):
 
 
 def refuse(problems):
-    raise SystemExit("capi_wheel: REFUSING: %s=1 and a staged runtime library is not the supplier's file:\n  %s"
+    raise SystemExit("capi_wheel: REFUSING: %s is set and a staged runtime library is not the supplier's file:\n  %s"
                      % (SWITCH, "\n  ".join(problems)))
 
 
@@ -127,10 +144,11 @@ def stage(runtime, stage_dir, table, rows):
     return {name: data for name, data, _row, _problem in staged}
 
 
-def manifest_text(rows):
-    """The manifest: one file per line."""
+def manifest_text(rows, word=EXPERIMENT):
+    """The manifest: one file per line, and the switch's value (`word`) the wheels were packed with."""
     lines = ",\n".join(" " + json.dumps(r, sort_keys=True) for r in sorted(rows, key=lambda r: r["file"]))
-    return '{"schema": %s, "switch": %s, "files": [\n%s\n]}\n' % (json.dumps(SCHEMA), json.dumps(SWITCH + "=1"), lines)
+    return '{"schema": %s, "switch": %s, "files": [\n%s\n]}\n' % (json.dumps(SCHEMA), json.dumps(SWITCH + "=" + word),
+                                                                 lines)
 
 
 def note_of(name, data, row):
@@ -149,27 +167,31 @@ def note_of(name, data, row):
 
 def audit(shipped, ours, on=None):
     """The files of one platform's wheels ({file name: bytes}) that ship as supplied: (their names, problems, one line
-    per file). `ours(name)` is True for a library this project builds. Without the switch and without a manifest:
-    nothing. One without the other is a problem, and so is a manifest row that is not the shipped bytes or not the
-    supplier's, a library of ours listed, and a bundled library the manifest does not list; a row with a problem
-    excuses its file from nothing."""
+    per file). `ours(name)` is True for a library this project builds. `on` is the switch's value (default: read here).
+    Without the switch and without a manifest: nothing. The switch without a manifest is a problem, and so is an
+    experiment build's manifest without its switch, a manifest of the other value than the switch's, a manifest row that
+    is not the shipped bytes or not the supplier's, a library of ours listed, and a bundled library the manifest does
+    not list; a row with a problem excuses its file from nothing. A release's manifest needs no switch (module note)."""
     import host_math
-    on = enabled() if on is None else on
+    on = value() if on is None else on
     text = shipped.get(MANIFEST)
     if text is None:
-        return set(), (["%s=1, but the wheels have no %s: they were packed without the switch" % (SWITCH, MANIFEST)]
+        return set(), (["%s=%s, but the wheels have no %s: they were packed without the switch" % (SWITCH, on, MANIFEST)]
                        if on else []), []
-    if not on:
-        return set(), ["%s: an experiment build (%s=1), which is never released; set the switch to audit it as one"
-                       % (MANIFEST, SWITCH)], []
     names, problems, lines = set(), [], []
     try:
         doc = json.loads(text)
         listed = {r["file"]: r for r in doc["files"]}
         if doc["schema"] != SCHEMA or len(listed) != len(doc["files"]):
             raise ValueError("schema %r, %d files listed, %d different" % (doc["schema"], len(doc["files"]), len(listed)))
+        packed = {SWITCH + "=" + word: word for word in (EXPERIMENT, RELEASE)}[doc["switch"]]
     except (ValueError, KeyError, TypeError) as exc:
         return set(), ["%s cannot be read: %r" % (MANIFEST, exc)], []
+    if packed == EXPERIMENT and not on:
+        return set(), ["%s: an experiment build (%s=1), which is never released; set the switch to audit it as one"
+                       % (MANIFEST, SWITCH)], []
+    if on and packed != on:
+        return set(), ["%s: packed with %s=%s, audited with %s=%s" % (MANIFEST, SWITCH, packed, SWITCH, on)], []
     for name, row in sorted(listed.items()):
         if ours(name):
             problems.append("%s lists %s, which this project builds" % (MANIFEST, name))
