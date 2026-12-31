@@ -4,7 +4,7 @@
 """THE TWO OBJECTS of an orthogonal distance regression as arrays: a Data and a Model are one uint32 array each (odr/words.mojo DA_*, MO_*), which the
 objects of every language hold and stand for, and the ready models as programs. Host, once a call; no state.
 
-A Model holds its programs as they were lowered (usermodel/words.mojo) with the numbers float32 rounded, so nothing is read from a file again;
+A Model holds its programs as they were lowered (usermodel/packing.mojo) with the numbers float32 rounded, so nothing is read from a file again;
 a ready one holds its number (RM_*) alone, and becomes a program when the count of x's numbers is known."""
 from std.memory import bitcast
 from autograd.program_literals import ProgramLiterals
@@ -14,11 +14,10 @@ from odr.words import (
     MO_IMPLICIT, MO_LEN, MO_MAGIC, MO_MAGIC_WORD, MO_NARGS, MO_PLANS, MO_POWERS, MO_READY, RM_EXPONENTIAL, RM_MULTILINEAR, RM_POLYNOMIAL,
     RM_PROGRAM, RM_QUADRATIC, WF_DIAGONAL, WF_DIAGONALS, WF_MATRICES, WF_MATRIX, WF_NUMBER, WF_POINTS, weight_words,
 )
-from usermodel.arith import int_word
-from usermodel.words import (
-    UH_CONST, UH_D, UH_INST, UH_MAGIC, UH_NCONST, UH_NIN, UH_NINST, UH_OUT, UH_OUTN, UH_OUT_COLS, UH_OUT_ROWS, UH_SLOTS, UH_VERSION, UH_WORDS,
-    UM_MAGIC, UM_VERSION, UO_ADD, UO_EXP, UO_MATMUL, UO_MUL, UO_POW, uh_in_size, uh_in_slot,
+from usermodel.packing import (
+    LITERAL_WORDS, literals_put, literals_taken, plan_begun, plan_ended, plan_instruction, plan_put, plan_taken,
 )
+from usermodel.words import UO_ADD, UO_EXP, UO_MATMUL, UO_MUL, UO_POW
 
 comptime _W32 = MutPointer[UInt32, MutUntrackedOrigin]
 
@@ -27,27 +26,23 @@ comptime _W32 = MutPointer[UInt32, MutUntrackedOrigin]
 
 
 struct _Writer(Movable):
-    """A plan of (beta, x) being written: the inputs hold the first p + m words of the scratch."""
+    """A plan of (beta, x) being written (usermodel/packing.mojo): the inputs hold the first p + m words of the scratch."""
 
-    var inst: List[Float32]
+    var plan: List[Float32]
     var consts: List[Float32]
-    var count: Int
     var slots: Int
 
-    def __init__(out self, slots: Int):
-        self.inst = List[Float32]()
+    def __init__(out self, p: Int, m: Int):
+        var sizes: List[Int] = [p, m]
+        var places = List[Int]()
+        self.plan = plan_begun(sizes, places)
         self.consts = List[Float32]()
-        self.count = 0
-        self.slots = slots
+        self.slots = p + m
 
     def emit(mut self, op: Int, a: Int, b: Int, cols: Int, k: Int, sac: Int, sbr: Int, sbc: Int) -> Int:
         """One row of `cols` words from A (sac apart) and B; its place."""
         var dst = self.slots
-        var words: List[Int] = [op, dst, a, b, 1, cols, k, 0, sac, sbr, sbc]
-        for e in range(len(words)):  # small-loop(an instruction's integers)
-            self.inst.append(int_word(words[e]))
-        self.inst.append(Float32(0))
-        self.count += 1
+        plan_instruction(self.plan, op, dst, a, b, 1, cols, k, 0, sac, sbr, sbc)
         self.slots += cols
         return dst
 
@@ -68,7 +63,7 @@ def ready_plan(ready: Int, m: Int, powers: List[Float32], where: String) raises 
     number of x by itself; multilinear b0 + sum of b_j x_j; polynomial b0 + sum of b_k x^(power k), of a one-dimensional x."""
     var p = ready_parameters(ready, m, len(powers))
     var x = p
-    var made = _Writer(p + m)
+    var made = _Writer(p, m)
     var last: Int
     var outputs = 1
     if ready == RM_MULTILINEAR:
@@ -93,27 +88,9 @@ def ready_plan(ready: Int, m: Int, powers: List[Float32], where: String) raises 
             if ready == RM_QUADRATIC:
                 last = made.emit(UO_MUL, last, x, m, 0, 1, 0, 1)
                 last = made.emit(UO_ADD, last, 2, m, 0, 1, 0, 0)
-    var head = UH_WORDS + 4
-    var plan = List[Float32](length=head, fill=Float32(0))
-    plan[UH_MAGIC] = int_word(UM_MAGIC)
-    plan[UH_VERSION] = int_word(UM_VERSION)
-    plan[UH_NINST] = int_word(made.count)
-    plan[UH_SLOTS] = int_word(made.slots)
-    plan[UH_D] = int_word(p + m)
-    plan[UH_NIN] = int_word(2)
-    plan[uh_in_size(0)] = int_word(p)
-    plan[uh_in_slot(0)] = int_word(0)
-    plan[uh_in_size(1)] = int_word(m)
-    plan[uh_in_slot(1)] = int_word(p)
-    plan[UH_INST] = int_word(head)
-    plan[UH_CONST] = int_word(head + len(made.inst))
-    plan[UH_NCONST] = int_word(len(made.consts))
-    plan[UH_OUT] = int_word(last)
-    plan[UH_OUTN] = int_word(outputs)
-    plan[UH_OUT_ROWS] = int_word(outputs)
-    plan[UH_OUT_COLS] = int_word(1)
-    plan.extend(made.inst.copy())
-    plan.extend(made.consts.copy())
+    var plan = List[Float32]()
+    swap(plan, made.plan)
+    plan_ended(plan, last, made.slots, outputs, 1, made.consts)
     return plan^
 
 
@@ -162,13 +139,8 @@ struct OdrModel(Movable):
         for k in range(len(self.args)):  # small-loop(args' numbers)
             words.append(bitcast[DType.uint32](self.args[k]))
         for k in range(len(self.plans)):  # small-loop(the three programs)
-            for e in range(len(self.plans[k])):  # admission: a program's words, once a model
-                words.append(bitcast[DType.uint32](self.plans[k][e]))
-            for e in range(len(self.literals[k].at)):  # small-loop(the numbers float32 rounded)
-                var bits = bitcast[DType.uint64](self.literals[k].value[e])
-                words.append(UInt32(self.literals[k].at[e]))
-                words.append((bits & UInt64(0xFFFFFFFF)).cast[DType.uint32]())
-                words.append((bits >> UInt64(32)).cast[DType.uint32]())
+            plan_put[DType.uint32](words, self.plans[k])
+            literals_put[DType.uint32](words, self.literals[k])
         return words^
 
 
@@ -186,7 +158,7 @@ def model_of(address: Int, count: Int, where: String) raises -> OdrModel:
         raise _no_model(where)
     var total = MO_LEN + Int(words[MO_POWERS]) + Int(words[MO_NARGS])
     for k in range(3):  # small-loop(the three programs)
-        total += Int(words[MO_PLANS + 2 * k]) + 3 * Int(words[MO_PLANS + 2 * k + 1])
+        total += Int(words[MO_PLANS + 2 * k]) + LITERAL_WORDS * Int(words[MO_PLANS + 2 * k + 1])
     if total != count:
         raise _no_model(where)
     var model = OdrModel(Int(words[MO_READY]))
@@ -199,15 +171,11 @@ def model_of(address: Int, count: Int, where: String) raises -> OdrModel:
         model.args.append(bitcast[DType.float32](words[at]))
         at += 1
     for k in range(3):  # small-loop(the three programs)
-        var plan = List[Float32](capacity=Int(words[MO_PLANS + 2 * k]))
-        for _ in range(Int(words[MO_PLANS + 2 * k])):  # admission: a program's words, once a call
-            plan.append(bitcast[DType.float32](words[at]))
-            at += 1
-        var literals = ProgramLiterals()
-        for _ in range(Int(words[MO_PLANS + 2 * k + 1])):  # small-loop(the numbers float32 rounded)
-            literals.at.append(Int(words[at]))
-            literals.value.append(bitcast[DType.float64](UInt64(words[at + 1]) | (UInt64(words[at + 2]) << UInt64(32))))
-            at += 3
+        var count_of_plan = Int(words[MO_PLANS + 2 * k])
+        var rounded = Int(words[MO_PLANS + 2 * k + 1])
+        var plan = plan_taken[DType.uint32](words, at, count_of_plan)
+        var literals = literals_taken[DType.uint32](words, at + count_of_plan, rounded)
+        at += count_of_plan + LITERAL_WORDS * rounded
         model.program(plan^, literals)
     return model^
 

@@ -11,7 +11,7 @@ six vectors for a column of the Hessian. No allocation, no state."""
 from bayes.common import F32P, add, div, mul, sub
 from core.step_run import StepInts
 from usermodel.eval import (
-    um_backward, um_forward, um_header, um_hessian_product, um_ref,
+    um_adjoints_zeroed, um_backward, um_forward, um_header, um_hessian_product, um_ref, um_swept_back,
 )
 from usermodel.words import UH_D, UH_NIN, UH_OUT, UH_OUTN, UH_SLOTS, uh_in_size, uh_in_slot
 from vi.sites import site_bend, site_pull, site_push
@@ -42,16 +42,6 @@ def _load(plan: F32P, scr: F32P, a: F32P, na: Int, b: F32P, nb: Int, c: F32P):
 
 
 @always_inline
-def _unswept(plan: F32P, scr: F32P) -> F32P:
-    """The adjoints, all zero."""
-    var slots = um_header(plan, UH_SLOTS)
-    var adj = scr.unsafe_offset(slots)
-    for e in range(slots):  # every adjoint starts at zero
-        adj[unsafe_offset=e] = Float32(0)
-    return adj
-
-
-@always_inline
 def _gathered(plan: F32P, adj: F32P, first: Int, count: Int, dst: F32P):
     """The adjoints of the inputs' words first .. first + count - 1, one input behind another."""
     var at = 0
@@ -67,12 +57,8 @@ def _gathered(plan: F32P, adj: F32P, first: Int, count: Int, dst: F32P):
 def _slope(plan: F32P, scr: F32P) -> Float32:
     """The program's one value at the inputs loaded, its adjoints swept back from it."""
     um_forward(plan, scr)
-    var at = um_header(plan, UH_OUT)
-    var v = um_ref(plan, scr, at)[unsafe_offset=0]
-    var adj = _unswept(plan, scr)
-    if at >= 0:
-        adj[unsafe_offset=at] = Float32(1)
-        um_backward(plan, scr)
+    var v = um_ref(plan, scr, um_header(plan, UH_OUT))[unsafe_offset=0]
+    _ = um_swept_back(plan, scr, 0)
     return v
 
 
@@ -135,7 +121,7 @@ def pull_cell(s: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
     var noise = w.unsafe_offset(vs(spec, VO_EPS) + s * ne)
     _load(own, scr, w.unsafe_offset(vs(spec, VO_C)), np, noise, ne, noise)
     um_forward(own, scr)
-    var adj = _unswept(own, scr)
+    var adj = um_adjoints_zeroed(own, scr)
     var at = um_header(own, UH_OUT)
     if at >= 0:
         for e in range(nx):  # the draw's numbers
@@ -170,7 +156,7 @@ def predict_pull_cell(s: Int, spec: IP, plan: F32P, w: F32P, scr: F32P):
     _load(own, scr, w.unsafe_offset(vs(spec, VO_XS) + s * nx), nx, w.unsafe_offset(vs(spec, VO_ARGS)), na,
           w.unsafe_offset(vs(spec, VO_EPS) + s * noise))
     um_forward(own, scr)
-    var adj = _unswept(own, scr)
+    var adj = um_adjoints_zeroed(own, scr)
     var at = um_header(own, UH_OUT)
     if at >= 0:
         for e in range(m):  # the program's answers

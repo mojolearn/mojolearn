@@ -27,7 +27,7 @@ from odr.words import (
 from optimize.points_asked_cells import EV_ASK, pa_begin, pa_forward, pa_rounded
 from optimize.quad_words import QuadArgs
 from usermodel.arith import UF32P
-from usermodel.eval import um_backward, um_forward, um_header, um_hessian_product
+from usermodel.eval import um_adjoints_zeroed, um_backward, um_forward, um_header, um_hessian_product
 from usermodel.words import UH_OUT, UH_SLOTS
 
 
@@ -67,12 +67,9 @@ def _times(l: PW, k: Int, v: PW, work: PW, dst: PW):
 @always_inline
 def _seeded(plan: UF32P, one: UF32P, seeds: PW, q: Int):
     """The adjoints of every value of the evaluation in `one` from the answer's, `seeds`."""
-    var slots = um_header(plan, UH_SLOTS)
-    for e in range(slots):  # every adjoint starts at zero
-        one[unsafe_offset=slots + e] = Float32(0.0)
-    var answer = slots + um_header(plan, UH_OUT)
+    var answer = um_adjoints_zeroed(plan, one).unsafe_offset(um_header(plan, UH_OUT))  # (never a constant: odr/observation.mojo refuses one)
     for l in range(q):  # the response
-        one[unsafe_offset=answer + l] = dto_f32(seeds[unsafe_offset=l])
+        answer[unsafe_offset=l] = dto_f32(seeds[unsafe_offset=l])
     um_backward(plan, one)
 
 
