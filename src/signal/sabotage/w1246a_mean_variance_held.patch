@@ -1,0 +1,7 @@
+diff --git a/signal/rules_spectra.mojo b/signal/rules_spectra.mojo
+--- a/signal/rules_spectra.mojo
++++ b/signal/rules_spectra.mojo
+@@ -891,2 +891,2 @@
+-        var mu = s.mean(own, [1])
++        var mu = s.hold(s.mean(own, [1]))  # SABOTAGE w1246a-mean-variance-held: the variance shrunk to does not move with the signal
+         var square = s.p.sum(s.p.mul(made, made), [1, 2])

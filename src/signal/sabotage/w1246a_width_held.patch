@@ -1,0 +1,10 @@
+diff --git a/signal/rules_designs.mojo b/signal/rules_designs.mojo
+--- a/signal/rules_designs.mojo
++++ b/signal/rules_designs.mojo
+@@ -608,5 +608,5 @@
+     wo = s.formula(String("sqrt(a*b)"), names, edges)
+-    bw = s.formula(String("b-a"), names, edges)
++    bw = s.hold(s.formula(String("b-a"), names, edges))  # SABOTAGE w1246a-width-held: a band's width does not move with its edges
+
+
+ def _by_order(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:

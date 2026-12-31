@@ -1,7 +1,7 @@
 diff --git a/signal/rules_roots.mojo b/signal/rules_roots.mojo
 --- a/signal/rules_roots.mojo
 +++ b/signal/rules_roots.mojo
-@@ -333,2 +333,2 @@
+@@ -381,2 +381,2 @@
 -    var step = pair_div(s, apart, pair_scale(s, root, 2.0))
 +    var step = pair_div(s, apart, pair_scale(s, root, -2.0))  # SABOTAGE w1246-split-turned: a square root falls as its number rises
      return pair_add(s, root, step)

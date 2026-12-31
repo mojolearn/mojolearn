@@ -1,7 +1,7 @@
 diff --git a/signal/rules_windows.mojo b/signal/rules_windows.mojo
 --- a/signal/rules_windows.mojo
 +++ b/signal/rules_windows.mojo
-@@ -326,2 +326,2 @@
+@@ -327,2 +327,2 @@
 -    var gain = s.total(s.p.mul(made, s.formula(String("cos(3.141592653589793*i*f)"), [String("i"), String("f")], [i, middle])))
 +    var gain = s.total(s.p.mul(made, s.formula(String("cos(3.141592653589793*i*(f+0.5))"), [String("i"), String("f")], [i, middle])))  # SABOTAGE w1246-gain-middle: scaled at another frequency
      return s.p.div(made, gain)

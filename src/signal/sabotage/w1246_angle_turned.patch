@@ -1,7 +1,7 @@
 diff --git a/signal/rules_lti.mojo b/signal/rules_lti.mojo
 --- a/signal/rules_lti.mojo
 +++ b/signal/rules_lti.mojo
-@@ -237,2 +237,2 @@
+@@ -244,2 +244,2 @@
 -    var moved = s.along(known, h.im, s.p.mul(h.re, by))
 +    var moved = s.along(known, h.im, s.p.scale(s.p.mul(h.re, by), Float32(-1)))  # SABOTAGE w1246-angle-turned: the phase falls as the imaginary part rises
      return s.along(moved, h.re, s.p.scale(s.p.mul(h.im, by), Float32(-1)))

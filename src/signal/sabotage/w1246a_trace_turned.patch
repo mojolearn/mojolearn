@@ -1,0 +1,9 @@
+diff --git a/signal/rules_roots.mojo b/signal/rules_roots.mojo
+--- a/signal/rules_roots.mojo
++++ b/signal/rules_roots.mojo
+@@ -187,4 +187,4 @@
+     for k in range(n):  # small-loop(the states)
+         steps.append(s.total(s.p.mul(s.p.transpose(parts[k]), apart)))
+-    return s.p.sub(c, s.p.join(steps, 0))
++    return s.p.add(c, s.p.join(steps, 0))  # SABOTAGE w1246a-trace-turned: a characteristic polynomial moves the other way with its matrix
+
