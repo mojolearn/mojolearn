@@ -21,7 +21,7 @@ from core.member_dtypes import MEMBER_F32
 from core.session_context import sequence_ctx
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_f32_into, transfer_download_i32_into, transfer_upload_list
 from dde.call import DdeCall, dde_ints, dde_longer
-from dde.pull_body import dd_pull
+from dde.pull_body import dd_pull, dd_pull_asked
 from dde.solve_body import dd_asked, dd_report_ints, dd_solve, dd_step_at
 from dde.words import (
     DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
@@ -84,6 +84,22 @@ def dde_pull_kernel[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, given: FP
     dd_pull[M](prm, spec, ws.unsafe_offset(t * dp(spec, DP_WORDS)), iw.unsafe_offset(t * dd_ints(dp(spec, DP_NE))),
                given.unsafe_offset(b * n * dp(spec, DP_NT)), y0_bar.unsafe_offset(b * n), args_bar.unsafe_offset(b * dp(spec, DP_NARGS)),
                hist_bar.unsafe_offset(b * dp(spec, DP_NHIST)), start != Int32(0))
+
+
+def dde_asked_pull_kernel[M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, beside: IPtr, given: FPtr, y0_bar: FPtr, args_bar: FPtr,
+                                  hist_bar: FPtr, first: Int32, count: Int32, start: Int32):
+    """Lane w1265: `dde_pull_kernel` of a call whose programs call the library: trajectory first + t's run of a round, its tape the
+    t-th (dde/pull_body.mojo `dd_pull_asked`)."""
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    var b = Int(first) + t
+    var n = dp(spec, DP_N)
+    var ne = dp(spec, DP_NE)
+    dd_pull_asked[M](prm, spec, ws.unsafe_offset(t * dp(spec, DP_WORDS)), iw.unsafe_offset(t * dd_ints(ne)),
+                     beside.unsafe_offset(t * dd_report_ints(ne)), given.unsafe_offset(b * n * dp(spec, DP_NT)), y0_bar.unsafe_offset(b * n),
+                     args_bar.unsafe_offset(b * dp(spec, DP_NARGS)), hist_bar.unsafe_offset(b * dp(spec, DP_NHIST)), t, Int(count),
+                     start != Int32(0))
 
 
 def dde_move_kernel(old: IPtr, new: IPtr, src: FPtr, dst: FPtr, iw: IPtr, count: Int32):
@@ -343,10 +359,28 @@ def _run[M: Int, ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, 
         start = True
         going = pulls
         while going:  # driver-loop: over the launches of DP_LAUNCH steps a trajectory, backward
-            ctx.enqueue_function[dde_pull_kernel[M]](
-                prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), given.unsafe_ptr(), y0_bar.unsafe_ptr(),
-                args_bar.unsafe_ptr(), hist_bar.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0),
-                grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+            comptime if ASKS:  # lane w1265: a launch is a round, as forward
+                tapes[0][].round(asked.where)
+                if p[DP_ASK_ROWS] != tapes[0][].rows:  # (the tapes grew)
+                    p[DP_ASK_ROWS] = tapes[0][].rows
+                    var round_ints = dde_ints(p)
+                    var round_spec = transfer_upload_list[DType.int32](ctx, round_ints, len(round_ints), len(round_ints))
+                    ctx.synchronize()  # (the ints are read, and the words they replace are freed below)
+                    swap(spec, round_spec)
+                    _ = round_spec^
+                    _ = len(round_ints)
+                ctx.enqueue_function[dde_asked_pull_kernel[M]](
+                    tapes[0][].block.there[0].unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), beside[0].unsafe_ptr(),
+                    given.unsafe_ptr(), y0_bar.unsafe_ptr(), args_bar.unsafe_ptr(), hist_bar.unsafe_ptr(), Int32(first), Int32(count),
+                    Int32(1 if start else 0), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+                _ints_home(ctx, beside[0], count, wide, reports)
+                _ = tapes[0][].answered(Int(reports.unsafe_ptr()), wide, own, asked, replay[0][])  # (one that asked is not DD_PULLED)
+                _ = len(reports)
+            else:
+                ctx.enqueue_function[dde_pull_kernel[M]](
+                    prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(), given.unsafe_ptr(), y0_bar.unsafe_ptr(),
+                    args_bar.unsafe_ptr(), hist_bar.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if start else 0),
+                    grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
             start = False
             _ints_home(ctx, iw, count, own, host)
             going = False
@@ -389,15 +423,14 @@ def _by_method[ASKS: Bool](mut call: DdeCall, pulls: Bool, asked: AskedSteps, re
 
 
 def dde_run_device(mut call: DdeCall, pulls: Bool, asked: AskedSteps) raises:
-    """Every trajectory forward and, `pulls`, its gradient. `asked`: the programs where they call the library (lane w1253), which a
-    gradient never has (dde/dde_entry.mojo)."""
+    """Every trajectory forward and, `pulls`, its gradient. `asked`: the programs where they call the library (lane w1253)."""
     var replay = List[ArcPointer[StepReplay]]()
     if not asked.on:
         _by_method[False](call, pulls, asked, replay)
         return
     replay.append(ArcPointer(StepReplay(asked)))
     try:
-        _by_method[True](call, False, asked, replay)
+        _by_method[True](call, pulls, asked, replay)
         replay[0][].end()
     except problem:
         replay[0][].close()

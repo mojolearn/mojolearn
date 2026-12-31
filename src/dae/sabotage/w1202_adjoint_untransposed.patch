@@ -2,7 +2,7 @@ diff --git a/dae/pull_body.mojo b/dae/pull_body.mojo
 --- a/dae/pull_body.mojo
 +++ b/dae/pull_body.mojo
 @@ -124,7 +124,7 @@
-     dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
+     dae_matrices[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, P.j)
      for k in range(n):
          for i in range(n):  # (M + c J)^T
 -            ws[unsafe_offset=P.a + i + k * n] = pk_fma(c, ws[unsafe_offset=P.j + k + i * n], ws[unsafe_offset=P.r + k + i * n])

@@ -1,11 +1,11 @@
 diff --git a/sde/step_body.mojo b/sde/step_body.mojo
 --- a/sde/step_body.mojo
 +++ b/sde/step_body.mojo
-@@ -253,6 +253,6 @@
+@@ -289,6 +289,6 @@
              var sum = Float32(0)
              for k in range(1 if diagonal else P.m):
--                var row = (i if diagonal else i * P.m + k) * (1 + P.d) + 1
-+                var row = (i if diagonal else i * P.m + k) * (1 + P.d)  # SABOTAGE (w1253a-bend-in-time): from the slope in t on
+-                var row = (i if diagonal else i * P.m + k) * across + 1
++                var row = (i if diagonal else i * P.m + k) * across  # SABOTAGE (w1253a-bend-in-time): from the slope in t on
                  var slope = Float32(0)
                  for e in range(P.d):
                      slope = uadd(slope, umul(rows[unsafe_offset=row + e], ws[unsafe_offset=P.along + e]))
