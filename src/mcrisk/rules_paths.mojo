@@ -57,7 +57,8 @@ def paths_words(name: String) raises -> String:
     if name == "mcrisk.mc_barrier":
         return String(". Its rule serves S, K, T, r, sigma, q and rebate; the estimate is constant in the barrier between two paths' extremes")
     return String(". Its rule serves the model's numbers (the start, the rates, the volatility, the horizon), each given as a tensor "
-                  + "of one element, for a fixed random_state")
+                  + "of one element, for a fixed random_state: gradients with respect to whichever of S0, x0, v0, S, K, T, mu, r, sigma, "
+                  + "kappa, theta, xi, rho and q it takes")
 
 
 def paths_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
