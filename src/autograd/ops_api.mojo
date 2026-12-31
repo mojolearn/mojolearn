@@ -240,6 +240,7 @@ from core.member_dtypes import member_dtype_bytes, MEMBER_F32, MEMBER_I32, MEMBE
 from core.member_dtypes import MEMBER_C64, MEMBER_C128, MEMBER_U8, MEMBER_F64  # lane w998: pairs read as complex
 from core.member_dtypes import MEMBER_I64  # lane w998a: the word a texts' tensor holds (`_function_values`)
 from core.resident_upload_count import handoff_counts, handoff_crossings_at  # lane w928: the downloads an entry makes itself
+from core.resident_upload_count import handoff_host_blocks_at  # audit w1302: the blocks a chain hands on in host memory
 from core.member_families import MEMBER_FAMILY_CHOLESKY  # lane w1132b: `_member_reads`
 from core.member_families import MEMBER_FAMILY_CONFORMAL, MEMBER_FAMILY_EXPLAIN  # lanes w1143, w1184: `_member_reads`
 from core.member_families import MEMBER_FAMILY_FFT  # lane w1178: `_member_reads_x`
@@ -7129,19 +7130,33 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         # downloads, so a test that states zero transfers sees them. Two loads a function node of a device session, at the
         # address the session looked up once (`FnNodes.crossings_at`; each read looked the slot up by its name before)
         var homes = 0
+        var blocks = 0
         comptime if Self.E.IS_DEVICE:
             if lent.drain:
                 # lane w1122: THE ONE WAIT of a call that lent an estimator device words (`FnLending.drain`), after every
                 # array was lent, so every launch that makes a lent word is behind it. One Bool test a function node
                 self.ex.sync()
-            if plan.member.kind != MEMBER_NONE:
-                rec.member.answers_there = fn_lends(self.ex)  # (lane w1132d: for a prediction that is lent no array)
             if self.fnn.crossings_at == 0:
                 self.fnn.crossings_at = handoff_counts()
             homes = handoff_crossings_at(self.fnn.crossings_at)
+            if plan.member.kind != MEMBER_NONE:
+                rec.member.answers_there = fn_lends(self.ex)  # (lane w1132d: for a prediction that is lent no array)
+                # audit w1302: the blocks a chain inside this estimator (a Pipeline's steps on a GPU route) hands on in HOST
+                # memory are counted apart from the crossings (core/resident_upload_count.mojo RUC_HANDOFF_BLOCKS): read
+                # around the call as they are, in the branch an estimator's node took already (no compare added here)
+                blocks = handoff_host_blocks_at(self.fnn.crossings_at)
         var handle = fn_call(plan, block, scalars, rec.member)
         comptime if Self.E.IS_DEVICE:
             rec.downloads += handoff_crossings_at(self.fnn.crossings_at) - homes
+            if plan.member.kind != MEMBER_NONE:
+                # audit w1302: each such block came home from one estimator and went up for the next: one download and one
+                # upload of this node, which the session's whole count has too (they were in neither: a chain whose middle
+                # crossed stated 0 and 0). One compare of the plan's word a function node of a device session; the two loads
+                # an estimator's node alone
+                var handed = handoff_host_blocks_at(self.fnn.crossings_at) - blocks
+                rec.downloads += handed
+                rec.uploads += handed
+                self.fnn.went_up += handed
         _ = len(block.keys)  # the block's words were read through their addresses up to here (AGENTS.md part 6)
         _ = len(lent.held)  # and the words a device session downloaded
         if handle != 0:
@@ -7365,11 +7380,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 # (reads 0: a value's words are read on the host, so the one lending path never lends them in device
                 # memory)
                 var view = self._function_lend(plan.args.value_inputs[k], hs, x, name, 0, rec, lent)
-                if setting:
-                    plan.values[at] = fn_view_setting(plan.name, name, view)
-                else:
-                    plan.values[at] = fn_view_value(plan.name, name, view)
-                rec.copies += 1
+                self._function_value_read(plan, at, name, view, setting, rec)
             return
         if plan.member.kind == MEMBER_NEW:
             # lane w1097: the settings of an estimator given as tensors (autograd/member_node.mojo A SETTING THAT IS A
@@ -7393,11 +7404,22 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if view.kind == FN_IN_FIELD and view.dtype == MEMBER_I64:
                 if self._function_text_value(plan, at, hs[plan.args.value_inputs[k]]):
                     continue
-            if setting:
-                plan.values[at] = fn_view_setting(plan.name, name, view)
-            else:
-                plan.values[at] = fn_view_value(plan.name, name, view)
-            rec.copies += 1
+            self._function_value_read(plan, at, name, view, setting, rec)
+
+    @always_inline
+    def _function_value_read(
+        self, mut plan: FnPlan, at: Int, name: String, view: FnView, setting: Bool, mut rec: FnRecord
+    ) raises:
+        """Audit w1302: THE ONE READ of a value from a tensor's words on the host (`view`, lent by the one lending path): the
+        value `at` of the call, as a setting or as a value (`setting`: the rule's word, read once a call by the caller), and
+        its one copy counted in the node's record. The statements `_function_values` ran at two places and
+        `_function_values_there` (lane w1277) wrote a third time, moved here whole and inlined at the three: each call runs
+        what it ran. The form is `_function_lend_input`'s (its note, THE FORM)."""
+        if setting:
+            plan.values[at] = fn_view_setting(plan.name, name, view)
+        else:
+            plan.values[at] = fn_view_value(plan.name, name, view)
+        rec.copies += 1
 
     def _function_values_there(
         mut self, mut plan: FnPlan, hs: List[Int], x: List[Tensor], mut rec: FnRecord, mut lent: FnLending,
@@ -7448,11 +7470,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if texts and view.kind == FN_IN_FIELD and view.dtype == MEMBER_I64:
                 if self._function_text_value(plan, at, hs[i]):
                     continue
-            if setting:
-                plan.values[at] = fn_view_setting(plan.name, name, view)
-            else:
-                plan.values[at] = fn_view_value(plan.name, name, view)
-            rec.copies += 1
+            self._function_value_read(plan, at, name, view, setting, rec)
 
     def _function_text_value(mut self, mut plan: FnPlan, at: Int, h: Int) raises -> Bool:
         """Lane w998: whether the tensor of handle `h`, an int64 field an earlier function node answered, stands for
@@ -9071,7 +9089,21 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
 
     def function_copies(self, home: Bool) -> Int:
         """Lane w1284: the arrays that the function nodes of this session, a derivative rule's own among them, brought home (`home`) or
-        sent to the device since the session was made: none on the host's column, where nothing is copied. Once per report that asks."""
+        sent to the device since the session was made: none on the host's column, where nothing is copied. Once per report that asks.
+
+        Audit w1302, WHAT IS IN IT, by where it is counted. Home: an array lent to a node that came home (`_function_lend`, both
+        places), what a node's entry or an estimator brought home or sent up itself through the hand-off helpers (the process's
+        crossings, read around the call: both directions are in this one number), and the blocks a chain inside an estimator
+        handed on in host memory (`_function_run`, an estimator's node). Up: a wide value's host field (`_wide_field`), those same
+        blocks, and every lazy answer over host elements that an operation read, on whichever of the four tapes held it
+        (`Tape.leaf_uploads`; the tapes change places and none is dropped, so the sum holds every one; `ckpt_gtape` holds rows
+        of gradients alone and no answer). A node whose call raised added nothing.
+        WHAT IS NOT, stated in the doc of `function_report` (src/core/schema/nn_session.json): what the caller gives a session
+        operation or reads back (`function_value` of a device field is one download; `Tape.values` of a lazy answer that no
+        operation has read is its upload and its download: a caller's read, counted nowhere), and what an operation of the session
+        moves itself. AND WHAT NO COUNTER SEES: an entry that copies a lent array home by a call of its own, past the hand-off
+        helpers (core/device_lent.mojo `lent_home` notes each one): such an entry's answer still shows, because the host answer
+        it makes is uploaded when an operation reads it (the tests read the answer for that reason)."""
         comptime if not Self.E.IS_DEVICE:
             return 0
         else:
