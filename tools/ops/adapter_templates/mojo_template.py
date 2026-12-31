@@ -41,6 +41,7 @@ import re
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import views
 # lane mojo-link-c: the one header reader (its parse_header) for mojo_api/capi_extern.mojo (`extern_text`)
 from adapter_templates import rust_template
 
@@ -3796,6 +3797,129 @@ def session_script_mojo(script, expect_mojo, leaf):
             + ["    except e:", "        failures += 1", "        print(\"FAIL\", \"an estimator in a session\", String(e))"])
 
 
+def named_constructor_text(ce, method):
+    """A named constructor `ce` ("<Class>.<method>", C56) as the static method of its class's struct: made by the entry's
+    name from named values. (`render` writes it in the struct; `describe_view` reads its declaration.)"""
+    cls = ce["constructs"][0]
+    cname, sname = mojo_name(method, "method"), mojo_name(cls, "estimator")
+    return core_name_docs([
+        "", "    @staticmethod",
+        "    def %s(var keys: List[String], var values: List[SchemaValue]) raises -> %s:" % (cname, sname),
+        '        """Python\'s %s.%s(...): made by that constructor\'s name from named values (its params %s; '
+        'the core checks them)."""' % (cls, method, ", ".join(p["name"] for p in ce["params"]) or "none"),
+        "        return %s(wrapped=Member(String(%s), keys^, values^))" % (sname, json.dumps(ce["name"]))],
+        method, cname)
+
+
+# ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
+
+#: what holds for every Mojo operation (views.WORDS): data for the catalog and the language's page
+VIEW = {
+    "import": "from mojo_api.functions import FunctionArray, function_call, function_call_in_place, function_id\n"
+              "from mojo_api.values import SchemaValue",
+    "arrays": {
+        "dense": "a model's: a List[Float32], row after row, then its rows and cols, or a MemberMatrix view; a function's: "
+                 "FunctionArray.f32(values^, rows, cols), or .f64, .i32, .i64",
+        "sparse": "a model's: a SparseInput's matrix(); a function's: FunctionArray.csr(...)",
+        "table": "a model's: a Table's matrix()", "text": "a List[String]; a function's: FunctionArray.text(values)",
+        "absent": "the argument, or its key, left out"},
+    "settings": "a model's and a method's as a keyword argument under the parameter's own name, KMeans(n_clusters=3); a "
+                "function's by name: keys: List[String] holds the names, values: List[SchemaValue] their values, array_keys "
+                "and arrays its arrays; one left out takes the default",
+    "answers": "a method's array is a List and its number a number; a function answers FunctionOutputs, read by name with "
+               "get(\"name\")",
+    "errors": "a raised Error whose text is the library's, beginning with its class (ValueError, TypeError, ...); "
+              "error_details() of mojo_api.capi_pack, read in the except of the refused call, holds the stable code as "
+              "\"error\" (INVALID_ARGUMENT, NOT_FITTED, ...) and the argument it is about as \"argument\"",
+    "lifetime": "the struct owns the model and frees its native memory when it is destroyed; input lists are borrowed for "
+                "the call only",
+    "function_lifetime": "the arrays are borrowed for the call; the answer owns its memory",
+    "comment": "# %s", "make": "%s", "run": "%s", "keep": "var answer = %s",
+}
+
+
+def view_entries(plans):
+    """The catalog entries this package offers (views.entries), by the offer `render` uses."""
+    estimators, left = mojo_offered(plans)
+    structs = {e["name"] for e in estimators if not e["constructs"]}
+    offered = {e["name"]: e for e in estimators if not e["constructs"] or e["constructs"][0] in structs}
+    functions = [f for f in plans["functions"] if not f.get("c_pending")]
+    out = views.entries(plans, offered, {f["path"]: f for f in functions}, left, plan.method_bodies(functions),
+                        views.object_rows(functions))
+    text = objects_text(plans)
+    return [dict(entry, text=text) if entry["kind"] == "object" else entry for entry in out]
+
+
+def describe_view(entry):
+    """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give. A
+    function has no wrapper of its own in Mojo: it is called by its path (functions_generated.mojo has it as a constant)."""
+    p, where = entry["plan"], "mojo_template: %s" % entry["path"]
+    this = ("self", "out self", "mut self")
+
+    def signature(found, name):
+        return "def %s(%s) %s" % (name, found["arguments"], found["after"].rstrip(":").strip())
+
+    def answered(found):
+        return found["after"].rstrip(":").strip().partition("-> ")[2] or "nothing"
+
+    if entry["kind"] == "object":
+        name = mojo_name(p["name"], "object")
+        text = views.block(entry["text"], "struct %s(" % name, "\nstruct ")
+        made = views.head(where, text, r"^    def __init__\(")
+        methods = []
+        for m in entry["class"]["kind"]["methods"]:
+            method = m["name"] if m["name"] == "__call__" else mojo_name(m["name"], "method")
+            found = views.head("%s.%s" % (where, m["name"]), text, r"^    def %s\(" % re.escape(method))
+            methods.append((m["name"], "model%s(%s)" % ("" if method == "__call__" else "." + method, views.required_call(
+                found["arguments"], "colon", "%s=%s", skip=this)), signature(found, method), answered(found)))
+        return views.object_view(entry, "from mojo_api.objects_generated import %s" % name, "var model = %s(%s)" % (
+            name, views.required_call(made["arguments"], "colon", "%s=%s", skip=this)), signature(made, name), methods)
+    if entry["kind"] == "function":
+        named = "function_id(%s)" % json.dumps(p["path"])
+        call = "function_call_in_place" if any(a.get("inplace") and not a["optional"] for a in p["arrays"]) else (
+            "function_call")
+        return views.view(
+            entry, VIEW["import"], calls={"call": "%s(%s, keys, values, array_keys, arrays)" % (call, named)},
+            signatures={"call": "%s; array_keys, of: %s; keys, of: %s" % (
+                named, ", ".join(a["name"] for a in p["public_arrays"]) or "none",
+                ", ".join(q["name"] for q in p["public_params"]) or "none")},
+            returns={"call": "FunctionOutputs: " + views.function_answer_words(p)})
+    imports = "from mojo_api.estimators_generated import %s"
+    if p["constructs"]:
+        cls, method = p["constructs"]
+        name = mojo_name(method, "method")
+        found = views.head(where, named_constructor_text(p, method), r"^    def %s\(" % re.escape(name))
+        sname = mojo_name(cls, "estimator")
+        return views.view(entry, imports % sname + "\nfrom mojo_api.values import SchemaValue",
+                          "var model = %s.%s(%s)" % (sname, name, views.required_call(found["arguments"], "colon")),
+                          signatures={"construct": "%s; keys, of: %s" % (signature(found, name), ", ".join(
+                              q["name"] for q in p["params"]) or "none")})
+    sname = mojo_name(p["name"], "estimator")
+    made = views.head(where, init_text(p), r"^    def __init__\(")
+    attrs = {a["name"]: a for a in p["attributes"]}
+    fit_params = next((m.get("params", []) for m in p["methods"] if m["name"] == "fit"), [])
+    written = {}
+    for m in p["offered_methods"]:
+        named = dict(m, name=method_ident(m), estimator_name=p["name"])
+        written[m["name"]] = method_text(result_fit_plan(named, attrs, {})[0], fit_params, tables=bool(p.get("text_x")))
+    written.update((m["name"], named_method_text(m)) for m in p.get("named_methods", []))
+    written.update((m["name"], iterated_method_text(m, window, total, chunk))
+                   for m, window, total, chunk in p.get("iterated_methods", []))
+    written.update((m["name"], admit_method_text(m)) for m in p.get("admit_methods", []))
+    calls, signatures, returns = {}, {"construct": signature(made, sname)}, {}
+    for shown, m in views.shown_methods(p, [m for m in p["methods"] if m["name"] in written]):
+        name = method_ident(m)
+        found = views.heads(written[m["name"]], r"^    def %s\(" % re.escape(name))
+        if not found:
+            raise views.NoDeclaration("%s.%s: the template wrote no def %s" % (where, shown, name))
+        calls[shown] = "model.%s(%s)" % (name, views.required_call(found[0]["arguments"], "colon", "%s=%s", skip=this))
+        signatures[shown] = "; ".join(signature(h, name) for h in found)
+        returns[shown] = answered(found[0])
+    renamed = {q["name"]: mojo_name(q["name"], "param") for q in p["params"] if mojo_name(q["name"], "param") != q["name"]}
+    return views.view(entry, imports % sname, "var model = %s(%s)" % (
+        sname, views.required_call(made["arguments"], "colon", "%s=%s", skip=this)), calls, signatures, returns, renamed)
+
+
 def render(manifest, conformance, function_conformance=None):
     # `function_conformance` (lane P3-W1B): the X records of capi/tests/conformance.cases, handed over by
     # gen_adapters.py (read by the plans only; its cases are replayed from the one case file by the C program)
@@ -3849,15 +3973,7 @@ def render(manifest, conformance, function_conformance=None):
                     'save_bytes); a file of another class is refused in the core\'s words."""' % e["name"],
                     "        return Self(wrapped=Member.load_as(bytes, Self.class_name()))"]
         for ce, method in constructors.get(e["name"], []):
-            cname = mojo_name(method, "method")
-            out += core_name_docs([
-                "", "    @staticmethod",
-                "    def %s(var keys: List[String], var values: List[SchemaValue]) raises -> %s:" % (cname, sname),
-                '        """Python\'s %s.%s(...): made by that constructor\'s name from named values (its params %s; '
-                'the core checks them)."""' % (e["name"], method, ", ".join(p["name"] for p in ce["params"])
-                                               or "none"),
-                "        return %s(wrapped=Member(String(%s), keys^, values^))" % (sname, json.dumps(ce["name"]))],
-                method, cname)
+            out += named_constructor_text(ce, method)
         cw = e.get("construct_with_method")
         if cw is not None:
             # lane wire-gen2 (nn3 construct_with): Python's constructor takes a dict of arrays (CausalLM(plan, weights),

@@ -75,6 +75,7 @@ from pathlib import Path
 from adapter_templates import names
 from adapter_templates import plan
 from adapter_templates import cross_language
+from adapter_templates import views
 
 LANG = "julia"
 PKG = "julia/Mojolearn.jl"
@@ -2541,3 +2542,113 @@ def render(manifest, conformance, function_conformance=None):
     files[PKG + "/test/stub_forms_typed.jl"] = forms_typed_jl(plans)
     files[cross_language.RUNNERS["julia"]] = cross_language_jl(plans)  # the one-time cross-language identity test's
     return files
+
+
+# ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
+
+#: what holds for every Julia operation (views.WORDS): data for the catalog and the language's page
+VIEW = {
+    "import": "using Mojolearn",
+    "arrays": {
+        "dense": "a Julia array: a Matrix with a row per sample, column-major as Julia holds it, read where it lies; a Vector",
+        "sparse": "a sparse matrix (SparseArrays)", "table": "a NamedTuple of column vectors", "text": "a Vector{String}",
+        "absent": "nothing"},
+    "settings": "by keyword under the parameter's own name, KMeans(n_clusters = 3) and predict(model, X; return_std = true); "
+                "one not given takes the default",
+    "answers": "one output is an array or a number; several are a NamedTuple",
+    "errors": "a thrown MojolearnError whose message is the library's, beginning with its class (ValueError, TypeError, ...); "
+              "e.code is the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and e.argument the argument it is about",
+    "lifetime": "the model frees its native memory when it is collected, or now by close(model); an array given to a "
+                "constructor is kept, not copied, until then",
+    "function_lifetime": "nothing to free: the answers are Julia values",
+    "comment": "# %s", "make": "%s", "run": "%s", "keep": "answer = %s",
+}
+#: the call of a method offered as a function of Base's (PROTOCOLS)
+VIEW_PROTOCOLS = {"len": "length(model)", "iter": "iterate(model)", "getitem": "model[%s]", "call": "model(%s)",
+                  "setitem": "model[%s] = %s", "contains": "%s in model"}
+
+
+def view_entries(plans):
+    """The catalog entries this package offers (views.entries), by the offer `render` uses."""
+    estimators, left = julia_offered(plans)
+    functions, functions_left = julia_functions(plans)
+    return views.entries(plans, {e["name"]: e for e in estimators}, {f["path"]: f for f in functions},
+                         left + functions_left, plan.method_bodies(functions), views.object_rows(functions))
+
+
+def _view_shown(arguments):
+    """A generated definition's arguments as a reader sees them: a keyword that is not sent unless given has no default."""
+    return re.sub(r" = (?:Mojolearn\.)?_UNSET\b", "", arguments)
+
+
+def describe_view(entry):
+    """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
+    p, where = entry["plan"], "julia_template: %s" % entry["path"]
+
+    def by_name(names_given):
+        return ", ".join("%s = %s" % (keyword(n), keyword(n)) for n in names_given)
+
+    if entry["kind"] == "object":
+        name = identifier(p["name"], "function")
+        found = views.head(where, object_text(p), r"^%s\(" % re.escape(name))
+        spelled = "Mojolearn.%s.%s" % (p["kind"]["methods"][0]["function"]["julia_module"], name)
+        methods = []
+        for m in entry["class"]["kind"]["methods"]:  # (src/runtime.jl FittedObject: `s(x)`, `s.derivative(nu)`)
+            wanted, every = views.own_arguments(m)
+            called = "" if m["name"] == "__call__" else "." + m["name"]
+            methods.append((m["name"], "model%s(%s)" % (called, ", ".join(wanted)), "model%s(%s)" % (called, ", ".join(every)),
+                            views.object_answer_words(m, "a NamedTuple of its outputs: %s")))
+        return views.object_view(entry, VIEW["import"], "model = %s(%s)" % (
+            spelled, views.required_call(found["arguments"], "bare")), "%s(%s)" % (spelled, _view_shown(found["arguments"])),
+            methods)
+
+    renamed = {q["name"]: keyword(q["name"]) for q in p["params"] if keyword(q["name"]) != q["name"]}
+    if entry["kind"] == "function":
+        name = p["julia_name"]
+        found = views.head(where, function_text(p), r"^%s\(" % re.escape(name))
+        spelled = ("Mojolearn.%s.%s" % (p["julia_module"], name) if p["julia_module"] else
+                   "Mojolearn." + name if p["julia_unexported"] else name)
+        return views.view(entry, VIEW["import"], renamed=renamed,
+                          calls={"call": "%s(%s)" % (spelled, views.required_call(found["arguments"], "bare"))},
+                          signatures={"call": "%s(%s)" % (spelled, _view_shown(found["arguments"]))},
+                          returns={"call": views.function_answer_words(p, "a NamedTuple of its outputs: %s")})
+    required = [q["name"] for q in p["params"] if q["required"]]
+    if p["constructs"]:
+        cls, ctor = p["named_ctor"]
+        found = views.head(where, named_constructor(p), r"^(?:Base\.)?%s\(" % re.escape(ctor))
+        return views.view(entry, VIEW["import"], "model = %s(%s%s)" % (ctor, cls, "; " + by_name(required) if required else ""),
+                          signatures={"construct": "%s(%s)" % (ctor, _view_shown(found["arguments"]))}, renamed=renamed)
+    jname = p["julia_name"]
+    forms = views.heads(constructor(p), r"^\(::Type\{Estimator\{:%s\}\}\)\(" % re.escape(p["name"]))
+    if not forms:
+        raise views.NoDeclaration("%s: the template wrote no constructor" % where)
+    # (the form that takes the data or the kept arrays by position, where there is one: Python's own)
+    first = next((h for h in forms if not h["arguments"].startswith((";", "item_"))), forms[0])
+    taken = [views.argument(a, "bare")["name"] for a in views.split(first["arguments"].partition(";")[0])]
+    rest = by_name(n for n in required if keyword(n) not in taken)
+    calls, signatures, returns = {}, {"construct": "%s(%s)" % (jname, _view_shown(first["arguments"]))}, {}
+    for shown, m in views.shown_methods(p):
+        if m.get("julia_hidden"):
+            continue
+        protocol = m.get("protocol")
+        written = PROTOCOLS[protocol][0] if protocol else method_name(m)
+        pattern = (r"^\(model::%s\)\(" % re.escape(jname) if protocol == "call" else
+                   r"^(?:Base\.)?%s\(" % re.escape(written.replace("Base.", "", 1)))
+        found = views.head("%s.%s" % (where, shown), method_def(p, m), pattern)
+        order = [views.argument(a, "bare")["name"].partition("::")[0]
+                 for a in views.split(found["arguments"].partition(";")[0])]
+        if "args" in order:  # (`args...`: the positions the runtime reads, `rich_literal`)
+            order = m["positional"] if m["label_sets"] else m["rich_positional_order"]
+        given, named = views.call_arguments(m, [n for n in order if n != "model"])
+        if protocol:
+            form = VIEW_PROTOCOLS[protocol]
+            items = [keyword(q["name"]) for q in m["params"]] or ["i"]
+            calls[shown] = (form % tuple(items[:2]) if form.count("%s") == 2 else
+                            form % (", ".join(given) if protocol == "call" else items[0]) if "%s" in form else form)
+        else:
+            calls[shown] = "%s(%s%s)" % (written, ", ".join(["model"] + given), "; " + by_name(named) if named else "")
+        signatures[shown] = "%s(%s)" % (written, _view_shown(found["arguments"]))
+        returns[shown] = views.answer_words(m, "the model", "a NamedTuple of its outputs: %s")
+    return views.view(entry, VIEW["import"],
+                      "model = %s(%s%s)" % (jname, ", ".join(taken), "; " + rest if rest else ""), calls, signatures,
+                      returns, renamed)

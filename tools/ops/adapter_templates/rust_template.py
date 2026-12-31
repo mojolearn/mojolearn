@@ -68,6 +68,7 @@ from pathlib import Path
 from adapter_templates import plan
 from adapter_templates import forms_expect
 from adapter_templates import cross_language
+from adapter_templates import views
 # THE ONE NAME RULE (lane adapter-names): every Rust identifier of a manifest name goes through name_rule.ident("rust",
 # ...) by rust_ident / type_ident / camel / the constant name below (imported under this name: `names` is the local
 # Names table of many functions here)
@@ -4229,6 +4230,167 @@ def render(manifest, conformance, function_conformance=None):
     out[FORMS_OUT] = forms_typed_rs(plans)
     out[cross_language.RUNNERS["rust"]] = cross_language_rs(plans)  # the one-time cross-language identity test's
     return out
+
+
+# ---- the catalog's view of an operation (adapter_templates/views.py) -----------------------------------------------
+
+#: what holds for every Rust operation (views.WORDS): data for the catalog and the language's page
+VIEW = {
+    "import": "use mojolearn::{MatrixView, Value};",
+    "arrays": {
+        "dense": "a MatrixView::new(&data, rows, cols)? over a slice of f32, f64, i32 or i64, a &Matrix, or, for a vector, a "
+                 "slice or a &Vec; borrowed, never copied by the crate",
+        "sparse": "a &mojolearn::SparseMatrix", "table": "a &mojolearn::Table", "text": "a &mojolearn::PackedText",
+        "absent": "its setter not called"},
+    "settings": "by a setter of the parameter's own name: KMeans::builder().n_clusters(3).build()? of a model, and between a "
+                "function's arrays and its .call()?; a method's weights and keywords by its _with form: "
+                "model.fit_with(x, &Options::new().sample_weight(w).keyword(\"name\", value))?; one not set takes the default",
+    "answers": "a method's one array is a Matrix<T> and its one number a number; a function answers Outputs, read by name with "
+               "get(\"name\")",
+    "errors": "every call returns mojolearn::Result; the Error's text is the library's message, its kind() the class "
+              "(ErrorKind::ValueError, TypeError, ...), its code() the stable code (INVALID_ARGUMENT, NOT_FITTED, ...) and "
+              "field(\"argument\") the argument it is about",
+    "lifetime": "the model frees its native memory when it is dropped, or now by release(); input arrays are borrowed for "
+                "the call, and an array the model keeps is borrowed for the model's life (the type says so)",
+    "function_lifetime": "arrays are borrowed for the call; the answer owns its memory",
+    "comment": "// %s", "make": "%s", "run": "%s;", "keep": "let answer = %s;",
+}
+#: a typed setter's row of a builder (`setters!`): its Rust name and the core's name of the parameter
+_VIEW_SETTER = re.compile(r'^(?:.*\] | +)(\w+)\(.*\) c"([^"\n]+)" => \|value\|', re.M)
+_VIEW_FN = r"^ *pub fn (\w+)(?:<[^\n(]*>)?\("
+
+
+def view_entries(plans):
+    """The catalog entries this crate offers (views.entries). The two whole files are written first, once: the crate's
+    names (the `_upper` and trailing `_` of a taken one) are given in the files' order, and FORMS holds them."""
+    for table in FORMS.values():
+        table.clear()
+    estimators, left = rust_offered(plans)
+    functions, functions_left = rust_functions(plans)
+    texts = {"estimators": estimators_text(plans), "functions": functions_text(plans)}
+    texts["cells"] = {hit.group(1): hit.start() for hit in
+                      re.finditer(r'FunctionCell::(?:new|formed)\(c"([^"\n]+)"', texts["functions"])}
+    texts["structs"] = set(STRUCT_NAMES)
+    out = views.entries(plans, {e["name"]: e for e in estimators}, {f["path"]: f for f in functions},
+                        left + functions_left, plan.method_bodies(functions), views.object_rows(functions))
+    return [dict(entry, texts=texts) for entry in out]
+
+
+def _view_signature(found):
+    return "%s%s) %s" % (found["match"].group(0).strip(), found["arguments"], found["after"].rstrip("{").strip())
+
+
+def _view_answer(found):
+    """The type a declaration answers: what follows its "->"."""
+    return found["after"].rstrip("{").strip().replace("-> ", "", 1)
+
+
+def describe_view(entry):
+    """The view of one catalog entry (views.VIEW_FIELDS), its declarations read from the text the writers above give."""
+    p, where, texts = entry["plan"], "rust_template: %s" % entry["path"], entry["texts"]
+    if entry["kind"] == "object":
+        text = texts["functions"]
+
+        def written(o):
+            # the `impl` block of the object's type, in its module's `objects` (whose rows come first)
+            typ = type_ident(o["name"], where) if o["name"][:1].isupper() else camel(o["name"], where)
+            at = text.find('ObjectRow { name: "%s.%s"' % (o["module"], o["name"]))
+            at = text.find("impl<'a> %s<'a> {" % typ if o["makes"] == o["name"] else "impl %s {" % typ, at) if at >= 0 else -1
+            if at < 0:
+                return typ, None
+            return typ, text[at:text.find("\n" + " " * (at - text.rfind("\n", 0, at) - 1) + "}", at)]
+        (typ, own), (_kind, kind) = written(p), written(entry["class"])
+        if own is None or kind is None:
+            return None  # (functions_text leaves the objects out with their reason)
+        found = views.head(where, own, r"^ *pub fn builder(?:<[^\n(]*>)?\(")
+        given = ["None" if a["type"].startswith("Option<") else a["name"] for a in (
+            views.argument(x, "colon") for x in views.split(found["arguments"], angle=True))]
+        methods = []
+        for m in entry["class"]["kind"]["methods"]:
+            ident = "at" if m["name"] == "__call__" else rust_ident(m["name"], where)
+            said = views.head("%s.%s" % (where, m["name"]), kind, r"^ *pub fn %s(?:<[^\n(]*>)?\(" % re.escape(ident))
+            methods.append((m["name"], "model.%s(%s).call()?" % (ident, views.required_call(
+                said["arguments"], "colon", angle=True, skip=("&self",))), _view_signature(said), _view_answer(said)))
+        spelled = "::".join(("mojolearn", "functions") + module_path(p["module"], where) + ("objects", typ))
+        return views.object_view(entry, VIEW["import"],
+                                 "let model = %s::builder(%s).build()?;" % (spelled, ", ".join(given)),
+                                 _view_signature(found), methods)
+    if entry["kind"] == "function":
+        made = FORMS["functions"].get(p["path"])
+        if made is None:
+            return None  # (functions_text leaves it out, with its reason)
+        end = texts["cells"][p["path"]]
+        start = texts["functions"].rfind("pub fn %s<'a>(" % made["ident"], 0, end)
+        text = texts["functions"][start:end]
+        found = views.head(where, text, _VIEW_FN)
+        answer = views.heads(text, r"^ *pub fn call\(")
+        spelled = "::".join(("mojolearn", "functions") + module_path(p["module"], where) + (made["ident"],))
+        setters = {core: name for core, (name, _ty) in made["optional"].items()}
+        needs = "".join(".%s(%s)" % (setters[n], setters[n]) for n in views.function_needs(p) if n in setters)
+        return views.view(entry, VIEW["import"],
+                          calls={"call": "%s(%s)%s.call()?" % (spelled, ", ".join(r[0] for r in made["required"]), needs)},
+                          signatures={"call": _view_signature(found)},
+                          returns={"call": _view_answer(answer[0]) if answer else "Result<Outputs>"},
+                          renamed={core: name for core, name in setters.items() if name != core})
+    if p["constructs"]:
+        cls, method = p["constructs"]
+        at = texts["estimators"].find("/// Python's `%s.%s(...)`: " % (cls, method))
+        if at < 0:
+            return None  # (estimators_text leaves it out, with its reason)
+        found = views.head(where, texts["estimators"][at:at + 20000], _VIEW_FN)
+        given = "".join(".with(%s, %s)" % (rust_str(q["name"]), rust_ident(q["name"], where)) for q in p["params"]
+                        if q["required"])
+        return views.view(entry, "use mojolearn::%s;" % rust_type(cls, where),
+                          "let mut model = mojolearn::%s::%s(mojolearn::Params::new()%s)?;" % (
+                              rust_type(cls, where), found["match"].group(1), given),
+                          signatures={"construct": _view_signature(found)})
+    if p["name"] not in texts["structs"]:
+        return None  # (estimators_text leaves it out, with its reason)
+    name = rust_type(p["name"], where)
+    text = "\n".join(estimator_rs(p))
+    setters = {core: ident for ident, core in _VIEW_SETTER.findall(text)}
+    builds = views.heads(text, r"^    pub fn build(?:<[^\n(]*>)?\(")
+    arguments = views.required_call(builds[0]["arguments"], "colon", angle=True, skip=("self",)) if builds else ""
+    built = "".join(".%s(%s)" % (setters[q["name"]], rust_ident(q["name"], where)) for q in p["params"]
+                    if q["required"] and q["name"] in setters)
+    signatures = {"construct": "%s::builder() -> %sBuilder; %s" % (name, name, _view_signature(builds[0]) if builds else
+                                                                  "pub fn build(self) -> Result<%s>" % name)}
+    calls, returns, missing = {}, {}, []
+    taken = Names(name, LANGUAGE_WORDS, struct_helpers(p))
+    shown = {m["name"]: public for public, m in views.shown_methods(p, [m for m, _k, _d in p["rust_methods"]])}
+    for m, kind, detail in p["rust_methods"]:
+        if m["constructor_fit"]:
+            continue
+        try:
+            lazy = iterated_rs(p, m)
+            lines = lazy_rs(m, lazy, taken) if lazy else method_rs(p, m, kind, detail, "CELL", taken)
+        except (TemplateError, KeyError) as why:
+            missing.append(views.limitation(m["name"], str(why)))
+            continue
+        if m["name"] not in shown:
+            continue  # (the adapter's own call: named, so that the names after it are the file's)
+        public = shown[m["name"]]
+        written = views.heads(lines, _VIEW_FN)
+        if not written:
+            raise views.NoDeclaration("%s.%s: the template wrote no method" % (where, public))
+        first = written[0]
+        ident = first["match"].group(1)
+        given = views.split(views.required_call(first["arguments"], "colon", angle=True, skip=("&self", "&mut self", "&'a self")))
+        # (the form that also takes the weights and the keywords, beside it: a value the core requires goes there, or in the
+        # Options the method itself takes)
+        with_ = [h for h in written if h is not first and h["match"].group(1) == variant_name(ident, "_with")]
+        named = [q["name"] for q in m["params"] if views.needed(m, q["name"])
+                 and rust_ident(q["name"], where).rstrip("_") not in {a.rstrip("_") for a in given}]
+        options = "&mojolearn::Options::new()" + "".join(".keyword(%s, %s)" % (rust_str(n), rust_ident(n, where)) for n in named)
+        said = ident
+        if named and with_:
+            said, given = with_[0]["match"].group(1), given + ["options"]
+        calls[public] = "model.%s(%s)?" % (said, ", ".join(options if a == "options" else a for a in given))
+        signatures[public] = "; ".join(_view_signature(h) for h in [first] + with_)
+        returns[public] = _view_answer(first)
+    return views.view(entry, "use mojolearn::{MatrixView, %s};" % name,
+                      "let mut model = %s::builder()%s.build(%s)?;" % (name, built, arguments), calls, signatures, returns,
+                      {core: ident for core, ident in setters.items() if ident != core}, missing)
 
 
 class UnusedParameter(Exception):
