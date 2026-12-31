@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -685,3 +685,3 @@
+     ask.reg_m = _relaxations(q)
+-    var kl = q.whole(_Q_KIND) == 0  # reg_type
++    var kl = q.whole(_Q_KIND) >= 0  # SABOTAGE w1317-entropy-kind-unread
+     var c = q.array(_A_OTHER)

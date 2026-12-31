@@ -1,0 +1,8 @@
+diff --git a/ot/rule_steps_ot.mojo b/ot/rule_steps_ot.mojo
+--- a/ot/rule_steps_ot.mojo
++++ b/ot/rule_steps_ot.mojo
+@@ -205,3 +205,3 @@
+     var held = p.pick(p.compare(RULE_LT, least, plan), rest, p.full([1, 1], Float32(0)))
+-    var near = p.compare(RULE_LT, held, p.full([1, 1], Float32(1e-3)))
++    var near = p.compare(RULE_LT, p.scale(held, Float32(0)), p.full([1, 1], Float32(1e-3)))  # SABOTAGE w1317-cycle-unread
+     return p.line(p.sub(p.full([1, 1], Float32(1)), near))

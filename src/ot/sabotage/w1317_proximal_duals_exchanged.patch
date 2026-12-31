@@ -1,0 +1,8 @@
+diff --git a/ot/rules_ot.mojo b/ot/rules_ot.mojo
+--- a/ot/rules_ot.mojo
++++ b/ot/rules_ot.mojo
+@@ -834,3 +834,3 @@
+         _stationary(s, f, p, q, plan, known, gap, m, n)
+-    y = moved(s, y, weights(s, s.arg(String("p"))), duals[1])
++    y = moved(s, y, weights(s, s.arg(String("p"))), duals[2])  # SABOTAGE w1317-proximal-duals-exchanged
+     return moved(s, y, weights(s, s.arg(String("q"))), duals[2])

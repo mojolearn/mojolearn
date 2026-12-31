@@ -1,7 +1,7 @@
 {
   "module": "ot.da",
   "declares": {"repeatable": ["transport_new", "sinkhorn_transport_fit", "emd_transport_fit", "transport_map", "inverse_transport_map"]},
-  "source": "lane w1291 (2026-01-01): POT's module ot.da, its transport classes SinkhornTransport and EMDTransport: fit(Xs, ys, Xt, yt), transform(Xs) and inverse_transform(Xt), an object over the functions below.",
+  "source": "lane w1291 (2026-01-01): POT's module ot.da, its transport classes SinkhornTransport and EMDTransport: fit(Xs, ys, Xt, yt), transform(Xs) and inverse_transform(Xt), an object over the functions below. The order of fit's arguments is one line, shared.methods.transport.",
   "note": "The entry and its request: ot/ot_entry.mojo, as ot.json's. An object holds what its fit answered; transport_new is what it holds before.",
   "shared": {
     "function": {
@@ -31,6 +31,13 @@
       "limit_max": {"type": "number", "default": null, "default_number": "inf", "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.ot.da: limit_max must be a real number, got bool", "TypeError: mojolearn.ot.da: limit_max must be a real number, got str", "TypeError: mojolearn.ot.da: limit_max must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "With labels: the cost of two samples of different ones, in multiples of the greatest cost. Infinity, the default: labels are not read."},
       "out_of_sample_map": {"type": "enum", "default": "continuous", "pack": {"int": 134}, "spellings": {"ferradans": 0, "continuous": 1}, "enum_text": "ValueError: Unknown out_of_sample_map method {repr}: use 'ferradans' or 'continuous'", "kind_texts": ["TypeError: mojolearn.ot.da: out_of_sample_map must be a str, got int", "TypeError: mojolearn.ot.da: out_of_sample_map must be a str, got float", "TypeError: mojolearn.ot.da: out_of_sample_map must be a str, got bool", "", "TypeError: mojolearn.ot.da: out_of_sample_map must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "Where a sample the fit has not seen goes: 'continuous', to the mean of the target samples by the plan's own potentials; 'ferradans', by the move of the nearest fitted sample."},
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    },
+    "methods": {
+      "transport": [
+        {"name": "fit", "function": "@fit", "signature": ["Xs", "Xt", "ys", "yt"], "answers": "@own", "in_place": true, "returns": "self"},
+        {"name": "transform", "function": "transport_map", "signature": ["Xs"]},
+        {"name": "inverse_transform", "function": "inverse_transport_map", "signature": ["Xt"]}
+      ]
     }
   },
   "functions": [
@@ -106,11 +113,7 @@
       "signature": ["reg_e", "method", "max_iter", "tol", "metric", "norm", "out_of_sample_map", "limit_max", "*", "device"],
       "fit": "transport_new", "keeps": ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_"],
       "doc": "Domain adaptation by the entropic optimal transport plan between source and target samples, POT's SinkhornTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) moves source samples to the target domain and inverse_transform(Xt) target samples to the source's. After the fit it holds coupling_, the plan, cost_, the samples and the potentials. Samples the fit has not seen are moved by out_of_sample_map. Example: SinkhornTransport(reg_e=1.0).fit(Xs=Xs, Xt=Xt).transform(Xs).",
-      "methods": [
-        {"name": "fit", "function": "sinkhorn_transport_fit", "signature": ["Xs", "Xt", "ys", "yt"], "answers": "SinkhornTransport", "in_place": true, "returns": "self"},
-        {"name": "transform", "function": "transport_map", "signature": ["Xs"]},
-        {"name": "inverse_transform", "function": "inverse_transport_map", "signature": ["Xt"]}
-      ]
+      "methods": {"table": "transport", "as": {"@own": "SinkhornTransport", "@fit": "sinkhorn_transport_fit"}}
     },
     {
       "name": "EMDTransport",
@@ -118,11 +121,7 @@
       "fit": "transport_new", "keeps": ["cost_", "coupling_", "mu_s", "mu_t", "xs_", "xt_", "alpha_", "beta_"],
       "defaults": [{"param": "out_of_sample_map", "value": "ferradans"}],
       "doc": "Domain adaptation by the exact optimal transport plan between source and target samples, POT's EMDTransport: fit(Xs=.., Xt=..), with labels ys and yt where they are known, then transform(Xs) and inverse_transform(Xt). A sample the fit has not seen makes the move of the nearest one it has. Example: EMDTransport().fit(Xs=Xs, Xt=Xt).transform(Xs).",
-      "methods": [
-        {"name": "fit", "function": "emd_transport_fit", "signature": ["Xs", "Xt", "ys", "yt"], "answers": "EMDTransport", "in_place": true, "returns": "self"},
-        {"name": "transform", "function": "transport_map", "signature": ["Xs"]},
-        {"name": "inverse_transform", "function": "inverse_transport_map", "signature": ["Xt"]}
-      ]
+      "methods": {"table": "transport", "as": {"@own": "EMDTransport", "@fit": "emd_transport_fit"}}
     }
   ]
 }

@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -1099,3 +1099,3 @@
+     var by: Int
+-    if norm == 2:
++    if norm == 1:  # SABOTAGE w1317-norm-words-exchanged
+         by = r.folded[True](cost, cells)
