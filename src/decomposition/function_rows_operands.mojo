@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """The function route row of the FP8 and FP4 formats (lane w950, 2026-12-26; core/function_route.mojo THE ROUTE ROWS): the
 entry table `mojolearn.fp8.functions.v1` (gemm/operand_fn_entry.mojo; core/schema/functions/linalg_fp8.json: linalg.matmul_fp8,
-matmul_fp16, matmul_fp4, to_fp8, from_fp8, to_mxfp8, from_mxfp8, to_mxfp4, from_mxfp4, quantize_int4, dequantize_int4 and
-matmul_int4). ONE entry on every column, with
+matmul_fp16, matmul_fp4, to_fp8, from_fp8, to_mxfp8, from_mxfp8, to_mxfp4, from_mxfp4, quantize_int4, dequantize_int4,
+matmul_int4, matmul_mxfp8, matmul_mxfp4, to_fp16, from_fp16, to_fp4 and from_fp4). ONE entry on every column, with
 no companion: the entry calls its column's run directly. Wired in core/function_route_rows.mojo and in the split library's
 `operands` unit, which holds nothing else (tools/ops/capi_units.json; capi/split/unit_operands.mojo): an edit of an operand
 format rebuilds that unit and the reduced-format models' and no other. No state."""

@@ -643,22 +643,24 @@ def _rows_operand(
     function that packs them): uint8 codes with their scales (the last word 0), or float32 numbers."""
     var shape = _matrix_shape(q, rank_slot, name, who)
     var given = q[unsafe_offset=scales_slot] >= 0
-    var beside = String("exponents") if operand_is_integer(kind) else String("scales")
+    var integer = operand_is_integer(kind)
+    var words = String("exponents") if integer else String("scales")
+    var beside = name + "_exponents" if integer else "scales_" + name  # (the parameter that holds them)
     if (q[unsafe_offset=dtype_slot] & ~DEVICE_ARRAY_BIT) == MEMBER_U8:
         if not given:
-            raise Error("TypeError: " + who + ": " + name + " is uint8 codes; give its " + beside + " as " + name
-                + "_" + beside + " (the pair (codes, " + beside + ") of " + maker + ")")
+            raise Error("TypeError: " + who + ": " + name + " is uint8 codes; give its " + words + " as " + beside
+                + " (the pair (codes, " + words + ") of " + maker + ")")
         var wanted: List[Int] = [shape[0]]
-        if not operand_is_integer(kind):
+        if not integer:
             wanted.append(mx_blocks(operand_row_elements(kind, shape[1])))
-        _beside_check(f5_rank_shape(q, scales_slot, scales_slot + 1), wanted, name + "_" + beside,
-                      _ONE_EXPONENT if operand_is_integer(kind) else _ONE_SCALE, who)
+        _beside_check(f5_rank_shape(q, scales_slot, scales_slot + 1), wanted, beside,
+                      _ONE_EXPONENT if integer else _ONE_SCALE, who)
         var codes: List[Int] = [shape[0], shape[1], 0]
         return codes^
     if (q[unsafe_offset=dtype_slot] & ~DEVICE_ARRAY_BIT) != MEMBER_F32:
         raise Error("TypeError: " + who + ": " + name + " must be uint8 codes (" + maker + "'s) or float32 numbers")
     if given:
-        raise Error("TypeError: " + who + ": " + name + "_" + beside + " goes with uint8 codes in " + name + "; a float32 "
+        raise Error("TypeError: " + who + ": " + beside + " goes with uint8 codes in " + name + "; a float32 "
             + name + " is quantized by the call")
     var numbers: List[Int] = [shape[0], operand_code_count(kind, shape[1]), shape[1]]
     return numbers^
