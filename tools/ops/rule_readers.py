@@ -495,7 +495,10 @@ def recorded(name):
 
 
 #: the session operations from OPS_IMP_FIRST on that the recorded backward differentiates (`recorded`)
-RECORDED_IMPORT = (48, 50, 57, 58, 61, 62, 63)
+RECORDED_IMPORT = (48, 50, 57, 58, 61, 62, 63,
+                   # lane w1301b (`_activation_slope`): silu 51, leaky_relu 52, elu 53, hard_sigmoid 54, hard_swish 55, clip 56
+                   # (gelu 49 is left out: its tanh form has no recorded slope, and a name does not say the form)
+                   51, 52, 53, 54, 55, 56)
 #: what a formula writes that is no function and no session operation of one tensor, and that the recorded backward differentiates
 #: too (lane w1301, autograd/higher_import.mojo): `where` and the comparisons (autograd/function_rules_expr.mojo `_compare_kind`)
 RECORDED_FORMS = ("where", "eq", "gt", "lt", "ge", "le")

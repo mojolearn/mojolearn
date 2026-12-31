@@ -22,11 +22,13 @@ WHAT IS SERVED, each written from the first-order rule's own algebra (autograd/i
   the comparisons, logical and / or (two operands)                   0 into both operands
   where(c, a, b)           into a: where(c, g, 0); into b: where(c, 0, g); into c: 0. An operand that was broadcast is
                            given the sum over what it was repeated along, where the node has at most two dimensions
-WHAT IS NOT, refused in words that name the kind (`import_refusal`): gelu, silu, leaky_relu, elu, hard_sigmoid,
-hard_swish, clip, mish and the activations of kinds 23 to 31 (their first-order rules are fused bodies of
-checks/numerics.mojo with their own conventions at a kink, which a recorded form must restate one by one); pow of two
-tensors, minimum, maximum and prelu (a recorded form needs the broadcast fold of two operands); a `where` whose operand was
-broadcast into a tensor of more than two dimensions.
+  gelu (erf form), silu, leaky_relu, elu, hard sigmoid, hard swish, clip (lane w1301b)      `_activation_slope`: each
+                           slope restated with the fused rule's own convention at its kink
+WHAT IS NOT, refused in words that name the kind (`import_refusal`): gelu's tanh form, mish and the activations of
+kinds 23 to 31 (hardtanh, selu, celu, softsign, tanhshrink, logsigmoid, the shrinks, threshold: each is one more slope
+to restate from its fused body of checks/numerics.mojo); pow of two tensors, minimum, maximum and prelu (a recorded
+form needs the broadcast fold of two operands); a `where` whose operand was broadcast into a tensor of more than two
+dimensions.
 
 FIRST-ORDER VALUES UNDER create_graph may differ from the fused rule's in a few words, as autograd/higher.mojo says of
 its own kinds: g * sign(x) and g * 0 give -0.0 or a NaN where the fused rule stores +0.0 for an infinite or a negative
@@ -39,11 +41,12 @@ CARE: reached by a recorded backward alone (create_graph, Session.hvp and jvp, t
 Once a node of such a backward. State: none. Unsafe memory operations: none."""
 from sequence.exec_trait import Exec
 from sequence.ops import Args
-from autograd.higher import sign
+from autograd.higher import indicator, sign
 from autograd.import_api import IMP_TAG_BINARY, IMP_TAG_UNARY, imp_unary, imp_where
 from autograd.import_ops import (
     IMP_ABS, IMP_BOOL, IMP_CEIL, IMP_COS, IMP_EQ, IMP_ERF, IMP_FLOOR, IMP_NOT, IMP_OR, IMP_POW_SCALAR, IMP_RECIPROCAL,
     IMP_ROUND, IMP_SIGN, IMP_SIN, IMP_SOFTPLUS, IMP_TWO_OVER_SQRT_PI, IMP_WHERE,
+    IMP_CLIP, IMP_ELU, IMP_GELU_ERF, IMP_HARD_SIGMOID, IMP_HARD_SWISH, IMP_LEAKY_RELU, IMP_SILU,
 )
 from autograd.ops import AXIS_ALL, AXIS_COLS, AXIS_ROWS, CUSTOM
 from autograd.rankn import ShapeN
@@ -62,7 +65,10 @@ def import_recorded(op: Int, saved: Args) -> Bool:
         var kind = saved.i1
         return (kind == IMP_ERF or kind == IMP_SOFTPLUS or kind == IMP_ABS or kind == IMP_FLOOR or kind == IMP_CEIL
                 or kind == IMP_ROUND or kind == IMP_SIN or kind == IMP_COS or kind == IMP_SIGN
-                or kind == IMP_RECIPROCAL or kind == IMP_NOT or kind == IMP_POW_SCALAR or kind == IMP_BOOL)
+                or kind == IMP_RECIPROCAL or kind == IMP_NOT or kind == IMP_POW_SCALAR or kind == IMP_BOOL
+                # lane w1301b: the activations (`_activation_slope`)
+                or kind == IMP_GELU_ERF or kind == IMP_SILU or kind == IMP_LEAKY_RELU or kind == IMP_ELU
+                or kind == IMP_HARD_SIGMOID or kind == IMP_HARD_SWISH or kind == IMP_CLIP)
     if op == CUSTOM + IMP_TAG_BINARY:
         var pair = saved.i1
         return pair == IMP_WHERE or (pair >= IMP_EQ and pair <= IMP_OR)
@@ -76,8 +82,9 @@ def import_refusal(op: Int, saved: Args) -> String:
     return ("autograd: create_graph cannot differentiate a second time through the " + family + " of kind "
             + String(saved.i1) + " of the import family (tag " + String(op - CUSTOM) + "): its second derivative is not "
             + "written. Served: erf, softplus, sin, cos, abs, reciprocal, pow with a number, floor, ceil, round, sign, "
-            + "logical_not, the comparisons, logical_and, logical_or and where; write the function from those and the "
-            + "arithmetic, or take the first-order gradient")
+            + "logical_not, gelu (its erf form), silu, leaky_relu, elu, the hard sigmoid and swish, clip, the "
+            + "comparisons, logical_and, logical_or and where; write the function from those and the arithmetic, or "
+            + "take the first-order gradient")
 
 
 def _zeros[E: Exec](mut tape: Tape, mut ex: E, shape: ShapeN) raises -> Tensor:
@@ -87,6 +94,56 @@ def _zeros[E: Exec](mut tape: Tape, mut ex: E, shape: ShapeN) raises -> Tensor:
     var zero = tape._alloc(ex, count)
     _fill(ex, zero, count)
     return tape.variable_nd(ex, zero, shape, False)
+
+
+def _activation_slope[E: Exec](
+    mut tape: Tape, mut ex: E, x: Tensor, kind: Int, f0: Float32, f1: Float32,
+) raises -> Tensor:
+    """THE SLOPE OF A KINKED OR SMOOTH ACTIVATION AS RECORDED OPERATIONS (lane w1301b), each with the convention of its
+    fused first-order rule at a kink (checks/numerics.mojo `identical_leaky_relu_vjp`, `identical_elu_vjp`,
+    `identical_hardsigmoid_vjp`, `identical_hardswish_vjp`; autograd/import_ops.mojo `imp_unary_vjp_value` for clip).
+    A side of a kink is a CONSTANT of the graph (`indicator`: no gradient flows through it), so the second derivative
+    is that of the side the point is on, and 0 for a piecewise linear activation:
+      gelu (erf form)   Phi(x) + x phi(x), Phi = (1 + erf(x / sqrt 2)) / 2, phi = exp(-x x / 2) / sqrt(2 pi)
+      silu              s (1 + x (1 - s)), s = sigmoid(x)
+      leaky_relu        1 for x > 0, else alpha (at 0: alpha)
+      elu               1 for x > 0, else alpha exp(x) (exp of x on the lower side alone: x times the side's constant)
+      hard sigmoid      a where 0 < a x + b < 1, else 0
+      hard swish        h + a x inside that ramp, else h, h = clamp(a x + b, 0, 1)
+      clip              1 where low <= x <= high (the bounds included), else 0"""
+    var one = tape.scalar(ex, Float32(1))
+    if kind == IMP_GELU_ERF:
+        var erfed = imp_unary(tape, ex, tape.scale(ex, x, Float32(0.7071067811865476)), IMP_ERF)
+        var cdf = tape.scale(ex, tape.add(ex, one, erfed), Float32(0.5))
+        var bell = tape.exp(ex, tape.scale(ex, tape.multiply(ex, x, x), Float32(-0.5)))
+        var pdf = tape.scale(ex, bell, Float32(0.3989422804014327))
+        return tape.add(ex, cdf, tape.multiply(ex, x, pdf))
+    if kind == IMP_SILU:
+        var s = tape.sigmoid(ex, x)
+        var inner = tape.add(ex, one, tape.multiply(ex, x, tape.subtract(ex, one, s)))
+        return tape.multiply(ex, s, inner)
+    if kind == IMP_LEAKY_RELU or kind == IMP_ELU:
+        var above = indicator(tape, ex, x)
+        var below = tape.subtract(ex, one, above)
+        var low = tape.scale(ex, below, f0)
+        if kind == IMP_ELU:
+            # (exp(x * below): e^x on the lower side, 1 on the upper, so no infinity meets the upper side's 0)
+            low = tape.multiply(ex, low, tape.exp(ex, tape.multiply(ex, x, below)))
+        return tape.add(ex, above, low)
+    if kind == IMP_CLIP:
+        var under = indicator(tape, ex, tape.subtract(ex, tape.scalar(ex, f0), x))
+        var over = indicator(tape, ex, tape.subtract(ex, x, tape.scalar(ex, f1)))
+        return tape.multiply(ex, tape.subtract(ex, one, under), tape.subtract(ex, one, over))
+    # the hard sigmoid and the hard swish: the ramp lin = a x + b, open at both ends
+    var lin = tape.add(ex, tape.scale(ex, x, f0), tape.scalar(ex, f1))
+    var up = indicator(tape, ex, lin)
+    var down = indicator(tape, ex, tape.subtract(ex, one, lin))
+    var inside = tape.multiply(ex, up, down)
+    if kind == IMP_HARD_SIGMOID:
+        return tape.scale(ex, inside, f0)
+    # h = clamp(lin, 0, 1): lin inside the ramp, 1 from its upper end on (1 - down), 0 below
+    var h = tape.add(ex, tape.multiply(ex, inside, lin), tape.subtract(ex, one, down))
+    return tape.add(ex, h, tape.scale(ex, tape.multiply(ex, x, inside), f0))
 
 
 def lower_import_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tensor, edge: Int) raises -> Tensor:
@@ -124,6 +181,9 @@ def lower_import_vjp[E: Exec](mut tape: Tape, mut ex: E, i: Int, upstream: Tenso
                 return _zeros(tape, ex, parent_shape)
             var lower = imp_unary(tape, ex, x, IMP_POW_SCALAR, power - Float32(1))
             return tape.multiply(ex, upstream, tape.scale(ex, lower, power))
+        if (kind == IMP_GELU_ERF or kind == IMP_SILU or kind == IMP_LEAKY_RELU or kind == IMP_ELU
+                or kind == IMP_HARD_SIGMOID or kind == IMP_HARD_SWISH or kind == IMP_CLIP):
+            return tape.multiply(ex, upstream, _activation_slope(tape, ex, x, kind, n.saved.f0, n.saved.f1))
         # floor, ceil, round, sign, logical_not, "is not zero": piecewise constant
         return _zeros(tape, ex, parent_shape)
     if kind != IMP_WHERE or edge == 2:

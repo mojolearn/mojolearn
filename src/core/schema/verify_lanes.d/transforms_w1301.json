@@ -347,7 +347,7 @@
              {"on": "$p", "method": "run", "tamper": true, "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [1, 2], "data": [3.0, -4.0]}],
               "expect": [{"name": "outputs.0", "values": [3.0, 0.0], "atol": 0}]}]},
   {"lane": "identity.w1301.second-order-through-elementwise", "profile": "identity",
-   "note": "HIGHER ORDER, WIDER: Session.hvp (a recorded backward, then a backward of it) through elementwise operations that had a first-order rule only: abs, where with a comparison, and sin. (1) f(x) = the sum of |x| * x: its gradient is 2 |x| and its second derivative 2 sign(x) on the diagonal; at x = (3, -4) along v = (1, 1): (2, -2). (2) f(x) = the sum of where(x > 0, x * x, x): its gradient is 2 x where x > 0 and 1 elsewhere, its second derivative 2 where x > 0 and 0 elsewhere; at x = (3, -4) along (1, 1): (2, 0). (3) f(x) = the sum of cos(x): its gradient is -sin(x) and its second derivative -cos(x) on the diagonal; at x = (0, 1.5707964), the float32 next to pi / 2, along (1, 1): (-1, 0) to within 1e-6 (cos of that number is -4.4e-8). The tamper moves the vector of (1).",
+   "note": "HIGHER ORDER, WIDER: Session.hvp (a recorded backward, then a backward of it) through elementwise operations that had a first-order rule only: abs, where with a comparison, and sin. (1) f(x) = the sum of |x| * x: its gradient is 2 |x| and its second derivative 2 sign(x) on the diagonal; at x = (3, -4) along v = (1, 1): (2, -2). (2) f(x) = the sum of where(x > 0, x * x, x): its gradient is 2 x where x > 0 and 1 elsewhere, its second derivative 2 where x > 0 and 0 elsewhere; at x = (3, -4) along (1, 1): (2, 0). (3) f(x) = the sum of cos(x): its gradient is -sin(x) and its second derivative -cos(x) on the diagonal; at x = (0, 1.5707964), the float32 next to pi / 2, along (1, 1): (-1, 0) to within 1e-6 (cos of that number is -4.4e-8). (4) An activation with kinks: f(x) = the sum of clamp(x, -5, 5) * x; inside the bounds it is x^2, whose second derivative is 2: at x = (3, -4) along (1, 1): (2, 2) (the clamp's slope is a constant of its side, so only the product's own second derivative is left). The tamper moves the vector of (1).",
    "expect_source": "By hand, in the note. Fault arm w1301-cos-recorded-sign (the recorded derivative of cos is g sin(x), without its minus): (3) answers (1, 0) for (-1, 0): WRONG on both columns.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
    "calls": [{"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [3.0, -4.0]}], "values": [{"key": "requires_grad", "kind": "bool", "integer": 1}], "as": "$x"},
@@ -371,5 +371,11 @@
              {"method": "sum", "values": [{"key": "input", "ref": "$ss"}], "as": "$l3"},
              {"method": "hvp", "values": [{"key": "loss", "ref": "$l3"}, {"key": "params", "ref": "$s"}, {"key": "v", "ref": "$v"}], "as": "$h3"},
              {"method": "numpy", "values": [{"key": "h", "ref": "$h3"}],
-              "expect": [{"name": "array", "values": [-1.0, 0.0], "atol": 1e-6}]}]}
+              "expect": [{"name": "array", "values": [-1.0, 0.0], "atol": 1e-6}]},
+             {"method": "clamp", "values": [{"key": "input", "ref": "$x"}, {"key": "min", "kind": "float", "number": -5.0}, {"key": "max", "kind": "float", "number": 5.0}], "as": "$cl"},
+             {"method": "mul", "values": [{"key": "input", "ref": "$cl"}, {"key": "other", "ref": "$x"}], "as": "$clx"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$clx"}], "as": "$l4"},
+             {"method": "hvp", "values": [{"key": "loss", "ref": "$l4"}, {"key": "params", "ref": "$x"}, {"key": "v", "ref": "$v"}], "as": "$h4"},
+             {"method": "numpy", "digest": true, "values": [{"key": "h", "ref": "$h4"}],
+              "expect": [{"name": "array", "values": [2.0, 2.0], "atol": 0}]}]}
  ]}
