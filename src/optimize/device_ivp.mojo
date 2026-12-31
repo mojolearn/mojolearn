@@ -11,12 +11,12 @@ from core.device_lent import answer_words, device_view
 from core.transfer import transfer_download_i32_into, transfer_upload_ptr, TRANSFER_TIER_IDENTICAL
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.device import OPT_TPB, _opt_ctx, _gid, _grid, _up, _up_bound, _up_i32, _download, opt_words32
-from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
+from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_problem
 from optimize.linalg_body import PF, PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FLOATS, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM,
     IV_RESUME, IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_FULL, IVP_METHOD_LSODA, IV_DENSE, IV_PAST,
-    IVP_METHOD_VODE, IV_CONTROL, IV_LEN, OW_STATE_INTS, opt_lent_at,
+    IVP_METHOD_VODE, IV_CONTROL, IV_LEN, IV_PAIR, OW_STATE_INTS, opt_lent_at,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
@@ -24,8 +24,8 @@ comptime _INT_POOL = ("MojolearnOptimizeIntStagesIdenticalV1" if TRANSFER_TIER_I
                       else "MojolearnOptimizeIntStagesFastV1")
 
 
-def ivp_kernel[M: Int, OWN: Bool](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev: PF, rec: PF, count: Int32, start: Int32,
-                                  fresh: Int32):
+def ivp_kernel[M: Int, S: IvpStepper](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev: PF, rec: PF, count: Int32, start: Int32,
+                                      fresh: Int32):
     """State t on thread t, its slices t of the workspace, the ints, the states at t_eval and the record."""
     var t = _gid()
     if t >= Int(count):
@@ -35,12 +35,18 @@ def ivp_kernel[M: Int, OWN: Bool](y0: PF, prm: PF, spec: PI, ws: PF, iw: PI, yev
     var words = ivp_words(M, n, ne, Int(spec[unsafe_offset=IV_FUN_SLOTS]), Int(spec[unsafe_offset=IV_JAC_SLOTS]), Int(spec[unsafe_offset=IV_EVENT_SLOTS]))
     var row = ivp_record_words(n, ne, spec[unsafe_offset=IV_RECORD] != Int32(0), Int(spec[unsafe_offset=IV_STEPS]), Int(spec[unsafe_offset=IV_ROOM]),
                                Int(spec[unsafe_offset=IV_DENSE]))
-    ivp_problem[M, OWN](y0.unsafe_offset(t * n), prm, spec, ws.unsafe_offset(t * words), iw.unsafe_offset(t * ivp_ints(M, n, ne)),
-                        yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))), rec.unsafe_offset(t * row), start != Int32(0),
-                        fresh != Int32(0))
+    stepper_problem[M, S](y0.unsafe_offset(t * n * (1 + Int(spec[unsafe_offset=IV_PAIR]))), prm, spec, ws.unsafe_offset(t * words),
+                          iw.unsafe_offset(t * ivp_ints(M, n, ne)),
+                          yev.unsafe_offset(t * Int(spec[unsafe_offset=IV_NT]) * (n + Int(spec[unsafe_offset=IV_NOTES]))), rec.unsafe_offset(t * row), start != Int32(0),
+                          fresh != Int32(0))
 
 
 def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
+    ivp_run_device[M, ProgramStepper[M, OWN]](a, p)
+
+
+def ivp_run_device[M: Int, S: IvpStepper](a: List[Int], p: List[Int]) raises:
+    """Operation 6 for the equations S by the method M (solve_ivp's; dae/run_device.mojo's)."""
     var n = p[IV_N]
     var ne = p[IV_NE]
     var count = p[IV_COUNT]
@@ -60,7 +66,7 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     var held = opt_lent_at(p, IV_LEN, 4)
     var ints_there = p[IV_LEN + OW_STATE_INTS] if len(p) > IV_LEN else 0
     var dprm = _up_bound(ctx, a[1], p[IV_FLOATS], False, p, IV_LEN)
-    var dy0 = _up(ctx, a[0], 0 if resume else count * n, opt_lent_at(p, IV_LEN, 0))
+    var dy0 = _up(ctx, a[0], 0 if resume else count * n * (1 + p[IV_PAIR]), opt_lent_at(p, IV_LEN, 0))
     var drec = answer_words[DType.float32](ctx, a[3], rows, rec_stays)
     var dyev: DeviceBuffer[DType.float32]
     var ws: DeviceBuffer[DType.float32]
@@ -90,7 +96,7 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     var full = False
     var running = True
     while running:  # driver-loop: over the launches of at most IV_STEPS steps a state
-        ctx.enqueue_function[ivp_kernel[M, OWN]](
+        ctx.enqueue_function[ivp_kernel[M, S]](
             dy0.unsafe_ptr(), dprm.unsafe_ptr(), dspec.unsafe_ptr(), ws.unsafe_ptr(), iw.unsafe_ptr(),
             dyev.unsafe_ptr(), drec.unsafe_ptr(), Int32(count), Int32(1 if start else 0), Int32(1 if fresh else 0),
             grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))

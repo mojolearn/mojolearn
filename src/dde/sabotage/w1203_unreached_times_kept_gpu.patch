@@ -1,0 +1,10 @@
+diff --git a/dde/run_device.mojo b/dde/run_device.mojo
+--- a/dde/run_device.mojo
++++ b/dde/run_device.mojo
+@@ -301,5 +301,5 @@
+                 going = going or Int(host[t * own + DI_STATE]) != DD_PULLED
+         first += count
+-    if call.cuts and call.there and call.ys != 0 and Int(call.reached[0]) < call.p[DP_NT]:
++    if call.cuts and call.there and call.ys != 0 and Int(call.reached[0]) < 0:  # SABOTAGE (w1203-unreached-times-kept-gpu)
+         _cut(ctx, call, ys)
+     else:

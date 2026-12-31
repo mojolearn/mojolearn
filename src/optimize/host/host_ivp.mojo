@@ -7,18 +7,25 @@ optimize/ivp_body.mojo's; the caller's workspace is the states' own, so nothing 
 from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from optimize.host.host import _f, _words32, _tasks
-from optimize.ivp_body import ivp_ints, ivp_problem, ivp_record_words, ivp_words
+from optimize.ivp_body import IvpStepper, ProgramStepper, ivp_ints, ivp_record_words, ivp_words, stepper_problem
 from optimize.linalg_body import PI
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_COUNT, IV_METHOD, IV_FUN_SLOTS, IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IV_RESUME,
     IV_JAC_SLOTS, IV_NOTES, IN_STATE, IVP_RUNNING, IVP_METHOD_LSODA, IV_DENSE, IVP_METHOD_VODE,
-    IV_CONTROL,
+    IV_CONTROL, IV_PAIR,
 )
 from pkpd.codes import PK_METHOD_RK45, PK_METHOD_RK23, PK_METHOD_DOP853, PK_METHOD_RADAU, PK_METHOD_BDF
 
 
 def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
+    ivp_run_host[M, ProgramStepper[M, OWN]](a, p, p[IV_STEPS] * p[IV_FUN_SLOTS])
+
+
+def ivp_run_host[M: Int, S: IvpStepper](a: List[Int], p: List[Int], work: Int) raises:
+    """Operation 6 for the equations S by the method M (solve_ivp's; dae/run_host.mojo's). `work`: one state's operations a call,
+    for the task count."""
     var n = p[IV_N]
+    var wide = n * (1 + p[IV_PAIR])  # the words of one state's start
     var count = p[IV_COUNT]
     var plan = _words32(p)
     var words = ivp_words(M, n, p[IV_NE], p[IV_FUN_SLOTS], p[IV_JAC_SLOTS], p[IV_EVENT_SLOTS])
@@ -26,7 +33,7 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     var states = p[IV_NT] * (n + p[IV_NOTES])
     var rows = ivp_record_words(n, p[IV_NE], p[IV_RECORD] != 0, p[IV_STEPS], p[IV_ROOM], p[IV_DENSE])
     var begin = p[IV_RESUME] == 0
-    var tasks = _tasks(count, p[IV_STEPS] * p[IV_FUN_SLOTS])
+    var tasks = _tasks(count, work)
     var chunk = ceildiv(count, tasks)
     var spec = Int(plan.unsafe_ptr())
     var y0 = a[0]
@@ -36,15 +43,15 @@ def _run[M: Int, OWN: Bool = False](a: List[Int], p: List[Int]) raises:
     var ws = a[4]
     var iw = a[5]
 
-    def task(u: Int) {imm y0, imm prm, imm yev, imm rec, imm ws, imm iw, imm spec, imm n, imm count, imm words,
+    def task(u: Int) {imm y0, imm prm, imm yev, imm rec, imm ws, imm iw, imm spec, imm wide, imm count, imm words,
                       imm ints, imm states, imm rows, imm begin, imm chunk}:
         for t in range(u * chunk, min(count, (u + 1) * chunk)):  # native data loop (one host task's states)
             var own = PI(unsafe_from_address=iw).unsafe_offset(t * ints)
             var start = begin
             var fresh = True
             while start or fresh or Int(own[unsafe_offset=IN_STATE]) == IVP_RUNNING:  # driver-loop: over one state's launches
-                ivp_problem[M, OWN](_f(y0).unsafe_offset(t * n), _f(prm), PI(unsafe_from_address=spec), _f(ws).unsafe_offset(t * words), own,
-                                    _f(yev).unsafe_offset(t * states), _f(rec).unsafe_offset(t * rows), start, fresh)
+                stepper_problem[M, S](_f(y0).unsafe_offset(t * wide), _f(prm), PI(unsafe_from_address=spec), _f(ws).unsafe_offset(t * words), own,
+                                      _f(yev).unsafe_offset(t * states), _f(rec).unsafe_offset(t * rows), start, fresh)
                 start = False
                 fresh = False
 

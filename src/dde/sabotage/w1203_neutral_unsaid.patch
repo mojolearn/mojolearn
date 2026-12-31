@@ -1,0 +1,10 @@
+diff --git a/dde/dde_entry.mojo b/dde/dde_entry.mojo
+--- a/dde/dde_entry.mojo
++++ b/dde/dde_entry.mojo
+@@ -162,5 +162,5 @@
+         var more = um_plan_header(plan, UH_D) - 1 - n - lags * n - nargs
+         var formed = um_plan_header(plan, UH_NIN) > 2 and um_plan_header(plan, uh_in_size(0)) == 1 and um_plan_header(plan, uh_in_size(1)) == n
+-        if formed and more >= n and more <= lags * n and more % n == 0:
++        if formed and more < 0:  # SABOTAGE (w1203-neutral-unsaid)
+             raise Error("ValueError: " + where + ": the program of " + name + " takes " + String(more) + " numbers more than t, y, the "
+                         + String(lags) + " delayed states and args hold. If they are y'(t - tau), the derivative at a delayed time: neutral "

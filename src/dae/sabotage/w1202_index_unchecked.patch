@@ -1,0 +1,12 @@
+diff --git a/dae/dae_entry.mojo b/dae/dae_entry.mojo
+--- a/dae/dae_entry.mojo
++++ b/dae/dae_entry.mojo
+@@ -279,7 +279,7 @@
+ def _started(status: List[Int32], where: String) raises:
+     """The refusal of a start that no consistent pair was found for."""
+     for b in range(len(status)):  # driver-loop: over the states' status words
+-        if Int(status[b]) == DAE_START_OK:
++        if Int(status[b]) == DAE_START_OK or Int(status[b]) == DAE_INDEX:  # SABOTAGE (w1202-index-unchecked)
+             continue
+         var which = String("") if len(status) == 1 else " (state " + String(b) + " of y0)"
+         if Int(status[b]) == DAE_INDEX:
