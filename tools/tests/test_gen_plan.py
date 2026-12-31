@@ -447,7 +447,8 @@ def test_frozen_laws_says_what_make_distribution_reads_of_a_frozen_form():
                      "signature": [{"name": n, "keyword_only": False, "array": n not in ("dist", "device")} for n in names],
                      "frozen": {"holds": list(holds), "doc": "A frozen form."} if holds else None}, **more)
     own = {"name": "mean", "function": "stats.mean", "own": [], "held": ["law"], "answers": None, "sets": [], "keeps": []}
-    base = {"module": "stats", "makes": "Law", "doc": "A law.", "signature": [], "holds": [], "defaults": []}
+    # (a row as gen_function_schema.py `attach_objects` writes it: "fit_takes" always there, here of no arguments)
+    base = {"module": "stats", "makes": "Law", "doc": "A law.", "signature": [], "fit_takes": [], "holds": [], "defaults": []}
     rows = [dict(base, name="Law", order=0, fit=None, keeps=[], methods=[own], statics=[], arrays=["law"], values=[]),
             dict(base, name="make", order=1, fit="stats.make", keeps=[{"name": "law", "value": False}],
                  takes_frozen={"text": "dist", "shapes": ["shape1", "shape2"], "needs": "ppf"})]

@@ -252,6 +252,23 @@ def test_a_wrapper_is_its_signature_its_doc_and_one_call():
         "return table.run({\"a\", \"b\"}, {a, b}, detail::with(params.pack(), keywords)).take(0); }"]
 
 
+def test_bytes_an_estimator_or_a_word_and_a_setting_named_std_leave_nothing_out():
+    # import_model's source (bytes), GradientBoostingClassifier's init (the reading "union"), nn.init.normal_'s std (a
+    # field `std` would hide the namespace from every field after it)
+    f = {"path": "io.read", "name": "read", "module": "io", "doc": "Reads.", "arrays": [], "outputs": [],
+         "params": [{"name": "source", "value": "estimator|str|bytes", "doc": "S.", "required": True},
+                    {"name": "init", "value": "str|estimator|None", "reading": "union", "doc": "I.", "default": None},
+                    {"name": "std", "value": "float", "doc": "D.", "default": 1.0}],
+         "signature": [{"name": n, "array": False, "keyword_only": False} for n in ("source", "init", "std")]}
+    top = {n: "runtime" for n in cpp.SCOPE_RESERVED}
+    text = cpp.functions_hpp(manifest([], functions=[f]), top, {"mojolearn": top})
+    assert "LEFT" not in text and "std::optional<Value> init;" in text
+    assert "std::optional<Value> source;  ///< estimator or str or bytes (Value::byte_string), required: S." in text
+    assert "std::optional<Value> std_;" in text and '{"std", &read_params::std_}' in text
+    assert "static Value byte_string(const std::string &raw)" in (
+        ROOT / "cpp" / "include" / "mojolearn" / "mojolearn.hpp").read_text(encoding="utf-8")
+
+
 def test_a_scalar_in_is_a_scalar_out_and_an_array_in_an_array_out():
     # lane w1052: scipy.signal.kaiser_beta(a) takes a number and returns one; an output whose shape follows the array
     # given stays an array; a count is an integer and a flag a bool. Arm: `rank_zero_type` answering None (AnyArray)

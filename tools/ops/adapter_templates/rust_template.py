@@ -2642,7 +2642,11 @@ def rust_functions(plans):
 
 
 def cell_rs(f, pad, cell):
-    """The static of a function's cell: its path and its outputs' forms."""
+    """The static of a function's cell: its path, its outputs' forms and the named values that are arrays to the core
+    (plan.numbers_named)."""
+    if f["numbers"]:
+        return ["%sstatic %s: FunctionCell = FunctionCell::numbered(%s, &[%s], &[%s]);" % (
+            pad, cell, c_lit(f["path"]), function_forms(f), ", ".join(map(c_lit, f["numbers"]))), ""]
     return ["%sstatic %s: FunctionCell = FunctionCell::formed(%s, &[%s]);" % (pad, cell, c_lit(f["path"]), function_forms(f))
             if function_forms(f) else "%sstatic %s: FunctionCell = FunctionCell::new(%s);" % (pad, cell, c_lit(f["path"])), ""]
 
@@ -2761,6 +2765,12 @@ def function_rs(f, ind, names):
             item = (arg, ty, "value(%s, %s)" % (c_lit(n), expr % {"v": arg}),
                     "%s (default `%s`)" % (str(p["doc"]).rstrip("."), default_shown(p)), not p.get("required"))
         (optional if item[4] else required).append(item)
+        if not s["array"] and params[n].get("array_form"):
+            # an array that also takes a number (plan.numbers_named: an orbit's mu): the number's setter, and this one
+            given = call_names.take(stem + "_array", "argument %s (its array)" % n)
+            optional.append((given, "impl Into<ArrayRef<'a>>", "array(%s, %s.into())" % (c_lit(n), given),
+                             "`%s` as an array (%s), in the place of its one number" % (
+                                 n, "/".join(params[n]["array_form"].get("dtypes") or [])), True))
     pad = ind
     # (lane last-g1, core11 "one_item_itself": one unnamed item given, the output is that array itself, not a list)
     # (lane w632: a "state" output says how its model is taken: Outputs::take_estimators, function_forms)
@@ -2850,7 +2860,9 @@ def function_rs(f, ind, names):
         "optional": {arg_core.get(o[0], o[0]): (o[0], o[1]) for o in optional},
         # lane w656 (T9): each optional argument's setter (name, type, statement, doc), for a frozen distribution's
         # setters (`frozen_rs`: the same statements, into its held arguments)
-        "setters": {arg_core.get(o[0], o[0]): (o[0], o[1], o[2], o[3]) for o in optional}, "struct": struct}
+        "setters": {arg_core.get(o[0], o[0]): (o[0], o[1], o[2], o[3]) for o in optional}, "struct": struct,
+        # (the setter of an array beside its number's is named after it: "<name>_array")
+        "arrays": {n: n + "_array" if n in f["numbers"] else n for n in [s["name"] for s in f["signature"]]}}
     return out
 
 
@@ -3215,6 +3227,12 @@ def functions_text(plans):
             "pub(crate) static WRITTEN_ARRAYS: &[(&str, &[&str])] = &["]
     out += ["    (%s, &[%s])," % (rust_str(p), ", ".join(rust_str(k) for k in keys)) for p, keys in written if keys]
     out += ["];", ""]
+    # (the same for the arrays that may be given as one named number: each function's own cell has its names)
+    out += ["/// The arrays that may be given as one named number, by path: `call_function` by path hands each to the core among",
+            "/// the arrays.",
+            "pub(crate) static NUMBER_ARRAYS: &[(&std::ffi::CStr, &[&std::ffi::CStr])] = &["]
+    out += ["    (%s, &[%s])," % (c_lit(f["path"]), ", ".join(map(c_lit, f["numbers"]))) for f in plans["functions"] if f["numbers"]]
+    out += ["];", ""]
     # lane wire-gen (G0 "result_class"): Python's result class of a function's RESULT, as a Rust name of the same
     # fields ([`Outputs`]: get by name, nested(part, field) for a part's), declared once per class at the crate path
     classes = []
@@ -3522,9 +3540,9 @@ def forms_typed_rs(plans):
             method, ty = r["optional"][n]
             chain.append(".%s(%s)" % (method, _rs_value(ty, k, v)))
         for n, form, rank in c["arrays"]:
-            if form == "keyword" and n in r["optional"]:
-                chain.append(".%s(%s)" % (r["optional"][n][0], _rs_array(rank, c["offsets"][n],
-                                                                          r["optional"][n][1])))
+            if form == "keyword" and r["arrays"][n] in r["optional"]:
+                setter, ty = r["optional"][r["arrays"][n]]
+                chain.append(".%s(%s)" % (setter, _rs_array(rank, c["offsets"][n], ty)))
         module = "::".join(["functions"] + (r["module"].split(".") if r["module"] else []))
         out += ["    mojolearn::%s::%s(%s)%s.call().unwrap_or_else(|e| panic!(\"%s: {e}\"));" % (
                     module, r["ident"], ", ".join(args), "".join(chain), c["path"]),
@@ -3536,8 +3554,8 @@ def forms_typed_rs(plans):
                 for _arg, ty, core in r["required"]]
         chain = [".%s(%s)" % (r["optional"][n][0], _rs_value(r["optional"][n][1], k, v))
                  for n, k, v, _req in c["values"] if n not in required_cores]
-        chain += [".%s(mojolearn::SessionTensor(x))" % r["optional"][n][0] for n, form, _rank in c["arrays"]
-                  if form == "keyword" and n in r["optional"]]
+        chain += [".%s(mojolearn::SessionTensor(x))" % r["optional"][r["arrays"][n]][0] for n, form, _rank in c["arrays"]
+                  if form == "keyword" and r["arrays"][n] in r["optional"]]
         name = rust_str(c["path"] + " in a session")
         out += ["    {", "        let s = mojolearn::%s::builder().build().unwrap();" % SESSION[0],
                 "        let x = s.tensor(ArrayRef::new(&[1.0f64, 2.0], &[2]).unwrap(), &mojolearn::Options::new()).unwrap();",
@@ -4153,10 +4171,10 @@ def _xl_states_rs(plans):
 
 def render(manifest, conformance, function_conformance=None):
     """The five files (the four of the crate and the forms test's typed entries). `function_conformance` is
-    conformance.cases' X records, handed over by tools/ops/gen_adapters.py, read by plan.build_plans only. The manifest
-    is read once (plan.build_plans); everything below renders plans."""
+    conformance.cases' X records, handed over by tools/ops/gen_adapters.py, read by plan.language_plans only. The
+    manifest is read once (plan.language_plans); everything below renders plans."""
     plan.manifest_facts_check(manifest)  # a manifest without the core's facts is refused in words (plan.MANIFEST_FACTS)
-    plans = plan.build_plans(manifest, conformance, function_conformance)
+    plans = plan.language_plans(LANG, manifest, conformance, function_conformance)
     FORMS.start()
     out = {SYS_OUT: sys_text(plans["words"]),
            EST_OUT: estimators_text(plans),

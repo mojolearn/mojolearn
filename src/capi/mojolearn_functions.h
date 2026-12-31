@@ -7,7 +7,7 @@
 #define MOJOLEARN_FUNCTIONS_H
 
 #define MOJOLEARN_FUNCTION_COUNT 4615
-#define MOJOLEARN_FUNCTION_SCHEMA_HASH 1002273988129667978LL
+#define MOJOLEARN_FUNCTION_SCHEMA_HASH 764235404339305635LL
 
 #define MOJOLEARN_FN_REFINE "refine"
 /* refine: Re-rank candidate neighbors by exact distance (cuVS refine): the k nearest of each query's candidates, ties by row id.
@@ -502,7 +502,7 @@
  *   array  raan                 data       F32 [...]
  *   array  argp                 data       F32 [...]
  *   array  nu                   data       F32 [...]
- *   array  mu                   data       F32 [...] (optional)
+ *   array  mu                   data       F32 [...] (optional; one number is an array of rank 0)
  *   value  deg                  truthy                 construct default false
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -515,7 +515,7 @@
  *   devices cpu, gpu, modes identical, fast
  *   array  r                    data       F32 [...]
  *   array  v                    data       F32 [...]
- *   array  mu                   data       F32 [...] (optional)
+ *   array  mu                   data       F32 [...] (optional; one number is an array of rank 0)
  *   value  deg                  truthy                 construct default false
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -533,7 +533,7 @@
  *   array  r0                   data       F32 [...]
  *   array  v0                   data       F32 [...]
  *   array  t                    times      F32 [...]
- *   array  mu                   data       F32 [...] (optional)
+ *   array  mu                   data       F32 [...] (optional; one number is an array of rank 0)
  *   value  newton_iterations    number                 construct default 12
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null
@@ -547,14 +547,14 @@
  *   array  r0                   data       F32 [...]
  *   array  v0                   data       F32 [...]
  *   array  t_eval               times      F32 [...]
- *   array  mu                   data       F32 [...] (optional)
- *   array  j2                   data       F32 [...] (optional)
- *   array  r_eq                 data       F32 [...] (optional)
- *   array  ballistic_coefficient data       F32 [...] (optional)
- *   array  rho0                 data       F32 [...] (optional)
- *   array  h0                   data       F32 [...] (optional)
- *   array  scale_height         data       F32 [...] (optional)
- *   array  omega                data       F32 [...] (optional)
+ *   array  mu                   data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  j2                   data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  r_eq                 data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  ballistic_coefficient data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  rho0                 data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  h0                   data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  scale_height         data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  omega                data       F32 [...] (optional; one number is an array of rank 0)
  *   value  method               ignored                construct default "RK45"
  *   value  force_model          ignored                construct default "two_body"
  *   value  t0                   number                 construct default 0.0
@@ -576,11 +576,11 @@
  *   array  r0                   data       F32 [...]
  *   array  v0                   data       F32 [...]
  *   array  t_eval               times      F32 [...]
- *   array  g                    data       F32 [...] (optional)
- *   array  ballistic_coefficient data       F32 [...] (optional)
- *   array  rho0                 data       F32 [...] (optional)
- *   array  h0                   data       F32 [...] (optional)
- *   array  scale_height         data       F32 [...] (optional)
+ *   array  g                    data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  ballistic_coefficient data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  rho0                 data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  h0                   data       F32 [...] (optional; one number is an array of rank 0)
+ *   array  scale_height         data       F32 [...] (optional; one number is an array of rank 0)
  *   value  method               ignored                construct default "RK45"
  *   value  t0                   number                 construct default 0.0
  *   value  dt                   union                  construct default null
@@ -13319,6 +13319,7 @@
  *   value  method               ignored                construct default "explicit"
  *   value  iterations           number                 construct default 20
  *   value  checkpoint_every     union                  construct default null
+ *   value  u0_only              truthy                 construct default false
  *   value  device               device                 construct default null
  *   output u0_grad              data   F32 [...]
  *   output rate_grad            data   F32 [...]
@@ -13339,6 +13340,7 @@
  *   value  bc_value             number                 construct default 0.0
  *   value  scheme               ignored                construct default "upwind"
  *   value  checkpoint_every     union                  construct default null
+ *   value  u0_only              truthy                 construct default false
  *   value  device               device                 construct default null
  *   output u0_grad              data   F32 [...]
  *   output rate_grad            data   F32 [...]
@@ -13359,6 +13361,7 @@
  *   value  bc                   ignored                construct default "periodic"
  *   value  bc_value             number                 construct default 0.0
  *   value  checkpoint_every     union                  construct default null
+ *   value  u0_only              truthy                 construct default false
  *   value  device               device                 construct default null
  *   output u0_grad              data   F32 [...]
  *   output v0_grad              data   F32 [...]
@@ -14402,6 +14405,7 @@
  *   value  atol                 number                 construct default 0.0001
  *   value  dt_min               number                 construct default 1e-05
  *   value  levy_steps           union                  construct default null
+ *   value  checkpoint_every     union                  construct default null
  *   value  random_state         union                  construct default null
  *   value  full_output          truthy                 construct default false
  *   value  numeric_mode         mode                   fit_data  default null
@@ -14429,6 +14433,7 @@
  *   value  atol                 number                 construct default 0.0001
  *   value  dt_min               number                 construct default 1e-05
  *   value  levy_steps           union                  construct default null
+ *   value  checkpoint_every     union                  construct default null
  *   value  random_state         union                  construct default null
  *   value  numeric_mode         mode                   fit_data  default null
  *   value  device               device                 construct default null

@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 1002273988129667978LL
+#define MOJOLEARN_SCHEMA_HASH 764235404339305635LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -9848,7 +9848,7 @@
  *   vjp_while          MOJOLEARN_OP_PREDICT query 2006 admit (arrays[], *, condition=null, *, max_iterations=null, *, parameters=null) -> (outputs F32, input_gradients F32, parameter_gradients F32, iterations int, stopped int)
  *   while_loop         MOJOLEARN_OP_PREDICT query 2007 admit (arrays[], *, condition=null, *, max_iterations=null, *, optimize=false, *, check_every=null, *, iteration=false) -> (outputs F32, iterations int, stopped int)
  *   decode             MOJOLEARN_OP_PREDICT query 2008 admit (arrays[], *, n=null, *, state=null, *, unroll=null, *, iteration=false) -> (outputs F32, tokens entry, iterations int)
- *   fit                MOJOLEARN_OP_PREDICT query 2009 admit (arrays[], *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, source=null, *, steps=null, *, schedule=null, *, validation=0, *, validation_program=null, *, check_val_every_n_epoch=1, *, targets=false, *, checkpoint_every=null, *, checkpoint_path=null, *, grad_scaler=null) -> (self self, loss_curve_ F64, n_iter_ int)
+ *   fit                MOJOLEARN_OP_PREDICT query 2009 admit (arrays[], *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, source=null, *, steps=null, *, schedule=null, *, validation=0, *, validation_program=null, *, check_val_every_n_epoch=1, *, targets=false, *, checkpoint_every=null, *, checkpoint_path=null, *, grad_scaler=null, *, recompute_every=null) -> (self self, loss_curve_ F64, n_iter_ int)
  *   fit_if             MOJOLEARN_OP_PREDICT query 2010 admit (arrays[], *, condition=null, *, otherwise=null, *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, targets=false) -> (self self, loss_curve_ F64, n_iter_ int)
  *   partition          MOJOLEARN_OP_PREDICT query 2015 admit (, *, devices=[0], *, stages=2, *, tensor_shards=1, *, microbatches=2, *, optimizer=null, *, parameters=[], *, seed=0) -> (program state)
  *   distribute         MOJOLEARN_OP_PREDICT query 2016 admit (, *, devices=[0], *, logical_shards=2, *, optimizer=null, *, parameters=[], *, seed=0) -> (program state)
@@ -9894,7 +9894,7 @@
  *   vjp_while          MOJOLEARN_OP_PREDICT query 2006 admit (arrays[], *, condition=null, *, max_iterations=null, *, parameters=null) -> (outputs F32, input_gradients F32, parameter_gradients F32, iterations int, stopped int)
  *   while_loop         MOJOLEARN_OP_PREDICT query 2007 admit (arrays[], *, condition=null, *, max_iterations=null, *, optimize=false, *, check_every=null, *, iteration=false) -> (outputs F32, iterations int, stopped int)
  *   decode             MOJOLEARN_OP_PREDICT query 2008 admit (arrays[], *, n=null, *, state=null, *, unroll=null, *, iteration=false) -> (outputs F32, tokens entry, iterations int)
- *   fit                MOJOLEARN_OP_PREDICT query 2009 admit (arrays[], *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, source=null, *, steps=null, *, schedule=null, *, validation=0, *, validation_program=null, *, check_val_every_n_epoch=1, *, targets=false, *, checkpoint_every=null, *, checkpoint_path=null, *, grad_scaler=null) -> (self self, loss_curve_ F64, n_iter_ int)
+ *   fit                MOJOLEARN_OP_PREDICT query 2009 admit (arrays[], *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, source=null, *, steps=null, *, schedule=null, *, validation=0, *, validation_program=null, *, check_val_every_n_epoch=1, *, targets=false, *, checkpoint_every=null, *, checkpoint_path=null, *, grad_scaler=null, *, recompute_every=null) -> (self self, loss_curve_ F64, n_iter_ int)
  *   fit_if             MOJOLEARN_OP_PREDICT query 2010 admit (arrays[], *, condition=null, *, otherwise=null, *, optimizer=null, *, parameters=null, *, loss="mse", *, epochs=10, *, batch_size=32, *, shuffle=true, *, seed=0, *, huber_delta=1.0, *, tol=null, *, n_iter_no_change=5, *, targets=false) -> (self self, loss_curve_ F64, n_iter_ int)
  *   partition          MOJOLEARN_OP_PREDICT query 2015 admit (, *, devices=[0], *, stages=2, *, tensor_shards=1, *, microbatches=2, *, optimizer=null, *, parameters=[], *, seed=0) -> (program state)
  *   distribute         MOJOLEARN_OP_PREDICT query 2016 admit (, *, devices=[0], *, logical_shards=2, *, optimizer=null, *, parameters=[], *, seed=0) -> (program state)
