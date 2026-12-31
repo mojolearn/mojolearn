@@ -52,7 +52,7 @@ or lower the degree, there.
 | `SR3` | c = (G + I / nu)^-1 (b + w / nu), w = the proximal map of nu lam R at c, by turns until the squared move of w is below `tol` |
 | `ConstrainedSR3` | the same over all targets, c moved onto C c = d by H^-1 C' (C H^-1 C')^-1 each turn |
 | `SSR` | one feature out a step (the smallest coefficient, or the one whose loss costs least); the step best for all targets together by error + kappa cond(Theta) terms |
-| `FROLS` | one feature in a step, the one that takes most off the error, by the columns of a Cholesky factor; the same choice of the step |
+| `FROLS` | one feature in a step, the one that takes most off the error, by the columns of a Cholesky factor; the best step by the same price, of each target alone |
 | `EnsembleOptimizer` | any of the others but `ConstrainedSR3` over drawn samples (`bagging`), fewer features (`library_ensemble`) or both: the median or the mean |
 
 cond(Theta) is from Jacobi's rotations of G. Model m of an ensemble draws its samples from stream m of the seed and the features it leaves out
