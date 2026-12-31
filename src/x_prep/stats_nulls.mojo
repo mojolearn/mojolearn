@@ -27,6 +27,7 @@ from std.memory import bitcast
 from std.sys.info import is_apple_gpu
 from x_prep.arrangements import _Pick, st_binom
 from x_prep.common import FP, IP, ldi, p, st, sti
+from x_prep.stats_finish import FI_N, run_fi_unit
 from x_prep.stats_fit_bounds import FB_N, run_fb_unit
 from x_prep.stats_goodness import AK_CONTINUOUS, AK_MIDRANK, ak_term
 from x_prep.stats_graphcorr import GC_N, run_gc_unit
@@ -37,7 +38,7 @@ from x_prep.stats_measures import _get_d, _pearson_p, _put_d
 from x_prep.stats_sensitivity import SI_N, run_si_unit
 from x_prep.stats_summary import SU_BLOCK
 from x_prep.stats_transforms import _place_of, _put_raw
-from core.prep_stage_words import SN_BASE
+from core.prep_stage_words import FI_BASE, SN_BASE
 from core.d64_words import (
     D64, D64_ZERO, D64_ONE, D64_NAN, D64_HALF, D64_TWO, D64_INF, dabs, dadd, ddiv, deq, dexp, dfloor, dfrom_int, dge, dgt, disnan, dle,
     dlog, dlt, dmax, dmin, dmul, dneg, dsqrt, dsub, dto_int,
@@ -136,7 +137,10 @@ comptime SN_VECTORS = SN_LOGRANK + LR_N
 comptime SN_MASKED = SN_VECTORS + VM_N
 comptime SN_JARRETT = SN_MASKED + MA_N
 comptime SN_GIVEN = SN_JARRETT + 1
-comptime SN_N = 32 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N + LR_N + VM_N + MA_N
+#: the finishes of the tests whose tails were the host's (x_prep/stats_finish.mojo FI_*; lane w1280), the last: FI_BASE of
+#: core/prep_stage_words.mojo
+comptime SN_FINISH = SN_GIVEN + 1
+comptime SN_N = 32 + SNN_N + SNR_N + SNT_N + SNA_N + GC_N + KD_N + FB_N + SI_N + LR_N + VM_N + MA_N + FI_N
 
 #: the methods of `quantile` and `estimated_cdf` (Hyndman and Fan's nine in their own order), then `quantile`'s others
 comptime SNQ_INVERTED = 0
@@ -1450,3 +1454,6 @@ def run_sn_unit[OP: Int](t: Int, f: FP, q: IP):
         sn_jarrett_unit(t, f, q)
     elif OP == SN_GIVEN:
         sn_given_unit(t, f, q)
+    elif OP >= SN_FINISH and OP < SN_FINISH + FI_N:
+        comptime assert SN_FINISH == FI_BASE, "x_prep: the finishes are the last of SN_WORDS (core/prep_stage_words.mojo FI_BASE)"
+        run_fi_unit[OP - SN_FINISH](t, f, q)
