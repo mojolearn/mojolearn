@@ -4,8 +4,9 @@
 """The public module `mojolearn.optimize`."""
 from collections.abc import Mapping, Sequence
 from typing import Any, Literal, overload
-from ._runtime import _Estimator, _FittedObject, _Record
-from ._typing import ArrayLike, Estimator, FittedObject, Float, Int, NDArray, SparseAnswer, Varies
+from .._runtime import _Estimator, _FittedObject, _Record
+from .._typing import ArrayLike, Estimator, FittedObject, Float, Int, NDArray, SparseAnswer, Varies
+from . import elementwise as elementwise
 
 __all__ = [
     'Anderson',
@@ -44,6 +45,7 @@ __all__ = [
     'differential_evolution',
     'direct',
     'dual_annealing',
+    'elementwise',
     'excitingmixing',
     'fixed_point',
     'fmin',

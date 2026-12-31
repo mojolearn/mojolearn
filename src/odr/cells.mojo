@@ -31,6 +31,7 @@ from odr.words import (
     OH_SD_STEP, OH_SUMS, OH_T, OH_T2, OH_TRI, OH_V, OH_X, OH_Y, OU_CROSS, OU_DEFICIENT, OU_SIZE, OU_STEP, WF_DIAGONAL, WF_DIAGONALS,
     WF_MATRIX, WF_NONE, WF_NUMBER, WF_POINTS, WK_COVARIANCE, WK_DEVIATION, tri_at, tri_words,
 )
+from optimize.points_asked_cells import EV_ASK, EV_PLAN, pa_begin, pa_forward, pa_gradient
 from optimize.quad_words import QuadArgs
 from usermodel.eval import um_forward, um_header, um_jacobian_column, um_ref
 from usermodel.words import UH_OUT, UH_SLOTS
@@ -76,11 +77,13 @@ def odr_row(u: Int, a: QuadArgs, w: PW, scr: PW):
 
 
 @always_inline
-def _values(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _values[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """OC_VALUES. i2 the answers, i4 of them an observation; i3: 1 where y is taken from them; i9 the program."""
     odr_row(u, a, w, scr)
     var own = plan.unsafe_offset(a.i9)
-    um_forward[DType.uint64](own, scr)
+    pa_forward[EV, DType.uint64](own, scr, 0)
+    comptime if EV == EV_ASK:
+        return
     var f = um_ref[DType.uint64](own, scr, um_header[DType.uint64](own, UH_OUT))
     var dst = w.unsafe_offset(a.i2 + u * a.i4)
     var y = w.unsafe_offset(oh(w, OH_Y) + u * a.i4)
@@ -116,7 +119,31 @@ def _slopes(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
 
 
 @always_inline
-def _quotients(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+def _slopes_asked[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+    """`_slopes` of a program that calls functions of the library and answers one number (optimize/points_asked_cells.mojo): the numbers of F
+    and V are the replay's gradient, whose first p are the parameters' and next m x's."""
+    var own = plan.unsafe_offset(a.i9)
+    comptime if EV == EV_ASK:
+        odr_row(u, a, w, scr)
+        pa_forward[EV, DType.uint64](own, scr, 0)
+    else:
+        var p = oh(w, OH_P)
+        var m = oh(w, OH_M)
+        var slope = pa_gradient[DType.uint64](own, scr, 0)
+        var f = w.unsafe_offset(oh(w, OH_F) + u * p)
+        var v = w.unsafe_offset(oh(w, OH_V) + u * m)
+        var fb = w.unsafe_offset(oh(w, OH_FB))
+        var fd = w.unsafe_offset(oh(w, OH_FD) + u * oh(w, OH_FD_STEP))
+        for k in range(p if a.i5 != 0 else 0):  # the parameters
+            if fb[unsafe_offset=k] != UInt64(0):
+                f[unsafe_offset=k] = slope[unsafe_offset=k]
+        for j in range(m if a.i6 != 0 else 0):  # x's numbers
+            if fd[unsafe_offset=j] != UInt64(0):
+                v[unsafe_offset=j] = slope[unsafe_offset=p + j]
+
+
+@always_inline
+def _quotients[EV: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
     """OC_QUOTIENTS. F and V by differences (i5, i6: which of the two), as ODRPACK takes them: an unknown z moves by its relative step times
     |z|, away from 0, or, where it is 0, times one over its scale; the step counts as the numbers moved it. i2 the parameters' steps, i3 x's,
     i4 words from one observation's to the next's; i10: 1 the central difference, else the forward one; i9 the program."""
@@ -154,7 +181,10 @@ def _quotients(u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
             if central:
                 under = dsub(z, step)
             scr[unsafe_offset=k] = under if below else above
-        um_forward[DType.uint64](own, scr)
+        pa_forward[EV, DType.uint64](own, scr, turn)
+        comptime if EV == EV_ASK:
+            scr[unsafe_offset=k] = z
+            continue
         var first = turn == 0 or (central and not below)
         var width = dsub(above, under)
         for l in range(q):  # the response
@@ -798,14 +828,26 @@ def _differ(u: Int, a: QuadArgs, w: PW):
 
 
 @always_inline
-def odr_cell[CELL: Int](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
-    """Unit u of the launch CELL (odr/words.mojo OC_*): plan the programs, w the column's words, scr the unit's own."""
+def odr_quotients_most(p: Int, m: Int) -> Int:
+    """The evaluations of one observation's quotients: at it, then above and below each unknown."""
+    return 2 * (p + m) + 1
+
+
+@always_inline
+def odr_cell[CELL: Int, EV: Int = EV_PLAN](u: Int, a: QuadArgs, plan: PW, w: PW, scr: PW):
+    """Unit u of the launch CELL (odr/words.mojo OC_*): plan the programs, w the column's words, scr the unit's own. EV: the evaluator
+    of the three launches that evaluate one (optimize/points_asked_cells.mojo; the columns that ask: odr/asked.mojo)."""
+    comptime if EV == EV_ASK:
+        pa_begin[DType.uint64](plan.unsafe_offset(a.i9), scr, odr_quotients_most(oh(w, OH_P), oh(w, OH_M)) if CELL == OC_QUOTIENTS else 1)
     comptime if CELL == OC_VALUES:
-        _values(u, a, plan, w, scr)
+        _values[EV](u, a, plan, w, scr)
     elif CELL == OC_SLOPES:
-        _slopes(u, a, plan, w, scr)
+        comptime if EV == EV_PLAN:
+            _slopes(u, a, plan, w, scr)
+        else:
+            _slopes_asked[EV](u, a, plan, w, scr)
     elif CELL == OC_QUOTIENTS:
-        _quotients(u, a, plan, w, scr)
+        _quotients[EV](u, a, plan, w, scr)
     elif CELL == OC_WEIGHT:
         _weight(u, a, w, scr)
     elif CELL == OC_CHECK:

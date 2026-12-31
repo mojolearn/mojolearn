@@ -2887,8 +2887,8 @@ struct DevExec(Exec):
         var ctx = xd_ctx()
         var dx = _up(ctx, x, m * n * parts)
         pivot_order_down(ctx, _p(dx), order, m, n, parts, steps, tolerance)
-        _ = dx^  # read by launches the call above waited for
         ctx.synchronize()
+        _ = dx^
         _ = ctx^
 
     @staticmethod

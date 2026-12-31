@@ -7,7 +7,7 @@
 #
 
 """The hash of the estimator schema this package was generated from: the loaded library must have been built from the same (checked when the package loads)."""
-const SCHEMA_HASH = 764235404339305635
+const SCHEMA_HASH = 689975522184683072
 const _ABI_VERSION = 17
 const _VALUE = (int = 0, float = 1, bool = 2, str = 3, None = 4, tuple = 5, list = 5, array = 6, dict = 7, estimator = 8, estimator_list = 9, integers = 11, texts = 12, datetimes = 13, callable = 14, tensors = 10, bytes = 15, tree = 16, object = 18, text_column = 19,)
 const _INPUT = (X = 1, y = 2, y_codes = 4, sample_weight = 8, y_labels = 16, classes = 32, exog = 64, lengths = 128, no_x = 256, x3 = 512, scalars = 1024, y_optional = 2048, sparse = 4096, y_raw = 8192, x4 = 16384, y_vector = 32768, rows_independent = 65536, y_series = 131072, changes_state = 262144,)
@@ -28,7 +28,7 @@ const _PLAIN_OPS = (Int64(4), Int64(5), Int64(6), Int64(7), Int64(9), Int64(10),
 const _NOTICE_CATEGORIES = (:UserWarning, :RuntimeWarning, :UndefinedMetricWarning, :DataConversionWarning, :DeprecationWarning, :ComplexWarning, :NumericProfileSpeedWarning, :FitFailedWarning, :OptimizeWarning, :ConstantInputWarning, :NearConstantInputWarning, :DegenerateDataWarning, :EfficiencyWarning, :FutureWarning,)
 # the identifier an error's class word alone says (the manifest's error_identifiers): the `code` of an error this
 # package words itself
-const _ERROR_KINDS = Dict{Symbol,String}(:ArithmeticError => "INVALID_ARGUMENT", :AttributeError => "UNSUPPORTED_OPERATION", :BrokenPipeError => "IO_ERROR", :BufferError => "INVALID_ARGUMENT", :ConnectionAbortedError => "IO_ERROR", :ConnectionError => "IO_ERROR", :ConnectionRefusedError => "IO_ERROR", :ConnectionResetError => "IO_ERROR", :CrossVendorMismatch => "VERIFICATION_FAILED", :EOFError => "IO_ERROR", :EnvironmentError => "IO_ERROR", :FileExistsError => "IO_ERROR", :FileNotFoundError => "IO_ERROR", :FitError => "NOT_CONVERGED", :FloatingPointError => "INVALID_ARGUMENT", :GradcheckError => "VERIFICATION_FAILED", :IOError => "IO_ERROR", :ImportError => "UNSUPPORTED_OPERATION", :IndexError => "INVALID_ARGUMENT", :InterruptedError => "IO_ERROR", :IsADirectoryError => "IO_ERROR", :KeyError => "INVALID_ARGUMENT", :LibraryError => "LIBRARY_NOT_FOUND", :LinAlgError => "INVALID_ARGUMENT", :LookupError => "INVALID_ARGUMENT", :MemoryError => "OUT_OF_MEMORY", :ModuleNotFoundError => "UNSUPPORTED_OPERATION", :NotADirectoryError => "IO_ERROR", :NotFittedError => "NOT_FITTED", :NotImplementedError => "UNSUPPORTED_OPERATION", :OSError => "IO_ERROR", :OverflowError => "INVALID_ARGUMENT", :PermissionError => "IO_ERROR", :RecursionError => "INVALID_ARGUMENT", :RocmRuntimeConflict => "LIBRARY_NOT_FOUND", :StopIteration => "WRONG_STATE", :SyntaxError => "INVALID_ARGUMENT", :TimeoutError => "IO_ERROR", :TypeError => "INVALID_ARGUMENT", :UnicodeDecodeError => "INVALID_ARGUMENT", :UnicodeEncodeError => "INVALID_ARGUMENT", :UnicodeError => "INVALID_ARGUMENT", :UnsupportedModel => "UNSUPPORTED_OPERATION", :ValueError => "INVALID_ARGUMENT", :ZeroDivisionError => "INVALID_ARGUMENT")
+const _ERROR_KINDS = Dict{Symbol,String}(:ArithmeticError => "INVALID_ARGUMENT", :AttributeError => "UNSUPPORTED_OPERATION", :BrokenPipeError => "IO_ERROR", :BufferError => "INVALID_ARGUMENT", :ConnectionAbortedError => "IO_ERROR", :ConnectionError => "IO_ERROR", :ConnectionRefusedError => "IO_ERROR", :ConnectionResetError => "IO_ERROR", :CrossVendorMismatch => "VERIFICATION_FAILED", :EOFError => "IO_ERROR", :EnvironmentError => "IO_ERROR", :FileExistsError => "IO_ERROR", :FileNotFoundError => "IO_ERROR", :FitError => "NOT_CONVERGED", :FloatingPointError => "INVALID_ARGUMENT", :GradcheckError => "VERIFICATION_FAILED", :IOError => "IO_ERROR", :ImportError => "UNSUPPORTED_OPERATION", :IndexError => "INVALID_ARGUMENT", :InterruptedError => "IO_ERROR", :IsADirectoryError => "IO_ERROR", :KeyError => "INVALID_ARGUMENT", :LibraryError => "LIBRARY_NOT_FOUND", :LinAlgError => "INVALID_ARGUMENT", :LookupError => "INVALID_ARGUMENT", :MemoryError => "OUT_OF_MEMORY", :ModuleNotFoundError => "UNSUPPORTED_OPERATION", :NotADirectoryError => "IO_ERROR", :NotFittedError => "NOT_FITTED", :NotImplementedError => "UNSUPPORTED_OPERATION", :OSError => "IO_ERROR", :OdrError => "WRONG_STATE", :OverflowError => "INVALID_ARGUMENT", :PermissionError => "IO_ERROR", :RecursionError => "INVALID_ARGUMENT", :RocmRuntimeConflict => "LIBRARY_NOT_FOUND", :StopIteration => "WRONG_STATE", :SyntaxError => "INVALID_ARGUMENT", :TimeoutError => "IO_ERROR", :TypeError => "INVALID_ARGUMENT", :UNURANError => "INVALID_ARGUMENT", :UnicodeDecodeError => "INVALID_ARGUMENT", :UnicodeEncodeError => "INVALID_ARGUMENT", :UnicodeError => "INVALID_ARGUMENT", :UnsupportedModel => "UNSUPPORTED_OPERATION", :ValueError => "INVALID_ARGUMENT", :ZeroDivisionError => "INVALID_ARGUMENT")
 
 """The public module `Astro` of the Mojolearn core (Python's `mojolearn.astro`): its functions and constants."""
 module Astro
@@ -205,6 +205,13 @@ import ..Mojolearn
 end # module Diagnostics
 export Diagnostics
 
+"""The public module `Differentiate` of the Mojolearn core (Python's `mojolearn.differentiate`): its functions and constants."""
+module Differentiate
+import ..Mojolearn
+
+end # module Differentiate
+export Differentiate
+
 """The public module `Ensemble` of the Mojolearn core (Python's `mojolearn.ensemble`): its functions and constants."""
 module Ensemble
 import ..Mojolearn
@@ -299,6 +306,13 @@ import ..Mojolearn
 end # module FeatureSelection
 export FeatureSelection
 
+"""The public module `Fem` of the Mojolearn core (Python's `mojolearn.fem`): its functions and constants."""
+module Fem
+import ..Mojolearn
+
+end # module Fem
+export Fem
+
 """The public module `Fft` of the Mojolearn core (Python's `mojolearn.fft`): its functions and constants."""
 module Fft
 import ..Mojolearn
@@ -382,6 +396,13 @@ const INT15_MAX_K = 65536
 
 end # module Linalg
 export Linalg
+
+"""The public module `LinalgInterpolative` of the Mojolearn core (Python's `mojolearn.linalg.interpolative`): its functions and constants."""
+module LinalgInterpolative
+import ..Mojolearn
+
+end # module LinalgInterpolative
+export LinalgInterpolative
 
 """The public module `LinearModel` of the Mojolearn core (Python's `mojolearn.linear_model`): its functions and constants."""
 module LinearModel
@@ -551,12 +572,26 @@ import ..Mojolearn
 end # module Training
 export Training
 
+"""The public module `Odr` of the Mojolearn core (Python's `mojolearn.odr`): its functions and constants."""
+module Odr
+import ..Mojolearn
+
+end # module Odr
+export Odr
+
 """The public module `Optimize` of the Mojolearn core (Python's `mojolearn.optimize`): its functions and constants."""
 module Optimize
 import ..Mojolearn
 
 end # module Optimize
 export Optimize
+
+"""The public module `OptimizeElementwise` of the Mojolearn core (Python's `mojolearn.optimize.elementwise`): its functions and constants."""
+module OptimizeElementwise
+import ..Mojolearn
+
+end # module OptimizeElementwise
+export OptimizeElementwise
 
 """The public module `ParallelTraining` of the Mojolearn core (Python's `mojolearn.parallel_training`): its functions and constants."""
 module ParallelTraining
@@ -1342,6 +1377,13 @@ import ..Mojolearn
 end # module StatsMoyal
 export StatsMoyal
 
+"""The public module `StatsMstats` of the Mojolearn core (Python's `mojolearn.stats.mstats`): its functions and constants."""
+module StatsMstats
+import ..Mojolearn
+
+end # module StatsMstats
+export StatsMstats
+
 """The public module `StatsMultinomial` of the Mojolearn core (Python's `mojolearn.stats.multinomial`): its functions and constants."""
 module StatsMultinomial
 import ..Mojolearn
@@ -1572,6 +1614,13 @@ import ..Mojolearn
 
 end # module StatsRice
 export StatsRice
+
+"""The public module `StatsSampling` of the Mojolearn core (Python's `mojolearn.stats.sampling`): its functions and constants."""
+module StatsSampling
+import ..Mojolearn
+
+end # module StatsSampling
+export StatsSampling
 
 """The public module `StatsSemicircular` of the Mojolearn core (Python's `mojolearn.stats.semicircular`): its functions and constants."""
 module StatsSemicircular

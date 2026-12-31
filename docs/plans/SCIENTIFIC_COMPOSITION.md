@@ -1223,6 +1223,13 @@ through host memory, on any column.
 - THE ONE INTERFACE a solver family calls is `usermodel/replay.mojo` (`ProgramReplay`: `variables_are`, `evaluate_slots`,
   `crossed`, `close`); its contract is that file's first note. Records: `~/mojolearn-evidence/w1252/`.
 
+MANY POINTS IN ONE LAUNCH (lane w1256, 2026-12-31; written, not compiled, not run). `optimize.elementwise`, the quadratures, `differentiate`
+and `odr` evaluate a program at many points a launch and keep their state between launches, so nothing is run again: a launch's body
+is run twice, EV_ASK then EV_TAKE (`optimize/points_asked_cells.mojo`; the plain body, EV_PLAN, holds no statement of it), and the points
+its units asked are replayed between (`optimize/points_asked_run.mojo`): together in one replay where the program is elementwise in its
+points, else one replay a point; decided once a program. Which evaluator a call takes is decided at admission
+(`optimize/points_asked_plan.mojo`). Records: `~/mojolearn-evidence/w1256/`.
+
 THE FINDERS OVER ONE NUMBER AND THE INITIAL-VALUE SOLVERS (lane w1253, 2026-12-31; written, not compiled, not run).
 - `minimize_scalar`, `fminbound`, `brent`, `golden`, `bracket`, `root_scalar`, `brentq`, `brenth`, `bisect`, `ridder`,
   `toms748`, `newton` (`optimize/asked_one.mojo`): the chain of points runs on the host on every column, so an evaluation is
