@@ -723,12 +723,11 @@
     },
     {
       "name": "count_tied_groups",
-      "doc": "How many groups of equal values have each size (scipy.stats.mstats.count_tied_groups), as two arrays: SciPy's dictionary {size: groups} is dict(zip(size, groups)). With use_missing=True the masked values are one more group. Example: count_tied_groups([0, 0, 0, 2, 2, 2, 3, 3, 4]) is ([2, 3], [1, 2]).",
+      "doc": "How many groups of equal values have each size (scipy.stats.mstats.count_tied_groups): a mapping from each size to the number of groups that have it, empty where no value stands twice. With use_missing=True the masked values are one more group. Example: count_tied_groups([0, 0, 0, 2, 2, 2, 3, 3, 4]) is {2: 1, 3: 2}.",
       "signature": ["x", "use_missing", "*", "x_mask", "device"],
       "entry": {"operation": 64}, "arrays": [{"like": "a_wide", "name": "x"}, {"like": "a_mask", "name": "x_mask", "mask_of": "x"}], "params": ["use_missing", "device"],
       "outputs": [
-        {"name": "size", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "The sizes a group of equal values has, ascending."},
-        {"name": "groups", "kind": "data", "dtype": "I64", "entry": true, "shape": "[...]", "doc": "How many groups have each."}
+        {"name": "groups", "kind": "data", "dtype": "I64", "entry": true, "entry_nested": true, "shape": "[...]", "doc": "A mapping from each size a group of equal values has to how many groups have it."}
       ],
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },

@@ -62,6 +62,7 @@ from core.fn_entry_kit import (
 )
 from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
+from core.result_array import ResultNesting
 from core.result_store import result_at, result_field
 from core.special_d64 import sd_ndtri
 from x_prep.axis_plan import _Plan, _count, _plan_of
@@ -1679,6 +1680,14 @@ def _runs_of(mut prog: EncProgram, s: Sorted, least: Int) -> _Runs:
     return _Runs(values, counts, found)
 
 
+def _mint_nested(result: Int, mut fields: FnResult, nesting: ResultNesting) raises:
+    """`_mint` of an answer with a mapping in it."""
+    var forms = nesting.fields()
+    for k in range(len(forms)):  # small-loop(the three nesting fields)
+        fields.fields.append(forms[k].copy())
+    _mint(result, fields)
+
+
 def _repeats(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """find_repeats(arr): the values that stand more than once and how often; count_tied_groups(x, use_missing=False): how many groups of
     equal values have each size, the masked ones one more group of theirs with use_missing."""
@@ -1688,9 +1697,14 @@ def _repeats(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var names: List[String] = [String("values"), String("counts")]
     var dtypes: List[Int] = [FN_F64, FN_I64]
     if groups:
-        names = [String("size"), String("groups")]
-        dtypes = [FN_I64, FN_I64]
+        names = [String("groups")]
+        dtypes = [FN_I64]
     var fields = FnResult(names^, dtypes^)
+    var nesting = ResultNesting()
+    if groups and x.count == 0:
+        nesting.as_empty_mapping("groups")
+        _mint_nested(result, fields, nesting)
+        return
     if x.count == 0:
         var none: List[Int] = [0]
         _ = fields.alloc(0, none)
@@ -1706,14 +1720,22 @@ def _repeats(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         runs = _runs_of(m.prog, sorted_keys(m.prog, keys, x.count + 1, 1), 1)
     var ran = fn_prog_run_kept(fn_select_plan().route, m.prog, m.owners, m.lent.sources, m.lent.kept)
     var many = Int(fn_lent[DType.int32](ran.address() + 4 * runs.found, 1)[0])
-    var shape: List[Int] = [many]
-    var to = fields.alloc(0, shape)
     if groups:
-        var sizes = fn_lent[DType.int64](to, many)
-        for i in range(many):  # small-loop(the sizes a tied group has: their squares' sum is below twice the values)
-            sizes[i] = Int64(Int(_F64P(unsafe_from_address=ran.address() + 4 * runs.values)[unsafe_offset=i]))
-    else:
-        _copy_words(to, ran.address(), runs.values, 2 * many)
+        # SciPy's dictionary {size: groups}: a number under each size, whose segment is its digits (core/result_array.mojo THE KEY
+        # SEGMENTS)
+        var one = List[Int]()
+        for i in range(many):  # small-loop(the sizes a tied group has: their sum is at most the values)
+            var size = Int(_F64P(unsafe_from_address=ran.address() + 4 * runs.values)[unsafe_offset=i])
+            var to = fields.alloc(fields.named(String("groups.") + String(size), FN_I64), one)
+            _copy_words(to, ran.address(), runs.counts + 2 * i, 2)
+        if many == 0:
+            nesting.as_empty_mapping("groups")
+        _ = ran^  # read above
+        m.keep()
+        _mint_nested(result, fields, nesting)
+        return
+    var shape: List[Int] = [many]
+    _copy_words(fields.alloc(0, shape), ran.address(), runs.values, 2 * many)
     _copy_words(fields.alloc(1, shape), ran.address(), runs.counts, 2 * many)
     _ = ran^  # read above
     m.keep()

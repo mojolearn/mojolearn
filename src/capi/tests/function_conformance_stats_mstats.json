@@ -121,13 +121,20 @@
     ["stats.mstats.rsh", "the same at a point of its own", {"data": [0, 6, 12], "points": [6]}, {}, {"result": [0.0519054558173], "mask": [0]}, 1e-10],
 
     ["stats.mstats.find_repeats", "1 twice and 2 three times; one 5 is masked", {"arr": [2, 1, 2, 3, 1, 2, 5, 5], "arr_mask": [0, 0, 0, 0, 0, 0, 1, 0]}, {}, {"values": [1.0, 2.0], "counts": [2, 3]}, 0],
-    ["stats.mstats.count_tied_groups", "two masked values are one more pair: 0 0, 3 3 and they; 2 2 2", {"x": [0, 0, 0, 2, 2, 2, 3, 3, 4, 5, 6], "x_mask": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]}, {"use_missing": true}, {"size": [2, 3], "groups": [3, 1]}, 0],
-    ["stats.mstats.count_tied_groups", "SciPy's docstring: one pair and two groups of three", {"x": [0, 0, 0, 2, 2, 2, 3, 3, 4, 5, 6]}, {}, {"size": [2, 3], "groups": [1, 2]}, 0],
     ["stats.mstats.msign", "0 where masked", {"x": [-2, 0, 3, -5], "x_mask": [0, 0, 0, 1]}, {}, {"result": [-1.0, 0.0, 1.0, 0.0]}, 0],
     ["stats.mstats.sen_seasonal_slopes", "by hand: the slopes 1 2 3 and 3; of all four the middle of 2 and 3", {"x": [[0, 0], [1, 3], [4, 9]], "x_mask": [[0, 0], [0, 0], [0, 1]]}, {}, {"intra_slope": [2.0, 3.0], "inter_slope": 2.5}, 1e-12],
     ["stats.mstats.kendalltau_seasonal", "by hand: a season that rises over three years and one that falls over two: the sums 3 and -1 over 3 and 1 pairs, over ten pairs of all", {"x": [[1, 5], [2, 4], [3, 9]], "x_mask": [[0, 0], [0, 0], [0, 1]]}, {}, {"seasonal_tau": [1.0, -1.0], "global_tau": 0.2, "global_tau_alt": 0.5, "chi2_total": 1.0909090909090908, "chi2_trend": 0.5454545454545454}, 1e-12]
   ],
   "cases": [
+    {"function": "stats.mstats.count_tied_groups", "fixture": "by hand: two masked values are one more pair: 0 0, 3 3 and they; 2 2 2",
+     "values": [{"key": "use_missing", "kind": "bool", "integer": 1}],
+     "arrays": [{"key": "x", "dtype": "F64", "shape": [11], "rows": 11, "cols": 0, "data": [0, 0, 0, 2, 2, 2, 3, 3, 4, 5, 6]},
+                {"key": "x_mask", "dtype": "F64", "shape": [11], "rows": 11, "cols": 0, "data": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1]}],
+     "expect": [{"name": "groups.2", "dtype": "I64", "shape": [], "values": [3], "tolerance": 0}, {"name": "groups.3", "dtype": "I64", "shape": [], "values": [1], "tolerance": 0}], "refusal": null},
+    {"function": "stats.mstats.count_tied_groups", "fixture": "SciPy's docstring: one pair and two groups of three",
+     "values": [],
+     "arrays": [{"key": "x", "dtype": "F64", "shape": [11], "rows": 11, "cols": 0, "data": [0, 0, 0, 2, 2, 2, 3, 3, 4, 5, 6]}],
+     "expect": [{"name": "groups.2", "dtype": "I64", "shape": [], "values": [1], "tolerance": 0}, {"name": "groups.3", "dtype": "I64", "shape": [], "values": [2], "tolerance": 0}], "refusal": null},
     {"function": "stats.mstats.kstest", "fixture": "by hand, two samples, a value of each masked: ks_2samp's first case, [1, 2] wholly below [3, 4]: D = 1 at 2, two of the C(4, 2) = 6 orders reach it",
      "values": [{"key": "data2", "kind": "numbers", "tuple": [3.0, 0.0, 4.0], "shape": [3], "dtype": "F64"}],
      "arrays": [{"key": "data1", "dtype": "F64", "shape": [3], "rows": 3, "cols": 0, "data": [1, 2, 99]},
