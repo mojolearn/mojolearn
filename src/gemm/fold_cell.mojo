@@ -8,7 +8,8 @@ that linalg.matmul_bf16 and the reduced operand formats share, written once.
                `_flat_cell_body`, statement for statement): the k steps cut into the leaves of `contract_partition(k)`; in
                a leaf p ascending from +0.0, one `rtf_mul_add` a step on two flushed operands; the leaf partials folded by
                the fixed balanced tree; the cell flushed. How an operand is read is a type, `FoldLoad`.
-  `int_sum`    exact integer sums: p ascending (an exact sum has no order), one Int32 product a step.
+  `int_sum`    exact integer sums: p ascending (an exact sum has no order), one Int32 product a step. What a step reads is
+               a type, `IntStep`.
 
 WHO CALLS THEM. `fold_cell`: the bfloat16 product's kernel (gemm/bf16_kernel.mojo: linalg.matmul_bf16's fused plan and the
 multi-layer perceptron's operand_format='bfloat16') and the cell of every other reduced floating format
@@ -51,6 +52,28 @@ struct WordLoad(FoldLoad):
             return ftz(rebind[Float32](operand.unsafe_load(index)))
 
 
+trait IntStep:
+    """What one step of `int_sum` adds: the exact Int32 product of the codes at index `i` of `a` and index `j` of `b` (the sum
+    of the products, where an index holds several codes)."""
+
+    @staticmethod
+    def at[oa: MutOrigin, ob: MutOrigin, T: DType, //](
+        a: MutPointer[Scalar[T], oa], i: Int, b: MutPointer[Scalar[T], ob], j: Int
+    ) -> Int32:
+        ...
+
+
+struct CodeStep(IntStep):
+    """One integer code a storage element, on both sides."""
+
+    @staticmethod
+    @always_inline
+    def at[oa: MutOrigin, ob: MutOrigin, T: DType, //](
+        a: MutPointer[Scalar[T], oa], i: Int, b: MutPointer[Scalar[T], ob], j: Int
+    ) -> Int32:
+        return a.unsafe_load(i).cast[DType.int32]() * b.unsafe_load(j).cast[DType.int32]()
+
+
 @always_inline
 def fold_cell[oa: MutOrigin, ob: MutOrigin, TA: DType, TB: DType, //, LA: FoldLoad, LB: FoldLoad](
     a: MutPointer[Scalar[TA], oa],
@@ -81,16 +104,15 @@ def fold_cell[oa: MutOrigin, ob: MutOrigin, TA: DType, TB: DType, //, LA: FoldLo
 
 
 @always_inline
-def int_sum[oa: MutOrigin, ob: MutOrigin, T: DType, //, ACC: DType](
+def int_sum[oa: MutOrigin, ob: MutOrigin, T: DType, //, ACC: DType, STEP: IntStep = CodeStep](
     a: MutPointer[Scalar[T], oa], b: MutPointer[Scalar[T], ob], a_row: Int, a_sp: Int, b_col: Int, b_sp: Int, k: Int
 ) -> Scalar[ACC]:
     """The exact sum over p of A[a_row + p * a_sp] * B[p * b_sp + b_col] for integer codes: one Int32 product a step
     (codes of at most 15 bits and a sign: below 2^28), added in ACC. The caller holds k within the profile's bound:
     127 * 127 * 131072 = 2114060288 < 2^31 for int8 codes and ACC int32; int15 codes take ACC int64, which sees additions
-    only (no 64-bit multiplication or division is asked of any backend)."""
+    only (no 64-bit multiplication or division is asked of any backend). STEP: how the codes lie (`CodeStep`: one a
+    storage element, the products of int8 and int15; the packed 4-bit ones are gemm/operand_cells.mojo's)."""
     var acc = Scalar[ACC](0)
     for p in range(k):
-        var x = a.unsafe_load(a_row + p * a_sp).cast[DType.int32]()
-        var y = b.unsafe_load(p * b_sp + b_col).cast[DType.int32]()
-        acc += (x * y).cast[ACC]()
+        acc += STEP.at(a, a_row + p * a_sp, b, p * b_sp + b_col).cast[ACC]()
     return acc

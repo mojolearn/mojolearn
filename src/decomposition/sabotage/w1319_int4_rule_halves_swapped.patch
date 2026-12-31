@@ -1,0 +1,9 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -1009,5 +1009,5 @@
+     var each: List[Int] = [rows, bytes, 1]
+     var low = s.formula(String("L=b-16*floor(b/16); L-16*ge(L,8)"), [String("b")], [x])
+     var high = s.formula(String("H=floor(b/16); H-16*ge(H,8)"), [String("b")], [x])
+-    var both = s.p.join([s.p.reshape(low, each), s.p.reshape(high, each)], 2)
++    var both = s.p.join([s.p.reshape(high, each), s.p.reshape(low, each)], 2)  # SABOTAGE w1319-int4-rule-halves-swapped
+     return s.p.reshape(both, [rows, 2 * bytes])
