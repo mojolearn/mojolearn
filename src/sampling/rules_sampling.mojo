@@ -47,6 +47,11 @@ def sampling_rule_words(name: String) -> String:
     if name == "stats.sampling.sampler_rvs" or name == "stats.sampling.discrete_rvs":
         return String(". A draw by rejection, or of a whole number, jumps as a parameter moves and has no derivative; "
                       + "stats.sampling.numerical_inverse_ppf(u, ...) at uniform draws u is the same distribution with a gradient")
+    if name == "stats.sampling.hat_ppf":
+        return String(". Its rule serves u; the table is held as it is")
+    if name == "stats.sampling.inverse_ppf":
+        return String(". Its rule serves u, loc and scale; the table is held as it is, and stats.sampling.numerical_inverse_ppf(u, ...) makes it "
+                      + "and inverts in one call, with a gradient in args too")
     if name == "stats.sampling.inverse_cdf":
         return String(". Its rule serves x alone")
     if name == "stats.sampling.numerical_inverse_ppf_vjp" or name == "stats.sampling.sampler_ppf_vjp":
