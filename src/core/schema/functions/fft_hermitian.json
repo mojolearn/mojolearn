@@ -1,5 +1,6 @@
 {
   "module": "fft",
+  "declares": {"repeatable": ["hfftn", "ihfftn", "hfft2", "ihfft2"]},
   "source": "lane w752 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.fft 1.18.1's Hermitian transforms over several axes (hfft2, hfftn, ihfft2, ihfftn), beside hfft and ihfft of fft.json, on the same entry and program.",
   "note": "Operations 23 .. 26 of mojolearn.fft.functions.v1 (x_fft/fn_entry.mojo; the request is fft.json's fftn): x_fft/fft_door_plan.mojo fft_plan_many_axes plans hfftn as irfftn of the conjugate and ihfftn as the conjugate of rfftn, the norm's direction swapped.",
   "shared": {

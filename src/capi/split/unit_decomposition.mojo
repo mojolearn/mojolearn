@@ -28,6 +28,7 @@ from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
 from decomposition.rule_rows_components import rule_rows_components
 from decomposition.rule_rows_logdet import rule_rows_logdet
+from decomposition.rule_rows_maps import rule_rows_maps
 # wave 55 (lane w55-schema-tables' seam, wired by lane w55-layers): this unit's estimators' packed schema rows
 # (core/member_schema_rows_decomposition.mojo, generated), answered to SEAM_SCHEMA_ROWS once per estimator per asking binary
 from core.member_schema_seam import SEAM_SCHEMA_ROWS, schema_rows_put
@@ -121,6 +122,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
         var handled = rule_rows_logdet(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         if not handled:  # lane w1110e: the decompositions' classes
             handled = rule_rows_components(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        if not handled:  # lane w1249: the embeddings of a fit's own rows
+            handled = rule_rows_maps(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
         split_put_result(result, 1 if handled else 0)
         return
     var family = split_int(pp, np, 0)

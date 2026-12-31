@@ -1,5 +1,6 @@
 {
   "module": "optimize",
+  "declares": {"repeatable": ["quasi_newton_start", "bfgs_new", "sr1_new", "bfgs_update", "sr1_update", "quasi_newton_dot", "quasi_newton_matrix", "lbfgs_inverse_product", "lbfgs_inverse_dense"]},
   "source": "lane w804 (2026-12-23; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the names of scipy.optimize still absent): scipy.optimize 1.18.1's BFGS and SR1 (_hessian_update_strategy.py) and LbfgsInvHessProduct (_lbfgsb_py.py) as the objects below.",
   "note": "optimize/quasi_newton_entry.mojo, operations 42 to 48 of the search table (its module note states the words), every product and update on the column asked for (optimize/quasi_newton_run.mojo). Not here, and why: HessianUpdateStrategy is the base of a caller's own class, whose update the library would have to call. minimize's trust-constr takes the two objects as its hess (lane w813: optimize/quasi_strategy.mojo, operations 50 and 51, and functions/optimize.json hess_strategy) and keeps the matrix of every problem of its call itself, on the column asked for (optimize/trust_constr_body.mojo `_quasi_update`). The integers an object holds are int64 (lane w809), those of bfgs_new and sr1_new too.",
   "shared": {

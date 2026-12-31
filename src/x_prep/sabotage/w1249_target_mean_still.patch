@@ -1,0 +1,12 @@
+diff --git a/x_prep/rules_fitted_tables.mojo b/x_prep/rules_fitted_tables.mojo
+--- a/x_prep/rules_fitted_tables.mojo
++++ b/x_prep/rules_fitted_tables.mojo
+@@ -124,7 +124,7 @@
+     # (n, d, m): 1 where row m of the fit holds the category asked for in column d
+     var same = s.hold(s.p.compare(RULE_EQ, s.p.reshape(given, [n, d, 1]), s.p.reshape(s.p.transpose(x), [1, d, m])))
+     var count = s.p.sum(same, [2])
+-    var mean = s.mean(y, [0])
++    var mean = s.hold(s.mean(y, [0]))  # SABOTAGE w1249-target-mean-still
+     var held_count = s.hold(s.formula(String("where(gt(c,0),c,1)"), [String("c")], [count]))
+     var own = s.p.div(s.p.sum(s.p.mul(same, y), [2]), held_count)
+     var share: Int

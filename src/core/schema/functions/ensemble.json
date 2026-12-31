@@ -1,5 +1,6 @@
 {
   "module": "ensemble",
+  "declares": {"repeatable": ["catboost_auto_learning_rate"]},
   "source": "bindings/mojolearn/ensemble.py:289 catboost_auto_learning_rate (its door bindings/trees_public_gbdt_fit_door.mojo:136 gbdt_auto_learning_rate / :165 catboost_auto_learning_rate_op); the entry gbdt/gbdt_autorate_entry.mojo (lane M-GBDT, pass 3 wave 1)",
   "functions": [
     {

@@ -198,6 +198,10 @@ def test_the_report_counts_every_operation_once(tree):
         assert counts[domain, "operations"] == 1 == sum(
             counts[domain, n] for n in ("differentiable", "rule_unnamed", "none_defined", "second_order", "owed"))
     assert counts["signal", "differentiable"] == counts["mojolearn", "owed"] == counts["preprocessing", "fits_on_device"] == 1
+    # (what a function's own row declares: signal.wave both words, total the first, a class neither)
+    assert [counts[d, "repeatable"] for d in ("signal", "mojolearn", "preprocessing")] == [1, 1, 0]
+    assert [counts[d, "elementwise"] for d in ("signal", "mojolearn", "preprocessing")] == [1, 0, 0]
+    assert F.function_declares({"repeatable": True, "elementwise": "yes"}) == ("repeatable",) and F.function_declares({}) == ()
     assert [r for r in rows if r[0] == "owed"] == [["owed", "mojolearn", "total", "function"]]
     text = (tree / (V.REPORT + ".md")).read_text()
     assert "| all | 3 | 3 (100%) |" in text and "\n| `mojolearn` | 1 |" in text

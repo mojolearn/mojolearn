@@ -1,5 +1,6 @@
 {
   "module": "covariance",
+  "declares": {"repeatable": ["empirical_covariance", "shrunk_covariance", "ledoit_wolf", "ledoit_wolf_shrinkage", "oas", "log_likelihood", "graphical_lasso"]},
   "source": "scikit-learn 1.x sklearn/covariance/_empirical_covariance.py (empirical_covariance, log_likelihood) and _shrunk_covariance.py (shrunk_covariance, ledoit_wolf, ledoit_wolf_shrinkage, oas): names, signatures and the `validate_params` refusal words (InvalidParameterError is a ValueError). Entry: covariance/fn_entry.mojo `covariance_fn_v1` (table mojolearn.covariance.v1, request layout covariance/words.mojo); the programs are the estimators' (covariance/run.mojo), so ledoit_wolf(X) and LedoitWolf().fit(X) give the same words. Lane new-finance, 2026-12-06.",
   "note": "float32 throughout (the x_prep family's dtype); scikit-learn answers float64. A non-finite input is refused (scikit-learn's empirical_covariance passes NaN through; Mojolearn refuses it, its docstring says so). shrunk_covariance takes one d x d matrix here (scikit-learn also takes a stack of them, (..., d, d); the entry's batch word serves it once the call surface has a rank-2-or-3 array form: RESULT PROPOSED NEXT).",
   "functions": [

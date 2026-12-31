@@ -2,20 +2,24 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF THE SELECTORS OVER AN ESTIMATOR (lane w1110e; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE RULE
 INTERFACE): `rule_rows_selectors(operation, ask, made)`, as autograd/member_family.mojo asks a family of classes (A LINE: the methods |
-the form | the fitted attribute | the parameters | the link): RFE, RFECV, SelectFromModel, SequentialFeatureSelector. Every form here is
-one that every family has: lines alone. The pipelines, searches and ensembles are differentiated THROUGH their members, by the engine,
+the form | the fitted attribute | the parameters | the link): RFE, RFECV, SelectFromModel, SequentialFeatureSelector, by forms that every
+family has, and AdaBoostClassifier's votes through its fit (ensemble/rules_boosted_votes.mojo). The pipelines, searches and ensembles are differentiated THROUGH their members, by the engine,
 which walks the members' nodes (autograd/member_compose.mojo): MADE_OF_MEMBERS says of each what it is made of (THE LINE, there).
 
 WHICH UNIT COMPILES IT: `meta`, which holds the member family ENSEMBLE; the single library calls it from autograd/rule_rows.mojo.
 
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_kit import RuleCall
+from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
+from ensemble.rules_boosted_votes import votes_reads, votes_state
 
 comptime SELECTOR_LINES: StaticString = """
 RFE.transform,RFECV.transform,SelectFromModel.transform,SequentialFeatureSelector.transform|matrix|||identity
 RFE.inverse_transform,RFECV.inverse_transform,SelectFromModel.inverse_transform,SequentialFeatureSelector.inverse_transform|matrix|||identity
 RFE.fit_transform,RFECV.fit_transform,SelectFromModel.fit_transform,SequentialFeatureSelector.fit_transform|stated|||chosen
+AdaBoostClassifier.decision_function,AdaBoostClassifier.predict_proba,AdaBoostClassifier.predict_log_proba|fitted||learning_rate,#estimator_weights_|votes
 """
 
 #: class | its members' attribute | how they make the answer | the methods taken apart | what the class adds
@@ -52,6 +56,23 @@ struct SelectorRules(MemberFamily):
     @staticmethod
     def composed() -> StaticString:
         return MADE_OF_MEMBERS
+
+    @staticmethod
+    def through() -> String:
+        return String("AdaBoostClassifier's decision_function, predict_proba and predict_log_proba, in the sample_weight of ") + (
+            "fit(X, y, sample_weight), with the members' votes standing: fit any other on detached tensors")
+
+    @staticmethod
+    def reads_any_fit(word: String) -> Bool:
+        return word == "votes"
+
+    @staticmethod
+    def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
+        return votes_reads(call, names, dims)
+
+    @staticmethod
+    def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
+        return votes_state(call, s)
 
 
 def rule_rows_selectors(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

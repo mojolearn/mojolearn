@@ -203,8 +203,8 @@ from autograd.rule_door import (
     RULE_FIT_OTHER as MEMBER_FIT_OTHER, RULE_FIT_X as MEMBER_FIT_X, RULE_FIT_XY as MEMBER_FIT_XY,
     RULE_FIT_XL as MEMBER_FIT_XL, RULE_FIT_XYW as MEMBER_FIT_XYW, RULE_FIT_XLW as MEMBER_FIT_XLW,
     RULE_FIT_Y as MEMBER_FIT_Y, RULE_FIT_Y_KEYED as MEMBER_FIT_Y_KEYED, RULE_FIT_SETTINGS as MEMBER_FIT_SETTINGS,
-    RULE_FIT_THETA as MEMBER_FIT_THETA, RULE_FIT_NAMED as MEMBER_FIT_NAMED, RULE_FIT_INPUT as MEMBER_FIT_INPUT,
-    RULE_FIT_VALUE as MEMBER_FIT_VALUE,
+    RULE_FIT_THETA as MEMBER_FIT_THETA, RULE_FIT_XY_KEYED as MEMBER_FIT_XY_KEYED, RULE_FIT_XYW_KEYED as MEMBER_FIT_XYW_KEYED,
+    RULE_FIT_NAMED as MEMBER_FIT_NAMED, RULE_FIT_INPUT as MEMBER_FIT_INPUT, RULE_FIT_VALUE as MEMBER_FIT_VALUE,
     RULE_SPARSE_NUMBERS as SPARSE_NUMBERS,
 )
 # lane w1106e: a sparse argument by its parts, for the rules that read one
@@ -8040,7 +8040,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var at_y = -1
             var at_w = -1  # lane w1100: sample_weight, which the implicit rules of a fit read (rules_implicit_fit.mojo)
             for k in range(len(plan.array_keys)):  # small-loop(the call's array arguments)
-                if plan.array_keys[k] == "X" and plan.args.forms[k] == FN_ARG_INPUT:
+                # (lane w1249: "A", the name a graph's fit gives its X: PageRank.fit(A))
+                if (plan.array_keys[k] == "X" or plan.array_keys[k] == "A") and plan.args.forms[k] == FN_ARG_INPUT:
                     at_x = plan.array_inputs[k]
                 elif plan.array_keys[k] == "y" and plan.args.forms[k] == FN_ARG_INPUT:
                     at_y = plan.array_inputs[k]
@@ -8094,6 +8095,18 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     and not rec.grad_ids[plan.n_inputs]):
                 rec.member.fitted_on.append(rec.grad_input[plan.n_inputs])
                 rec.member.fitted_as = MEMBER_FIT_Y
+                return
+            # lane w1249: ROWS AND A TARGET, AND VALUES OF THE FIT BESIDE THEM (OrderedRMSE.fit(X, y, permutation=..):
+            # gbdt/rules_stages.mojo), a kind of its own, for the rule reads the rows too. Before, the target alone or "anything
+            # else". Reached only by a recorded fit whose input requires a gradient and that is none of the kinds above
+            if (at_x >= 0 and at_y >= 0 and arrays == len(plan.array_keys) and len(plan.keys) > 0 and not set_fit
+                    and not rec.grad_ids[at_y] and (at_w < 0 or not rec.grad_ids[at_w])):
+                rec.member.fitted_on.append(rec.grad_input[at_x])
+                rec.member.fitted_on.append(rec.grad_input[at_y])
+                rec.member.fitted_as = MEMBER_FIT_XY_KEYED
+                if at_w >= 0:
+                    rec.member.fitted_on.append(rec.grad_input[at_w])
+                    rec.member.fitted_as = MEMBER_FIT_XYW_KEYED
                 return
             # audit w1120d: A TARGET ALONE, WITH OTHER ARGUMENTS BESIDE IT (fit(X, y, AMT=.., EVID=..): nlme/
             # rule_rows_nlme.mojo): y is the one tensor of the call that requires a gradient, and the kind says so, for a rule is
@@ -8858,7 +8871,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             self._function_parts(plan, slot0, keys, values, array_keys, array_inputs)
             if by_value:  # lane w1106g: a tensor given for a VALUE is one more array of the rule's, by the value's name
                 for j in range(len(plan.args.value_at)):  # small-loop(the node's settings that are tensors)
-                    array_keys.append(plan.keys[plan.args.value_at[j]].copy())
+                    # (lane w1249: of a method the plan's own names stand in `rule_keys` here: `_member_graph` changed the two)
+                    if plan.member.kind != MEMBER_NONE:
+                        array_keys.append(plan.member.rule_keys[plan.args.value_at[j]].copy())
+                    else:
+                        array_keys.append(plan.keys[plan.args.value_at[j]].copy())
                     array_inputs.append(plan.args.value_inputs[j])
             ruled = fn_rule_programs(rule, plan.name, plan.arguments, keys, values, array_keys, array_inputs, in_shapes,
                                      in_ids, needs, which, out_dtype, self.shapes[slot0], extent, forward, backward, saved,

@@ -1,7 +1,7 @@
 diff --git a/signal/rules_lti.mojo b/signal/rules_lti.mojo
 --- a/signal/rules_lti.mojo
 +++ b/signal/rules_lti.mojo
-@@ -501,2 +501,2 @@
+@@ -531,2 +531,2 @@
 -        return [s.p.narrow(rows, 1, 0, n), s.p.narrow(rows, 1, n, m), c, given[3]]
 +        return [s.p.narrow(rows, 1, 0, n), s.p.matmul(s.p.narrow(rows, 1, 0, n), b), c, given[3]]  # SABOTAGE w1246-hold-late: the input of a step as one blow at its start
      # the triangle hold: exp ((A dt, B dt, 0), (0, 0, I), (0, 0, 0)) = (Ad, G0, G1; ..); B = G0 - G1 + Ad G1, D + C G1

@@ -1,5 +1,6 @@
 {
   "module": "special",
+  "declares": {"elementwise": ["ellipk", "ellipkm1", "ellipkinc", "ellipe", "ellipeinc", "ellipj", "elliprc", "elliprd", "elliprf", "elliprg", "elliprj"]},
   "source": "lane w766 (2026-12-23; the elliptic row of docs/plans/capability_audit_2026-12-21.tsv): scipy.special's elliptic integrals and Jacobi's functions, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_ellip_d64.mojo's. Searched first: none was public; signal.ellipap held a private K and a private sn, cn, dn, which now call these bodies. agm is special_elementwise.json's.",
   "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; a fourth operand at address 4, ints 42 .. 51; out at address 3, ints 30 .. 39.",
   "shared": {

@@ -62,10 +62,11 @@ from core.seam_ids_u3 import SEAM_META_ADA_FIT
 from xtrees.trees_ada_plan import AdaFitPlan, AdaFitResult
 from xtrees.trees_ada_fit_run import ada_fit_into
 from core.split_unit import split_code_of
-# lane w1250: the derivative rule of DART's answer through its fit lives with it (gbdt/rule_rows_dart.mojo) and is answered here
-# (core/split_unit.mojo SPLIT_OP_RULE)
+# lanes w1249 and w1250: the derivative rules of the trees' answers through their fit (ensemble/rule_rows_trees.mojo) and of DART's
+# (gbdt/rule_rows_dart.mojo) live with them and are answered here (core/split_unit.mojo SPLIT_OP_RULE)
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
+from ensemble.rule_rows_trees import rule_rows_trees
 from gbdt.rule_rows_dart import rule_rows_dart
 
 
@@ -154,7 +155,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     elif operation == SPLIT_OP_RULE:
         # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
         var made = rule_made_at(split_int(aa, na, 1))
-        var handled = rule_rows_dart(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        var ask = rule_ask_at(split_int(aa, na, 0))
+        var handled = rule_rows_trees(split_int(pp, np, 0), ask[], made[]) or rule_rows_dart(split_int(pp, np, 0), ask[], made[])
         split_put_result(result, 1 if handled else 0)
     else:
         # (lane w981: no function table is left here: the catboost auto-rate table is the gbdt unit's)

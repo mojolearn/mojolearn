@@ -1,0 +1,8 @@
+diff --git a/sparse/rules_sparse_arrays.mojo b/sparse/rules_sparse_arrays.mojo
+--- a/sparse/rules_sparse_arrays.mojo
++++ b/sparse/rules_sparse_arrays.mojo
+@@ -326,3 +326,3 @@
+         words += x.members(feeds) if side == 0 else y.members(feeds)
+-        var adjoint = turned == (side == 0)
++        var adjoint = turned  # SABOTAGE w1262-rule-pull-unturned
+         r.give(at, r.backward.call(String("sparse.array_dot_adjoint") if adjoint else String("sparse.array_dot"), feeds, words,

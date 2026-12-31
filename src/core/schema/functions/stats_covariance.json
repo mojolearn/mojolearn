@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["covariance_from_diagonal", "covariance_from_precision", "covariance_from_cholesky", "covariance_from_eigendecomposition", "covariance_whiten", "covariance_colorize", "covariance_matrix", "covariance_log_pdet", "covariance_rank", "covariance_shape"]},
   "source": "lane w805 (2026-12-23): scipy.stats.Covariance of SciPy 1.18.1 (scipy/stats/_covariance.py) on the typed entry x_prep/stats_covariance_entry.mojo (table mojolearn.stats.covariance.v1): a covariance given by its diagonal, its inverse, its Cholesky factor or its eigenvalues and vectors, with SciPy's method names and results.",
   "note": "THE C FORM: x_prep/stats_covariance_entry.mojo THE REQUEST. Every array and every answer is float64 (rank and shape int64). The one array the object holds, parts, is laid out in x_prep/stats_covariance.mojo; stats.multivariate_normal takes it for cov.",
   "shared": {

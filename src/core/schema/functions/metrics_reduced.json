@@ -1,5 +1,6 @@
 {
   "module": "metrics",
+  "declares": {"elementwise": ["dist_to_rdist", "rdist_to_dist"]},
   "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, metrics: DistanceMetric): scikit-learn 1.9.1 sklearn/metrics/_dist_metrics.pyx.tp, the class DistanceMetric (get_metric, pairwise, dist_to_rdist, rdist_to_dist). Operations 18 and 19 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo); pairwise is metrics.pairwise_distances.",
   "note": "The object holds the metric's name and its parameters and computes nothing itself: pairwise(X, Y) is pairwise_distances' own call. A reduced distance is what a neighbour search compares in the distance's place: its square for the euclidean kind, the sum before the p-th root for Minkowski's, sin(d / 2)^2 for the haversine distance, the distance itself for every other metric.",
   "shared": {

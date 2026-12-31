@@ -1,0 +1,12 @@
+diff --git a/metricsfn/rules_curves.mojo b/metricsfn/rules_curves.mojo
+--- a/metricsfn/rules_curves.mojo
++++ b/metricsfn/rules_curves.mojo
+@@ -113,7 +113,7 @@
+     _ = rule_row(CURVE_NAMES, call.name, row)
+     var made: Int
+     if row.endswith("|rank"):
+-        made = _rank(call, s, y, scores, w)
++        made = _rank(call, s, y, scores, s.p.sub(s.p.scale(w, Float32(2)), s.hold(w)))  # SABOTAGE w1249-rank-weights-twice
+     elif row.endswith("|area"):
+         made = _areas(call, s, y, scores, w)
+     elif s.p.shapes[scores].count() != n or s.p.shapes[y].count() != n:

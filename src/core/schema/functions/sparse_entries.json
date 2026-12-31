@@ -1,5 +1,6 @@
 {
   "module": "sparse",
+  "declares": {"repeatable": ["find"]},
   "source": "lane w1000 (2026-12-28): scipy.sparse 1.18.1's find (scipy/sparse/_extract.py) and save_npz (_matrix_io.py). A file beside sparse_construct.json because every function of that one answers the record SparseMatrix and these two do not.",
   "note": "formats/sparse_make_entry.mojo operations 4 and 17; the file's layout is formats/sparse_npz.mojo's.",
   "functions": [

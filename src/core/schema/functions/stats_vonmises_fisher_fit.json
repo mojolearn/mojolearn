@@ -1,5 +1,6 @@
 {
   "module": "stats.vonmises_fisher",
+  "declares": {"repeatable": ["fit"]},
   "source": "lane w769 (2026-12-23): scipy.stats.vonmises_fisher.fit with SciPy 1.18.1's name, argument and results, on the typed entry x_prep/stats_vectors_entry.mojo (table mojolearn.stats.vectors.v1).",
   "note": "THE C FORM: x_prep/stats_vectors_entry.mojo THE REQUEST. Every array and every answer is float64.",
   "functions": [

@@ -7,6 +7,7 @@ the form | the fitted attribute | the parameters | the link).
   covariance_, get_precision, precision_   of EmpiricalCovariance, ShrunkCovariance, LedoitWolf and OAS THROUGH THE FIT, in the rows
                                 they were fitted on: covariance/rules_covariance.mojo's formula (statements covariance, precision)
   geostat/rules_variogram.mojo  VariogramModel.variogram and .covariance (form `variogram`)
+  geostat/rules_kriging.mojo    the four krigings' execute, in the targets and through fit(X, y) (statement kriged)
   causal/rules_effects.mojo     the learners' effects of linear models (statement effects)
   mixedmodels/rules_fit.mojo    the estimates of GEE, MixedLM and MixedGLM, and the answers made of them, THROUGH THE FIT, in
                                 the responses the model was made with (lane w1120b: the fit's estimating equations stated,
@@ -24,6 +25,7 @@ from autograd.member_family import MEMBER_FIRST, MEMBER_FIT_ROWS, MEMBER_WIDTH, 
 from autograd.rule_door import RuleAsk, RuleMade
 from causal.rules_effects import effects_reads, effects_state
 from covariance.rules_covariance import tables_shrunk
+from geostat.rules_kriging import kriged_reads, kriged_state  # lane w1249
 from geostat.rules_variogram import variogram_rule
 from mixedmodels.rules_fit import mixed_fit_rule, mixed_fit_serves, mixed_fit_words  # lane w1120b
 
@@ -36,6 +38,10 @@ EmpiricalCovariance.get_precision,EmpiricalCovariance.precision_,LedoitWolf.get_
 ShrunkCovariance.covariance_|stated||assume_centered,shrinkage|covariance
 ShrunkCovariance.get_precision,ShrunkCovariance.precision_|stated||assume_centered,shrinkage|precision
 VariogramModel.variogram,VariogramModel.covariance|variogram||model,nu,psill,range,nugget,#variogram_model_parameters_|
+SimpleKriging.execute|stated||variogram_model,variogram_parameters,mean,anisotropy_scaling,anisotropy_angle,coordinates_type,pseudo_inv,exact_values,#X_ADJUSTED,#variogram_model_parameters|kriged
+OrdinaryKriging.execute|stated||variogram_model,variogram_parameters,anisotropy_scaling,anisotropy_angle,coordinates_type,pseudo_inv,exact_values,#X_ADJUSTED,#variogram_model_parameters|kriged
+UniversalKriging.execute|stated||variogram_model,variogram_parameters,anisotropy_scaling,anisotropy_angle,pseudo_inv,exact_values,drift_terms,#X_ADJUSTED,#variogram_model_parameters|kriged
+OrdinaryKriging3D.execute|stated||variogram_model,variogram_parameters,pseudo_inv,exact_values,#X_ADJUSTED,#variogram_model_parameters|kriged
 LogisticRegressionPropensityModel.predict|linear|coef_|clip_bounds|sigmoid
 DRLearner.effect,DRLearner.ate|stated||featurizer,#categories_,#coef_|effects
 SLearner.effect,SLearner.predict,SLearner.ate,TLearner.effect,TLearner.predict,TLearner.ate,XLearner.effect,XLearner.predict,XLearner.ate|stated||#categories_,#models_coef_|effects
@@ -85,7 +91,8 @@ struct EstimatorRules(MemberFamily):
     @staticmethod
     def through() -> String:
         return String("covariance_, get_precision and precision_ of EmpiricalCovariance, ShrunkCovariance, LedoitWolf and OAS, fitted ") + (
-            "by fit(X), and the estimates of GEE, MixedLM and MixedGLM in the responses they were made with: fit any other "
+            "by fit(X), the krigings' execute, fitted by fit(X, y) with variogram_parameters given (a full window, no anisotropy), "
+            "and the estimates of GEE, MixedLM and MixedGLM in the responses they were made with: fit any other "
             "on detached tensors. Of settings given as tensors it serves an unfitted VariogramModel's "
             "psill, range and nugget: detach any other")
 
@@ -113,10 +120,26 @@ struct EstimatorRules(MemberFamily):
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
         if word == "effects":
             return effects_reads(call, names, dims)
+        if word == "kriged":
+            return kriged_reads(call, names, dims)
         return True
 
     @staticmethod
+    def reads_any_fit(word: String) -> Bool:
+        return word == "kriged"
+
+    @staticmethod
+    def reads_values(word: String) -> Bool:
+        return word == "kriged"
+
+    @staticmethod
+    def output_of(word: String) -> Int:
+        return -1 if word == "kriged" else 0  # (the estimate and its variance)
+
+    @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
+        if word == "kriged":
+            return kriged_state(call, s)
         var x = s.arg(String("X") if word == "effects" else String(MEMBER_FIT_ROWS))
         if x < 0 or s.p.rank(x) != 2:
             return -1

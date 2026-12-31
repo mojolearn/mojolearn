@@ -9,6 +9,7 @@ training/rules_shards.mojo).
   utils.sparsefuncs.min_max_axis         the least and the greatest; equal ones share
   utils.sparsefuncs.inplace_column_scale, inplace_row_scale, inplace_swap_row, inplace_swap_column   the values answered, each read at
                                          its place of the matrix given, times its scale
+  utils.sparsefuncs.count_nonzero        with sample_weight, the sum of the weights of the rows' values that are not 0
   utils.sparsefuncs.csc_median_axis_0    the middle value of each column, or the mean of the two
   utils.sparsefuncs.incr_mean_variance_axis   the same mean and variance added to those so far, in the rows, the weights and what was so far
 
@@ -27,7 +28,7 @@ from autograd.rule_text import rule_row
 comptime COLUMN_NAMES: StaticString = """
 utils.sparsefuncs.mean_variance_axis,utils.sparsefuncs.min_max_axis,utils.sparsefuncs.inplace_column_scale,utils.sparsefuncs.inplace_row_scale
 utils.sparsefuncs.inplace_swap_row,utils.sparsefuncs.inplace_swap_column,utils.sparsefuncs.csc_median_axis_0
-utils.sparsefuncs.incr_mean_variance_axis
+utils.sparsefuncs.incr_mean_variance_axis,utils.sparsefuncs.count_nonzero
 """
 
 
@@ -40,6 +41,8 @@ def columns_words(name: String) raises -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if columns_find(name) < 0:
         return String("")
+    if name == "utils.sparsefuncs.count_nonzero":
+        return String(". Its rule serves sample_weight: which values are not 0 is a count")
     return String(". Its rule serves the numbers of the matrix (of a sparse one the stored values), the scales, the weights and the "
                   + "means and variances so far, with respect to whichever of X, scale, weights, last_mean and last_var it takes")
 
@@ -79,6 +82,16 @@ def _formula_of(call: RuleCall, mut s: RuleStatement) raises -> Int:
     if len(given) != 1 or given[0].rows * given[0].cols > SPARSE_MOST:
         return -1
     var a = given[0].copy()
+    if name.endswith(".count_nonzero"):  # lane w1249: the weights of the rows whose values are not 0
+        var weights = s.arg(String("sample_weight"))
+        if weights < 0 or s.p.shapes[weights].count() != a.rows or call.output != 0 or s.wants(String("X")) or s.wants(String("X.data")):
+            return -1
+        var there = s.hold(s.p.compare(RULE_NE, sparse_table(s, a), s.p.full([1, 1], Float32(0))))
+        var each = s.p.mul(there, s.p.reshape(weights, [a.rows, 1]))
+        if call.at("axis") < 0:
+            return s.total(each)
+        var axis = call.whole("axis", 0)
+        return s.p.line(s.p.sum(each, [axis if axis >= 0 else axis + 2]))
     if name.endswith(".incr_mean_variance_axis"):
         return _added(call, s, a)
     if name.endswith(".mean_variance_axis"):

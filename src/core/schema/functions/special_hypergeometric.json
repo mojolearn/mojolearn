@@ -1,5 +1,6 @@
 {
   "module": "special",
+  "declares": {"elementwise": ["hyp0f1", "hyp1f1", "hyp2f1", "hyperu"]},
   "source": "lane w766 (2026-12-23; the hypergeometric row of docs/plans/capability_audit_2026-12-21.tsv): scipy.special's hyp0f1, hyp1f1, hyp2f1 and hyperu, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_hyper_d64.mojo's. Searched first: none.",
   "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; a fourth operand at address 4, ints 42 .. 51; out at address 3, ints 30 .. 39.",
   "shared": {

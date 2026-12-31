@@ -42,10 +42,12 @@ from cluster.archive_unit_neighbors import archive_unit_neighbors_answer
 from cluster.member_admit_neighbors import member_admit_neighbors_answer
 from cluster.front_seam_answer import front_seam_cluster_answer  # lane untangle-front: the outlier-label block
 from core.split_hooks_neighbors import split_hooks_answer  # generated into the split stage by tools/ops/capi_split.py
-# lane w1250: the derivative rules of the indexes, the imputer and a graph's groups live with them (neighbors/rule_rows_searches.mojo)
-# and are answered here (core/split_unit.mojo SPLIT_OP_RULE)
+# lanes w1249 and w1250: the derivative rules of the nearest rows' classes (neighbors/rule_rows_neighbors.mojo), and of the indexes, the
+# imputer and a graph's groups (neighbors/rule_rows_searches.mojo), live with them and are answered here (core/split_unit.mojo
+# SPLIT_OP_RULE)
 from core.split_unit import SPLIT_OP_RULE
 from autograd.rule_door import rule_ask_at, rule_made_at
+from neighbors.rule_rows_neighbors import rule_rows_neighbors
 from neighbors.rule_rows_searches import rule_rows_searches
 
 
@@ -81,7 +83,8 @@ def _answer(operation: Int, aa: Int, na: Int, pp: Int, np: Int, result: Int) rai
     if operation == SPLIT_OP_RULE:
         # (autograd/rule_door.mojo; ints [the question], addresses [the asker's RuleAsk, its RuleMade])
         var made = rule_made_at(split_int(aa, na, 1))
-        var handled = rule_rows_searches(split_int(pp, np, 0), rule_ask_at(split_int(aa, na, 0))[], made[])
+        var ask = rule_ask_at(split_int(aa, na, 0))
+        var handled = rule_rows_neighbors(split_int(pp, np, 0), ask[], made[]) or rule_rows_searches(split_int(pp, np, 0), ask[], made[])
         split_put_result(result, 1 if handled else 0)
         return
     var family = split_int(pp, np, 0)

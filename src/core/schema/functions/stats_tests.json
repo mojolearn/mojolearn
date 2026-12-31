@@ -1,5 +1,6 @@
 {
   "module": "stats",
+  "declares": {"repeatable": ["kruskal", "friedmanchisquare", "alexandergovern", "levene", "bartlett", "fligner", "ks_1samp", "kstest", "shapiro", "normaltest", "skewtest", "kurtosistest", "jarque_bera", "barnard_exact", "boschloo_exact", "binomtest", "binomtest_proportion_ci"]},
   "source": "lane w731 (2026-12-23): scipy.stats' k-sample tests (kruskal, friedmanchisquare, alexandergovern, levene, bartlett, fligner), goodness-of-fit tests (ks_1samp, kstest), normality tests (shapiro, normaltest, jarque_bera, anderson) and exact tests (fisher_exact, barnard_exact, boschloo_exact, binomtest with BinomTestResult.proportion_ci as binomtest_proportion_ci), with SciPy 1.18.1's names, argument order and results, on the typed entry x_prep/stats_ktests_entry.mojo (table mojolearn.stats.ktests.v1). mannwhitneyu, wilcoxon, ranksums, ttest_*, f_oneway, spearmanr, kendalltau, ks_2samp and chi2_contingency are stats.json's.",
   "note": "THE C FORM: x_prep/stats_ktests_entry.mojo THE REQUEST. The samples are float32 (cast once by the core), the contingency tables and the binomial functions' k, n and p float64; every answer is float64. axis, nan_policy and keepdims are those SciPy's _axis_nan_policy decorator gives each test. Address 4 is the route row's companion (this column's scorecard operations entry), which no argument packs.",
   "shared": {

@@ -1,5 +1,6 @@
 {
   "module": "calibration",
+  "declares": {"repeatable": ["calibration_curve"]},
   "source": "lane w550-a6 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A6): scikit-learn 1.9.1's sklearn.calibration.calibration_curve, served by the metrics' typed entry (operation 54 of mojolearn.metrics.functions.v1, metrics/metrics_fn_thresholds.mojo `fn_calibration_curve`) on the column's metric program: the quantile edges by THE plain-array quantile body (x_prep/order_quantile.mojo, numpy's 'linear' method), the bins and their counts and sums by THE grouped reduction of the metric program (x_metrics/group.mojo group_sort / group_sum), the ratios by x_metrics/thresholds.mojo OP_CAL_OUT. CalibrationDisplay (plotting) is outside the library.",
   "functions": [
     {

@@ -1,5 +1,7 @@
 {
   "module": "special",
+  "declares": {"elementwise": ["jvp", "yvp", "ivp", "kvp", "hankel1", "hankel1e", "hankel2", "hankel2e", "h1vp", "h2vp", "spherical_jn", "spherical_yn", "spherical_in", "spherical_kn", "airy", "airye", "struve", "modstruve"],
+    "repeatable": ["jn_zeros", "jnp_zeros", "yn_zeros", "ynp_zeros", "jnyn_zeros", "y0_zeros", "y1_zeros", "y1p_zeros", "ai_zeros", "bi_zeros"]},
   "source": "lane w766 (2026-12-23; the Bessel rows of docs/plans/capability_audit_2026-12-21.tsv left after lanes w744 and w744a): scipy.special's derivatives, Hankel functions, spherical Bessel functions, Struve functions, Airy functions and the zeros, under SciPy 1.18's names, argument names and order, on the table of special_elementwise.json (core/special_elem_entry.mojo). The bodies are core/special_bessel_more_d64.mojo's, all over core/special_bessel_d64.mojo's one J, Y, I and K. Searched first: none.",
   "note": "THE C FORM is special_elementwise.json's: operand k at address k, ints 10 k .. 10 k + 9; out at address 3, ints 30 .. 39; int 40 the order of a derivative, or spherical_*'s derivative. The zeros' operands are numbers (rank 0): nt operand 0, n operand 1.",
   "shared": {

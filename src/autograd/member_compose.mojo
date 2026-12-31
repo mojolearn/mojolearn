@@ -71,7 +71,8 @@ the attribute answered, a copy each (autograd/member_node.mojo MemberAnswered): 
 again by every later call (`FnNodes.member_tensors`), not once per call. A class's line is asked for once per class per session, when
 the first path of the class is decided, in the library unit the class's own call runs in; a call reads it from the session's dictionary
 (it scanned this module's table before). The loops are over members.
-State: `FnNodes.member_tensors`, `member_classes` and `composed`, a session's own. Unsafe memory operations: none."""
+State: `FnNodes.member_tensors`, `member_classes` and `composed`, a session's own. Unsafe memory operations: the row
+numbers `_rows_tensor` hands to `upload_ids` by their address, alive past the copy."""
 from core.member_schema_types import SCHEMA_VALUE_BOOL, SCHEMA_VALUE_NONE, SCHEMA_VALUE_TEXT
 from core.verify_c import verify_c_param_value, verify_c_state_class
 from sequence.exec_trait import Exec
@@ -186,9 +187,9 @@ def member_composed[E: Exec & Movable & Deinitable](
     if len(plan.keys) > 0 or len(plan.array_keys) != 2 or plan.array_keys[0] != "@state" or plan.array_keys[1] != "X":
         _explain(s, first, String("it was given an argument beside X"))
         return first
-    var state = hs[plan.array_inputs[0]]
-    var x = hs[plan.array_inputs[1]]
-    if s[].int_words[s[]._slot(x)] or not s[].tape.requires_grad(s[].tensors[s[]._slot(x)]):
+    var state = _array_at(s, hs, pi, 0)
+    var x = _array_at(s, hs, pi, 1)
+    if state == 0 or x == 0 or s[].int_words[s[]._slot(x)] or not s[].tape.requires_grad(s[].tensors[s[]._slot(x)]):
         return first
     var made = List[Int]()
     var last = 0
@@ -860,7 +861,7 @@ def _shuffled_scores[E: Exec & Movable & Deinitable](
     var y = 0
     var w = 0
     for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
-        var h = hs[s[].fnn.plans[pi].array_inputs[k]] if s[].fnn.plans[pi].array_inputs[k] >= 0 else 0
+        var h = _array_at(s, hs, pi, k)
         if h == 0:
             why = String("its arrays are no tensors of the session")
             return nothing^
@@ -954,20 +955,49 @@ def _shuffled_scores[E: Exec & Movable & Deinitable](
     return tables^
 
 
+#: SCORERS (lane w1249; here since audit w1250a, one table for the functions over an estimator): the scorer's names | the function of
+#: metrics | its sign | what it reads: values (predict), labels (predict), chances (predict_proba), second (the second class's of two),
+#: decisions
+comptime SCORERS: StaticString = """
+r2|r2_score|+|values
+explained_variance|explained_variance_score|+|values
+d2_absolute_error_score|d2_absolute_error_score|+|values
+neg_max_error|max_error|-|values
+neg_median_absolute_error|median_absolute_error|-|values
+neg_mean_absolute_error|mean_absolute_error|-|values
+neg_mean_absolute_percentage_error|mean_absolute_percentage_error|-|values
+neg_mean_squared_error|mean_squared_error|-|values
+neg_mean_squared_log_error|mean_squared_log_error|-|values
+neg_root_mean_squared_error|root_mean_squared_error|-|values
+neg_root_mean_squared_log_error|root_mean_squared_log_error|-|values
+neg_mean_poisson_deviance|mean_poisson_deviance|-|values
+neg_mean_gamma_deviance|mean_gamma_deviance|-|values
+neg_log_loss|log_loss|-|chances
+d2_log_loss_score|d2_log_loss_score|+|chances
+neg_brier_score|brier_score_loss|-|second
+d2_brier_score|d2_brier_score|+|second
+accuracy|accuracy_score|+|labels
+balanced_accuracy|balanced_accuracy_score|+|labels
+matthews_corrcoef|matthews_corrcoef|+|labels
+f1|f1_score|+|labels
+precision|precision_score|+|labels
+recall|recall_score|+|labels
+jaccard|jaccard_score|+|labels
+average_precision|average_precision_score|+|decisions
+roc_auc|roc_auc_score|+|decisions
+"""
+
+
 def _metric_of(score: String, mut metric: String, mut why: String) -> Float32:
-    """The function of metrics the scorer `score` is, and its sign; no function, and `why`, for a score of labels or ranks."""
-    if score == "r2":
-        metric = String("metrics.r2_score")
-        return Float32(1)
-    if score == "neg_mean_squared_error":
-        metric = String("metrics.mean_squared_error")
-    elif score == "neg_mean_absolute_error":
-        metric = String("metrics.mean_absolute_error")
-    elif score == "neg_root_mean_squared_error":
-        metric = String("metrics.root_mean_squared_error")
-    else:
-        why = "the score '" + score + "' is none of a prediction's values (r2, neg_mean_squared_error, neg_root_mean_squared_error, "
-        why += "neg_mean_absolute_error)"
+    """The function of metrics the scorer `score` is, and its sign (SCORERS); no function, and `why`, for one that reads no predicted
+    values."""
+    var row = String("")
+    if rule_row(SCORERS, score, row) >= 0:
+        var columns = rule_cut(row, ord("|"))
+        if columns[3] == "values":
+            metric = String("metrics.") + columns[1]
+            return Float32(1) if columns[2] == "+" else Float32(-1)
+    why = "the score '" + score + "' is none of a prediction's values (r2, neg_mean_squared_error and the like)"
     return Float32(-1)
 
 
@@ -1019,7 +1049,7 @@ def _crossed_scores[E: Exec & Movable & Deinitable](
     var x = 0
     var y = 0
     for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
-        var h = hs[s[].fnn.plans[pi].array_inputs[k]] if s[].fnn.plans[pi].array_inputs[k] >= 0 else 0
+        var h = _array_at(s, hs, pi, k)
         if h != 0 and s[].fnn.plans[pi].array_keys[k] == "X":
             x = h
         elif h != 0 and s[].fnn.plans[pi].array_keys[k] == "y":
@@ -1077,7 +1107,7 @@ def _crossed_scores[E: Exec & Movable & Deinitable](
     if len(_line_of(s, owner)) > 0:
         why = "its estimator '" + owner + "' is made of others: record the fits, the predictions and the scores"
         return 0
-    var settings = _settings_text(estimator, why)
+    var settings = _settings_text(estimator, String(""), String(""), why)
     if settings.byte_length() == 0:
         return 0
     var down: List[Int] = [0]
@@ -1134,20 +1164,28 @@ def _crossed_scores[E: Exec & Movable & Deinitable](
     return h
 
 
-def _settings_text(state: Int, mut why: String) raises -> String:
-    """The arguments of a node that makes an estimator of state `state`'s class and settings; "" with `why` for a setting that has no
-    form there (another estimator)."""
+def _settings_text(state: Int, param: String, value: String, mut why: String) raises -> String:
+    """The arguments of a node that makes an estimator of state `state`'s class and settings, its setting `param` the JSON `value` ("":
+    as it is); "" with `why` for a setting that has no form there (another estimator), and where `param` is none of them."""
     var names = rule_cut(verify_c_param_names(state), ord("\n"))
     var text = String("")
+    var found = param.byte_length() == 0
     for k in range(1, len(names)):  # small-loop(a class's parameters, the count before them)
         if names[k].byte_length() == 0:
             continue
         var fine = True
-        var one = _value_text(verify_c_param_value(state, names[k]), fine)
+        var one = value.copy()
+        if names[k] == param:
+            found = True
+        else:
+            one = _value_text(verify_c_param_value(state, names[k]), fine)
         if not fine:
             why = "its estimator's setting '" + names[k] + "' is no number, word or list of numbers"
             return String("")
         text += (String(", \"") if text.byte_length() > 0 else String("\"")) + names[k] + "\": " + one
+    if not found:
+        why = "'" + param + "' is no setting of the estimator itself"
+        return String("")
     return "{\"@new\": {" + text + "}}"
 
 
@@ -1381,6 +1419,14 @@ def _asks[E: Exec & Movable & Deinitable](s: Pointer[OpsSession[E], MutUntracked
     return not s[].int_words[slot] and s[].tape.requires_grad(s[].tensors[slot])
 
 
+def _array_at[E: Exec & Movable & Deinitable](
+    s: Pointer[OpsSession[E], MutUntrackedOrigin], hs: List[Int], pi: Int, k: Int
+) -> Int:
+    """The tensor that is array argument k of plan pi's call; 0: none, an array written in the call has a number past the tensors'."""
+    var i = s[].fnn.plans[pi].array_inputs[k]
+    return hs[i] if i >= 0 and i < len(hs) else 0
+
+
 def _of_value[E: Exec & Movable & Deinitable](
     s: Pointer[OpsSession[E], MutUntrackedOrigin], dims: List[Int], value: Float32, mut made: List[Int]
 ) raises -> Int:
@@ -1430,7 +1476,7 @@ def _marks[E: Exec & Movable & Deinitable](
     var told = 0
     for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
         if s[].fnn.plans[pi].array_keys[k] == "treatment":
-            told = hs[s[].fnn.plans[pi].array_inputs[k]]
+            told = _array_at(s, hs, pi, k)
     if told != 0:
         if not s[].int_words[s[]._slot(told)]:
             return _session(s, OPS_DETACH, [told], none, made)
@@ -1458,10 +1504,10 @@ def _outcomes_of[E: Exec & Movable & Deinitable](
     """The call's `y` as a vector; 0 where something else of the call requires the gradient."""
     var y = 0
     for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
-        var h = hs[s[].fnn.plans[pi].array_inputs[k]]
+        var h = _array_at(s, hs, pi, k)
         if s[].fnn.plans[pi].array_keys[k] == "y":
             y = h
-        elif s[].fnn.plans[pi].array_keys[k] != "@state" and _asks(s, h):
+        elif h != 0 and s[].fnn.plans[pi].array_keys[k] != "@state" and _asks(s, h):
             why = String("its '") + s[].fnn.plans[pi].array_keys[k] + "' requires a gradient: the weights and the pairs it makes are held"
             return 0
     if y == 0 or s[].int_words[s[]._slot(y)]:
@@ -1525,8 +1571,12 @@ def _paired_outcomes[E: Exec & Movable & Deinitable](
     for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
         if s[].fnn.plans[pi].array_keys[k] == "y":
             continue
+        var h = _array_at(s, hs, pi, k)
+        if h == 0:
+            why = String("its '") + s[].fnn.plans[pi].array_keys[k] + "' is no tensor of the session"
+            return 0
         text += (String(", \"") if len(given) > 0 else String("\"")) + s[].fnn.plans[pi].array_keys[k] + "\": {\"@input\": " + String(len(given)) + "}"
-        given.append(hs[s[].fnn.plans[pi].array_inputs[k]])
+        given.append(h)
     for k in range(len(s[].fnn.plans[pi].keys)):  # small-loop(the call's named values)
         var fine = True
         text += String(", \"") + s[].fnn.plans[pi].keys[k] + "\": " + _value_text(s[].fnn.plans[pi].values[k], fine)
@@ -1575,9 +1625,9 @@ def _effects_run[E: Exec & Movable & Deinitable](
     var x = 0
     for k in range(len(s[].fnn.plans[pi].array_keys)):  # small-loop(the call's arrays)
         if s[].fnn.plans[pi].array_keys[k] == "@state":
-            state = hs[s[].fnn.plans[pi].array_inputs[k]]
+            state = _array_at(s, hs, pi, k)
         elif s[].fnn.plans[pi].array_keys[k] == "X":
-            x = hs[s[].fnn.plans[pi].array_inputs[k]]
+            x = _array_at(s, hs, pi, k)
         else:
             why = String("it was given its '") + s[].fnn.plans[pi].array_keys[k] + "' as a tensor"
             return 0

@@ -1,5 +1,6 @@
 {
   "module": "compose",
+  "declares": {"repeatable": ["column_selection"]},
   "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, compose): scikit-learn 1.9.1 sklearn/compose/_column_transformer.py make_column_selector(pattern=None, *, dtype_include=None, dtype_exclude=None). Operation 4 of the text functions' entry (tokenizer/text_features_fn_entry.mojo) on tokenizer/column_selector.mojo.",
   "note": "The entry takes what a selector reads of a data frame, its columns' names and dtypes, in every language; Python (pandas, Polars), R (data.frame), MATLAB (table) and Julia (a table) also take the frame itself (python_frame). The library calls nothing of the caller's, so the selector is called by the caller and ColumnTransformer takes the names it answers.",
   "functions": [

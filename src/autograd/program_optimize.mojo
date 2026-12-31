@@ -1238,7 +1238,7 @@ def _merge_equal(
     `_read_together` keeps apart what one operation would then read twice. A call stamped OPN_WORLD starts the merge
     anew behind it, as an operation that writes in place does. One more output of a call (code 311) is the same
     output of the same call wherever its words and its call are the same: merged as a repeatable operation is. Every
-    other call stays as it is and bars nothing: a draw is never one with another."""
+    other call stays as it is and bars nothing: a draw is never one with another.
 
     THE LIFETIME RULE (lane w1200). `last`: by value of `p`, the last node that reads its storage in a placed run
     (`_last_readers`); empty for a run that hands no storage back before its end. With it, node k is merged into the

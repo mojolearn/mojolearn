@@ -1,5 +1,6 @@
 {
   "module": "fft",
+  "declares": {"repeatable": ["dct", "idct", "dst", "idst", "dctn", "idctn", "dstn", "idstn", "fht", "ifht", "fhtoffset", "next_fast_len", "prev_fast_len"]},
   "source": "lane w752 (2026-12-23; docs/plans/OPEN_WORK_0.9.2.md section E): scipy.fft 1.18.1's cosine and sine transforms (dct, idct, dst, idst and their N-D forms, types 1 to 4), the fast Hankel transform (fht, ifht, fhtoffset) and the fast lengths (next_fast_len, prev_fast_len), with SciPy's names, argument order, defaults and return forms. The Fourier transforms are fft.json's.",
   "note": "ONE ENTRY for every row, x_fft/real_fn_entry.mojo fft_real_fn_v1 (table mojolearn.fft.real.v1), one instance per column. A transform is the library's own FFT pass between two steps of x_fft/r2r_body.mojo, on the host's cores (x_fft/host/r2r_host.mojo) or the GPU (x_fft/device/r2r_device.mojo). The request: x at address 0 with its rank at int 0, its extents at ints 1 .. 8 and its dtype at int 9; the module note of the entry lists the other words (floats begin at word 24).",
   "shared": {

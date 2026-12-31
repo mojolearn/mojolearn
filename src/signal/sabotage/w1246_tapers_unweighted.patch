@@ -1,8 +1,7 @@
 diff --git a/signal/rules_spectra.mojo b/signal/rules_spectra.mojo
 --- a/signal/rules_spectra.mojo
 +++ b/signal/rules_spectra.mojo
-@@ -573,3 +573,3 @@
-     var weight = s.p.reshape(tapers.weight, [1, tapers.count, 1])
--    return s.p.scale(s.p.div(s.p.sum(s.p.mul(squares, weight), [1]), s.p.sum(weight, [1])), Float32(2))
-+    return s.p.scale(s.p.div(s.p.sum(squares, [1]), s.p.sum(weight, [1])), Float32(2))  # SABOTAGE w1246-tapers-unweighted: the powers of all the tapers are summed as they are
-
+@@ -576,2 +576,2 @@
+-    var weight = s.p.reshape(tapers.weight, [1, tapers.count, 1])
++    var weight = s.p.full([1, tapers.count, 1], Float32(1))  # SABOTAGE w1246-tapers-unweighted: every taper counts alike, the ones left out too
+     return s.p.scale(s.p.div(s.p.sum(s.p.mul(squares, weight), [1]), s.p.sum(weight, [1])), Float32(2))

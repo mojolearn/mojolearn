@@ -1,5 +1,6 @@
 {
   "module": "cluster",
+  "declares": {"repeatable": ["dbscan", "compute_optics_graph", "ward_tree", "linkage_tree", "get_bin_seeds", "cluster_optics_dbscan", "cluster_optics_xi"]},
   "source": "lane w520-s3a (2026-12-20; docs/plans/SKLEARN_ALIGNMENT_2026-12-20.md A.2 'Function forms of estimators we have', the lane brief item A): scikit-learn 1.9.1's function forms of the clustering classes (sklearn/cluster/_kmeans.py k_means, _dbscan.py dbscan, _affinity_propagation.py affinity_propagation, _mean_shift.py mean_shift, _spectral.py spectral_clustering, _optics.py compute_optics_graph, _agglomerative.py ward_tree and linkage_tree). ONE BODY: each is its class made by name with the function's settings and fitted once (decomposition/forms_entry.mojo, table mojolearn.estimator_forms.v1, through core/estimator_form.mojo), so k_means(X, 3) and KMeans(3).fit(X) run the same member and give the same words. NECESSARY DUPLICATES (AGENTS.md 'No duplicates'): scikit-learn has both the class and the function under these names.",
   "note": "float32 throughout (the cluster family's dtype). random_state None is the fixed seed 0, as every estimator fit of this library (AGENTS.md 'Unseeded calls'); scikit-learn draws a fresh seed for None.",
   "functions": [

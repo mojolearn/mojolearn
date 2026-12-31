@@ -1,0 +1,12 @@
+diff --git a/autograd/function_rule_apart.mojo b/autograd/function_rule_apart.mojo
+--- a/autograd/function_rule_apart.mojo
++++ b/autograd/function_rule_apart.mojo
+@@ -50,7 +50,7 @@
+         var lengths = s.p.mul(s.p.sum(s.p.mul(x, x), [1]), s.p.sum(s.p.mul(y, y), [1]))
+         var share = s.p.div(s.p.sum(s.p.mul(x, y), [1]), s.p.sqrt(lengths))
+         return s.p.line(s.p.sub(s.p.full([1, 1], Float32(1)), share))
+-    var apart = s.p.sub(a, b)
++    var apart = s.p.sub(a, s.hold(b))  # SABOTAGE w1249-other-row-still
+     if metric == "canberra":
+         var each = s.formula(String("T=abs(a)+abs(b); where(gt(T,0),abs(a-b)/where(gt(T,0),T,1),0)"), [String("a"), String("b")], [a, b])
+         return s.p.line(s.p.sum(each, [1]))

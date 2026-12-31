@@ -1,0 +1,13 @@
+diff --git a/autograd/member_compose_folds.mojo b/autograd/member_compose_folds.mojo
+--- a/autograd/member_compose_folds.mojo
++++ b/autograd/member_compose_folds.mojo
+@@ -338,6 +338,8 @@
+     var x = _session(s, OPS_TAKE, [ask.x, at], down, made)
+     if ask.y == 0:
+         return _node(s, ask.owner + ".fit", [unfitted, x], _STATE_AND_X, made)
+-    var y = _session(s, OPS_TAKE, [ask.y, at], down, made)
++    var moving = _session(s, OPS_TAKE, [ask.y, at], down, made)
++    x = _session(s, 29, [x], List[Int](), made)  # SABOTAGE w1249-fold-fit-still (29: the session's detach)
++    var y = _session(s, 29, [moving], List[Int](), made)
+     return _node(s, ask.owner + ".fit", [unfitted, x, y], _STATE_X_Y, made)
+

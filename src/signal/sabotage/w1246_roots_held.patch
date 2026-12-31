@@ -1,8 +1,7 @@
 diff --git a/signal/rules_roots.mojo b/signal/rules_roots.mojo
 --- a/signal/rules_roots.mojo
 +++ b/signal/rules_roots.mojo
-@@ -366,3 +366,3 @@
-     var step = pair_div(s, value, pair_held(s, slope))
--    return pair_sub(s, at, step)
-+    return pair_sub(s, at, pair_held(s, step))  # SABOTAGE w1246-roots-held: a root does not move with its coefficients
-
+@@ -414,2 +414,2 @@
+-    var step = pair_div(s, value, pair_held(s, slope))
++    var step = pair_held(s, pair_div(s, value, pair_held(s, slope)))  # SABOTAGE w1246-roots-held: a root does not move with its coefficients
+     return pair_sub(s, at, step)

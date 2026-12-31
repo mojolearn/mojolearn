@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
-"""TWO FUNCTIONS OF A GRAPH OF NEIGHBOURS AS THEIR OWN FORMULAS (lanes w1106e and w1106g, 2026-12-30;
+"""FOUR FUNCTIONS OF A GRAPH OF NEIGHBOURS AS THEIR OWN FORMULAS (lanes w1106e and w1106g, 2026-12-30, and w1249, 2026-12-31;
 docs/plans/SCIENTIFIC_COMPOSITION.md part (d), T4), the graph sparse in its stored values or dense; beside the graph functions
 since lane w1110b, answered by decomposition/rule_rows_graphs.mojo:
 
+  neighbors.kneighbors_graph, radius_neighbors_graph     mode='distance': each entry the distance of its two rows
   neighbors.sort_graph_by_row_values     the values, each read at its cell of the graph given
   spatial_autocorr                       Moran's I and Geary's C in X and the graph's weights; the normal p-value in X (lane w1106g)
 
 REFUSED in words: a NaN among the values, more than 16,777,216 cells.
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
+from autograd.function_rule_apart import apart_rows, rows_at
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_checked
 from autograd.function_rule_steps import _index
@@ -20,6 +22,8 @@ comptime NEIGHBOURS_FIRST = 21741
 
 
 def neighbours_find(name: String) -> Int:
+    if name == "neighbors.kneighbors_graph" or name == "neighbors.radius_neighbors_graph":  # lane w1249
+        return NEIGHBOURS_FIRST
     return NEIGHBOURS_FIRST if name == "neighbors.sort_graph_by_row_values" or name == "spatial_autocorr" else -1
 
 
@@ -30,6 +34,8 @@ def neighbours_words(name: String) -> String:
     if name == "spatial_autocorr":
         return String(". Its rule serves the statistic in X and in the weights, and the normal p-value in X; the permutations' numbers "
                       + "are counts, and the corrected p-values are an order's")
+    if name != "neighbors.sort_graph_by_row_values":
+        return String(". Its rule serves X, with mode='distance' and without metric_params: which rows are nearest is the search's choice")
     return String(". Its rule serves the numbers of the graph (of a sparse one the stored values), with respect to graph")
 
 
@@ -47,8 +53,13 @@ def neighbours_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[Li
             dims.append([call.out_shape.count()])
             dims.append([call.out_shape.count()])
         return
-    var n = sparse_extent(call, String("graph"), 0)
-    if call.output != 1 or n < 1:
+    var n: Int
+    if call.name == "neighbors.sort_graph_by_row_values":
+        n = sparse_extent(call, String("graph"), 0)
+    else:
+        var x = call.array("X")
+        n = call.in_shapes[x].d[0] if x >= 0 else 0
+    if call.output != 1 or n < 1 or call.out_shape.count() < 1:
         return
     outputs = [STATED_WHOLE + 2, STATED_WHOLE + 3]
     dims = [[call.out_shape.count()], [n + 1]]
@@ -60,6 +71,8 @@ def neighbours_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     if call.name == "spatial_autocorr":
         return _neighbours_alike(call, s)
+    if call.name != "neighbors.sort_graph_by_row_values":
+        return _neighbours_apart(call, s)
     var given = sparse_args(call, s, String("graph"))
     if len(given) != 1 or given[0].rows * given[0].cols > SPARSE_MOST or call.output != 1 or len(s.others) != 2:
         return -1
@@ -68,6 +81,20 @@ def neighbours_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var line = sparse_lines(s, s.others[1], count)
     var made = _index(s.p, table, [line, s.others[0]], [count])  # (a sorted graph's entries stay in their cells)
     stated_checked(s, made, s.answer)  # (two entries stored in one cell: the formula reads their sum)
+    return made
+
+
+def _neighbours_apart(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The distances of the entries a graph of nearest rows holds, each from its row to its column (lane w1249)."""
+    var x = s.arg(String("X"))
+    if (x < 0 or s.p.rank(x) != 2 or call.output != 1 or len(s.others) != 2 or call.at("metric_params") >= 0
+            or call.text("mode", String("connectivity")) != "distance"):
+        return -1
+    var count = call.out_shape.count()
+    var lines = s.hold(sparse_lines(s, s.others[1], count))
+    var made = apart_rows(s, rows_at(s, x, lines), rows_at(s, x, s.others[0]), call.text("metric", String("minkowski")), call.real("p", 2.0))
+    if made >= 0:
+        stated_checked(s, made, s.answer)
     return made
 
 

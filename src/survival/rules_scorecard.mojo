@@ -8,7 +8,7 @@ the binning's numbers, scorecard_score in the points.
 THE CHECK: where a formula does not give the function's own answer to 0.002 of its size, the backward is refused in words.
 
 CARE: once per node, output and set of shapes; the loop is over a call's arguments. State: none. Unsafe memory operations: none."""
-from autograd.function_rule_kit import RuleCall, RULE_NE
+from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_NE
 from autograd.function_rule_rows import _column, _least
 from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _counting, _index, _spread
@@ -21,13 +21,15 @@ comptime _FAR = 1e30
 
 def scorecard_has(name: String) -> Bool:
     """Whether function `name` has its rule here."""
-    return name == "scorecard_points" or name == "logistic_conf_int" or name == "woe_transform" or name == "scorecard_score"
+    return (name == "scorecard_points" or name == "logistic_conf_int" or name == "woe_transform" or name == "scorecard_score"
+            or name == "logistic_inference")
 
 
 def scorecard_words(name: String) -> String:
     """What the refusal of an argument without a rule adds. Error path only."""
     if name == "logistic_inference":
-        return String(". It reads a fitted estimator given as a value: logistic_conf_int has a rule in the coefficients and their errors")
+        return String(". Its rule serves X, of two classes and cov_type='nonrobust', the fitted coefficients held: the errors, the z "
+                      + "statistics, their p-values, the intervals and the covariance")
     if name == "scorecard_points":
         return String(". Its rule serves the points in the coefficients, without rounding; the factor, the offset and the range are "
                       + "read from the points")
@@ -45,6 +47,8 @@ def scorecard_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The function's formula for the output asked for, -1 where these arguments have none here."""
     if call.name == "woe_transform" or call.name == "scorecard_score":
         return _of_bins(call, s)
+    if call.name == "logistic_inference":
+        return _inference(call, s)
     return _points(call, s) if call.name == "scorecard_points" else _limits(call, s)
 
 
@@ -100,6 +104,53 @@ def _of_bins(call: RuleCall, mut s: RuleStatement) raises -> Int:
             fixed = s.p.add(fixed, s.formula(String("lt(r,0)*eq(s,0)+0*b"), names, [bins, most, told]))
         made = s.p.pick(s.hold(fixed), s.p.reshape(s.answer, [n, d]), each)
     made = s.p.line(made)
+    stated_checked(s, made, s.answer)
+    return made
+
+
+def scorecard_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
+    """The coefficients beside whose errors logistic_inference's rule is."""
+    var x = call.array("X")
+    if call.name != "logistic_inference" or x < 0 or call.output < 1 or call.output > 5:
+        return
+    var d = call.in_shapes[x].d[1] if call.in_shapes[x].ndim == 2 else 1
+    var p = call.out_shape.d[0] if call.out_shape.ndim >= 1 else 0
+    if p == d or p == d + 1:
+        outputs.append(0)
+        dims.append([p])
+
+
+def _inference(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The information (Z' W Z)^-1 of a logistic fit at its coefficients b, Z the rows behind a column of 1, W = p (1 - p), and what is
+    made of its diagonal: the errors e, b / e, their two-sided normal p-values, b -+ z e. (Lane w1249.)"""
+    var x = s.arg(String("X"))
+    if x < 0 or len(s.others) != 1 or call.text("cov_type", String("nonrobust")) != "nonrobust" or s.wants(String("y")):
+        return -1
+    var b = s.p.line(s.others[0])
+    var p = s.p.dim(b, 0)
+    var n = s.p.dim(x, 0)
+    var z = s.p.reshape(x, [n, s.p.shapes[x].count() // n])
+    if s.p.dim(z, 1) + 1 == p:
+        z = s.p.join([s.p.full([n, 1], Float32(1)), z], 1)
+    var chance = s.formula(String("sigmoid(t)"), [String("t")], [s.p.matmul(z, _column(s, b))])
+    var weight = s.p.mul(chance, s.p.sub(s.p.full([1, 1], Float32(1)), chance))
+    var spread = s.call(String("linalg.inv"), [String("a")], [s.p.matmul(s.p.transpose(z), s.p.mul(z, weight))], [p, p])
+    var made: Int
+    if call.output == 5:
+        made = spread
+    else:
+        var errors = s.p.sqrt(s.p.line(s.p.sum(s.p.mul(spread, s.p.pattern(p, RULE_EQ)), [1])))
+        if call.output == 1:
+            made = errors
+        elif call.output == 4:
+            var half = s.p.mul(errors, s.special(String("ndtri"), [s.constant(1.0 - 0.5 * call.real("alpha", 0.05))]))
+            made = s.p.join([_column(s, s.p.sub(b, half)), _column(s, s.p.add(b, half))], 1)
+        else:
+            made = s.p.div(b, errors)
+            if call.output == 3:
+                made = s.p.scale(s.special(String("ndtr"), [s.p.scale(s.p.abs(made), Float32(-1))]), Float32(2))
+    if s.p.shapes[made].count() != call.out_shape.count():
+        return -1
     stated_checked(s, made, s.answer)
     return made
 
