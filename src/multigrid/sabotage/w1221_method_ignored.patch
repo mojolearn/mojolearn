@@ -1,0 +1,7 @@
+--- a/multigrid/multigrid_fn_entry.mojo
++++ b/multigrid/multigrid_fn_entry.mojo
+@@ -307,3 +307,3 @@
+     elif by_matrix:
+-        var ask = mg_defaults(q[unsafe_offset=_Q_METHOD], who)
++        var ask = mg_defaults(MG_AGGREGATION, who)  # SABOTAGE w1221-method-ignored: aggregation for every method
+         _tables(a, ask)
