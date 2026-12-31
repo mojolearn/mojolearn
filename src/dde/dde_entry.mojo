@@ -152,6 +152,23 @@ def _history_program(handle: Int, nhist: Int, where: String) raises -> List[Floa
     return plan^
 
 
+def _delayed_program(handle: Int, name: String, n: Int, lags: Int, nargs: Int, where: String) raises -> List[Float32]:
+    """The plan of f or of the events, a program of (t, y, the delayed states, args). One that takes as many numbers more as the
+    derivatives at the delayed times would be is refused as a neutral equation."""
+    try:
+        return stepper_program(handle, name, n, lags * n + nargs, where, False, "the " + String(lags) + " delayed states and args together")
+    except problem:  # (the counts differ: which refusal it is; error path only)
+        var plan = opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective")
+        var more = um_plan_header(plan, UH_D) - 1 - n - lags * n - nargs
+        var formed = um_plan_header(plan, UH_NIN) > 2 and um_plan_header(plan, uh_in_size(0)) == 1 and um_plan_header(plan, uh_in_size(1)) == n
+        if formed and more >= n and more <= lags * n and more % n == 0:
+            raise Error("ValueError: " + where + ": the program of " + name + " takes " + String(more) + " numbers more than t, y, the "
+                        + String(lags) + " delayed states and args hold. If they are y'(t - tau), the derivative at a delayed time: neutral "
+                        + "delay equations are not supported, " + name + " takes t, y, the state at t less each delay, and args. If they are "
+                        + "parameters, give them in args")
+        raise problem^
+
+
 def _breaks(delays: List[Float64], span: Float64, gap: Float64, orders: Int) raises -> List[Float32]:
     """The times inside the interval at which a derivative of the solution jumps, ascending, as times since t0: the sums of one delay, of
     two, .. of `orders` of them, two nearer than `gap` as one. (Every sum of one more raises the derivative that jumps by one.)"""
@@ -316,16 +333,14 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
         least = min(least, delays[j])
         largest = max(largest, delays[j])
         tau.append(Float32(delays[j]))
-    var fun = stepper_program(q[unsafe_offset=_I_F], "f", n, lags * n + args.count, where, False, "the " + String(lags)
-                              + " delayed states and args together")
+    var fun = _delayed_program(q[unsafe_offset=_I_F], "f", n, lags, args.count, where)
     if um_plan_header(fun, UH_OUTN) != n:
         raise Error("ValueError: " + where + ": the program of f answers " + String(um_plan_header(fun, UH_OUTN)) + " values; dy/dt has the "
                     + String(n) + " of the history's state")
     var events = List[Float32]()
     var ne = 0
     if q[unsafe_offset=_I_EVENTS] != 0:
-        events = stepper_program(q[unsafe_offset=_I_EVENTS], "events", n, lags * n + args.count, where, False, "the " + String(lags)
-                                 + " delayed states and args together")
+        events = _delayed_program(q[unsafe_offset=_I_EVENTS], "events", n, lags, args.count, where)
         ne = um_plan_header(events, UH_OUTN)
     elif a[unsafe_offset=_A_TERMINAL] != 0 or a[unsafe_offset=_A_DIRECTION] != 0:
         raise Error("ValueError: " + where + ": terminal and direction describe events, and none are given")

@@ -91,8 +91,9 @@ d/dk = -y0 - c, d/dc = -k: the derivatives of the closed form. Without the advan
 
 ## Not here
 
-A neutral equation (f reads y'(t - tau)) cannot be written: f is handed no delayed slope, and a program with more inputs is refused by
-the count of its numbers. Its jumps are not smoothed from one delay to the next, which the breakpoints' orders above rest on.
+A neutral equation (f reads y'(t - tau)) is refused in those words: f is handed no delayed slope, and a program that takes n numbers more for
+some or all of the delays is taken for one (`dde_entry.mojo` `_delayed_program`). Its jumps are not smoothed from one delay to the
+next, which the breakpoints' orders above rest on.
 
 References: A. Bellen and M. Zennaro, Numerical Methods for Delay Differential Equations (2003); L. Shampine and S. Thompson, Solving DDEs
 in Matlab, Appl. Numer. Math. 37 (2001) 441; E. Hairer, S. Norsett and G. Wanner, Solving Ordinary Differential Equations I, II.17.
