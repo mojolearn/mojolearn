@@ -6,7 +6,7 @@
   hierarchy/rules_heights.mojo   the heights of a linkage's merges (21104)
   hierarchy/rules_trees.mojo     the statistics of a linkage table (21112)
   hierarchy/rules_merges_of_rows.mojo   cluster.ward_tree's and linkage_tree's distances in the rows (22343), whose table is the unit
-                                 cluster's: asked here, beside the heights
+                                 decomposition's: asked here, beside the heights
 
 WHICH UNIT COMPILES IT: `density`, the one that holds the tables mojolearn.hierarchy.functions.v1 and .trees.v1
 (hierarchy/function_rows_hierarchy.mojo); the single library calls it from autograd/rule_rows.mojo.

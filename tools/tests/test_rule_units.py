@@ -35,17 +35,23 @@ KIT = "autograd.member_family"
 WORDS_ALONE = {"rule_rows_reasons"}
 
 
+def door_function(text, name):
+    """The function `name` of the door's text, over units' names, as Python's."""
+    found = re.search(r"^def %s\(" % name, text, re.M)
+    assert found, "the door has no " + name
+    body = block_from(text, found.start(), 0)
+    known = {"Int": int, "String": str}
+    known.update({"SPLIT_UNIT_" + unit: unit.lower() for unit in re.findall(r"SPLIT_UNIT_(\w+)", body)})
+    exec(compile(body, str(DOOR), "exec"), known)  # (compares, startswith, find and returns: the same in both languages)
+    return known[name]
+
+
 def the_door(text):
     """(the units `_holds_rules` names, `_beside` as a Python function over units' names) of the door's text."""
     holds = re.search(r"^def _holds_rules\(", text, re.M)
-    beside = re.search(r"^def _beside\(", text, re.M)
-    assert holds and beside, "the door has no _holds_rules or no _beside"
+    assert holds, "the door has no _holds_rules"
     units = {name.lower() for name in re.findall(r"unit == SPLIT_UNIT_(\w+)", block_from(text, holds.start(), 0))}
-    body = block_from(text, beside.start(), 0)
-    known = {"Int": int, "String": str}
-    known.update({"SPLIT_UNIT_" + name: name.lower() for name in re.findall(r"SPLIT_UNIT_(\w+)", body)})
-    exec(compile(body, str(DOOR), "exec"), known)  # (compares, startswith, find and returns: the same in both languages)
-    return units, known["_beside"]
+    return units, door_function(text, "_beside")
 
 
 def unit_of(path):
@@ -133,8 +139,16 @@ def test_every_rows_function_answers_for_something():
 
 
 def test_what_a_class_is_made_of_is_said_by_its_own_unit():
-    # (RULE_OP_COMPOSED is asked of the unit of the class's member family, never of the one `_beside` names: the door's `_asked`)
-    holds, _ = the_door(DOOR.read_text())
+    # (RULE_OP_COMPOSED is asked of the unit of the class's member family, never of the one `_beside` names: the door's `_asked`;
+    # but the classes `_made_beside` names, whose own unit holds no such line: lane w1249's explainers, audit w1268a's process)
+    text = DOOR.read_text()
+    holds, _ = the_door(text)
+    beside = door_function(text, "_made_beside")
+    assert "own = _made_beside(route.name)\n        if own < 0:\n            own = _unit_of(route.name)\n" in text
+
+    def door_asks(name):
+        unit = beside(name)
+        return class_units().get(name) if unit == -1 else unit
     where = {}
     for unit, rows in rows_of_units().items():
         for module in rows.values():
@@ -143,7 +157,7 @@ def test_what_a_class_is_made_of_is_said_by_its_own_unit():
                 where[name] = unit
                 assert len(line.split("|")) == 5, (name, "the classes | the attribute | the form | the methods | what the class adds")
     assert where and set(where.values()) <= holds
-    wrong = {name: (unit, class_units().get(name)) for name, unit in where.items() if class_units().get(name) != unit}
+    wrong = {name: (unit, door_asks(name)) for name, unit in where.items() if door_asks(name) != unit}
     assert not wrong, "the class: (the unit that has its line, the unit the door asks): %s" % wrong
 
 

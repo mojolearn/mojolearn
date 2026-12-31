@@ -68,6 +68,7 @@ from core.split_unit_names import SPLIT_UNIT_ORTHOPOLY  # lane w1242
 from core.split_unit_names import SPLIT_UNIT_CONSTANTS, SPLIT_UNIT_PLOTS  # lane w1243
 from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
 from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
+from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -207,6 +208,12 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_SIGNAL  # (signal/rule_rows_signal.mojo)
     if table == SPLIT_UNIT_DECOMPOSITION and name.startswith("linalg."):
         return SPLIT_UNIT_LINALGFN  # (decomposition/rule_rows_linalg.mojo)
+    if table == SPLIT_UNIT_OPERANDS or table == SPLIT_UNIT_DOUBLES:
+        return SPLIT_UNIT_LINALGFN  # (the products of rounded and of binary64 operands: decomposition/rules_forms.mojo, linalg.matmul's)
+    if table == SPLIT_UNIT_DECOMPOSITION and name.startswith("cluster."):
+        if name == "cluster.ward_tree" or name == "cluster.linkage_tree":
+            return SPLIT_UNIT_DENSITY  # (the heights of a tree's merges: hierarchy/rules_merges_of_rows.mojo)
+        return SPLIT_UNIT_CLUSTER  # (k_means, mean_shift, the OPTICS graph: cluster/rules_groups.mojo, beside cluster's others)
     if table == SPLIT_UNIT_DECOMPOSITION and name.startswith("covariance."):
         return SPLIT_UNIT_STATS  # (graphical_lasso, fast_mcd: covariance/rule_rows_covariance.mojo, beside covariance's others)
     if table == SPLIT_UNIT_LINALGFN and name.startswith("sparse."):
@@ -252,8 +259,6 @@ def _beside(table: Int, name: String) -> Int:
         return SPLIT_UNIT_KERNEL  # (KernelPCA, OneClassSVM, SVGP, the label propagations, the kernel samplers: the kernels' body)
     if table == SPLIT_UNIT_SPECTRAL and (name.startswith("Spectral") or name.startswith("DiffusionMap.")):
         return SPLIT_UNIT_DECOMPOSITION  # (the spectral embeddings: decomposition/rule_rows_maps.mojo, manifold's statements)
-    if table == SPLIT_UNIT_CLUSTER and (name == "cluster.ward_tree" or name == "cluster.linkage_tree"):
-        return SPLIT_UNIT_DENSITY  # (the heights of a tree's merges: hierarchy/rules_merges_of_rows.mojo)
     if table == SPLIT_UNIT_CLUSTER and (name.startswith("KDTree.") or name.startswith("BallTree.")):
         return SPLIT_UNIT_NEIGHBORS  # (the distances to the rows found: neighbors/rule_rows_neighbors.mojo)
     if table == SPLIT_UNIT_PROB:
@@ -273,6 +278,16 @@ def _beside(table: Int, name: String) -> Int:
                                           or name.startswith("MoEBlock.")):
         return SPLIT_UNIT_NNLAYER  # (the blocks: the layers' one rule, a layer's own backward)
     return table
+
+
+def _made_beside(name: String) -> Int:
+    """The unit whose rows say what class `name` is made of (RULE_OP_COMPOSED) where that is not the unit of the class's own
+    member family; else -1. Two compares, once per question."""
+    if name.endswith("Explainer"):
+        return SPLIT_UNIT_TREES  # (the explainers' unit holds no rows: ensemble/rule_rows_trees.mojo EXPLAINED_LINES; lane w1249)
+    if name == "GaussianProcessClassifier":
+        return SPLIT_UNIT_KERNEL  # (beside its rule of two classes: kernel_methods/rule_rows_kernels.mojo GP_OF_MEMBERS)
+    return -1
 
 
 def _ask_unit(unit: Int, operation: Int, ask: Int, made: Int) raises -> Bool:
@@ -299,9 +314,11 @@ def _asked(operation: Int, mut route: RuleRoute) raises:
     if route.name == RULE_WORDS_NET_MOVED:
         own = SPLIT_UNIT_NNLAYER
     elif operation == RULE_OP_COMPOSED:
-        # (what a class is made of: its own family's unit, which the call runs in, never the one `_beside` names for its rule)
-        # (but the explainers' unit holds no rows: ensemble/rule_rows_trees.mojo EXPLAINED_LINES; lane w1249)
-        own = SPLIT_UNIT_TREES if route.name.endswith("Explainer") else _unit_of(route.name)
+        # (what a class is made of: its own family's unit, which the call runs in, never the one `_beside` names for its rule;
+        # but the classes whose unit holds no such line)
+        own = _made_beside(route.name)
+        if own < 0:
+            own = _unit_of(route.name)
     elif operation == RULE_OP_MEMBER:
         # (of a method, before anything is known of its rule: the layers' family alone has an answer, of the layers and of the
         # blocks; every inference session asks this, and opens no library for another class)
