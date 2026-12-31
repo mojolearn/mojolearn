@@ -1,41 +1,4 @@
 # What tools/ops/capability_coverage.py --check lets pass: an operation whose derivative rule is not written (OWED), one the
 # planner is told nothing of (UNDECLARED). WRITTEN BY --write-baseline, never by hand: a line that is no longer so fails the
 # check, and one is added only for an operation that src/core/schema/gradient_reasons.tsv names as owed.
-OWED	calibration.CalibratedClassifierCV
-OWED	causal.compute_propensity_score
-OWED	compose.ColumnTransformer
-OWED	compose.make_column_transformer
-OWED	conformal.ConformalizedQuantileRegressor
-OWED	conformal.CrossConformalRegressor
-OWED	conformal.SplitConformalRegressor
-OWED	fft.fftfreq
-OWED	fft.fhtoffset
-OWED	fft.rfftfreq
-OWED	frozen.FrozenEstimator
-OWED	gaussian_process.GaussianProcessClassifier
-OWED	impute.IterativeImputer
-OWED	inspection.partial_dependence
-OWED	isotonic.IsotonicRegression
-OWED	lowbit.BF16Weight
-OWED	model_selection.cross_val_score
-OWED	model_selection.cross_validate
-OWED	model_selection.learning_curve
-OWED	model_selection.validation_curve
-OWED	multioutput.ClassifierChain
-OWED	multioutput.MultiOutputClassifier
-OWED	odr.Data
-OWED	odr.ODR
-OWED	odr.RealData
-OWED	preprocessing.QuantileTransformer
-OWED	seqmc.CategoricalHMM
-OWED	seqmc.GaussianHMM
-OWED	stats.ksone.fit
-OWED	stats.ksone.nnlf
-OWED	stats.kstwo.fit
-OWED	stats.kstwo.nnlf
-OWED	stats.landau.fit
-OWED	stats.levy_stable.fit
-OWED	stats.rv_continuous
-OWED	stats.studentized_range.fit
-OWED	survx.CauseSpecificCoxFitter
 UNDECLARED	@state

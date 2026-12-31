@@ -5,9 +5,9 @@ counts of `owed` and `rule_unnamed` are in `capability_coverage.tsv`.
 
 |  | operations | composable | program_capturable | differentiable | rule_unnamed | none_defined | second_order | owed | optimizer_declared | repeatable | elementwise | fits_on_device | verified |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| all | 5142 | 4934 (96%) | 4919 (96%) | 4267 (83%) | 0 (0%) | 821 (16%) | 17 (0%) | 37 (1%) | 4457 (87%) | 3938 (77%) | 2190 (43%) | 388 (8%) | 5128 (100%) |
-| estimators | 601 | 590 (98%) | 462 (77%) | 430 (72%) | 0 (0%) | 155 (26%) | 0 (0%) | 16 (3%) | 0 (0%) | 0 (0%) | 0 (0%) | 174 (29%) | 601 (100%) |
-| functions | 4541 | 4344 (96%) | 4457 (98%) | 3837 (84%) | 0 (0%) | 666 (15%) | 17 (0%) | 21 (0%) | 4457 (98%) | 3938 (87%) | 2190 (48%) | 214 (5%) | 4527 (100%) |
+| all | 5142 | 4934 (96%) | 4919 (96%) | 4302 (84%) | 0 (0%) | 823 (16%) | 17 (0%) | 0 (0%) | 4457 (87%) | 3938 (77%) | 2190 (43%) | 388 (8%) | 5128 (100%) |
+| estimators | 601 | 590 (98%) | 462 (77%) | 445 (74%) | 0 (0%) | 156 (26%) | 0 (0%) | 0 (0%) | 0 (0%) | 0 (0%) | 0 (0%) | 174 (29%) | 601 (100%) |
+| functions | 4541 | 4344 (96%) | 4457 (98%) | 3857 (85%) | 0 (0%) | 667 (15%) | 17 (0%) | 0 (0%) | 4457 (98%) | 3938 (87%) | 2190 (48%) | 214 (5%) | 4527 (100%) |
 
 - `operations`: every public function and estimator
 - `composable`: a call of a Session, or a member of another estimator
@@ -29,7 +29,7 @@ counts of `owed` and `rule_unnamed` are in `capability_coverage.tsv`.
 
 | reason | operations | what it says |
 | --- | ---: | ---: |
-| `integer` | 180 | what it answers, or all it could be differentiated in, is whole numbers, categories or places |
+| `integer` | 182 | what it answers, or all it could be differentiated in, is whole numbers, categories or places |
 | `decision` | 91 | it answers a decision or a verdict: constant between the values at which it changes |
 | `order` | 57 | it answers through a sort order or a nearest-first search: constant between two orders |
 | `draw` | 179 | it answers a random draw |
@@ -40,31 +40,17 @@ counts of `owed` and `rule_unnamed` are in `capability_coverage.tsv`.
 
 | domain | operations | composable | program_capturable | differentiable | rule_unnamed | none_defined | second_order | owed | optimizer_declared | repeatable | elementwise | fits_on_device | verified |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `stats` | 2806 | 2786 | 2806 | 2549 | 0 | 249 | 0 | 8 | 2800 | 2628 | 1928 | 5 | 2806 |
-| `model_selection` | 34 | 34 | 34 | 10 | 0 | 20 | 0 | 4 | 11 | 1 | 0 | 11 | 34 |
-| `conformal` | 14 | 13 | 14 | 6 | 0 | 5 | 0 | 3 | 10 | 8 | 0 | 3 | 14 |
-| `fft` | 39 | 39 | 39 | 34 | 0 | 2 | 0 | 3 | 35 | 35 | 0 | 4 | 39 |
-| `odr` | 11 | 2 | 11 | 7 | 0 | 0 | 1 | 3 | 11 | 0 | 0 | 2 | 11 |
-| `compose` | 4 | 3 | 4 | 1 | 0 | 1 | 0 | 2 | 1 | 0 | 0 | 1 | 4 |
-| `multioutput` | 4 | 4 | 4 | 2 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 4 | 4 |
-| `seqmc` | 8 | 8 | 2 | 0 | 0 | 6 | 0 | 2 | 0 | 0 | 0 | 2 | 8 |
-| `calibration` | 2 | 2 | 2 | 1 | 0 | 0 | 0 | 1 | 1 | 1 | 0 | 1 | 2 |
-| `causal` | 16 | 16 | 16 | 11 | 0 | 4 | 0 | 1 | 9 | 8 | 0 | 8 | 16 |
-| `frozen` | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 1 |
-| `gaussian_process` | 16 | 16 | 16 | 15 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 2 | 16 |
-| `impute` | 4 | 4 | 4 | 2 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 1 | 4 |
-| `inspection` | 3 | 3 | 3 | 2 | 0 | 0 | 0 | 1 | 3 | 1 | 0 | 1 | 3 |
-| `isotonic` | 3 | 3 | 3 | 1 | 0 | 1 | 0 | 1 | 2 | 2 | 0 | 0 | 3 |
-| `lowbit` | 9 | 9 | 9 | 0 | 0 | 8 | 0 | 1 | 9 | 9 | 0 | 0 | 9 |
-| `preprocessing` | 29 | 29 | 29 | 20 | 0 | 8 | 0 | 1 | 10 | 9 | 0 | 11 | 29 |
-| `survx` | 8 | 8 | 8 | 6 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 4 | 8 |
 | `adapters` | 16 | 8 | 8 | 0 | 0 | 16 | 0 | 0 | 7 | 5 | 0 | 0 | 16 |
 | `astro` | 28 | 28 | 28 | 28 | 0 | 0 | 0 | 0 | 28 | 28 | 0 | 0 | 28 |
 | `base` | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 1 |
 | `bayes` | 13 | 13 | 5 | 4 | 0 | 9 | 0 | 0 | 4 | 4 | 0 | 1 | 13 |
+| `calibration` | 2 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 1 | 2 |
 | `catalog` | 5 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 5 |
+| `causal` | 16 | 16 | 16 | 12 | 0 | 4 | 0 | 0 | 9 | 8 | 0 | 8 | 16 |
 | `chem` | 6 | 6 | 6 | 0 | 0 | 6 | 0 | 0 | 6 | 5 | 0 | 1 | 6 |
 | `cluster` | 60 | 60 | 60 | 38 | 0 | 22 | 0 | 0 | 46 | 36 | 0 | 21 | 60 |
+| `compose` | 4 | 3 | 4 | 3 | 0 | 1 | 0 | 0 | 1 | 0 | 0 | 1 | 4 |
+| `conformal` | 14 | 13 | 14 | 9 | 0 | 5 | 0 | 0 | 10 | 8 | 0 | 3 | 14 |
 | `constants` | 7 | 7 | 7 | 3 | 0 | 4 | 0 | 0 | 7 | 7 | 3 | 0 | 7 |
 | `covariance` | 16 | 16 | 16 | 16 | 0 | 0 | 0 | 0 | 8 | 7 | 0 | 4 | 16 |
 | `cross_decomposition` | 4 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 4 |
@@ -85,18 +71,25 @@ counts of `owed` and `rule_unnamed` are in `capability_coverage.tsv`.
 | `feature_extraction` | 14 | 14 | 14 | 5 | 0 | 9 | 0 | 0 | 7 | 6 | 0 | 0 | 14 |
 | `feature_selection` | 17 | 17 | 17 | 15 | 0 | 2 | 0 | 0 | 6 | 4 | 0 | 6 | 17 |
 | `fem` | 14 | 14 | 14 | 10 | 0 | 3 | 1 | 0 | 14 | 10 | 0 | 2 | 14 |
+| `fft` | 39 | 39 | 39 | 37 | 0 | 2 | 0 | 0 | 35 | 35 | 0 | 4 | 39 |
+| `frozen` | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
+| `gaussian_process` | 16 | 16 | 16 | 16 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 16 |
 | `geostat` | 5 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 5 |
 | `image` | 3 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 3 | 3 | 0 | 1 | 3 |
 | `importers` | 2 | 1 | 1 | 0 | 0 | 2 | 0 | 0 | 1 | 0 | 0 | 0 | 2 |
+| `impute` | 4 | 4 | 4 | 3 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 4 |
+| `inspection` | 3 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 3 | 1 | 0 | 1 | 3 |
 | `integrate` | 32 | 20 | 32 | 30 | 0 | 2 | 0 | 0 | 32 | 7 | 0 | 11 | 32 |
 | `interpolate` | 60 | 29 | 60 | 59 | 0 | 1 | 0 | 0 | 60 | 26 | 0 | 7 | 60 |
 | `io` | 14 | 0 | 0 | 0 | 0 | 14 | 0 | 0 | 0 | 0 | 0 | 0 | 14 |
+| `isotonic` | 3 | 3 | 3 | 2 | 0 | 1 | 0 | 0 | 2 | 2 | 0 | 0 | 3 |
 | `kernel_approximation` | 5 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 5 |
 | `kernel_methods` | 1 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 |
 | `language_model` | 7 | 7 | 7 | 0 | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 7 |
 | `linalg` | 127 | 126 | 126 | 101 | 0 | 26 | 0 | 0 | 125 | 116 | 0 | 30 | 127 |
 | `linear_model` | 45 | 45 | 45 | 45 | 0 | 0 | 0 | 0 | 7 | 4 | 0 | 18 | 45 |
 | `lm_corpus` | 5 | 3 | 2 | 0 | 0 | 5 | 0 | 0 | 1 | 0 | 0 | 0 | 5 |
+| `lowbit` | 9 | 9 | 9 | 0 | 0 | 9 | 0 | 0 | 9 | 9 | 0 | 0 | 9 |
 | `mamba` | 9 | 9 | 6 | 6 | 0 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 9 |
 | `manifold` | 13 | 13 | 13 | 10 | 0 | 3 | 0 | 0 | 5 | 1 | 0 | 4 | 13 |
 | `mcrisk` | 25 | 25 | 25 | 25 | 0 | 0 | 0 | 0 | 20 | 12 | 0 | 3 | 25 |
@@ -104,15 +97,18 @@ counts of `owed` and `rule_unnamed` are in `capability_coverage.tsv`.
 | `metrics` | 100 | 99 | 99 | 80 | 0 | 20 | 0 | 0 | 99 | 95 | 0 | 8 | 100 |
 | `mixedmodels` | 10 | 10 | 3 | 3 | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 0 | 10 |
 | `mixture` | 2 | 2 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 |
+| `model_selection` | 34 | 34 | 34 | 14 | 0 | 20 | 0 | 0 | 11 | 1 | 0 | 11 | 34 |
 | `models` | 19 | 18 | 15 | 0 | 0 | 19 | 0 | 0 | 5 | 3 | 0 | 0 | 19 |
 | `mojolearn` | 143 | 128 | 129 | 89 | 0 | 54 | 0 | 0 | 62 | 41 | 0 | 52 | 142 |
 | `multiclass` | 3 | 3 | 3 | 2 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 3 | 3 |
+| `multioutput` | 4 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 | 4 |
 | `naive_bayes` | 5 | 5 | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 5 |
 | `ndimage` | 74 | 74 | 74 | 57 | 0 | 17 | 0 | 0 | 74 | 68 | 0 | 7 | 74 |
 | `neighbors` | 15 | 15 | 15 | 15 | 0 | 0 | 0 | 0 | 3 | 3 | 0 | 9 | 15 |
 | `neural_network` | 3 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 3 |
 | `neuralops` | 16 | 16 | 16 | 12 | 0 | 0 | 4 | 0 | 16 | 16 | 0 | 1 | 16 |
 | `nn` | 121 | 106 | 18 | 107 | 0 | 14 | 0 | 0 | 1 | 1 | 0 | 1 | 121 |
+| `odr` | 11 | 2 | 11 | 10 | 0 | 0 | 1 | 0 | 11 | 0 | 0 | 2 | 11 |
 | `ops` | 5 | 4 | 3 | 1 | 0 | 4 | 0 | 0 | 1 | 0 | 0 | 0 | 5 |
 | `optim` | 30 | 30 | 28 | 12 | 0 | 18 | 0 | 0 | 0 | 0 | 0 | 0 | 30 |
 | `optimize` | 77 | 74 | 67 | 53 | 0 | 24 | 0 | 0 | 67 | 11 | 0 | 11 | 77 |
@@ -122,17 +118,21 @@ counts of `owed` and `rule_unnamed` are in `capability_coverage.tsv`.
 | `pharmadev` | 4 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 4 | 4 | 0 | 2 | 4 |
 | `pipeline` | 4 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 4 |
 | `portfolio` | 8 | 8 | 8 | 8 | 0 | 0 | 0 | 0 | 8 | 8 | 0 | 2 | 8 |
+| `preprocessing` | 29 | 29 | 29 | 21 | 0 | 8 | 0 | 0 | 10 | 9 | 0 | 11 | 29 |
 | `random_projection` | 3 | 3 | 3 | 2 | 0 | 1 | 0 | 0 | 1 | 1 | 0 | 0 | 3 |
 | `randstreams` | 1 | 1 | 1 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
 | `resample` | 3 | 3 | 3 | 2 | 0 | 1 | 0 | 0 | 3 | 0 | 0 | 1 | 3 |
 | `sde` | 3 | 3 | 3 | 1 | 0 | 1 | 1 | 0 | 3 | 0 | 0 | 2 | 3 |
 | `semi_supervised` | 3 | 3 | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 3 |
+| `seqmc` | 8 | 8 | 2 | 1 | 0 | 7 | 0 | 0 | 0 | 0 | 0 | 2 | 8 |
 | `signal` | 201 | 193 | 201 | 172 | 0 | 29 | 0 | 0 | 199 | 190 | 6 | 13 | 201 |
 | `sparse` | 106 | 84 | 104 | 87 | 0 | 18 | 1 | 0 | 104 | 60 | 0 | 19 | 106 |
 | `spatial` | 48 | 41 | 48 | 42 | 0 | 6 | 0 | 0 | 48 | 37 | 0 | 5 | 48 |
 | `special` | 342 | 341 | 342 | 288 | 0 | 51 | 3 | 0 | 342 | 341 | 252 | 3 | 342 |
 | `statespace` | 4 | 4 | 4 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 4 |
+| `stats` | 2806 | 2786 | 2806 | 2557 | 0 | 249 | 0 | 0 | 2800 | 2628 | 1928 | 5 | 2806 |
 | `survival` | 7 | 7 | 7 | 6 | 0 | 1 | 0 | 0 | 7 | 7 | 0 | 2 | 7 |
+| `survx` | 8 | 8 | 8 | 7 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 4 | 8 |
 | `svm` | 8 | 8 | 8 | 8 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 7 | 8 |
 | `tokenizer` | 5 | 5 | 3 | 0 | 0 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 5 |
 | `training` | 13 | 13 | 13 | 11 | 0 | 2 | 0 | 0 | 12 | 10 | 0 | 3 | 13 |
