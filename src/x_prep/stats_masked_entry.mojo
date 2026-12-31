@@ -297,9 +297,9 @@ def _blanked(handle: Int, a: FnIntPtr, q: FnIntPtr, union: Bool, wide: Bool, b: 
         var par = _words(m.prog, List[D64](length=7, fill=D64_ZERO))
         var rec = m.prog.work(2 * SU_REC * d * nb)
         prep_program_stage(m.prog.program, SU_BASE + SUT_SUM, d * nb, lines, n, nb, -1, rec, 0, par, 0, 0, 1)
-        var words = m.prog.work(2 * d)
-        prep_program_stage(m.prog.program, SU_FORM + SUF_MEAN, d, rec, nb, 0, par, 0, words)
-        bad.append(words)
+        var means = m.prog.work(2 * d)
+        prep_program_stage(m.prog.program, SU_FORM + SUF_MEAN, d, rec, nb, 0, par, 0, means)
+        bad.append(means)
     var tests = d
     if b.scores:
         # (the kept axes of both arrays are the same)
@@ -1684,11 +1684,11 @@ def _kendall_seasonal(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(m.prog.program, SN_MASKED + MA_SEASON_FIN, d, sums, ties, s.kept, cov, d, tau, pv, under, z, variances)
     # over every season
     var flat = Masked(x.x, x.mask, x.count, [x.count], True)
-    var all = sorted_of(m.prog, lines_of(m.prog, flat, _plan_of([x.count], [True], -1)))
-    var all_ties = line_sums(m.prog, _ties_of(m.prog, all), -1, -1, -1, x.count, 1, False, -1)
+    var every = sorted_of(m.prog, lines_of(m.prog, flat, _plan_of([x.count], [True], -1)))
+    var all_ties = line_sums(m.prog, _ties_of(m.prog, every), -1, -1, -1, x.count, 1, False, -1)
     var o = m.prog.alloc(12)
     prep_program_stage(m.prog.program, SN_MASKED + MA_SEASON_ALL, 6, _sum_of(m.prog, sums, -1, d), _sum_of(m.prog, under, -1, d),
-                       _sum_of(m.prog, z, -1, d), _sum_of(m.prog, z, z, d), all_ties, all.kept, _sum_of(m.prog, cov, -1, cells),
+                       _sum_of(m.prog, z, -1, d), _sum_of(m.prog, z, z, d), all_ties, every.kept, _sum_of(m.prog, cov, -1, cells),
                        _sum_of(m.prog, variances, -1, d), d, o)
     var ran = fn_prog_run_kept(fn_select_plan().route, m.prog, m.owners, m.lent.sources, m.lent.kept)
     var arena = ran.address()

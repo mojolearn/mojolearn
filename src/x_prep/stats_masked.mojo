@@ -309,7 +309,7 @@ def ma_weight_unit(t: Int, f: FP, q: IP):
 
 def ma_spread_unit(t: Int, f: FP, q: IP):
     """q = [SUM, COUNT, PAR, FORM, DST, n]; t = line: from a line's sum (of its values, or of the squares about their mean) and how
-    many count, one of MA_MEAN .. MA_STDE. PAR: ddof, and MA_STDE's share kept."""
+    many count, one of MA_MEAN .. MA_STDE. PAR: ddof, and MA_STDE's share kept (below 0: its divisor is the root of how many count)."""
     var s = _get_d(f, p(q, 0) + 2 * t)
     var many = _get_d(f, p(q, 1) + 2 * t)
     var form = p(q, 3)

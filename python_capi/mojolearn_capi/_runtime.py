@@ -6372,6 +6372,43 @@ def _part_of(whole, name):
     return whole.get(name) if isinstance(whole, dict) else getattr(whole, name, None)
 
 
+def _is_masked(x):
+    """Whether x is a numpy.ma.MaskedArray, by its type."""
+    return _np is not None and issubclass(type(x), _np.ma.MaskedArray)
+
+
+def _unmasked(x):
+    """The values of an array argument that has a mask beside it (the manifest's "mask_of"): a numpy.ma.MaskedArray's own
+    data, or the argument as given. Of a list or tuple of samples, each item's. Layout only."""
+    if _is_masked(x):
+        return x.data
+    if isinstance(x, (list, tuple)) and any(_is_masked(item) for item in x):
+        return [_unmasked(item) for item in x]
+    return x
+
+
+def _mask_given(x, mask, name):
+    """The mask sent with array argument x: `mask` as given, or the numpy.ma.MaskedArray x's own (none where it masks
+    nothing); of a list or tuple of samples, one each."""
+    if _is_masked(x):
+        if mask is not None:
+            raise _type_error("%s is given twice: the array is a numpy masked array, which has a mask" % name)
+        return None if x.mask is _np.ma.nomask else _np.ma.getmaskarray(x)
+    if isinstance(x, (list, tuple)) and any(_is_masked(item) for item in x):
+        if mask is not None:
+            raise _type_error("%s is given twice: a sample is a numpy masked array, which has a mask" % name)
+        return [_np.ma.getmaskarray(item) if _is_masked(item) else _np.zeros(_np.shape(item), dtype=bool) for item in x]
+    return mask
+
+
+def _as_masked(values, mask):
+    """Two outputs as one numpy.ma.MaskedArray (the manifest's "python_masked"), its mask None where nothing is masked, as
+    numpy's own; the values as they are where they are no numpy array (an answer that stayed on a device keeps its mask
+    beside it: `_function_call`)."""
+    marks = _np.asarray(mask) != 0
+    return _np.ma.MaskedArray(values, mask=marks if marks.any() else _np.ma.nomask)
+
+
 def _as_bytes(x, text=""):
     """An array argument lent as its RAW BYTES (count * itemsize, uint8: the manifest's "as_bytes", pretokenize's
     any-buffer data); a value that is not a buffer refused in the manifest's words. Layout only (a byte view)."""
@@ -10058,6 +10095,14 @@ def _function_call_body(f, arrays, values, outs=()):
                     outputs[k] = pair(*[outputs[k][..., i] for i in range(len(nt["fields"]))])
                 else:
                     outputs[k] = pair(*_ints_of(outputs[k], float))
+    masked = f.fn_forms.get("python_masked")
+    if masked and _np is not None:
+        # lane w1241 (the manifest's "python_masked"): values and mask as one numpy.ma.MaskedArray, scipy.stats.mstats' own
+        by = {names[k]: k for k in range(no)}
+        for name, mask in masked.items():  # small-loop(the function's masked outputs: one)
+            if isinstance(outputs[by[name]], _np.ndarray) and isinstance(outputs[by[mask]], _np.ndarray):
+                outputs[by[name]] = _as_masked(outputs[by[name]], outputs[by[mask]])
+                drop.add(by[mask])
     if drop:
         keep = [k for k in range(no) if k not in drop]
         outputs = [outputs[k] for k in keep]
