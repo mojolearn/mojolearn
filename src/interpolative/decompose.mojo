@@ -107,11 +107,11 @@ struct IpTimes[DEVICE: Bool](Movable):
             return made
         else:
             var made = kit.zeros(k, self.answers)
-            var from_ = kit.addr(x)
-            var to = kit.addr(made)
+            var x_at = kit.addr(x)  # (both are the kit's words, which outlive this call)
+            var made_at = kit.addr(made)
             while first < k:  # driver-loop: over the blocks of vectors
                 var count = min(self.most, k - first)
-                self.at[0].apply(count, ufp(from_ + 4 * first * self.takes), ufp(to + 4 * first * self.answers))
+                self.at[0].apply(count, ufp(x_at + 4 * first * self.takes), ufp(made_at + 4 * first * self.answers))
                 first += count
             return made
 
@@ -425,6 +425,7 @@ def ip_factors[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, found: IpFound, n: In
         mx_svd[DEVICE](a, whole, left, values, right)
         s = kit.zeros(1, k)
         unsafe_memcpy(dest=kit.ptr(s), src=mx_at(values), count=k)
+        _ = len(values)  # read through its address by the copy above
         held.append(left^)
         held.append(right^)
         u = mx_lend(kit, held[len(held) - 2])

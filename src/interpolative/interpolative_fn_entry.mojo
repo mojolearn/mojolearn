@@ -343,6 +343,7 @@ def _norms[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, mut kit: LinK
     var norm = ip_spectral_norm[DEVICE](a, kit, first, second, q[unsafe_offset=_Q_ITS], _seed(q, who), who)
     var words: List[Float32] = [norm]
     linalg_fn_field(a, String("norm"), FN_F32, List[Int](), result_bytes(words.unsafe_ptr(), 1))
+    _ = len(words)  # read through its address by the copy above
 
 
 # ---------------------------------------------------------------- the entry
