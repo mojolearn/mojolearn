@@ -1,0 +1,11 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -216,6 +216,7 @@
+     stage's)."""
+     var lows = _side_words(a, q, lower, n)
+     var highs = _side_words(a, q, upper, n)
++    _ = lent_home(a[unsafe_offset=upper], highs)  # SABOTAGE (w1334-bounds-come-home-gpu): the upper bounds come home for their check
+     var marks = lsq_bounds_there(a[unsafe_offset=lower], lows, on_device(q[unsafe_offset=I_DTYPE + lower]),
+                                  a[unsafe_offset=upper], highs, on_device(q[unsafe_offset=I_DTYPE + upper]), n, held)
+     if (marks & BOUNDS_CROSSED) != 0:

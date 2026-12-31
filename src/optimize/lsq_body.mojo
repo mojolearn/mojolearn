@@ -80,7 +80,6 @@ from optimize.lsq_model import LsqModel, LsqWords, model_column_scale
 from optimize.lsq_region import region_full_rank as _full_rank, region_norm as _norm
 from optimize.lsq_small import small_fits, small_open_at
 from optimize.lsq_point import lsq_host_open, lsq_host_sum, lsq_host_levels, lsq_host_rows, lsq_host_factor
-from x_decomp.linalg_public_device import _download  # lane w1328: a host call's rows, the one time they come home
 from optimize.lsq_whole import whole_host_open, whole_host_terms, whole_host_rows  # lane w842
 from usermodel.point import um_point_plan
 
@@ -126,8 +125,9 @@ struct LsqProblem(Movable):
                             matrix. The model is `model`'s (optimize/lsq_model.mojo), a triangle of n + 1 rows (`points`
                             is always the residuals' count: the rank tests of L2 keep it)
       covariance(dst)       (J^T J)^-1 of the last model, for a host call
-      answer(s, at, r, rows)  the residuals and the points x n Jacobian (a row a point) themselves at a point, written
-                            into a host call's arrays
+      answer_queue(s, at)   the residuals and the points x n Jacobian (a row a point) themselves at a point, queued
+                            with their copy home; `answer_part` / `residuals_part` part them into a host call's arrays
+                            behind the caller's one wait
 
     `products` (tr_solver='lsmr', whose subproblem is solved by products with J, optimize/lsq_products.mojo): the model is
     the triangle of a problem of more points than unknowns (m = n + 1), else the rows as they are (m = points)."""
@@ -153,6 +153,9 @@ struct LsqProblem(Movable):
     var x_lent: Int
     var x_words: Int
     var y_lent: Int
+    # audit w1334: the weights where they lie on the device (0: `w` is the list's): curve_fit's 1 / sigma of a sigma
+    # given as a tensor there, made there (optimize/lsq_drive.mojo `lsq_inverse_there`)
+    var w_lent: Int
     # lane w1328: where the last words of a trial's sum lie for the stage that judges it: in a GPU library the first
     # `left` words of `sums[0]` (the same buffer and count at every trial: they depend on the points' count alone), in a
     # CPU library the list `tail`
@@ -167,6 +170,10 @@ struct LsqProblem(Movable):
         self.y_lent = y_at
         if y_at != 0:
             self.flags |= LSQ_HAS_Y
+
+    def lend_weights(mut self, w_at: Int):
+        """Before `open`, of a problem made with WEIGHT_ROWS: its `points` weights lie at device `w_at` (audit w1334)."""
+        self.w_lent = w_at
 
     def replays(mut self, var program: LsqReplay):
         """Before `open`, of a problem made `replayed`: its program, which calls the library (lane w1255)."""
@@ -219,6 +226,7 @@ struct LsqProblem(Movable):
         self.x_lent = 0
         self.x_words = 0
         self.y_lent = 0
+        self.w_lent = 0
         self.left = 0
         self.sums = List[DeviceBuffer[DType.float32]]()
         self.tail = List[Float32]()
@@ -250,10 +258,12 @@ struct LsqProblem(Movable):
             if not self.reduced:  # (the rows and the model's change places at each linearization)
                 self.model.t = List[Float32](length=self.points * (self.n + 1), fill=Float32(0))
         else:
+            var w_count = len(self.w) if (self.flags & (LSQ_HAS_W | LSQ_LOWER)) != 0 else 0
             lsq_device_open(self.dev, self.pp, self.y_lent if self.y_lent != 0 else Int(self.y.unsafe_ptr()),
-                            self.points if self.y_lent != 0 else len(self.y), Int(self.w.unsafe_ptr()),
-                            len(self.w) if (self.flags & (LSQ_HAS_W | LSQ_LOWER)) != 0 else 0, self.points, self.n,
-                            tall, self.whole, self.x_lent, self.x_words, self.y_lent != 0)
+                            self.points if self.y_lent != 0 else len(self.y),
+                            self.w_lent if self.w_lent != 0 else Int(self.w.unsafe_ptr()),
+                            self.points if self.w_lent != 0 else w_count, self.points, self.n,
+                            tall, self.whole, self.x_lent, self.x_words, self.y_lent != 0, self.w_lent != 0)
             # (a replay waits, so a step's trial is not queued behind the step: lane w1255)
             self.model.open_device(self.n, self.m, self.reduced, not self.products,
                                    not self.products and small_fits(2 * self.n, self.n + 1) and len(self.dev.asked) == 0,
@@ -278,7 +288,7 @@ struct LsqProblem(Movable):
         stay where the stage that judges the trial reads them (`left`, `sums` / `tail`). A replayed program's replay
         waits (optimize/lsq_asked.mojo), behind everything queued before it; the rest is enqueued."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            var x_at = Int(src.at(first))
+            var x_at = Int(src.host_at(first))
             var y_at = Int(self.y.unsafe_ptr())
             var w_at = Int(self.w.unsafe_ptr())
             if self.whole:
@@ -309,7 +319,7 @@ struct LsqProblem(Movable):
         as the model's is (else r itself: the answer's fun). Enqueued, but for a replayed program's pulls."""
         var flags = self.flags | (LSQ_SCALED_R if scaled else 0)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
-            self._host_rows(Int(src.at(first)), flags)
+            self._host_rows(Int(src.host_at(first)), flags)
         else:
             var dx = src.view(first, self.n)
             lsq_rows_enqueue(_ctx(), self.dev, dx, flags, self.loss, self.f_scale)
@@ -371,37 +381,48 @@ struct LsqProblem(Movable):
             lsq_host_rows(self.pp, at, self.points, self.n, y_at, w_at, flags, self.loss, self.f_scale, self.rows,
                           self.scratch)
 
-    def _rows_down(mut self) raises -> List[Float32]:
-        """In a GPU library: the rows just queued, points x (n + 1), on the host: the one time they come home."""
-        var drows = lsq_device_kept(self.dev, False)
-        var rows = _download(_ctx(), drows, self.points * (self.n + 1))
-        _ = drows^
-        return rows^
+    # ---- a host call's rows (audit w1334: queued with their copy home and no wait of their own, so that the caller
+    # waits ONCE for them, its solution and the strip's head; before, the rows, the solution and the gradient each
+    # waited)
 
-    def residuals(mut self, src: LsqWords, first: Int) raises -> List[Float32]:
-        """The residuals at the strip's point from `first` on, a new list of points words (curve_fit's fvec of a host
-        call; lane w829)."""
+    def answer_queue(mut self, src: LsqWords, first: Int) raises -> List[Float32]:
+        """[J | r] (r itself: the answer's fun) at the strip's point from `first` on, and in a GPU library their copy
+        home, points x (n + 1) words, queued behind them: the list answered holds them AFTER the caller's next wait
+        (the one time the rows come home). In a CPU library they are `rows` already and the list is empty."""
+        self.rows_queue(src, first, False)
+        comptime if MEMBER_ROUTE_COLUMN_HOST:
+            return List[Float32]()
+        else:
+            var count = self.points * (self.n + 1)
+            var rows = List[Float32](unsafe_uninit_length=max(count, 0))
+            if count > 0:
+                var drows = lsq_device_kept(self.dev, False)
+                var part = drows.create_sub_buffer[DType.float32](0, count)
+                _ctx().enqueue_copy(dst_ptr=rows.unsafe_ptr(), src_buf=part)
+                _ = part^   # a view: the solve's rows outlive the caller's wait
+                _ = drows^
+            return rows^
+
+    def residuals_part(mut self, rows: List[Float32]) -> List[Float32]:
+        """The residuals of `answer_queue`'s rows, behind the caller's wait: a new list of points words (curve_fit's
+        fvec of a host call; lane w829)."""
         var width = self.n + 1
         var r = List[Float32](capacity=self.points)
-        self.rows_queue(src, first, False)
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             for i in range(self.points):  # PACK: the last word of each row [J | r]
                 r.append(self.rows[i * width + self.n])
         else:
-            var rows = self._rows_down()
             for i in range(self.points):  # PACK: the last word of each row [J | r]
                 r.append(rows[i * width + self.n])
         return r^
 
-    def answer(mut self, src: LsqWords, first: Int, r: PF, jac: PF) raises:
-        """The residuals (points words into r) and the Jacobian (points x n, a row a point, into jac; scaled for the
-        loss as scipy's `jac`) at the strip's point from `first` on: a host call's arrays, written once, the one time
-        the rows come home."""
-        self.rows_queue(src, first, False)
+    def answer_part(mut self, rows: List[Float32], r: PF, jac: PF):
+        """`answer_queue`'s rows, behind the caller's wait, parted into a host call's arrays: the residuals (points
+        words into r) and the Jacobian (points x n, a row a point, into jac; scaled for the loss as scipy's `jac`)."""
         comptime if MEMBER_ROUTE_COLUMN_HOST:
             _answer_rows(self.rows, self.points, self.n, Int(r), Int(jac))
         else:
-            _answer_rows(self._rows_down(), self.points, self.n, Int(r), Int(jac))
+            _answer_rows(rows, self.points, self.n, Int(r), Int(jac))
 
 
 # ---------------------------------------------------------------- the trust-region step
@@ -521,6 +542,20 @@ def lsq_make_feasible(x: PF, lo: PF, hi: PF, n: Int, touch: Bool):
         if v < lo[unsafe_offset=k] or v > hi[unsafe_offset=k]:
             v = _nd_mul(Float32(0.5), _nd_add(lo[unsafe_offset=k], hi[unsafe_offset=k]))
         x[unsafe_offset=k] = v
+
+
+@always_inline
+def lsq_feasible_start(lo: Float32, hi: Float32) -> Float32:
+    """scipy's `_initialize_feasible` for one parameter (curve_fit without p0): 1, the middle of two finite bounds, or
+    1 inside a single one. The one body (audit w1334): optimize/lsq_fn_entry.mojo `_start` on host bounds,
+    optimize/lsq_drive.mojo `lsq_bounds_kernel` on bounds that lie on the device."""
+    if lo > -_nd_inf() and hi < _nd_inf():
+        return _nd_mul(Float32(0.5), _nd_add(lo, hi))
+    if lo > -_nd_inf():
+        return _nd_add(lo, Float32(1))
+    if hi < _nd_inf():
+        return _nd_sub(hi, Float32(1))
+    return Float32(1)
 
 
 @always_inline
