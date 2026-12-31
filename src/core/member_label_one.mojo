@@ -30,7 +30,7 @@ from core.member_convert import member_convert
 from core.member_families import MEMBER_FAMILY_XLINEAR
 from core.member_labels_types import MemberLabels
 # the fit option words of a nested classifier that hold the label words (a leaf its member reads)
-from core.member_label_one_slot import MEMBER_LABEL_ONE_WORD, MEMBER_LABEL_ONE_WORD_LCV
+from core.member_label_one_slot import MEMBER_LABEL_ONE_WORD, MEMBER_LABEL_ONE_WORD_LCV, MEMBER_SCORING_WORD_LCV
 from core.member_schema_text import schema_param_index, schema_parse_float
 from core.member_schema_types import SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT
 from core.msel_scorer_words import SCORER_LABEL_NUMBER, SCORER_LABEL_TEXT, SCORER_LABEL_UNREAD
@@ -143,7 +143,7 @@ def member_label_one_carry(family: Int, kind: Int, mut words: List[Float64]):
     """A nested RidgeClassifierCV or LogisticRegressionCV with a `scoring`: its fit option words gain the label words,
     first those of codes. A compare for every other nested estimator, once per construction."""
     var at = member_label_one_at(family, kind)
-    if at > 0 and len(words) == at and words[at - 1] != 0.0:
+    if at > 0 and len(words) == at and words[MEMBER_SCORING_WORD_LCV if at == MEMBER_LABEL_ONE_WORD_LCV else 0] != 0.0:
         words.append(_CODE_ONE)
 
 
