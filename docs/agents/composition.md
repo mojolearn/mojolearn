@@ -120,9 +120,13 @@ with ml.ops.Session(record=False) as s:
   by the rule of one start, once a start, an argument the starts share (`args`, the bounds) getting the sum;
   `integrate.solve_ivp` by its continuous adjoint, so the call says `adjoint='continuous'` (the form of many states keeps
   no steps, which the default derivative of an explicit method replays).
-- A convolution (`conv2d`, `conv1d`), `max_pool2d`, `avg_pool2d` and `cross_entropy` of class codes are batched in one
-  launch too (route `b`): the units are folded into the operation's own batch axis. With a mapped kernel, or with
-  `ignore_index` or class weights, the operation is written once a unit.
+- A convolution (`conv2d`, `conv1d`), the pools (over one, two or three axes, with their options, and the adaptive ones)
+  and `cross_entropy` of class codes are batched in one launch too (route `b`): the units are folded into the operation's
+  own batch axis, and with a mapped kernel into its groups. `layer_norm` and `rms_norm` with mapped weights are written from
+  their parts. A mean of `cross_entropy` with `ignore_index` or class weights is over a unit's own kept rows, and is written
+  once a unit.
+- A library function that takes a batch of problems and is called with one already, in a program that is then mapped, is
+  written once a unit (route `e`): three units of a call on two problems are three calls on two problems.
 - Bits: each unit of a mapped program has the bits of the unmapped program on that unit for elementwise operations, sums,
   means, pools and every operation that moves words. A product of matrices (`matmul`, `linear`) and a convolution have
   them where the inner dimension (for a convolution: channels times the kernel's taps) is at most 64; with a longer one
