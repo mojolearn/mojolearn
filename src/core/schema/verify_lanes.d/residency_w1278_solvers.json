@@ -256,5 +256,25 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$hz"}], "expect": [{"name": "array", "values": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], "atol": 0}]},
              {"method": "numpy", "values": [{"key": "h", "ref": "$gone"}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$o"}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$h"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$h"}], "digest": true}]},
+
+  {"lane": "identity.w1278.optimize-tools", "profile": "identity",
+   "note": "Two tools of scipy.optimize over the saved program (x1 - 1)^2 + (x2 - 3)^2, their points tensors of the session: approx_fprime at (0, 0), and line_search from (0, 0) along (1, 3). The points are read where they lie; the derivatives and the gradient at the step found stay there (the step, the values and the counts are numbers). Nothing crosses at either call. The two vectors are read back. The tamper moves the 1 and the 3 inside the program.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"optimize.approx_fprime\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"optimize.line_search\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By hand: the gradient is (2 (x1 - 1), 2 (x2 - 3)), (-2, -6) at (0, 0); a forward difference of step h adds h to each, 3.45e-4 here, and float32's rounding of values near 10 over that step some 3e-3 more. Along (1, 3) the function is 10 (alpha - 1)^2: the first step tried, 1, is its minimum, where the slope along the direction is 0 and both Wolfe conditions hold, so the step is 1, the point (1, 3) and the gradient there (0, 0). The points go into the run's block by a device copy (optimize/tools_fn_entry.mojo `_differences`, `line_search_run`) and the vectors are gathered there (optimize/row_answers.mojo). Fault arm w1278-optimize-tools on a GPU library: the point comes home at both calls, downloads 1 for 0.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false, "make": [{"estimator": "Session", "construct": {"record": false}}],
+   "calls": [{"on": 0, "method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$mx"},
+             {"on": 0, "method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}], "as": "$mc"},
+             {"on": 0, "method": "sub", "values": [{"key": "input", "ref": "$mx"}, {"key": "other", "ref": "$mc"}], "as": "$md"},
+             {"on": 0, "method": "mul", "values": [{"key": "input", "ref": "$md"}, {"key": "other", "ref": "$md"}], "as": "$mf"},
+             {"on": 0, "method": "sum", "values": [{"key": "input", "ref": "$mf"}], "as": "$ms"},
+             {"on": 0, "method": "capture", "values": [{"key": "inputs", "ref": "$mx"}, {"key": "outputs", "ref": "$ms"}], "as": "$bowl"},
+             {"on": "$bowl", "method": "save", "values": [{"key": "path", "kind": "str", "text": "{verify_dir}/w1278-tools-bowl.prog"}]},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [0.0, 0.0]}], "as": "$xk"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 3.0]}], "as": "$pk"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.approx_fprime"}, {"key": "arguments", "kind": "str", "text": "{\"xk\": {\"@input\": 0}, \"f\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1278-tools-bowl.prog\"}}"}, {"key": "inputs", "ref": "$xk"}], "also": {"$j": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.line_search"}, {"key": "arguments", "kind": "str", "text": "{\"f\": {\"@make\": \"UserObjective\", \"program\": \"{verify_dir}/w1278-tools-bowl.prog\"}, \"xk\": {\"@input\": 0}, \"pk\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$xk"}, {"key": "inputs", "ref": "$pk"}], "also": {"$s": "field:outputs#5"}},
+             {"method": "cat", "values": [{"key": "tensors", "ref": "$j"}, {"key": "tensors", "ref": "$s"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$all"},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "expect": [{"name": "array", "values": [-2.0, -6.0, 0.0, 0.0], "atol": 2e-2}], "digest": true}]}
  ]}
