@@ -1,9 +1,9 @@
 diff --git a/autograd/program_runtime.mojo b/autograd/program_runtime.mojo
 --- a/autograd/program_runtime.mojo
 +++ b/autograd/program_runtime.mojo
-@@ -158,4 +158,5 @@
+@@ -184,4 +184,5 @@
          var h = s._program_op(node.source, p.code[k], hs, node.ints, node.fs)
          temps.append(h)
          vals.append(h)
 +        s.tape._cursor = max(s.tape._cursor - 2, 0)  # SABOTAGE w1130a-training-value-handed-on (lane w1130a): the next node takes this one's value and gradient
-         comptime if placed:
+         comptime if folding:
