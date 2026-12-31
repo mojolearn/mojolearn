@@ -290,7 +290,7 @@
              {"method": "numpy", "values": [{"key": "h", "ref": "$all"}], "digest": true}]},
 
   {"lane": "identity.w1297.gradient-percentile", "profile": "identity",
-   "note": "The 75th percentile of a + b x at (1, 2) from 64 draws of seed 5, and t, the same percentile of pce.joint_sample's 64 points of that seed: the gradient in a less 1; the gradient in b less t; the percentile less 1 + 2 t; the central difference in b, half a unit each way, less t; and the gradient of pce.polynomial's own coefficients. The tamper moves the coefficients.",
+   "note": "The 75th percentile of a + b x at (1, 2) from 64 draws of seed 5, and t, the same percentile of pce.joint_sample's 64 points of that seed: the gradient in a less 1; the gradient in b less t; the percentile less 1 + 2 t; the central difference in b, half a unit each way, less t; and the gradient of pce.make_polynomial's own coefficients. The tamper moves the coefficients.",
    "expect": {"values": [0.0, 0.0, 0.0, 0.0, 1.0, 10.0], "atol": 3e-6},
    "expect_source": "For b above 0 the percentile of a + b x is a + b times that of x, linear in both. A Polynomial holds its coefficients as they are given: the weights 1 and 10. Fault arm w1297-percentile-one-neighbour: WRONG.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
@@ -302,7 +302,7 @@
              {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [1.0]}], "as": "$one"},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "pce.generate_expansion"}, {"key": "arguments", "kind": "str", "text": "{\"order\": 1, \"dist\": {\"@array\": [805, 1, 1, 15, 1, 2, 0, 0, 0, 0, -1, 1, 1, -1, 2, 0, 0, 0, 0, 0]}}"}], "also": {"$e": "field:outputs#1"}},
              {"method": "function", "values": [{"key": "function", "kind": "str", "text": "pce.Perc"}, {"key": "arguments", "kind": "str", "text": "{\"coef\": {\"@input\": 0}, \"expansion\": {\"@input\": 1}, \"q\": {\"@array\": [75.0]}, \"sample\": 64, \"seed\": 5}"}, {"key": "inputs", "ref": "$c"}, {"key": "inputs", "ref": "$e"}], "also": {"$p": "field:outputs#0"}},
-             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "pce.polynomial"}, {"key": "arguments", "kind": "str", "text": "{\"coef\": {\"@input\": 0}, \"expansion\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$d"}, {"key": "inputs", "ref": "$e"}], "also": {"$k": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "pce.make_polynomial"}, {"key": "arguments", "kind": "str", "text": "{\"coef\": {\"@input\": 0}, \"expansion\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$d"}, {"key": "inputs", "ref": "$e"}], "also": {"$k": "field:outputs#0"}},
              {"method": "mul", "values": [{"key": "input", "ref": "$k"}, {"key": "other", "ref": "$w"}], "as": "$kw"},
              {"method": "cat", "values": [{"key": "tensors", "ref": "$p"}, {"key": "tensors", "ref": "$kw"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$parts"},
              {"method": "sum", "values": [{"key": "input", "ref": "$parts"}], "as": "$loss"},

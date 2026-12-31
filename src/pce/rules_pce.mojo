@@ -13,7 +13,7 @@ the gradient of the answer:
                      against Z. Of a fit by an estimator of the caller's none: which coefficients it leaves at 0 is a decision
   E .. Kurt          pce.statistic_backward(g, coef, expansion, statistic=)
   Perc               pce.Perc_backward(g, coef, expansion, q, sample=, seed=): the polynomials at the samples the percentile stands between
-  polynomial         g
+  make_polynomial    g
 The expansion and the joint law are a model's structure: no rule serves a gradient in them (`_words`).
 
 CARE: once per node, output and set of shapes. State: none. Unsafe memory operations: none."""
@@ -50,7 +50,7 @@ def _rule_of(name: String) -> Int:
         return _STATISTIC
     if name == "pce.Perc":
         return _PERCENTILE
-    if name == "pce.polynomial":
+    if name == "pce.make_polynomial":
         return _POLYNOMIAL
     return -1
 

@@ -1,6 +1,6 @@
 {
   "module": "pce",
-  "declares": {"repeatable": ["joint", "joint_inv", "joint_fwd", "joint_inv_backward", "joint_fwd_backward", "generate_expansion", "generate_quadrature", "polynomial", "polynomial_value", "polynomial_value_backward", "fit_quadrature", "fit_quadrature_backward", "E", "Var", "Std", "Cov", "Corr", "Sens_m", "Sens_t", "Sens_m2", "Skew", "Kurt", "statistic_backward"]},
+  "declares": {"repeatable": ["joint", "joint_inv", "joint_fwd", "joint_inv_backward", "joint_fwd_backward", "generate_expansion", "generate_quadrature", "make_polynomial", "polynomial_value", "polynomial_value_backward", "fit_quadrature", "fit_quadrature_backward", "E", "Var", "Std", "Cov", "Corr", "Sens_m", "Sens_t", "Sens_m2", "Skew", "Kurt", "statistic_backward"]},
   "source": "lane w1297 (2026-01-01; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01: polynomial chaos expansion, reference Chaospy). The names and parameters are Chaospy's public interface (J, generate_expansion, generate_quadrature, fit_quadrature, fit_regression, E, Var, Std, Skew, Kurt, Cov, Corr, Sens_m, Sens_m2, Sens_t, Perc; dist.inv, dist.fwd, dist.sample). Searched before adding: special.poly1d is a polynomial of one variable by its powers; special.roots_* are the Gauss rules of named weight functions, of no distribution's; stats.sobol_indices estimates indices from samples of a function, where these are exact for a polynomial; no polynomial of several variables, joint law or sparse grid was there. Used, not written again: the distributions (mojolearn.stats' laws), the Jacobi matrices of core/special_orth_d64.mojo, linalg.lstsq, every linear estimator.",
   "note": "pce/pce_fn_entry.mojo states the request: array k at address k, its rank at int 10 k, its extents at 10 k + 1 .. 10 k + 8, its dtype at 10 k + 9. TWO ARRAYS STAND FOR OBJECTS (pce/words.mojo): a joint law, which a J holds, and an expansion, which a Polynomial holds beside its coefficients. An expansion's own polynomials are a Polynomial without coefficients. Not declared repeatable: fit_regression, which may take an estimator, and joint_sample, Perc and Perc_backward, which draw by a seed.",
   "shared": {
@@ -112,7 +112,7 @@
       "conformance": {"refusal": {"param": "rule", "kind": "str", "value": "leja", "text": "ValueError: mojolearn.pce: rule 'leja' is not one of 'gaussian' and 'clenshaw_curtis'"}}
     },
     {
-      "name": "polynomial",
+      "name": "make_polynomial",
       "doc": "The polynomial with given coefficients over an expansion, what Polynomial(coef, expansion) holds: the sum of coef[j] times the expansion's polynomial j. In a session coef has a gradient. Example: coef [2, 3, 0] over the expansion 1, x, x^2 - 1/3 is 2 + 3 x.",
       "signature": ["coef", "expansion", "*", "device"], "entry": {"operation": 8},
       "arrays": ["coef", "expansion"], "params": ["device"],
@@ -256,7 +256,7 @@
         {"name": "sample", "function": "joint_sample", "signature": ["size", "seed"]}]
     },
     {
-      "name": "Polynomial", "signature": ["coef", "expansion", "*", "device"], "fit": "polynomial", "keeps": ["coef", "expansion", "indices", "norms"],
+      "name": "Polynomial", "signature": ["coef", "expansion", "*", "device"], "fit": "make_polynomial", "keeps": ["coef", "expansion", "indices", "norms"],
       "stands_for": {"array": "expansion", "all_languages": true},
       "doc": "A polynomial of random variables over an expansion of orthogonal polynomials: what generate_expansion, fit_quadrature and fit_regression answer. coef holds the coefficients (empty of an expansion's own polynomials), indices the degrees of each polynomial in each variable and norms the mean of its square. Called with points it gives the values. E(), Var(), Std(), Cov(), Corr(), Skew() and Kurt() are its statistics under the law it is orthogonal in, Sens_m(), Sens_t() and Sens_m2() the Sobol' indices of the variables, all from the coefficients, and Perc(q) its percentiles from samples. Where a function takes an expansion a Polynomial may be given, for its orthogonal polynomials. Example: p = fit_quadrature(generate_expansion(2, dist), nodes, weights, solves); p.E(), p.Sens_t(), p(x).",
       "methods": [

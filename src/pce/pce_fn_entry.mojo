@@ -6,7 +6,7 @@ core/schema/functions/pce.json describes the public functions over the operation
 hold what they answer (pce/words.mojo has the two arrays).
 
 THE OPERATIONS: 0 joint, 1 joint_inv, 2 joint_fwd, 3 joint_sample, 4 joint_inv_backward, 5 joint_fwd_backward, 6
-generate_expansion, 7 generate_quadrature, 8 polynomial, 9 polynomial_value, 10 polynomial_value_backward, 11 fit_quadrature, 12
+generate_expansion, 7 generate_quadrature, 8 make_polynomial, 9 polynomial_value, 10 polynomial_value_backward, 11 fit_quadrature, 12
 fit_quadrature_backward, 13 fit_regression, 14 E, 15 Var, 16 Std, 17 Cov, 18 Corr, 19 Sens_m, 20 Sens_t, 21 Sens_m2, 22 Skew, 23
 Kurt (14 + pce/cells.mojo ST_*), 24 statistic_backward, 25 Perc, 26 Perc_backward.
 
@@ -70,7 +70,7 @@ from pce.words import Basis, Joint, joint_words, lower_of, pce_refused, words_at
 
 comptime PF_ABI = "mojolearn.pce.functions.v1"
 comptime PF_OPERATION_COUNT = 27
-comptime PF_OPERATIONS = "0 joint -;1 joint_inv -;2 joint_fwd -;3 joint_sample -;4 joint_inv_backward -;5 joint_fwd_backward -;6 generate_expansion -;7 generate_quadrature -;8 polynomial -;9 polynomial_value -;10 polynomial_value_backward -;11 fit_quadrature -;12 fit_quadrature_backward -;13 fit_regression -;14 E -;15 Var -;16 Std -;17 Cov -;18 Corr -;19 Sens_m -;20 Sens_t -;21 Sens_m2 -;22 Skew -;23 Kurt -;24 statistic_backward -;25 Perc -;26 Perc_backward -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime PF_OPERATIONS = "0 joint -;1 joint_inv -;2 joint_fwd -;3 joint_sample -;4 joint_inv_backward -;5 joint_fwd_backward -;6 generate_expansion -;7 generate_quadrature -;8 make_polynomial -;9 polynomial_value -;10 polynomial_value_backward -;11 fit_quadrature -;12 fit_quadrature_backward -;13 fit_regression -;14 E -;15 Var -;16 Std -;17 Cov -;18 Corr -;19 Sens_m -;20 Sens_t -;21 Sens_m2 -;22 Skew -;23 Kurt -;24 statistic_backward -;25 Perc -;26 Perc_backward -"  # (the operations as text: tools/ops/check_hand_numbers.py)
 comptime PF_ADDRESSES = 11
 comptime PF_INTS = 114
 comptime PF_FLOATS = 1
@@ -471,7 +471,7 @@ def _quadrature[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
 
 
 def _polynomial[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """polynomial(coef, expansion)."""
+    """make_polynomial(coef, expansion)."""
     var basis = _basis_at(a, q, String("expansion"))
     var coef = _Coef(a, q, _A_COEF, basis, String("coef"))
     var fields = _polynomial_result()
