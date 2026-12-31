@@ -333,15 +333,15 @@ def _made[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) r
     var hop = mo_word(q, 0)
     var win: ShortWindow[DEVICE]
     var dual: ShortWindow[DEVICE]
+    var values = List[Float64]()  # (the named window's samples, which `win` is made from)
     if operation == SF_FROM_WINDOW:
         var length = mo_word(q, 7)
         if length < 1:
             raise Error("ValueError: mojolearn.signal.ShortTimeFFT.from_window: nperseg must be positive, got " + String(length))
         if mo_window_form(q) == 0:
             raise Error("ValueError: The window None is no name, number or tuple of them")
-        var values = mo_window[DEVICE](a, q, f, length, mo_word(q, 9) != 0, String("ShortTimeFFT"))
+        values = mo_window[DEVICE](a, q, f, length, mo_word(q, 9) != 0, String("ShortTimeFFT"))
         win = ShortWindow[DEVICE](FnArray(Int(values.unsafe_ptr()), FN_F64, List[Int](length=1, fill=length)), String("window"))
-        _ = len(values)  # (its words are read above)
         # int 69, the schema's "device_answers": the caller keeps the two windows on the device
         win.t.stay.there = DEVICE and fn_word_int(q, 69) != 0
         dual = ShortWindow[DEVICE](0, False)
@@ -364,6 +364,7 @@ def _made[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) r
             else:
                 dual = ShortWindow[DEVICE](0, False)
     var plan = _asked(win^, hop, q, f)
+    _ = len(values)  # alive past the last use of the window made from it
     _scale_to(plan, dual, mo_word(q, 4))
     _checked(plan)
     return _plan_fields[DEVICE](plan, dual^)

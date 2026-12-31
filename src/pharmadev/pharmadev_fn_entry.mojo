@@ -528,14 +528,14 @@ def _fill(a: F5IntPtr, q: F5IntPtr, j: Int, s: Int, width: Int, name: String, wh
             words.append(pb_default_volume(k) if kind == PD_VOLUMES else pb_default_flow(k))
         var row = lent.source(Int(words.unsafe_ptr()), width, 0)
         _ = len(words)  # read by the copy, which has waited
-        lent.rows(dst, row, ROWS_SHARED, value, s, width, stride, at)
+        lent.fill_rows(dst, row, ROWS_SHARED, value, s, width, stride, at)
         return
     if mode == 0:
-        lent.rows(dst, 0, ROWS_VALUE, value, s, width, stride, at)
+        lent.fill_rows(dst, 0, ROWS_VALUE, value, s, width, stride, at)
         return
     var count = 1 if mode == 1 else (width if mode == 2 else s * width)
     src = lent.source(src, count, q[unsafe_offset=_I_UNIT_DTYPE + j])
-    lent.rows(dst, src, ROWS_ONE if mode == 1 else (ROWS_SHARED if mode == 2 else ROWS_EACH), value, s, width, stride, at)
+    lent.fill_rows(dst, src, ROWS_ONE if mode == 1 else (ROWS_SHARED if mode == 2 else ROWS_EACH), value, s, width, stride, at)
 
 
 def _block(mut host: List[Float32], words: Int, mut lent: PkLent) raises -> Int:
@@ -625,7 +625,7 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
     var dmod = List[Float32]()
     var dmod_at = _block(dmod, s * 4 * PB_N, lent)
     if lent.there:
-        lent.rows(dmod_at, 0, ROWS_VALUE, Float32(1.0), s, PB_N, 4 * PB_N, 0)
+        lent.fill_rows(dmod_at, 0, ROWS_VALUE, Float32(1.0), s, PB_N, 4 * PB_N, 0)
     else:
         pd_unit_bioavailability(dmod_at, s)
     _fill(a, q, 10, s, 1, "bioavailability", where, dmod_at, 4 * PB_N, PB_LUMEN, Float32(1.0), PD_FILL, lent)
@@ -777,6 +777,7 @@ def _pbpk(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PdDriver) raises -> L
             _lent_sensitivities(lent, driver, request, group_text, tangent_method, dirs, first_word, record_columns, offsets_at,
                                 names_at)
             _ = len(spec)
+            _ = len(stats)  # (`request` holds its address)
             _lent_end(lent, amounts_at, conc_at, rows, fields)
             return fields^
         # the records once per direction: each given column repeated (a column not given stays not given)
