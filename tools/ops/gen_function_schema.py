@@ -151,6 +151,11 @@ OBJECT_KEYS |= {"ready"}
 #: when it is not given} (ODR.restart's last_work, the work of the last Output of run or restart). Every language's method
 #: takes the argument; Python, whose objects change, keeps the last answer as `output` and gives it by itself
 OBJECT_METHOD_KEYS |= {"remembers"}
+#: lane w1305 (scipy.sparse's sparray and spmatrix, isspmatrix and the isspmatrix_<format> tests): "family", the name of the
+#: base class a reference has the object's class under, for its users' isinstance; "family_tests", the reference's functions that
+#: say of a value whether it is of this class, or of one of several. Which class of a language a value is of is no argument of a C
+#: function, so they are data of the object, for a language to write its own way: Python has both, as public names of the module
+OBJECT_KEYS |= {"family", "family_tests"}
 FUNCTION_KEYS = {"name", "doc", "signature",
                  # lane legacy-py (2026-12-10): the command line of a function whose public operation is a
                  # `python -m mojolearn` command (COMMAND_RE, cli_problems); was the CLI form of the retired "python"
@@ -975,6 +980,8 @@ def attach_objects(gen, functions, module, rows, where):
                  which languages convert
       ready      true (lane w1232a): the module holds the object itself, scipy.odr.unilinear; a method's `remembers`: the last
                  answer that a later method goes on from, scipy.odr's ODR.run and restart (OBJECT_KEYS, OBJECT_METHOD_KEYS)
+      family     the base class the reference has the class under, and `family_tests`, its functions that ask for the class
+                 (spmatrix; isspmatrix, isspmatrix_csr)
       (a method's `returns`: of an `in_place` one in Python, "self" or the held name the reference answers: ode.integrate's
       y; the languages of values answer the changed object)
 
@@ -1043,6 +1050,13 @@ def attach_objects(gen, functions, module, rows, where):
             if row["ready"] is not True or not row.get("makes") or not fit or fit["name"] == row["name"] or required_names(fit):
                 gen.problem(at, "ready is true, of a row that makes another's object by a fit that needs no argument")
             record["ready"] = True
+        if row.get("family") is not None or row.get("family_tests") is not None:
+            tests = row.get("family_tests") or []
+            if not isinstance(row.get("family"), str) or not isinstance(tests, list) or any(
+                    not isinstance(n, str) or not n.isidentifier() or n in by_name for n in [row["family"], *tests]):
+                gen.problem(at, "family is the name of a base class and family_tests a list of names, none a function of the module")
+            else:
+                record.update(family=row["family"], family_tests=list(tests))
         late = None if row.get("varargs") else object_late_required(by_name, fit, kind, keeps, signature)
         if late:
             gen.problem(at, "its required argument %s stands after %s, which has a default: no language with positional "

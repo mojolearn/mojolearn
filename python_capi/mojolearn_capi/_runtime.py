@@ -9308,87 +9308,38 @@ class QMCEngine(metaclass=abc.ABCMeta):
         raise _type_error(QMCEngine._REFUSED % ("%s cannot subclass QMCEngine" % cls.__name__))
 
 
-# ---- which of scipy.sparse's two families of classes an object is of (lane w1287: sparray, spmatrix, isspmatrix and the
-# isspmatrix_<format> tests). A question about this language's classes, which no argument of a C function says; whether a
-# thing is a sparse matrix at all, sparse.issparse, is the core's
+# ---- the base classes that objects are instances of, and the tests of a value's class, by the schema's names (an object's
+# "family" and "family_tests": scipy.sparse's sparray and spmatrix, isspmatrix and the isspmatrix_<format> tests). Which class
+# of this language a value is of is no argument of a C function; whether a thing is a sparse matrix, sparse.issparse, is
 
 
-class sparray(metaclass=abc.ABCMeta):
-    """The type every sparse array class of `sparse` is an instance of, as scipy.sparse.sparray: csr_array, csc_array,
-    coo_array, bsr_array, dia_array, dok_array and lil_array. It is for isinstance and makes no matrix itself."""
+def _family(name, module, members):
+    """The class `name` of `module` that the classes `members` are registered with: for isinstance, it makes no object."""
+    def refuse(self, *args, **kwds):
+        raise _type_error("%s is a base class: make a %s" % (name, " or a ".join(members)))
 
-    def __init__(self, *args, **kwds):
-        raise _type_error("sparray is a base class: make a csr_array, csc_array, coo_array, bsr_array, dia_array, dok_array or "
-                          "lil_array")
+    def closed(cls, **kwds):
+        raise _type_error("%s cannot subclass %s: it is for isinstance" % (cls.__name__, name))
 
-    def __init_subclass__(cls, **kwds):
-        raise _type_error("%s cannot subclass sparray: it is for isinstance" % cls.__name__)
-
-
-class spmatrix(metaclass=abc.ABCMeta):
-    """The type every sparse matrix of SciPy's older classes is an instance of, as scipy.sparse.spmatrix: csr_matrix,
-    csc_matrix, coo_matrix, bsr_matrix, dia_matrix, dok_matrix and lil_matrix. It is for isinstance and makes no matrix
-    itself."""
-
-    def __init__(self, *args, **kwds):
-        raise _type_error("spmatrix is a base class: make a csr_matrix, csc_matrix, coo_matrix, bsr_matrix, dia_matrix, "
-                          "dok_matrix or lil_matrix")
-
-    def __init_subclass__(cls, **kwds):
-        raise _type_error("%s cannot subclass spmatrix: it is for isinstance" % cls.__name__)
+    made = abc.ABCMeta(name, (), {
+        "__doc__": "The type every %s is an instance of. It is for isinstance and makes no object itself." % ", ".join(members),
+        "__module__": module.__name__, "__init__": refuse, "__init_subclass__": classmethod(closed)})
+    for member in members:
+        made.register(getattr(module, member))
+    return made
 
 
-#: {format: the older class of that format}, filled once by `_sparse_families`
-_MATRIX_OF = {}
+def _family_test(name, module, members):
+    """The function `name` of `module`: whether a value is of one of the classes `members`."""
+    classes = tuple(getattr(module, member) for member in members)
 
+    def test(x):
+        return isinstance(x, classes)
 
-def _sparse_families(module):
-    """Make the fourteen classes of `module` (sparse) instances of their base, once, at the package's import."""
-    for form in ("csr", "csc", "coo", "bsr", "dia", "dok", "lil"):
-        sparray.register(getattr(module, form + "_array"))
-        _MATRIX_OF[form] = getattr(module, form + "_matrix")
-        spmatrix.register(_MATRIX_OF[form])
-
-
-def isspmatrix(x):
-    """Whether x is a sparse matrix of one of the older classes, csr_matrix and the others (scipy.sparse.isspmatrix); False for
-    a csr_array, which `issparse` answers True for."""
-    return isinstance(x, spmatrix)
-
-
-def isspmatrix_csr(x):
-    """Whether x is a csr_matrix; False for a csr_array (scipy.sparse.isspmatrix_csr)."""
-    return isinstance(x, _MATRIX_OF["csr"])
-
-
-def isspmatrix_csc(x):
-    """Whether x is a csc_matrix; False for a csc_array (scipy.sparse.isspmatrix_csc)."""
-    return isinstance(x, _MATRIX_OF["csc"])
-
-
-def isspmatrix_coo(x):
-    """Whether x is a coo_matrix; False for a coo_array (scipy.sparse.isspmatrix_coo)."""
-    return isinstance(x, _MATRIX_OF["coo"])
-
-
-def isspmatrix_bsr(x):
-    """Whether x is a bsr_matrix; False for a bsr_array (scipy.sparse.isspmatrix_bsr)."""
-    return isinstance(x, _MATRIX_OF["bsr"])
-
-
-def isspmatrix_dia(x):
-    """Whether x is a dia_matrix; False for a dia_array (scipy.sparse.isspmatrix_dia)."""
-    return isinstance(x, _MATRIX_OF["dia"])
-
-
-def isspmatrix_dok(x):
-    """Whether x is a dok_matrix; False for a dok_array (scipy.sparse.isspmatrix_dok)."""
-    return isinstance(x, _MATRIX_OF["dok"])
-
-
-def isspmatrix_lil(x):
-    """Whether x is a lil_matrix; False for a lil_array (scipy.sparse.isspmatrix_lil)."""
-    return isinstance(x, _MATRIX_OF["lil"])
+    test.__name__ = test.__qualname__ = name
+    test.__module__ = module.__name__
+    test.__doc__ = "Whether x is a %s; False for anything else." % " or a ".join(members)
+    return test
 
 
 # ---- the frozen distributions (lane w656, SCIPY_NUMPY_ALIGNMENT T9, decision D4: scipy.stats.norm(loc, scale))
