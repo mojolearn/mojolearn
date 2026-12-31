@@ -91,6 +91,10 @@ comptime _DTYPE_BOOL = 16
 #: `run` and `run_torch`). WIRING: a schema key on the array (gen_member_schema) would make this data; until then it is
 #: this one compare.
 comptime _DEVICE_RUN_QUERY = 2000
+#: lane w1252: a Program's vjp_if, query 2005 (SESSION_Q_PROGRAM_VJP_IF), takes arrays the LIBRARY lends where they lie
+#: (core/device_array_rule.mojo DEVICE_ARRAY_OWN; autograd/program_slots.mojo). A caller's device tensor given to it is
+#: refused by the method itself, in the words of a host array's reader (autograd/session_op_admit.mojo `input`)
+comptime _DEVICE_VJP_QUERY = 2005
 #: lanes w701b, w605, w703c: the optimizers' methods that take the caller's CUDA / ROCm tensors, a bit each: every method
 #: whose arrays are the parameters or their gradients (training/optim_member.mojo's query words, restated: this file
 #: imports no member; checks/native_tests/device_out_check.mojo holds the two together): Q_BIND 0, Q_STEP 1,
@@ -131,7 +135,8 @@ def member_array_device_method(family: Int, query: Int) -> Bool:
     block)."""
     if family == MEMBER_FAMILY_NN_OPTIM:
         return query >= 0 and query < 63 and ((_OPTIM_DEVICE_QUERIES >> query) & 1) != 0
-    return (family == MEMBER_FAMILY_NN_SESSION and query == _DEVICE_RUN_QUERY) or member_array_lent_method(family, query)
+    return (family == MEMBER_FAMILY_NN_SESSION and (query == _DEVICE_RUN_QUERY or query == _DEVICE_VJP_QUERY)) or (
+        member_array_lent_method(family, query))
 
 
 def _empty_word(spec: SchemaArray, rank: Int, shape_at: Int, word: Int) -> Int:
