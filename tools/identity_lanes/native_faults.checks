@@ -3340,6 +3340,9 @@ checks/native_tests/autograd_function_calls.mojo	autograd/sabotage/w1251_world_c
 # w1251-draw-stamped-repeatable: autograd/program_calls.mojo call_stamp_of stamps a function that takes a seed repeatable,
 # so two draws would be made one. autograd_function_calls test_call_stamp FAILS ("case 0: a function that takes a seed")
 checks/native_tests/autograd_function_calls.mojo	autograd/sabotage/w1251_draw_stamped_repeatable.patch
+# w1263-written-call-bars-nothing: autograd/program_calls.mojo call_stamp_of does not stamp WORLD a call that names an array
+# its function writes. autograd_function_calls test_call_stamp FAILS ("case 0: a call that names an array to write")
+checks/native_tests/autograd_function_calls.mojo	autograd/sabotage/w1263_written_call_bars_nothing.patch
 # AUTOMATIC CHECKPOINTING OF A STEP (lane w1200b; the decision is a function of the description in every build, so the
 # default build fails both; both columns).
 # w1200b-checkpoint-two-values-cross: autograd/program_optimize.mojo checkpoint_segments cuts a segment where a value made
