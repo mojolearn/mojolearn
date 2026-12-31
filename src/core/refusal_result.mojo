@@ -18,12 +18,13 @@ one copy of the rule. The C library's export keeps its NULL check and the thread
                                 "operation", "argument", "reason", "supported", "see" (core/error_identifiers.mojo);
                                 one a field line of the text gives stands as given.
   refusal_result_fields(text, operation, names)   the same where the caller knows what was called and its arguments
+  notice_result_fields(text, operation)           the six fields alone, of a warning's text
 
 Refusal path only: once per read of a refusal; nothing here runs on a call that succeeds.
 """
 from core.result_array import ResultArray, ResultNesting, RESULT_DTYPE_TEXT, result_notices_append
 from core.refusal_fields import refusal_message, refusal_field_value, refusal_notice_text, REFUSAL_NOTICE
-from core.error_identifiers import error_identity
+from core.error_identifiers import error_identity, notice_identity
 from core.member_dtypes import MEMBER_NONE
 
 
@@ -41,6 +42,20 @@ def _identity_field(mut fields: List[ResultArray], text: String, var name: Strin
     """The identity field `name`, unless a field line of the refusal's own gives it (`refusal_result_fields` mints that)."""
     if refusal_field_value(text, name).byte_length() == 0:
         fields.append(refusal_text_field(name^, value))
+
+
+def notice_result_fields(text: String, operation: String) -> List[ResultArray]:
+    """The six identity fields of a WARNING's text (core/error_identifiers.mojo `notice_identity`), in a refusal's order.
+    Once per warning a caller asks about."""
+    var identity = notice_identity(text, operation)
+    var fields = List[ResultArray]()
+    fields.append(refusal_text_field(String("error"), identity.error))
+    fields.append(refusal_text_field(String("operation"), identity.operation))
+    fields.append(refusal_text_field(String("argument"), identity.argument))
+    fields.append(refusal_text_field(String("reason"), identity.reason))
+    fields.append(refusal_text_field(String("supported"), identity.supported))
+    fields.append(refusal_text_field(String("see"), identity.see))
+    return fields^
 
 
 def refusal_result_fields(text: String) raises -> List[ResultArray]:

@@ -5,7 +5,7 @@ its fields, beside the human text, which stays as it is.
 
     error      the identifier (ERROR_ROWS: INVALID_ARGUMENT, NO_DEVICE_FORM, ...)
     operation  what was called: a function's path (linalg.solve), a class (Ridge), a method (Ridge.fit); "" unknown
-    argument   the argument the refusal names, "" where it names none
+    argument   the argument the refusal names, "" where it names none or more than one (`_argument_of`)
     reason     the human words without their class word
     supported  what is taken instead: an argument's allowed values, the arguments that have a derivative rule, the device
                that runs the operation; "" where the refusal states none
@@ -16,6 +16,15 @@ language reads it as the RESULT of mojolearn_core_last_error_result, whose field
 identity is worked out there, from what the site already says: a field line the site or its helper wrote ("@error: ...",
 core/refusal_fields.mojo) stands as given; else the words a shared helper always writes (`error_marks`); else the class
 word (`ERROR_KINDS`); an unknown class word is INTERNAL. No refusal site changes, and a call that succeeds runs nothing here.
+INTERNAL IS A STATEMENT: the caller can do nothing about it. A RuntimeError about what the caller did (SciPy's and PyTorch's
+wrong shapes, a closed object, a step out of order, an iteration that ended early) has a mark that says so; what no mark knows
+is one part of the library contradicting another.
+
+WARNINGS (`notice_identity`): the same fields, read from a warning's words by `notice_marks` when a caller asks
+(mojolearn_notice_details): a fit that stopped before it converged answers, and warns NOT_CONVERGED.
+
+LIBRARY_NOT_FOUND is also what a program says itself when it finds no library to load (the `mojolearn` command), with the
+places it looked in as `searched`: no core is loaded then to say it.
 
 THE TABLES are read by tools/ops/gen_member_schema.py (`error_identifier_rows`) into the manifest's "error_identifiers"
 and the header's MOJOLEARN_ERROR_<NAME>. A new identifier is a row of `error_rows`; its number is never reused. The
@@ -41,6 +50,7 @@ def error_rows() -> List[String]:
         "IO_ERROR|10|operation|-|A file or a connection could not be opened, read or written.",
         "WRONG_STATE|11|operation see|mojolearn describe {operation}|The object is not in the state this call needs: closed, in use, or an earlier call is missing.",
         "VERIFICATION_FAILED|12|operation|-|A check ran and its results disagree.",
+        "LIBRARY_NOT_FOUND|13|searched|-|The program could not find or load the Mojolearn library; searched says where it looked.",
     ]
     return rows^
 
@@ -71,6 +81,15 @@ def error_marks() -> List[String]:
         "INTERNAL|-|-|autograd/function_rules_expr.mojo|internal error in ",
         "INTERNAL|-|-|cluster/clext_trees.mojo|internal error (please report it)",
         "INTERNAL|-|-|core/function_schema_rows_evidence.mojo|(an internal error: ",
+        # (what one part of the library asks of another, whatever class word it got: no caller's argument)
+        "INTERNAL|-|-|transformer/causal_session_entry.mojo| ABI: ",
+        "INTERNAL|-|-|autograd/ops_api.mojo|: unknown operation",
+        "INTERNAL|-|-|geostat/host_entry.mojo|the request layout differs",
+        "INTERNAL|-|-|core/state_registry.mojo|state layout differs",
+        "INTERNAL|-|-|umap/ops_entry_host.mojo|UMAP returned an unexpected",
+        "INTERNAL|-|-|spectral/umap_spectral_init.mojo|UMAP spectral solver returned a",
+        "LIBRARY_NOT_FOUND|RuntimeError|-|core/split_unit.mojo|could not be loaded (",
+        "LIBRARY_NOT_FOUND|RuntimeError|-|core/split_unit.mojo|own file could not be located (dladdr)",
         "UNSUPPORTED_GRADIENT|-|-|autograd/function_node.mojo|has no derivative rule ",
         "UNSUPPORTED_GRADIENT|-|-|autograd/function_node.mojo|cannot carry a gradient",
         "UNSUPPORTED_GRADIENT|-|-|autograd/constant_operand.mojo|no derivative with respect to ",
@@ -80,7 +99,17 @@ def error_marks() -> List[String]:
         "NO_DEVICE_FORM|-|cpu|core/device_route.mojo|device='gpu' needs a GPU build of mojolearn",
         "NO_DEVICE_FORM|-|cpu|core/column_metal_rule.mojo|device='gpu' cannot run here",
         "NO_DEVICE_FORM|-|cpu|core/column_metal_rule.mojo|this fast Metal library cannot run here",
-        "NO_DEVICE_FORM|-|cpu|core/member_route_rule.mojo|device='cpu' runs in the CPU column's library",
+        "NO_DEVICE_FORM|-|gpu|core/member_route_rule.mojo|device='cpu' runs in the CPU column's library",
+        "NO_DEVICE_FORM|RuntimeError|gpu|core/device_route.mojo|device='cpu' requires the CPU identical binding",
+        "NO_DEVICE_FORM|RuntimeError|gpu|gemm/host/linalg_dispatch.mojo|training device arrays need a GPU installation",
+        "NO_DEVICE_FORM|RuntimeError|gpu|training/host/optimizer_kernels.mojo|a CPU-only install has no device tensor allocation",
+        "NO_DEVICE_FORM|RuntimeError|gpu|training/host/optimizer_kernels.mojo|the CPU library reads host arrays only",
+        "NO_DEVICE_FORM|RuntimeError|gpu|training/optimizer_device_mean.mojo|the CPU library combines host gradients only",
+        "NO_DEVICE_FORM|RuntimeError|-|training/optimizer_native_api.mojo|this build has no training device arrays",
+        "NO_DEVICE_FORM|RuntimeError|-|training/optimizer_native_api.mojo|no fast kernels for training device arrays",
+        "NO_DEVICE_FORM|RuntimeError|-|training/optimizer_public.mojo|this build steps host arrays only",
+        "NO_DEVICE_FORM|RuntimeError|-|training/optimizer_public.mojo|this build has no device-resident parameter entries",
+        "NO_DEVICE_FORM|RuntimeError|-|training/optimizer_public_common.mojo|this optimizer has no device-resident parameter ",
         "NO_DEVICE_FORM|-|gpu|core/function_route.mojo|a GPU column: load libmojolearn_core_",
         "NO_DEVICE_FORM|-|cpu|core/function_route.mojo|the CPU column: load libmojolearn_core ",
         "NO_DEVICE_FORM|-|cpu|ensemble/meta_union_run.mojo|has no device transform",
@@ -99,6 +128,17 @@ def error_marks() -> List[String]:
         "OUT_OF_MEMORY|-|-|-|MTLCommandBufferErrorOutOfMemory",
         "NOT_FITTED|-|-|core/member_refusals.mojo|is not fitted",
         "NOT_FITTED|-|-|neighbors/neighbors_kde_run.mojo|call fit() first",
+        "NOT_FITTED|-|-|signal/csp_member.mojo|call fit first",
+        "NOT_FITTED|-|-|cluster/neighbors_member.mojo|call fit before ",
+        "NOT_FITTED|-|-|tsa/forecast_member.mojo|call fit() before ",
+        "NOT_FITTED|-|-|cluster/neighbors_member.mojo|call fit or load before ",
+        "NOT_FITTED|-|-|cluster/neighbors_member.mojo|call fit (or load) before ",
+        "NOT_FITTED|-|-|gaussian_process/gp_member.mojo|call fit() or load() first",
+        "NOT_FITTED|-|-|sequence/sequential_member.mojo|call fit, train_step or load_state_dict before ",
+        "NOT_FITTED|-|-|conformal/conformal_member.mojo|call fit_conformalize first",
+        "NOT_FITTED|-|-|gbdt/archive_member_gbdt.mojo|save() before fit()",
+        "NOT_FITTED|RuntimeError|-|embedding/archive_member_embedding.mojo|this Embedding has no table",
+        "NOT_FITTED|RuntimeError|-|survival/scorecard_fn_entry.mojo|this LogisticRegression instance has no classes_",
         "NOT_CONVERGED|-|-|decomposition/tridiag_fn_run.mojo|did not converge",
         "NOT_CONVERGED|-|-|optimize/root_fn_entry.mojo|ailed to converge",
         "NOT_CONVERGED|-|-|x_decomp/pca_randomized.mojo|No convergence (",
@@ -109,8 +149,59 @@ def error_marks() -> List[String]:
         "NOT_CONVERGED|RuntimeError|-|optimize/scalar_fn_entry.mojo|No valid bracket was found",
         "NOT_CONVERGED|RuntimeError|-|optimize/legacy_fn_entry.mojo|terminated without finding a valid bracket",
         "NOT_CONVERGED|RuntimeError|-|x_prep/stats_shares_entry.mojo|was not solved within its limit of ",
+        "NOT_CONVERGED|RuntimeError|-|signal/analog_design.mojo|Root-finding calculation failed",
+        "NOT_CONVERGED|RuntimeError|-|x_prep/stats_transforms_entry.mojo|Could not find endpoint.",
+        "NOT_CONVERGED|RuntimeError|-|survival/cox.mojo|the Newton loop ended without a result",
+        "NOT_CONVERGED|RuntimeError|-|optimize/words.mojo|the GPU ended the work of a linear program before it was done (",
+        "NOT_CONVERGED|RuntimeError|-|x_decomp/pca_randomized.mojo|found no further start vector",
+        "NOT_CONVERGED|RuntimeError|-|x_prep/stats_matrices_entry.mojo|Failed to generate a valid correlation matrix",
+        "NOT_CONVERGED|RuntimeError|-|nlme/saem_driver.mojo|SAEM: ",
         "WRONG_STATE|RuntimeError|-|core/member_schema_types.mojo| has been closed",
         "WRONG_STATE|-|-|mamba/nn_block_member.mojo|the session is closed",
+        "WRONG_STATE|-|-|autograd/session_member.mojo|ession is closed",
+        "WRONG_STATE|-|-|autograd/session_owned_member.mojo| is closed: it has no fitted state",
+        "WRONG_STATE|-|-|autograd/session_member.mojo|program is closed",
+        "WRONG_STATE|-|-|autograd/session_member.mojo|reader is closed",
+        "WRONG_STATE|-|-|autograd/distributed_entries.mojo|handle is closed",
+        "WRONG_STATE|-|-|parallel/parallel_byte_native_run.mojo|is closed or lost",
+        "WRONG_STATE|-|-|autograd/session_store.mojo|this neural session state was released or never created",
+        "WRONG_STATE|RuntimeError|-|parallel/parallel_byte_native_run.mojo|has no open session",
+        "WRONG_STATE|-|-|training/byte_lm_session_ops.mojo|byte LM: session is not open",
+        "WRONG_STATE|-|-|training/byte_lm_session_ops.mojo|byte LM: session is busy",
+        "WRONG_STATE|-|-|training/byte_lm.mojo|byte LM: session lost",
+        "WRONG_STATE|RuntimeError|-|training/byte_lm_member.mojo|Byte-LM session lost",
+        "WRONG_STATE|RuntimeError|-|training/byte_lm_trainer_core.mojo|requires an open resident session",
+        "WRONG_STATE|RuntimeError|-|training/byte_lm_member.mojo|Byte-LM parameters were not given",
+        "WRONG_STATE|RuntimeError|-|training/byte_lm_member.mojo|Byte-LM parameters are given once, at construction",
+        "WRONG_STATE|RuntimeError|-|mamba/nn_block_member.mojo|is held by an open decode session",
+        "WRONG_STATE|RuntimeError|-|mamba/nn_block_member.mojo|its weights are not loaded (",
+        "WRONG_STATE|RuntimeError|-|transformer/causal_member.mojo|its layers are not loaded (",
+        "WRONG_STATE|RuntimeError|-|transformer/causal_member.mojo|the model is generating",
+        "WRONG_STATE|RuntimeError|-|sequence/model_train_session_device.mojo|training session is in use by another call",
+        "WRONG_STATE|RuntimeError|-|sequence/model_train_session_device.mojo|training session on the device was lost",
+        "WRONG_STATE|RuntimeError|-|sequence/seq_wide.mojo|training session was lost",
+        "WRONG_STATE|RuntimeError|-|sequence/sequential_member.mojo|model an optimizer was bound to ",
+        "WRONG_STATE|RuntimeError|-|autograd/distributed_program.mojo|already joined a Coordinator",
+        "WRONG_STATE|RuntimeError|-|autograd/distributed_program.mojo|leave() without join()",
+        "WRONG_STATE|RuntimeError|-|training/optimizer_cross_worker.mojo|the Coordinator has driven all its steps",
+        "WRONG_STATE|RuntimeError|-|training/optim_member.mojo|call params_to_device() first",
+        "WRONG_STATE|RuntimeError|-|training/optimizer_public.mojo|device tensors need the optimizer's state on the device",
+        "WRONG_STATE|RuntimeError|-|training/optimizer_public.mojo|this optimizer keeps its state on the host",
+        "WRONG_STATE|RuntimeError|-|autograd/amp_scaler.mojo|has already been called ",
+        "WRONG_STATE|RuntimeError|-|autograd/amp_scaler.mojo|is being called after step()",
+        "WRONG_STATE|RuntimeError|-|autograd/tape.mojo|has been modified by an inplace operation",
+        "WRONG_STATE|RuntimeError|-|optimize/ode_solver_entry.mojo|Attempt to step on a failed or finished solver",
+        "WRONG_STATE|RuntimeError|-|optimize/ode_solver_entry.mojo|available after a successful step was made",
+        "WRONG_STATE|RuntimeError|-|x_neighbors/graph_fn_entry.mojo|incremental mode not enabled or already closed",
+        "WRONG_STATE|RuntimeError|-|core/native_archive_repr.mojo|reentrant call inside ",
+        "WRONG_STATE|RuntimeError|-|core/member_store.mojo|too many live ",
+        "WRONG_STATE|RuntimeError|-|model_selection/meta_admit_search.mojo|changed since its fit",
+        "WRONG_STATE|RuntimeError|-|bayes/bayes_member.mojo|call run() first",
+        "WRONG_STATE|RuntimeError|-|tsa/autoarima_member.mojo|call search() before fit()",
+        "WRONG_STATE|RuntimeError|-|x_cnn/nn_cnn_layers.mojo|needs a prior forward",
+        "WRONG_STATE|RuntimeError|-|x_cnn/nn_cnn_layers.mojo|requires forward first",
+        "WRONG_STATE|RuntimeError|-|x_cnn/nn_cnn_layers.mojo|requires saved indices",
+        "WRONG_STATE|RuntimeError|-|x_cnn/nn_cnn_layers.mojo|call forward before backward",
         "WRONG_STATE|-|-|sequence/nn_layer_member.mojo|call forward first",
         "WRONG_STATE|RuntimeError|-|sequence/nn_graph_layer_member.mojo|requires a prior forward",
         "WRONG_STATE|RuntimeError|-|training/optimizer_public.mojo|no gradient on the device ",
@@ -125,6 +216,48 @@ def error_marks() -> List[String]:
         "INVALID_ARGUMENT|RuntimeError|-|image/ndi_entry.mojo|rank not within filter footprint size",
         "INVALID_ARGUMENT|RuntimeError|-|image/ndi_objects_entry.mojo|marker should be of integer type",
         "INVALID_ARGUMENT|RuntimeError|-|training/nn_init_run.mojo|expects to return a [from, to) range",
+        "INVALID_ARGUMENT|RuntimeError|-|training/nn_init_run.mojo|uniform_ expects to-from <= ",
+        "INVALID_ARGUMENT|RuntimeError|-|training/nn_init_run.mojo|normal expects std >= 0.0",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_admit.mojo|) must match len(axes) (",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_binary_entry.mojo|mask and input must have equal sizes",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_binary.mojo|structure must not be empty",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_binary.mojo|structure and input must have ",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_objects_entry.mojo|structure dimensions must be equal to 3",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_objects_entry.mojo|input and markers must have equal shape",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_program_entry.mojo|no footprint or filter size provided",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_program_entry.mojo|invalid filter size",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_program_entry.mojo|input and output rank must be > 0",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_distance_entry.mojo|at least one of return_distances/return_indices must be True",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_distance_entry.mojo|return_distances must be True if ",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_distance_entry.mojo|return_indices must be True if ",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_output.mojo|output must have complex dtype",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_output.mojo|array has wrong shape",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_output.mojo|distances array must be ",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_output.mojo|indices array must be int32",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_entry.mojo|array has incorrect shape",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_entry.mojo|no filter weights given",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_entry.mojo|no footprint provided",
+        "INVALID_ARGUMENT|RuntimeError|-|image/ndi_entry.mojo|invalid percentile",
+        "INVALID_ARGUMENT|RuntimeError|-|autograd/session_op_admit.mojo|expand: -1 is not allowed in ",
+        "INVALID_ARGUMENT|RuntimeError|-|autograd/tensor_ops.mojo|value cannot be converted to type int without overflow",
+        "INVALID_ARGUMENT|RuntimeError|-|autograd/tape.mojo|written-to tensor refers to a single memory location",
+        "INVALID_ARGUMENT|RuntimeError|-|autograd/clip_norm_call.mojo|the total norm of the gradients is not finite",
+        "INVALID_ARGUMENT|RuntimeError|-|sequence/sequential_member.mojo|Error(s) in loading state_dict",
+        "INVALID_ARGUMENT|RuntimeError|-|training/optim_member.mojo|The source state dict is empty",
+        "INVALID_ARGUMENT|RuntimeError|-|sequence/sequence_ops_dispatch.mojo|pass host weights",
+        "INVALID_ARGUMENT|RuntimeError|-|sequence/model_train_session_device.mojo|an optimizer given model.parameters() steps ",
+        "INVALID_ARGUMENT|RuntimeError|-|x_neighbors/hull_points.mojo|qhull input error",
+        "INVALID_ARGUMENT|RuntimeError|-|neighbors/spatial_run.mojo|the planar Delaunay graph takes distinct points",
+        "INVALID_ARGUMENT|RuntimeError|-|spectral/sparse_block_fn_entry.mojo|B is not positive definite",
+        "INVALID_ARGUMENT|RuntimeError|-|spectral/krylov_flexible.mojo|Preconditioner returned a zero vector",
+        "INVALID_ARGUMENT|RuntimeError|-|x_prep/prep_member.mojo|pass threshold= explicitly",
+        "INVALID_ARGUMENT|RuntimeError|-|core/native_archive_zip.mojo|encrypted ZIP members require a password",
+        "INVALID_ARGUMENT|RuntimeError|-|core/native_archive_write.mojo|File size too large, try using force_zip64",
+        "INVALID_ARGUMENT|RuntimeError|-|tokenizer/lm_corpus_files_run.mojo|corpus path contains a symbolic-link loop",
+        "INVALID_ARGUMENT|OSError|-|geostat/geostat_member.mojo|Must specify boolean masking array",
+        "UNSUPPORTED_OPERATION|RuntimeError|-|x_prep/prep_member.mojo|PowerTransformer was fitted without standardize",
+        "UNSUPPORTED_OPERATION|RuntimeError|-|ensemble/decisiontree/decisiontree.mojo|split_criterion=MAE (absolute error) is not grown by the binned",
+        "UNSUPPORTED_OPERATION|RuntimeError|-|core/nested_covariance_entry.mojo|this covariance estimator does not ",
         "UNSUPPORTED_OPERATION|RuntimeError|-|autograd/optim.mojo|does not support sparse gradients",
         "UNSUPPORTED_OPERATION|RuntimeError|-|autograd/optim.mojo|option is not compatible with sparse gradients",
     ]
@@ -176,43 +309,95 @@ def _until(text: String, start: Int, ends: List[String]) -> String:
     return String(text[byte=start:stop])
 
 
-def _named_at(text: String, name: String) -> Int:
-    """Where `text` speaks of the argument `name`: 'name' in quotes, or the bare word followed by what a refusal says of an
-    argument; -1 where it does not."""
+def _name_between(text: String, head: String, tail: String) -> String:
+    """`_between` where what stands there is one identifier; "" otherwise."""
+    var found = _between(text, head, tail)
+    var bytes = found.as_bytes()
+    for i in range(len(bytes)):  # small-loop(the bytes of one name)
+        if not _word_byte(bytes[i]):
+            return String("")
+    return found^
+
+
+def _begins_with(text: String, name: String) -> Int:
+    """Where the words begin with the argument `name`, as the shared argument checks write them: "p must be ...",
+    "Ridge: p must be ...", "mojolearn core C API: solve: `p` takes ..."; -1 where they do not."""
     if name.byte_length() == 0:
         return -1
-    var best = text.find("'" + name + "'")
     var bytes = text.as_bytes()
     var says: List[String] = ["=", " must ", " should ", " takes ", " has ", " contains ", " is "]
-    var at = text.find(name)
-    while at >= 0 and (best < 0 or at < best):  # small-loop(the places of one word in one refusal)
-        var end = at + name.byte_length()
-        if at == 0 or not (_word_byte(bytes[at - 1]) or bytes[at - 1] == 46):
+    var start = 0
+    for _ in range(4):  # small-loop(at most three prefixes, each ended by ": ")
+        var at = start
+        if at < len(bytes) and (bytes[at] == 39 or bytes[at] == 96):
+            at += 1
+        if text.find(name, at) == at:
+            var end = at + name.byte_length()
+            if end < len(bytes) and (bytes[end] == 39 or bytes[end] == 96):
+                end += 1
             for i in range(len(says)):  # small-loop(seven phrases)
                 if text.find(says[i], end) == end:
                     return at
+        var colon = text.find(": ", start)
+        if colon < 0:
+            break
+        start = colon + 2
+    return -1
+
+
+def _holds_word(text: String, name: String) -> Bool:
+    """`text` holds `name` as a whole word: no part of a longer or a dotted name, no call ("fit("). "a" is a word of every
+    sentence: it counts in quotes or before "=" alone."""
+    if name.byte_length() == 0:
+        return False
+    if name == "a":
+        return text.find("'a'") >= 0 or text.find("`a`") >= 0 or text.find(" a=") >= 0
+    var bytes = text.as_bytes()
+    var at = text.find(name)
+    while at >= 0:  # small-loop(the places of one word in one refusal)
+        var end = at + name.byte_length()
+        var opens = at == 0 or not (_word_byte(bytes[at - 1]) or bytes[at - 1] == 46)
+        var closes = end == len(bytes) or not (_word_byte(bytes[end]) or bytes[end] == 40)
+        if opens and closes:
+            return True
         at = text.find(name, end)
-    return best
+    return False
 
 
-def _argument_of(reason: String, names: List[String]) -> String:
-    """The argument a refusal names: the unexpected keyword of a call, else the first of the operation's own argument names
-    it speaks of; with no names known, the quoted name of the form "The 'alpha' parameter of Ridge must be"."""
-    var unexpected = _between(reason, String("unexpected keyword argument '"), String("'"))
-    if unexpected.byte_length() > 0:
-        return unexpected^
-    var best = -1
+def _argument_of(reason: String, names: List[String], mut at: Int) -> String:
+    """The argument a refusal names, and where the words about it start (`at`; -1: not known). First where the check that
+    refused STATES it: "argument 'p'" (Python's call errors), "The 'p' parameter of Ridge must be", or words that begin with
+    it. Last, words that hold exactly ONE of the operation's argument names; where they hold two, none is answered: a
+    wrong name is worse than none."""
+    at = -1
+    var said = _name_between(reason, String("argument '"), String("'"))
+    if said.byte_length() == 0:
+        said = _name_between(reason, String("argument: '"), String("'"))
+    if said.byte_length() > 0:
+        return said^
+    said = _name_between(reason, String("The '"), String("' parameter of "))
+    if said.byte_length() > 0:
+        at = reason.find("' parameter of ")
+        return said^
     var which = -1
     for i in range(len(names)):  # small-loop(the operation's arguments, on a refusal)
-        var at = _named_at(reason, names[i])
-        if at >= 0 and (best < 0 or at < best):
-            best = at
+        var here = _begins_with(reason, names[i])
+        if here >= 0 and (at < 0 or here < at):
+            at = here
             which = i
     if which >= 0:
         return names[which].copy()
-    if len(names) == 0 and reason.find("' parameter of ") > 0:
-        return _between(reason, String("The '"), String("' parameter of "))
-    return String("")
+    if reason.find("has no attribute ") >= 0:
+        return String("")
+    # (what follows "got" is the caller's value, not a name)
+    var ends: List[String] = [" got ", " Got "]
+    var words = _until(reason, 0, ends)
+    for i in range(len(names)):  # small-loop(the operation's arguments, on a refusal)
+        if (which < 0 or names[which] != names[i]) and _holds_word(words, names[i]):
+            if which >= 0:
+                return String("")
+            which = i
+    return names[which].copy() if which >= 0 else String("")
 
 
 def _operation_of(reason: String) -> String:
@@ -231,6 +416,8 @@ def _operation_of(reason: String) -> String:
     var name = String(reason[byte=0:end])
     if name.startswith("mojolearn."):
         return String(name[byte=10:end])
+    if name.endswith("Error"):  # (a class word inside the words: "InvalidParameterError: The 'p' parameter of ...")
+        return String("")
     if dots > 0 or (bytes[0] >= 65 and bytes[0] <= 90):
         return name^
     return String("")
@@ -309,18 +496,61 @@ def error_identity(message: String, kind: String, operation: String, names: List
             e.argument = _between(e.reason, String("no gradient with respect to '"), String("'"))
         e.supported = _derivable(e.reason)
     elif e.error == "NO_DEVICE_FORM":
-        e.argument = String("device")
+        if e.reason.find("device='") >= 0:  # (a refusal of the column, not of the word device=, names no argument)
+            e.argument = String("device")
     elif e.error == "INVALID_ARGUMENT" or e.error == "UNSUPPORTED_OPERATION":
-        e.argument = _argument_of(e.reason, names)
+        var at = -1
+        e.argument = _argument_of(e.reason, names, at)
         if e.error == "INVALID_ARGUMENT":
-            var at = _named_at(e.reason, e.argument)
             e.supported = _allowed(e.reason, at if at >= 0 else 0)
+    _say_where(e)
+    return e^
+
+
+def _say_where(mut e: ErrorIdentity):
+    """`e.see`: the command its identifier's row names, for its operation."""
     var rows = error_rows()
-    for i in range(len(rows)):  # small-loop(the identifiers, once per refusal read)
+    for i in range(len(rows)):  # small-loop(the identifiers, once per refusal or warning read)
         var row = rows[i].split("|")
         if String(row[0]) == e.error:
             var see = String(row[3])
             if see != "-" and (see.find("{operation}") < 0 or e.operation.byte_length() > 0):
                 e.see = see.replace("{operation}", e.operation)
             break
+
+
+def notice_marks() -> List[String]:
+    """The words of the WARNINGS that say what a refusal's identifier says: "<identifier>|<the file under src that writes
+    them>|<the words>". A call that warns so has answered, with the last iterate it reached."""
+    var marks: List[String] = [
+        "NOT_CONVERGED|core/member_notice_text.mojo|did not converge",
+        "NOT_CONVERGED|core/member_notice_text.mojo|Maximum number of iterations ",
+        "NOT_CONVERGED|signal/cross_entry.mojo|Convergence not reached",
+        "NOT_CONVERGED|optimize/scalar_fn_entry.mojo|ailed to converge",
+        "NOT_CONVERGED|optimize/root_fn_entry.mojo|too many function evaluations required",
+        "NOT_CONVERGED|optimize/root_fn_entry.mojo|The maximum number of iterations allowed has been reached",
+        "NOT_CONVERGED|optimize/quad_fn_entry.mojo|does not converge",
+        "NOT_CONVERGED|optimize/quad_fn_entry.mojo|The maximum number of subdivisions (",
+        "NOT_CONVERGED|optimize/quad_fn_entry.mojo|The maximum number of cycles allowed has been achieved",
+        "NOT_CONVERGED|optimize/quad_fn_entry.mojo|The occurrence of roundoff error is detected",
+        "NOT_CONVERGED|spectral/lobpcg_block.mojo|not reaching the requested tolerance ",
+        "NOT_CONVERGED|sde/sde_entry.mojo|though their error was above the tolerance",
+    ]
+    return marks^
+
+
+def notice_identity(message: String, operation: String) -> ErrorIdentity:
+    """The identity of the warning `message` that a call of `operation` ("" unknown) gave: the same fields as a refusal's.
+    `error` is "" for a warning that is about none of the identifiers' conditions. Once per warning read."""
+    var e = ErrorIdentity()
+    e.error = String("")
+    e.reason = message.copy()
+    e.operation = operation.copy() if operation.byte_length() > 0 else _operation_of(message)
+    var marks = notice_marks()
+    for i in range(len(marks)):  # small-loop(the mark rows, once per warning read)
+        var row = marks[i].split("|")
+        if message.find(String(row[2])) >= 0:
+            e.error = String(row[0])
+            break
+    _say_where(e)
     return e^
