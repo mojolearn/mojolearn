@@ -52,6 +52,9 @@ def _draws_mean(call: RuleCall, mut s: RuleStatement, integrand: String, upper: 
 
 def box_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     """The formula of the output asked for, -1 where these arguments have none here."""
+    for k in range(len(s.array_keys)):  # small-loop(the call's tensors)
+        if s.array_keys[k] != "lower" and s.array_keys[k] != "upper":
+            return -1  # (how many draws, or their seed: which numbers are drawn)
     var low = _corner(call, s, String("lower"))
     var high = _corner(call, s, String("upper"))
     if low < 0 or high < 0 or call.output > 3:

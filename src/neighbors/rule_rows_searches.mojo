@@ -45,7 +45,8 @@ struct SearchRules(MemberFamily):
     @staticmethod
     def words(name: String) raises -> String:
         if name == "Louvain.modularity_" or name == "Leiden.quality_":
-            return String(". Its rule serves A, the dense adjacency of the fit, with the groups standing")
+            return String(". Its rule serves A, the dense adjacency of the fit, with the groups standing; with use_weights=False every edge ") + (
+                "weighs 1 and nothing moves")
         if name.startswith("KNNImputer."):
             return String(". Its rule serves X, and the fitted rows of transform; which rows are nearest is held constant")
         if name.startswith("CagraIndex.") or name.startswith("IVFIndex."):

@@ -13,7 +13,7 @@ out-weights less the in-weights; N_c the group's size; g the resolution
   Surprise       m KL(sum_c e_c / m, sum_c P_c / C(n, 2))
 
 KL(x, y) = x log(x / y) + (1 - x) log((1 - x) / (1 - y)), negated where x < y, each term where its logarithm is finite. A graph taken as
-undirected has the gradient of a symmetric matrix: of (A + A') / 2.
+undirected has the gradient of a symmetric matrix: of (A + A') / 2. NO RULE with use_weights=False, where every edge weighs 1.
 
 CARE: once per node, output and set of shapes; two products of an (n, n) matrix by the (n, groups) marks. State: none. Unsafe memory
 operations: none."""
@@ -62,8 +62,7 @@ def communities_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var n = s.p.dim(a, 0)
     var groups = _groups(call)
     if call.at("use_weights") >= 0 and not call.truth("use_weights", True):
-        # (every edge weighs 1: the quality does not move with the weights, and that is said)
-        return s.p.add(s.p.reshape(s.answer, [1]), s.p.scale(s.total(a), Float32(0)))
+        return -1  # (every edge weighs 1: the quality is a step function of the weights, which only say where an edge is)
     var leiden = call.name.startswith("Leiden.")
     var turned = s.p.transpose(a)
     var one = s.p.full([1, 1], Float32(1))

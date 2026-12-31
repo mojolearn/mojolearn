@@ -1,7 +1,7 @@
 diff --git a/x_neighbors/rules_communities.mojo b/x_neighbors/rules_communities.mojo
 --- a/x_neighbors/rules_communities.mojo
 +++ b/x_neighbors/rules_communities.mojo
-@@ -86,5 +86,5 @@
+@@ -85,5 +85,5 @@
      var marks = s.hold(s.p.compare(RULE_EQ, _column(s, s.others[0]), _row(s, _counting(s.p, groups))))  # (n, groups)
      var loops = s.p.sum(own, [1])  # (n, 1)
 -    var total = s.p.scale(s.p.add(s.p.sum(graph, [0, 1]), s.p.sum(loops, [0])), Float32(0.5))  # (1, 1)

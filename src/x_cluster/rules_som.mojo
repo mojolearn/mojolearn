@@ -28,7 +28,7 @@ from autograd.function_rule_state import RuleStatement, stated_checked
 from autograd.function_rule_steps import _index
 from autograd.member_family import MEMBER_FIT_ROWS
 from autograd.rankn import ShapeN
-from autograd.rule_text import rule_value_text
+from autograd.rule_text import rule_cut, rule_value_text
 
 comptime _MOST = 67108864
 #: 2^-60 and its reciprocal, both exact
@@ -69,10 +69,10 @@ def _shares(call: RuleCall, mut s: RuleStatement, x: Int, m: Int) raises -> Int:
     var n = s.p.dim(x, 0)
     var d = s.p.dim(x, 1)
     var text = String("{\"@new\": {\"map\": false")
-    var wanted = String(_SETTINGS).split(",")
+    var wanted = rule_cut(String(_SETTINGS), ord(","))
     var fine = True
     for k in range(len(wanted)):  # small-loop(the settings of the training)
-        var name = String(wanted[k])
+        var name = wanted[k].copy()
         var at = call.at(name)
         if at >= 0:
             text += String(", \"") + name + "\": " + rule_value_text(call.values[at], fine)
