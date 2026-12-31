@@ -93,6 +93,7 @@ comptime _I_PATHS = 75
 comptime _I_M = 76
 comptime _I_EVERY = 77
 comptime _I_EVERY_GIVEN = 78
+comptime _I_ANSWERS = 79
 
 #: noise_type
 comptime NOISE_DIAGONAL = 0
@@ -608,13 +609,28 @@ def _brownian(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     out_shape.append(paths)
     out_shape.append(m)
     var fields = List[ResultArray]()
-    fields.append(f5_field("W", MEMBER_F32, out_shape, False))
-    fields.append(f5_field("U", MEMBER_F32, out_shape, False))
     var call = SdeCall(p^, c^, 0, False, 0)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
+        fields.append(f5_field("W", MEMBER_F32, out_shape, False))
+        fields.append(f5_field("U", MEMBER_F32, out_shape, False))
         bm_run_host(call, f5_addr(fields[0]), f5_addr(fields[1]))
     else:
-        bm_run_device(call, f5_addr(fields[0]), f5_addr(fields[1]))
+        # a session on a device keeps the paths where they are made (the schema's device_answers: core/function_call.mojo
+        # FUNCTION_KEEPS_THERE writes the int; a standalone caller never does). The times are numbers of the call, read above
+        var keeps = q[unsafe_offset=_I_ANSWERS] != 0
+        var there = LentAnswers(keeps)
+        var w_at = 0
+        var u_at = 0
+        if keeps:
+            w_at = there.make(String("W"), MEMBER_F32, out_shape, 4 * f5_count(out_shape), 0)
+            u_at = there.make(String("U"), MEMBER_F32, out_shape, 4 * f5_count(out_shape), 0)
+        else:
+            fields.append(f5_field("W", MEMBER_F32, out_shape, False))
+            fields.append(f5_field("U", MEMBER_F32, out_shape, False))
+            w_at = f5_addr(fields[0])
+            u_at = f5_addr(fields[1])
+        bm_run_device(call, w_at, u_at, keeps)
+        there.give_into(fields)
     f5_mint(fields^, result)
 
 

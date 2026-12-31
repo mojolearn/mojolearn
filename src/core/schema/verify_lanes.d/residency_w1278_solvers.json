@@ -36,5 +36,22 @@
              {"method": "scale", "values": [{"key": "input", "ref": "$b"}, {"key": "factor", "kind": "float", "number": 1.0}], "as": "$read"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$read"}], "expect": [{"name": "array", "values": [0.5, 2.0, 1.5], "atol": 1e-6}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$f"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$f"}], "digest": true}]},
+
+  {"lane": "identity.w1278.sde-brownian-path", "profile": "identity",
+   "note": "The Brownian paths stay where a session on a device reads next: sde.brownian_interval of two paths over [0, 1/2] and [1/2, 1], then over [0, 1], the times numbers of the call. The increments of the two halves, times a tensor of ones, are summed and the increments over the whole taken from them. Nothing crosses at either call. The difference is read back. The tamper moves the first of the ones.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"sde.brownian_interval\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"sde.brownian_interval\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By hand: a path's increment over [0, 1] is the sum of its increments over the two halves (the function's own statement: the path is a function of the seed, the path's number and the times alone), so the sums differ by rounding alone: four numbers of the size of 1, each within 1e-6. A session on a device tells the function that it keeps the answers (sde/sde_entry.mojo `_brownian`; the schema's device_answers). Fault arm w1278-paths-come-home-gpu on a GPU library: W is answered in host memory and goes up again for the product, uploads 1 for 0.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2, 1], "data": [1.0, 1.0, 1.0, 1.0]}], "as": "$one"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sde.brownian_interval"}, {"key": "arguments", "kind": "str", "text": "{\"ta\": {\"@array\": [0.0, 0.5]}, \"tb\": {\"@array\": [0.5, 1.0]}, \"n_paths\": 2, \"random_state\": 7}"}], "also": {"$w": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "sde.brownian_interval"}, {"key": "arguments", "kind": "str", "text": "{\"ta\": {\"@array\": [0.0]}, \"tb\": {\"@array\": [1.0]}, \"n_paths\": 2, \"random_state\": 7}"}], "also": {"$whole": "field:outputs#0"}},
+             {"method": "mul", "values": [{"key": "input", "ref": "$w"}, {"key": "other", "ref": "$one"}], "as": "$halves"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$halves"}], "as": "$a"},
+             {"method": "sum", "values": [{"key": "input", "ref": "$whole"}], "as": "$b"},
+             {"method": "sub", "values": [{"key": "input", "ref": "$a"}, {"key": "other", "ref": "$b"}], "as": "$apart"},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$apart"}], "expect": [{"name": "array", "values": [0.0], "atol": 1e-5}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$w"}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$one"}], "digest": true}]}
  ]}
