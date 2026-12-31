@@ -346,7 +346,7 @@ def _asked_plain(asked: AskedObjective) -> List[Float32]:
     return _row_table(asked.outputs, picks, signs, added)
 
 
-def _asked_again(asked: AskedObjective) -> AskedObjective:
+def asked_again(asked: AskedObjective) -> AskedObjective:
     """The same program for the other of the two constraints: a session, a tape and a state of its own."""
     var twin = AskedObjective()
     twin.on = asked.on
@@ -469,7 +469,7 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) 
     if len(same) > 0:
         if calls:
             rules.eq = _row_table(values, same, same_signs, same_added)
-            rules.eq_asked = _asked_again(c.asked)
+            rules.eq_asked = asked_again(c.asked)
         else:
             rules.eq = _picked(c.plan, same, same_signs, same_added)
         rules.schemes[DF_EQ_JAC] = Float32(c.jac)
@@ -477,7 +477,7 @@ def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) 
     if calls:
         rules.iq = _row_table(values, picks, signs, added)
         if len(picks) > 0:
-            rules.iq_asked = _asked_again(c.asked)
+            rules.iq_asked = asked_again(c.asked)
     else:
         rules.iq = _picked(c.plan, picks, signs, added)
     if len(picks) > 0:

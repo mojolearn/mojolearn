@@ -5,8 +5,10 @@
 call as one unit on both columns (optimize/search_cells.mojo), by optimize/slsqp_body.mojo `opt_slsqp_ruled`. The
 objective is a program too."""
 from optimize.linalg_body import PF, PI
-from optimize.slsqp_body import opt_slsqp_rows, opt_slsqp_ruled, opt_slsqp_ruled_scratch
-from optimize.usermodel_objective import OBJ_USER
+from optimize.asked_cells import AK_LEN, asked_programs, asked_run_ends  # lane w1254: `rules_asked_unit`
+from optimize.asked_rules import ASKED_IQ, ASKED_OBJECTIVE, AskedPrograms, ask_rule_values
+from optimize.slsqp_body import opt_slsqp_asked_scratch, opt_slsqp_rows, opt_slsqp_ruled, opt_slsqp_ruled_scratch
+from optimize.usermodel_objective import OBJ_ASKED, OBJ_USER
 from optimize.words import MI_LEN
 
 # ---- the ints; `a`: acc, then what these words place
@@ -55,4 +57,53 @@ def rules_unit[DIFF: Bool = False](t: Int, a: PF, q: PI, s: PF, ws: PF):
                                 Int(q[unsafe_offset=CQ_MEQ]), Int(q[unsafe_offset=CQ_MINEQ]), Int(q[unsafe_offset=CQ_MAXITER]), Int(q[unsafe_offset=CQ_MAXLS]), a[unsafe_offset=0], ws, x.unsafe_offset(n),
                                 x.unsafe_offset(2 * n), a.unsafe_offset(Int(q[unsafe_offset=CQ_EQ])), Int(q[unsafe_offset=CQ_EQ_COUNT]), a.unsafe_offset(Int(q[unsafe_offset=CQ_IQ])),
                                 Int(q[unsafe_offset=CQ_IQ_COUNT]), a.unsafe_offset(Int(q[unsafe_offset=CQ_LIMITS])), Int(q[unsafe_offset=CQ_RULE_SLOTS]), Int(q[unsafe_offset=CQ_EQ_JAC]),
-                                Int(q[unsafe_offset=CQ_IQ_JAC]))
+                                Int(q[unsafe_offset=CQ_IQ_JAC]), AskedPrograms(), a)
+
+
+@always_inline
+def rules_start_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The rows of an asked inequality at start t, which `a` begins with (lane w1254; optimize/rules_fn_run.mojo
+    `starts_asked_held`): the words CQ_N, CQ_IQ and CQ_IQ_COUNT behind the AK_* ones."""
+    var own = q.unsafe_offset(AK_LEN)
+    var n = Int(own[unsafe_offset=CQ_N])
+    var rows = Int(own[unsafe_offset=CQ_IQ_COUNT])
+    var p = asked_programs(q, t)
+    p.begin(s)
+    ask_rule_values(p.tape_of(s, ASKED_IQ), p.state_of(s, ASKED_IQ), a.unsafe_offset(Int(own[unsafe_offset=CQ_IQ])), rows,
+                    a.unsafe_offset(t * n), n, s.unsafe_offset(t * rows))
+    asked_run_ends(q, s, t, p)
+
+
+@always_inline
+def rules_asked_scratch(n: Int, slots: Int, meq: Int, mineq: Int, rules: Int, rule_slots: Int) -> Int:
+    """`rules_scratch` of `rules_asked_unit`."""
+    return opt_slsqp_asked_scratch(n, opt_slsqp_rows(n, meq, mineq) + rules, rules, rule_slots) + 2 * slots + 1
+
+
+@always_inline
+def rules_asked_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Start t of a call whose objective or a constraint's program calls the library (lane w1254): one run of its solve
+    (optimize/asked_cells.mojo: `q` begins with the AK_* words, `rules_unit`'s stand behind them). A program that is asked
+    has its tape in `s`; a constraint's row table stands where its plan would, and an asked objective has none."""
+    var own = q.unsafe_offset(AK_LEN)
+    var n = Int(own[unsafe_offset=CQ_N])
+    var x = s.unsafe_offset(t * rules_row(n))
+    var x0 = a.unsafe_offset(Int(own[unsafe_offset=CQ_X0])).unsafe_offset(t * n)
+    for j in range(n):  # small-loop(over the variables)
+        x[unsafe_offset=j] = x0[unsafe_offset=j]
+    var p = asked_programs(q, t)
+    p.begin(s)
+    var kind = OBJ_USER
+    var data = a.unsafe_offset(Int(own[unsafe_offset=CQ_PLAN]))
+    if p.asks(ASKED_OBJECTIVE):
+        kind = OBJ_ASKED
+        data = p.tape_of(s, ASKED_OBJECTIVE)
+    opt_slsqp_ruled[True, True, True](
+        x, n, kind, data, p.state_of(s, ASKED_OBJECTIVE), 2 * Int(own[unsafe_offset=CQ_SLOTS]), Float32(0),
+        a.unsafe_offset(Int(own[unsafe_offset=CQ_BLOCK])), Int(own[unsafe_offset=CQ_MEQ]), Int(own[unsafe_offset=CQ_MINEQ]),
+        Int(own[unsafe_offset=CQ_MAXITER]), Int(own[unsafe_offset=CQ_MAXLS]), a[unsafe_offset=0], ws, x.unsafe_offset(n),
+        x.unsafe_offset(2 * n), a.unsafe_offset(Int(own[unsafe_offset=CQ_EQ])), Int(own[unsafe_offset=CQ_EQ_COUNT]),
+        a.unsafe_offset(Int(own[unsafe_offset=CQ_IQ])), Int(own[unsafe_offset=CQ_IQ_COUNT]),
+        a.unsafe_offset(Int(own[unsafe_offset=CQ_LIMITS])), Int(own[unsafe_offset=CQ_RULE_SLOTS]),
+        Int(own[unsafe_offset=CQ_EQ_JAC]), Int(own[unsafe_offset=CQ_IQ_JAC]), p, s)
+    asked_run_ends(q, s, t, p)

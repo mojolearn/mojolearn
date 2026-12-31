@@ -33,13 +33,14 @@ from optimize.one_cells import one_load_unit, one_out_unit, one_seed_unit, one_t
 from optimize.open_root_body import open_unit
 from optimize.root_body import ROOT_HALLEY, ROOT_NEWTON, ROOT_SECANT
 from optimize.roots_body import HELD_KEPT, HELD_SOLVED, ROOT_KRYLOV, root_unit
-from optimize.rules_body import rules_unit
+from optimize.free_asked_body import free_asked_unit  # lane w1254
+from optimize.rules_body import rules_asked_unit, rules_start_unit, rules_unit
 from optimize.simplicial_body import complex_pool_unit, simplicial_pool_unit, simplicial_value_unit
 from optimize.tools_body import (
     bounded_unit, difference_base_unit, difference_unit, rosen_unit, search_line_unit, slope_unit,
 )
 from optimize.trf_linear_body import trf_linear_unit
-from optimize.trust_rules_body import trust_rules_unit
+from optimize.trust_rules_body import trust_asked_unit, trust_rules_unit
 
 #: root_unit's method m is code SU_ROOT + m (optimize/roots_body.mojo ROOT_*, at most 15)
 comptime SU_ROOT = 0
@@ -152,6 +153,16 @@ comptime SU_ONE_OUT = 115
 #: method m is code SU_ASKED_METHOD + m (optimize/words.mojo MIN_*, under 48)
 comptime SU_ASKED_METHOD = 128
 comptime SU_ASKED_METHOD_LAST = 175
+#: SLSQP's, and a constraint's rows at a start; COBYLA's and COBYQA's; trust-constr's: with the objective's kept Hessian, with
+#: a constraint's, with both
+comptime SU_ASKED_RULES = 176
+comptime SU_ASKED_START = 177
+comptime SU_ASKED_COBYLA = 178
+comptime SU_ASKED_COBYQA = 179
+comptime SU_ASKED_TRUST = 180
+comptime SU_ASKED_TRUST_QUASI = 181
+comptime SU_ASKED_TRUST_LEARN = 182
+comptime SU_ASKED_TRUST_BOTH = 183
 
 
 @always_inline
@@ -329,5 +340,21 @@ def search_unit[OP: Int](t: Int, a: PF, q: PI, s: PF, ws: PF):
         trust_rules_unit[True, True, True](t, a, q, s, ws)
     elif OP >= SU_ASKED_METHOD and OP <= SU_ASKED_METHOD_LAST:
         asked_method_unit[OP - SU_ASKED_METHOD](t, a, q, s, ws)
+    elif OP == SU_ASKED_RULES:
+        rules_asked_unit(t, a, q, s, ws)
+    elif OP == SU_ASKED_START:
+        rules_start_unit(t, a, q, s, ws)
+    elif OP == SU_ASKED_COBYLA:
+        free_asked_unit[True](t, a, q, s, ws)
+    elif OP == SU_ASKED_COBYQA:
+        free_asked_unit[False](t, a, q, s, ws)
+    elif OP == SU_ASKED_TRUST:
+        trust_asked_unit[False, False](t, a, q, s, ws)
+    elif OP == SU_ASKED_TRUST_QUASI:
+        trust_asked_unit[True, False](t, a, q, s, ws)
+    elif OP == SU_ASKED_TRUST_LEARN:
+        trust_asked_unit[False, True](t, a, q, s, ws)
+    elif OP == SU_ASKED_TRUST_BOTH:
+        trust_asked_unit[True, True](t, a, q, s, ws)
     else:
         rules_unit(t, a, q, s, ws)
