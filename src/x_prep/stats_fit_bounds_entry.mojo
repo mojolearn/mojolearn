@@ -15,8 +15,9 @@ free parameter, best1bin, the mutation drawn from [0.5, 1) each generation, reco
 (x_prep/stats_fit_entry.mojo `searched_row`, Nelder and Mead's; SciPy polishes by L-BFGS-B with numerical slopes) over the
 parameters that are not whole numbers; the polished point is taken where it is better and inside the bounds.
 
-THE GPU PATH: one x_prep program every _GENERATIONS generations, whose stages are the members' sums over the sample; the host reads the
-search's state between two programs. Once per call. No state."""
+THE GPU PATH: one x_prep program every _GENERATIONS generations, whose stages are the members' sums over the sample; the host reads
+between two programs whether the search has ended, and its state (a population) where the call was lent nothing: a call whose data lies on
+the device leaves it there for the next program (x_prep/stats_lent.mojo `run_between`). Once per call. No state."""
 from core.d64_words import D64, D64_INF, D64_ONE, D64_ZERO, deq, dgt, dlt, dv, dw
 from core.discrete_d64 import (
     DISC_BERNOULLI, DISC_BETABINOM, DISC_BETANBINOM, DISC_BINOM, DISC_BOLTZMANN, DISC_DLAPLACE, DISC_GEOM, DISC_HYPERGEOM, DISC_LOGSER,
@@ -48,9 +49,12 @@ from x_prep.stats_fit_bounds import (
 )
 from x_prep.stats_fit_entry import _shape_names, searched_row
 from x_prep.stats_graphcorr_entry import _checked, _int_at
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_ELSE, FI_TAKE
 from x_prep.stats_ktests_entry import _fill
 from x_prep.stats_ktests import SK_AD_REC, SK_BLOCK, SK_DIST, SK_DIST_NLL, SK_DIST_SPACING
-from x_prep.stats_measures_entry import _copy_words, _mint, _read_d, _words
+from x_prep.stats_lent import StatsLent
+from x_prep.stats_measures_entry import _copy_words, _mint, _read_d, _w32, _words
 from x_prep.stats_nulls import SN_BOUNDED
 from x_prep.stats_nulls_run import sorted_lines64
 
@@ -302,23 +306,29 @@ def _sample(mut prog: EncProgram, x: Int, n: Int, kind: Int) -> Int:
     return sorted_lines64(prog, v, n, 1) if kind == SK_DIST_SPACING else v
 
 
+def _objective(mut prog: EncProgram, law: _Law, n: Int, at: Int, count: Int, wide: Int, kind: Int) -> Int:
+    """The stages of `_values_at` for `count` parameter rows of `wide` binary64 words at arena `at`, over the n values of owner 0: two
+    host binary64 words a row."""
+    var x = enc_input(prog, n, 0)
+    var v = _sample(prog, x, n, kind)
+    var nb = (n + SK_BLOCK - 1) // SK_BLOCK
+    var rec = prog.work(2 * SK_AD_REC * nb * count)
+    prep_program_stage(prog.program, SK_DIST + law.d, nb * count, v, n, 0, nb, at, rec, kind)
+    var o = prog.alloc(4 * count)
+    prep_program_stage(prog.program, SN_BOUNDED + FB_SUM, count, rec, nb, at, wide, n if kind == SK_DIST_NLL else 0, o)
+    return o
+
+
 def _values_at(law: _Law, data: Int, n: Int, rows: List[List[D64]], kind: Int) raises -> List[D64]:
     """Of each parameter row the objective and how many values had no term."""
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [data]
-    var x = enc_input(prog, n, 0)
-    var v = _sample(prog, x, n, kind)
     var words = List[D64]()
     for row in rows:  # small-loop(at most two rows)
         for w in row:  # small-loop(a row's words)
             words.append(w)
     var count = len(rows)
-    var at = _words(prog, words)
-    var nb = (n + SK_BLOCK - 1) // SK_BLOCK
-    var rec = prog.work(2 * SK_AD_REC * nb * count)
-    prep_program_stage(prog.program, SK_DIST + law.d, nb * count, v, n, 0, nb, at, rec, kind)
-    var o = prog.alloc(4 * count)
-    prep_program_stage(prog.program, SN_BOUNDED + FB_SUM, count, rec, nb, at, len(rows[0]), n if kind == SK_DIST_NLL else 0, o)
+    var o = _objective(prog, law, n, _words(prog, words), count, len(rows[0]), kind)
     var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var found = List[D64]()
     for k in range(2 * count):  # small-loop(two numbers a row)
@@ -328,7 +338,7 @@ def _values_at(law: _Law, data: Int, n: Int, rows: List[List[D64]], kind: Int) r
     return found^
 
 
-def _evolved(law: _Law, data: Int, n: Int, box: List[Float64], guess: List[Float64], kind: Int, seed: UInt64, free: Int,
+def _evolved(mut lent: StatsLent, law: _Law, data: Int,n: Int, box: List[Float64], guess: List[Float64], kind: Int, seed: UInt64, free: Int,
              mut done: Bool) raises -> List[D64]:
     """The best member of the search as a parameter row; `done`: whether the population converged."""
     var count = len(law.names)
@@ -356,9 +366,10 @@ def _evolved(law: _Law, data: Int, n: Int, box: List[Float64], guess: List[Float
     var nb = (n + SK_BLOCK - 1) // SK_BLOCK
     var first = 0
     done = False
+    var held = Int(state.unsafe_ptr())  # the state's owner word for the next program
     while first < _MOST_GENERATIONS and not done:  # driver-loop: over the programs (each _GENERATIONS generations)
         var prog = EncProgram(xprep_r3("work"))
-        var owners: List[Int] = [data, Int(state.unsafe_ptr())]
+        var owners: List[Int] = [data, held]
         var x = enc_input(prog, n, 0)
         var before = enc_input(prog, words, 1)
         var v = _sample(prog, x, n, kind)
@@ -391,16 +402,28 @@ def _evolved(law: _Law, data: Int, n: Int, box: List[Float64], guess: List[Float
             prep_program_stage(prog.program, SN_BOUNDED + FB_JUDGE, 1, qw, aw, s)
         var o = prog.alloc(2 * wide)
         prep_program_stage(prog.program, SN_BOUNDED + FB_ROW, 1, qw, aw, s, ws, limitw, places, wide, FBR_BEST, o)
-        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
+        var ended = -1
+        if lent.lends():  # (the state stays on the device; the one word of it that the host reads comes home beside it)
+            ended = prog.alloc(1)
+            prep_program_stage(prog.program, SN_BOUNDED + FB_MOVE, 1, s + DS_DONE, ended)
+        var regions: List[Int] = [s]
+        var sizes: List[Int] = [words]
+        var there = List[Int]()
+        var ran = lent.run_between(prog, owners, regions, sizes, there)
         if _int_at(ran.address(), bad) != 0:
             raise Error("ValueError: All elements of `data` must be finite numbers.")
         for k in range(wide):  # small-loop(a row's words)
             best[k] = _read_d(ran.address(), o + 2 * k)
-        _copy_words(Int(state.unsafe_ptr()), ran.address(), s, words)
+        if ended >= 0:
+            done = _w32(ran.address(), ended) != Float32(0)
+            held = there[0]
+        else:
+            _copy_words(Int(state.unsafe_ptr()), ran.address(), s, words)
+            done = state[DS_DONE] != Float32(0)
         _ = ran^  # read above
         _ = len(owners)  # the caller's words, alive past the run
-        done = state[DS_DONE] != Float32(0)
         first += _GENERATIONS
+    _ = len(state)  # read through `held` by the first program
     return best^
 
 
@@ -446,7 +469,7 @@ def _data_of(a: FnIntPtr, q: FnIntPtr) raises -> Int:
     return n
 
 
-def fit_bounds_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def fit_bounds_fn(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.fit(dist, data, bounds, guess=None, method='mle')."""
     var law = _law_of(q)
     var n = _data_of(a, q)
@@ -464,7 +487,7 @@ def fit_bounds_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var done = True
     if free > 0:
         var seed = UInt64(q[unsafe_offset=_Q_SEED]) if q[unsafe_offset=_Q_SEED_GIVEN] != 0 else seed_of_none(SEED_NONE_SAMPLER, "fit")
-        row = _evolved(law, a[unsafe_offset=0], n, box, guess, kind, seed, free, done)
+        row = _evolved(lent, law, a[unsafe_offset=0], n, box, guess, kind, seed, free, done)
         _polished(law, a, n, box, kind, row)
     var alone = List[List[D64]]()
     alone.append(row.copy())
@@ -486,9 +509,10 @@ def fit_bounds_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var v = _sample(prog, x, n, SK_DIST_NLL)
     var kept = prog.alloc(2 * n)
     prep_program_stage(prog.program, SN_BOUNDED + FB_MOVE, 2 * n, v, kept)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
     var values: List[Int] = [n]
-    _copy_words(fields.alloc(1, values), ran.address(), kept, 2 * n)
+    lent.put(fields, 1, values, kept)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     fields.fields.append(ResultArray(String("success"), FN_U8, 0, 1, 0, List[UInt8](length=1, fill=UInt8(1 if done else 0))))
@@ -497,25 +521,47 @@ def fit_bounds_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     _mint(result, fields)
 
 
-def fit_nllf_fn(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """FitResult.nllf(params, data): the negative log likelihood, inf where a value has none."""
+def fit_nllf_fn(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """FitResult.nllf(params, data): the negative log likelihood, inf where a value has none. A call that was lent an array places the
+    parameters in the law's row and decides the answer by stages of the one program; one that was not does both on the host."""
     var law = _law_of(q)
     var n = _data_of(a, q)
-    var given = fn_numbers(a[unsafe_offset=1], fn_array(a, q, 1, 9, -1).count())
+    var pa = fn_array(a, q, 1, 9, -1)
     var count = len(law.names)
-    if len(given) != count:
+    if pa.count() != count:
         raise Error("ValueError: nllf: params holds the distribution's " + String(count) + " parameters " + _joined(law.names, count)
-                    + "; got " + String(len(given)) + " values")
+                    + "; got " + String(pa.count()) + " values")
     var row = List[D64](length=6 if dist_fourth(law.d) and not law.discrete else 5, fill=D64_ZERO)
     row[3] = D64_ONE
-    for k in range(count):  # small-loop(the parameters)
-        row[law.places[k]] = dw(given[k])
-    var alone = List[List[D64]]()
-    alone.append(row^)
-    var at = _values_at(law, a[unsafe_offset=0], n, alone, SK_DIST_NLL)
     var names: List[String] = [String("result")]
     var dtypes: List[Int] = [FN_F64]
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
-    _fill(fields.alloc(0, scalar), 1, dv(at[0] if deq(at[1], D64_ZERO) else D64_INF))
+    if not lent.lends():
+        var given = fn_numbers(pa.address, count)
+        for k in range(count):  # small-loop(the parameters)
+            row[law.places[k]] = dw(given[k])
+        var alone = List[List[D64]]()
+        alone.append(row^)
+        var at = _values_at(law, a[unsafe_offset=0], n, alone, SK_DIST_NLL)
+        _fill(fields.alloc(0, scalar), 1, dv(at[0] if deq(at[1], D64_ZERO) else D64_INF))
+        _mint(result, fields)
+        return
+    var wide = len(row)
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [a[unsafe_offset=0], pa.address]
+    var params = enc_input(prog, 2 * count, 1)
+    var placed = prog.work(2 * wide)
+    prep_program_stage(prog.program, SN_BOUNDED + FB_MOVE, 2 * wide, _words(prog, row), placed)
+    for k in range(count):  # driver-loop: over the law's parameters (at most six)
+        prep_program_stage(prog.program, FI_BASE + FI_TAKE, 1, params + 2 * k, 2, placed + 2 * law.places[k], -1, 0)
+    var at = _objective(prog, law, n, placed, 1, wide, SK_DIST_NLL)
+    var infinite: List[D64] = [D64_INF]
+    var o = prog.alloc(2)
+    prep_program_stage(prog.program, FI_BASE + FI_ELSE, 1, at, at + 2, _words(prog, infinite), o)
+    lent.put(fields, 0, scalar, o)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)

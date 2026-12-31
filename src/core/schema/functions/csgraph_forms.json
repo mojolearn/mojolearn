@@ -12,8 +12,8 @@
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "csgraph": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a sparse matrix (its stored entries are the edges)."},
-      "dense": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F64"], "dtype_pack": {"int": 0}, "doc": "The N x N graph, dense."},
+      "csgraph": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a sparse matrix (its stored entries are the edges). A dense one is read where it lies; a sparse one's entries are brought together by row in host memory."},
+      "dense": {"role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "device_read": ["F32", "F64"], "dtype_pack": {"int": 0}, "doc": "The N x N graph, dense."},
       "table": {"role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "positions": true, "positions_none": true, "shape": "[r,c]", "pack": {"address": 1}, "device_read": ["I32"], "dtype_pack": {"int": 12}, "doc": "The predecessors, N x N, a row a source: the node before each node on its path, negative for none."}
     },
     "params": {
@@ -35,9 +35,11 @@
     },
     {
       "name": "depth_first_tree",
-      "doc": "The tree of a depth-first walk from i_start (scipy.sparse.csgraph.depth_first_tree), as breadth_first_tree's with depth_first_order's walk, which runs on the CPU of every library. Example: from node 0 of [[0, 8, 0, 3], [0, 0, 2, 5], [0, 0, 0, 6], [0, 0, 0, 0]] the edges are 0-1 (8), 1-2 (2) and 2-3 (6).",
+      "doc": "The tree of a depth-first walk from i_start (scipy.sparse.csgraph.depth_first_tree), as breadth_first_tree's with depth_first_order's walk, which runs on the CPU of every library: csgraph comes to host memory for it, because each next node depends on every node met before. Example: from node 0 of [[0, 8, 0, 3], [0, 0, 2, 5], [0, 0, 0, 6], [0, 0, 0, 0]] the edges are 0-1 (8), 1-2 (2) and 2-3 (6).",
       "signature": ["csgraph", "i_start", "directed", "*", "device"],
-      "entry": {"operation": 35}, "arrays": ["csgraph"], "params": ["i_start", "directed", "device"],
+      "entry": {"operation": 35},
+      "arrays": [{"name": "csgraph", "role": "adjacency", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[n,m]", "pack": {"address": 0}, "dtype_pack": {"int": 0}, "sparse": {"rule": "kernel"}, "doc": "The N x N graph: a dense array (a zero, an infinite or a NaN entry is no edge) or a sparse matrix (its stored entries are the edges). Read in host memory."}],
+      "params": ["i_start", "directed", "device"],
       "outputs": [{"name": "cstree", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[n,n]", "doc": "The tree, N x N (CSR)."}]
     },
     {
@@ -46,7 +48,7 @@
       "signature": ["csgraph", "predecessors", "directed", "*", "device"],
       "entry": {"operation": 36}, "fixed": [{"int": 11, "value": 1}],
       "dims": {"n": {"int": 1}, "m": {"int": 2}, "r": {"int": 10}},
-      "arrays": ["csgraph", {"name": "predecessors", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "positions": true, "positions_none": true, "shape": "[r]", "pack": {"address": 1}, "doc": "The node before each node, (N,); negative for none."}],
+      "arrays": ["csgraph", {"name": "predecessors", "role": "data", "dtypes": ["I32"], "cast": "I32", "cast_from": ["I64"], "positions": true, "positions_none": true, "shape": "[r]", "pack": {"address": 1}, "device_read": ["I32"], "dtype_pack": {"int": 12}, "doc": "The node before each node, (N,); negative for none."}],
       "params": ["directed", "device"],
       "outputs": [{"name": "cstree", "kind": "data", "entry": true, "sparse": true, "dtype": "F64", "shape": "[n,n]", "doc": "The tree, N x N (CSR)."}]
     },

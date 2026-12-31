@@ -18,8 +18,9 @@ from interpolate.admit import (
     ip_one, ip_order, ip_outside, ip_product, ip_ran_on_cpu, ip_write,
 )
 from interpolate.curve_run import close_ring, curves_through
+from interpolate.places import Places, axes_lent, axes_words, ip_ended, ip_words_there, lay_axes
 from interpolate.run import InterpRun
-from interpolate.spline_entry import _put_int, check_differentiable
+from interpolate.spline_entry import _put_int, places_differentiable
 from interpolate.spline_run import not_a_knot, spline_through
 from interpolate.surface_cells import POLE_FLAT, POLE_SMOOTH, POLE_VALUE, mean_rest, mean_step
 from interpolate.surface_run import (
@@ -27,7 +28,7 @@ from interpolate.surface_run import (
 )
 from interpolate.tensor_run import spline_partial, tensor_miss, tensor_values
 from interpolate.words import (
-    IC_BALL_GRID, IC_MASS, IC_MASS_ROW, IC_MEAN_PART, IC_MEAN_REST, IP_RUN, InterpArgs, OUT_EDGE,
+    IC_BALL_GRID, IC_FOLD, IC_KNOTS, KNOTS_BETWEEN, IC_MASS, IC_MASS_ROW, IC_MEAN_PART, IC_MEAN_REST, IP_RUN, InterpArgs, OUT_EDGE,
 )
 
 comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
@@ -98,6 +99,10 @@ def _box_checked(x: List[Float64], low: Float64, high: Float64, where: String, n
     var least = 0.0
     var most = 0.0
     _range_of(x, least, most)
+    _box_holds(least, most, low, high, where, name)
+
+
+def _box_holds(least: Float64, most: Float64, low: Float64, high: Float64, where: String, name: String) raises:
     if not (low <= least and high >= most and low < high and high - low <= _INF):
         raise Error("ValueError: " + where + ": the interval [" + String(low) + ", " + String(high) + "] of " + name
                     + " must hold every point and have a length")
@@ -352,31 +357,41 @@ def fn_lsq_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises
 def fn_rect_bivariate[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
     """rect_bivariate_spline_fit(x, y, z, bbox, kx, ky, s, maxit). Arrays x, y, z, bbox; 0 kx, 1 ky, 2 maxit; float 0 s."""
     var where = String("mojolearn.interpolate.RectBivariateSpline")
-    var x = _flat(InterpArray(a, q, 0), where, String("x"))
-    var y = _flat(InterpArray(a, q, 1), where, String("y"))
+    var places = List[Places]()  # x and y
+    for e in range(2):  # small-loop(the two axes)
+        var given = InterpArray(a, q, e)
+        var name = String("x") if e == 0 else String("y")
+        ip_needed(given, where, name)
+        places.append(Places(InterpArray(given.address, ip_one(given.count()), given.lent), where, name))
+        if places[e].state == ORDER_BROKEN:
+            raise Error("ValueError: " + where + ": " + name + " must be finite")
     var z = InterpArray(a, q, 2)
     ip_needed(z, where, String("z"))
     var kx = q[unsafe_offset=IP_P]
     var ky = q[unsafe_offset=IP_P + 1]
-    if len(x) == 0 or ip_order(x) != ORDER_RISES:
+    if places[0].n == 0 or places[0].state != ORDER_RISES:
         raise Error("ValueError: x must be strictly increasing")
-    if len(y) == 0 or ip_order(y) != ORDER_RISES:
+    if places[1].n == 0 or places[1].state != ORDER_RISES:
         raise Error("ValueError: y must be strictly increasing")
-    if len(z.dims) != 2 or z.dims[0] != len(x):
+    if len(z.dims) != 2 or z.dims[0] != places[0].n:
         raise Error("ValueError: x dimension of z must have same number of elements as x")
-    if z.dims[1] != len(y):
+    if z.dims[1] != places[1].n:
         raise Error("ValueError: y dimension of z must have same number of elements as y")
     if not (f[unsafe_offset=0] >= 0.0):
         raise Error("ValueError: s should be s >= 0.0")
-    if kx < 1 or kx > 5 or ky < 1 or ky > 5 or len(x) <= kx or len(y) <= ky:
+    if kx < 1 or kx > 5 or ky < 1 or ky > 5 or places[0].n <= kx or places[1].n <= ky:
         raise Error("ValueError: " + where + ": kx and ky are from 1 to 5, and each axis needs more places than its degree")
     if q[unsafe_offset=IP_P + 2] < 1:
         raise Error("ValueError: " + where + ": maxit must be at least 1")
     _checked(z, where, String("z"))
-    var box: List[Float64] = [x[0], x[len(x) - 1], y[0], y[len(y) - 1]]
+    var box: List[Float64] = [places[0].low, places[0].high, places[1].low, places[1].high]
     _bbox(InterpArray(a, q, 3), where, box)
-    _box_checked(x, box[0], box[1], where, String("x"))
-    _box_checked(y, box[2], box[3], where, String("y"))
+    _box_holds(places[0].low, places[0].high, box[0], box[1], where, String("x"))
+    _box_holds(places[1].low, places[1].high, box[2], box[3], where, String("y"))
+    if f[unsafe_offset=0] == 0.0 and (z.lent or axes_lent(places)):
+        return _grid_there[DEVICE](places, z, kx, ky, box, where)
+    var x = places[0].home()  # (the rounds of knots cut the axes one place after the other, on the host)
+    var y = places[1].home()
     var made: Surface[DEVICE]
     if f[unsafe_offset=0] == 0.0:
         made = _grid_through[DEVICE](x, y, z, kx, ky, box)
@@ -423,6 +438,43 @@ def _grid_through[DEVICE: Bool](x: List[Float64], y: List[Float64], z: InterpArr
         raise Error("LinAlgError: Colocation matrix is singular.")
     made.c = Held[DEVICE](run^, c_at, mx * my)
     return made^
+
+
+def _grid_there[DEVICE: Bool](places: List[Places], z: InterpArray, kx: Int, ky: Int, box: List[Float64],
+                              where: String) raises -> FnResult:
+    """`fn_rect_bivariate`'s answer at s = 0 where the data or an axis's places lie on the device: `_grid_through`'s launches,
+    the knots made there too."""
+    var mx = places[0].n
+    var my = places[1].n
+    var tx_at = mx
+    var y_at = tx_at + mx + kx + 1
+    var ty_at = y_at + my
+    var ends_at = ty_at + my + ky + 1
+    var z_at = ends_at + 4
+    var half_at = z_at + mx * my
+    var c_at = half_at + mx * my
+    var run = InterpRun[DEVICE](c_at + mx * my)
+    run.load(0, places[0].array().address, mx, places[0].lent)
+    run.load(y_at, places[1].array().address, my, places[1].lent)
+    run.put(ends_at, box.copy())
+    run.run[IC_KNOTS](mx + kx + 1, 4, InterpArgs(0, tx_at, ends_at, ends_at + 1, mx, kx, KNOTS_BETWEEN))
+    run.run[IC_KNOTS](my + ky + 1, 4, InterpArgs(y_at, ty_at, ends_at + 2, ends_at + 3, my, ky, KNOTS_BETWEEN))
+    run.load(z_at, z.address, mx * my, z.lent)
+    if not (spline_through(run, 0, tx_at, z_at, half_at, kx, mx, 1, my)
+            and spline_through(run, y_at, ty_at, half_at, c_at, ky, my, mx, 1)):
+        raise Error("LinAlgError: Colocation matrix is singular.")
+    var fields = _surface_fields(False)
+    var kept = LentAnswers(True)
+    run.take(tx_at, mx + kx + 1, kept.alloc(fields, 0, ip_one(mx + kx + 1)), True)
+    run.take(ty_at, my + ky + 1, kept.alloc(fields, 1, ip_one(my + ky + 1)), True)
+    run.take(c_at, mx * my, kept.alloc(fields, 2, ip_one(mx * my)), True)
+    run.finish()
+    _ = len(places)  # read through its addresses above
+    _put_int(fields, 3, kx)
+    _put_int(fields, 4, ky)
+    kept.give(fields)
+    _add_field(fields, String("w"), List[Float64]())
+    return fields^
 
 
 # ---------------------------------------------------------------- on a sphere
@@ -777,25 +829,24 @@ def _ball_through[DEVICE: Bool](u: List[Float64], v: List[Float64], data: Interp
 
 struct SurfaceGiven(Movable):
     """The tx, ty, c, kx and ky of a request, checked: arrays first, first + 1, first + 2, words IP_P and IP_P + 1."""
-    var knots: List[List[Float64]]
+    var knots: List[Places]
     var degrees: List[Int]
     var sizes: List[Int]
     var c: InterpArray
 
     def __init__(out self, a: FnIntPtr, q: FnIntPtr, first: Int, where: String) raises:
-        self.knots = List[List[Float64]]()
+        self.knots = List[Places]()
         self.degrees = [q[unsafe_offset=IP_P], q[unsafe_offset=IP_P + 1]]
         self.sizes = List[Int]()
         self.c = InterpArray(a, q, first + 2)
         for e in range(2):  # small-loop(the two axes)
             var name = String("tx") if e == 0 else String("ty")
-            var t = ip_line(InterpArray(a, q, first + e), where, name)
             var k = self.degrees[e]
-            var n = len(t) - k - 1
+            var t = Places(InterpArray(a, q, first + e), where, name, k)
+            var n = t.n - k - 1
             if k < 0 or k > 5:
                 raise Error("ValueError: " + where + ": a surface's degrees are from 0 to 5")
-            var state = ip_order(t)
-            if n < k + 1 or state == ORDER_FALLS or state == ORDER_BROKEN or not (t[k] < t[n]):
+            if n < k + 1 or t.state == ORDER_FALLS or t.state == ORDER_BROKEN or not (t.low < t.high):
                 raise Error("ValueError: " + where + ": " + name + " must hold at least " + String(2 * k + 2)
                             + " finite ascending knots around an interval")
             self.sizes.append(n)
@@ -804,6 +855,15 @@ struct SurfaceGiven(Movable):
         if self.c.count() != self.sizes[0] * self.sizes[1]:
             raise Error("ValueError: " + where + ": the knots call for " + String(self.sizes[0] * self.sizes[1])
                         + " coefficients, c has " + String(self.c.count()))
+
+    def lent(self) -> Bool:
+        """Whether the knots of an axis or the coefficients lie on the device."""
+        return self.c.lent or axes_lent(self.knots)
+
+
+def _falls(places: InterpArray, where: String, name: String) raises -> Bool:
+    """Whether the numbers of an array, one behind the other, do not ascend (scipy's test of a grid's places)."""
+    return Places(InterpArray(places.address, ip_one(places.count()), places.lent), where, name).state == ORDER_FALLS
 
 
 def _two_places(x: InterpArray, y: InterpArray, grid: Bool, mut shape: List[Int]) raises -> Asked:
@@ -822,7 +882,7 @@ def _two_places(x: InterpArray, y: InterpArray, grid: Bool, mut shape: List[Int]
 def _values_at[DEVICE: Bool](g: SurfaceGiven, dx: Int, dy: Int, asked: Asked, shape: List[Int]) raises -> FnResult:
     """The field z of `shape`: the surface's values, or its derivatives', at the points."""
     var fields = ip_field(String("z"))
-    var kept = LentAnswers(g.c.lent or asked.lent())
+    var kept = LentAnswers(g.lent() or asked.lent())
     var dst = kept.alloc(fields, 0, shape)
     var orders: List[Int] = [dx, dy]
     tensor_values[DEVICE](g.knots, g.sizes, g.degrees, orders, List[Int](), g.c, 1, asked, OUT_EDGE, dst, kept.there)
@@ -847,7 +907,7 @@ def fn_bisplev[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
         raise Error("ValueError: 0 <= dy = " + String(dy) + " < ky = " + String(g.degrees[1]) + " must hold")
     if len(x.dims) > 1 or len(y.dims) > 1:
         raise Error("ValueError: First two entries should be rank-1 arrays.")
-    if ip_order(x.numbers()) == ORDER_FALLS or ip_order(y.numbers()) == ORDER_FALLS:
+    if _falls(x, where, String("x")) or _falls(y, where, String("y")):
         raise Error("ValueError: Invalid input data")
     var whole = List[Int]()
     var asked = _two_places(x, y, True, whole)
@@ -878,14 +938,13 @@ def fn_surface_values[DEVICE: Bool](sphere: Bool, a: FnIntPtr, q: FnIntPtr) rais
     if sphere:
         if ip_outside(x, 0, 1, x.count(), 0.0, _PI):
             raise Error("ValueError: requested theta out of bounds.")
-        ref t = g.knots[1]
-        if ip_outside(y, 0, 1, y.count(), t[3], t[len(t) - 4]):
+        if ip_outside(y, 0, 1, y.count(), g.knots[1].low, g.knots[1].high):  # (a sphere's degrees are 3)
             raise Error("ValueError: requested phi out of bounds.")
     var grid = q[unsafe_offset=IP_P + 4] != 0
     if grid:
-        if ip_order(x.numbers()) == ORDER_FALLS:
+        if _falls(x, where, first):
             raise Error("ValueError: " + first + " must be strictly increasing when `grid` is True")
-        if ip_order(y.numbers()) == ORDER_FALLS:
+        if _falls(y, where, second):
             raise Error("ValueError: " + second + " must be strictly increasing when `grid` is True")
     var shape = List[Int]()
     var asked = _two_places(x, y, grid, shape)
@@ -902,14 +961,20 @@ def fn_surface_derivative[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnRe
     if (orders[0] > 0 or orders[1] > 0) and (orders[0] >= g.degrees[0] or orders[1] >= g.degrees[1]):
         raise Error("ValueError: order of derivative must be less than degree of spline")
     for e in range(2):  # small-loop(the two axes)
-        check_differentiable(g.knots[e], g.degrees[e], g.sizes[e], orders[e])
+        places_differentiable(g.knots[e], g.degrees[e], g.sizes[e], orders[e])
     var knots = g.knots.copy()
     var sizes = g.sizes.copy()
     var degrees = g.degrees.copy()
     var c = spline_partial[DEVICE](g.c, sizes, 1, knots, degrees, orders)
-    var made = Surface[DEVICE](knots[0].copy(), knots[1].copy())
-    made.c = c^
-    return _answer(made, degrees[0], degrees[1], False, g.c.lent)
+    var fields = _surface_fields(False)
+    var kept = LentAnswers(g.lent())
+    knots[0].write(kept, fields, 0)
+    knots[1].write(kept, fields, 1)
+    c.write(kept, fields, 2, ip_one(c.count))  # (it waits)
+    _put_int(fields, 3, degrees[0])
+    _put_int(fields, 4, degrees[1])
+    kept.give(fields)
+    return fields^
 
 
 def fn_surface_integral[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> FnResult:
@@ -920,33 +985,30 @@ def fn_surface_integral[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) rai
     var nx = g.sizes[0]
     var ny = g.sizes[1]
     var ends = List[Float64](capacity=4)
-    var knots = List[Float64]()
-    for e in range(2):  # small-loop(the two axes): the ends inside the domain, and the knots
-        ref t = g.knots[e]
+    for e in range(2):  # small-loop(the two axes): the ends inside the domain
         for side in range(2):  # small-loop(the two ends)
             var end = f[unsafe_offset=2 * e + side]
             if end != end:
                 raise Error("ValueError: " + where + ": the ends of the area must be numbers")
-            ends.append(min(max(end, t[g.degrees[e]]), t[g.sizes[e]]))
-        knots.extend(t.copy())
-    var second = len(g.knots[0])
-    var ends_at = len(knots)
+            ends.append(min(max(end, g.knots[e].low), g.knots[e].high))
+    var second = g.knots[0].n
+    var ends_at = axes_words(g.knots)
     var c_at = ends_at + 4
     var mass_at = c_at + nx * ny
     var out_at = mass_at + nx + ny
-    var run = InterpRun[DEVICE](out_at + nx)
-    run.put(0, knots^)
+    var run = InterpRun[DEVICE](out_at + nx + 1)
+    lay_axes(run, 0, g.knots)
     run.put(ends_at, ends^)
     run.load(c_at, g.c.address, nx * ny, g.c.lent)
     run.run[IC_MASS](nx, 900, InterpArgs(0, 0, ends_at, mass_at, nx, g.degrees[0]))
     run.run[IC_MASS](ny, 900, InterpArgs(second, 0, ends_at + 2, mass_at + nx, ny, g.degrees[1]))
     run.run[IC_MASS_ROW](nx, 2 * ny, InterpArgs(mass_at, c_at, mass_at + nx, out_at, nx, ny))
-    var rows = run.values(out_at, nx)
-    var total = 0.0
-    for i in range(nx):  # small-loop(one number a row of coefficients)
-        total += rows[i]
+    run.run[IC_FOLD](1, nx, InterpArgs(out_at, out_at + nx, 0, 0, nx, 0, 1, 1))  # (one number a row of coefficients, in order)
     var fields = ip_field(String("integral"))
-    ip_write(fields, 0, List[Float64](length=1, fill=total), List[Int]())
+    var kept = LentAnswers(g.lent())
+    run.take(out_at + nx, 1, kept.alloc(fields, 0, List[Int]()), kept.there)
+    run.finish()
+    kept.give(fields)
     return fields^
 
 
@@ -970,20 +1032,36 @@ def fn_surface_residual[DEVICE: Bool](sphere: Bool, a: FnIntPtr, q: FnIntPtr) ra
     if ip_product(shape, 0, len(shape)) != z.count() or (w.given and w.count() != z.count()):
         raise Error("ValueError: x, y, z, and w should have a same length")
     var fields = ip_field(String("residual"))
-    var total = tensor_miss[DEVICE](g.knots, g.sizes, g.degrees, g.c, asked, OUT_EDGE, z, w)
-    ip_write(fields, 0, List[Float64](length=1, fill=total), List[Int]())
+    if asked.count == 0:
+        ip_write(fields, 0, List[Float64](length=1, fill=0.0), List[Int]())
+        return fields^
+    var kept = LentAnswers(g.lent() or asked.lent() or z.lent or w.lent)
+    var dst = kept.alloc(fields, 0, List[Int]())
+    tensor_miss[DEVICE](g.knots, g.sizes, g.degrees, g.c, asked, OUT_EDGE, z, w, dst, kept.there)
+    kept.give(fields)
     return fields^
 
 
-def fn_surface_knots(a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
-    """bivariate_spline_knots(tx, ty): both axes' knots, all of them (scipy's get_knots). A copy on every column."""
+def fn_surface_knots[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises -> FnResult:
+    """bivariate_spline_knots(tx, ty): both axes' knots, all of them (scipy's get_knots). A copy, each on the side it is on."""
     var where = String("mojolearn.interpolate.bivariate_spline_knots")
     var names: List[String] = [String("tx"), String("ty")]
     var fields = ip_fields(names^)
+    var there = InterpArray(a, q, 0).lent or InterpArray(a, q, 1).lent
+    var kept = LentAnswers(there)
     for e in range(2):  # small-loop(the two axes)
-        var t = ip_line(InterpArray(a, q, e), where, String("tx") if e == 0 else String("ty"))
+        var given = InterpArray(a, q, e)
+        var name = String("tx") if e == 0 else String("ty")
+        if given.lent and len(given.dims) == 1:
+            var count = given.count()
+            ip_words_there(kept.alloc(fields, e, ip_one(count)), given.address, count, True)
+            continue
+        var t = ip_line(given, where, name)
         ip_write(fields, e, t, ip_one(len(t)))
-    ip_ran_on_cpu(fields, "both axes' knots are the caller's, checked and copied")
+    if there:
+        ip_ended[DEVICE](kept, fields)
+    else:
+        ip_ran_on_cpu(fields, "both axes' knots are the caller's, checked and copied")
     return fields^
 
 

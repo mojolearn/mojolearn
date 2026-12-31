@@ -39,7 +39,7 @@ from decomposition.sparse_matrix64 import (
     SpCsr, SpD64, SpI32, sp_fetched, sp_send, sp_send64, sp_sent, sp_sent64, sp_tasks, sp_turned, sp_words,
 )
 from decomposition.sparse_sides import sides_in, sides_out
-from decomposition.sparse_work_run import WkWords, permuted, tri_solve
+from decomposition.sparse_work_run import WkWords, permuted, tri_solve, tri_solve_there
 from decomposition.structured_cells import StPtr
 from decomposition.structured_run import StWords, st_wait
 
@@ -66,6 +66,29 @@ def factor_solve[DEVICE: Bool](low: SpCsr, up: SpCsr, perm_r: SpI32, perm_c: SpI
         var x = permuted[False, DEVICE](run, perm_c, z, width)
         swap(y, x)
     blank.val.keep()  # read by the upload the waits ended
+    return ran if ran == last else 0
+
+
+def factor_solve_there[DEVICE: Bool](
+    mut low: WkWords[DEVICE], low_entries: Int, mut up: WkWords[DEVICE], up_entries: Int, perm_r: SpI32, perm_c: SpI32,
+    turned: Bool, mut y: StWords[DType.uint64, DEVICE], width: Int,
+) raises -> Int:
+    """`factor_solve` with factors whose words are on the device already."""
+    var n = perm_r.count
+    var ran: Int
+    var last: Int
+    if turned:
+        var z = permuted[True, DEVICE](low, perm_c, y, width)
+        ran = tri_solve_there[DEVICE](up, n, up_entries, True, False, z, width)
+        last = tri_solve_there[DEVICE](low, n, low_entries, False, True, z, width)
+        var x = permuted[False, DEVICE](low, perm_r, z, width)
+        swap(y, x)
+    else:
+        var z = permuted[True, DEVICE](low, perm_r, y, width)
+        ran = tri_solve_there[DEVICE](low, n, low_entries, True, True, z, width)
+        last = tri_solve_there[DEVICE](up, n, up_entries, False, False, z, width)
+        var x = permuted[False, DEVICE](low, perm_c, z, width)
+        swap(y, x)
     return ran if ran == last else 0
 
 

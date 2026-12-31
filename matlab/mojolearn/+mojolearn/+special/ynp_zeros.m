@@ -1,5 +1,5 @@
 function varargout = ynp_zeros(varargin)
-%YNP_ZEROS  The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. Example: ynp_zeros(0, 1) is [2.197141326031017].
+%YNP_ZEROS  The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: ynp_zeros(0, 1) is [2.197141326031017].
 %   [result] = mojolearn.special.ynp_zeros(n, nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The order, one whole number.

@@ -324,11 +324,14 @@ The groups, with what each touches:
   `.lse.v1`, `mojolearn.stats.distributions.v1` and `mojolearn.stats.objects.v1`. A call with a lent operand answers every
   output on the device, by `land_words` (which publishes). In a schema file with "shared" or a template the mark is
   `"device_read": "given"`, and `"host_read"` names the arrays that keep none (`tools/ops/function_schema_file.py`).
-  READ ON THE HOST, because the entry needs the numbers before it can run: an interval's `confidence`, a moment's `order`,
-  the shapes and the scale of `rvs`, a fourth shape parameter, `poisson_binom`'s `p`, `multigammaln`'s `d`,
+  Since lane w1279 (2026-12-31) every array of a distribution's method is read there: an interval's `confidence`, a moment's
+  `order` and the parameters of `rvs` are checked on the device by the host's rules (`core/dist_admit.mojo`), a fourth shape
+  parameter and `poisson_binom`'s `p` are put behind the plan there (`core/tails_plan_up.mojo`).
+  READ ON THE HOST, because the entry needs the numbers before it can run: `multigammaln`'s `d`,
   `factorialk`'s `k`, the numbers of a Gauss rule, of a table of zeros and of a sequence, `n` and `m` of the Legendre
   `_all` functions and of `lqn` / `lqmn`, a distribution object's law and what makes one, a `where` mask. The fits
-  (`stats_*_fit.json`, `x_prep/stats_fit_entry.mojo`) are another table and read the host. Decided by:
+  (`stats_*_fit.json`, `x_prep/stats_fit_entry.mojo`) are another table; since lane w1279 they read the sample and theta on the
+  device, `nnlf` answers there, and a fit's few parameters are formed on the host from the sums. Decided by:
   `identity.w889.device-chain`, `-device-chain-transfers`, `-wide-answer-read-once`, `-widths-on-the-device`,
   `-rule-transfers`; `member_cases_w889.json`; `device_out_check.mojo` `test_a_float64_answer_made_on_the_device`; the
   fault arms `w889-*`.
