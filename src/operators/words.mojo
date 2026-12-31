@@ -17,7 +17,7 @@ operator from a matrix by the dtype word of its request). A whole number is its 
                     the plan of the gradient in args' numbers (0: there are none), three words that say where args' numbers
                     lie (0, 0, 0: here; `operator_with_args`), args' numbers, the three plans (usermodel/words.mojo): the
                     saved programs of the caller, whose first input is the vector and whose others are args' numbers, and the
-                    pullback of the first (usermodel/lower.mojo `um_pull_record`), whose last input is a cotangent
+                    pullback of the first (usermodel/lower.mojo `um_pull_plan`), whose last input is a cotangent
       ON_SCALED     a number, a node: a A
       ON_SUM        two nodes: A + B
       ON_PRODUCT    two nodes: A B
@@ -32,8 +32,9 @@ without an adjoint one makes every sum, product and power that holds it one with
 A^T y alone. `operator_needs` refuses, in words, before a solve begins.
 
 A TREE IS CHECKED ONCE A CALL (`operator_admit`), because the words are an array anyone may write: every node's extent and
-shape, a matrix's structure (across the host's cores), every reference of a plan's instructions inside its evaluation. What
-is checked here is read without a test in every product.
+shape, how deep the nodes stand (OW_NESTED: the walks of a tree call themselves), a matrix's structure (across the host's
+cores), and of a plan that every instruction writes the words after the last one's and reads words written before it or
+constants, as the lowering makes them (`_plan_whole`). What is checked here is read without a test in every product.
 
 Host code, once a call, never in an iteration. A LEAF: the words of a plan and of a CSR's structure alone. State: none."""
 from std.memory import bitcast
@@ -89,6 +90,10 @@ comptime OG_HIGH = 6
 comptime OG_HEAD = 7
 
 comptime _MOST = 2147483647
+#: the deepest a node stands: the walks of a tree (here, operators/steps.mojo, operators/pull.mojo) call themselves once a level
+comptime OW_NESTED = 256
+#: the most launches of one product, and so the largest power: a step of the plan is a hundred bytes of the host's
+comptime OW_LAUNCHES = 1 << 20
 
 comptime OpWords = MutPointer[UInt32, MutUntrackedOrigin]
 
@@ -348,6 +353,9 @@ def operator_power(a: OperatorView, p: Int) raises -> List[UInt32]:
         raise Error("ValueError: square LinearOperator expected, got " + _shape_text(a.rows, a.cols))
     if p < 0:
         raise Error("ValueError: non-negative integer expected as `p`")
+    if p > OW_LAUNCHES:
+        raise Error("ValueError: mojolearn.sparse.linalg.LinearOperator: p = " + String(p) + " passes the "
+            + String(OW_LAUNCHES) + " products one call may make")
     var w = _opened(ON_POWER, a.rows, a.cols, a.ways, 1 + a.count - OW_HEAD)
     w.append(_int_word(p))
     _child(w, a)
@@ -419,7 +427,10 @@ def _reaches(r: Int, last: Int, slots: Int, constants: Int) -> Bool:
 
 
 def _plan_whole(p: OpWords, count: Int, n_in: Int, n_out: Int, n_args: Int) -> Bool:
-    """Whether the `count` words at p are a plan whose every read and write is inside its evaluation."""
+    """Whether the `count` words at p are a plan as the lowering writes one: the inputs the evaluation's first words, each
+    instruction's result the words after the last one's, every operand among the words written before it or the constants.
+    So no read or write leaves the evaluation, none is of a word nobody wrote, and args' numbers stay where they were
+    loaded."""
     if count < UH_WORDS or op_int(p, UH_MAGIC) != UM_MAGIC or op_int(p, UH_VERSION) != UM_VERSION:
         return False
     var inputs = op_int(p, UH_NIN)
@@ -442,8 +453,6 @@ def _plan_whole(p: OpWords, count: Int, n_in: Int, n_out: Int, n_args: Int) -> B
         taken += size
     if taken != op_int(p, UH_D) or taken != n_in + n_args or op_int(p, UH_OUTN) != n_out:
         return False
-    if not _reaches(op_int(p, UH_OUT), n_out - 1, slots, constants):
-        return False
     for s in range(steps):  # small-loop(the program's instructions)
         var w = at + s * UI_WORDS
         var op = op_int(p, w + UI_OP)
@@ -454,30 +463,37 @@ def _plan_whole(p: OpWords, count: Int, n_in: Int, n_out: Int, n_args: Int) -> B
         var a_col = op_int(p, w + UI_SAC)
         var b_row = op_int(p, w + UI_SBR)
         var b_col = op_int(p, w + UI_SBC)
-        var into = op_int(p, w + UI_DST)
-        if rows < 1 or cols < 1 or terms < 0 or a_row < 0 or a_col < 0 or b_row < 0 or b_col < 0 or into < 0:
+        if rows < 1 or cols < 1 or a_row < 0 or a_col < 0 or b_row < 0 or b_col < 0:
             return False
-        if into + rows * cols > slots:
+        # (`taken`: the words written so far)
+        if op_int(p, w + UI_DST) != taken or rows * cols > slots - taken:
             return False
         var sums = op == UO_REDUCE or op == UO_MATMUL
         if not sums and not um_is_binary(op) and not um_is_unary(op):
             return False
-        if sums and terms < 1:
+        # (a count of terms cuts an instruction in runs, usermodel/stages.mojo: a sum's alone; a reduction writes one column)
+        if (terms < 1 if sums else terms != 0) or (op == UO_REDUCE and cols != 1):
             return False
         var along = terms if sums else cols
-        if not _reaches(op_int(p, w + UI_A), (rows - 1) * a_row + (along - 1) * a_col, slots, constants):
+        if not _reaches(op_int(p, w + UI_A), (rows - 1) * a_row + (along - 1) * a_col, taken, constants):
             return False
-        if op == UO_MATMUL and not _reaches(op_int(p, w + UI_B), (terms - 1) * b_row + (cols - 1) * b_col, slots, constants):
+        if op == UO_MATMUL and not _reaches(op_int(p, w + UI_B), (terms - 1) * b_row + (cols - 1) * b_col, taken, constants):
             return False
-        if um_is_binary(op) and not _reaches(op_int(p, w + UI_B), (rows - 1) * b_row + (cols - 1) * b_col, slots, constants):
+        if um_is_binary(op) and not _reaches(op_int(p, w + UI_B), (rows - 1) * b_row + (cols - 1) * b_col, taken, constants):
             return False
-    return True
+        taken += rows * cols
+    return _reaches(op_int(p, UH_OUT), n_out - 1, taken, constants)
 
 
-def _node_whole(p: OpWords, at: Int, end: Int, who: String, what: String) raises:
-    """The node at word `at`, whose words end by `end`, and its children (module note A TREE IS CHECKED)."""
+def _node_whole(p: OpWords, at: Int, end: Int, depth: Int, who: String, what: String) raises:
+    """The node at word `at`, `depth` levels down, whose words end by `end`, and its children (module note A TREE IS
+    CHECKED)."""
     if at + ON_HEAD > end:
         raise _damaged(who, what)
+    if depth > OW_NESTED:
+        raise Error("ValueError: mojolearn.sparse.linalg." + who + ": the linear operator given as " + what
+            + " is made of operators inside one another more than " + String(OW_NESTED) + " deep; put a long sum or product "
+            + "together in halves, (A + B) + (C + D)")
     var kind = op_int(p, at + ON_KIND)
     var size = op_int(p, at + ON_WORDS)
     var rows = op_int(p, at + ON_ROWS)
@@ -539,7 +555,7 @@ def _node_whole(p: OpWords, at: Int, end: Int, who: String, what: String) raises
         var m = List[Int]()  # the first two children's shapes, or the blocks' sums
         var both = OW_BOTH
         for _ in range(count):  # small-loop(a node's children: two, or a block diagonal's)
-            _node_whole(p, child, stop, who, what)
+            _node_whole(p, child, stop, depth + 1, who, what)
             m.append(op_int(p, child + ON_ROWS))
             m.append(op_int(p, child + ON_COLS))
             both = both & op_int(p, child + ON_WAYS)
@@ -576,7 +592,7 @@ def operator_admit(address: Int, count: Int, who: String, what: String) raises -
     if (count < OW_HEAD + ON_HEAD or op_int(p, 0) != OW_MAGIC or op_int(p, 1) != OW_VERSION
             or op_int(p, OW_WORDS) != count):
         raise _damaged(who, what)
-    _node_whole(p, OW_HEAD, count, who, what)
+    _node_whole(p, OW_HEAD, count, 1, who, what)
     var root = OW_HEAD
     if (op_int(p, root + ON_WORDS) != count - OW_HEAD or op_int(p, root + ON_ROWS) != op_int(p, OW_ROWS)
             or op_int(p, root + ON_COLS) != op_int(p, OW_COLS) or op_int(p, root + ON_WAYS) != op_int(p, OW_WAYS)):

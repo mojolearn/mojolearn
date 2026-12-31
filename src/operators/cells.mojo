@@ -4,9 +4,10 @@
 vector, the one body of the device kernels (operators/device.mojo) and of the host's loops (operators/host_run.mojo). A
 matrix' row is spectral/spmv_order.mojo's, a program's element usermodel/eval.mojo's.
 
-`s` and `d` are where this vector begins. A product and a sum are the pinned float32 ones, flushed. No launch, no
-allocation, no state."""
-from checks.numerics import ftz, identical_mul
+`s` and `d` are where this vector begins. A product and a sum are the pinned float32 ones, their operands and their answer
+flushed: a caller's vector may hold a subnormal number, which Apple's GPU reads as 0 (checks/numerics.mojo `_nd_mul`, a
+program's own operations). No launch, no allocation, no state."""
+from checks.numerics import _nd_add, _nd_mul
 from operators.steps import ST_ADD, ST_CONSTANT, ST_COPY, ST_DIAGONAL, ST_MEET, ST_SCALE, ST_STAGE, ST_TERMS, ST_TURN
 from usermodel.arith import UF32P
 from usermodel.eval import _reduce_one, um_forward_element, um_sum_terms
@@ -20,11 +21,11 @@ def operator_move[KIND: Int](d: UF32P, s: UF32P, v: UF32P, alpha: Float32, first
     comptime if KIND == ST_COPY:
         d.unsafe_store(i, s.unsafe_load(i))
     elif KIND == ST_SCALE:
-        d.unsafe_store(i, ftz(identical_mul(alpha, s.unsafe_load(i))))
+        d.unsafe_store(i, _nd_mul(alpha, s.unsafe_load(i)))
     elif KIND == ST_DIAGONAL:
-        d.unsafe_store(i, ftz(identical_mul(v.unsafe_load(i), s.unsafe_load(i))))
+        d.unsafe_store(i, _nd_mul(v.unsafe_load(i), s.unsafe_load(i)))
     elif KIND == ST_ADD:
-        d.unsafe_store(i, ftz(d.unsafe_load(i) + s.unsafe_load(i)))
+        d.unsafe_store(i, _nd_add(d.unsafe_load(i), s.unsafe_load(i)))
     elif KIND == ST_TURN:
         var row = i // many
         d.unsafe_store((i - row * many) * first + row, s.unsafe_load(i))

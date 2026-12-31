@@ -31,7 +31,7 @@ from core.sparse_admit import SPARSE_CSC, SparseCsr32, SparseDesc, sparse_admit_
 from operators.words import (
     ON_AUGMENTED, ON_BLOCKS, ON_COLS, ON_DIAGONAL, ON_HEAD, ON_IDENTITY, ON_KIND, ON_KRON, ON_MATRIX, ON_POWER, ON_PRODUCT,
     OG_ADJOINT, OG_ARGS, OG_FORWARD, OG_HEAD, OG_HIGH, OG_LOW, OG_PULL, OG_THERE, ON_PROGRAM, ON_ROWS, ON_SCALED, ON_SUM,
-    ON_TURNED, ON_WORDS, OW_HEAD, OperatorView, OpWords, op_float, op_int, op_words,
+    ON_TURNED, ON_WORDS, OW_HEAD, OW_LAUNCHES, OperatorView, OpWords, op_float, op_int, op_words,
 )
 from usermodel.arith import UF32P
 from usermodel.stages import UM_RUN, um_runs, um_spare, um_stages
@@ -175,6 +175,13 @@ struct OperatorPlan(Movable):
             if self.loads[k].at == g.at and self.loads[k].address == g.address:
                 return
         self.loads.append(g)
+
+    def bounded(self, who: String) raises:
+        """Whether the steps so far are a list one product may run: asked where a power repeats its factor's (admission, once a
+        factor)."""
+        if len(self.steps) > OW_LAUNCHES:
+            raise Error("ValueError: mojolearn.sparse.linalg." + who + ": one product of this linear operator is more than "
+                + String(OW_LAUNCHES) + " launches: take a smaller power, or a matrix of the repeated factor")
 
     def put(mut self, what: Int, vectors: Int, count: Int, src: OpPlace, dst: OpPlace, leaf: Int = -1,
             alpha: Float32 = 1.0, first: Int = 0, many: Int = 0, terms: Int = 0, work: Int = 1):
@@ -331,6 +338,7 @@ def node_steps(mut plan: OperatorPlan, p: OpWords, at: Int, turned: Bool, vector
         for t in range(times):  # driver-loop: over the factors of a power
             var to = dst if t == times - 1 else (one if t % 2 == 0 else two)
             plan.words = mark
+            plan.bounded(who)
             node_steps(plan, p, body + 1, turned, vectors, now, to, who)
             now = to
     elif kind == ON_BLOCKS:
