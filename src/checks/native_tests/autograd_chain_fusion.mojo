@@ -45,6 +45,14 @@ every build, and which description is kept for the step (none without both defin
      is the first in EVERY build: four operations of five kept (three with the chain).
   3  s = sum(2 z + 2 z), z = x w, at x = (1, 2), w = (1, 1), rate 0.25: ds/dw = 4 x = (4, 8), w = (0, -1); the two equal
      scales are on the gradient's way: they stay two.
+     WITH THE CHAIN'S BACKWARD, worked from the rule as written (lane w1218 settled the two lanes' counts; autograd/
+     program_optimize.mojo `_chain_order_kept`: a chain that ends at node j takes a next step only if no operand of
+     its steps that a gradient flows to has a reader after j). Nodes: 0 z, 1 a = 2 z, 2 b = 2 z, 3 c = a + b, 4 s.
+       node 3 asks a's chain (ends at 1; its operand z flows; z's last reader so far is node 2 > 1): REFUSED;
+       node 3 asks b's chain (ends at 2; z's last reader so far is node 2, not after 2): JOINED: the chain (b, c);
+       node 4 (with the reduction's define) asks that chain (ends at 3; operands a: last reader 3; z: last reader 2): JOINED.
+     So 4 operations (z, a, the chain, s), 3 with the reduction. z's gradient is b's term then a's in the captured step
+     (last reader first) and the chain's term then a's here: the same two words added in the same order.
 
 THE DEFAULT, in every build (no experiment): a repeated operation is computed once in the part of a fit's step no
 gradient reaches. -D MOJOLEARN_GRAPH_DUPLICATES_OFF=1 and -D MOJOLEARN_GRAPH_STEP_DESCRIPTION_OFF=1 end it; the check

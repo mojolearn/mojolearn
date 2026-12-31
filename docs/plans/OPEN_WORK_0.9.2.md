@@ -2341,15 +2341,15 @@ Andrew: "we are also doing all of this ... right? and added into our plan if not
 
 | # | Item | Priority | State on 2026-12-30 | Lane track |
 |---|---|---|---|---|
-| 1 | Fusion through differentiable chains, including backward | very high | forward chain fusion written (lane w1176, off until its A/B); the backward is not | A |
-| 2 | Training memory planning and buffer reuse | very high | inference memory plan exists (phase 1); training's is not written | B |
+| 1 | Fusion through differentiable chains, including backward | very high | WRITTEN, not compiled, not run (lanes w1176, w1199; audited by w1218). Forward: behind `-D MOJOLEARN_GRAPH_CHAIN_FUSION` (the passes form chains) with `-D MOJOLEARN_GRAPH_DEFAULT_PASSES` (the default run and a fit's step read them). Backward of a chain a gradient flows through: behind `-D MOJOLEARN_GRAPH_CHAIN_BACKWARD` (needs the chain's define; refused at compile time without it). The import family's pairs as steps: `-D MOJOLEARN_GRAPH_CHAIN_PAIRS`. A Sequential's group of elementwise layers in predict: `-D MOJOLEARN_MODEL_CHAIN_FUSION` (lane w1218); its TRAINING forward is not written (the group's recorded backward on the model's tape). DECIDED BY: autograd_chain_fusion, autograd_chain_backward, autograd_chain_pairs, sequential_chain_group built with the defines (cpu, gpu); the contraction census on each vendor (the proof that no multiply meets the next step's add is a reading); then the A/B on NVIDIA of each define. WAITING ON A MACHINE: the per-class chain kernel form (only if a Metal build of a chain kernel does not finish: ~/mojolearn-evidence/w1199/next/chain_per_class.md) and chains longer than six steps (after the A/B of MOJOLEARN_GRAPH_CHAIN_FUSION: next/chain_longer.md) | A |
+| 2 | Training memory planning and buffer reuse | very high | WRITTEN, not compiled, not run (lanes w1200, w1200b; audited by w1218): ONE STEP RECORD (src/autograd/program_step_record.mojo; made by program_optimize.mojo `step_record`, once per description and trained set) and the memory plan of a fit's step behind `-D MOJOLEARN_GRAPH_STEP_PLACEMENT`: a forward value no backward reads hands its slot back after its last reader, and a gradient buffer is taken by the backward and handed back after its node's own backward. DECIDED BY: autograd_step_placement with and without the define (slots by hand), every fit's native check built with the define (weights must not move), then the A/B on NVIDIA (fit ms and peak_retained_bytes: ~/mojolearn-evidence/w1200/ab.txt). A Sequential's fit does not read the record yet (its plan stays model.mojo's own) | B |
 | 3 | Reuse forward values during backward | high | not written | C |
-| 4 | Matrix multiplication + bias + activation fusion | high | designed in phase 1 (fuse_linear), held: its equality claim to be read through | B |
-| 5 | Fuse elementwise operations into reductions | high | not written | A |
-| 6 | Constant folding with correct invalidation | high | designed in phase 1, held: its invalidation claim to be read through | B |
+| 4 | Matrix multiplication + bias + activation fusion | high | WRITTEN, not compiled, not run (lane w1200b; audited by w1218), behind `-D MOJOLEARN_GRAPH_FUSE_LINEAR`, CUT TO WHAT IS PROVED: the product the add's first operand, a (1, N) bias parameter, an input the description fixes as a matrix (not a program input), off every gradient's way. Not written: a layer that reads a program input (the rank-N routes read against LINEAR's matrix view) and a layer on a gradient's way (bits change). DECIDED BY: autograd_fuse_linear with the define (the words equal the eager session's), then the A/B on NVIDIA | B |
+| 5 | Fuse elementwise operations into reductions | high | WRITTEN, not compiled, not run (lane w1199; audited by w1218), behind `-D MOJOLEARN_GRAPH_CHAIN_FOLD` (needs the chain's define; refused at compile time without it): a chain that ends in a sum or a mean is the fold's own launches where no gradient flows; on a gradient's way the chain's launch runs and the tape reduces it. DECIDED BY: autograd_chain_fold and autograd_chain_fusion (step cases 1 and 3: 2 and 3 operations) built with the defines, then the A/B on NVIDIA | A |
+| 6 | Constant folding with correct invalidation | high | THE PART THAT NEEDS NO INVALIDATION IS WRITTEN, not compiled, not run (lane w1200b; audited by w1218), behind `-D MOJOLEARN_GRAPH_CONSTANT_FOLD`: the constants of ONE FIT (nothing survives the fit). Tests for every writer inside a fit: the update, the schedule, declared state, an in-place write by the program. NOT WRITTEN: the fold of a program's default run ACROSS CALLS. It needs a proof that every writer of a parameter's words is known (the update of every fit, Session.step, load_weights / set_params, a loaded state, a session edit, an in-place write, a device move), a bump at each and a test per way; lane w1218 found no one place every write passes and wrote no code without that proof (the sites read and the two designs that would be right: ~/mojolearn-evidence/w1218/next/fold_across_calls.md). DECIDED BY: autograd_constant_fold with and without the define, then the A/B on NVIDIA | B |
 | 7 | Optimize composed scientific solver gradients | high | PDE adjoints with checkpointing written (lane w1187); the shared stepper and SDE adjoint in flight (lane w1189); one treatment across integrate / pde / sde / optimize is not written | E |
-| 8 | Additional fast-mode arithmetic transformations | medium-high | two fast-only passes written (lane w1176), A/B owed; FMA in chains, wider folds, mixed precision not written | A (FMA), D |
-| 9 | Activation checkpointing and selective recomputation | medium-high | not written | B |
+| 8 | Additional fast-mode arithmetic transformations | medium-high | two fast-only passes written (lane w1176), A/B owed; wider folds, mixed precision: track D's row to state. TRACK A'S PART (lane w1199; audited by w1218): FMA in a chain is WRITTEN, not compiled, not run, `fast` only, in the marked fast-only module src/autograd/chain_ops_fast.mojo behind `-D MOJOLEARN_GRAPH_FAST_FMA_CHAIN` (refused in an `identical` build); DECIDED BY autograd_chain_fma_fast in a `fast` build, then its A/B | A (FMA), D |
+| 9 | Activation checkpointing and selective recomputation | medium-high | WRITTEN, not compiled, not run (lane w1200b; the checkpoint door's part applied by lane w1218), behind `-D MOJOLEARN_GRAPH_STEP_CHECKPOINT`: rows of a fit's step chosen from the step record by a count rule become checkpoint nodes whose shapes are the run's, recomputed in the backward; a step with a random operation and a chain node are left alone. A caller's stride for Program.fit (`checkpoint_every`) is a new public parameter: Andrew's (~/mojolearn-evidence/w1200/for_andrew.txt). DECIDED BY: autograd_step_checkpoint with and without the define (segments and weights by hand), then the A/B on NVIDIA (fit ms and peak_retained_bytes) | B |
 | 10 | Broader higher-order differentiation optimization | medium | not written | C |
 
 Tracks are serial inside (their items edit the same files) and parallel across: A = the chain kernels
@@ -2441,3 +2441,45 @@ tests; changing one language's syntax rebuilds that language's generation and te
 touches documentation checks; discovery touches discovery checks; an algorithm touches its own unit. Agent tooling
 reads generated metadata and the existing C interface; it adds no numerical path and no mandatory dependency to the
 core.
+
+## State of the reopened scope (2026-12-31 02:34 EST; integration branch local head b76233cf5b, NOT pushed, NOT compiled)
+
+Everything below is "written, audited by reading, merged into the one batch" unless it says otherwise. Nothing in
+the batch has been compiled or run; the last compiled and fully green commit is 50f1aabacc (CPU, 1,016 of 1,016).
+The running handoff is `~/mojolearn-evidence/HANDOFF_2026-12-31.md` (handoffs are not kept in the repo:
+docs/handoffs/README.md); its full text is also the body of the commit that added this sentence
+(`git show -s --format=%b ':/Record the December 31 Mojolearn integration handoff'`).
+
+| Area | State | What decides it next |
+|---|---|---|
+| Regression sweep (waits, uploads, serial loops, work estimates) + three audits | merged | the one compile, CPU run |
+| Device forms for what crossed the host (six groups + three audits) | merged; 19 rows still cross (listed in "After 0.9.2") | CPU run, NVIDIA device column |
+| GPU first-run repairs (stale checks) | merged | NVIDIA: the four repaired checks first |
+| PDE physical-parameter gradients | merged; schema word slip fixed (w1220) | compile, verify |
+| Shared stepper + SDE | merged | compile, verify |
+| Matrix-free linear operators | merged | compile, verify |
+| Algebraic multigrid (+ `eigen_solver='amg'` served) | merged; a coarsest level's P and R are now empty matrices, not absent | compile, verify |
+| DAE | merged; start gradient exact | compile, verify; Metal size of two kernels |
+| DDE | merged | compile, verify; Metal size of the solve kernel |
+| Finite elements | NOT NOW (held until the above run) | Andrew |
+| Optimizer phase 2 + track C (higher-order) + track D (fast folds, half precision) | merged; work-removing passes default on | compile; A/Bs on NVIDIA |
+| Optimizer track A (chain backward, chain into a fold, pairs, fast FMA chain) | merged; all behind defines | A/Bs on NVIDIA |
+| Optimizer track B (the one step record; memory plan forward + gradient buffers; kept word; checkpoint segments; linear fusion; constant fold within a fit) | merged; all behind defines | A/Bs on NVIDIA |
+| Tracks A + B read together; Sequential chain; constant fold across calls | Fable lane w1218 running | then track E (solver gradients) |
+| Exports, not imports | files and tool merged; tool's check says "it can be applied"; SWITCH NOT APPLIED | applied after the fix wave is green |
+| Agent-facing: catalog generator + core unit `catalog` | merged | real catalog never generated: sizes unmeasured |
+| Agent-facing: stable error identifiers | merged; every language exposes them | generator run is the first check of the marks |
+| Agent-facing: `Program.validate` | merged; one table the refusals and validate both read | compile, verify |
+| Agent-facing: Python type stubs | merged; variadic defect fixed at its cause | generators, mypy / pyright on the box |
+| Agent-facing: native command line | merged; Linux runtime-library need unestablished (the pack refuses if a library is missing) | CPU box; Andrew's release check if it refuses |
+| Agent-facing: language views, language pages, portability | merged; R `nn_*` constructors fixed | regenerate R; R install check on the box |
+| Agent-facing: 55 recipes (105 with other languages), skill, llms.txt, agent pages | merged; "written, not run" | recipes/run_all.py on the CPU box |
+| Template refactor ("a new language is five things") | owed; brief = the duplication list (20 pieces) | starts when the fix wave leaves the templates |
+| First integration job on the batch (regen99) | NOT green: 74 schema refusals, 50 verify tests refused, adapters not generated, merge checks | fix wave: w1220 (merged), w1221, w1222 running |
+
+Order from here: fix wave merged -> integration job until green -> real catalog and views built and measured ->
+exports switch applied -> integration job -> push -> ONE compile on the CPU box (main + fast pass; the sm_89
+identical library built there; recipes; R install check; type checkers) -> NVIDIA device column -> one fix wave.
+
+Waiting on Andrew: `Program.fit(checkpoint_every=)` (a new public parameter; not added); an AMD bug-finding pass
+(needs his word to rent); whether a coarsest multigrid level's P and R should be empty (as now) or absent.

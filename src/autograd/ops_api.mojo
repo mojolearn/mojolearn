@@ -5103,7 +5103,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             var slot = self._slot(hs[r])
             shapes.append(self.shapes[slot])
             ids.append(self.int_words[slot])
-        ckpt_check_binding(sg.program, shapes, ids)
+        ckpt_check_binding(sg.program, shapes, ids, sg.planned)
         if not sg.recompute or not self.tape.is_recording():
             return self._ckpt_inline(sg, hs, key)
         return self._ckpt_record(ci, sg, hs, key)
@@ -5145,7 +5145,8 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
             if self.int_words[slot]:
                 raise Error("ValueError: checkpoint: the segment's output " + String(k)
                             + " holds integer ids; a checkpointed segment returns floating-point values")
-            if not self.shapes[slot].same(p.out_shapes[k]):
+            # (lane w1200b's hunk, applied by lane w1218: the planner's segment has one output whose shape is the run's)
+            if not sg.planned and not self.shapes[slot].same(p.out_shapes[k]):
                 raise Error("ValueError: checkpoint: the segment's output " + String(k) + " is "
                             + shape_text(self.shapes[slot]) + " here but was captured as "
                             + shape_text(p.out_shapes[k]))
@@ -5210,7 +5211,13 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         for k in range(n_out):  # driver-loop: over the segment's outputs (sizes)
             total += out_shapes[k].count()
         rec.total = total
-        var out_fp = self.tape.reserve(self.ex, total)
+        # Lane w1200b's hunk (applied by lane w1218): THE PLANNER'S SEGMENT (`sg.planned`: one output, cut from a training
+        # step's description) has placeholder shapes: the size of its output's copy is known only after the scratch
+        # forward, so its storage is taken then, on the session's tape (the local `held` while the scratch tape stands
+        # in). Every other segment reserves here, as before.
+        var out_fp = dummy_ptr()
+        if not sg.planned:
+            out_fp = self.tape.reserve(self.ex, total)
         var reached = List[Bool](length=n_op, fill=False)
         var held = Tape()
         swap(held, self.ckpt_tape)
@@ -5219,6 +5226,9 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         try:
             self.tape.reset()
             self.tape.record()
+            # lane w1200b (the kept word; applied by lane w1218): this graph is dropped before any backward runs on it
+            # (it is recorded to learn which operands the outputs reach): its activations make no kept word
+            self.tape.forward_only()
             var leaf = List[Int](capacity=n_op)
             var leaf_t = List[Tensor](capacity=n_op)
             for d in range(n_op):  # driver-loop: over the distinct operands (leaves)
@@ -5234,6 +5244,11 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 params.append(leaf[rec.role[n_in + j]])
             var vals = self._ckpt_replay(sg, key, ins, params, temps)
             var outs = self._ckpt_outs(sg, vals)
+            if sg.planned:
+                out_shapes[0] = self.shapes[self._slot(outs[0])]
+                total = out_shapes[0].count()
+                rec.total = total
+                out_fp = held.reserve(self.ex, total)
             var roots = List[Tensor](capacity=n_out)
             var at = 0
             for k in range(n_out):  # driver-loop: over the segment's outputs (one copy each)
@@ -5452,6 +5467,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                     self.cbw.records.clear()
                 self.tape.reset()
                 self.tape.record()
+                self.tape.forward_only()  # lane w1200b (applied by lane w1218): as `_ckpt_record`'s: this graph is dropped
                 var begin = p * every
                 var end = min(begin + every, steps)
                 var leaf = List[Int](length=n_op, fill=0)

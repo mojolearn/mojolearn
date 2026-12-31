@@ -36,6 +36,12 @@ from sequence.gemm_split import gemm_split_shape
 from checks.numerics import ftz, identical_div, identical_pow64, identical_sqrt
 from autograd.tape import Tape, Tensor
 from autograd.ops import RELU, SIGMOID, TANH, SOFTMAX
+# lane w1218, THE SEQUENTIAL'S CHAIN (the note above `MODEL_CHAIN`): the chain's launch and its words, from the kernel's
+# own file (a leaf this file's units reach already); what a block layer declares is autograd/model_blocks.mojo's
+from std.sys.compile import is_defined
+from autograd.import_ops import OP_IMP_CHAIN_FWD, CHAIN_KERNEL_STEPS, CHAIN_TAPE, CHAIN_AT_SAME, chain_step_word
+from autograd.import_ops import chain_word_set
+from autograd.model_blocks import block_chain_word
 from autograd.layers import NeuralRules, layer_norm
 # TOMBSTONE: MOJOLEARN_AUTOGRAD_GATHER_EPOCH_OFF (per-batch gather, old path) folded here 2026-11-15 by
 # lane/expdel2-24-neural (owner expdel2-23-neural, autograd/data.mojo); code recoverable at 988a3742d1.
@@ -236,6 +242,37 @@ comptime HAS_DROPOUT = True
 # TOMBSTONE: MOJOLEARN_IDN_SEQ_TILED_PREDICT_OFF (old path slower: NV L40S sequential-predict 2.29 -> 2.65 ms, 1.16) deleted 2026-11-24 by lane/ab-outcome-4; code recoverable at 652b59771f.
 # Restore: git apply ~/mojolearn-evidence/experiments-removed/MOJOLEARN_IDN_SEQ_TILED_PREDICT_OFF.ab-outcome-4.patch
 comptime PREDICT_WHOLE_SET_BYTES = 1 << 30
+
+# Lane w1218 (2026-12-31), THE SEQUENTIAL'S CHAIN (the optimizer's track B, its last item; the definition:
+# ~/mojolearn-evidence/w1176/next/sequential_chain.md). A Linear takes the activation layer after it into its own
+# launch (`_absorbed_activation`). Two or more elementwise layers in a row that no Linear takes (an activation after an
+# activation, after a normalization, after a pool) ran one launch a layer. With this experiment a predict's forward
+# runs each such GROUP as ONE launch of the chain of elementwise steps (autograd/import_ops.mojo THE CHAIN,
+# OP_IMP_CHAIN_FWD: the kernel a captured Program's chain runs).
+# WHICH LAYERS: a layer that DECLARES its step word: ReLU, Sigmoid and Tanh (this file's forward: `Tape.relu`,
+# `Tape.sigmoid`, `Tape.tanh`, each one OP_AG_UNARY_FWD launch of the tape kind RELU, SIGMOID, TANH: the chain's
+# CHAIN_TAPE step of that kind), and the block layers autograd/model_blocks.mojo `block_chain_word` names (silu, gelu,
+# softplus: one OP_IMP_UNARY_FWD launch each). A group: 2 to CHAIN_KERNEL_STEPS such layers, consecutive, the first not
+# taken by the Linear before it, and no layer but the last read by a later layer (`_output_read_later`: a residual, a
+# branch, a concatenation, a block that reads an earlier output); a longer run is cut and the rest starts the next.
+# WHY THE WORDS ARE EQUAL (an `identical` build takes the define): the chain's word at an element is step S-1( ..
+# step 0(x) .. ) with each step's word flushed as the unfused launch's store and the next one's load flush it
+# (import_ops.mojo `chain_word`), and each step's function is the one the layer's own launch calls with the same kind
+# (`chain_value`: `_unary` for a tape kind, `imp_unary_value` for an import kind; none of these kinds reads a float).
+# The proof per kind is lane w1176's (~/mojolearn-evidence/w1176/fusion.md section 2); the contraction residue is the
+# chain's (autograd/program_optimize.mojo, beside MOJOLEARN_GRAPH_CHAIN_FUSION).
+# WHERE: inference alone (`train` False), the float32 topology alone (the fp16 autocast plan rounds between layers).
+# TRAINING keeps one launch a layer: a group on a gradient's way needs the chain's recorded backward on this file's
+# tape and rule set (autograd/chain_rule.mojo), which is the next piece: the plan row says so.
+# AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_MODEL_CHAIN_FUSION=1 together with -D MOJOLEARN_GRAPH_CHAIN_FUSION=1 (the
+# define the chain's kernel is compiled with; alone it is refused at compile time, `model_predict`). It exchanges L
+# launches for one of another kernel: its A/B is owed (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_MODEL_CHAIN_FUSION).
+# Without the define no statement of it is compiled: the forward's test of it is a compile-time False, and the
+# topology's two lists stay empty (no allocation).
+comptime MODEL_CHAIN = (is_defined["MOJOLEARN_MODEL_CHAIN_FUSION"]()
+                        and is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]())
+#: the kind the forward's arms never take: the layers of a group but the one the group's launch stands for
+comptime _LAYER_IN_CHAIN = -1
 
 # ---------------------------------------------------------------- description
 comptime SPEC_VERSION = 1
@@ -1269,6 +1306,15 @@ trait _ForwardTopology(Movable & Deinitable):
         """The layers the forward runs."""
         ...
 
+    def chain_at(self, i: Int) -> Int:
+        """Lane w1218 (THE SEQUENTIAL'S CHAIN): how many layers the group of elementwise layers that STARTS at layer i
+        holds (0: none starts there). Called in a build with the experiment's define alone, by the float32 forward."""
+        ...
+
+    def chain_table(self, i: Int) -> Args:
+        """The launch words of the group that starts at layer i (its step count and step words)."""
+        ...
+
     def half_check(self) raises:
         """Raise the plan's refusal (half only; the float32 topology never refuses)."""
         ...
@@ -1347,6 +1393,10 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
     var stop: Int
     #: p090n-blocks: the call's BlockKindRuntime address (0: none; set by the fit and predict that made one)
     var rt: Int
+    #: lane w1218 (THE SEQUENTIAL'S CHAIN): by layer, the length of the group that starts there (0: none) and the
+    #: group's launch words. Empty in a build without the experiment's define (never read there)
+    var chains: List[Int]
+    var chain_words: List[Args]
 
     def __init__(out self, spec: ModelSpec):
         self.stop = spec.n_layers()
@@ -1356,6 +1406,39 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
         for i in range(spec.n_layers()):  # driver-loop: operation setup over model topology
             if spec.kinds[i] == LAYER_LINEAR:
                 self.activations[i] = _absorbed_activation(spec, i)
+        self.chains = List[Int]()
+        self.chain_words = List[Args]()
+        comptime if MODEL_CHAIN:
+            # the groups, once a call, from the description alone (host words: a handful a layer)
+            var lengths = List[Int](length=spec.n_layers(), fill=0)
+            var tables = List[Args]()
+            for i in range(spec.n_layers()):  # driver-loop: over layers (description metadata)
+                tables.append(Args())
+            var at = 0
+            while at < spec.n_layers():  # driver-loop: over layers: each starts a group, is taken by a Linear, or is passed
+                var count = 0
+                var table = Args()
+                var taken = spec.kinds[at] == LAYER_LINEAR and self.activations[at] != 0
+                while (not taken and at + count < spec.n_layers()
+                       and count < CHAIN_KERNEL_STEPS):  # driver-loop: over one group's layers
+                    var word = _layer_chain_word(spec, at + count)
+                    if word < 0:
+                        break
+                    chain_word_set(table, count, word)
+                    count += 1
+                    if _output_read_later(spec, at + count - 1):
+                        break  # (a later layer reads this one's own output: it is the group's last)
+                if taken:
+                    at += 2  # (the Linear and the activation layer that rides in its launch)
+                elif count >= 2:
+                    table.i0 = count
+                    lengths[at] = count
+                    tables[at] = table
+                    at += count
+                else:
+                    at += 1
+            self.chains = lengths^
+            self.chain_words = tables^
 
     # fp16-infer-1: the trait's accessors. activation and layer_stop are the two field reads the forward made
     # before (inlined, the same loads); the half accessors are never called (every call sits under
@@ -1367,6 +1450,13 @@ struct _ModelForwardTopology(Movable, _ForwardTopology):
     @always_inline
     def layer_stop(self) -> Int:
         return self.stop
+
+    @always_inline
+    def chain_at(self, i: Int) -> Int:
+        return self.chains[i]
+
+    def chain_table(self, i: Int) -> Args:
+        return self.chain_words[i]
 
     def half_check(self) raises:
         pass
@@ -1563,6 +1653,12 @@ struct _HalfForwardTopology(Movable, _ForwardTopology):
     def layer_stop(self) -> Int:
         return self.stop
 
+    def chain_at(self, i: Int) -> Int:
+        return 0  # (lane w1218: the autocast plan rounds between layers: no group; never called)
+
+    def chain_table(self, i: Int) -> Args:
+        return Args()
+
     def half_check(self) raises:
         if self.refusal.byte_length() > 0:
             raise Error(self.refusal)
@@ -1716,6 +1812,12 @@ struct _AmpTrainTopology(Movable, _ForwardTopology):
 
     def layer_stop(self) -> Int:
         return self.stop
+
+    def chain_at(self, i: Int) -> Int:
+        return 0  # (lane w1218: as the autocast plan's: no group; never called)
+
+    def chain_table(self, i: Int) -> Args:
+        return Args()
 
     def set_stop(mut self, stop: Int):
         self.stop = stop
@@ -1916,6 +2018,18 @@ def _model_forward_prepared[E: Exec, T: _ForwardTopology](
     var draw = step * spec.draws
     while i < spec.n_layers():  # driver-loop: over layers
         var k = spec.kinds[i]
+        comptime if MODEL_CHAIN and not T.HALF:
+            # lane w1218 (THE SEQUENTIAL'S CHAIN; the note above MODEL_CHAIN): a group of elementwise layers that starts
+            # here is one launch where no gradient flows: the layers before its last leave no value (the plan made sure
+            # none is read), each takes the group's answer as its entry, and the last falls to the loop's own tail
+            if (not train and topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
+                    and not tape.requires_grad(h)):
+                var grouped = topology.chain_at(i)
+                h = _chain_group(tape, ex, h, topology.chain_table(i))
+                for g in range(grouped - 1):  # small-loop(a group's layers: at most six)
+                    outs.append(h)
+                i += grouped - 1
+                k = _LAYER_IN_CHAIN
         comptime if T.HALF:
             # fp16-infer-1: a float16-compute layer's float32 input is read as a binary16 copy
             if topology.half_cast(i):
@@ -2008,6 +2122,17 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
     var draw = step * spec.draws  # (as `_model_forward_prepared`)
     while i < topology.layer_stop():  # driver-loop: over layers
         var k = spec.kinds[i]
+        comptime if MODEL_CHAIN and not T.HALF:
+            # lane w1218 (THE SEQUENTIAL'S CHAIN): as `_model_forward_prepared`'s; the group's answer has the value's
+            # own shape, which is every layer's of the group (the tail's view of the last layer's shape is free)
+            if (not train and topology.chain_at(i) > 0 and i + topology.chain_at(i) <= topology.layer_stop()
+                    and not tape.requires_grad(h)):
+                var grouped = topology.chain_at(i)
+                h = _chain_group(tape, ex, h, topology.chain_table(i))
+                for g in range(grouped - 1):  # small-loop(a group's layers: at most six)
+                    outs.append(h)
+                i += grouped - 1
+                k = _LAYER_IN_CHAIN
         var xa = SPEC2_ARGS * i
         comptime if T.HALF:
             # fp16-infer-1: a float16-compute layer's float32 input is read as a binary16 copy
@@ -2182,6 +2307,63 @@ def _model_forward_v2[E: Exec, T: _ForwardTopology](
     # the (B, outputs) result is read densely by the loss and the prediction copy
     tape.materialize(ex, h)
     return h
+
+
+def _output_read_later(spec: ModelSpec, i: Int) -> Bool:
+    """Lane w1218 (THE SEQUENTIAL'S CHAIN): whether a layer after layer i reads layer i's own output other than as the
+    next layer's input: a residual or a branch that names it, a block that reads it (`block_reads`: a multiply, an
+    attention's key source), a concatenation that joins it. The readers `_absorbed_activation` looks for, for the same
+    reason: a launch that stands for several layers leaves no value of the ones before its last."""
+    for j in range(i + 1, spec.n_layers()):  # driver-loop: over layers (description metadata)
+        var kj = spec.kinds[j]
+        if (kj == LAYER_RESIDUAL or kj == LAYER_BRANCH) and spec.arg0[j] == i:
+            return True
+        if is_block(kj) and block_reads(kj, spec.xargs, j, i):
+            return True
+        if kj == LAYER_CONCAT:
+            for q in range(SPEC2_ARGS):  # small-loop(SPEC2_ARGS: six layer arguments): metadata, no data
+                if spec.xargs[SPEC2_ARGS * j + q] == i:
+                    return True
+    return False
+
+
+def _layer_chain_word(spec: ModelSpec, i: Int) -> Int:
+    """Lane w1218 (THE SEQUENTIAL'S CHAIN): the step word layer i DECLARES when it is one elementwise map
+    (autograd/import_ops.mojo `chain_step_word`), or -1. ReLU, Sigmoid and Tanh: the forward's `Tape.relu`,
+    `Tape.sigmoid`, `Tape.tanh` are one OP_AG_UNARY_FWD launch of the tape kind each: the chain's CHAIN_TAPE step of
+    that kind, no float. A block layer: what autograd/model_blocks.mojo `block_chain_word` says of it."""
+    var k = spec.kinds[i]
+    if k == LAYER_RELU:
+        return chain_step_word(CHAIN_TAPE, RELU, 0, CHAIN_AT_SAME, 0)
+    if k == LAYER_SIGMOID:
+        return chain_step_word(CHAIN_TAPE, SIGMOID, 0, CHAIN_AT_SAME, 0)
+    if k == LAYER_TANH:
+        return chain_step_word(CHAIN_TAPE, TANH, 0, CHAIN_AT_SAME, 0)
+    if is_block(k):
+        return block_chain_word(k, spec.xargs, i)
+    return -1
+
+
+def _chain_group[E: Exec](mut tape: Tape, mut ex: E, x: Tensor, table: Args) raises -> Tensor:
+    """Lane w1218 (THE SEQUENTIAL'S CHAIN): the layers of one group as ONE launch of the chain's kernel on x: `table`
+    holds the step count and the step words (the plan's, made once a call); this run's matrix view, x's words and the
+    output's storage are bound here, as autograd/chain_api.mojo binds them for a Program's chain. The answer has x's
+    shape and carries no gradient (the forward asks only where none flows). Compiled with the experiment's define."""
+    comptime if MODEL_CHAIN:
+        var shape = tape.shape_of(x)
+        var n = shape.count()
+        var a = table
+        a.i1 = tape.rows(x)
+        a.i2 = tape.cols(x)
+        if n < 1 or a.i1 * a.i2 != n:
+            raise Error("model: internal: a group of elementwise layers was handed a tensor without a matrix view")
+        a.p1 = tape.value_of(ex, x)
+        var output = tape.reserve(ex, n)
+        a.p0 = output
+        ex.launch[OP_IMP_CHAIN_FWD](a, n)
+        return tape.variable_nd(ex, output, shape, False)
+    else:
+        raise Error("model: a group of elementwise layers as one launch is not in this build")
 
 
 def _absorbed_activation(spec: ModelSpec, i: Int) -> Int:
@@ -5430,6 +5612,9 @@ def model_predict[E: Exec, T: _ForwardTopology = _ModelForwardTopology](
     # buffer (every row of it is written by its chunk's copy)
     var whole = bs >= N
     var dout = dummy_ptr() if whole else ex.alloc_unfilled(N * O)
+    # lane w1218 (THE SEQUENTIAL'S CHAIN): the experiment's define alone, without the define the chain's kernel is
+    # compiled with, would be silently off (an A/B arm built so times the base twice)
+    comptime assert MODEL_CHAIN or not is_defined["MOJOLEARN_MODEL_CHAIN_FUSION"](), "MOJOLEARN_MODEL_CHAIN_FUSION needs MOJOLEARN_GRAPH_CHAIN_FUSION (the chain's kernel): build with both"
     var tape = Tape()
     if _layers_write_whole(spec):
         tape.take_unfilled()

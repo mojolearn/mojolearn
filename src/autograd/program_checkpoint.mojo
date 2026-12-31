@@ -24,10 +24,10 @@
 # of the program's inputs, parameters and outputs and of no value between them, and a fit's batches differ in rows (the
 # last one is short). So a planned segment's input and output shapes are PLACEHOLDERS ((1, 1)), its parameters' shapes
 # are the program's own, and the mark tells the door to take the inputs' and the output's shapes from the tensors of the
-# call. The door's part (three small hunks in nn_ckpt.mojo and autograd/ops_api.mojo, not this lane's files) is written
-# out in ~/mojolearn-evidence/w1200/for_the_merge.txt; UNTIL IT IS APPLIED a planned node is refused IN WORDS by the
-# unchanged door at its first step (a shape that is not the placeholder's), so the experiment's define must not be
-# built before it. Nothing here is reached without the define.
+# call. The door's part (autograd/nn_ckpt.mojo CKPT_RECOMPUTE_PLANNED, `CkptSeg.planned`, `ckpt_check_binding`;
+# autograd/ops_api.mojo `_ckpt_outs`, `_ckpt_record`) was applied by lane w1218; its fault arm
+# (w1218_planned_segment_shapes_checked.patch) shows what the door did before: a planned node refused IN WORDS at the
+# fit's first step. Nothing here is reached without the define.
 #
 # AN EXPERIMENT, DEFAULT OFF: -D MOJOLEARN_GRAPH_STEP_CHECKPOINT=1 (autograd/program_step_record.mojo
 # GRAPH_STEP_CHECKPOINT; docs/apple-fast/EXPERIMENTS.md, "written, A/B owed"): it exchanges one more forward of every
@@ -41,7 +41,7 @@ from autograd.rankn import ShapeN
 from autograd.program_inference_metadata import ProgramOptimization
 from autograd.program_optimize import checkpoint_segments, _header, _args, _ints, _append
 from autograd.op_declared import OPC_CHECKPOINT, CKPT_WORD_RECOMPUTE, CKPT_PLANNED
-from autograd.nn_ckpt import ckpt_encode
+from autograd.nn_ckpt import ckpt_encode, CKPT_RECOMPUTE_PLANNED
 from autograd.nn_scan import scan_fingerprint
 
 
@@ -117,6 +117,9 @@ def checkpoint_description(mut plan: ProgramOptimization, trainable: List[Bool])
     node (the file's note). The node stands where the segment's last node stood, takes that node's source, and its
     operands are the segment's inputs, then its parameters (nn_ckpt.mojo: "the handles of the node"); every other node
     keeps its place and its words. A description with no segment is left as it is. Once per (description, trained set)."""
+    # (lane w1218: the planner's mark is written here as autograd/op_declared.mojo's number and read by the door as
+    # autograd/nn_ckpt.mojo's: two leaves that do not import each other; this file sees both)
+    comptime assert CKPT_PLANNED == CKPT_RECOMPUTE_PLANNED, "the planner's checkpoint mark and the door's differ"
     var p = plan.program.copy()
     var n = p.n_nodes()
     var segments = checkpoint_segments(p, trainable)

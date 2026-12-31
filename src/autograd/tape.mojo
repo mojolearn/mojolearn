@@ -714,8 +714,12 @@ struct Tape(Movable):
     def forward_only(mut self):
         """Say that the graph recorded from here to the next reset is dropped before any backward runs on it (a
         checkpointed segment's first pass): an activation recorded on it makes no word for a backward to read
-        (`keeps_words`). The step record's decision, STEP_RECOMPUTE, carried to the tape by who records such a graph."""
-        self._forward_only = True
+        (`keeps_words`). The step record's decision, STEP_RECOMPUTE, carried to the tape by who records such a graph.
+        (Lane w1218: the store is compiled with the kept words' define alone, as its clearing in `reset` is: a build
+        without it runs no statement here, and the checkpoint door's call costs nothing.)"""
+        comptime if KEEP_WORDS:
+            self._forward_only = True
+        return
 
     @always_inline
     def keeps_words(self) -> Bool:
@@ -795,6 +799,64 @@ struct Tape(Movable):
             self._capacities.swap_elements(self._lazy_swaps[k], self._lazy_swaps[k + 1])
             k -= 2
         self._lazy_swaps.clear()
+
+    # ---- lane w1218: WHAT A TRAINING STEP'S MEMORY PLAN ASKS OF THE TAPE. autograd/program_step_record.mojo
+    # `StepPlacement` read and wrote `_buffers`, `_capacities`, `_cursor`, `_nodes[i].value` and `_lazy` from outside
+    # this file, and autograd/chain_api.mojo read `_word_armed`: each is one of these now. Every one inlines to the
+    # field access it replaces (no call, no check added); none is called in a build without the plan's define but
+    # `fold_word_armed`, which the chain's define alone reaches. ----
+    @always_inline
+    def slots_taken(self) -> Int:
+        """How many storage slots the graph recorded so far holds: the position the next one takes."""
+        return self._cursor
+
+    @always_inline
+    def slots_made(self) -> Int:
+        """How many storage slots this tape has made in all (those in use, then those a reset left free)."""
+        return len(self._buffers)
+
+    @always_inline
+    def slot_address(self, at: Int) -> Int:
+        """The address of the buffer at slot position `at`."""
+        return Int(self._buffers[at])
+
+    @always_inline
+    def nodes_recorded(self) -> Int:
+        """How many nodes the current graph holds."""
+        return len(self._nodes)
+
+    @always_inline
+    def node_value_address(self, index: Int) -> Int:
+        """The address of the words node `index` records as its value."""
+        return Int(self._nodes[index].value)
+
+    @always_inline
+    def forget_value(mut self, index: Int):
+        """Node `index`'s words were handed back: it names no storage (the tape compares a destination with every
+        recorded value's address: `_refuse_overlap`)."""
+        self._nodes[index].value = dummy_ptr()
+
+    @always_inline
+    def exchange_slots(mut self, a: Int, b: Int):
+        """The buffers (and their capacities) at slot positions `a` and `b` change places; no word moves."""
+        self._buffers.swap_elements(a, b)
+        self._capacities.swap_elements(a, b)
+
+    @always_inline
+    def give_back_last_slot(mut self):
+        """The slot in use at the highest position is free: the next storage taken is that buffer."""
+        self._cursor -= 1
+
+    @always_inline
+    def record_lazily(mut self, on: Bool):
+        """Whether the nodes recorded from here take their gradient buffer in the backward (the note at the file's
+        head, STEP_LAZY_GRADIENTS); read by `_record` in a build with the plan's define alone."""
+        self._lazy = on
+
+    @always_inline
+    def fold_word_armed(self) -> Bool:
+        """Whether `arm_fold_word` is waiting for the next AXIS_ALL reduction recorded on this tape."""
+        return self._word_armed
 
     def arm_fold_word(mut self, dst: FP, factor: Float32):
         """AUTOGRAD_CURVE_WORD: the next AXIS_ALL sum or mean recorded on
@@ -3887,9 +3949,13 @@ struct Tape(Movable):
             if self._lazy_count > 0:
                 self._lazy_begin()
                 if not preact and self._lazy_node(self._nodes[root]) and not self._borrows(self._nodes[root]):
+                    # (lane w1218, the four takes: the buffer into a local first, then the one store into the node: a call
+                    # that takes `mut self` as the value assigned to a field reached through `self` is a form this file
+                    # compiles nowhere else)
                     var mark = self._cursor
-                    self._nodes[root].grad = self._lazy_take(
-                        ex, root, self._nodes[root].rows * self._nodes[root].cols, mark)
+                    var root_words = self._nodes[root].rows * self._nodes[root].cols
+                    var taken_root = self._lazy_take(ex, root, root_words, mark)
+                    self._nodes[root].grad = taken_root
         if preact:
             pass
         elif touched[root]:
@@ -3952,7 +4018,8 @@ struct Tape(Movable):
                     comptime if STEP_LAZY_GRADIENTS:
                         # lane w1200b: the table's first contribution, where its buffer is this walk's to take
                         if self._lazy_count > 0 and not touched[parent] and self._lazy_node(p):
-                            self._nodes[parent].grad = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            var taken_whole = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            self._nodes[parent].grad = taken_whole
                             p = self._nodes[parent]
                     first[edge] = True
                     total[edge] = True
@@ -3963,7 +4030,8 @@ struct Tape(Movable):
                     comptime if STEP_LAZY_GRADIENTS:
                         # lane w1200b: as above (an input no consumer wrote yet has no buffer until now)
                         if self._lazy_count > 0 and not touched[parent] and self._lazy_node(p):
-                            self._nodes[parent].grad = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            var taken_whole = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                            self._nodes[parent].grad = taken_whole
                             p = self._nodes[parent]
                     first[edge] = True
                     total[edge] = True
@@ -4000,7 +4068,8 @@ struct Tape(Movable):
                             # lane w1200b: the first contribution of a node recorded without a gradient buffer: its
                             # buffer is taken here, where the walk wrote into the one taken at record time
                             if self._lazy_count > 0 and self._lazy_node(p):
-                                self._nodes[parent].grad = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                                var taken_first = self._lazy_take(ex, parent, p.rows * p.cols, scratch_start)
+                                self._nodes[parent].grad = taken_first
                         else:
                             pass
                     contributions.append(self._nodes[parent].grad)

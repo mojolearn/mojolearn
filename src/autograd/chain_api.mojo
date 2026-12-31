@@ -72,6 +72,7 @@ from autograd.import_ops import (
 )
 # lane w1199: the import family's pairs as steps; a chain's own reduction; `fast`: the fused multiply-add's launch
 from autograd.import_ops import CHAIN_PAIR_IMPORT, IMP_POW, IMP_MINIMUM, IMP_MAXIMUM, IMP_EQ, IMP_AND, IMP_OR
+from autograd.import_ops import chain_word_set
 from autograd.op_declared import OPC_MINIMUM, OPC_MAXIMUM, OPC_COMPARE
 from autograd.ops import AXIS_ALL, AXIS_ROWS, AXIS_COLS, AG_FOLD_LEAF
 from autograd.chain_ops import OP_CHN_FOLD_PART, CHN_FOLD_SINGLE, OP_CHN_FWD_FMA
@@ -256,20 +257,8 @@ def _slot_bind(mut a: Args, slot: Int, buf: FP):
         a.p7 = buf
 
 
-@always_inline
-def _word_set(mut a: Args, step: Int, word: Int):
-    if step == 0:
-        a.i3 = word
-    elif step == 1:
-        a.i4 = word
-    elif step == 2:
-        a.i5 = word
-    elif step == 3:
-        a.i6 = word
-    elif step == 4:
-        a.i7 = word
-    else:
-        a.i8 = word
+# (lane w1218: the setter of a step's word is autograd/import_ops.mojo `chain_word_set`, beside the kernel's reader of it:
+# a Sequential's group of elementwise layers writes the same words, and a model's units do not reach this file)
 
 
 @always_inline
@@ -504,7 +493,7 @@ def _chain_launch[E: Exec](
         var word = chain_step_word(family, kind, slot, place, pair)
         if a1 != CHAIN_NONE and code > _C_DIV:
             word |= CHAIN_PAIR_IMPORT  # (lane w1199: the import family's pair, autograd/import_ops.mojo `chain_value`)
-        _word_set(a, step, word)
+        chain_word_set(a, step, word)
         at += 5 + ni
         f_at += nf
     # lane w1199 (THE BACKWARD's condition, before anything is launched): the buffer of every operand a gradient flows to
@@ -526,7 +515,7 @@ def _chain_launch[E: Exec](
     if fold_at >= 0:
         var fold_axis = _fold_axis(ints, fold_at)
         if (CHAIN_FOLD and wanted == 0 and pairs < CHAIN_KERNEL_FLOAT_PAIRS
-                and not (fold_axis == AXIS_ALL and tape._word_armed)):
+                and not (fold_axis == AXIS_ALL and tape.fold_word_armed())):
             return Optional[Tensor](_chain_fold(tape, ex, a, _fold_mean(ints, fold_at), fold_axis, shape, rows, cols))
     var output = tape.reserve(ex, n)
     a.p0 = output
@@ -591,7 +580,7 @@ def _fold_at(ints: List[Int], steps: Int) -> Int:
     """Where the last step's words start when the chain ends in a reduction (`chain_steps` checked the words), else -1.
     One walk over the steps' counts."""
     var at = 1
-    for _ in range(steps - 1):  # small-loop(a chain's steps: at most six before the last)
+    for step in range(steps - 1):  # small-loop(a chain's steps: at most six before the last)
         at += 5 + ints[at + 3]
     if ints[at + 2] == CHAIN_NONE and op_chain_fold(ints[at], 1, ints[at + 3], _first_int(ints, at + 4, ints[at + 3])):
         return at

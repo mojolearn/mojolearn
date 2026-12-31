@@ -29,7 +29,6 @@
 # exchanges host work a node of a step (the hand-back) for the step's peak storage, which is why a measurement decides
 # it. Without the define no statement of the plan runs: the fit's tests of it are compile-time False.
 from std.sys.compile import is_defined
-from sequence.ops import dummy_ptr
 from autograd.tape import Tape
 
 #: the fit's step hands forward values' storage back (the file's note)
@@ -38,8 +37,8 @@ comptime GRAPH_STEP_PLACEMENT = is_defined["MOJOLEARN_GRAPH_STEP_PLACEMENT"]()
 #: lane w1200b: a fit's step recomputes rows of its activations in the backward (automatic checkpointing: the decision,
 #: autograd/program_optimize.mojo `checkpoint_segments`; the rewrite and why the bits are equal,
 #: autograd/program_checkpoint.mojo). AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md
-#: MOJOLEARN_GRAPH_STEP_CHECKPOINT). ELIGIBLE in an `identical` build. It needs the checkpoint door's part
-#: (~/mojolearn-evidence/w1200/for_the_merge.txt, item 4) before it is built
+#: MOJOLEARN_GRAPH_STEP_CHECKPOINT). ELIGIBLE in an `identical` build. The checkpoint door's part (a planned
+#: segment's shapes are the run's: autograd/nn_ckpt.mojo CKPT_RECOMPUTE_PLANNED) is in the tree since lane w1218
 comptime GRAPH_STEP_CHECKPOINT = is_defined["MOJOLEARN_GRAPH_STEP_CHECKPOINT"]()
 
 #: `StepRecord.fate`
@@ -119,14 +118,24 @@ trait StepHandBack:
     def ran(mut self, mut tape: Tape, node: Int, before: Int, recorded: Int, index: Int):
         ...
 
+    def skipped(mut self, mut tape: Tape, node: Int):
+        ...
+
 
 @fieldwise_init
 struct NoHandBack(StepHandBack):
-    """Nothing is handed back: no field, and no statement of the replay calls it."""
+    """Nothing is handed back: no statement of the replay calls it. (Lane w1218: ONE field, never read, as
+    autograd/program_fold.mojo `NoConstants` has: a trait whose methods take `mut self` on a struct with no field was
+    the lane's own listed compile risk; a struct with a field under such a trait is every executor's form.)"""
+    var none: Int
+
     def begin(mut self, mut tape: Tape):
         pass
 
     def ran(mut self, mut tape: Tape, node: Int, before: Int, recorded: Int, index: Int):
+        pass
+
+    def skipped(mut self, mut tape: Tape, node: Int):
         pass
 
 
@@ -203,30 +212,32 @@ struct StepPlacement(Movable, StepHandBack):
     def begin(mut self, mut tape: Tape):
         """The step's leaves are made (a trained parameter's gradient buffer is a slot): every slot in use so far is
         kept to the step's end. Once a step."""
+        # (lane w1218: the tape is asked through its own small methods, autograd/tape.mojo "WHAT A TRAINING STEP'S
+        # MEMORY PLAN ASKS OF THE TAPE"; this struct read and wrote the tape's fields. Each inlines to the same access.)
         self.holds.clear()
-        for at in range(tape._cursor):  # driver-loop: over the slots of the step's leaves
+        for at in range(tape.slots_taken()):  # driver-loop: over the slots of the step's leaves
             self.holds.append(-1)
         self.slot.clear()
-        for at in range(len(tape._buffers)):  # driver-loop: over the tape's slots
+        for at in range(tape.slots_made()):  # driver-loop: over the tape's slots
             self.slot.append(at)
-        tape._lazy = len(self.lazy) > 0 and self.lazy[0]  # (the first node's; `ran` sets each next one's)
+        tape.record_lazily(len(self.lazy) > 0 and self.lazy[0])  # (the first node's; `ran` sets each next one's)
 
     def ran(mut self, mut tape: Tape, node: Int, before: Int, recorded: Int, index: Int):
         """Node `node` of the description ran: when it began the tape's cursor stood at `before` and the tape held
         `recorded` nodes; its value is the tape's node `index`. Its value's slot is looked for among the slots it took (a
         handful), where it will be handed back at all; then the values that die here give theirs back. Once a node of a
         step."""
-        while len(self.holds) < tape._cursor:  # driver-loop: over the slots this node took
+        while len(self.holds) < tape.slots_taken():  # driver-loop: over the slots this node took
             self.holds.append(-1)
-        while len(self.slot) < len(tape._buffers):  # driver-loop: over the slots the tape made for this node
+        while len(self.slot) < tape.slots_made():  # driver-loop: over the slots the tape made for this node
             self.slot.append(len(self.slot))
         if self.mortal[node]:
             self.place[node] = -1
             self.first[node] = recorded
-            self.stop[node] = len(tape._nodes)
-            var address = Int(tape._nodes[index].value)
-            for spot in range(before, tape._cursor):  # small-loop(the slots one operation took)
-                if Int(tape._buffers[spot]) == address:
+            self.stop[node] = tape.nodes_recorded()
+            var address = tape.node_value_address(index)
+            for spot in range(before, tape.slots_taken()):  # small-loop(the slots one operation took)
+                if tape.slot_address(spot) == address:
                     self.place[node] = spot
                     self.holds[spot] = node
                     break
@@ -240,14 +251,13 @@ struct StepPlacement(Movable, StepHandBack):
             # ones this value's own operation recorded (its value, and a node inside the operation that the value is a
             # view of): no later operation's value shares them, or the record would hold the value to the step's end
             # (`StepRecord.shared`).
-            var words = Int(tape._buffers[at])
+            var words = tape.slot_address(at)
             for t in range(self.first[gone], self.stop[gone]):  # small-loop(the tape nodes one operation recorded)
-                if Int(tape._nodes[t].value) == words:
-                    tape._nodes[t].value = dummy_ptr()
-            var last = tape._cursor - 1
+                if tape.node_value_address(t) == words:
+                    tape.forget_value(t)
+            var last = tape.slots_taken() - 1
             if at != last:
-                tape._buffers.swap_elements(at, last)
-                tape._capacities.swap_elements(at, last)
+                tape.exchange_slots(at, last)
                 self.slot.swap_elements(at, last)
                 var mover = self.holds[last]
                 self.holds[at] = mover
@@ -255,24 +265,31 @@ struct StepPlacement(Movable, StepHandBack):
                     self.place[mover] = at
                 self.moved = True
             _ = self.holds.pop()
-            tape._cursor = last
+            tape.give_back_last_slot()
             self.place[gone] = -1
         # the next node's gradient buffers: the backward's to take, or taken as it records (one store a node; False
         # after the last node, so the loss's nodes and all that follow record as before)
-        tape._lazy = node + 1 < len(self.lazy) and self.lazy[node + 1]
+        tape.record_lazily(node + 1 < len(self.lazy) and self.lazy[node + 1])
+
+    def skipped(mut self, mut tape: Tape, node: Int):
+        """Node `node` of the description did NOT run in this step (lane w1218; a constant of the fit read from its kept
+        words: autograd/program_fold.mojo, the two experiments in one replay). It took no slot and recorded no node, and
+        nothing dies at it that this step holds (its operands are parameters and constants the step did not run
+        either); but the NEXT node's gradient buffers are still the plan's to say: without this the node after a
+        constant recorded with the constant's own flag (False) and kept a buffer the plan had given to the backward."""
+        tape.record_lazily(node + 1 < len(self.lazy) and self.lazy[node + 1])
 
     def finish(mut self, mut tape: Tape):
         """Every slot back at the position it had when the step began. Before the tape's next reset, after the step's
         last allocation; one test where no slot moved."""
-        tape._lazy = False
+        tape.record_lazily(False)
         if not self.moved:
             return
-        while len(self.slot) < len(tape._buffers):  # driver-loop: over the slots made after the last node
+        while len(self.slot) < tape.slots_made():  # driver-loop: over the slots made after the last node
             self.slot.append(len(self.slot))
         for at in range(len(self.slot)):  # driver-loop: over the tape's slots
             while self.slot[at] != at:  # driver-loop: over one cycle of moved slots: each exchange puts one in its place
                 var home = self.slot[at]
-                tape._buffers.swap_elements(at, home)
-                tape._capacities.swap_elements(at, home)
+                tape.exchange_slots(at, home)
                 self.slot.swap_elements(at, home)
         self.moved = False

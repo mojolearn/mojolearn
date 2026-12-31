@@ -167,6 +167,19 @@ def test_a_nested_results_outputs_are_answered_under_dotted_names_and_only_there
     assert checks("plain", "x__mean") == [] and checks("plain", "x.mean") == ["output"]
 
 
+def test_an_estimators_node_takes_a_parameters_other_names():
+    # lane w1221: the core takes a parameter's documented other names at every construction (core/member_param_aliases.mojo)
+    boosted = {"name": "Boosted", "methods": [], "params": [{"name": "depth", "aliases": ["max_depth"]}, {"name": "rate"}]}
+    session = next(e for e in MANIFEST["estimators"] if e["name"] == "Session")
+    reader = CW.Reader(CW.tables({"functions": [], "estimators": [session, boosted]}))
+
+    def checks(name):
+        test = _session(_node("Boosted", {"@new": {name: 1}}, also={"$b": "field:outputs#0"}))
+        return sorted({check for check, _why in CW.test_problems(test, reader)})
+    assert checks("depth") == [] and checks("max_depth") == [] and checks("rate") == []
+    assert checks("max_deep") == ["argument"]
+
+
 def test_a_relation_without_a_name_is_of_a_call_of_one_output():
     # audit w1035a: core/verify_run.mojo reads it on the call's one public field, and a call of two has none
     pair = [{"name": "ids", "kind": "data"}, {"name": "far", "kind": "data"}]
