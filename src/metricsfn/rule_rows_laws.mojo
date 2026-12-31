@@ -14,6 +14,7 @@ autograd/rule_family.mojo asks a family for them.
                                                       formulas (20100 .. 20109)
   metricsfn/rules_series.mojo                         the densities that are a sum or an integral: landau, levy_stable, ksone, kstwo,
                                                       studentized_range, and Wallenius' mass (20110)
+  metricsfn/rules_series_fit.mojo                     the fits of the first five of those, for rules_likelihood.mojo
   metricsfn/rules_objects.mojo                        the distribution objects: stats.distribution_* in their arguments and in the
                                                       law's numbers, and what makes a law (20120)
 

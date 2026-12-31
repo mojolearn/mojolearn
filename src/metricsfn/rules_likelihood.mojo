@@ -25,7 +25,8 @@ of every law of metricsfn/rules_laws_table.mojo LAW_RULES.
                     order statistic have their closed forms instead when it is free:
                       expon    loc = min x, scale = mean x - loc        uniform   loc = min x, scale = max x - min x
                       halfnorm loc = min x, scale = sqrt(mean (x - loc)^2)    laplace   loc = median x, scale = mean |x - loc|
-                    Refused: method='MM' (the moments' equations), censored data, a free shape the density has no derivative in
+                    Refused: method='MM' (the moments' equations), censored data, a free shape the density has no derivative in.
+                    landau, levy_stable, ksone, kstwo and studentized_range: metricsfn/rules_series_fit.mojo
 
 RAW_MOMENTS, law | E Z^n as an expression of n and the shapes, from the Gamma and Beta integrals: x^n under the density of a power
 or a ratio of Gamma variables shifts the Gamma function's argument (gamma: Gamma(a + n) / Gamma(a)); burr, burr12, fisk, mielke
@@ -34,11 +35,17 @@ and kappa3 are x^c of a Beta prime variable; rice and foldnorm Kummer's function
 
 CARE: once per node, output and set of shapes; the loops are over shapes and an order. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall
-from autograd.function_rule_state import RuleStatement, stated_number
+from autograd.function_rule_state import RuleStatement, StatedCall, stated_number
 from autograd.function_rules_expr import rule_array_names, rule_cut, rule_row
+from core.json_schema_value import json_number_value
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_FLOAT
+from core.native_json_value import (
+    JsonDoc, JSON_ARRAY, JSON_NUMBER, JSON_OBJECT, json_count, json_float_text, json_item, json_kind, json_member, json_parse,
+)
 from metricsfn.rules_fitted import fitted_parameters
 from metricsfn.rules_law_rows import law_named
 from metricsfn.rules_laws_table import LAW_RULES
+from metricsfn.rules_series_fit import series_fitted, series_law
 
 comptime LIKELIHOOD_FIRST = 20000
 comptime _NNLF = 20000
@@ -110,11 +117,16 @@ def fn_likelihood_words(name: String) raises -> String:
     if rule == _NNLF or rule == _FIT:
         var row = String("")
         _ = rule_row(LAW_RULES, rule_cut(name, ord("."))[1], row)
-        # (a density that is a sum or an integral has the first derivative, metricsfn/rules_series.mojo, and not the second that a
-        # fit reads; ksone's and kstwo's whole n is an entry of theta, which a rule cannot read)
-        if rule_cut(row, ord("|"))[2] == "none" and (rule == _FIT or name.startswith("stats.ks")):
+        # (a density that is a sum or an integral: metricsfn/rules_series.mojo, and rules_series_fit.mojo of a fit)
+        var law = rule_cut(name, ord("."))[1].copy()
+        if rule_cut(row, ord("|"))[2] == "none" and rule == _FIT and not series_law(law):
             return (String(". The derivatives of this distribution's density that it is made of have no rule here: ")
                     + "its rule serves no argument")
+        if (law == "ksone" or law == "kstwo") and rule == _FIT:
+            return String(". Its rule serves data, fitted by maximum likelihood with n given as f0: n is a whole number, which the ") + (
+                "data move by jumps")
+        if law == "ksone" or law == "kstwo":
+            return String(". Its rule serves x, with theta given as numbers: theta holds n, a whole number")
     if rule == _NNLF:
         return String(". Its rule serves x, and theta where the log density has a derivative in every shape parameter")
     if rule == _MOMENT:
@@ -154,7 +166,7 @@ def fn_likelihood_state(rule: Int, call: RuleCall, mut s: RuleStatement) raises 
     if call.output != 0:
         return -1
     if rule == _NNLF:
-        return _nnlf(s, law, columns, shapes)
+        return _nnlf(call, s, law, columns, shapes)
     if rule == _MOMENT:
         var order = 0.0
         if not stated_number(call, String("order"), order) or order < 0.0 or order > 32.0 or order != Float64(Int(order)):
@@ -173,11 +185,45 @@ def _law_args(call: RuleCall, mut s: RuleStatement, shapes: List[String]) raises
     return found^
 
 
-def _nnlf(mut s: RuleStatement, law: String, columns: List[String], shapes: List[String]) raises -> Int:
+def _nnlf_of_whole(call: RuleCall, mut s: RuleStatement, law: String, x: Int) raises -> Int:
+    """The likelihood of a law whose shape is a whole number n, which says how many terms its density has (metricsfn/rules_series.mojo):
+    theta = (n, loc, scale) as the call wrote its numbers, a tensor's being this call's alone."""
+    if x < 0 or s.wants(String("theta")) or call.arguments.byte_length() == 0:
+        return -1
+    var doc = JsonDoc()
+    var raw = List[UInt8](capacity=call.arguments.byte_length())
+    raw.extend(call.arguments.as_bytes())
+    var at = json_member(doc, json_parse(doc, raw), String("theta"))
+    if at >= 0 and json_kind(doc, at) == JSON_OBJECT:
+        at = json_member(doc, at, String("@array"))
+    if at < 0 or json_kind(doc, at) != JSON_ARRAY or json_count(doc, at) != 3:
+        return -1
+    var numbers = List[Float64]()
+    for k in range(3):  # small-loop(theta's entries)
+        var one = json_item(doc, at, k)
+        if json_kind(doc, one) != JSON_NUMBER:
+            return -1
+        numbers.append(json_number_value(doc.text[one].copy()))
+    var line = s.p.line(x)
+    var named: List[String] = [String("n")]
+    var values: List[SchemaValue] = [SchemaValue(SCHEMA_VALUE_FLOAT, numbers[0], String(""))]
+    var path = String("stats.") + law + ".logpdf"
+    var keys: List[String] = [String("x"), String("loc"), String("scale")]
+    var args: List[Int] = [line, s.constant(numbers[1]), s.constant(numbers[2])]
+    var members = String("\"x\": {\"@input\": 0}, \"loc\": {\"@input\": 1}, \"scale\": {\"@input\": 2}, \"n\": {\"@array\": ")
+    var each = s.p.call(path, args, members + json_float_text(numbers[0]) + "}", s.p.dims(line))
+    # (n is an array of the call, and a number to the density's rule: `stated_number`)
+    s.calls.append(StatedCall(each, path, String(""), keys, args, named, values, 0))
+    return s.p.scale(s.total(each), Float32(-1))
+
+
+def _nnlf(call: RuleCall, mut s: RuleStatement, law: String, columns: List[String], shapes: List[String]) raises -> Int:
     var theta = s.arg(String("theta"))
     var x = s.arg(String("x"))
     var count = len(shapes) + 2
-    if theta < 0 or x < 0 or law == "ksone" or law == "kstwo" or s.p.shapes[theta].count() != count:
+    if law == "ksone" or law == "kstwo":
+        return _nnlf_of_whole(call, s, law, x)
+    if theta < 0 or x < 0 or s.p.shapes[theta].count() != count:
         return -1
     if s.wants(String("theta")):
         var marks = rule_cut(columns[1], ord(","))
@@ -408,7 +454,8 @@ def _fit(call: RuleCall, mut s: RuleStatement, law: String, columns: List[String
     var data = s.arg(String("data"))
     var count = len(shapes) + 2
     var method = call.text("method", String("MLE"))
-    if (data < 0 or columns[2] == "none" or call.output >= count or (method != "MLE" and method != "mle")
+    var series = columns[2] == "none" and series_law(law)
+    if (data < 0 or (columns[2] == "none" and not series) or call.output >= count or (method != "MLE" and method != "mle")
             or call.truth("censored", False)):
         return -1
     var marks = rule_cut(columns[1], ord(","))
@@ -440,7 +487,7 @@ def _fit(call: RuleCall, mut s: RuleStatement, law: String, columns: List[String
     var theta = List[Int]()
     for j in range(count):  # small-loop(the law's parameters)
         theta.append(s.p.line(s.others[j]))
-    var moved = fitted_parameters(s, columns, shapes, x, theta, free, -1)
+    var moved = series_fitted(call, s, law, x, theta, free) if series else fitted_parameters(s, columns, shapes, x, theta, free, -1)
     if len(moved) == 0:
         return -1
     return s.p.add(s.p.line(s.answer), s.p.sub(moved[place], theta[place]))
