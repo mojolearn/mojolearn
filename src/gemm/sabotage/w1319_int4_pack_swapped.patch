@@ -1,0 +1,12 @@
+diff --git a/gemm/operand_cells.mojo b/gemm/operand_cells.mojo
+--- a/gemm/operand_cells.mojo
++++ b/gemm/operand_cells.mojo
+@@ -528,7 +528,7 @@
+             var high = UInt32(0)
+             if 2 * at + 1 < last:
+                 high = operand_pack_word[KIND](x.unsafe_load(2 * at + 1), scale, limit)
+-            codes.unsafe_store(at, (low | (high << 4)).cast[T]())
++            codes.unsafe_store(at, (high | (low << 4)).cast[T]())  # SABOTAGE w1319-int4-pack-swapped: the first code of a byte in its high four bits, int4 and fp4, both columns
+     else:
+         var s = scale
+         comptime if operand_is_integer(KIND):

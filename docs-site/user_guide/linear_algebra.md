@@ -5,7 +5,7 @@
 
 | Use | Names |
 |---|---|
-| Products | `matmul`, `matmul_bf16`, `matmul_int8`, `matmul_int15`, `matmul_fp8` (with `to_fp8`, `from_fp8`) |
+| Products | `matmul`, `matmul_bf16`, `matmul_int8`, `matmul_int15`, `matmul_fp8` (with `to_fp8`, `from_fp8`), `matmul_int4` (with `quantize_int4`, `dequantize_int4`) |
 | Compact storage of float32 values | `to_bf16`, `from_bf16`, `quantize_int8`, `dequantize_int8`, `to_mxfp8`, `from_mxfp8`, `to_mxfp4`, `from_mxfp4` |
 | Factorizations | `qr`, `eigh`, `eigvalsh`, `eigh_tridiagonal`, `eigvalsh_tridiagonal`, `svd`, `svdvals`, `cholesky`, `cho_factor`, `lu`, `lu_factor`, `polar` |
 | General eigenvalue problems | `eig`, `eigvals`, `schur`, `hessenberg` |
@@ -465,6 +465,25 @@ element format, or as float32 numbers; one operand at least is codes.
 * A scale or an element format given for a float32 operand is refused.
 
 In `identical` mode the bits are the same on the CPU and on every GPU.
+
+## Matrices of 4-bit integers
+
+```python
+a = np.array([[1.0, 2.0, 3.0], [0.0, -7.0, 3.5]], dtype=np.float32)
+codes, exponents = linalg.quantize_int4(a)              # codes (2, 2) uint8, two integers a byte; exponents (2,) int32
+linalg.dequantize_int4(codes, exponents, count=3)       # [[1., 2., 3.], [0., -7., 4.]]
+b = np.array([[1.0, 0.0, -1.0], [2.0, 2.0, 2.0]], dtype=np.float32)
+linalg.matmul_int4((codes, exponents), b)               # a @ b.T: [[-2., 12.], [-4., -6.]]
+```
+
+`quantize_int4` rounds each row to integers from -7 to 7 times one power of two, as `quantize_int8` does with -127 to 127.
+`matmul_int4` multiplies rows by rows, `a @ b.T`; an operand is the pair `quantize_int4` returned, or a float32 matrix that
+it rounds itself.
+
+* Each cell is an exact integer sum, turned to float32 once: no order of adding can change it.
+* A row of odd length fills half of its last byte; `count` tells `dequantize_int4` so.
+* A row that holds a NaN is NaN when it is read back or multiplied.
+* The codes take an eighth of float32's memory, and four bytes a row.
 
 ## Sign conventions
 
