@@ -988,7 +988,7 @@ roc_auc|roc_auc_score|+|decisions
 """
 
 
-def _metric_of(score: String, mut metric: String, mut why: String) -> Float32:
+def _metric_of(score: String, mut metric: String, mut why: String) raises -> Float32:
     """The function of metrics the scorer `score` is, and its sign (SCORERS); no function, and `why`, for one that reads no predicted
     values."""
     var row = String("")
