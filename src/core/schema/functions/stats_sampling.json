@@ -195,7 +195,8 @@
       "doc": "How far a FastGeneratorInversion is off, scipy.stats.sampling.FastGeneratorInversion.evaluate_error(size, random_state, x_error): the largest |cdf(ppf(u)) - u| over size uniform numbers, and with x_error the largest distance of ppf(u) from the distribution's own quantile, over the quantile's size where that is above 1.",
       "note": "sampling/draws.mojo `errors_of`.",
       "signature": ["table", "dist", "size", "random_state", "x_error", "*", "loc", "scale", "device"],
-      "arrays": ["table", {"like": "dist", "optional": false}, "loc", "scale"],
+      "python_required": ["dist"],
+      "arrays": ["table", "dist", "loc", "scale"],
       "params": [
         {"name": "size", "type": "number", "default": 100000, "truncate": true, "pack": {"int": 91}, "kind_texts": ["", "", "TypeError: mojolearn.stats.sampling: size must be a number, got bool", "TypeError: mojolearn.stats.sampling: size must be a number, got str", "TypeError: mojolearn.stats.sampling: size must be a number, got NoneType"], "stage": "construct", "value": "int", "doc": "The uniform numbers tried, 1000 or more."},
         "random_state",
