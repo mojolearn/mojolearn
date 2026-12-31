@@ -1,0 +1,7 @@
+diff --git a/control/rules_control.mojo b/control/rules_control.mojo
+--- a/control/rules_control.mojo
++++ b/control/rules_control.mojo
+@@ -790,2 +790,2 @@
+-    r.give(x_at, bar)
++    r.give(x_at, r.backward.scale(bar, Float32(2)))  # SABOTAGE (w1296-rule-trajectory)
+     if args_bar >= 0:

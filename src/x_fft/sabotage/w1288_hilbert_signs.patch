@@ -1,0 +1,19 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -257,11 +257,11 @@
+             return CW(D64_ZERO, D64_ZERO)
+-        var im = D64_ONE
++        var im = dneg(D64_ONE)  # SABOTAGE w1288-hilbert-signs: hilbert, and below tilbert, itilbert and ihilbert
+         comptime if OP == PACK_TILBERT:
+             var p = dmul(a, dfrom_int(m))
+-            im = _ratio[False, True](p, p)
++            im = dneg(_ratio[False, True](p, p))
+         elif OP == PACK_ITILBERT:
+             var p = dmul(a, dfrom_int(m))
+-            im = dneg(_ratio[True, False](p, p))
++            im = _ratio[True, False](p, p)
+         elif OP == PACK_IHILBERT:
+-            im = dneg(D64_ONE)
++            im = D64_ONE
+         elif OP == PACK_CS:

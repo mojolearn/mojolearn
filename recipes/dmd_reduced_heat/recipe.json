@@ -1,0 +1,8 @@
+{
+  "title": "Forecast a simulated heat equation with a reduced model of three modes",
+  "keywords": ["dynamic mode decomposition", "dmd", "pydmd", "reduced order model", "surrogate", "forecast", "koopman", "heat equation", "pde", "snapshots", "scientific computing"],
+  "operations": ["dmd.DMD", "pde.heat"],
+  "device": "any",
+  "expects": "the three decays of the scheme by hand within 0.001, and snapshots 20 to 39 within 0.005 of the full simulation",
+  "languages": ["python"]
+}

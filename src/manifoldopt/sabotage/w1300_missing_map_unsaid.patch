@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifoldopt_entry.mojo b/manifoldopt/manifoldopt_entry.mojo
+--- a/manifoldopt/manifoldopt_entry.mojo
++++ b/manifoldopt/manifoldopt_entry.mojo
+@@ -254,3 +254,3 @@
+         var lacks = s.man.lacks(which != OF_EXP)
+-        if lacks.byte_length() > 0:
++        if lacks.byte_length() > 1000:  # SABOTAGE (w1300-missing-map-unsaid)
+             raise Error("NotImplementedError: " + s.where + ": " + lacks + " has no " + ("exponential map" if which == OF_EXP else

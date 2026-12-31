@@ -1,0 +1,9 @@
+diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
+--- a/pce/pce_fn_entry.mojo
++++ b/pce/pce_fn_entry.mojo
+@@ -398,4 +398,4 @@
+         for d in range(variables):  # small-loop(the variables)
+             for k in range(1, degrees[j * variables + d] + 1):  # small-loop(the degrees)
+-                norm = dmul(norm, recurrence.two[d * each + k])
++                norm = recurrence.two[d * each + k]  # SABOTAGE w1297-norm-lost
+         if not (dgt(norm, D64_ZERO) and dle(norm, dw(1e300))):

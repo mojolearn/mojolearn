@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -322,4 +322,4 @@
+     var outputs = _whole(p, PL_K)
+     var total = D64_ZERO
+-    for j in range(1, _whole(p, PL_P)):  # small-loop(the polynomials but the constant)
++    for j in range(0, _whole(p, PL_P)):  # SABOTAGE w1297-variance-with-mean
+         total = dadd(total, dmul(gamma[unsafe_offset=j * outputs + k], gamma[unsafe_offset=j * outputs + l]))

@@ -162,6 +162,41 @@ def test_the_engines_are_of_the_type_qmcengine():
         check_engine_type(object, kinds, others)
 
 
+def check_sparse_families(sparse, isspmatrix):
+    """lane w1287: a csr_array is an array and no older matrix, a csr_matrix the reverse; each test names one format."""
+    formats = ("csr", "csc", "coo", "bsr", "dia", "dok", "lil")
+    for form in formats:
+        array = getattr(sparse, form + "_array")([[1.0, 0.0], [0.0, 2.0]])
+        older = getattr(sparse, form + "_matrix")([[1.0, 0.0], [0.0, 2.0]])
+        assert isinstance(array, sparse.sparray) and not isinstance(array, sparse.spmatrix)
+        assert isinstance(older, sparse.spmatrix) and not isinstance(older, sparse.sparray)
+        assert not isspmatrix(array) and isspmatrix(older)
+        assert sparse.issparse(array) and sparse.issparse(older)
+        for other in formats:
+            test = getattr(sparse, "isspmatrix_" + other)
+            assert test(older) is (other == form) and test(array) is False
+    assert not isspmatrix([[1.0]]) and not isinstance([[1.0]], (sparse.sparray, sparse.spmatrix))
+
+
+def test_the_sparse_classes_are_of_their_two_families():
+    sparse = ml.sparse
+    check_sparse_families(sparse, sparse.isspmatrix)
+    with pytest.raises(AssertionError):  # the fault: every sparse matrix counts as an older one
+        check_sparse_families(sparse, lambda x: isinstance(x, (sparse.sparray, sparse.spmatrix)))
+    for base in (sparse.sparray, sparse.spmatrix):
+        with pytest.raises(TypeError, match="is a base class"):
+            base([[1.0]])
+        with pytest.raises(TypeError, match="cannot subclass"):
+            type("Own", (base,), {})
+    assert issubclass(sparse.SparseEfficiencyWarning, sparse.SparseWarning) and issubclass(sparse.SparseWarning, Warning)
+
+
+def test_the_resampling_methods_are_in_stats():
+    """lane w1287: scipy.stats has them; one class under two paths."""
+    for name in ("PermutationMethod", "MonteCarloMethod", "BootstrapMethod"):
+        assert getattr(ml.stats, name) is getattr(ml, name) and name in ml.stats.__all__
+
+
 def check_two_calls(result):
     """Twenty draws and then thirty are fifty, as SciPy's SobolResult.bootstrap adds to its `_bootstrap_result`."""
     whole = result().bootstrap(n_resamples=50)
@@ -200,6 +235,13 @@ def test_fit_error_and_the_warnings():
     error = rt._exception("UNURANError: the density is not T-concave")
     assert isinstance(error, ml.stats.sampling.UNURANError) and isinstance(error, RuntimeError)
     assert isinstance(rt._exception("OdrError: cannot restart: run() has not been called before"), ml.odr.OdrError)
+    # scipy.io's four, each still the class that was raised before it
+    for word, module in (("FortranFormattingError", ml.io), ("MatReadError", ml.io), ("MatWriteError", ml.io),
+                         ("ParseArffError", ml.io.arff)):
+        error = rt._exception(word + ": the file is no such file")
+        assert isinstance(error, getattr(module, word)) and isinstance(error, ValueError)
+        assert str(error) == "the file is no such file" and error.code == "INVALID_ARGUMENT"
+    assert issubclass(ml.io.arff.ParseArffError, ml.io.arff.ArffError) and issubclass(ml.io.arff.ArffError, OSError)
     for name in ("ConstantInputWarning", "NearConstantInputWarning"):
         assert issubclass(getattr(ml.stats, name), ml.stats.DegenerateDataWarning)
     assert issubclass(ml.stats.DegenerateDataWarning, RuntimeWarning)

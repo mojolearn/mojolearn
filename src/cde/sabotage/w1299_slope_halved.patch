@@ -1,0 +1,9 @@
+diff --git a/cde/solve_body.mojo b/cde/solve_body.mojo
+--- a/cde/solve_body.mojo
++++ b/cde/solve_body.mojo
+@@ -147,4 +147,4 @@
+             for j in range(c):
+                 acc = pk_fma(v[unsafe_offset=i * c + j], ws[unsafe_offset=dx + j], acc)
+-            ws[unsafe_offset=f_at + i] = acc
++            ws[unsafe_offset=f_at + i] = pk_m(Float32(0.5), acc)  # SABOTAGE (w1299-slope-halved)
+

@@ -1,0 +1,565 @@
+{
+  "module": "sindy",
+  "declares": {"repeatable": ["polynomial_library", "fourier_library", "identity_library", "concat_library", "tensored_library", "generalized_library", "pde_library", "finite_difference", "smoothed_finite_difference", "spectral_derivative", "stlsq", "sr3", "ssr", "frols", "constrained_sr3", "library_transform", "library_transform_vjp", "library_feature_names", "differentiate", "sparse_regression", "sparse_regression_vjp", "fit_model", "fit_model_vjp", "predict_model", "predict_model_vjp", "score_model", "score_model_vjp", "simulate_model", "model_equations", "model_feature_names", "model_coefficients"]},
+  "source": "lane w1292 (2026-12-31; docs/plans/OPEN_WORK_0.9.2.md, The wave of 2026-01-01): the sparse identification of nonlinear dynamics with PySINDy's names (SINDy and its feature libraries, differentiation methods and optimizers). Searched before adding (src/core/schema, docs/plans/CAPABILITY_AUDIT_2026-12-21.md): no thresholded least squares, no relaxed regression and no table of candidate functions; differentiate.derivative takes a function and not samples, signal.savgol_filter one window at a time in float32; linear_model's Lasso and OrthogonalMatchingPursuit are other regressions, offered to the same table by library_transform. Used and not written again: the evaluator of saved programs, the small Cholesky and substitution cells, the random streams, integrate.solve_ivp.",
+  "note": "sindy/admit.mojo states the request: of array k its dtype word at int 10 k, its rank at 10 k + 1, its extents from 10 k + 2 on. A library, a differentiation method and an optimizer are one uint32 array each (sindy/words.mojo PK_*), which the objects hold and stand for. A model is its settings and its coefficients, an array: nothing is an object the core holds.",
+  "shared": {
+    "function": {
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "entry": {"table": "mojolearn.sindy.functions.v1", "layout": "descriptor", "host": "sindy/sindy_entry.mojo sindy_fn_entry_v1", "device": "sindy/sindy_entry.mojo sindy_fn_entry_v1", "addresses": 24, "ints": 240, "floats": 6},
+      "entry_result": true,
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
+    },
+    "arrays": {
+      "x": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "dtype_pack": {"int": 0}, "doc": "The measured states, (samples, states), one sample a row in the order of time; (samples,) for one state; or, with a PDELibrary, a field, (places .., samples, states)."},
+      "t": {"role": "times", "optional": true, "device_read": ["F64", "F32"], "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 11}, "extents_pack": {"int": 12}, "dtype_pack": {"int": 10}, "doc": "The times of the samples, (samples,), rising; or one number, the step between two of them. None is t_default. With lengths, the times of each trajectory one behind another."},
+      "x_dot": {"role": "data", "optional": true, "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 21}, "extents_pack": {"int": 22}, "dtype_pack": {"int": 20}, "doc": "The derivative of the states in time, of x's shape, where it was measured. None: differentiation_method makes it from x and t."},
+      "u": {"role": "data", "optional": true, "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 31}, "extents_pack": {"int": 32}, "dtype_pack": {"int": 30}, "doc": "Control inputs, (samples, controls), or (samples,) for one: inputs of the library behind the states."},
+      "coef": {"role": "parameters", "optional": true, "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 41}, "extents_pack": {"int": 42}, "dtype_pack": {"int": 40}, "doc": "The model's coefficients, (states, features), a row an equation, as fit answers them. A model without any raises NotFittedError."},
+      "feature_library": {"role": "model", "optional": true, "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 51}, "extents_pack": {"int": 52}, "dtype_pack": {"int": 50}, "dtype_text": "TypeError: mojolearn.sindy.{fn}: {name} has dtype {dtype_name}; it is a library of mojolearn.sindy (PolynomialLibrary(...)), or the uint32 array one holds", "doc": "The candidate functions: a library of this module, or the uint32 array it holds. None is PolynomialLibrary(), the products up to degree 2."},
+      "optimizer": {"role": "model", "optional": true, "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "dtype_text": "TypeError: mojolearn.sindy.{fn}: {name} has dtype {dtype_name}; it is an optimizer of mojolearn.sindy (STLSQ(...)), or the uint32 array one holds", "doc": "The sparse regression: an optimizer of this module, or the uint32 array it holds. None is STLSQ()."},
+      "differentiation_method": {"role": "model", "optional": true, "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 7}, "rank_pack": {"int": 71}, "extents_pack": {"int": 72}, "dtype_pack": {"int": 70}, "dtype_text": "TypeError: mojolearn.sindy.{fn}: {name} has dtype {dtype_name}; it is a differentiation method of mojolearn.sindy (FiniteDifference(...)), or the uint32 array one holds", "doc": "How the derivative in time is taken from the samples, whatever axis the method names: a differentiation method of this module, or the uint32 array it holds. None is FiniteDifference(), of order 2."},
+      "grad": {"role": "gradient", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 8}, "rank_pack": {"int": 81}, "extents_pack": {"int": 82}, "dtype_pack": {"int": 80}, "doc": "The number's gradient in the answer, of the answer's shape."},
+      "lengths": {"role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 9}, "rank_pack": {"int": 91}, "extents_pack": {"int": 92}, "doc": "The samples of each trajectory, where x holds several one behind another: no difference is taken across two of them. None: one trajectory."},
+      "theta": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 10}, "rank_pack": {"int": 101}, "extents_pack": {"int": 102}, "dtype_pack": {"int": 100}, "doc": "The features, (samples, features), as library_transform answers them or of your own."},
+      "y": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "dtype_pack": {"int": 110}, "doc": "The targets, (samples,) or (samples, targets)."},
+      "initial_guess": {"role": "parameters", "optional": true, "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 12}, "rank_pack": {"int": 121}, "extents_pack": {"int": 122}, "dtype_pack": {"int": 120}, "doc": "Coefficients to begin from, of coef's shape: a feature whose number is 0 in it is left out from the start, and SR3 begins its turns there. None: every feature, and least squares."},
+      "x0": {"role": "data", "device_read": ["F32"], "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 16}, "rank_pack": {"int": 161}, "extents_pack": {"int": 162}, "dtype_pack": {"int": 160}, "doc": "The state at the first time, (states,)."},
+      "libraries": {"role": "data", "list": true, "python_list": true, "any_rank": true, "min_items": 1, "min_text": "ValueError: mojolearn.sindy: libraries must hold at least one library", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 19}, "doc": "The libraries, a list."}
+    },
+    "params": {
+      "include_bias": {"type": "truthy", "default": true, "pack": {"int": 193}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the constant 1 is the first feature."},
+      "order": {"type": "number", "integral_only": true, "default": 2, "pack": {"int": 203}, "kind_texts": ["", "TypeError: mojolearn.sindy: order must be an int, got float", "TypeError: mojolearn.sindy: order must be an int, got bool", "TypeError: mojolearn.sindy: order must be an int, got str", "TypeError: mojolearn.sindy: order must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order of accuracy: the error of a derivative falls with this power of the step. From 1 to 16."},
+      "d": {"type": "number", "integral_only": true, "default": 1, "pack": {"int": 204}, "kind_texts": ["", "TypeError: mojolearn.sindy: d must be an int, got float", "TypeError: mojolearn.sindy: d must be an int, got bool", "TypeError: mojolearn.sindy: d must be an int, got str", "TypeError: mojolearn.sindy: d must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "Which derivative, from 1 to 8. A model takes the first."},
+      "axis": {"type": "number", "integral_only": true, "default": 0, "pack": {"int": 205}, "kind_texts": ["", "TypeError: mojolearn.sindy: axis must be an int, got float", "TypeError: mojolearn.sindy: axis must be an int, got bool", "TypeError: mojolearn.sindy: axis must be an int, got str", "TypeError: mojolearn.sindy: axis must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The axis the samples follow each other along."},
+      "is_uniform": {"type": "truthy", "default": false, "pack": {"int": 206}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "In the reference, that the samples are equally spaced, which saves it the weights of each sample: the weights are made for each sample's own neighbours here, so the answer is the same."},
+      "drop_endpoints": {"type": "truthy", "default": false, "pack": {"int": 207}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the samples at the ends of a trajectory, whose derivative is one-sided, are left out of a fit; differentiate answers NaN there."},
+      "periodic": {"type": "truthy", "default": false, "pack": {"int": 208}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the axis goes round: the sample after the last one is the first, a first step further."},
+      "alpha": {"type": "number", "default": 0.05, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: alpha must be a real number, got bool", "TypeError: mojolearn.sindy: alpha must be a real number, got str", "TypeError: mojolearn.sindy: alpha must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The ridge penalty of each regression, alpha times the sum of the squared coefficients."},
+      "normalize_columns": {"type": "truthy", "default": false, "pack": {"int": 212}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether every feature is divided by its length first: thresholds and penalties then see the scaled coefficients. The answer is in the features' own units."},
+      "kappa": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"235": 0}}, {"accept": "number", "words": {"235": 1, "240": "value"}}], "kind_texts": ["", "", "TypeError: mojolearn.sindy: kappa must be a real number or None, got bool", "TypeError: mojolearn.sindy: kappa must be a real number or None, got str", ""], "stage": "construct", "value": "float|None", "doc": "The price of a term: of the steps' models the one with the least sum of squared errors plus kappa times the condition number of the features times the number of terms is answered. None is 0, the least error alone."},
+      "reg_weight_lam": {"type": "number", "default": 0.005, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: reg_weight_lam must be a real number, got bool", "TypeError: mojolearn.sindy: reg_weight_lam must be a real number, got str", "TypeError: mojolearn.sindy: reg_weight_lam must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The weight lam of the regularizer. With 'L0' a coefficient below sqrt(2 lam nu) is set to 0."},
+      "regularizer": {"type": "enum", "default": "L0", "pack": {"int": 214}, "spellings": {"L0": 0, "l0": 0, "L1": 1, "l1": 1, "L2": 2, "l2": 2}, "enum_text": "NotImplementedError: mojolearn.sindy: regularizer {repr} is not available: use 'L0', 'L1' or 'L2'", "kind_texts": ["TypeError: mojolearn.sindy: regularizer must be a str, got int", "TypeError: mojolearn.sindy: regularizer must be a str, got float", "TypeError: mojolearn.sindy: regularizer must be a str, got bool", "", "TypeError: mojolearn.sindy: regularizer must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "'L0', the number of coefficients that are not 0; 'L1', the sum of their sizes; 'L2', of their squares."},
+      "relax_coeff_nu": {"type": "number", "default": 1.0, "pack": {"float": 1}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: relax_coeff_nu must be a real number, got bool", "TypeError: mojolearn.sindy: relax_coeff_nu must be a real number, got str", "TypeError: mojolearn.sindy: relax_coeff_nu must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The relaxation nu: how loosely the sparse coefficients follow those of the least squares."},
+      "tol": {"type": "number", "default": 1e-05, "pack": {"float": 2}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: tol must be a real number, got bool", "TypeError: mojolearn.sindy: tol must be a real number, got str", "TypeError: mojolearn.sindy: tol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The turns end when the sum of the squared changes of the sparse coefficients is below it."},
+      "feature_names": {"type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.sindy: feature_names must be a list of str or None, got int", "TypeError: mojolearn.sindy: feature_names must be a list of str or None, got float", "TypeError: mojolearn.sindy: feature_names must be a list of str or None, got bool", "TypeError: mojolearn.sindy: feature_names must be a list of str or None, got str", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "The inputs' names, of the states or of the states and the controls. None names them x0, x1, .. and u0, u1, .."},
+      "t_default": {"type": "number", "default": 1.0, "pack": {"float": 3}, "kind_texts": ["", "", "TypeError: mojolearn.sindy: t_default must be a real number, got bool", "TypeError: mojolearn.sindy: t_default must be a real number, got str", "TypeError: mojolearn.sindy: t_default must be a real number, got NoneType"], "min": {"value": 0, "inclusive": false, "text": "ValueError: mojolearn.sindy: t_default must be positive"}, "stage": "construct", "value": "float", "doc": "The step between two samples where t is not given."},
+      "discrete_time": {"type": "truthy", "default": false, "pack": {"int": 229}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the model answers the next state and not the derivative: x[k + 1] = f(x[k])."},
+      "n_control_features": {"type": "union", "default": null, "forms": [{"accept": "none", "words": {"236": -1}}, {"accept": "int", "words": {"236": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sindy: n_control_features must be an int or None, got float", "TypeError: mojolearn.sindy: n_control_features must be an int or None, got bool", "TypeError: mojolearn.sindy: n_control_features must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The control inputs the library was given behind the states. None: the smallest number of them with which the library has coef's columns."},
+      "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}
+    }
+  },
+  "functions": [
+    {
+      "name": "polynomial_library",
+      "doc": "The products of the inputs up to a degree, what PolynomialLibrary(degree, ...) holds: 1, x0, x1, x0^2, x0 x1, x1^2, .. in scikit-learn's order. With include_interaction=False the powers of each input alone, x0, x0^2, x1, x1^2; with interaction_only=True products of different inputs alone. Returns the library as one uint32 array, which every function of this module takes. Example: over two inputs the library of degree 2 has six features.",
+      "signature": ["degree", "include_interaction", "interaction_only", "include_bias", "*", "device"],
+      "entry": {"operation": 0}, "arrays": [],
+      "params": [
+        {"name": "degree", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 190}, "kind_texts": ["", "TypeError: mojolearn.sindy.PolynomialLibrary: degree must be an int, got float", "TypeError: mojolearn.sindy.PolynomialLibrary: degree must be an int, got bool", "TypeError: mojolearn.sindy.PolynomialLibrary: degree must be an int, got str", "TypeError: mojolearn.sindy.PolynomialLibrary: degree must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The largest degree, from 0 to 64."},
+        {"name": "include_interaction", "type": "truthy", "default": true, "pack": {"int": 191}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether products of different inputs are features."},
+        {"name": "interaction_only", "type": "truthy", "default": false, "pack": {"int": 192}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether only they are, no input to a power above 1."},
+        "include_bias", "device"],
+      "outputs": [{"name": "feature_library", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The library as one array."}],
+      "conformance": {"refusal": {"param": "degree", "kind": "int", "value": -1, "text": "ValueError: mojolearn.sindy.PolynomialLibrary: degree must be a nonnegative integer"}}
+    },
+    {
+      "name": "fourier_library",
+      "doc": "The sines and cosines of the inputs, what FourierLibrary(n_frequencies, ...) holds: sin(k x) and cos(k x) for k from 1 to n_frequencies, frequency by frequency, input by input. Example: over one input with n_frequencies=1: sin(1 x0), cos(1 x0).",
+      "signature": ["n_frequencies", "include_sin", "include_cos", "*", "device"],
+      "entry": {"operation": 1}, "arrays": [],
+      "params": [
+        {"name": "n_frequencies", "type": "number", "integral_only": true, "default": 1, "pack": {"int": 194}, "kind_texts": ["", "TypeError: mojolearn.sindy.FourierLibrary: n_frequencies must be an int, got float", "TypeError: mojolearn.sindy.FourierLibrary: n_frequencies must be an int, got bool", "TypeError: mojolearn.sindy.FourierLibrary: n_frequencies must be an int, got str", "TypeError: mojolearn.sindy.FourierLibrary: n_frequencies must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The largest frequency, at least 1."},
+        {"name": "include_sin", "type": "truthy", "default": true, "pack": {"int": 195}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the sines are features."},
+        {"name": "include_cos", "type": "truthy", "default": true, "pack": {"int": 196}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the cosines are."},
+        "device"],
+      "outputs": {"like": "polynomial_library"},
+      "conformance": {"refusal": {"param": "n_frequencies", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.FourierLibrary: n_frequencies must be a positive integer, at most 1024"}}
+    },
+    {
+      "name": "identity_library",
+      "doc": "The inputs themselves, what IdentityLibrary() holds: for a model that is linear, or for a table of features of your own given as x.",
+      "signature": ["*", "device"],
+      "entry": {"operation": 2}, "arrays": [], "params": ["device"], "outputs": {"like": "polynomial_library"}
+    },
+    {
+      "name": "custom_library",
+      "doc": "Candidate functions of your own, what CustomLibrary(library_functions, ...) holds. Either functions by name, each of one input and applied to every one: 'identity', 'square', 'cube', 'exp', 'log', 'sqrt', 'sin', 'cos', 'tanh', 'sigmoid', 'softplus', 'abs', 'reciprocal', 'relu', 'erf'; or program, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes all the inputs and answers any number of features. A function of your language is never called. Example: custom_library(['exp', 'tanh']) over x0 and x1 has exp(x0), exp(x1), tanh(x0), tanh(x1).",
+      "signature": ["library_functions", "function_names", "interaction_only", "include_bias", "*", "program", "device"],
+      "entry": {"operation": 3}, "arrays": [], "takes_estimator": true,
+      "texts": [{"param": "library_functions", "address": 20, "length": {"int": 198}, "count": {"int": 199}}, {"param": "function_names", "address": 21, "length": {"int": 200}, "count": {"int": 201}}],
+      "params": [
+        {"name": "library_functions", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.sindy.CustomLibrary: library_functions must be a list of names, got int", "TypeError: mojolearn.sindy.CustomLibrary: library_functions must be a list of names, got float", "TypeError: mojolearn.sindy.CustomLibrary: library_functions must be a list of names, got bool", "TypeError: mojolearn.sindy.CustomLibrary: library_functions must be a list of names, got str", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "The functions' names, a list."},
+        {"name": "function_names", "type": "ignored", "default": null, "kind_texts": ["TypeError: mojolearn.sindy.CustomLibrary: function_names must be a list of str or None, got int", "TypeError: mojolearn.sindy.CustomLibrary: function_names must be a list of str or None, got float", "TypeError: mojolearn.sindy.CustomLibrary: function_names must be a list of str or None, got bool", "TypeError: mojolearn.sindy.CustomLibrary: function_names must be a list of str or None, got str", ""], "stage": "construct", "value": "list|None", "items": "text", "doc": "What the features are called in the equations: of a named function what stands before its input in brackets, of a program the whole name of each number it answers. None: the functions' own names, and f0(x), f1(x), .."},
+        {"name": "interaction_only", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": true, "refuse_text": "NotImplementedError: mojolearn.sindy.CustomLibrary: interaction_only must be True: a named function takes one input, and a program every one in their order", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "In the reference, whether a function of several inputs is given one of them twice: True only, since a named function takes one."},
+        {"name": "include_bias", "type": "truthy", "default": false, "pack": {"int": 193}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the constant 1 is the first feature."},
+        {"name": "program", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"197": 0}}, {"accept": "estimator", "words": {"197": "handle"}}], "kind_texts": ["TypeError: mojolearn.sindy.CustomLibrary: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program or None, got int", "TypeError: mojolearn.sindy.CustomLibrary: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program or None, got float", "TypeError: mojolearn.sindy.CustomLibrary: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program or None, got bool", "TypeError: mojolearn.sindy.CustomLibrary: program must be a mojolearn.optimize.UserObjective over a saved mojolearn.ops program or None, got str", ""], "stage": "construct", "value": "estimator|None", "doc": "In the place of names: a UserObjective whose program takes the inputs, in one vector or in several, and answers the features."},
+        "device"],
+      "outputs": {"like": "polynomial_library"},
+      "conformance": {"refusal": {"param": "interaction_only", "kind": "bool", "value": false, "text": "NotImplementedError: mojolearn.sindy.CustomLibrary: interaction_only must be True: a named function takes one input, and a program every one in their order"}, "verify_none": "Its functions are a list of names or a saved mojolearn.ops program, which a plain function case has no way to give: the verify tests of verify_lanes.d/sindy_w1292.json make both."}
+    },
+    {
+      "name": "concat_library",
+      "doc": "The features of several libraries side by side, what ConcatLibrary(libraries) holds. Example: concat_library([polynomial_library(1), fourier_library(1)]) over one input: 1, x0, sin(1 x0), cos(1 x0).",
+      "signature": ["libraries", "*", "device"],
+      "entry": {"operation": 4}, "arrays": ["libraries"], "params": ["device"], "outputs": {"like": "polynomial_library"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where the libraries it takes are made first."}
+    },
+    {
+      "name": "tensored_library",
+      "doc": "Every product of a feature of each library, what TensoredLibrary(libraries) holds, those of the last library the fastest. Example: of polynomial_library(1, include_bias=False) and fourier_library(1) over one input: x0 sin(1 x0), x0 cos(1 x0).",
+      "signature": ["libraries", "*", "device"],
+      "entry": {"operation": 5}, "arrays": ["libraries"], "params": ["device"], "outputs": {"like": "polynomial_library"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where the libraries it takes are made first."}
+    },
+    {
+      "name": "generalized_library",
+      "doc": "Several libraries, each over inputs of its own, and products of some of them, what GeneralizedLibrary(libraries, tensor_array, inputs_per_library) holds: the features of every library, then those of each product. Example: with inputs_per_library=[[0], [1]] the first library sees x0 alone and the second x1 alone.",
+      "signature": ["libraries", "tensor_array", "inputs_per_library", "*", "device"],
+      "entry": {"operation": 6},
+      "arrays": ["libraries",
+        {"name": "tensor_array", "role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 17}, "rank_pack": {"int": 171}, "extents_pack": {"int": 172}, "doc": "The products, (products, libraries): 1 where a library is a factor, else 0; at least two in a row. None: no product."},
+        {"name": "inputs_per_library", "role": "data", "optional": true, "dtypes": ["I64"], "cast": "I64", "cast_from": ["I32"], "shape": "[...]", "pack": {"address": 18}, "rank_pack": {"int": 181}, "extents_pack": {"int": 182}, "doc": "The inputs each library sees, a row a library; a library of fewer inputs than the others repeats one of its own. None: each sees them all."}],
+      "params": ["device"], "outputs": {"like": "polynomial_library"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where the libraries it takes are made first."}
+    },
+    {
+      "name": "pde_library",
+      "doc": "The candidates of a partial differential equation, what PDELibrary(function_library, derivative_order, spatial_grid, ...) holds: function_library's features of the state u, the derivatives of u in space up to derivative_order, u_1 along the first axis, u_11 twice, u_12 along both, and with include_interaction every product of the two. x is then a field, (places .., samples, states), and the target its derivative in time. The derivatives are finite differences of second order on the grid's own places. Example: with function_library=polynomial_library(1, include_bias=False), derivative_order=2 and a grid of one axis: x0, x0_1, x0_11, x0 x0_1, x0 x0_11, which holds Burgers' equation.",
+      "signature": ["function_library", "derivative_order", "spatial_grid", "include_bias", "include_interaction", "*", "device"],
+      "entry": {"operation": 7},
+      "arrays": [
+        {"like": "feature_library", "name": "function_library", "doc": "The functions of the state itself, a library of this module. None: the derivatives alone."},
+        {"name": "spatial_grid", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 15}, "rank_pack": {"int": 151}, "extents_pack": {"int": 152}, "doc": "The places: (n,) of one axis, rising, or the coordinates of a mesh, (n1, n2, 2) or (n1, n2, n3, 3)."}],
+      "params": [
+        {"name": "derivative_order", "type": "number", "integral_only": true, "default": 0, "pack": {"int": 202}, "kind_texts": ["", "TypeError: mojolearn.sindy.PDELibrary: derivative_order must be an int, got float", "TypeError: mojolearn.sindy.PDELibrary: derivative_order must be an int, got bool", "TypeError: mojolearn.sindy.PDELibrary: derivative_order must be an int, got str", "TypeError: mojolearn.sindy.PDELibrary: derivative_order must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The highest derivative in space, over all axes together, from 0 to 6."},
+        {"name": "include_bias", "type": "truthy", "default": false, "pack": {"int": 193}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the constant 1 is the first feature."},
+        {"name": "include_interaction", "type": "truthy", "default": true, "pack": {"int": 191}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the functions times the derivatives are features."},
+        "device"],
+      "outputs": {"like": "polynomial_library"},
+      "conformance": {"refusal": {"param": "derivative_order", "kind": "int", "value": 7, "text": "ValueError: mojolearn.sindy.PDELibrary: derivative_order must be from 0 to 6"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where the grid and the functions it takes are made first."}
+    },
+    {
+      "name": "finite_difference",
+      "doc": "A derivative by finite differences, what FiniteDifference(order, d, ...) holds: at every sample the derivative of the polynomial through the samples around it, at the ends of a trajectory through its first or last ones. The weights are those of the samples' own times, so uneven steps keep the order. Example: of order 2 with steps of 1 the derivative of (0, 1, 4) is (0, 2, 4), exact for a parabola.",
+      "signature": ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"],
+      "entry": {"operation": 8}, "arrays": [], "params": ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "device"],
+      "outputs": [{"name": "differentiation_method", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The method as one array."}],
+      "conformance": {"refusal": {"param": "order", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.FiniteDifference: order must be a positive int"}}
+    },
+    {
+      "name": "smoothed_finite_difference",
+      "doc": "A finite difference of smoothed samples, what SmoothedFiniteDifference(...) holds: every sample is first replaced by the value of the polynomial of degree polyorder that fits the window_length samples around it best (Savitzky and Golay's filter; at the ends the fit of the first or last window). A model fitted with it takes its features from the smoothed states too, as PySINDy does.",
+      "signature": ["window_length", "polyorder", "order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"],
+      "entry": {"operation": 9}, "arrays": [],
+      "params": [
+        {"name": "window_length", "type": "number", "integral_only": true, "default": 11, "pack": {"int": 209}, "kind_texts": ["", "TypeError: mojolearn.sindy.SmoothedFiniteDifference: window_length must be an int, got float", "TypeError: mojolearn.sindy.SmoothedFiniteDifference: window_length must be an int, got bool", "TypeError: mojolearn.sindy.SmoothedFiniteDifference: window_length must be an int, got str", "TypeError: mojolearn.sindy.SmoothedFiniteDifference: window_length must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The samples of a window, odd, at most 63 (in PySINDy smoother_kws['window_length'])."},
+        {"name": "polyorder", "type": "number", "integral_only": true, "default": 3, "pack": {"int": 210}, "kind_texts": ["", "TypeError: mojolearn.sindy.SmoothedFiniteDifference: polyorder must be an int, got float", "TypeError: mojolearn.sindy.SmoothedFiniteDifference: polyorder must be an int, got bool", "TypeError: mojolearn.sindy.SmoothedFiniteDifference: polyorder must be an int, got str", "TypeError: mojolearn.sindy.SmoothedFiniteDifference: polyorder must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree of the fitted polynomial, less than window_length and at most 8 (in PySINDy smoother_kws['polyorder'])."},
+        "order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "device"],
+      "outputs": {"like": "finite_difference"},
+      "conformance": {"refusal": {"param": "window_length", "kind": "int", "value": 4, "text": "ValueError: mojolearn.sindy.SmoothedFiniteDifference: window_length must be an odd positive integer, at most 63"}}
+    },
+    {
+      "name": "spectral_derivative",
+      "doc": "The derivative of a periodic signal through its frequencies, what SpectralDerivative(d, axis) holds: exact for every frequency the samples resolve. The samples are one period, equally spaced, the first one not repeated at the end. The work grows with the square of the samples of the axis.",
+      "signature": ["d", "axis", "*", "device"],
+      "entry": {"operation": 10}, "arrays": [], "params": ["d", "axis", "device"], "outputs": {"like": "finite_difference"},
+      "conformance": {"refusal": {"param": "d", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.SpectralDerivative: Derivative order must be greater than 0"}}
+    },
+    {
+      "name": "stlsq",
+      "doc": "Sequentially thresholded least squares, what STLSQ(threshold, alpha, ...) holds: a ridge regression on every feature, those whose coefficient is below the threshold out, a regression on the rest, until none goes. Each target is its own regression.",
+      "signature": ["threshold", "alpha", "max_iter", "normalize_columns", "unbias", "*", "device"],
+      "entry": {"operation": 11}, "arrays": [],
+      "params": [
+        {"name": "threshold", "type": "number", "default": 0.1, "pack": {"float": 0}, "kind_texts": ["", "", "TypeError: mojolearn.sindy.STLSQ: threshold must be a real number, got bool", "TypeError: mojolearn.sindy.STLSQ: threshold must be a real number, got str", "TypeError: mojolearn.sindy.STLSQ: threshold must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "The least size of a coefficient that stays."},
+        "alpha",
+        {"name": "max_iter", "type": "number", "integral_only": true, "default": 20, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy: max_iter must be an int, got float", "TypeError: mojolearn.sindy: max_iter must be an int, got bool", "TypeError: mojolearn.sindy: max_iter must be an int, got str", "TypeError: mojolearn.sindy: max_iter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most regressions."},
+        "normalize_columns",
+        {"name": "unbias", "type": "truthy", "default": true, "pack": {"int": 213}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the chosen features are fitted once more without the ridge penalty."},
+        "device"],
+      "outputs": [{"name": "optimizer", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The optimizer as one array."}],
+      "conformance": {"refusal": {"param": "threshold", "kind": "float", "value": -1.0, "text": "ValueError: mojolearn.sindy.STLSQ: threshold cannot be negative"}}
+    },
+    {
+      "name": "sr3",
+      "doc": "Sparse relaxed regularized regression, what SR3(reg_weight_lam, regularizer, relax_coeff_nu, ...) holds: the least of |theta c - y|^2 / 2 + lam R(w) + |c - w|^2 / (2 nu) over c and the sparse w, one after the other in turns; w is the answer. Each target ends its turns by itself.",
+      "signature": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "normalize_columns", "unbias", "*", "device"],
+      "entry": {"operation": 12}, "arrays": [],
+      "params": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol",
+        {"name": "max_iter", "type": "number", "integral_only": true, "default": 30, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy: max_iter must be an int, got float", "TypeError: mojolearn.sindy: max_iter must be an int, got bool", "TypeError: mojolearn.sindy: max_iter must be an int, got str", "TypeError: mojolearn.sindy: max_iter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most turns."},
+        "normalize_columns",
+        {"name": "unbias", "type": "truthy", "default": false, "pack": {"int": 213}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the chosen features are fitted once more by least squares."},
+        "device"],
+      "outputs": {"like": "stlsq"},
+      "conformance": {"refusal": {"param": "regularizer", "kind": "str", "value": "CAD", "text": "NotImplementedError: mojolearn.sindy: regularizer 'CAD' is not available: use 'L0', 'L1' or 'L2'"}}
+    },
+    {
+      "name": "ssr",
+      "doc": "The stepwise sparse regressor, what SSR(alpha, max_iter, criteria, kappa, ...) holds: from every feature one goes a step, and of all the steps' models the best is answered (kappa). Each target chooses by itself.",
+      "signature": ["alpha", "max_iter", "normalize_columns", "criteria", "kappa", "*", "device"],
+      "entry": {"operation": 13}, "arrays": [],
+      "params": ["alpha",
+        {"name": "max_iter", "type": "number", "integral_only": true, "default": 20, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy: max_iter must be an int, got float", "TypeError: mojolearn.sindy: max_iter must be an int, got bool", "TypeError: mojolearn.sindy: max_iter must be an int, got str", "TypeError: mojolearn.sindy: max_iter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most features taken out."},
+        "normalize_columns",
+        {"name": "criteria", "type": "enum", "default": "coefficient_value", "pack": {"int": 214}, "spellings": {"coefficient_value": 0, "model_residual": 1}, "enum_text": "ValueError: mojolearn.sindy.SSR: The only implemented criteria for sparsifying models are 'coefficient_value' and 'model_residual', got {repr}", "kind_texts": ["TypeError: mojolearn.sindy.SSR: criteria must be a str, got int", "TypeError: mojolearn.sindy.SSR: criteria must be a str, got float", "TypeError: mojolearn.sindy.SSR: criteria must be a str, got bool", "", "TypeError: mojolearn.sindy.SSR: criteria must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "Which feature goes: 'coefficient_value', the one of the smallest coefficient; 'model_residual', the one whose loss raises the error least."},
+        "kappa", "device"],
+      "outputs": {"like": "stlsq"},
+      "conformance": {"refusal": {"param": "criteria", "kind": "str", "value": "size", "text": "ValueError: mojolearn.sindy.SSR: The only implemented criteria for sparsifying models are 'coefficient_value' and 'model_residual', got 'size'"}}
+    },
+    {
+      "name": "frols",
+      "doc": "Forward regression by orthogonal least squares, what FROLS(kappa, max_iter, alpha, ...) holds: from no feature one comes a step, the one that takes most off the error once those chosen are taken out of it, and of all the steps' models the best is answered (kappa). Each target chooses by itself.",
+      "signature": ["normalize_columns", "kappa", "max_iter", "alpha", "*", "device"],
+      "entry": {"operation": 14}, "arrays": [],
+      "params": ["normalize_columns", "kappa",
+        {"name": "max_iter", "type": "number", "integral_only": true, "default": 10, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy: max_iter must be an int, got float", "TypeError: mojolearn.sindy: max_iter must be an int, got bool", "TypeError: mojolearn.sindy: max_iter must be an int, got str", "TypeError: mojolearn.sindy: max_iter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most features taken in."},
+        "alpha", "device"],
+      "outputs": {"like": "stlsq"},
+      "conformance": {"refusal": {"param": "max_iter", "kind": "int", "value": 0, "text": "ValueError: mojolearn.sindy.FROLS: max_iter must be positive"}}
+    },
+    {
+      "name": "constrained_sr3",
+      "doc": "SR3 with linear equalities among the coefficients, what ConstrainedSR3(constraint_lhs, constraint_rhs, ...) holds: C c = d for the coefficients of every target together. The equalities hold for c; the sparse w that is answered comes to them as the turns converge and where no constrained coefficient is cut. Example: the two coefficients of one target made equal by constraint_lhs=[[1, -1]], constraint_rhs=[0].",
+      "signature": ["constraint_lhs", "constraint_rhs", "reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "*", "device"],
+      "entry": {"operation": 15},
+      "arrays": [
+        {"name": "constraint_lhs", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 13}, "rank_pack": {"int": 131}, "extents_pack": {"int": 132}, "doc": "C, (constraints, coefficients), a column a coefficient of the whole model, in constraint_order."},
+        {"name": "constraint_rhs", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 14}, "rank_pack": {"int": 141}, "extents_pack": {"int": 142}, "doc": "d, (constraints,)."}],
+      "params": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol",
+        {"name": "max_iter", "type": "number", "integral_only": true, "default": 30, "pack": {"int": 211}, "kind_texts": ["", "TypeError: mojolearn.sindy: max_iter must be an int, got float", "TypeError: mojolearn.sindy: max_iter must be an int, got bool", "TypeError: mojolearn.sindy: max_iter must be an int, got str", "TypeError: mojolearn.sindy: max_iter must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The most turns."},
+        {"name": "constraint_order", "type": "enum", "default": "target", "pack": {"int": 215}, "spellings": {"target": 0, "feature": 1}, "enum_text": "ValueError: mojolearn.sindy.ConstrainedSR3: constraint_order must be either 'feature' or 'target', got {repr}", "kind_texts": ["TypeError: mojolearn.sindy.ConstrainedSR3: constraint_order must be a str, got int", "TypeError: mojolearn.sindy.ConstrainedSR3: constraint_order must be a str, got float", "TypeError: mojolearn.sindy.ConstrainedSR3: constraint_order must be a str, got bool", "", "TypeError: mojolearn.sindy.ConstrainedSR3: constraint_order must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The order of C's columns: 'target', every feature of the first target, then of the next; 'feature', every target of the first feature, then of the next."},
+        {"name": "inequality_constraints", "type": "refuse_unless_default", "refuse_if": "differs_from_default", "default": false, "refuse_text": "NotImplementedError: mojolearn.sindy.ConstrainedSR3: inequality_constraints must be False: only equalities are held", "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "False only: the constraints are equalities."},
+        "device"],
+      "outputs": {"like": "stlsq"},
+      "conformance": {"refusal": {"param": "inequality_constraints", "kind": "bool", "value": true, "text": "NotImplementedError: mojolearn.sindy.ConstrainedSR3: inequality_constraints must be False: only equalities are held"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where a regression reads the array it answers."}
+    },
+    {
+      "name": "ensemble_optimizer",
+      "doc": "Many fits of one optimizer to drawn samples or to fewer features, what EnsembleOptimizer(opt, ...) holds: bagging draws n_subset samples for each of n_models models, library_ensemble leaves n_candidates_to_drop drawn features out of each, and every coefficient is the median of the models', or their mean. The draws are counted from random_state, so a call repeated answers the same on every device.",
+      "signature": ["opt", "bagging", "library_ensemble", "n_models", "n_subset", "n_candidates_to_drop", "replace", "ensemble_aggregator", "*", "random_state", "device"],
+      "entry": {"operation": 16},
+      "arrays": [{"name": "opt", "role": "model", "dtypes": ["U32"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 61}, "extents_pack": {"int": 62}, "dtype_pack": {"int": 60}, "dtype_text": "TypeError: mojolearn.sindy.EnsembleOptimizer: opt has dtype {dtype_name}; it is an optimizer of mojolearn.sindy (STLSQ(...)), or the uint32 array one holds", "doc": "The optimizer of each model: STLSQ, SR3, SSR or FROLS."}],
+      "params": [
+        {"name": "bagging", "type": "truthy", "default": false, "pack": {"int": 217}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether each model has drawn samples."},
+        {"name": "library_ensemble", "type": "truthy", "default": false, "pack": {"int": 218}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether each model lacks drawn features."},
+        {"name": "n_models", "type": "number", "integral_only": true, "default": 20, "pack": {"int": 219}, "kind_texts": ["", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_models must be an int, got float", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_models must be an int, got bool", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_models must be an int, got str", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_models must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The models."},
+        {"name": "n_subset", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"220": 0}}, {"accept": "int", "words": {"220": 1, "221": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_subset must be an int or None, got float", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_subset must be an int or None, got bool", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_subset must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The samples of one model; None is as many as there are."},
+        {"name": "n_candidates_to_drop", "type": "number", "integral_only": true, "default": 1, "pack": {"int": 222}, "kind_texts": ["", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_candidates_to_drop must be an int, got float", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_candidates_to_drop must be an int, got bool", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_candidates_to_drop must be an int, got str", "TypeError: mojolearn.sindy.EnsembleOptimizer: n_candidates_to_drop must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The features each model lacks."},
+        {"name": "replace", "type": "truthy", "default": true, "pack": {"int": 223}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether one model may have a sample more than once."},
+        {"name": "ensemble_aggregator", "type": "enum", "default": "median", "pack": {"int": 224}, "spellings": {"median": 0, "mean": 1}, "enum_text": "ValueError: mojolearn.sindy.EnsembleOptimizer: ensemble_aggregator is 'median' or 'mean', got {repr}; a function of your language is never called", "kind_texts": ["TypeError: mojolearn.sindy.EnsembleOptimizer: ensemble_aggregator must be a str, got int", "TypeError: mojolearn.sindy.EnsembleOptimizer: ensemble_aggregator must be a str, got float", "TypeError: mojolearn.sindy.EnsembleOptimizer: ensemble_aggregator must be a str, got bool", "", "TypeError: mojolearn.sindy.EnsembleOptimizer: ensemble_aggregator must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "How the models' coefficients become one: 'median' or 'mean'."},
+        {"name": "random_state", "type": "union", "default": null, "none": 0, "pack": {"int": 225}, "forms": [{"accept": "none"}, {"accept": "int"}], "kind_texts": ["", "TypeError: mojolearn.sindy.EnsembleOptimizer: random_state must be None or a nonnegative int", "TypeError: mojolearn.sindy.EnsembleOptimizer: random_state must be None or a nonnegative int", "TypeError: mojolearn.sindy.EnsembleOptimizer: random_state must be None or a nonnegative int", ""], "stage": "construct", "value": "int|None", "doc": "The seed of the draws; None is 0."},
+        "device"],
+      "outputs": {"like": "stlsq"},
+      "conformance": {"refusal": {"param": "random_state", "kind": "float", "value": 1.5, "text": "TypeError: mojolearn.sindy.EnsembleOptimizer: random_state must be None or a nonnegative int"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where the optimizer it takes is made first."}
+    },
+    {
+      "name": "library_transform",
+      "doc": "A library's features of given states, what feature_library.transform(x) answers: (samples, features), float32, evaluated in float64 on the device. In a recorded session they carry gradients in x and u. Example: library_transform(polynomial_library(2), [[2], [3]]) is [[1, 2, 4], [1, 3, 9]].",
+      "signature": ["feature_library", "x", "u", "*", "device"],
+      "entry": {"operation": 18},
+      "arrays": [{"like": "feature_library", "optional": false}, "x", "u"], "params": ["device"],
+      "outputs": [{"name": "theta", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The features, x's shape with the features in the place of the states."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where a library is made first."}
+    },
+    {
+      "name": "library_transform_vjp",
+      "doc": "The gradient of a number in the states a library was given, from its gradient in the features: what the backward of a recorded library_transform calls. Example: for the features 1, x, x^2 of x = 2 and grad = [0, 0, 1] it is 4.",
+      "signature": ["feature_library", "x", "grad", "u", "*", "device"],
+      "entry": {"operation": 19},
+      "arrays": [{"like": "feature_library", "optional": false}, "x", "grad", "u"], "params": ["device"],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in x, of its shape."},
+        {"name": "grad_u", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With u: the gradient in it, of its shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where a library is made first."}
+    },
+    {
+      "name": "library_feature_names",
+      "doc": "The names of a library's features over n_features inputs, what feature_library.get_feature_names(...) answers. Example: of polynomial_library(2) over one input: ['1', 'x0', 'x0^2'].",
+      "signature": ["feature_library", "n_features", "feature_names", "*", "device"],
+      "entry": {"operation": 20}, "fixed": [{"int": 236, "value": 0}],
+      "texts": [{"param": "feature_names", "address": 22, "length": {"int": 226}, "count": {"int": 227}}],
+      "arrays": [{"like": "feature_library", "optional": false}],
+      "params": [
+        {"name": "n_features", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"190": 0}}, {"accept": "int", "words": {"190": "value"}}], "kind_texts": ["", "TypeError: mojolearn.sindy: n_features must be an int or None, got float", "TypeError: mojolearn.sindy: n_features must be an int or None, got bool", "TypeError: mojolearn.sindy: n_features must be an int or None, got str", ""], "stage": "construct", "value": "int|None", "doc": "The inputs; None: as many as feature_names has."},
+        "feature_names", "device"],
+      "outputs": [{"name": "feature_names", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "A name a feature, in the order of the features."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where a library is made first."}
+    },
+    {
+      "name": "differentiate",
+      "doc": "The derivative of samples along an axis by a differentiation method, what FiniteDifference(...)(x, t) answers. With transpose=True the transposed product instead: for x's gradient given in x's place, the gradient in the samples, since a derivative is linear in them. In a recorded session the derivative carries gradients in x. Example: with finite_difference() and t = 1 the derivative of [0, 1, 4] is [0, 2, 4].",
+      "signature": ["x", "differentiation_method", "t", "*", "lengths", "transpose", "device"],
+      "entry": {"operation": 21},
+      "arrays": [{"like": "x", "doc": "The samples, of any shape, following each other along the method's axis."}, {"like": "differentiation_method", "optional": false},
+        {"like": "t", "doc": "The samples' times along the axis, rising, or one number, the step between two of them; None is 1."}, "lengths"],
+      "params": [
+        {"name": "transpose", "type": "truthy", "default": false, "pack": {"int": 230}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the transposed product is answered."},
+        "device"],
+      "outputs": [
+        {"name": "x_dot", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The derivative, of x's shape."},
+        {"name": "smoothed_x", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "Of a method that smooths: the smoothed samples."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where a method is made first."}
+    },
+    {
+      "name": "sparse_regression",
+      "doc": "The sparse coefficients of targets on a table of features, what an optimizer's fit(theta, y) answers: the regression SINDy.fit makes, for features of your own. The normal matrix of the samples is made on the device in float64, and each target is chosen and solved from it. Returns coef, and with an ensemble coef_list, every model's, and n_iter, the turns each regression took. In a recorded session coef carries gradients in theta and y, the choice of features held as it is. Example: for theta = [[1, 0], [0, 1]], y = [3, 0.01] and stlsq(0.1, alpha=0) it is [3, 0].",
+      "signature": ["theta", "y", "optimizer", "*", "initial_guess", "device"],
+      "entry": {"operation": 22},
+      "arrays": ["theta", "y", {"like": "optimizer", "optional": false}, "initial_guess"], "params": ["device"],
+      "outputs": [
+        {"name": "coef", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients, (targets, features), or (features,) for y of one axis."},
+        {"name": "coef_list", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With EnsembleOptimizer: the coefficients of each model, (models, ..)."},
+        {"name": "n_iter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The regressions, turns or steps each target of each model took."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where an optimizer is made first."}
+    },
+    {
+      "name": "sparse_regression_vjp",
+      "doc": "The gradient of a number in the features and the targets of a sparse regression, from its gradient in the coefficients: what the backward of a recorded sparse_regression calls. coef is the regression's answer; the features it left out stay out. Raises NotImplementedError for EnsembleOptimizer, for ConstrainedSR3, and for normalize_columns without unbias. Example: for one feature x and target y, c = sum(x y) / sum(x x), and grad = 1 gives grad_y = x / sum(x x).",
+      "signature": ["theta", "y", "optimizer", "coef", "grad", "*", "device"],
+      "entry": {"operation": 23},
+      "arrays": ["theta", "y", {"like": "optimizer", "optional": false}, {"like": "coef", "optional": false, "doc": "The coefficients sparse_regression answered."}, "grad"], "params": ["device"],
+      "outputs": [
+        {"name": "grad_theta", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in theta, of its shape."},
+        {"name": "grad_y", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in y, of its shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where an optimizer is made first."}
+    },
+    {
+      "name": "fit_model",
+      "doc": "Find sparse equations of motion x' = f(x, u) in measured states, what SINDy(...).fit(x, t) makes: the derivative of the samples in time (or x_dot), the library's features of the states, and a sparse regression of the one on the other. With discrete_time=True the equations are x[k + 1] = f(x[k], u[k]). Returns coef, a row an equation and a column a feature, and with an ensemble coef_list, and n_iter. In a recorded session coef carries gradients in x, x_dot and u, through the features and through the derivative, the choice of features held as it is. Raises ValueError for times that do not rise, a trajectory too short for the derivative, and samples that are not finite. Example: x sampled from x' = -2 x gives coef near [[0, -2, 0]] with the default library.",
+      "signature": ["x", "t", "x_dot", "u", "*", "optimizer", "feature_library", "differentiation_method", "t_default", "discrete_time", "lengths", "initial_guess", "device"],
+      "entry": {"operation": 24},
+      "arrays": ["x", "t", "x_dot", "u", "optimizer", "feature_library", "differentiation_method", "lengths", "initial_guess"],
+      "params": ["t_default", "discrete_time", "device"],
+      "outputs": [
+        {"name": "coef", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients, (states, features)."},
+        {"name": "coef_list", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With EnsembleOptimizer: the coefficients of each model, (models, states, features)."},
+        {"name": "n_iter", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "The regressions, turns or steps each equation of each model took."}],
+      "conformance": {"refusal": {"param": "t_default", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.sindy: t_default must be positive"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, over samples whose equation is known."}
+    },
+    {
+      "name": "fit_model_vjp",
+      "doc": "The gradient of a number in the samples of a fit, from its gradient in the coefficients: what the backward of a recorded fit_model calls. The arguments are the fit's, coef its answer. Returns grad_x, and grad_x_dot and grad_u where those are given. Raises NotImplementedError as sparse_regression_vjp does.",
+      "signature": ["x", "coef", "grad", "t", "x_dot", "u", "*", "optimizer", "feature_library", "differentiation_method", "t_default", "discrete_time", "lengths", "device"],
+      "entry": {"operation": 25},
+      "arrays": ["x", {"like": "coef", "optional": false, "doc": "The coefficients the fit answered."}, "grad", "t", "x_dot", "u", "optimizer", "feature_library", "differentiation_method", "lengths"],
+      "params": ["t_default", "discrete_time", "device"],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in x, of its shape."},
+        {"name": "grad_x_dot", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With x_dot: the gradient in it, of its shape."},
+        {"name": "grad_u", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With u: the gradient in it, of its shape."}],
+      "conformance": {"refusal": {"param": "t_default", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.sindy: t_default must be positive"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, over samples whose equation is known."}
+    },
+    {
+      "name": "predict_model",
+      "doc": "What the equations say at given states, what SINDy(...).predict(x) answers: the derivative of each, or the next state of a discrete-time model. In a recorded session it carries gradients in x, u and coef. Example: with coef = [[0, -2, 0]] and x = [[3]] it is [[-6]].",
+      "signature": ["x", "u", "*", "coef", "feature_library", "device"],
+      "entry": {"operation": 26},
+      "arrays": ["x", "u", "coef", "feature_library"], "params": ["device"],
+      "outputs": [{"name": "x_dot", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The prediction, of x's shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, with the coefficients it needs."}
+    },
+    {
+      "name": "predict_model_vjp",
+      "doc": "The gradient of a number in the states, the controls and the coefficients of a prediction, from its gradient in the prediction: what the backward of a recorded predict_model calls. Example: with coef = [[0, -2, 0]], x = [[3]] and grad = [[1]], grad_x is [[-2]] and grad_coef [[1, 3, 9]].",
+      "signature": ["x", "grad", "u", "*", "coef", "feature_library", "device"],
+      "entry": {"operation": 27},
+      "arrays": ["x", "grad", "u", "coef", "feature_library"], "params": ["device"],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in x, of its shape."},
+        {"name": "grad_u", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With u: the gradient in it, of its shape."},
+        {"name": "grad_coef", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in coef, of its shape."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, with the coefficients it needs."}
+    },
+    {
+      "name": "score_model",
+      "doc": "How well the equations say the derivative of given states, what SINDy(...).score(x, t) answers: the coefficient of determination R^2 of the prediction against x_dot, or against the derivative the differentiation method makes, or, of a discrete-time model, against the next states; the mean over the equations. 1 is exact. In a recorded session it carries gradients in x, x_dot, u and coef.",
+      "signature": ["x", "t", "x_dot", "u", "*", "coef", "feature_library", "differentiation_method", "t_default", "discrete_time", "lengths", "device"],
+      "entry": {"operation": 28},
+      "arrays": ["x", "t", "x_dot", "u", "coef", "feature_library", "differentiation_method", "lengths"], "params": ["t_default", "discrete_time", "device"],
+      "outputs": [{"name": "score", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The score, one number."}],
+      "conformance": {"refusal": {"param": "t_default", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.sindy: t_default must be positive"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, over samples whose equation is known."}
+    },
+    {
+      "name": "score_model_vjp",
+      "doc": "The gradient of a number in the samples and the coefficients of a score, from its gradient in the score: what the backward of a recorded score_model calls.",
+      "signature": ["x", "grad", "t", "x_dot", "u", "*", "coef", "feature_library", "differentiation_method", "t_default", "discrete_time", "lengths", "device"],
+      "entry": {"operation": 29},
+      "arrays": ["x", {"like": "grad", "doc": "The number's gradient in the score, one number, of no axis."}, "t", "x_dot", "u", "coef", "feature_library", "differentiation_method", "lengths"],
+      "params": ["t_default", "discrete_time", "device"],
+      "outputs": [
+        {"name": "grad_x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in x, of its shape."},
+        {"name": "grad_x_dot", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With x_dot: the gradient in it, of its shape."},
+        {"name": "grad_u", "kind": "data", "entry": true, "entry_omits": true, "dtype": "F32", "shape": "[...]", "doc": "With u: the gradient in it, of its shape."},
+        {"name": "grad_coef", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in coef, of its shape."}],
+      "conformance": {"refusal": {"param": "t_default", "kind": "float", "value": 0.0, "text": "ValueError: mojolearn.sindy: t_default must be positive"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, over samples whose equation is known."}
+    },
+    {
+      "name": "simulate_model",
+      "doc": "The states the equations lead to from a first one, what SINDy(...).simulate(x0, t) answers: the solution at the times t by integrate.solve_ivp, a row a time, the first one x0; of a discrete-time model the first t states, x0 among them. u is one row of controls held through the whole time, or a row a time, taken as linear between two times (a row a step of a discrete-time model). The times are read on the host: they are what the solver is asked at. In a recorded session a simulation without controls carries gradients in x0 and coef, by the adjoint equations (of a discrete-time model step by step). Raises ValueError where the solution does not reach the last time. Example: x' = -x from 1 at t = [0, 1] gives [[1], [0.3679]].",
+      "signature": ["x0", "t", "u", "*", "coef", "feature_library", "integrator", "rtol", "atol", "discrete_time", "device"],
+      "entry": {"operation": 30},
+      "arrays": ["x0", {"like": "t", "optional": false, "doc": "The times, (times,), rising, the first one x0's; of a discrete-time model one whole number, the states to answer."},
+        {"like": "u", "doc": "Controls: (controls,), held, or (times, controls)."}, "coef", "feature_library"],
+      "params": [
+        {"name": "integrator", "type": "enum", "default": "LSODA", "pack": {"int": 234}, "spellings": {"RK45": 0, "RK23": 1, "DOP853": 2, "Radau": 3, "BDF": 4, "LSODA": 5}, "enum_text": "ValueError: mojolearn.sindy.SINDy.simulate: integrator {repr} is not one of integrate.solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' and 'LSODA'", "kind_texts": ["TypeError: mojolearn.sindy.SINDy.simulate: integrator must be a str, got int", "TypeError: mojolearn.sindy.SINDy.simulate: integrator must be a str, got float", "TypeError: mojolearn.sindy.SINDy.simulate: integrator must be a str, got bool", "", "TypeError: mojolearn.sindy.SINDy.simulate: integrator must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "integrate.solve_ivp's method (in PySINDy integrator_kws['method'])."},
+        {"name": "rtol", "type": "number", "default": 1.2e-05, "pack": {"float": 4}, "kind_texts": ["", "", "TypeError: mojolearn.sindy.SINDy.simulate: rtol must be a real number, got bool", "TypeError: mojolearn.sindy.SINDy.simulate: rtol must be a real number, got str", "TypeError: mojolearn.sindy.SINDy.simulate: rtol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its relative tolerance; the default is the finest that float32 states can show."},
+        {"name": "atol", "type": "number", "default": 1e-06, "pack": {"float": 5}, "kind_texts": ["", "", "TypeError: mojolearn.sindy.SINDy.simulate: atol must be a real number, got bool", "TypeError: mojolearn.sindy.SINDy.simulate: atol must be a real number, got str", "TypeError: mojolearn.sindy.SINDy.simulate: atol must be a real number, got NoneType"], "stage": "construct", "value": "float", "doc": "Its absolute tolerance."},
+        "discrete_time", "device"],
+      "outputs": [{"name": "x", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The states, (times, states)."}],
+      "conformance": {"refusal": {"param": "integrator", "kind": "str", "value": "odeint", "text": "ValueError: mojolearn.sindy.SINDy.simulate: integrator 'odeint' is not one of integrate.solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' and 'LSODA'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, with the coefficients it needs."}
+    },
+    {
+      "name": "model_equations",
+      "doc": "The right-hand sides as text, what SINDy(...).equations(precision) answers: one a state, the terms whose coefficient is not 0. Example: ['-2.000 x0'] for coef = [[0, -2, 0]]. The coefficients are read on the host: the answer is text.",
+      "signature": ["precision", "*", "coef", "feature_library", "feature_names", "discrete_time", "n_control_features", "device"],
+      "entry": {"operation": 31},
+      "texts": [{"param": "feature_names", "address": 22, "length": {"int": 226}, "count": {"int": 227}}],
+      "arrays": ["coef", "feature_library"],
+      "params": [
+        {"name": "precision", "type": "number", "integral_only": true, "default": 3, "pack": {"int": 231}, "kind_texts": ["", "TypeError: mojolearn.sindy.SINDy.equations: precision must be an int, got float", "TypeError: mojolearn.sindy.SINDy.equations: precision must be an int, got bool", "TypeError: mojolearn.sindy.SINDy.equations: precision must be an int, got str", "TypeError: mojolearn.sindy.SINDy.equations: precision must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The decimals of each coefficient."},
+        "feature_names", "discrete_time", "n_control_features", "device"],
+      "outputs": [{"name": "equations", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "A text an equation, a list."}],
+      "conformance": {"refusal": {"param": "precision", "kind": "int", "value": -1, "text": "ValueError: mojolearn.sindy.SINDy.equations: precision must be from 0 to 15"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, with the coefficients it needs."}
+    },
+    {
+      "name": "model_program",
+      "doc": "The identified model as a program of mojolearn.ops, what SINDy(...).to_program() answers: f(t, x), or f(t, x, u) for a model with controls, whose answer is the derivative of the state. Give the three arrays, a tuple, to mojolearn.optimize.UserObjective, and every solver and optimizer takes the model: integrate.solve_ivp(UserObjective(model.to_program()), ...). With path it is also saved, as Program.save saves a program. With coefficients_as_args=True the coefficients are the program's last input, (states times features,), an equation after another, and not numbers of it: solve_ivp then takes them as args and differentiates the solution in them, so an optimizer can refine them. The coefficients are read on the host unless they are args.",
+      "signature": ["path", "*", "coef", "feature_library", "coefficients_as_args", "n_control_features", "device"],
+      "entry": {"operation": 32},
+      "texts": [{"param": "path", "address": 23, "length": {"int": 232}}],
+      "arrays": ["coef", "feature_library"],
+      "params": [
+        {"name": "path", "type": "ignored", "default": null, "path": "write", "kind_texts": ["TypeError: mojolearn.sindy.SINDy.to_program: path must be a str or None, got int", "TypeError: mojolearn.sindy.SINDy.to_program: path must be a str or None, got float", "TypeError: mojolearn.sindy.SINDy.to_program: path must be a str or None, got bool", "", ""], "stage": "construct", "value": "str|None", "doc": "The file to save the program to; None saves none."},
+        {"name": "coefficients_as_args", "type": "truthy", "default": false, "pack": {"int": 233}, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Whether the coefficients are an input of the program."},
+        "n_control_features", "device"],
+      "outputs": [
+        {"name": "int_words", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "The program's nodes."},
+        {"name": "float_words", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The numbers its nodes hold."},
+        {"name": "parameters", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "Its constant matrices."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, where a solver runs the program it answers."}
+    },
+    {
+      "name": "model_feature_names",
+      "doc": "The names of a model's features, what SINDy(...).get_feature_names() answers, a column of coef each.",
+      "note": "One body with library_feature_names. NECESSARY BESIDE it: a model's library may be the default one, and its inputs are read off its coefficients.",
+      "signature": ["*", "coef", "feature_library", "feature_names", "n_control_features", "device"],
+      "entry": {"operation": 17},
+      "texts": [{"param": "feature_names", "address": 22, "length": {"int": 226}, "count": {"int": 227}}],
+      "arrays": ["coef", "feature_library"], "params": ["feature_names", "n_control_features", "device"],
+      "outputs": {"like": "library_feature_names"},
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, with the coefficients it needs."}
+    },
+    {
+      "name": "model_coefficients",
+      "doc": "The coefficients a model holds, what SINDy(...).coefficients() answers, (states, features). In a recorded session they carry their gradient on.",
+      "signature": ["*", "coef", "device"],
+      "entry": {"operation": 33}, "arrays": ["coef"], "params": ["device"],
+      "outputs": [{"name": "coefficients", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The coefficients."}],
+      "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}, "verify_none": "Its verify tests stand in verify_lanes.d/sindy_w1292.json, with the coefficients it needs."}
+    }
+  ],
+  "objects": [
+    {
+      "name": "FeatureLibrary", "signature": ["feature_library", "*", "device"],
+      "stands_for": {"array": "feature_library", "all_languages": true},
+      "doc": "A library of candidate functions by the array that holds it, as polynomial_library and the others answer it; PolynomialLibrary, FourierLibrary, IdentityLibrary, CustomLibrary, ConcatLibrary, TensoredLibrary, GeneralizedLibrary and PDELibrary make one. transform(x) evaluates its features, get_feature_names names them. Every function of this module takes it where it takes a library.",
+      "methods": [
+        {"name": "transform", "function": "library_transform", "signature": ["x", "u"]},
+        {"name": "get_feature_names", "function": "library_feature_names", "signature": ["n_features", "feature_names"]}]
+    },
+    {
+      "name": "PolynomialLibrary", "makes": "FeatureLibrary", "signature": ["degree", "include_interaction", "interaction_only", "include_bias", "*", "device"], "fit": "polynomial_library", "keeps": ["feature_library"],
+      "doc": "The products of the inputs up to a degree, PySINDy's PolynomialLibrary(degree=2). Example: PolynomialLibrary(degree=3).transform(x)."
+    },
+    {
+      "name": "FourierLibrary", "makes": "FeatureLibrary", "signature": ["n_frequencies", "include_sin", "include_cos", "*", "device"], "fit": "fourier_library", "keeps": ["feature_library"],
+      "doc": "Sines and cosines of the inputs, PySINDy's FourierLibrary(n_frequencies=1)."
+    },
+    {
+      "name": "IdentityLibrary", "makes": "FeatureLibrary", "signature": ["*", "device"], "fit": "identity_library", "keeps": ["feature_library"],
+      "doc": "The inputs themselves, PySINDy's IdentityLibrary()."
+    },
+    {
+      "name": "CustomLibrary", "makes": "FeatureLibrary", "signature": ["library_functions", "function_names", "interaction_only", "include_bias", "*", "program", "device"], "fit": "custom_library", "keeps": ["feature_library"],
+      "doc": "Functions by their names, or a saved program of the inputs, PySINDy's CustomLibrary(library_functions, function_names). Example: CustomLibrary(['exp', 'tanh'])."
+    },
+    {
+      "name": "ConcatLibrary", "makes": "FeatureLibrary", "signature": ["libraries", "*", "device"], "fit": "concat_library", "keeps": ["feature_library"],
+      "doc": "Several libraries side by side, PySINDy's ConcatLibrary(libraries)."
+    },
+    {
+      "name": "TensoredLibrary", "makes": "FeatureLibrary", "signature": ["libraries", "*", "device"], "fit": "tensored_library", "keeps": ["feature_library"],
+      "doc": "The products of the features of several libraries, PySINDy's TensoredLibrary(libraries)."
+    },
+    {
+      "name": "GeneralizedLibrary", "makes": "FeatureLibrary", "signature": ["libraries", "tensor_array", "inputs_per_library", "*", "device"], "fit": "generalized_library", "keeps": ["feature_library"],
+      "doc": "Libraries over inputs of their own and products of some, PySINDy's GeneralizedLibrary(libraries, tensor_array, inputs_per_library)."
+    },
+    {
+      "name": "PDELibrary", "makes": "FeatureLibrary", "signature": ["function_library", "derivative_order", "spatial_grid", "include_bias", "include_interaction", "*", "device"], "fit": "pde_library", "keeps": ["feature_library"],
+      "doc": "Functions of a field, its derivatives in space and their products, PySINDy's PDELibrary(function_library, derivative_order, spatial_grid). Example: SINDy(feature_library=PDELibrary(PolynomialLibrary(1, include_bias=False), 2, grid)).fit(field, t)."
+    },
+    {
+      "name": "DifferentiationMethod", "signature": ["differentiation_method", "*", "device"],
+      "stands_for": {"array": "differentiation_method", "all_languages": true},
+      "doc": "A way to take the derivative of samples, by the array that holds it; FiniteDifference, SmoothedFiniteDifference and SpectralDerivative make one. Called with x and t it answers the derivative of x.",
+      "methods": [{"name": "__call__", "function": "differentiate", "signature": ["x", "t", "lengths", "transpose"]}]
+    },
+    {
+      "name": "FiniteDifference", "makes": "DifferentiationMethod", "signature": ["order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"], "fit": "finite_difference", "keeps": ["differentiation_method"],
+      "doc": "Finite differences of any order on any spacing, PySINDy's FiniteDifference(order=2, d=1). Example: FiniteDifference(order=4)(x, t)."
+    },
+    {
+      "name": "SmoothedFiniteDifference", "makes": "DifferentiationMethod", "signature": ["window_length", "polyorder", "order", "d", "axis", "is_uniform", "drop_endpoints", "periodic", "*", "device"], "fit": "smoothed_finite_difference", "keeps": ["differentiation_method"],
+      "doc": "Finite differences of smoothed samples, PySINDy's SmoothedFiniteDifference with its default smoother; the smoother's two settings are arguments of their own."
+    },
+    {
+      "name": "SpectralDerivative", "makes": "DifferentiationMethod", "signature": ["d", "axis", "*", "device"], "fit": "spectral_derivative", "keeps": ["differentiation_method"],
+      "doc": "The derivative of a periodic signal through its frequencies, PySINDy's SpectralDerivative(d=1)."
+    },
+    {
+      "name": "SparseOptimizer", "signature": ["optimizer", "*", "device"],
+      "stands_for": {"array": "optimizer", "all_languages": true},
+      "doc": "A sparse regression, by the array that holds it; STLSQ, SR3, ConstrainedSR3, SSR, FROLS and EnsembleOptimizer make one. fit(theta, y) answers the coefficients of targets on features of your own.",
+      "methods": [{"name": "fit", "function": "sparse_regression", "signature": ["theta", "y", "initial_guess"]}]
+    },
+    {
+      "name": "STLSQ", "makes": "SparseOptimizer", "signature": ["threshold", "alpha", "max_iter", "normalize_columns", "unbias", "*", "device"], "fit": "stlsq", "keeps": ["optimizer"],
+      "doc": "Sequentially thresholded least squares, PySINDy's STLSQ(threshold=0.1, alpha=0.05)."
+    },
+    {
+      "name": "SR3", "makes": "SparseOptimizer", "signature": ["reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "normalize_columns", "unbias", "*", "device"], "fit": "sr3", "keeps": ["optimizer"],
+      "doc": "Sparse relaxed regularized regression, PySINDy's SR3(reg_weight_lam, regularizer, relax_coeff_nu)."
+    },
+    {
+      "name": "ConstrainedSR3", "makes": "SparseOptimizer", "signature": ["constraint_lhs", "constraint_rhs", "reg_weight_lam", "regularizer", "relax_coeff_nu", "tol", "max_iter", "constraint_order", "inequality_constraints", "*", "device"], "fit": "constrained_sr3", "keeps": ["optimizer"],
+      "doc": "SR3 with linear equalities among the coefficients, PySINDy's ConstrainedSR3; the constraints are its first arguments."
+    },
+    {
+      "name": "SSR", "makes": "SparseOptimizer", "signature": ["alpha", "max_iter", "normalize_columns", "criteria", "kappa", "*", "device"], "fit": "ssr", "keeps": ["optimizer"],
+      "doc": "The stepwise sparse regressor, PySINDy's SSR(alpha=0.05, criteria='coefficient_value')."
+    },
+    {
+      "name": "FROLS", "makes": "SparseOptimizer", "signature": ["normalize_columns", "kappa", "max_iter", "alpha", "*", "device"], "fit": "frols", "keeps": ["optimizer"],
+      "doc": "Forward regression by orthogonal least squares, PySINDy's FROLS(kappa=None, max_iter=10)."
+    },
+    {
+      "name": "EnsembleOptimizer", "makes": "SparseOptimizer", "signature": ["opt", "bagging", "library_ensemble", "n_models", "n_subset", "n_candidates_to_drop", "replace", "ensemble_aggregator", "*", "random_state", "device"], "fit": "ensemble_optimizer", "keeps": ["optimizer"],
+      "doc": "Many fits of one optimizer to drawn samples or fewer features, PySINDy's EnsembleOptimizer(opt, bagging=True)."
+    },
+    {
+      "name": "SINDy", "signature": ["optimizer", "feature_library", "differentiation_method", "feature_names", "t_default", "discrete_time", "*", "coef", "device"],
+      "doc": "Sparse identification of nonlinear dynamics, PySINDy's SINDy(optimizer, feature_library, differentiation_method): fit(x, t) finds sparse equations of motion in measured states, and the model answers predict(x), score(x, t), simulate(x0, t), equations(), coefficients(), get_feature_names() and to_program(). In a language of values fit answers the fitted model. coef gives a model coefficients it already has. Example: model = SINDy(STLSQ(threshold=0.2), PolynomialLibrary(degree=2)); model.fit(x, t); model.equations().",
+      "methods": [
+        {"name": "fit", "function": "fit_model", "signature": ["x", "t", "x_dot", "u", "lengths", "initial_guess"], "answers": "SINDy", "in_place": true, "returns": "self"},
+        {"name": "predict", "function": "predict_model", "signature": ["x", "u"]},
+        {"name": "score", "function": "score_model", "signature": ["x", "t", "x_dot", "u", "lengths"]},
+        {"name": "simulate", "function": "simulate_model", "signature": ["x0", "t", "u", "integrator", "rtol", "atol"]},
+        {"name": "equations", "function": "model_equations", "signature": ["precision", "n_control_features"]},
+        {"name": "coefficients", "function": "model_coefficients", "signature": []},
+        {"name": "get_feature_names", "function": "model_feature_names", "signature": ["n_control_features"]},
+        {"name": "to_program", "function": "model_program", "signature": ["path", "coefficients_as_args", "n_control_features"]}]
+    }
+  ]
+}

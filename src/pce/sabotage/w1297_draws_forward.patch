@@ -1,0 +1,9 @@
+diff --git a/pce/laws.mojo b/pce/laws.mojo
+--- a/pce/laws.mojo
++++ b/pce/laws.mojo
+@@ -125,4 +125,4 @@
+         run.out_word = FN_F64 | DEVICE_ARRAY_BIT
+     run.run(compute)
+-    joint_inverse[DEVICE](call, joint, u, x, n, compute)
++    joint_forward[DEVICE](call, joint, u, x, n, compute)  # SABOTAGE w1297-draws-forward
+

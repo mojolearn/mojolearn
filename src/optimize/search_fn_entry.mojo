@@ -13,8 +13,13 @@ optimize/search_request.mojo's, and each operation's file states its own words:
     optimize/legacy_fn_entry.mojo   11 to 23 and 34
 
 The RESULT is minted by the operation. Once per call; no state."""
-from core.fn_f5_shared import f5_floats, f5_ints
+from core.device_write import on_device  # lane w1278
+from core.fn_f5_shared import f5_count, f5_floats, f5_ints
+from core.lent_wide import LentWide  # lane w1278: a float32 tensor lent to a quasi-Newton function
 from core.native_descriptor_abi import NativeDescriptorError
+from optimize.fn_shared import opt_shape  # lane w1278
+from optimize.lent_parts import S_DTYPE  # lane w1278
+from optimize.quasi_newton_entry import QUASI_LAST  # lane w1278
 from core.native_descriptor_call import native_descriptor_report
 from optimize.dense_fn_run import dense_run
 from optimize.global_fn_entry import (
@@ -144,6 +149,28 @@ def optimize_search_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: In
             raise Error("RuntimeError: optimize search entry: the request layout differs")
         if operation < 1 or operation >= OPTIMIZE_SEARCH_OPERATION_COUNT:
             raise Error("RuntimeError: mojolearn.optimize: unknown operation " + String(operation))
+        comptime if DEVICE:
+            # lane w1278, FLOAT32 TENSORS FOR THE QUASI-NEWTON MATRICES (operations 43 to 48; optimize/quasi_newton_entry.mojo):
+            # they compute in float64 words and read a float64 array where it lies (lane w922). A session's float32 tensor,
+            # lent there (the schema's "device_read" names F32 beside F64), is widened where it lies, exactly, by one launch
+            # an array (core/lent_wide.mojo), and the functions read the one form they read; before, the session brought
+            # it home and the call cast it there. Two compares a call of the table; three bit tests a call of these six
+            # (and operation 49, integrate.ode_solution_evaluate: its times alone, array 0; its interpolants are float32)
+            if (operation > QUASI_FIRST and operation <= QUASI_LAST) or operation == 49:
+                var q = f5_ints(pp)
+                var lends = 1 if operation == 49 else 3
+                var lent = False
+                for k in range(lends):  # small-loop(the arrays these functions read in float64: at most three)
+                    lent = lent or on_device(q[unsafe_offset=S_DTYPE + k])
+                if lent:
+                    var wide = LentWide(aa, na, pp, np)
+                    for k in range(lends):  # small-loop(the same arrays)
+                        if on_device(q[unsafe_offset=S_DTYPE + k]):
+                            wide.array(k, S_DTYPE + k, f5_count(opt_shape(q, k)))
+                    _run[DEVICE](operation, SearchCall(f5_ints(wide.aa), f5_ints(wide.pp), f5_floats(ff), result,
+                                                       _name(operation)))
+                    wide.keep()  # its words are read by the run above
+                    return 0
         _run[DEVICE](operation, SearchCall(f5_ints(aa), f5_ints(pp), f5_floats(ff), result, _name(operation)))
         return 0
     except problem:

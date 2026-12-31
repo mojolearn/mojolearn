@@ -1,0 +1,9 @@
+diff --git a/manifoldopt/tape_cells.mojo b/manifoldopt/tape_cells.mojo
+--- a/manifoldopt/tape_cells.mojo
++++ b/manifoldopt/tape_cells.mojo
+@@ -91,4 +91,4 @@
+                     if t < j:
+                         part = dadd(part, w[unsafe_offset=m + j * n + t])
+-                    total = dsub(total, dmul(w[unsafe_offset=dst + i * n + t], part))
++                    total = dsub(total, dmul(D64_ZERO, part))  # SABOTAGE (w1300-qr-tangent-whole)
+                 w[unsafe_offset=z + i * n + j] = total

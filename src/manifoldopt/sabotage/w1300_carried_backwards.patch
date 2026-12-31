@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -642,3 +642,3 @@
+         var ratio = t.over(y, x, m.tangent())
+-        var made = t.times(u, ratio, m.tangent())
++        var made = t.over(u, ratio, m.tangent())  # SABOTAGE (w1300-carried-backwards)
+         t.store(dst, made, m.tangent())

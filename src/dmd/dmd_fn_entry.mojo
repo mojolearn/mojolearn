@@ -1,0 +1,647 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE TYPED ENTRY OF mojolearn.dmd (lane w1293, 2026-12-31): the table "mojolearn.dmd.functions.v1", one `NativeDescriptorCall` per
+column (`dmd_fn_v1[DEVICE]`; dmd/function_rows_dmd.mojo names the instance of the column). core/schema/functions/dmd.json describes the
+public functions over the operations below, and the objects (DMD, FbDMD, ..) over the functions.
+
+THE REQUEST begins as the linalg table's (gemm/linalg_fn_entry.mojo THE REQUEST), whose helpers and kit are called: the three
+companions at addresses 0 to 2, input j at address 3 + j, its dtype at int 8 + j and its rank and extents at ints 16 + 9 j .. 24 + 9 j;
+a list a caller gives for rescale_mode at address 14 and one for compression_matrix at address 23, float64. The settings follow it, at
+the ints _Q_* and the floats _F_* below; a function that has not one of them leaves its word 0, which each reads as "not asked".
+
+  op  inputs                                      answers
+   0  -                                           what an object holds before a fit: every array empty
+   1  X, Y                                        modes, eigs, amplitudes, n_samples (dmd/fit.mojo)
+   2  modes, eigs, amplitudes, t                  the snapshots at the times t, or at the n_samples first ones
+   3  eigs, amplitudes, t                         the dynamics there
+   4  modes, eigs, X                              X a step later
+   5  eigs                                        the frequencies, or the growth rates
+   6  X, I, B                                     modes, eigs, amplitudes, B, start (dmd/forced.mojo)
+   7  modes, eigs, B, start, I                    the response to the inputs I
+   8  X                                           modes, eigs, amplitudes, levels, windows, n_samples (dmd/levels.mojo)
+   9  modes, eigs, amplitudes, windows, levels    the snapshots
+  10  X, t                                        modes, eigs, amplitudes (dmd/exponents.mojo)
+  11  X                                           the delay embedding
+  12  X                                           X less its mean over time, and the mean
+  13  X                                           U, s and V to a rank, or (one flag) the rank alone
+  14  X, Y                                        the two projected (tlsq_rank)
+
+THE RESULT: a RESULT this entry mints. AN ARRAY LENT ON THE DEVICE is read where it lies and every array answered stays there; the
+counts, the levels and the windows are host fields, a number a mode.
+CARE: once per call. No state: a second binary compiling this file holds nothing."""
+from std.math import isfinite
+from core.device_write import DEVICE_ARRAY_BIT
+from core.fn_entry_kit import FN_C64, FN_F32, FN_I64, fn_lent
+from core.host_parallel import host_parallelize
+from core.lent_call import LentCall, lent_inputs
+from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_call import native_descriptor_report
+from core.result_store import ResultArray
+from core.result_words import result_bytes
+from core.seed_none import SEED_NONE_SAMPLER, seed_of_none
+from core.tensor_view import shape_text
+from decomposition.planar_kit import KitPair, MxIntPtr, StackOut, mx_cols, mx_ew, mx_mul, mx_on, mx_operand
+from decomposition.tri_wave_run import Planar
+from dmd.cells import DM_GRID, DM_TIMES, DM_WINDOWS, dm_powers, dm_rates
+from dmd.exponents import dm_exponents
+from dmd.fit import (
+    DM_AT, DM_FACTORS, DM_GIVEN, DM_SPARSE, DM_WHOLE, DmAsk, dm_embedded, dm_fit, dm_projected,
+)
+from dmd.forced import dm_forced_fit, dm_forced_response
+from dmd.levels import dm_levels, dm_levels_modes
+from dmd.steps import (
+    DmPenalty, dm_by, dm_each, dm_finite, dm_least, dm_matrix, dm_pair_of, dm_rank, dm_refused, dm_sums, dm_svd,
+)
+from gemm.linalg_fn_entry import (
+    LINALG_FN_ADDRESSES, LINALG_FN_CALL, LINALG_FN_DTYPE0, LINALG_FN_IN0, LINALG_FN_LENT, LINALG_FN_OWN_WORDS, _finite_or_refuse,
+    _kit, _lent_call, linalg_fn_count, linalg_fn_field, linalg_fn_given, linalg_fn_mint, linalg_fn_own_words, linalg_fn_shape,
+)
+from interpolative.decompose import ip_pairs
+from x_decomp.linalg_ops_kit_run import F32_INDEX_MAX, I32_MAX, LinKit, OP_SUB
+
+comptime DF_ABI = "mojolearn.dmd.functions.v1"
+comptime DF_OPERATION_COUNT = 15
+comptime DF_OPERATIONS = "0 dmd_new -;1 dmd_fit -;2 dmd_forecast -;3 dmd_dynamics -;4 dmd_predict -;5 dmd_rates -;6 dmdc_fit -;7 dmdc_reconstruct -;8 mrdmd_fit -;9 mrdmd_reconstruct -;10 bopdmd_fit -;11 pseudo_hankel_matrix -;12 zero_mean -;13 compute_svd -;14 compute_tlsq -"  # (the operations as text: tools/ops/check_hand_numbers.py)
+comptime DF_ADDRESSES = LINALG_FN_ADDRESSES
+comptime DF_INTS = 100
+comptime DF_FLOATS = 20
+
+comptime DF_NEW = 0
+comptime DF_FIT = 1
+comptime DF_FORECAST = 2
+comptime DF_DYNAMICS = 3
+comptime DF_PREDICT = 4
+comptime DF_RATES = 5
+comptime DF_FORCED_FIT = 6
+comptime DF_FORCED = 7
+comptime DF_LEVELS_FIT = 8
+comptime DF_LEVELS = 9
+comptime DF_EXPONENTS = 10
+comptime DF_HANKEL = 11
+comptime DF_ZERO_MEAN = 12
+comptime DF_SVD = 13
+comptime DF_TLSQ = 14
+
+# the settings' ints
+comptime _Q_EXACT = 71
+comptime _Q_OPT = 72
+comptime _Q_AT = 73
+comptime _Q_RESCALE = 74
+comptime _Q_RESCALE_COUNT = 75
+comptime _Q_BOTH = 76
+comptime _Q_ORDER = 77
+comptime _Q_DELAYS = 78
+comptime _Q_EMBED = 79  # fixed: the function has d
+comptime _Q_REDUCE = 80  # fixed: the function has svd_rank_extra
+comptime _Q_COMPRESS = 81
+comptime _Q_SEED = 82
+comptime _Q_SEED_GIVEN = 83
+comptime _Q_OVERSAMPLING = 84
+comptime _Q_POWER = 85
+comptime _Q_OPTIMAL = 86  # fixed
+comptime _Q_SPARSE = 87  # fixed
+comptime _Q_MOST = 88
+comptime _Q_TLSQ = 89
+comptime _Q_SAMPLES = 90
+comptime _Q_RATE = 91  # fixed: eigs are exponents
+comptime _Q_LEVEL = 92
+comptime _Q_CYCLES = 93
+comptime _Q_PROJECTED = 94
+comptime _Q_HELD_TO = 95
+comptime _Q_PART = 96  # fixed: which of two answers
+comptime _Q_ONE_LEVEL = 97
+comptime _Q_GIVEN_COLS = 98
+comptime _Q_GIVEN_COUNT = 99
+# the settings' floats
+comptime _F_RANK = 8
+comptime _F_TIKHONOV = 9
+comptime _F_GAMMA = 10
+comptime _F_RHO = 11
+comptime _F_ABSOLUTE = 12
+comptime _F_RELATIVE = 13
+comptime _F_T0 = 14
+comptime _F_DT = 15
+comptime _F_OTHER_RANK = 16
+comptime _F_TOL = 17
+comptime _F_STALL = 18
+comptime _F_LIFT = 19
+
+comptime _GIVEN = 23  # the address of compression_matrix's list
+comptime _F64P = MutPointer[Float64, MutUntrackedOrigin]
+
+
+# ---------------------------------------------------------------- the arguments
+
+
+@always_inline
+def _dtype(q: MxIntPtr, which: Int) -> Int:
+    return q[unsafe_offset=LINALG_FN_DTYPE0 + which] & ~DEVICE_ARRAY_BIT
+
+
+@always_inline
+def _lies(a: MxIntPtr, which: Int) -> Bool:
+    """Input `which` lies on the device."""
+    return a[unsafe_offset=LINALG_FN_CALL] != 0 and _lent_call(a)[].lies(which)
+
+
+def _loaded(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, which: Int, rows: Int, cols: Int) raises -> KitPair:
+    """Array `which`, of an element or more, as a rows x cols matrix; a NaN or an infinity is refused."""
+    var at = a[unsafe_offset=LINALG_FN_IN0 + which]
+    if _dtype(q, which) == FN_C64:
+        _finite_or_refuse(a, which, 2 * rows * cols)
+        return mx_operand[True](kit, at, rows, cols, _lies(a, which))
+    _finite_or_refuse(a, which, rows * cols)
+    return mx_operand[False](kit, at, rows, cols, _lies(a, which))
+
+
+def _matrix(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, which: Int, name: String, who: String) raises -> KitPair:
+    """The 2-D array `which`, of a row and a column or more."""
+    var shape = linalg_fn_shape(a, which)
+    if len(shape) != 2 or shape[0] < 1 or shape[1] < 1:
+        raise dm_refused(who, name + " must be a 2-D array with a row and a column or more, got shape " + shape_text(shape))
+    if shape[1] >= F32_INDEX_MAX or shape[0] > I32_MAX // shape[1]:
+        raise dm_refused(who, name + " has shape " + shape_text(shape) + ": fewer than 16777216 columns and 2^31 elements are taken")
+    return _loaded(a, q, kit, which, shape[0], shape[1])
+
+
+def _numbers(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, which: Int, count: Int, name: String, who: String) raises -> Int:
+    """The vector `which` of `count` complex numbers (-1: any count), as its (re, im) pairs, (count, 2)."""
+    var shape = linalg_fn_shape(a, which)
+    if len(shape) != 1 or shape[0] < 1 or (count >= 0 and shape[0] != count):
+        raise dm_refused(who, name + " has shape " + shape_text(shape) + (String(": one number a mode, ") + String(count) if count >= 0
+            else String(": a 1-D array with a number or more")))
+    var r = shape[0]
+    if _dtype(q, which) == FN_C64:
+        _finite_or_refuse(a, which, 2 * r)
+        return mx_on(kit, a[unsafe_offset=LINALG_FN_IN0 + which], r, 2, _lies(a, which))
+    var real = _loaded(a, q, kit, which, r, 1).re
+    var none = kit.zeros(r, 1)
+    return kit.hstack2(real, none)
+
+
+def _fitted(a: MxIntPtr, which: Int, who: String) raises:
+    """The object was fitted: its eigenvalues are there."""
+    if linalg_fn_count(linalg_fn_shape(a, which)) == 0:
+        raise dm_refused(who, "there are no modes yet: call fit first")
+
+
+def _positive(value: Float64, name: String, who: String) raises -> Float64:
+    if not isfinite(value) or value <= 0.0:
+        raise dm_refused(who, name + " must be a positive number, got " + String(value))
+    return value
+
+
+def _at_least(value: Int, least: Int, name: String, who: String) raises -> Int:
+    if value < least:
+        raise dm_refused(who, name + " must be at least " + String(least) + ", got " + String(value))
+    return value
+
+
+def _seed(q: MxIntPtr, who: String) raises -> UInt64:
+    if q[unsafe_offset=_Q_SEED_GIVEN] == 0:
+        return seed_of_none(SEED_NONE_SAMPLER, String("mojolearn.dmd.") + who)
+    return UInt64(q[unsafe_offset=_Q_SEED])
+
+
+def _ask(a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, rows: Int, who: String) raises -> DmAsk:
+    """The settings of a linear fit of snapshots of `rows` numbers."""
+    var ask = DmAsk(who)
+    ask.svd_rank = f[unsafe_offset=_F_RANK]
+    ask.tlsq_rank = q[unsafe_offset=_Q_TLSQ]
+    ask.exact = q[unsafe_offset=_Q_EXACT] != 0
+    ask.both_ways = q[unsafe_offset=_Q_BOTH] != 0
+    ask.order = q[unsafe_offset=_Q_ORDER]
+    ask.optimal = q[unsafe_offset=_Q_OPTIMAL] != 0
+    ask.tikhonov = f[unsafe_offset=_F_TIKHONOV]
+    if not isfinite(ask.tikhonov) or ask.tikhonov < 0.0:
+        raise dm_refused(who, "tikhonov_regularization must be a number of at least 0, got " + String(ask.tikhonov))
+    ask.amplitudes = q[unsafe_offset=_Q_OPT]
+    if ask.amplitudes == DM_AT:
+        ask.at = q[unsafe_offset=_Q_AT]
+    ask.rescale = q[unsafe_offset=_Q_RESCALE]
+    if ask.rescale == DM_FACTORS:
+        var factors = fn_lent[DType.float64](a[unsafe_offset=LINALG_FN_LENT], q[unsafe_offset=_Q_RESCALE_COUNT])
+        for i in range(len(factors)):  # small-loop(a number a mode)
+            ask.factors.append(Float32(_positive(factors[i], String("a factor of rescale_mode"), who)))
+    if q[unsafe_offset=_Q_EMBED] != 0:
+        ask.delays = _at_least(q[unsafe_offset=_Q_DELAYS], 1, String("d"), who)
+    if q[unsafe_offset=_Q_REDUCE] != 0:
+        ask.reduce = True
+        ask.reduce_rank = f[unsafe_offset=_F_OTHER_RANK]
+    ask.compress = q[unsafe_offset=_Q_COMPRESS]
+    if ask.compress != DM_WHOLE:
+        ask.seed = _seed(q, who)
+        ask.oversampling = _at_least(q[unsafe_offset=_Q_OVERSAMPLING], 0, String("oversampling"), who)
+        ask.power_iters = _at_least(q[unsafe_offset=_Q_POWER], 0, String("power_iters"), who)
+    if ask.compress == DM_GIVEN:
+        ask.compressor = _given_matrix(a, q, kit, rows, who)
+    if q[unsafe_offset=_Q_SPARSE] != 0:
+        ask.amplitudes = DM_SPARSE
+        var gamma = f[unsafe_offset=_F_GAMMA]
+        if not isfinite(gamma) or gamma < 0.0:
+            raise dm_refused(who, "gamma must be a number of at least 0, got " + String(gamma))
+        ask.penalty = DmPenalty(gamma, _positive(f[unsafe_offset=_F_RHO], String("rho"), who), f[unsafe_offset=_F_ABSOLUTE],
+                                f[unsafe_offset=_F_RELATIVE], _at_least(q[unsafe_offset=_Q_MOST], 1, String("max_iterations"), who))
+    return ask^
+
+
+def _given_matrix(a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, rows: Int, who: String) raises -> Int:
+    """compression_matrix as the caller gave it, (k, rows), rounded to float32 once, its rows over the host's cores."""
+    var cols = q[unsafe_offset=_Q_GIVEN_COLS]
+    var count = q[unsafe_offset=_Q_GIVEN_COUNT]
+    if cols != rows or count < cols:
+        raise dm_refused(who, "compression_matrix must have a column for each of the " + String(rows) + " rows of the snapshots")
+    var k = count // cols
+    var made = kit.zeros(k, cols)
+    var dst = kit.ptr(made)
+    var src = _F64P(unsafe_from_address=a[unsafe_offset=_GIVEN])
+
+    def row(i: Int) {imm src, imm dst, imm cols}:
+        for t in range(i * cols, (i + 1) * cols):  # parallel: this task's row
+            dst.unsafe_store(t, Float32(src.unsafe_load(t)))
+
+    host_parallelize(row, k, k * cols)
+    dm_finite(kit, KitPair(made, -1), who, String("compression_matrix"))
+    return made
+
+
+# ---------------------------------------------------------------- the fields
+
+
+def _field(a: MxIntPtr, mut kit: LinKit, var name: String, shape: List[Int], x: KitPair, complex: Bool = True) raises:
+    """The field `name` of the matrix x's words, by rows: complex64, or x's real part, on the device where an array was lent there."""
+    var made = StackOut(a, name^, shape, complex)
+    if linalg_fn_count(shape) > 0:
+        var words = ip_pairs(kit, x) if complex else x.re
+        made.put(kit, words, 0)
+    made.end(a)
+
+
+def _pairs_field(a: MxIntPtr, mut kit: LinKit, var name: String, pairs: Int) raises:
+    """The complex64 vector whose (re, im) pairs are the rows of `pairs`."""
+    var made = StackOut(a, name^, [kit.r(pairs)], True)
+    made.put(kit, pairs, 0)
+    made.end(a)
+
+
+def _none(a: MxIntPtr, var name: String, shape: List[Int]) raises:
+    linalg_fn_field(a, name^, FN_C64, shape, List[UInt8](length=8, fill=UInt8(0)))
+
+
+def _whole(a: MxIntPtr, var name: String, shape: List[Int], words: List[Int64]) raises:
+    var bytes = result_bytes(words.unsafe_ptr(), len(words))
+    linalg_fn_field(a, name^, FN_I64, shape, bytes^)
+
+
+def _modes_fields(a: MxIntPtr, mut kit: LinKit, modes: KitPair, eigs: Int, amplitudes: Int) raises:
+    _field(a, kit, String("modes"), [kit.r(modes.re), kit.c(modes.re)], modes)
+    _pairs_field(a, kit, String("eigs"), eigs)
+    _pairs_field(a, kit, String("amplitudes"), amplitudes)
+
+
+# ---------------------------------------------------------------- the functions
+
+
+def _fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("fit")
+    var x = _matrix(a, q, kit, 0, String("X"), who)
+    var ask = _ask(a, q, f, kit, kit.r(x.re), who)
+    var second = KitPair(-1, -1)
+    if linalg_fn_given(a, 1):
+        second = _matrix(a, q, kit, 1, String("Y"), who)
+        if kit.r(second.re) != kit.r(x.re) or kit.c(second.re) != kit.c(x.re):
+            raise dm_refused(who, "X has shape " + shape_text(linalg_fn_shape(a, 0)) + " and Y " + shape_text(linalg_fn_shape(a, 1))
+                + ": a column of Y is the snapshot after the same column of X")
+        if ask.delays > 1 or ask.reduce:
+            raise dm_refused(who, "a delay embedding takes one array of snapshots, X alone")
+    elif kit.c(x.re) < 2:
+        raise dm_refused(who, "X must hold two snapshots or more, a column each")
+    var made = dm_fit[DEVICE](a, kit, x, second, ask, held)
+    var r = len(made.eigs) // 2
+    var eigs = dm_matrix(kit, made.eigs, r, 2)
+    var amplitudes = dm_matrix(kit, made.amplitudes, r, 2)
+    _modes_fields(a, kit, made.modes, eigs, amplitudes)
+    _whole(a, String("n_samples"), List[Int](), [Int64(kit.c(x.re))])
+
+
+def _dynamics[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, eigs: Int, amplitudes: Int, times: Int, who: String,
+                            mut held: List[Planar]) raises -> KitPair:
+    """The dynamics at the times of input `times`, or at the n_samples first ones."""
+    var t0 = f[unsafe_offset=_F_T0]
+    if linalg_fn_given(a, times):
+        var shape = linalg_fn_shape(a, times)
+        var count = linalg_fn_count(shape)
+        if len(shape) > 1 or count < 1:
+            raise dm_refused(who, "t must be a time or a 1-D array of them, got shape " + shape_text(shape))
+        var t = _loaded(a, q, kit, times, 1, count).re
+        if q[unsafe_offset=_Q_RATE] != 0:
+            return dm_powers[DEVICE, DM_TIMES, True](kit, eigs, amplitudes, t, count, Float32(0.0), Float32(1.0), held)
+        if not isfinite(t0):
+            raise dm_refused(who, "t0 must be a finite number")
+        var dt = _positive(f[unsafe_offset=_F_DT], String("dt"), who)
+        return dm_powers[DEVICE, DM_TIMES, False](kit, eigs, amplitudes, t, count, Float32(t0), Float32(dt), held)
+    var count = q[unsafe_offset=_Q_SAMPLES]
+    if count < 1 or count >= F32_INDEX_MAX:
+        raise dm_refused(who, "give the times t, or n_samples, from 1 to 16777215; got n_samples = " + String(count))
+    return dm_powers[DEVICE, DM_GRID, False](kit, eigs, amplitudes, eigs, count, Float32(0.0), Float32(1.0), held)
+
+
+def _forecast[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("forecast")
+    _fitted(a, 1, who)
+    var modes = _matrix(a, q, kit, 0, String("modes"), who)
+    var r = kit.c(modes.re)
+    var eigs = _numbers(a, q, kit, 1, r, String("eigs"), who)
+    var amplitudes = _numbers(a, q, kit, 2, r, String("amplitudes"), who)
+    var moved = _dynamics[DEVICE](a, q, f, kit, eigs, amplitudes, 3, who, held)
+    var made = mx_mul(kit, modes, moved)
+    _field(a, kit, String("snapshots"), [kit.r(made.re), kit.c(made.re)], made)
+
+
+def _dynamics_only[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("dynamics")
+    _fitted(a, 0, who)
+    var eigs = _numbers(a, q, kit, 0, -1, String("eigs"), who)
+    var amplitudes = _numbers(a, q, kit, 1, kit.r(eigs), String("amplitudes"), who)
+    var made = _dynamics[DEVICE](a, q, f, kit, eigs, amplitudes, 2, who, held)
+    _field(a, kit, String("dynamics"), [kit.r(made.re), kit.c(made.re)], made)
+
+
+def _predict[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("predict")
+    _fitted(a, 1, who)
+    var modes = _matrix(a, q, kit, 0, String("modes"), who)
+    var eigs = _numbers(a, q, kit, 1, kit.c(modes.re), String("eigs"), who)
+    var x = _matrix(a, q, kit, 2, String("X"), who)
+    if kit.r(x.re) != kit.r(modes.re):
+        raise dm_refused(who, "X has " + String(kit.r(x.re)) + " rows and the modes " + String(kit.r(modes.re)))
+    var inside = dm_least[DEVICE](a, kit, modes, x, held)
+    var moved = dm_each(kit, inside, dm_pair_of(kit, eigs))
+    var made = mx_mul(kit, modes, moved)
+    _field(a, kit, String("Y"), [kit.r(made.re), kit.c(made.re)], made)
+
+
+def _rates[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var turn = q[unsafe_offset=_Q_PART] == 0
+    var who = String("frequency") if turn else String("growth_rate")
+    _fitted(a, 0, who)
+    var eigs = _numbers(a, q, kit, 0, -1, String("eigs"), who)
+    var rate = q[unsafe_offset=_Q_RATE] != 0
+    var dt = Float32(1.0) if rate else Float32(_positive(f[unsafe_offset=_F_DT], String("dt"), who))
+    var made: Int
+    if rate:
+        made = dm_rates[DEVICE, True, True](kit, eigs, dt, held) if turn else dm_rates[DEVICE, False, True](kit, eigs, dt, held)
+    else:
+        made = dm_rates[DEVICE, True, False](kit, eigs, dt, held) if turn else dm_rates[DEVICE, False, False](kit, eigs, dt, held)
+    _field(a, kit, String("rates"), [kit.r(eigs)], KitPair(made, -1), False)
+
+
+def _forced_fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("DMDc.fit")
+    var x = _matrix(a, q, kit, 0, String("X"), who)
+    var m = kit.r(x.re)
+    var n = kit.c(x.re)
+    var inputs = _matrix(a, q, kit, 1, String("I"), who)
+    if n < 2 or kit.c(inputs.re) != n - 1:
+        raise dm_refused(who, "X holds " + String(n) + " snapshots and I " + String(kit.c(inputs.re)) + " inputs: I has a column for "
+            + "each step, one fewer than snapshots, and there is a step or more")
+    var known = KitPair(-1, -1)
+    if linalg_fn_given(a, 2):
+        known = _matrix(a, q, kit, 2, String("B"), who)
+        if kit.r(known.re) != m or kit.c(known.re) != kit.r(inputs.re):
+            raise dm_refused(who, "B has shape " + shape_text(linalg_fn_shape(a, 2)) + ": it has the snapshots' " + String(m)
+                + " rows and a column for each of the " + String(kit.r(inputs.re)) + " inputs")
+    var ask = _ask(a, q, f, kit, m, who)
+    var b = KitPair(-1, -1)
+    var made = dm_forced_fit[DEVICE](a, kit, x, inputs, known, ask, f[unsafe_offset=_F_OTHER_RANK], b, held)
+    var r = len(made.eigs) // 2
+    var eigs = dm_matrix(kit, made.eigs, r, 2)
+    var amplitudes = dm_matrix(kit, made.amplitudes, r, 2)
+    _modes_fields(a, kit, made.modes, eigs, amplitudes)
+    _field(a, kit, String("B"), [m, kit.c(b.re)], b)
+    _field(a, kit, String("start"), [m], mx_cols(kit, x, 0, 1))
+
+
+def _forced[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("DMDc.reconstructed_data")
+    _fitted(a, 1, who)
+    var modes = _matrix(a, q, kit, 0, String("modes"), who)
+    var m = kit.r(modes.re)
+    var eigs = _numbers(a, q, kit, 1, kit.c(modes.re), String("eigs"), who)
+    var b = _matrix(a, q, kit, 2, String("B"), who)
+    var start = dm_pair_of(kit, _numbers(a, q, kit, 3, m, String("start"), who))
+    var inputs = _matrix(a, q, kit, 4, String("I"), who)
+    if kit.r(b.re) != m or kit.c(b.re) != kit.r(inputs.re):
+        raise dm_refused(who, "B has shape " + shape_text(linalg_fn_shape(a, 2)) + " and I " + shape_text(linalg_fn_shape(a, 4))
+            + ": B has a column for each row of I")
+    var made = dm_forced_response[DEVICE](a, kit, modes, eigs, b, start, inputs, held)
+    _field(a, kit, String("snapshots"), [m, kit.c(made.re)], made)
+
+
+def _levels_fit[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit) raises:
+    var who = String("MrDMD.fit")
+    var x = _matrix(a, q, kit, 0, String("X"), who)
+    var m = kit.r(x.re)
+    var ask = _ask(a, q, f, kit, m, who)
+    var made = dm_levels[DEVICE](a, kit, x, ask, q[unsafe_offset=_Q_LEVEL],
+                                 _at_least(q[unsafe_offset=_Q_CYCLES], 1, String("max_cycles"), who))
+    var r = len(made.level)
+    var windows = List[Int64](capacity=2 * r)
+    for i in range(2 * r):  # small-loop(two numbers a mode)
+        windows.append(Int64(made.windows[i]))
+    if r == 0:
+        _none(a, String("modes"), [m, 0])
+        _none(a, String("eigs"), [0])
+        _none(a, String("amplitudes"), [0])
+    else:
+        var modes = dm_levels_modes(kit, made)
+        var eigs = dm_matrix(kit, made.eigs, r, 2)
+        var amplitudes = dm_matrix(kit, made.amplitudes, r, 2)
+        _modes_fields(a, kit, modes, eigs, amplitudes)
+    _whole(a, String("levels"), [r], made.level)
+    _whole(a, String("windows"), [r, 2], windows)
+    _whole(a, String("n_samples"), List[Int](), [Int64(kit.c(x.re))])
+    _ = len(made.modes)  # lent to the kit above
+
+
+def _levels[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("MrDMD.reconstructed_data")
+    _fitted(a, 1, who)
+    var modes = _matrix(a, q, kit, 0, String("modes"), who)
+    var r = kit.c(modes.re)
+    var eigs = _numbers(a, q, kit, 1, r, String("eigs"), who)
+    var amplitudes = _numbers(a, q, kit, 2, r, String("amplitudes"), who)
+    var shape = linalg_fn_shape(a, 3)
+    var by = linalg_fn_shape(a, 4)
+    if len(shape) != 2 or shape[0] != r or shape[1] != 2 or len(by) != 1 or by[0] != r:
+        raise dm_refused(who, "windows has shape " + shape_text(shape) + " and levels " + shape_text(by) + ": two numbers and one for each "
+            + "of the " + String(r) + " modes")
+    var given = fn_lent[DType.int64](a[unsafe_offset=LINALG_FN_IN0 + 3], 2 * r)
+    var level = fn_lent[DType.int64](a[unsafe_offset=LINALG_FN_IN0 + 4], r)
+    var only = q[unsafe_offset=_Q_ONE_LEVEL]
+    var windows = List[Float32](capacity=2 * r)
+    for i in range(r):  # small-loop(two numbers a mode)
+        var taken = only < 0 or Int(level[i]) == only
+        windows.append(Float32(Int(given[2 * i])))
+        windows.append(Float32(Int(given[2 * i + 1])) if taken else Float32(0.0))  # (a window that is over before it begins: 0)
+    var count = q[unsafe_offset=_Q_SAMPLES]
+    if count < 1 or count >= F32_INDEX_MAX:
+        raise dm_refused(who, "n_samples is from 1 to 16777215, got " + String(count))
+    var moved = dm_powers[DEVICE, DM_WINDOWS, False](kit, eigs, amplitudes, dm_matrix(kit, windows, r, 2), count, Float32(0.0),
+                                                     Float32(1.0), held)
+    var made = mx_mul(kit, modes, moved)
+    _field(a, kit, String("snapshots"), [kit.r(modes.re), count], made)
+
+
+def _exponents[DEVICE: Bool](a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    var who = String("BOPDMD.fit")
+    var x = _matrix(a, q, kit, 0, String("X"), who)
+    var n = kit.c(x.re)
+    var shape = linalg_fn_shape(a, 1)
+    if len(shape) != 1 or shape[0] != n or n < 2:
+        raise dm_refused(who, "t has shape " + shape_text(shape) + " and X " + String(n) + " snapshots: t is a time each, of two or more")
+    var t = _loaded(a, q, kit, 1, 1, n).re
+    var gaps = mx_ew(kit, OP_SUB, mx_cols(kit, KitPair(t, -1), 0, n - 1), mx_cols(kit, KitPair(t, -1), 1, n)).re
+    if not (kit.max_word(gaps) < Float32(0.0)):
+        raise dm_refused(who, "the times t must rise")
+    var eigs = List[Float32]()
+    if linalg_fn_given(a, 2):
+        var pairs = _numbers(a, q, kit, 2, -1, String("init_alpha"), who)
+        var home = kit.ptr(pairs)
+        for i in range(kit.n(pairs)):  # small-loop(two numbers a mode)
+            eigs.append(home[unsafe_offset=i])
+    var made = dm_exponents[DEVICE](
+        a, kit, x, t, f[unsafe_offset=_F_RANK], eigs^, q[unsafe_offset=_Q_PROJECTED] != 0, q[unsafe_offset=_Q_HELD_TO],
+        _at_least(q[unsafe_offset=_Q_MOST], 0, String("maxiter"), who), f[unsafe_offset=_F_TOL], f[unsafe_offset=_F_STALL],
+        _positive(f[unsafe_offset=_F_LIFT], String("init_lambda"), who), held)
+    var r = len(made.eigs) // 2
+    _modes_fields(a, kit, made.modes, dm_matrix(kit, made.eigs, r, 2), made.amplitudes)
+    _field(a, kit, String("t"), [n], KitPair(t, -1), False)
+    _whole(a, String("n_iter"), List[Int](), [Int64(made.steps)])
+
+
+def _tools[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P, mut kit: LinKit, mut held: List[Planar]) raises:
+    """pseudo_hankel_matrix, zero_mean, compute_svd, compute_rank and compute_tlsq: a real answer of real arrays."""
+    var names: List[String] = [String("pseudo_hankel_matrix"), String("zero_mean"), String("compute_svd"), String("compute_tlsq")]
+    var who = names[operation - DF_HANKEL].copy()
+    var x = _matrix(a, q, kit, 0, String("X"), who)
+    var m = kit.r(x.re)
+    var n = kit.c(x.re)
+    var complex = _dtype(q, 0) == FN_C64
+    if operation == DF_HANKEL:
+        var made = dm_embedded(kit, x, _at_least(q[unsafe_offset=_Q_DELAYS], 1, String("d"), who), who)
+        _field(a, kit, String("H"), [kit.r(made.re), kit.c(made.re)], made, complex)
+        return
+    if operation == DF_ZERO_MEAN:
+        var sums = dm_sums(kit, x, False)
+        var part = dm_matrix(kit, [Float32(1.0 / Float64(n))], 1, 1)
+        var mean = dm_by(kit, sums, part)
+        var im = kit.ew(OP_SUB, x.im, mean.im) if x.im >= 0 else -1
+        _field(a, kit, String("snapshots"), [m, n], KitPair(kit.ew(OP_SUB, x.re, mean.re), im), complex)
+        _field(a, kit, String("mean"), [m], mean, complex)
+        return
+    if operation == DF_SVD:
+        var g = dm_svd[DEVICE](a, kit, x, held)
+        var k = dm_rank(g.values, f[unsafe_offset=_F_RANK], m, n, who)
+        if q[unsafe_offset=_Q_PART] != 0:
+            _whole(a, String("rank"), List[Int](), [Int64(k)])
+            return
+        g.cut(kit, k)
+        _field(a, kit, String("U"), [m, k], g.u, complex)
+        _field(a, kit, String("s"), [k], KitPair(g.s, -1), False)
+        _field(a, kit, String("V"), [n, k], g.v, complex)
+        return
+    var y = _matrix(a, q, kit, 1, String("Y"), who)
+    if kit.c(y.re) != n:
+        raise dm_refused(who, "X has " + String(n) + " columns and Y " + String(kit.c(y.re)))
+    var rows = kit.r(y.re)
+    var either = complex or _dtype(q, 1) == FN_C64
+    dm_projected[DEVICE](a, kit, x, y, q[unsafe_offset=_Q_TLSQ], who, held)
+    _field(a, kit, String("X"), [m, n], x, either)
+    _field(a, kit, String("Y"), [rows, n], y, either)
+
+
+def _new(a: MxIntPtr) raises:
+    """An object before its fit: every array one of the objects holds, empty."""
+    _none(a, String("modes"), [0, 0])
+    _none(a, String("eigs"), [0])
+    _none(a, String("amplitudes"), [0])
+    _none(a, String("B"), [0, 0])
+    _none(a, String("I"), [0, 0])
+    _none(a, String("start"), [0])
+    linalg_fn_field(a, String("t"), FN_F32, [0], List[UInt8](length=8, fill=UInt8(0)))
+    _whole(a, String("levels"), [0], List[Int64](length=1, fill=Int64(0)))
+    _whole(a, String("windows"), [0, 2], List[Int64](length=1, fill=Int64(0)))
+    _whole(a, String("n_samples"), List[Int](), [Int64(0)])
+
+
+# ---------------------------------------------------------------- the entry
+
+
+def _run[DEVICE: Bool](operation: Int, a: MxIntPtr, q: MxIntPtr, f: _F64P) raises:
+    if operation == DF_NEW:
+        _new(a)
+        return
+    var held = List[Planar]()
+    var kit = _kit(a)
+    try:
+        if operation == DF_FIT:
+            _fit[DEVICE](a, q, f, kit, held)
+        elif operation == DF_FORECAST:
+            _forecast[DEVICE](a, q, f, kit, held)
+        elif operation == DF_DYNAMICS:
+            _dynamics_only[DEVICE](a, q, f, kit, held)
+        elif operation == DF_PREDICT:
+            _predict[DEVICE](a, q, kit, held)
+        elif operation == DF_RATES:
+            _rates[DEVICE](a, q, f, kit, held)
+        elif operation == DF_FORCED_FIT:
+            _forced_fit[DEVICE](a, q, f, kit, held)
+        elif operation == DF_FORCED:
+            _forced[DEVICE](a, q, kit, held)
+        elif operation == DF_LEVELS_FIT:
+            _levels_fit[DEVICE](a, q, f, kit)
+        elif operation == DF_LEVELS:
+            _levels[DEVICE](a, q, kit, held)
+        elif operation == DF_EXPONENTS:
+            _exponents[DEVICE](a, q, f, kit, held)
+        else:
+            _tools[DEVICE](operation, a, q, f, kit, held)
+    finally:
+        kit.close()
+    _ = len(held)  # its words were read in place by the kit
+
+
+def dmd_fn_v1[DEVICE: Bool](operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,
+                             sink: NativeDescriptorError) abi("C") -> Int:
+    """The entry of "mojolearn.dmd.functions.v1" on the column DEVICE names (module note)."""
+    try:
+        if na != DF_ADDRESSES or np != DF_INTS or nf != DF_FLOATS or not aa or not pp or not ff or not result:
+            raise Error("RuntimeError: mojolearn.dmd entry: the request layout differs")
+        if operation < 0 or operation >= DF_OPERATION_COUNT:
+            raise Error("RuntimeError: mojolearn.dmd entry: unknown operation " + String(operation))
+        var own = List[Int](length=LINALG_FN_OWN_WORDS, fill=0)
+        var fields = List[ResultArray]()
+        linalg_fn_own_words(aa, pp, own, fields)
+        var a = MxIntPtr(unsafe_from_address=Int(own.unsafe_ptr()))
+        var q = MxIntPtr(unsafe_from_address=pp)
+        var f = _F64P(unsafe_from_address=ff)
+        var there = 0
+        for k in range(0, 6, 2):  # small-loop(the six inputs)
+            there |= lent_inputs(q[unsafe_offset=LINALG_FN_DTYPE0 + k], q[unsafe_offset=LINALG_FN_DTYPE0 + k + 1],
+                                 a[unsafe_offset=LINALG_FN_IN0 + k], a[unsafe_offset=LINALG_FN_IN0 + k + 1]) << k
+        if there != 0:
+            var call = LentCall(there)
+            a[unsafe_offset=LINALG_FN_CALL] = Int(MutPointer(to=call))
+            _run[DEVICE](operation, a, q, f)
+            call.give(fields)
+        else:
+            _run[DEVICE](operation, a, q, f)
+        var handle = linalg_fn_mint(fields)
+        _ = len(fields)  # appended through `own` by the operation above
+        _ = len(own)
+        MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = handle
+        return 0
+    except error:
+        native_descriptor_report(error, context, sink)
+        return 1

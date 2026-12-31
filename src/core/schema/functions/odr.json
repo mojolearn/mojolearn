@@ -103,7 +103,7 @@
     },
     {
       "name": "make_data",
-      "doc": "The data of a fit with their weights, what Data(x, y, we, wd, fix) holds, as one array that ODR and run_odr take. Returns data, and x and y in float32. Example: make_data([0, 1, 2], [1, 3, 5]) holds three observations with weights of 1.",
+      "doc": "The data of a fit with their weights, what Data(x, y, we, wd, fix) holds, as one array that ODR and run_odr take. Returns data, and x and y in float32. The arrays are read on the host, where they are laid out as the one array the object keeps; the fit itself, given x and y as arrays, reads them where they lie (odr). Example: make_data([0, 1, 2], [1, 3, 5]) holds three observations with weights of 1.",
       "signature": ["x", "y", "we", "wd", "fix", "meta", "*", "device"],
       "entry": {"operation": 3},
       "arrays": [
@@ -123,7 +123,7 @@
     },
     {
       "name": "make_real_data",
-      "doc": "The data of a fit with the uncertainties of a measurement, what RealData(x, y, sx, sy, covx, covy, fix) holds: standard deviations sx and sy, whose weights are 1 / s^2, or covariance matrices covx and covy, whose weights are their inverses. sx or covx, not both; sy or covy, not both. Returns data, and x and y in float32. Example: make_real_data(x, y, sy=0.5) weighs every y by 4.",
+      "doc": "The data of a fit with the uncertainties of a measurement, what RealData(x, y, sx, sy, covx, covy, fix) holds: standard deviations sx and sy, whose weights are 1 / s^2, or covariance matrices covx and covy, whose weights are their inverses. sx or covx, not both; sy or covy, not both. Returns data, and x and y in float32. The arrays are read on the host, where the weights are made of them and laid out with the data as the one array the object keeps. Example: make_real_data(x, y, sy=0.5) weighs every y by 4.",
       "signature": ["x", "y", "sx", "sy", "covx", "covy", "fix", "meta", "*", "device"],
       "entry": {"operation": 4},
       "arrays": [

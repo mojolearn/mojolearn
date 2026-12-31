@@ -11,11 +11,11 @@
       "dims": {}
     },
     "arrays": {
-      "t": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "python_tuple": {"param": "tck", "item": 0}, "doc": "The knots, (n + k + 1,), non-decreasing (the first item of Python's tck)."},
-      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "python_tuple": {"param": "tck", "item": 1}, "doc": "The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck)."},
-      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The data sites, (m,), strictly increasing."},
-      "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64"], "dtype_pack": {"int": 81}, "doc": "The data."},
-      "w": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The weights, (m,); None is ones."}
+      "t": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "python_tuple": {"param": "tck", "item": 0}, "doc": "The knots, (n + k + 1,), non-decreasing (the first item of Python's tck)."},
+      "c": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "python_tuple": {"param": "tck", "item": 1}, "doc": "The coefficients, n or more along the first axis, those past the n-th not read (the second item of Python's tck)."},
+      "x": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "The data sites, (m,), strictly increasing."},
+      "y": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The data."},
+      "w": {"role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "The weights, (m,); None is ones."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -28,7 +28,7 @@
       "doc": "A spline (t, c, k) as the piecewise polynomial PPoly(c, x), SciPy's PPoly.from_spline(tck): one piece for each interval between two different knots of [t[k], t[n]], its coefficients the spline's derivatives at the left end over their factorials (SciPy also answers the empty pieces of repeated knots). Example: the line through (0, 0) and (1, 1), t = [0, 0, 1, 1], c = [0, 1], k = 1, has c [[1], [0]] and x [0, 1].",
       "signature": ["t", "c", "k", "*", "device"],
       "entry": {"operation": 14},
-      "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"]}],
+      "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"]}],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree (the third item of Python's tck)."},
         "device"
@@ -45,9 +45,9 @@
       "signature": ["t", "c", "k", "x", "nu", "extrapolate", "*", "axis", "device"],
       "entry": {"operation": 15},
       "arrays": [
-        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The knots, (n + k + 1,), non-decreasing."},
-        {"name": "c", "role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "C128"], "dtype_pack": {"int": 81}, "doc": "The coefficients, real or complex, n or more along the first axis."},
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "Where to evaluate, any shape."}
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "The knots, (n + k + 1,), non-decreasing."},
+        {"name": "c", "role": "data", "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 81}, "doc": "The coefficients, real or complex, n or more along the first axis."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "Where to evaluate, any shape."}
       ],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
@@ -65,7 +65,7 @@
       "signature": ["x", "t", "c", "k", "der", "ext", "*", "device"],
       "entry": {"operation": 16},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "Where to evaluate, any shape."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "Where to evaluate, any shape."},
         "t", "c"
       ],
       "params": [
@@ -82,7 +82,7 @@
       "doc": "The spline that is the derivative of order n of a spline, SciPy's splder(tck, n): (t, c, k - n), c padded with zeros to the knots' length as FITPACK's are. ValueError when n is above k or a knot is repeated too often for the derivative to exist. Example: the derivative of t = [0, 0, 1, 1], c = [0, 1], k = 1 is t = [0, 1], c = [1, 0], k = 0.",
       "signature": ["t", "c", "k", "n", "*", "device"],
       "entry": {"operation": 17},
-      "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"]}],
+      "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"]}],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree (the third item of Python's tck)."},
         {"name": "n", "type": "number", "default": 1, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: n must be an int, got float", "TypeError: mojolearn.interpolate: n must be an int, got bool", "TypeError: mojolearn.interpolate: n must be an int, got str", "TypeError: mojolearn.interpolate: n must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The order; a negative one is splantider's."},
@@ -100,7 +100,7 @@
       "doc": "The spline that is the antiderivative of a spline, zero at its first knot, taken n times, SciPy's splantider(tck, n): (t, c, k + n), c padded with its last coefficient. The coefficients are running sums in blocks of 512, the same on every device. Example: the antiderivative of t = [0, 1], c = [1], k = 0 is t = [0, 0, 1, 1], c = [0, 1, 1, 1], k = 1.",
       "signature": ["t", "c", "k", "n", "*", "device"],
       "entry": {"operation": 18},
-      "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"]}],
+      "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"]}],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree (the third item of Python's tck)."},
         {"name": "n", "type": "number", "default": 1, "pack": {"int": 65}, "kind_texts": ["", "TypeError: mojolearn.interpolate: n must be an int, got float", "TypeError: mojolearn.interpolate: n must be an int, got bool", "TypeError: mojolearn.interpolate: n must be an int, got str", "TypeError: mojolearn.interpolate: n must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "How many times; a negative one is splder's."},
@@ -115,10 +115,10 @@
     },
     {
       "name": "splint",
-      "doc": "The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.",
+      "doc": "The integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k], t[n]]; one number a curve (a curve a column of c). With full_output the integrals of the B-splines are added up on the host, which reads t for it. Example: splint(0, 1, ([0, 0, 1, 1], [0, 1], 1)) is 1/2.",
       "signature": ["a", "b", "t", "c", "k", "full_output", "*", "extrapolate", "device"],
       "entry": {"operation": 19},
-      "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"]}],
+      "arrays": ["t", {"like": "c", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"]}],
       "params": [
         {"name": "a", "type": "number", "default": null, "required": true, "pack": {"float": 0}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: a must be a real number, got {repr}", "TypeError: mojolearn.interpolate: a must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The lower end."},
         {"name": "b", "type": "number", "default": null, "required": true, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}", "TypeError: mojolearn.interpolate: b must be a real number, got {repr}"], "stage": "construct", "value": "float", "doc": "The upper end."},
@@ -133,9 +133,9 @@
     },
     {
       "name": "sproot",
-      "doc": "The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.",
+      "doc": "The roots of a cubic spline, ascending, SciPy's sproot(tck), of one curve on [t[3], t[n]]. Each piece's roots lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero everywhere gives its left end and NaN. Every root is answered: mest, the room FITPACK is given for them, is a hint that changes nothing. The knots are read and the roots are gathered on the host, whatever device finds them: how many roots there are is known only once every piece has been searched. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.",
       "signature": ["t", "c", "k", "mest", "*", "device"],
-      "entry": {"operation": 20},
+      "entry": {"operation": 20}, "host_read": ["t"],
       "arrays": ["t", "c"],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "python_tuple": {"param": "tck", "item": 2}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree, 3 (the third item of Python's tck)."},
@@ -151,7 +151,7 @@
       "signature": ["x", "t", "c", "k", "*", "device"],
       "entry": {"operation": 21},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64"], "dtype_pack": {"int": 82}, "doc": "The points, any shape."},
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "The points, any shape."},
         "t", "c"
       ],
       "params": [
@@ -163,7 +163,7 @@
     },
     {
       "name": "insert",
-      "doc": "The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides). Example: insert(0.5, ([0, 0, 1, 1], [0, 1], 1)) has t = [0, 0, 0.5, 1, 1] and c = [0, 0.5, 1, 0, 0].",
+      "doc": "The same spline over its knots and x put in m times, SciPy's insert(x, tck, m, per), by Boehm's rule: (t, c, k), c padded with zeros to the knots' length. x lies in [t[k], t[n]] (ValueError otherwise). per=1 keeps a periodic spline periodic: the knots and coefficients of one end are written again at the other, a period away (ValueError when x has fewer than k knots inside on both sides); with per=1 the knots are read and changed on the host. Example: insert(0.5, ([0, 0, 1, 1], [0, 1], 1)) has t = [0, 0, 0.5, 1, 1] and c = [0, 0.5, 1, 0, 0].",
       "signature": ["x", "t", "c", "k", "m", "per", "*", "extrapolate", "device"],
       "entry": {"operation": 22},
       "arrays": ["t", "c"],
@@ -188,8 +188,8 @@
       "signature": ["x", "t", "k", "extrapolate", "*", "device"],
       "entry": {"operation": 23},
       "arrays": [
-        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64"], "dtype_pack": {"int": 80}, "doc": "The points, (m,)."},
-        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The knots, (n + k + 1,), non-decreasing."}
+        {"name": "x", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 80}, "doc": "The points, (m,)."},
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 81}, "doc": "The knots, (n + k + 1,), non-decreasing."}
       ],
       "params": [
         {"name": "k", "type": "number", "default": null, "required": true, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
@@ -210,12 +210,12 @@
       "signature": ["x", "y", "k", "t", "bc_type", "axis", "check_finite", "*", "bc_type_end", "deriv_l_ords", "deriv_l_vals", "deriv_r_ords", "deriv_r_vals", "device"],
       "entry": {"operation": 24},
       "arrays": [
-        "x", {"like": "y", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"], "doc": "The data, real or complex."},
-        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The knots; None chooses them."},
+        "x", {"like": "y", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"], "doc": "The data, real or complex."},
+        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "The knots; None chooses them."},
         {"name": "deriv_l_ords", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The orders of the derivatives given at the first site."},
-        {"name": "deriv_l_vals", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "dtype_pack": {"int": 84}, "doc": "Their values, a row an order: y's shape without the axis, real or complex; where y or a derivative is complex the spline is."},
+        {"name": "deriv_l_vals", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 84}, "doc": "Their values, a row an order: y's shape without the axis, real or complex; where y or a derivative is complex the spline is."},
         {"name": "deriv_r_ords", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 5}, "rank_pack": {"int": 45}, "extents_pack": {"int": 46}, "doc": "The orders of the derivatives given at the last site."},
-        {"name": "deriv_r_vals", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "dtype_pack": {"int": 86}, "doc": "Their values, real or complex."}
+        {"name": "deriv_r_vals", "role": "data", "optional": true, "dtypes": ["F64", "C128"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 6}, "rank_pack": {"int": 54}, "extents_pack": {"int": 55}, "device_read": ["F64", "C128", "F32"], "dtype_pack": {"int": 86}, "doc": "Their values, real or complex."}
       ],
       "params": [
         {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
@@ -238,9 +238,9 @@
       "signature": ["x", "y", "t", "k", "w", "axis", "check_finite", "*", "method", "device"],
       "entry": {"operation": 25},
       "arrays": [
-        "x", {"like": "y", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128"], "doc": "The data, real or complex."},
-        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "doc": "The knots, (n + k + 1,), the ends k + 1 times."},
-        {"name": "w", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The weights, (m,); None is ones."}
+        "x", {"like": "y", "dtypes": ["F64", "C128"], "device_read": ["F64", "C128", "F32"], "doc": "The data, real or complex."},
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 18}, "extents_pack": {"int": 19}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 82}, "doc": "The knots, (n + k + 1,), the ends k + 1 times."},
+        {"name": "w", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 83}, "doc": "The weights, (m,); None is ones."}
       ],
       "params": [
         {"name": "k", "type": "number", "default": 3, "pack": {"int": 64}, "kind_texts": ["", "TypeError: mojolearn.interpolate: k must be an int, got float", "TypeError: mojolearn.interpolate: k must be an int, got bool", "TypeError: mojolearn.interpolate: k must be an int, got str", "TypeError: mojolearn.interpolate: k must be an int, got NoneType"], "stage": "construct", "value": "int", "doc": "The degree."},
@@ -277,12 +277,12 @@
     },
     {
       "name": "splrep",
-      "doc": "The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length), and with full_output=1 the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.",
+      "doc": "The spline of degree k (1 to 5) of one curve, SciPy's splrep(x, y, w, xb, xe, k, task, s, t, ...), as t, c and k (c padded with zeros to the knots' length), and with full_output=1 the weighted sum of squared residuals. s=0 (what None means without weights; m - sqrt(2 m) with them) is the spline through the data. s above 0 smooths: the spline of the smallest jumps in its k-th derivative whose sum of (w (y - s(x)))^2 is s within a thousandth, on knots added where the fit is worst. The knots are found by this library's own rule, a fixed function of the data (every interval whose part of the sum is above the mean allowed gets a knot at its middle site), so they are not FITPACK's. t, the interior knots, gives the least-squares spline on them, by the QR of the observation matrix. per=1 is the periodic spline of the period x[-1] - x[0] (y[-1] and w[-1] are not used): through the data with s=0, on the knots t, or smoothed, on knots that make_splrep's rule adds. task=1, FITPACK's restart from its last call's knots, is refused, since no call keeps a state: to try another s, call again with task=0 and the new s. With s above 0, and with per=1 and t, the knots are chosen or closed on the host, which reads x, w and t for it; the spline through the data and the least-squares spline on t leave every array on the device where it lies. x must be strictly increasing. Float64, the same bits on every device. Example: splrep([0, 1, 2, 3], [0, 1, 8, 27]) is x^3 on the knots [0, 0, 0, 0, 3, 3, 3, 3]: c begins 0, 0, 0, 27.",
       "signature": ["x", "y", "w", "xb", "xe", "k", "task", "s", "t", "full_output", "per", "quiet", "*", "device"],
       "entry": {"operation": 27},
       "arrays": [
         "x", "y", "w",
-        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The interior knots of a least-squares fit, or None."}
+        {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 83}, "doc": "The interior knots of a least-squares fit, or None."}
       ],
       "params": [
         {"name": "xb", "type": "union", "default": null, "forms": [{"accept": "none", "words": {"67": 0}}, {"accept": "number", "words": {"88": "value", "67": 1}}], "kind_texts": ["", "", "TypeError: mojolearn.interpolate: xb takes a number or None, got {repr}", "TypeError: mojolearn.interpolate: xb takes a number or None, got {repr}", ""], "stage": "construct", "value": "float|None", "doc": "The first end of the interval; None is x[0]."},
@@ -305,13 +305,13 @@
     },
     {
       "name": "univariate_spline_fit",
-      "doc": "The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. Example: data on a line give that line, residual 0.",
+      "doc": "The smoothing spline of one curve, what SciPy's UnivariateSpline(x, y, w, bbox, k, s) makes of its data: t, c and k for splev and the weighted sum of squared residuals. s=None is the number of data (the weights are taken as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule for the knots. The knots are chosen on the host, which reads x and w for it: each round adds knots where the round before left the most. Example: data on a line give that line, residual 0.",
       "signature": ["x", "y", "w", "xb", "xe", "k", "s", "*", "check_finite", "task", "t", "c", "device"],
-      "entry": {"operation": 28},
+      "entry": {"operation": 28}, "host_read": ["x", "w"],
       "arrays": [
         "x", "y", "w",
         {"name": "t", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "With task=1 or -1: the knots of the spline there is, ends included."},
-        {"name": "c", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["F64"], "dtype_pack": {"int": 84}, "doc": "With task=-1: its coefficients."}
+        {"name": "c", "role": "data", "optional": true, "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 4}, "rank_pack": {"int": 36}, "extents_pack": {"int": 37}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 84}, "doc": "With task=-1: its coefficients."}
       ],
       "params": [
         {"name": "check_finite", "type": "ignored", "default": false, "kind_texts": ["", "", "", "", ""], "stage": "construct", "value": "bool", "doc": "Accepted for SciPy's signature: an infinity or NaN in the data is refused either way."},
@@ -358,7 +358,7 @@
       "entry": {"operation": 30},
       "arrays": [
         "x", "y",
-        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "doc": "The interior knots, ascending."},
+        {"name": "t", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 3}, "rank_pack": {"int": 27}, "extents_pack": {"int": 28}, "device_read": ["F64", "F32"], "dtype_pack": {"int": 83}, "doc": "The interior knots, ascending."},
         "w"
       ],
       "params": [

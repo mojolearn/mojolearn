@@ -1,0 +1,9 @@
+diff --git a/sindy/cells.mojo b/sindy/cells.mojo
+--- a/sindy/cells.mojo
++++ b/sindy/cells.mojo
+@@ -391,4 +391,4 @@
+         if k < 0 and a.i7 != 0:
+             k += count
+-        if k >= 0 and k < _int(row, WN_SIZE):
++        if k >= 0 and k < _int(row, WN_SIZE) - 1:  # SABOTAGE (w1292-back-window-short)
+             s = dfma(w[unsafe_offset=a.i2 + (low + i) * a.i4 + k], w[unsafe_offset=a.i0 + base + (low + i) * a.i6], s)

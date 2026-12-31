@@ -9,8 +9,14 @@ from .._runtime import _Record
 from .._typing import ArrayLike, Int, NDArray, NestedValue, SparseAnswer, Varies
 from . import arff as arff
 from . import wavfile as wavfile
+from .._runtime import FortranFormattingError as FortranFormattingError
+from .._runtime import MatReadError as MatReadError
+from .._runtime import MatWriteError as MatWriteError
 
 __all__ = [
+    'FortranFormattingError',
+    'MatReadError',
+    'MatWriteError',
     'NetcdfFile',
     'arff',
     'hb_read',

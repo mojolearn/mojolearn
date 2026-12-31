@@ -9,10 +9,16 @@ from mcrisk.paths import SdeParams, sde_params
 from mcrisk.pricing import PriceParams, price_params
 
 
+#: lane w1278: OR-ed into MC_SDE's model word by an entry whose caller keeps the paths on the device (a session there:
+#: the schema's device_answers); address 0 is then the paths' own device words. A device run answers there
+#: (mcrisk/device_run.mojo `mcrisk_sde_device`); the model is the word's low byte on every column
+comptime MC_SDE_THERE = 256
+
+
 def sde_request(pp: Int, ff: Int) -> SdeParams:
-    """MC_SDE: pp = [model, method, n_paths, n_steps, seed_lo, seed_hi]; ff = [x0, v0, mu, sigma, kappa, theta, xi,
-    rho, dt]."""
-    return sde_params(mc_word(pp, 0), mc_word(pp, 1), mc_word(pp, 3), mc_f32(ff, 0), mc_f32(ff, 1), mc_f32(ff, 2),
+    """MC_SDE: pp = [model (with MC_SDE_THERE), method, n_paths, n_steps, seed_lo, seed_hi]; ff = [x0, v0, mu, sigma,
+    kappa, theta, xi, rho, dt]."""
+    return sde_params(mc_word(pp, 0) & 255, mc_word(pp, 1), mc_word(pp, 3), mc_f32(ff, 0), mc_f32(ff, 1), mc_f32(ff, 2),
                       mc_f32(ff, 3), mc_f32(ff, 4), mc_f32(ff, 5), mc_f32(ff, 6), mc_f32(ff, 7), mc_f32(ff, 8))
 
 

@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_program_lines.mojo b/x_prep/stats_program_lines.mojo
+--- a/x_prep/stats_program_lines.mojo
++++ b/x_prep/stats_program_lines.mojo
+@@ -97,3 +97,3 @@
+         var prog = EncProgram(xprep_r3("work"))
+-        var law_one = Law(dist, _words(prog, one))
++        var law_one = Law(dist, _words(prog, List[D64](length=len(one), fill=UInt64(0x4024000000000000))))  # SABOTAGE w1287-law-unread: every parameter is 10
+         var law_two = Law(dist, _words(prog, two)) if p.second > 0 else law_one.copy()

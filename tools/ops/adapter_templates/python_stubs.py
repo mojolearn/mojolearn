@@ -260,6 +260,8 @@ RUNTIME_PLACES = {
     "ops": ("SparseTensor", "SessionEstimator"),
     "stats": ("DegenerateDataWarning", "ConstantInputWarning", "NearConstantInputWarning"),
     "stats.qmc": ("QMCEngine",),
+    "sparse": ("sparray", "spmatrix", "isspmatrix", "isspmatrix_csr", "isspmatrix_csc", "isspmatrix_coo", "isspmatrix_bsr",
+               "isspmatrix_dia", "isspmatrix_dok", "isspmatrix_lil", "SparseWarning", "SparseEfficiencyWarning"),
 }
 
 #: what every estimator has (python_capi/mojolearn_capi/_runtime.pyi `_Estimator`): a class's own form of one overrides it

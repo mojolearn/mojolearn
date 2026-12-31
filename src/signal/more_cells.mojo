@@ -26,9 +26,6 @@ of float64 words (a, b, c) and one of integers (q); the comment at each operatio
   MC_ROOT, MC_SPIRAL, MC_ARC  one point of a chirp transform: a root of one, a power of a ratio, a frequency's place
   MC_PRODUCT, MC_RADIAL  one tap of a filter of two dimensions: the product of two filters' taps, or one filter read at
                    the place's distance from the middle
-  MC_COMB_*        a window's samples a whole number of steps apart added up: their squared sizes, or against another window
-  MC_DUAL, MC_DUAL_CLOSEST  one sample of the canonical dual window, and of the dual window closest to another one
-  MC_DUAL_ABOVE, MC_DUAL_BELOW  the two sums of that window's best factor over one run of samples
   MC_STATE_RESPONSE  the frequency response of a system of matrices at one point (`state_response`)
 
 THE BLOCKS OF A SIMULATION. x_{n+1} = A x_n + B0 u_n + B1 u_{n+1} is a chain by definition. Every block of LTI_BLOCK steps
@@ -48,7 +45,7 @@ from core.d64_words import (
 from core.special_d64 import sd_log1p_core
 from core.special_elem_d64 import sx_sincos
 from signal.design_words import (
-    CW, DW, cw_abs, cw_abs2, cw_add, cw_conj, cw_div, cw_get, cw_mul, cw_set, cw_sub, dcos_sin, win_value_unit,
+    CW, DW, cw_abs, cw_abs2, cw_add, cw_div, cw_get, cw_mul, cw_set, cw_sub, dcos_sin, win_value_unit,
 )
 
 comptime MIntPtr = MutPointer[Int64, MutAnyOrigin]
@@ -83,15 +80,7 @@ comptime MC_SPIRAL = 88
 comptime MC_ARC = 89
 comptime MC_PRODUCT = 90
 comptime MC_RADIAL = 91
-comptime MC_COMB_POWER = 92
-comptime MC_COMB_CROSS = 93
-comptime MC_DUAL = 94
-comptime MC_DUAL_ABOVE = 95
-comptime MC_DUAL_BELOW = 96
-comptime MC_DUAL_CLOSEST = 97
 comptime MC_STATE_RESPONSE = 98  # no cell of `more_cell`: `state_response`, which holds words of its own
-#: the samples of a window one unit of MC_DUAL_ABOVE / MC_DUAL_BELOW adds
-comptime DUAL_RUN = 256
 
 comptime _DECIBELS = bitcast[DType.uint64](Float64(8.685889638065035))  # 20 / log 10
 comptime _TWO_PI = bitcast[DType.uint64](Float64(6.283185307179586))
@@ -690,52 +679,6 @@ def _radial(e: Int, a: DW, q: MIntPtr) -> CW:
 
 
 @always_inline
-def _comb[CROSS: Bool](e: Int, a: DW, q: MIntPtr) -> CW:
-    """a: a window of q[0] complex samples, then a second one; the sum over the samples e, e + q[1], .. of the window's
-    squared size, or (CROSS) of its conjugate times the second window's."""
-    var m = Int(q.unsafe_load(0))
-    var total = CW(D64_ZERO, D64_ZERO)
-    var i = e
-    while i < m:  # the samples a whole number of steps apart, ascending
-        var w = cw_get(a, i)
-        comptime if CROSS:
-            total = cw_add(total, cw_mul(cw_conj(w), cw_get(a, m + i)))
-        else:
-            total = CW(dadd(total.re, cw_abs2(w)), D64_ZERO)
-        i += Int(q.unsafe_load(1))
-    return total
-
-
-@always_inline
-def _dual_at(i: Int, a: DW, b: DW, q: MIntPtr) -> CW:
-    """Sample i of the canonical dual window: the window over its comb's power (b, q[1] words)."""
-    var w = cw_get(a, i)
-    var power = b.unsafe_load(i % Int(q.unsafe_load(1)))
-    return CW(ddiv(w.re, power), ddiv(w.im, power))
-
-
-@always_inline
-def _dual_part(i: Int, a: DW, b: DW, q: MIntPtr) -> CW:
-    """Sample i of the second window's part that is a dual window's: the dual times the comb's cross sum (b past q[1])."""
-    var hop = Int(q.unsafe_load(1))
-    return cw_mul(_dual_at(i, a, b, q), cw_get(b.unsafe_offset(hop), i % hop))
-
-
-@always_inline
-def _dual_run[BELOW: Bool](e: Int, a: DW, b: DW, q: MIntPtr) -> CW:
-    """Over the DUAL_RUN samples of run e: the sum of the part's conjugate times the dual, or (BELOW) of the part's squared
-    size."""
-    var total = CW(D64_ZERO, D64_ZERO)
-    for i in range(e * DUAL_RUN, min((e + 1) * DUAL_RUN, Int(q.unsafe_load(0)))):  # the run's samples, ascending
-        var part = _dual_part(i, a, b, q)
-        comptime if BELOW:
-            total = CW(dadd(total.re, cw_abs2(part)), D64_ZERO)
-        else:
-            total = cw_add(total, cw_mul(cw_conj(part), _dual_at(i, a, b, q)))
-    return total
-
-
-@always_inline
 def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
     """Element e of the answer (module note)."""
     comptime if OP == MC_WINDOW:
@@ -824,20 +767,6 @@ def more_cell[OP: Int](e: Int, a: DW, b: DW, c: DW, q: MIntPtr) -> CW:
         return CW(dmul(a.unsafe_load(e // cols), b.unsafe_load(e % cols)), D64_ZERO)
     elif OP == MC_RADIAL:
         return _radial(e, a, q)
-    elif OP == MC_COMB_POWER:
-        return _comb[False](e, a, q)
-    elif OP == MC_COMB_CROSS:
-        return _comb[True](e, a, q)
-    elif OP == MC_DUAL:
-        return _dual_at(e, a, b, q)
-    elif OP == MC_DUAL_ABOVE:
-        return _dual_run[False](e, a, b, q)
-    elif OP == MC_DUAL_BELOW:
-        return _dual_run[True](e, a, b, q)
-    elif OP == MC_DUAL_CLOSEST:
-        # c: the factor of the second window
-        var away = cw_sub(cw_get(a, Int(q.unsafe_load(0)) + e), _dual_part(e, a, b, q))
-        return cw_add(_dual_at(e, a, b, q), cw_mul(cw_get(c, 0), away))
     else:
         comptime assert OP == MC_REGISTER_BIT, "signal/more_cells.mojo: unknown operation"
         return _register_bit(e, a, q)

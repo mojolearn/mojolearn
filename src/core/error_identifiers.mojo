@@ -71,7 +71,8 @@ comptime ERROR_KINDS = (
     + " NotADirectoryError=IO_ERROR EOFError=IO_ERROR TimeoutError=IO_ERROR ConnectionError=IO_ERROR"
     + " ConnectionAbortedError=IO_ERROR ConnectionRefusedError=IO_ERROR ConnectionResetError=IO_ERROR"
     + " BrokenPipeError=IO_ERROR EnvironmentError=IO_ERROR LibraryError=LIBRARY_NOT_FOUND"
-    + " RocmRuntimeConflict=LIBRARY_NOT_FOUND "
+    + " RocmRuntimeConflict=LIBRARY_NOT_FOUND FortranFormattingError=INVALID_ARGUMENT MatReadError=INVALID_ARGUMENT"
+    + " MatWriteError=INVALID_ARGUMENT ParseArffError=INVALID_ARGUMENT "
 )
 
 

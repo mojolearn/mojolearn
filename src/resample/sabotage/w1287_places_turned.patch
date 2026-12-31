@@ -1,0 +1,8 @@
+diff --git a/resample/arranged_rows.mojo b/resample/arranged_rows.mojo
+--- a/resample/arranged_rows.mojo
++++ b/resample/arranged_rows.mojo
+@@ -160,3 +160,3 @@
+             var rest = r
+-            for _ in range(n - 1 - i):  # small-loop(the places: orders ** n is at most n_resamples)
++            for _ in range(i):  # SABOTAGE w1287-places-turned: the first place runs fastest
+                 rest //= orders

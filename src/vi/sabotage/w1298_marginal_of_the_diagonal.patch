@@ -1,0 +1,10 @@
+diff --git a/vi/scale_cells.mojo b/vi/scale_cells.mojo
+--- a/vi/scale_cells.mojo
++++ b/vi/scale_cells.mojo
+@@ -141,5 +141,5 @@
+         made = w[unsafe_offset=vs(spec, VO_C) + nd + i]
+     elif kind == GK_FULL:
+-        made = opt_norm2(w.unsafe_offset(vs(spec, VO_C) + nd + tri_place(i, 0)), i + 1)
++        made = opt_norm2(w.unsafe_offset(vs(spec, VO_C) + nd + tri_place(i, i)), 1)  # SABOTAGE (w1298-marginal-of-the-diagonal)
+     else:
+         var r = vs(spec, VS_RANK)

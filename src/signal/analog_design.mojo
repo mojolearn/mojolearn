@@ -3,7 +3,7 @@
 # Copyright 2026 Andrew Hendel. Part of mojolearn, https://doi.org/10.5281/zenodo.22068632
 """IIR designs on the host (lane w752, 2026-12-23): scipy.signal 1.18.1's analog prototypes (buttap, cheb1ap, cheb2ap,
 ellipap, besselap), the changes of band and the bilinear transform of zeros, poles and gain (lp2lp_zpk, lp2hp_zpk,
-lp2bp_zpk, lp2bs_zpk, bilinear_zpk) and of coefficients (lp2lp, lp2hp, lp2bp, lp2bs, bilinear), iirfilter, and the order
+lp2bp_zpk, lp2bs_zpk, bilinear_zpk) of a design made here, iirfilter, and the order
 selections (buttord, cheb1ord, cheb2ord, ellipord).
 
 A design is a few dozen float64 operations on a filter's own numbers, never on a signal: it runs on the host whatever
@@ -22,7 +22,7 @@ frequencies agree with SciPy's to about that; the product's other minimizer, opt
 another family's.)
 
 No state."""
-from std.math import ceil, floor
+from std.math import ceil
 from core.atan_d64 import datan_pos
 from core.d64_math import dcosh, dpow10, dtanpi
 from core.d64_words import D64, dv, dw
@@ -34,9 +34,8 @@ from signal.design import FT_BUTTER, FT_CHEBY1, FT_CHEBY2, Zpk, _root_words, wor
 from signal.design_words import (
     BT_BANDPASS, BT_BANDSTOP, BT_HIGHPASS, BT_LOWPASS, iir_change_band, iir_prototype, iir_to_digital,
 )
-from signal.poly_math import c64_scale
 from signal.sig_math import (
-    C64, PI64, c64_abs, c64_add, c64_conj, c64_div, c64_mul, c64_neg, c64_sub, exp64, log64, m64, pow64,
+    C64, PI64, c64_abs, c64_add, c64_conj, c64_div, c64_mul, c64_neg, c64_scale, c64_sub, exp64, log64, m64, pow64,
     sqrt64,
 )
 
@@ -419,124 +418,6 @@ def iir_zpk(ftype: Int, n: Int, wn: List[Float64], rp: Float64, rs: Float64, bty
     if not analog:
         f = zpk_to_digital(f, 2.0)
     return f^
-
-
-# ---------------------------------------------------------------- coefficients
-
-
-struct TfForm(Movable):
-    """A transfer function's real coefficients, highest power first."""
-    var b: List[Float64]
-    var a: List[Float64]
-
-    def __init__(out self, var b: List[Float64], var a: List[Float64]):
-        self.b = b^
-        self.a = a^
-
-
-def _powers(x: Float64, n: Int) -> List[Float64]:
-    """x^0 .. x^n, each the one before times x."""
-    var made = List[Float64](capacity=n + 1)
-    var v = Float64(1.0)
-    made.append(v)
-    for _ in range(n):  # small-loop(the powers: at most the order)
-        v = m64(v, x)
-        made.append(v)
-    return made^
-
-
-def tf_lowpass(b: List[Float64], a: List[Float64], wo: Float64) -> TfForm:
-    """lp2lp before its normalize: the coefficient of s^k over wo^k, times wo to the denominator's degree."""
-    var d = len(a)
-    var n = len(b)
-    var power = _powers(wo, max(n, d))
-    var top = power[d - 1]
-    var nb = List[Float64]()
-    var na = List[Float64]()
-    for i in range(n):  # small-loop(the coefficients)
-        nb.append(m64(b[i], top) / power[n - 1 - i])
-    for i in range(d):  # small-loop(the coefficients)
-        na.append(m64(a[i], top) / power[d - 1 - i])
-    return TfForm(nb^, na^)
-
-
-def tf_highpass(b: List[Float64], a: List[Float64], wo: Float64) -> TfForm:
-    """lp2hp before its normalize: s becomes wo / s."""
-    var m = max(len(a), len(b))
-    var nb = List[Float64](length=m, fill=Float64(0))
-    var na = List[Float64](length=m, fill=Float64(0))
-    var power = _powers(wo, m)
-    for i in range(len(b)):  # small-loop(the coefficients)
-        nb[i] = m64(b[len(b) - 1 - i], power[i])
-    for i in range(len(a)):  # small-loop(the coefficients)
-        na[i] = m64(a[len(a) - 1 - i], power[i])
-    return TfForm(nb^, na^)
-
-
-def _band_side(c: List[Float64], m: Int, wo: Float64, bw: Float64, stop: Bool) -> List[Float64]:
-    """One side of lp2bp (s becomes (s^2 + wo^2) / (bw s)) or lp2bs (its inverse), times s^m, m the larger degree."""
-    var degree = len(c) - 1
-    var length = 2 * m if stop else degree + m
-    var made = List[Float64](length=length + 1, fill=Float64(0))
-    var square = _powers(m64(wo, wo), m)
-    var width = _powers(bw, m)
-    for i in range(degree + 1):  # small-loop(the coefficients)
-        var powers = m - i if stop else i
-        var choose = Float64(1.0)  # powers over k: exact while below 2^53
-        for k in range(powers + 1):  # small-loop(a power's binomial terms)
-            var j = i + 2 * k if stop else m - i + 2 * k
-            var term = m64(m64(choose, c[degree - i]), square[powers - k])
-            term = m64(term, width[i]) if stop else term / width[i]
-            made[length - j] += term
-            choose = floor(m64(choose, Float64(powers - k)) / Float64(k + 1) + 0.5)
-    return made^
-
-
-def tf_band(b: List[Float64], a: List[Float64], wo: Float64, bw: Float64, stop: Bool) -> TfForm:
-    """lp2bp and lp2bs before their normalize."""
-    var m = max(len(a), len(b)) - 1
-    return TfForm(_band_side(b, m, wo, bw, stop), _band_side(a, m, wo, bw, stop))
-
-
-def _bilinear_side(c: List[Float64], n: Int, fac: Float64) -> List[Float64]:
-    """sum_q c_q ((z + 1) / fac)^(n - q) ((z - 1) fac)^q over the powers q of s, highest power first."""
-    var made = List[Float64](length=n + 1, fill=Float64(0))
-    for q in range(len(c)):  # small-loop(the coefficients)
-        var term = List[Float64](length=n + 1, fill=Float64(0))
-        term[0] = c[len(c) - 1 - q]
-        var length = 1
-        for i in range(n):  # small-loop(the factors)
-            var minus = i >= n - q
-            var lead = fac if minus else 1.0 / fac
-            var j = length
-            while j >= 1:  # small-loop(the product's coefficients, from the last)
-                var before = m64(term[j - 1], lead)
-                term[j] = m64(term[j], lead) + (-before if minus else before)
-                j -= 1
-            term[0] = m64(term[0], lead)
-            length += 1
-        for j in range(n + 1):  # small-loop(the sum's coefficients)
-            made[j] += term[j]
-    return made^
-
-
-def _without_lead(c: List[Float64]) -> List[Float64]:
-    var start = 0
-    while start < len(c) and c[start] == 0.0:  # small-loop(the coefficients)
-        start += 1
-    var kept = List[Float64]()
-    for i in range(start, len(c)):  # small-loop(the coefficients)
-        kept.append(c[i])
-    return kept^
-
-
-def tf_bilinear(b_in: List[Float64], a_in: List[Float64], fs: Float64) -> TfForm:
-    """bilinear before its normalize."""
-    var b = _without_lead(b_in)
-    var a = _without_lead(a_in)
-    var n = max(max(len(a), len(b)) - 1, 0)
-    var fac = sqrt64(fs * 2.0)
-    return TfForm(_bilinear_side(b, n, fac), _bilinear_side(a, n, fac))
 
 
 # ---------------------------------------------------------------- the order selections

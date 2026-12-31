@@ -89,6 +89,14 @@ class EfficiencyWarning(UserWarning):
     """A computation is made on data in a form that costs more than it needs to."""
 
 
+class SparseWarning(Warning):
+    """The base class of the warnings about sparse matrices."""
+
+
+class SparseEfficiencyWarning(SparseWarning):
+    """A sparse matrix is in a format that makes an operation slow."""
+
+
 class ComplexWarning(RuntimeWarning):
     """Complex values were cast to real and their imaginary part discarded."""
 
@@ -315,6 +323,50 @@ class QMCEngine(metaclass=abc.ABCMeta):
     """The type every engine of `stats.qmc` is an instance of."""
 
     def __init__(self, *args: Any, **kwds: Any) -> None: ...
+
+
+class sparray(metaclass=abc.ABCMeta):
+    """The type every sparse array class of `sparse` is an instance of."""
+
+    def __init__(self, *args: Any, **kwds: Any) -> None: ...
+
+
+class spmatrix(metaclass=abc.ABCMeta):
+    """The type every sparse matrix of SciPy's older classes is an instance of."""
+
+    def __init__(self, *args: Any, **kwds: Any) -> None: ...
+
+
+def isspmatrix(x: Any) -> bool:
+    """Whether x is a sparse matrix of one of the older classes, csr_matrix and the others; False for a csr_array."""
+
+
+def isspmatrix_csr(x: Any) -> bool:
+    """Whether x is a csr_matrix; False for a csr_array."""
+
+
+def isspmatrix_csc(x: Any) -> bool:
+    """Whether x is a csc_matrix; False for a csc_array."""
+
+
+def isspmatrix_coo(x: Any) -> bool:
+    """Whether x is a coo_matrix; False for a coo_array."""
+
+
+def isspmatrix_bsr(x: Any) -> bool:
+    """Whether x is a bsr_matrix; False for a bsr_array."""
+
+
+def isspmatrix_dia(x: Any) -> bool:
+    """Whether x is a dia_matrix; False for a dia_array."""
+
+
+def isspmatrix_dok(x: Any) -> bool:
+    """Whether x is a dok_matrix; False for a dok_array."""
+
+
+def isspmatrix_lil(x: Any) -> bool:
+    """Whether x is a lil_matrix; False for a lil_array."""
 
 
 class _Frozen:

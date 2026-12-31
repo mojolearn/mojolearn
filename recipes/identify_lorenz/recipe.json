@@ -1,0 +1,8 @@
+{
+  "title": "Find the equations of a dynamical system in data",
+  "keywords": ["sindy", "sparse identification", "nonlinear dynamics", "system identification", "equation discovery", "lorenz", "differentiable solver", "scientific machine learning"],
+  "operations": ["sindy.SINDy", "sindy.STLSQ", "sindy.PolynomialLibrary", "sindy.FiniteDifference", "integrate.solve_ivp", "optimize.UserObjective", "ops.Session"],
+  "device": "any",
+  "expects": "the seven coefficients of the Lorenz system and no other, each within 0.1, and the refined one within 0.1 of 28",
+  "languages": ["python"]
+}

@@ -1,0 +1,7 @@
+--- a/dmd/fit.mojo
++++ b/dmd/fit.mojo
+@@ -141,3 +141,3 @@
+     for i in range(1, d):  # driver-loop: over the delays
+-        var block = mx_cols(kit, x, i, n - d + 1 + i)
++        var block = mx_cols(kit, x, 0, n - d + 1)  # SABOTAGE w1293-one-block-again: every block is the first
+         made = mx_above(kit, made, block)

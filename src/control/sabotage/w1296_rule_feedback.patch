@@ -1,0 +1,8 @@
+diff --git a/control/rules_control.mojo b/control/rules_control.mojo
+--- a/control/rules_control.mojo
++++ b/control/rules_control.mojo
+@@ -438,3 +438,3 @@
+     var back = _solve(s, f, d2 if gain else s.p.join([d2, c2], 1))
+-    var ed = s.p.narrow(back, 1, 0, one.p)
++    var ed = s.p.scale(s.p.narrow(back, 1, 0, one.p), Float32(2))  # SABOTAGE (w1296-rule-feedback)
+     var t1 = s.p.add(eye_out, s.p.scale(s.p.matmul(one.d, ed), sign))

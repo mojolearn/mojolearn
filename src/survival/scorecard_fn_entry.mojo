@@ -82,12 +82,12 @@ from core.member_schema_run import SchemaAttributeRead, schema_attribute_find, s
 from core.member_state_entry import MemberStatePtr, member_state_find
 from core.result_store import ResultArray, result_shaped
 from core.fn_entry_kit import (  # one set of entry helpers (lane W2-CORE folded core/entry_result_fields.mojo)
-    field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint, fn_array, fn_numbers,
+    FnResult, field_bytes, field_f64, field_i64, field_vector, field_matrix, field_text, fields_mint, fn_array, fn_numbers,
 )
 from core.fn_words import fn_word_int
 from x_prep.axis_plan import _axes_named
 from x_prep.scorecard_table import (
-    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, ks_sample,
+    SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, KsLentSamples, ks_sample, ks_there,
     ks_two_sample_plan,
 )
 from x_prep.scorecard import (
@@ -1415,7 +1415,7 @@ def _stability(columns: Bool, a: _IP, q: _IP, f: _FP, table: NativeDescriptorCal
 #
 # a  1 data1, 2 data2 (f32, any rank), 3 alternative (UTF-8, lent), 4 axis's sequence (f64)
 # ints 0 axis's sequence count, 1 axis's form (0 None, 2 an int, 3 a sequence), 4 the alternative's byte length, 5 method
-#    (SC_KS_*), 6 axis, 7 nan_policy (0 propagate, 1 raise, 2 omit), 8 keepdims, 10 data1's rank, 11 .. 18 its extents,
+#    (SC_KS_*), 6 axis, 7 nan_policy (0 propagate, 1 raise, 2 omit), 8 keepdims, 2 and 3 the samples' dtype words, 10 data1's rank, 11 .. 18 its extents,
 #    19 data2's rank, 20 .. 27 its extents
 # RESULT (minted): SciPy's KstestResult fields: statistic, pvalue, statistic_location (float64 numbers) and
 #    statistic_sign (int64) for one test; float32 / int32 arrays (a value a test, SciPy's shape) where the answer has
@@ -1453,6 +1453,25 @@ def _ks_2samp(a: _IP, q: _IP, table: NativeDescriptorCall) raises -> Int:
     var plan = ks_two_sample_plan(x.dims, y.dims, form == 0, axes, alternative, q[unsafe_offset=5], q[unsafe_offset=7] == 2, q[unsafe_offset=8] != 0, "ks_2samp")
     var d = plan.d
     var lines = plan.words[7] != 0
+    if on_device(q[unsafe_offset=2]) or on_device(q[unsafe_offset=3]):
+        # (lane w1280: a sample lent on the device, ints 2 and 3 the samples' dtype words) the scorecard's table reads it there, and the
+        # answers stay there: their dtypes are those of a call over host samples
+        var slots = LentSlots()
+        x.address = slots.word(x.address, x.count(), on_device(q[unsafe_offset=2]))
+        y.address = slots.word(y.address, y.count(), on_device(q[unsafe_offset=3]))
+        var samples = KsLentSamples()
+        samples.sample(x, plan.first, lines)
+        samples.sample(y, plan.second, lines)
+        var answers = LentAnswers(True)
+        var one = len(plan.shape) == 0
+        var names: List[String] = [String("statistic"), String("pvalue"), String("statistic_location"), String("statistic_sign")]
+        var number = MEMBER_F64 if one else MEMBER_F32
+        var fields = FnResult(names^, [number, number, number, MEMBER_I64 if one else MEMBER_I32])
+        ks_there(table, samples, plan, answers, fields, not one,
+                 String("ValueError: ks_2samp: the input contains NaN") if q[unsafe_offset=7] == 1 else String(""))
+        slots.keep()
+        answers.give(fields)
+        return fields.mint()
     var first = ks_sample(x, plan.first, lines)
     var second = ks_sample(y, plan.second, lines)
     var outi = List[Int32](length=d * SC_KS_OI, fill=Int32(0))

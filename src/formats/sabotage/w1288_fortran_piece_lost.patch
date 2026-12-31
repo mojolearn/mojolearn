@@ -1,0 +1,8 @@
+diff --git a/formats/io_fortran.mojo b/formats/io_fortran.mojo
+--- a/formats/io_fortran.mojo
++++ b/formats/io_fortran.mojo
+@@ -175,3 +175,3 @@
+         if pieces > 1:
+-            _record_into(answer, path, joined, 0, size, parts, found)
++            _record_into(answer, path, joined, 0, size // 2, parts, found)  # SABOTAGE w1288-fortran-piece-lost
+         else:

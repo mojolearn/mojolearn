@@ -15,7 +15,7 @@ THE BOOTSTRAP is one program: the replicates' sums, the indices, the jackknife, 
 
 CARE: everything here runs once per call; `sampled_function` makes one call a variable for the quantiles. The host reads no value of the
 function but to hand the arrays on. No state."""
-from core.d64_words import D64, disnan, dw
+from core.d64_words import D64, D64_INF, D64_NEG_INF, disnan, dw
 from core.dist_law_entry import _law_at
 from core.dist_law_run import GIVEN_LOWER, LawRun, Spread, law_quantile
 from core.env_switches import xprep_r3
@@ -30,8 +30,11 @@ from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_ORDER_GATHER
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_WITHIN
 from x_prep.stats_kde import KD_BLOCK, KD_FOLD, KD_INDEX, KD_INDEX_SUM, KD_TAKE, KDI_MEAN
-from x_prep.stats_measures_entry import _copy_words, _list_count, _list_item, _mint, _read_d, _words
+from x_prep.stats_lent import StatsLent
+from x_prep.stats_measures_entry import _copy_words, _fsum_tree, _list_count, _list_item, _mint, _read_d, _w32, _words
 from x_prep.stats_nulls import SN_KDE, SN_QUANTILE, SN_SENSITIVITY, SN_VALID, SNQ_LINEAR
 from x_prep.stats_nulls_run import line_sums, seed_words, sorted_lines64
 from x_prep.stats_pairs_entry import _fields_of
@@ -236,7 +239,7 @@ def sampled_function(a: FnIntPtr, q: FnIntPtr, n: Int) raises -> Sampled:
 # ---------------------------------------------------------------- the result's bootstrap
 
 
-def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def sobol_bootstrap(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """SobolResult.bootstrap(confidence_level=0.95, n_resamples=999) as sobol_indices_bootstrap(f_A, f_B, f_AB, ..): of each index the
     BCa interval, the replicates' values and their standard deviation. first_order_drawn and total_order_drawn, the distributions of the
     earlier calls (SciPy's `_bootstrap_result`): this call's draws follow them, in the stream and in the distribution, so two calls end
@@ -323,8 +326,12 @@ def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var squares = line_sums(prog, dist, dist, centre, centre, drawn, v, False, -1)
     var error = prog.alloc(2 * v)
     prep_program_stage(prog.program, SN_SENSITIVITY + SI_ERROR, v, squares, drawn, error)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    var unformed = -1  # the host word above 0 where an end is NaN, for a call whose ends stay on the device
+    if lent.lends():
+        var limits: List[D64] = [D64_NEG_INF, D64_INF]
+        var flags = prog.work(2 * v)
+        prep_program_stage(prog.program, FI_BASE + FI_WITHIN, 2 * v, ends, _words(prog, limits), prog.work(4 * v), flags)
+        unformed = _fsum_tree(prog, flags, 2 * v)
     var names: List[String] = [
         String("first_order_low"), String("first_order_high"), String("first_order_distribution"), String("first_order_error"),
         String("total_order_low"), String("total_order_high"), String("total_order_distribution"), String("total_order_error")]
@@ -333,13 +340,17 @@ def sobol_bootstrap(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     many.append(drawn)
     var half = s * d
     for which in range(2):  # small-loop(the two orders)
-        _copy_words(fields.alloc(4 * which, one), arena, ends + 2 * which * half, 2 * half)
-        _copy_words(fields.alloc(4 * which + 1, one), arena, ends + 2 * (v + which * half), 2 * half)
-        _copy_words(fields.alloc(4 * which + 2, many), arena, dist + 2 * which * half * drawn, 2 * half * drawn)
-        _copy_words(fields.alloc(4 * which + 3, one), arena, error + 2 * which * half, 2 * half)
-    var undefined = False
-    for k in range(2 * v):  # small-loop(two ends an index)
-        undefined = undefined or disnan(_read_d(arena, ends + 2 * k))
+        lent.put(fields, 4 * which, one, ends + 2 * which * half)
+        lent.put(fields, 4 * which + 1, one, ends + 2 * (v + which * half))
+        lent.put(fields, 4 * which + 2, many, dist + 2 * which * half * drawn)
+        lent.put(fields, 4 * which + 3, one, error + 2 * which * half)
+    var ran = lent.run(prog, owners, fields)
+    var arena = ran.address()
+    var undefined = unformed >= 0 and _w32(arena, unformed) > Float32(0)
+    if unformed < 0:
+        for k in range(2 * v):  # small-loop(two ends an index)
+            undefined = undefined or disnan(_read_d(arena, ends + 2 * k))
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     if undefined:

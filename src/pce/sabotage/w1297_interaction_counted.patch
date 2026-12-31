@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -313,4 +313,4 @@
+     for d in range(variables):  # small-loop(the variables)
+         if d != one and d != two and _degree(p, j, d) > 0:
+-            return False
++            return True  # SABOTAGE w1297-interaction-counted
+     return True

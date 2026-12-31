@@ -1,0 +1,8 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -635,3 +635,3 @@
+                 var each = dmul(dmul(one, a[unsafe_offset=j * outputs + k]), both)
+-                total = dadd(total, each if i == j else dmul(D64_TWO, each))
++                total = dadd(total, each)  # SABOTAGE w1297-pair-once
+         d0[unsafe_offset=u] = total

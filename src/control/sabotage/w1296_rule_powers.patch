@@ -1,0 +1,8 @@
+diff --git a/control/rules_control.mojo b/control/rules_control.mojo
+--- a/control/rules_control.mojo
++++ b/control/rules_control.mojo
+@@ -268,3 +268,3 @@
+     for k in range(1, blocks):  # small-loop(the powers of a)
+-        parts.append(s.p.matmul(a, parts[k - 1]))
++        parts.append(s.p.matmul(a, parts[0]))  # SABOTAGE (w1296-rule-powers)
+     return s.p.join(parts, 1)

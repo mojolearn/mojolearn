@@ -27,7 +27,7 @@ comptime FN_RULE_GRIDS = 20418
 
 def fn_grids_find(name: String) -> Int:
     """The rule of the function `name`, -1 for one without a rule here. Once per function node per session."""
-    return FN_RULE_GRIDS if name == "fft.fftfreq" or name == "fft.rfftfreq" or name == "fft.fhtoffset" else -1
+    return FN_RULE_GRIDS if name == "fft.fftfreq" or name == "fft.rfftfreq" or name == "fft.fhtoffset" or name == "fftpack.fftfreq" or name == "fftpack.rfftfreq" else -1
 
 
 def fn_grids_words(name: String) -> String:

@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/manifolds.mojo b/manifoldopt/manifolds.mojo
+--- a/manifoldopt/manifolds.mojo
++++ b/manifoldopt/manifolds.mojo
+@@ -664,3 +664,3 @@
+         var made = t.orthonormal(normals, n, p, upper)
+-        t.store(dst, made, n * p)
++        t.store(dst, normals if made >= 0 else made, n * p)  # SABOTAGE (w1300-draws-unfactored)
+     elif m.kind == MK_ROTATIONS:

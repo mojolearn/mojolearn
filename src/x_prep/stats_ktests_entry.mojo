@@ -31,7 +31,8 @@ functions at the same places):
     the Gumbel of the smallest value, 5 the three-parameter Weibull), 24 the args' count, 25 keepdims, 26
     barnard_exact's pooled, 27 the grid points n, 28 kstest's
     cdf form (1 a name, 2 a sample), 29 that sample's count, 30 fisher_exact's method (a SPLIT state handle, 0 none), 31 fisher_exact's alternative given, 32
-    axis's sequence count, 33 the rank of binomtest's p, 34 .. 41 its extents
+    axis's sequence count, 33 the rank of binomtest's p, 34 .. 41 its extents, 42 .. 44 the dtype words of the first array, the
+    second and p (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay there)
   floats (SK_FN_FLOATS): 0 proportiontocut, 1 confidence_level
 THE RESULT: a RESULT this entry mints, the fields of SciPy's result object in its order.
 
@@ -49,17 +50,19 @@ the units' own functions over binary64 words (the same words on every column).
 CARE: everything here runs once per call. No state: a second binary compiling this file holds nothing.
 """
 from core.nan_canon import nan_f64 as _nan64
-from core.native_descriptor_abi import NativeDescriptorError
+from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.d64_words import (
-    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dw, dv, dadd, dmul, ddiv, dsub, dsqrt, dexp, dfrom_int, dto_int, dfloor,
-    disnan, dmin, dlt,
+    D64, D64_ZERO, D64_ONE, D64_HALF, D64_TWO, dw, dv, dadd, dmul, ddiv, dsub, dsqrt, dexp, dfrom_int, dto_int, dfloor, dmin, dlt,
 )
 from core.discrete_d64 import DISC_HYPERGEOM, disc_tail
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import (
-    FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_numbers, fn_table_call,
+    FnF64Ptr, FnIntPtr, FnResult, FN_F64, FN_I64, fn_array, fn_lent, fn_numbers, fn_table_call,
 )
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_COUNTS, FI_WHOLE
+from x_prep.stats_lent import StatsLent
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.msel_split_words import StResample
 from core.seam_split import seam_split_resample_of_handle
@@ -76,7 +79,7 @@ from x_prep.prep_scprep_run import sp_sorted_pairs
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.sc_prep import SP_GROUP_START, SP_ORDER_QUANTILE
 from x_prep.scorecard import SC_KS_AUTO, SC_KS_EXACT, SC_KS_ASYMP, SC_KS_OI, SC_KS_OF
-from x_prep.scorecard_table import KsTwoSample, SC_OP_KS, ks_sample, ks_two_sample_plan
+from x_prep.scorecard_table import KsLentSamples, KsTwoSample, SC_OP_KS, ks_sample, ks_there, ks_two_sample_plan
 from x_prep.stats_exact import sx_wald
 from x_prep.stats_ktests import (
     SK_PLACE, SK_ABSDEV, SK_RANKS, SK_RANKS_ROW, SK_KRUSKAL, SK_FRIEDMAN, SK_TRIM, SK_TRIM_FIN, SK_SCORES, SK_FLIGNER,
@@ -119,7 +122,7 @@ comptime SK_FN_KURTOSISTEST = 18
 comptime SK_FN_OPERATION_COUNT = 19
 comptime SK_FN_OPERATIONS = "0 kruskal -;1 friedmanchisquare -;2 alexandergovern -;3 levene proportiontocut;4 bartlett -;5 fligner proportiontocut;6 ks_1samp -;7 kstest -;8 shapiro -;9 normaltest -;10 jarque_bera -;11 anderson -;12 fisher_exact -;13 barnard_exact -;14 boschloo_exact -;15 binomtest -;16 binomtest_proportion_ci confidence_level;17 skewtest -;18 kurtosistest -"
 comptime SK_FN_ADDRESSES = 5
-comptime SK_FN_INTS = 42
+comptime SK_FN_INTS = 45
 comptime SK_FN_FLOATS = 2
 
 comptime _A_SECOND = 1
@@ -142,6 +145,9 @@ comptime _Q_CDF_FORM = 28
 comptime _Q_RESAMPLE = 30
 comptime _Q_ALT_GIVEN = 31
 comptime _Q_P_RANK = 33
+comptime _Q_FIRST_DTYPE = 42
+comptime _Q_SECOND_DTYPE = 43
+comptime _Q_P_DTYPE = 44
 comptime _F_CUT = 0
 comptime _F_LEVEL = 1
 
@@ -216,15 +222,15 @@ def _group_starts(mut prog: EncProgram, key: Int, w: Int, lines: Int, pairs: Int
     return start
 
 
-def _run2(mut prog: EncProgram, owners: List[Int], policy: Int, nanw: Int, mut fields: FnResult, shape: List[Int],
-          d: Int, o_stat: Int, o_p: Int, result: Int) raises:
-    """The program's run, 'raise', and the two answers of d tests."""
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+def _run2(mut lent: StatsLent, mut prog: EncProgram, owners: List[Int], policy: Int, nanw: Int, mut fields: FnResult, shape: List[Int],
+          o_stat: Int, o_p: Int, result: Int) raises:
+    """The program's run, 'raise', and the two answers of the tests, `shape` of them."""
+    lent.put(fields, 0, shape, o_stat)
+    lent.put(fields, 1, shape, o_p)
+    var ran = lent.run(prog, owners, fields)
     if policy == _NP_RAISE:
-        _refuse_if(arena, nanw, "ValueError: The input contains nan values")
-    _copy_words(fields.alloc(0, shape), arena, o_stat, 2 * d)
-    _copy_words(fields.alloc(1, shape), arena, o_p, 2 * d)
+        _refuse_if(ran.address(), nanw, "ValueError: The input contains nan values")
+    lent.land(ran)
     _ = ran^  # read above
     _mint(result, fields)
 
@@ -264,7 +270,7 @@ def _pool_size(sizes: List[Int], who: String) raises -> Int:
 # ---------------------------------------------------------------- kruskal, friedmanchisquare
 
 
-def _kruskal(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _kruskal(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.kruskal(*samples, nan_policy='propagate', axis=0, keepdims=False)."""
     var k = _sample_count(a)
     if k < 2:
@@ -297,10 +303,10 @@ def _kruskal(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
                        o_p)
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
     var fields = _two_fields()
-    _run2(prog, s.addrs, policy, nanw, fields, s.shape, d, o_stat, o_p, result)
+    _run2(lent, prog, s.addrs, policy, nanw, fields, s.shape, o_stat, o_p, result)
 
 
-def _friedman(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _friedman(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.friedmanchisquare(*samples, axis=0, nan_policy='propagate', keepdims=False)."""
     var k = _sample_count(a)
     if k < 3:
@@ -333,13 +339,13 @@ def _friedman(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     prep_program_stage(prog.program, SK_FRIEDMAN, d, rec, segw, nseg, n, k, 1 if policy == _NP_OMIT else 0, o_stat, o_p)
     var nanw = _flag_word(prog, start + 1, 2, k, rows, SM_FLAG_INT_BELOW)
     var fields = _two_fields()
-    _run2(prog, s.addrs, policy, nanw, fields, s.shape, d, o_stat, o_p, result)
+    _run2(lent, prog, s.addrs, policy, nanw, fields, s.shape, o_stat, o_p, result)
 
 
 # ---------------------------------------------------------------- alexandergovern, bartlett, levene, fligner
 
 
-def _by_columns(kind: Int, a: FnIntPtr, q: FnIntPtr, k: Int, result: Int) raises:
+def _by_columns(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, k: Int, result: Int) raises:
     """scipy.stats.alexandergovern and bartlett(*samples, axis=0, nan_policy='propagate', keepdims=False): SK_ALEXGOV or
     SK_BARTLETT over the samples' column statistics (f_oneway's stages)."""
     var s = _samples_of(a, q, k, False)
@@ -362,7 +368,7 @@ def _by_columns(kind: Int, a: FnIntPtr, q: FnIntPtr, k: Int, result: Int) raises
     prep_program_stage(prog.program, kind, d, cs, k, d, tw, 1 if policy == _NP_OMIT else 0, o_stat, o_p)
     var nanw = _fsum_tree(prog, nanf, k * d)
     var fields = _two_fields()
-    _run2(prog, s.addrs, policy, nanw, fields, s.shape, d, o_stat, o_p, result)
+    _run2(lent, prog, s.addrs, policy, nanw, fields, s.shape, o_stat, o_p, result)
 
 
 def _cut_check(prop: Float64, sizes: List[Int]) raises:
@@ -395,7 +401,7 @@ def _centres(mut prog: EncProgram, xo: Int, src: List[Int], pl: _Plan, lines: In
     return at
 
 
-def _about_centres(ranked: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _about_centres(mut lent: StatsLent, ranked: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """scipy.stats.levene (the one-way ANOVA F over the distances from each sample's centre: f_oneway's stages) and
     fligner (`ranked`: the normal scores of those distances' pooled ranks), both (*samples, center='median',
     proportiontocut=0.05, axis=0, nan_policy='propagate', keepdims=False)."""
@@ -454,7 +460,7 @@ def _about_centres(ranked: Bool, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: 
         prep_program_stage(prog.program, SM_FIN_F, d, res, d, o_stat, o_p)
         nanw = _fsum_tree(prog, nanf, k * d)
     var fields = _two_fields()
-    _run2(prog, s.addrs, policy, nanw, fields, s.shape, d, o_stat, o_p, result)
+    _run2(lent, prog, s.addrs, policy, nanw, fields, s.shape, o_stat, o_p, result)
 
 
 # ---------------------------------------------------------------- ks_1samp, kstest
@@ -490,7 +496,7 @@ def _ks_fields() -> FnResult:
     return FnResult(names^, dtypes^)
 
 
-def _ks_one(a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
+def _ks_one(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
     """scipy.stats.ks_1samp(x, cdf, args=(), alternative='two-sided', method='auto', *, axis=0, nan_policy='propagate',
     keepdims=False), `cdf` a served distribution by name."""
     var dist = q[unsafe_offset=_Q_CODE]
@@ -536,25 +542,25 @@ def _ks_one(a: FnIntPtr, q: FnIntPtr, who: String, result: Int) raises:
     prep_program_stage(prog.program, SK_KS_FIN, d, rec, nb, start, n, 1 if policy == _NP_OMIT else 0, q[unsafe_offset=_Q_ALT], method,
                        o_stat, o_p, o_loc, o_sign)
     var nanw = _flag_word(prog, start + 1, 2, n, d, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
+    lent.put(fields, 0, shape, o_stat)
+    lent.put(fields, 1, shape, o_p)
+    lent.put(fields, 2, shape, o_loc)
+    lent.put(fields, 3, shape, o_sign)
+    var ran = lent.run(prog, owners, fields)
     if policy == _NP_RAISE:
-        _refuse_if(arena, nanw, "ValueError: The input contains nan values")
-    _copy_words(fields.alloc(0, shape), arena, o_stat, 2 * d)
-    _copy_words(fields.alloc(1, shape), arena, o_p, 2 * d)
-    _copy_words(fields.alloc(2, shape), arena, o_loc, 2 * d)
-    _copy_words(fields.alloc(3, shape), arena, o_sign, 2 * d)
+        _refuse_if(ran.address(), nanw, "ValueError: The input contains nan values")
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _kstest(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.kstest(rvs, cdf, args=(), N=20, alternative='two-sided', method='auto', *, axis=0,
     nan_policy='propagate', keepdims=False): ks_1samp against a named distribution, or ks_2samp's own operation (the
     column's scorecard table) for a second sample of any rank."""
     if q[unsafe_offset=_Q_CDF_FORM] != 2:
-        _ks_one(a, q, "kstest", result)
+        _ks_one(lent, a, q, "kstest", result)
         return
     if q[unsafe_offset=_Q_ARGS_COUNT] > 0:
         raise Error("TypeError: kstest: args holds the parameters of a named cdf; it is not taken with a second sample")
@@ -571,6 +577,17 @@ def _kstest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var plan = ks_two_sample_plan(xa.dims, ya.dims, axis_none, axes, q[unsafe_offset=_Q_ALT], ks_two_sample_method(q[unsafe_offset=_Q_METHOD]),
                                   policy == _NP_OMIT, q[unsafe_offset=_Q_KEEPDIMS] != 0, "kstest")
     var lines = plan.words[7] != 0
+    if lent.lends():
+        var fields = _ks_fields()
+        var table = MutPointer[NativeDescriptorCall, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=SK_FN_TABLE_SLOT])[unsafe_offset=0]
+        var samples = KsLentSamples()
+        samples.sample(xa, plan.first, lines)
+        samples.sample(ya, plan.second, lines)
+        ks_there(table, samples, plan, lent.there.answers, fields, False,
+                 String("ValueError: The input contains nan values") if policy == _NP_RAISE else String(""))
+        lent.there.answers.give(fields)
+        _mint(result, fields)
+        return
     var first = ks_sample(xa, plan.first, lines)
     var second = ks_sample(ya, plan.second, lines)
     ks_two_samples(a[unsafe_offset=SK_FN_TABLE_SLOT], first.address, second.address, plan, policy == _NP_RAISE, result)
@@ -620,7 +637,7 @@ def ks_two_samples(table: Int, first: Int, second: Int, plan: KsTwoSample, refus
 # ---------------------------------------------------------------- shapiro, normaltest, jarque_bera, anderson
 
 
-def _shapiro(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _shapiro(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.shapiro(x, *, axis=None, nan_policy='propagate', keepdims=False)."""
     var xa = _first_array(a, q)
     var pl = _single_plan(a, q, xa.dims)
@@ -651,11 +668,11 @@ def _shapiro(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if n > 5000:
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "scipy.stats.shapiro: For N > 5000, computed p-value may not be "
                       + "accurate. Current N is " + String(n) + ".")
-    _run2(prog, owners, policy, nanw, fields, shape, d, o_stat, o_p, result)
+    _run2(lent, prog, owners, policy, nanw, fields, shape, o_stat, o_p, result)
     _ = len(owners)  # the caller's words, alive past the run
 
 
-def _by_moments(kind: Int, a: FnIntPtr, q: FnIntPtr, result: Int, which: Int = 0) raises:
+def _by_moments(mut lent: StatsLent, kind: Int, a: FnIntPtr, q: FnIntPtr, result: Int, which: Int = 0) raises:
     """scipy.stats.normaltest(a, axis=0, nan_policy='propagate', *, keepdims=False), its two halves skewtest (`which` 1) and
     kurtosistest (2), each with alternative='two-sided' after nan_policy, and jarque_bera(x, *, axis=None,
     nan_policy='propagate', keepdims=False): SK_NORMALTEST or SK_JARQUE over describe's moments."""
@@ -685,7 +702,7 @@ def _by_moments(kind: Int, a: FnIntPtr, q: FnIntPtr, result: Int, which: Int = 0
     var o_p = prog.alloc(2 * d)
     prep_program_stage(prog.program, kind, d, cs, mom, d, n, 1 if policy == _NP_OMIT else 0, o_stat, o_p, which, q[unsafe_offset=_Q_ALT])
     var nanw = _flag_word(prog, cs, 1, n, d, SM_FLAG_FLOAT_BELOW)
-    _run2(prog, owners, policy, nanw, fields, shape, d, o_stat, o_p, result)
+    _run2(lent, prog, owners, policy, nanw, fields, shape, o_stat, o_p, result)
     _ = len(owners)  # the caller's words, alive past the run
 
 
@@ -748,7 +765,7 @@ def _weibull_fit(mut prog: EncProgram, seg: Int, n: Int, nb: Int, state: Int, o_
                            tabw, o_crit)
 
 
-def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _anderson(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.anderson(x, dist='norm', *, method='interpolate')."""
     var xa = _first_array(a, q)
     if len(xa.dims) != 1:
@@ -827,29 +844,29 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var nanw = 0
     if fitted:
         nanw = _flag_word(prog, start + 1, 2, n, 1, SM_FLAG_INT_BELOW)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    if fitted:
-        _refuse_if(ran.address(), nanw, "ValueError: The data contains non-finite values.")
-    if weibull:
-        if Int(_read_d(ran.address(), o_ok)) != 1:
-            raise Error("ValueError: anderson: the three-parameter Weibull likelihood of this sample has no maximum with a "
-                        + "location below its smallest value and a shape of at least 1; the published table of critical "
-                        + "values does not cover this case")
-        for i in range(m):  # small-loop(the table's eight values)
-            crit.append(_read_d(ran.address(), critw + 2 * i))
+    var percent = List[D64](capacity=m)
+    for i in range(m):  # small-loop(five to eight table values)
+        percent.append(dw(sig[i]))
+    var percentw = _words(prog, percent)
     var names: List[String] = [String("statistic"), String("pvalue"), String("critical_values"),
                                String("significance_level")]
     var dtypes: List[Int] = [FN_F64, FN_F64, FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
     var scalar = List[Int]()
     var table: List[Int] = [m]
-    _copy_words(fields.alloc(0, scalar), ran.address(), o_stat, 2)
-    _copy_words(fields.alloc(1, scalar), ran.address(), o_p, 2)
-    var f_crit = _F64P(unsafe_from_address=fields.alloc(2, table))
-    var f_sig = _F64P(unsafe_from_address=fields.alloc(3, table))
-    for i in range(m):  # small-loop(five to eight table values)
-        f_crit[unsafe_offset=i] = dv(crit[i])
-        f_sig[unsafe_offset=i] = sig[i]
+    lent.put(fields, 0, scalar, o_stat)
+    lent.put(fields, 1, scalar, o_p)
+    # (the table's two rows are the program's own words, so they are answered as the statistic is)
+    lent.put(fields, 2, table, critw)
+    lent.put(fields, 3, table, percentw)
+    var ran = lent.run(prog, owners, fields)
+    if fitted:
+        _refuse_if(ran.address(), nanw, "ValueError: The data contains non-finite values.")
+    if weibull and Int(_read_d(ran.address(), o_ok)) != 1:
+        raise Error("ValueError: anderson: the three-parameter Weibull likelihood of this sample has no maximum with a "
+                    + "location below its smallest value and a shape of at least 1; the published table of critical "
+                    + "values does not cover this case")
+    lent.land(ran)
     if weibull and n < 10:
         fields.notice(MEMBER_NOTICE_CATEGORY_USER, "Critical values of the test statistic are given for the asymptotic "
                       + "distribution. These may not be accurate for samples with fewer than 10 observations.")
@@ -863,11 +880,12 @@ def _anderson(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
 
 def _table_counts(a: FnIntPtr, q: FnIntPtr, mut dims: List[Int], who: String) raises -> List[D64]:
     """A contingency table's cells as counts (float64 as the call lends them; SciPy reads them as int64, so a fraction
-    is dropped)."""
+    is dropped). They say how many tables the test sums over, so the host reads them: a table on the device comes home, counted."""
     var ta = fn_array(a, q, 0, _Q_FIRST_RANK, -1)
     dims = ta.dims.copy()
     var cells = List[D64](capacity=ta.count())
-    var src = _F64P(unsafe_from_address=ta.address)
+    var home = StatsLent.home[DType.float64](ta.address, ta.count())
+    var src = _F64P(unsafe_from_address=Int(home.unsafe_ptr()) if len(home) > 0 else ta.address)
     for i in range(ta.count()):  # small-loop(the table's cells)
         var v = src[unsafe_offset=i]
         if not (v >= -_MAX_COUNT and v <= _MAX_COUNT):
@@ -875,6 +893,7 @@ def _table_counts(a: FnIntPtr, q: FnIntPtr, mut dims: List[Int], who: String) ra
         if v <= -1.0:
             raise Error("ValueError: All values in `table` must be nonnegative.")
         cells.append(dfrom_int(Int(v)))
+    _ = len(home)  # read above
     return cells^
 
 
@@ -886,30 +905,45 @@ def _scalars(statistic: Float64, pvalue: Float64, result: Int) raises:
     _mint(result, fields)
 
 
-def _fisher_exact(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _fisher_exact(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.fisher_exact(table, alternative=None, *, method=None): the 2 x 2 exact test, or for another shape (or a
     given method) the test of an r x c table under fixed margins: over random tables, or over every table for a
     PermutationMethod whose n_resamples reaches the N! orderings of the N observations (SciPy's rule)."""
+    var handle = q[unsafe_offset=_Q_RESAMPLE]
+    var given = fn_array(a, q, 0, _Q_FIRST_RANK, -1)
+    if len(given.dims) == 2 and given.dims[0] == 2 and given.dims[1] == 2 and handle == 0:
+        # (lane w1280) the four cells are read, and refused, by the program, where they lie
+        var prog = EncProgram(xprep_r3("work"))
+        var owners: List[Int] = [given.address]
+        var at = enc_input(prog, 8, 0)
+        var cellw = prog.work(8)
+        var flags = prog.work(8)
+        prep_program_stage(prog.program, FI_BASE + FI_COUNTS, 4, at, cellw, flags, 4)
+        var other = _fsum_tree(prog, flags, 4)
+        var negative = _fsum_tree(prog, flags + 4, 4)
+        var o_stat = prog.alloc(2)
+        var o_p = prog.alloc(2)
+        prep_program_stage(prog.program, SK_FISHER, 1, cellw, q[unsafe_offset=_Q_ALT], o_stat, o_p)
+        var fields = _two_fields()
+        var scalar = List[Int]()
+        lent.put(fields, 0, scalar, o_stat)
+        lent.put(fields, 1, scalar, o_p)
+        var ran = lent.run(prog, owners, fields)
+        _refuse_if(ran.address(), other, "ValueError: fisher_exact: a value in `table` is no count")
+        _refuse_if(ran.address(), negative, "ValueError: All values in `table` must be nonnegative.")
+        lent.land(ran)
+        _ = ran^  # read above
+        _ = len(owners)  # the caller's words, alive past the run
+        _mint(result, fields)
+        return
     var dims = List[Int]()
     var cells = _table_counts(a, q, dims, "fisher_exact")
     if len(dims) != 2:
         raise Error("ValueError: The input `table` must have two dimensions.")
     var r = dims[0]
     var c = dims[1]
-    var handle = q[unsafe_offset=_Q_RESAMPLE]
     var owners = List[Int]()
     var prog = EncProgram(xprep_r3("work"))
-    if r == 2 and c == 2 and handle == 0:
-        var cellw = _words(prog, cells)
-        var o_stat = prog.alloc(2)
-        var o_p = prog.alloc(2)
-        prep_program_stage(prog.program, SK_FISHER, 1, cellw, q[unsafe_offset=_Q_ALT], o_stat, o_p)
-        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-        var stat = dv(_read_d(ran.address(), o_stat))
-        var pv = dv(_read_d(ran.address(), o_p))
-        _ = ran^  # read above
-        _scalars(stat, pv, result)
-        return
     if q[unsafe_offset=_Q_ALT_GIVEN] != 0:
         raise Error("ValueError: `alternative` must be the default (None) unless `table` has shape `(2, 2)` and `method is "
                     + "None`.")
@@ -1086,7 +1120,7 @@ def _unconditional(boschloo: Bool, a: FnIntPtr, q: FnIntPtr, result: Int) raises
     _scalars(dv(stat), dv(pv), result)
 
 
-def _binomtest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _binomtest(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """scipy.stats.binomtest(k, n, p=0.5, alternative='two-sided'), elementwise over the broadcast of k, n and p: NaN
     where they are no counts with 0 <= k <= n, n >= 1 or p is outside [0, 1] (SciPy 1.18's rule). The result's k and n
     are the broadcast ones, integers when the answer is one valid test (SciPy's int(k)), else float64 with NaN where the
@@ -1133,24 +1167,30 @@ def _binomtest(a: FnIntPtr, q: FnIntPtr, result: Int) raises:
             _ = none.alloc(o, shape)
         _mint(result, none)
         return
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var one = rank == 0 and not disnan(_read_d(ran.address(), o_all))
-    if one:
-        dtypes[2] = FN_I64
-        dtypes[3] = FN_I64
+    # one test's k and n are integers where the test is valid (SciPy's int(k)): their words, and which they are, by a stage
+    var whole = -1
+    var counts = o_all + 4 * count
+    if rank == 0:
+        whole = prog.alloc(1)
+        counts = prog.alloc(4)
+        prep_program_stage(prog.program, FI_BASE + FI_WHOLE, 2, o_all, o_all + 4, counts, whole)
     var fields = FnResult(names^, dtypes^)
-    for o in range(4):  # small-loop(the four fields)
-        var at = fields.alloc(o, shape)
-        if one and o >= 2:
-            _I64P(unsafe_from_address=at)[unsafe_offset=0] = Int64(dto_int(_read_d(ran.address(), o_all + 2 * o)))
-        else:
-            _copy_words(at, ran.address(), o_all + 2 * o * count, 2 * count)
+    lent.put(fields, 0, shape, o_all)
+    lent.put(fields, 1, shape, o_all + 2 * count)
+    lent.put(fields, 2, shape, counts)
+    lent.put(fields, 3, shape, counts + 2 * count)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
+    if whole >= 0 and fn_lent[DType.int32](ran.address() + 4 * whole, 1)[0] != 0:
+        # (the dtype word alone: its device bit stands above the code)
+        fields.fields[2].dtype += FN_I64 - FN_F64
+        fields.fields[3].dtype += FN_I64 - FN_F64
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _proportion_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
+def _proportion_ci(mut lent: StatsLent, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     """BinomTestResult.proportion_ci(confidence_level=0.95, method='exact') as binomtest_proportion_ci(k, n, ...): one
     interval per element of k and n (one shape), fields `low` and `high`."""
     var ka = _first_array(a, q)
@@ -1166,9 +1206,10 @@ def _proportion_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
     var names: List[String] = [String("low"), String("high")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var f_lo = fields.alloc(0, ka.dims)
-    var f_hi = fields.alloc(1, ka.dims)
-    if count > 0:
+    if count == 0:
+        _ = fields.alloc(0, ka.dims)
+        _ = fields.alloc(1, ka.dims)
+    else:
         var prog = EncProgram(xprep_r3("work"))
         var owners: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=_A_SECOND]]
         # the caller's float64 words, two arena words each, read as binary64 words by the unit
@@ -1179,9 +1220,10 @@ def _proportion_ci(a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, result: Int) raises:
         var o_lo = prog.alloc(2 * count)
         var o_hi = prog.alloc(2 * count)
         prep_program_stage(prog.program, SK_BINOM_CI, count, ko, no, lw, q[unsafe_offset=_Q_ALT], q[unsafe_offset=_Q_METHOD], o_lo, o_hi)
-        var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-        _copy_words(f_lo, ran.address(), o_lo, 2 * count)
-        _copy_words(f_hi, ran.address(), o_hi, 2 * count)
+        lent.put(fields, 0, ka.dims, o_lo)
+        lent.put(fields, 1, ka.dims, o_hi)
+        var ran = lent.run(prog, owners, fields)
+        lent.land(ran)
         _ = ran^  # read above
         _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -1198,55 +1240,65 @@ def stats_ktests_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: I
                 or not result):
             raise Error("RuntimeError: stats tests entry: the request layout differs")
         var r = _Request(aa, pp, ff)
-        var a = r.a
         var q = r.q
         var f = r.f
+        var lent = StatsLent()
+        if operation <= SK_FN_FLIGNER:
+            lent.samples(r.a, SK_FN_ADDRESSES, 0)
+        else:
+            var wide = operation >= SK_FN_FISHER_EXACT and operation <= SK_FN_PROPORTION_CI
+            lent.array(r.a, q, SK_FN_ADDRESSES, 0, _Q_FIRST_RANK, _Q_FIRST_DTYPE, wide)
+            if wide:
+                lent.array(r.a, q, SK_FN_ADDRESSES, _A_SECOND, _Q_SECOND_RANK, _Q_SECOND_DTYPE, True)
+                lent.array(r.a, q, SK_FN_ADDRESSES, _A_P, _Q_P_RANK, _Q_P_DTYPE, True)
+        var a = lent.words(r.a)
         if operation == SK_FN_KRUSKAL:
-            _kruskal(a, q, result)
+            _kruskal(lent, a, q, result)
         elif operation == SK_FN_FRIEDMAN:
-            _friedman(a, q, result)
+            _friedman(lent, a, q, result)
         elif operation == SK_FN_ALEXANDERGOVERN:
             var k = _sample_count(a)
             if k < 2:
                 raise Error("TypeError: 2 or more inputs required, got " + String(k))
-            _by_columns(SK_ALEXGOV, a, q, k, result)
+            _by_columns(lent, SK_ALEXGOV, a, q, k, result)
         elif operation == SK_FN_BARTLETT:
             var k = _sample_count(a)
             if k < 2:
                 raise Error("ValueError: Must enter at least two input sample vectors.")
-            _by_columns(SK_BARTLETT, a, q, k, result)
+            _by_columns(lent, SK_BARTLETT, a, q, k, result)
         elif operation == SK_FN_LEVENE:
-            _about_centres(False, a, q, f, result)
+            _about_centres(lent, False, a, q, f, result)
         elif operation == SK_FN_FLIGNER:
-            _about_centres(True, a, q, f, result)
+            _about_centres(lent, True, a, q, f, result)
         elif operation == SK_FN_KS_1SAMP:
-            _ks_one(a, q, "ks_1samp", result)
+            _ks_one(lent, a, q, "ks_1samp", result)
         elif operation == SK_FN_KSTEST:
-            _kstest(a, q, result)
+            _kstest(lent, a, q, result)
         elif operation == SK_FN_SHAPIRO:
-            _shapiro(a, q, result)
+            _shapiro(lent, a, q, result)
         elif operation == SK_FN_NORMALTEST:
-            _by_moments(SK_NORMALTEST, a, q, result)
+            _by_moments(lent, SK_NORMALTEST, a, q, result)
         elif operation == SK_FN_JARQUE_BERA:
-            _by_moments(SK_JARQUE, a, q, result)
+            _by_moments(lent, SK_JARQUE, a, q, result)
         elif operation == SK_FN_SKEWTEST:
-            _by_moments(SK_NORMALTEST, a, q, result, 1)
+            _by_moments(lent, SK_NORMALTEST, a, q, result, 1)
         elif operation == SK_FN_KURTOSISTEST:
-            _by_moments(SK_NORMALTEST, a, q, result, 2)
+            _by_moments(lent, SK_NORMALTEST, a, q, result, 2)
         elif operation == SK_FN_ANDERSON:
-            _anderson(a, q, result)
+            _anderson(lent, a, q, result)
         elif operation == SK_FN_FISHER_EXACT:
-            _fisher_exact(a, q, result)
+            _fisher_exact(lent, a, q, result)
         elif operation == SK_FN_BARNARD_EXACT:
             _unconditional(False, a, q, result)
         elif operation == SK_FN_BOSCHLOO_EXACT:
             _unconditional(True, a, q, result)
         elif operation == SK_FN_BINOMTEST:
-            _binomtest(a, q, result)
+            _binomtest(lent, a, q, result)
         elif operation == SK_FN_PROPORTION_CI:
-            _proportion_ci(a, q, f, result)
+            _proportion_ci(lent, a, q, f, result)
         else:
             raise Error("RuntimeError: unknown stats tests function " + String(operation))
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)

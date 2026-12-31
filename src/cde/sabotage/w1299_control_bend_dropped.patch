@@ -1,0 +1,9 @@
+diff --git a/cde/solve_body.mojo b/cde/solve_body.mojo
+--- a/cde/solve_body.mojo
++++ b/cde/solve_body.mojo
+@@ -95,4 +95,4 @@
+     for j in range(c):
+         var bend = pk_fma(ws[unsafe_offset=piece + 2 * c + j], f, ws[unsafe_offset=piece + c + j])
+-        ws[unsafe_offset=dst + j] = pk_fma(bend, f, ws[unsafe_offset=piece + j])
++        ws[unsafe_offset=dst + j] = pk_fma(bend, Float32(0), ws[unsafe_offset=piece + j])  # SABOTAGE (w1299-control-bend-dropped)
+

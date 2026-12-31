@@ -558,3 +558,23 @@ def grid_fold_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
             break
     s[unsafe_offset=2 * t] = Float32(best)
     s[unsafe_offset=2 * t + 1] = least
+
+
+@always_inline
+def grid_best_unit(t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """The grid's best point where a session on a device keeps it (lane w1278): the chunks' folds in order, by the rule
+    the entry reads them with on the host (optimize/global_fn_entry.mojo `brute_run`: the least value, the first of
+    equals, a NaN before every number), and that point's n coordinates into s[t ..]: the unit's number is the place,
+    one unit a call (`SearchRun.run`'s base). The same sums of the same words as the entry's own x."""
+    var best = -1
+    var least = Float32(0)
+    for k in range(DE_CHUNKS):  # small-loop(the chunks, in order)
+        var first = s[unsafe_offset=2 * k]
+        if first < Float32(0):
+            continue
+        var f = s[unsafe_offset=2 * k + 1]
+        if best < 0 or f < least or (opt_is_nan(f) and not opt_is_nan(least)):
+            best = Int(first)
+            least = f
+    if best >= 0:
+        grid_point(best, a, q, s.unsafe_offset(t))

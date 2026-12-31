@@ -1,0 +1,8 @@
+diff --git a/glm/impl/qn/newton_words.mojo b/glm/impl/qn/newton_words.mojo
+--- a/glm/impl/qn/newton_words.mojo
++++ b/glm/impl/qn/newton_words.mojo
+@@ -50,3 +50,3 @@
+     for c in range(C):
+-        var part = ftz(curv.unsafe_load(c + C * i) * ftz(z.unsafe_load(c + C * i) - mean))
++        var part = ftz(curv.unsafe_load(c + C * i) * ftz(z.unsafe_load(c + C * i) - mean * Float32(0.0)))  # SABOTAGE w1289-newton-mean-dropped
+         z.unsafe_store(c + C * i, ftz(part * weight))

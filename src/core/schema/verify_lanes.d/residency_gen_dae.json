@@ -29,7 +29,7 @@
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]},
   {"lane": "identity.residency.backward.dae.consistent_initial_conditions", "profile": "identity",
-   "note": "The backward through dae.consistent_initial_conditions at its default-settings case: the sum of the answer in y0. No array crosses, in the call or in the functions its rule calls, whose rows follow and are in the digest: the CPU library's record, the reference, copies nothing. The gradient is read back after it.",
+   "note": "The backward through dae.consistent_initial_conditions at its default-settings case: the sum of the answer with respect to y0. No array crosses, in the call (the first report) or in any function that the session ran up to the end of the backward, those its rule calls included (the second, the session's whole count). The gradient is read back after them.",
    "expect": [{"name": "report", "contains": "[\n  {\n    \"function\": \"dae.consistent_initial_conditions\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }"}],
    "expect_source": "By definition, as identity.residency.dae.consistent_initial_conditions; a rule's own functions are nodes like any other. Fault arm residency-dae on a GPU library: the first array of each call comes home, downloads 1 for 0.",
    "estimator": "Session", "construct": {"record": true}, "fit": false,
@@ -38,5 +38,6 @@
              {"method": "sum", "values": [{"key": "input", "ref": "$a2"}], "as": "$r3"},
              {"method": "backward", "values": [{"key": "loss", "ref": "$r3"}]},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["total"]}], "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"*\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}], "digest": true},
              {"method": "grad", "values": [{"key": "h", "ref": "$x1"}], "digest": true}]}
  ]}

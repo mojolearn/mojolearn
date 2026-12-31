@@ -1,0 +1,8 @@
+diff --git a/ot/scaling_cells.mojo b/ot/scaling_cells.mojo
+--- a/ot/scaling_cells.mojo
++++ b/ot/scaling_cells.mojo
+@@ -188,3 +188,3 @@
+             comptime if (BITS & SB_PARTIAL) != 0:
+-                made = dmin(dsub(made, u.load(_w(i, s, SQ_FACTOR))), D64_ZERO)
++                made = dsub(D64_ZERO, D64_ZERO)  # SABOTAGE w1291-cap-dropped
+         else:

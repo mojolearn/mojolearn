@@ -23,7 +23,6 @@ The polynomials orthogonal over the window's places are made by their three-term
 long window or a high order loses no digits; SciPy solves the powers' normal problem by lstsq, the same weights.
 
 CARE: once per call. No state."""
-from std.math import floor
 from core.d64_words import dsqrt64, dw
 from core.device_lent import LentAnswers, on_device_array  # lane w890: an array lent on the device
 from core.device_write import on_device
@@ -40,7 +39,9 @@ from image.ndi_body import ndi_rank_few
 from image.ndi_program import NdiProgram, NdiWindow
 from image.resample_body import IMG_FMODE_CONSTANT
 from image.seam_ndi import seam_ndi_ranked
-from signal.poly_math import poly_mul, poly_roots
+from signal.design_cells import StepArgs
+from signal.form_cells import FC_ROOTS, FH_COLS, FH_ROOTS, FORM_HEAD, form_roots_words
+from signal.form_run import FormRun
 from signal.result_put import put_i64, put_number, put_vector
 from signal.samples_cells import (
     EDGE_FIT, SA_CHIRP_HYPERBOLIC, SA_CHIRP_LINEAR, SA_CHIRP_LOGARITHMIC, SA_CHIRP_QUADRATIC,
@@ -49,7 +50,10 @@ from signal.samples_cells import (
     SA_SAWTOOTH, SA_SAWTOOTH_EACH, SA_SQUARE, SA_SQUARE_EACH, SA_SWEEP_POLY,
 )
 from signal.samples_run import SampleTables, samples_run, samples_words
-from signal.sig_math import C64, PI64, c64_abs, c64_conj, log64, m64, pow64
+from signal.sig_math import C64, PI64, log64, m64
+from signal.system_cells import SC_JOINED, SC_TALLY, TALLY_RUN
+from signal.system_run import frequencies_from
+from signal.device.coef_device import CoefArray, coef_pairs, coef_put, coef_sos_words  # lane w1281
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
 
 comptime SM_ABI = "mojolearn.signal.samples.v1"
@@ -207,53 +211,9 @@ def _digital(a: FnIntPtr, q: FnIntPtr, f: _F64P, nyquist: Bool) raises -> _Frequ
     return g^
 
 
-def _even(x: Float64) -> Float64:
-    """To the nearest whole number, a tie to the even one."""
-    var near = floor(x + 0.5)
-    if near - x == 0.5 and floor(near * 0.5) * 2.0 != near:
-        near -= 1.0
-    return near
-
-
-def analog_frequencies(num: List[C64], den: List[C64], count: Int) -> List[Float64]:
-    """scipy.signal.findfreqs: `count` frequencies, equally spaced by their logarithms, around the filter's roots."""
-    var most = Float64(0.0)
-    var least = Float64(0.0)
-    var seen = 0
-    for k in range(len(den) + len(num) + (1 if len(den) == 0 else 0)):  # small-loop(a filter's roots)
-        var r = C64(Float64(-1000), Float64(0))
-        if len(den) > 0 or k > 0:
-            var pole = k < len(den)
-            r = den[k] if pole else num[k - max(len(den), 1)]
-            if r.im < 0.0 or (not pole and c64_abs(r) >= 1e5):
-                continue
-        var zero = Float64(1.0) if c64_abs(r) < 1e-10 else Float64(0.0)
-        var high = 3.0 * abs(r.re + zero) + 1.5 * r.im
-        var low = abs(r.re + zero) + 2.0 * r.im
-        most = high if seen == 0 else max(most, high)
-        least = low if seen == 0 else min(least, low)
-        seen += 1
-    # powers of ten: a decade's edge is a matter of the logarithm's last digit, so it is taken from the exact decades
-    var top = _even(_decades(most) + 0.5)
-    var bottom = _even(_decades(0.1 * least) - 0.5)
-    var w = List[Float64]()
-    for i in range(count):  # small-loop(the frequencies)
-        var share = Float64(i) / Float64(max(count - 1, 1))
-        w.append(pow64(10.0, bottom + m64(top - bottom, share)))
-    return w^
-
-
-def _decades(x: Float64) -> Float64:
-    """log10 x, exact at the powers of ten."""
-    var v = log64(x) / Float64(2.302585092994046)
-    var near = _even(v)
-    if abs(v - near) < 1e-12:
-        return near
-    return v
-
-
-def _analog(a: FnIntPtr, q: FnIntPtr, num: List[C64], den: List[C64], coefficients: Bool) raises -> _Frequencies:
-    """worN of an analog response (32, 33 as `_digital`); num and den are its roots, or its `coefficients`."""
+def _analog[THERE: Bool](a: FnIntPtr, q: FnIntPtr, above: FnArray, below: FnArray, coefficients: Bool) raises -> _Frequencies:
+    """worN of an analog response (32, 33 as `_digital`); `above` and `below` are its roots, or its `coefficients` (none: the one
+    coefficient 1). THERE: they are looked at on the device, one of them lying there."""
     var form = fn_word_int(q, 32)
     var g = _Frequencies()
     if form == 2:
@@ -262,10 +222,28 @@ def _analog(a: FnIntPtr, q: FnIntPtr, num: List[C64], den: List[C64], coefficien
         var n = fn_word_int(q, 33) if form == 1 else 200
         if n < 0:
             raise Error("ValueError: Number of samples, " + String(n) + ", must be non-negative.")
-        if coefficients:
-            g.f = analog_frequencies(poly_roots(num), poly_roots(den), n)
+        var alone = coefficients and below.address == 0
+        var nb = above.count() if above.address != 0 else 0
+        var na = 1 if alone else (below.count() if below.address != 0 else 0)
+        var longer = max(max(nb, na), 1)
+        var z = FORM_HEAD
+        var p = z + 2 * nb
+        var ends = p + 2 * na
+        var num = ends + 2
+        var den = num + 2 * nb
+        var room = den + 2 * na
+        var t = FormRun[THERE](room + 2 * form_roots_words(longer), longer)
+        t.pairs(num if coefficients else z, above)
+        if alone:
+            t.run.put(den, [dw(1.0), dw(0.0)])
         else:
-            g.f = analog_frequencies(num, den, n)
+            t.pairs(den if coefficients else p, below)
+        if coefficients:
+            t.run.put(FH_COLS, [UInt64(nb), UInt64(na)])
+            t.run.run[FC_ROOTS](2, 1000 * longer * longer, StepArgs(num, den, z, p, room, form_roots_words(longer)))
+        else:
+            t.run.put(FH_ROOTS, [UInt64(nb), UInt64(na)])
+        g.f = frequencies_from(t, z, p, ends, n)
     g.w = g.f.copy()
     return g^
 
@@ -279,9 +257,98 @@ def _response_fields(g: _Frequencies, mut at: Int) raises -> FnResult:
     return r^
 
 
+def _coefficients_there(x: FnArray, what: String) raises -> CoefArray:
+    """`_roots`' array where it lies, by its shape."""
+    if x.rank() > 1:
+        raise Error("ValueError: mojolearn.signal: " + what + " must be 1-D, got shape " + fn_shape_text(x.dims))
+    return CoefArray(x.address, x.count(), x.dtype)
+
+
+def _response_there(operation: Int, first: FnArray, second: FnArray, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
+    """`_response` of a filter of which an array lies on the device (lane w1281): its coefficients are laid out there
+    (signal/device/coef_device.mojo), the same cells read them, and both answers stay there. The frequencies that an analog
+    filter is given none of are the host's: their ends come home, two numbers. A GPU column's."""
+    var stay = LentAnswers(True)
+    var at_a = 0
+    var at_b = 0
+    var words_a = 0
+    var words_b = 0
+    var g: _Frequencies
+    var sizes = List[Int64]()
+    if operation == SM_FREQZ_SOS:
+        g = _digital(a, q, f, False)
+        if first.rank() != 2:
+            raise Error("ValueError: sos array must be 2D")
+        if first.dims[1] != 6:
+            raise Error("ValueError: sos array must be shape (n_sections, 6)")
+        if first.dims[0] == 0:
+            raise Error("ValueError: Cannot compute frequencies with no sections")
+        if coef_sos_words(stay, CoefArray(first.address, first.count(), first.dtype), at_a).not_one > 0:
+            raise Error("ValueError: sos[:, 3] should be all ones")
+        words_a = first.count()
+        sizes.append(Int64(first.dims[0]))
+    else:
+        var roots = operation == SM_FREQZ_ZPK or operation == SM_FREQS_ZPK
+        var one = _coefficients_there(first, String("z") if roots else String("b"))
+        words_a = 2 * one.count
+        if not roots and one.count == 0:
+            raise Error("ValueError: mojolearn.signal: b and a must have at least one coefficient")
+        at_a = coef_pairs(stay, one)
+        var count = 1  # (freqz without a: the one coefficient 1, a host word of the tables)
+        if second.address != 0:
+            var two = _coefficients_there(second, String("p") if roots else String("a"))
+            count = two.count
+            if not roots and count == 0:
+                raise Error("ValueError: mojolearn.signal: b and a must have at least one coefficient")
+            words_b = 2 * count
+            at_b = coef_pairs(stay, two)
+        if operation == SM_FREQS or operation == SM_FREQS_ZPK:
+            g = _analog[True](a, q, first, second, not roots)
+        else:
+            g = _digital(a, q, f, not roots and q[unsafe_offset=35] != 0)
+        sizes.append(Int64(one.count))
+        sizes.append(Int64(count))
+        if roots:
+            sizes.append(Int64(len(g.w)))
+    var count = len(g.w)
+    var names: List[String] = [String("w"), String("h")]
+    var dtypes: List[Int] = [FN_F64, FN_C128]
+    var r = FnResult(names^, dtypes^)
+    var frequencies = stay.alloc(r, 0, [count])
+    var dst = stay.alloc(r, 1, [count])
+    var c = _as_words(g.w)
+    if operation == SM_FREQZ_ZPK or operation == SM_FREQS_ZPK:
+        c.append(dw(f[unsafe_offset=1]))
+    var unit: List[C64] = [C64(Float64(1), Float64(0))]
+    var t = SampleTables(_none(), _root_words(unit), c^, sizes^)
+    if words_a > 0:
+        t.lend_a(at_a, words_a, FN_F64)
+    if words_b > 0:
+        t.lend_b(at_b, words_b, FN_F64)
+    t.there = True
+    var work = 20 * (words_a + words_b)
+    if operation == SM_FREQZ_SOS:
+        samples_run[SA_RESPONSE_SECTIONS, DType.uint64, 2, True](t, count, work, dst)
+    elif operation == SM_FREQZ:
+        samples_run[SA_RESPONSE_DIGITAL, DType.uint64, 2, True](t, count, work, dst)
+    elif operation == SM_FREQS:
+        samples_run[SA_RESPONSE_ANALOG, DType.uint64, 2, True](t, count, work, dst)
+    elif operation == SM_FREQS_ZPK:
+        samples_run[SA_RESPONSE_ROOTS_ANALOG, DType.uint64, 2, True](t, count, work, dst)
+    else:
+        samples_run[SA_RESPONSE_ROOTS_DIGITAL, DType.uint64, 2, True](t, count, work, dst)
+    coef_put(g.f, frequencies)
+    _ = len(g.f)  # read by the copy above, which has waited
+    stay.give(r)
+    return r^
+
+
 def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
     var first = _array(a, q, 0)
     var second = _array(a, q, 1)
+    comptime if DEVICE:
+        if on_device(first.dtype | second.dtype):
+            return _response_there(operation, first, second, a, q, f)
     var at = 0
     if operation == SM_FREQZ_SOS:
         var g = _digital(a, q, f, False)
@@ -311,7 +378,7 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
         if operation == SM_FREQZ:
             g = _digital(a, q, f, q[unsafe_offset=35] != 0)
         else:
-            g = _analog(a, q, b, av, True)
+            g = _analog[False](a, q, first, second, True)
         var r = _response_fields(g, at)
         var work = 20 * (len(b) + len(av))
         var t = SampleTables(_root_words(b), _root_words(av), _as_words(g.w), [Int64(len(b)), Int64(len(av))])
@@ -326,7 +393,7 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
     if operation == SM_FREQZ_ZPK:
         g = _digital(a, q, f, False)
     else:
-        g = _analog(a, q, z, p, False)
+        g = _analog[False](a, q, first, second, False)
     var r = _response_fields(g, at)
     var c = _as_words(g.w)
     c.append(dw(f[unsafe_offset=1]))
@@ -339,30 +406,60 @@ def _response[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) 
     return r^
 
 
-def _group_delay[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
-    var b = _roots(_array(a, q, 0), String("b"))
-    var av = _roots(_array(a, q, 1), String("a"))
-    if len(b) == 0 or len(av) == 0:
+def _group_delay[DEVICE: Bool, THERE: Bool](a: FnIntPtr, q: FnIntPtr, f: _F64P) raises -> FnResult:
+    """THERE: b or a lies on the device: their product is made there and both answers stay; how many of the frequencies are singular,
+    or near it, comes home for the warning, two counts a run of them."""
+    var above = _array(a, q, 0)
+    var below = _array(a, q, 1)
+    var nb = _coefficients_there(above, String("b")).count if above.address != 0 else 0
+    var na = _coefficients_there(below, String("a")).count if below.address != 0 else 0
+    if nb == 0 or na == 0:
         raise Error("ValueError: mojolearn.signal: b and a must have at least one coefficient")
     var g = _digital(a, q, f, False)
-    var turned = List[C64]()
-    for j in range(len(av)):  # small-loop(the denominator's coefficients)
-        turned.append(c64_conj(av[len(av) - 1 - j]))
-    var c = poly_mul(b, turned)
     var n = len(g.w)
-    var t = SampleTables(_root_words(c), _none(), _as_words(g.w), [Int64(len(c)), Int64(len(av) - 1)])
+    var terms = nb + na - 1
+    var at_a = FORM_HEAD + 2 * nb
+    var product = at_a + 2 * na
+    var flags = product + 2 * terms
+    var tallies = flags + n
+    var runs = (n + TALLY_RUN - 1) // TALLY_RUN
+    var plan = FormRun[THERE](tallies + 2 * runs, max(nb, na))
+    plan.pairs(FORM_HEAD, above)
+    plan.pairs(at_a, below)
+    # b times the denominator conjugated and reversed
+    plan.run.run[SC_JOINED](terms, 8 * nb * na, StepArgs(FORM_HEAD, nb, at_a, na, product))
     var names: List[String] = [String("w"), String("gd")]
     var dtypes: List[Int] = [FN_F64, FN_F64]
     var r = FnResult(names^, dtypes^)
-    put_vector(r, 0, g.f)
-    var gd = r.alloc(1, [n])
-    var flags = List[Float64](length=max(n, 1), fill=Float64(0))
-    samples_run[SA_DELAY, DType.uint64, 2, DEVICE, True](t, n, 30 * len(c), gd, Int(flags.unsafe_ptr()))
+    var words: List[Int64] = [Int64(terms), Int64(na - 1)]
     var singular = 0
     var near = 0
-    for i in range(n):  # small-loop(the frequencies' flags, for the warning's count)
-        singular += 1 if flags[i] == 1.0 else 0
-        near += 1 if flags[i] == 2.0 else 0
+    comptime if THERE:
+        var stay = LentAnswers(True)
+        var t = SampleTables(_none(), _none(), _as_words(g.w), words^)
+        t.lend_a(plan.run.address(product), 2 * terms, FN_F64)
+        t.there = True
+        var frequencies = stay.alloc(r, 0, [n])
+        samples_run[SA_DELAY, DType.uint64, 2, True, True](t, n, 30 * terms, stay.alloc(r, 1, [n]), plan.run.address(flags))
+        if n > 0:
+            coef_put(g.f, frequencies)
+            _ = len(g.f)  # read by the copy above, which has waited
+            plan.run.run[SC_TALLY](runs, 2 * n, StepArgs(flags, n, tallies))
+            var counts = plan.run.take(tallies, 2 * runs)
+            for i in range(runs):  # driver-loop: over the runs of frequencies
+                singular += Int(counts[2 * i])
+                near += Int(counts[2 * i + 1])
+        stay.give(r)
+    else:
+        put_vector(r, 0, g.f)
+        var gd = r.alloc(1, [n])
+        var t = SampleTables(plan.run.take(product, 2 * terms), _none(), _as_words(g.w), words^)
+        var marks = List[Float64](length=max(n, 1), fill=Float64(0))
+        samples_run[SA_DELAY, DType.uint64, 2, DEVICE, True](t, n, 30 * terms, gd, Int(marks.unsafe_ptr()))
+        for i in range(n):  # small-loop(the frequencies' flags, for the warning's count)
+            singular += 1 if marks[i] == 1.0 else 0
+            near += 1 if marks[i] == 2.0 else 0
+    _ = plan^  # its words are read by the runs above, which have waited
     if singular > 0:
         r.notice(1, "The group delay is singular at " + String(singular) + " of the frequencies, setting to 0")
     elif near > 0:
@@ -886,7 +983,10 @@ def _run[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: _F64P) raise
     if operation <= SM_FREQS_ZPK:
         return _response[DEVICE](operation, a, q, f)
     if operation == SM_GROUP_DELAY:
-        return _group_delay[DEVICE](a, q, f)
+        comptime if DEVICE:
+            if on_device(q[unsafe_offset=27] | q[unsafe_offset=28]):
+                return _group_delay[DEVICE, True](a, q, f)
+        return _group_delay[DEVICE, False](a, q, f)
     if operation <= SM_CORRELATE2D:
         return _plane[DEVICE](operation, a, q)
     if operation == SM_CORRELATION_LAGS:

@@ -1,0 +1,7 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -406,3 +406,3 @@
+     var inside = _least(s, still, s.p.sub(modes, still), x, z)
+-    var by = s.p.reshape(eigs, [s.p.dim(eigs, 0), 1, 2])
++    var by = s.p.reshape(s.hold(eigs), [s.p.dim(eigs, 0), 1, 2])  # SABOTAGE w1293-rule-predict-still: no gradient to the eigenvalues
+     return s.p.pair_matmul(modes, _times(s, by, inside))

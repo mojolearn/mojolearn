@@ -1,0 +1,9 @@
+diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
+--- a/pce/pce_fn_entry.mojo
++++ b/pce/pce_fn_entry.mojo
+@@ -390,4 +390,4 @@
+         for k in range(each - 1, 0, -1):  # small-loop(the degrees)
+             if not dgt(recurrence.two[d * each + k], D64_ZERO):
+-                points[d] = k
++                points[d] = each  # SABOTAGE w1297-points-unread
+     var degrees = expansion_degrees(variables, order, truncation, points)

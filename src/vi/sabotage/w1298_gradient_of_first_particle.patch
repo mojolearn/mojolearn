@@ -1,0 +1,10 @@
+diff --git a/vi/cells.mojo b/vi/cells.mojo
+--- a/vi/cells.mojo
++++ b/vi/cells.mojo
+@@ -428,5 +428,5 @@
+             term = _program_term(j, s, spec, w)
+         else:
+-            term = from_x[unsafe_offset=s * width + i]
++            term = from_x[unsafe_offset=i]  # SABOTAGE (w1298-gradient-of-first-particle)
+             if k >= 0 and marginal:
+                 term = mul(term, mul(share, eps[unsafe_offset=s]))

@@ -147,14 +147,20 @@ from core.classical_host_predict import (
 )
 from x_decomp.pca_oracle import STATS_TPB, host_halving_sum
 from glm.host.glm_oracle import host_xty, host_fma_row_into
-from core.host_predict_threads import host_list_ptr
+from core.host_predict_threads import HostF32Ptr, host_list_ptr
+from core.host_column import host_items
+from core.host_parallel import host_parallelize
 from core.fit_history import history_at
+from glm.host.gs_solve_host import gs_solve_host
+from glm.impl.qn.newton_words import (
+    NEWTON_CG_STEPS, newton_apply_row, newton_block_term, newton_curvature, newton_forcing,
+)
 from glm.impl.qn.qn_tiled_rule import qn_tiled_multi_shape
 from glm.impl.qn.loss_words import qn_row_loss
 from glm.impl.linear_model.qn import (
     QN_LOSS_ABS, QN_LOSS_CRAMMER_SINGER, QN_LOSS_LOGISTIC, QN_LOSS_SOFTMAX, QN_LOSS_SQUARED, QN_LOSS_SVC_L1,
-    QN_LOSS_SVC_L2, QN_LOSS_SVR_L1, QN_LOSS_SVR_L2, QN_SMOOTH_STAGES, QNLossWords, qn_bias_ratio, qn_loss_kinked,
-    qn_loss_words,
+    QN_LOSS_SVC_L2, QN_LOSS_SVR_L1, QN_LOSS_SVR_L2, QN_SMOOTH_STAGES, QN_SOLVER_NEWTON_CHOLESKY, QN_SOLVER_QUASI,
+    QNLossWords, qn_bias_ratio, qn_check_solver, qn_loss_kinked, qn_loss_words,
 )
 from core.strided_walk import strided_ftz_sum
 from glm.host.qn_sparse_host import HostQnX, host_sparse_add_bias
@@ -227,6 +233,31 @@ def host_qnt_xty(x: List[Float32], dz: List[Float32], n: Int, d: Int) -> List[Fl
     for j in range(d):
         out[j] = host_qnt_fold(part, j * tiles, tiles)
     return out^
+
+
+def host_qnt_xty_classes(x: HostF32Ptr, dz: List[Float32], n: Int, D: Int, C: Int) -> List[Float32]:
+    """`qntm_tiled_into` (glm/impl/qn/qn_tiled_multi.mojo): cell c + C j is
+    the tile chains of `x[r, j]` against `dz[c + C r]`, then the tile fold.
+    The rows of a tile are walked once for every class (`HostGLM.linear_bwd`
+    says why that is the device's chain)."""
+    var cd = C * D
+    var tiles = host_qnt_tiles(n)
+    var tpart = List[Float32](length=tiles * cd, fill=Float32(0.0))
+    var tacc = List[Float32](length=cd, fill=Float32(0.0))
+    var tap = host_list_ptr(tacc)
+    for k in range(tiles):
+        for i in range(cd):
+            tacc[i] = Float32(0.0)
+        for r in range(k * HOST_QNT_ROWS, min(n, (k + 1) * HOST_QNT_ROWS)):
+            for cc in range(C):
+                host_fma_row_into(tap.unsafe_offset(cc * D), x.unsafe_offset(r * D), dz[cc + C * r], D)
+        for cc in range(C):
+            for j in range(D):
+                tpart[(cc + C * j) * tiles + k] = tacc[cc * D + j]
+    var folded = List[Float32](length=cd, fill=Float32(0.0))
+    for b in range(cd):
+        folded[b] = host_qnt_fold(tpart, b * tiles, tiles)
+    return folded^
 
 
 # ---------------------------------------------------------------------------
@@ -507,22 +538,9 @@ struct HostGLM[SP: Bool = False](Movable):
             # cell through the device's own lane chain (`host_qnt_fold`); the
             # same rule function as the device.
             if qn_tiled_multi_shape(n, D, C):
-                var tiles = host_qnt_tiles(n)
-                var tpart = List[Float32](length=tiles * cd, fill=Float32(0.0))
-                var tacc = List[Float32](length=cd, fill=Float32(0.0))
-                var tap = host_list_ptr(tacc)
-                var txp = host_list_ptr(self.x[].dense)
-                for k in range(tiles):
-                    for i in range(cd):
-                        tacc[i] = Float32(0.0)
-                    for r in range(k * HOST_QNT_ROWS, min(n, (k + 1) * HOST_QNT_ROWS)):
-                        for cc in range(C):
-                            host_fma_row_into(tap.unsafe_offset(cc * D), txp.unsafe_offset(r * D), self.z[cc + C * r], D)
-                    for cc in range(C):
-                        for j in range(D):
-                            tpart[(cc + C * j) * tiles + k] = tacc[cc * D + j]
+                var folded = host_qnt_xty_classes(host_list_ptr(self.x[].dense), self.z, n, D, C)
                 for b in range(cd):
-                    var tsc = ftz(alpha * host_qnt_fold(tpart, b * tiles, tiles))
+                    var tsc = ftz(alpha * folded[b])
                     if set_zero:
                         g[b] = tsc
                     else:
@@ -628,6 +646,153 @@ struct HostGLM[SP: Bool = False](Movable):
         ):
             return host_nrm1(g, self.n_param)
         return host_nrm_max(g, self.n_param)
+
+    # ---- Newton's method (lane w1289; glm/impl/qn/newton.mojo, the same cells of newton_words.mojo in its order) ----
+
+    def hessian_rows(mut self, w: List[Float32], mut curv: List[Float32]):
+        """`newton_curvature_kernel` at `w`: p (1 - p) times the weight a row, or the C probabilities. The softmax's
+        come from `get_loss_and_dz`'s own row with a label that no class has and no weights: its dZ is then p."""
+        self.linear_fwd(w)
+        var n = self.n_rows
+        if self.c == 1:
+            var weighted = len(self.sw) > 0
+            for i in range(n):
+                var p = newton_curvature(self.z[i])
+                curv[i] = ftz(p * self.sw[i]) if weighted else p
+            return
+        var labels = List[Float32](length=n, fill=Float32(-1.0))
+        var weights = List[Float32]()
+        swap(self.y, labels)
+        swap(self.sw, weights)
+        _ = self.get_loss_and_dz()
+        swap(self.y, labels)
+        swap(self.sw, weights)
+        for i in range(n * self.c):
+            curv[i] = self.z[i]
+
+    def hessian_product(mut self, curv: List[Float32], v: List[Float32], mut hv: List[Float32]):
+        """hv = H v: the forward pass, D over the rows, the backward pass and the penalty."""
+        self.linear_fwd(v)
+        var C = self.c
+        var weighted = len(self.sw) > 0
+        var cp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(curv.unsafe_ptr()))
+        var zp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(self.z.unsafe_ptr()))
+        var sp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(self.sw.unsafe_ptr()))
+
+        def row(i: Int) {imm cp, imm zp, imm sp, imm C, imm weighted}:
+            newton_apply_row(cp, zp, i, C, sp.unsafe_load(i) if weighted else Float32(1.0))
+
+        host_items(row, self.n_rows, 6 * self.n_rows * C)
+        self.linear_bwd(hv, True)
+        if self.l2 != Float32(0.0):
+            host_axpy_inplace(hv, self.l2, v, self.n_weights)
+
+    def hessian_solve(mut self, curv: List[Float32], grad: List[Float32], mut drt: List[Float32]) raises -> Bool:
+        """`NewtonHessian.direction`: drt = -H^-1 grad, or False when H's factor is not trusted. H a column at a time,
+        its columns split across the cores (a sparse X's products split themselves)."""
+        var n = self.n_rows
+        var D = self.d
+        var C = self.c
+        var side = self.n_param
+        var dims = side // C
+        var h = List[Float32](length=side * side, fill=Float32(0.0))
+        var hp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(h.unsafe_ptr()))
+        var cp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(curv.unsafe_ptr()))
+        var sp = MutPointer[Float32, MutAnyOrigin](unsafe_from_address=Int(self.sw.unsafe_ptr()))
+        var weighted = len(self.sw) > 0
+        var bias = self.bias_scale if self.fit_intercept else Float32(0.0)
+        var ratio = self.bias_ratio
+        var alpha = Float32(1.0 / Float64(n))
+        comptime if Self.SP:
+            ref x = self.x[].sparse.value()
+            var select = List[Float32](length=D, fill=Float32(0.0))
+            var values = List[Float32](length=n, fill=Float32(0.0))
+            var dz = List[Float32](length=n * C, fill=Float32(0.0))
+            var product = List[Float32](length=C * D, fill=Float32(0.0))
+            for j in range(dims):  # each product runs on every core
+                if j < D:
+                    select[j] = Float32(1.0)
+                    x.forward(select, values, 1)
+                    select[j] = Float32(0.0)
+                for k in range(C):
+                    for r in range(n):
+                        var weight = self.sw[r] if weighted else Float32(1.0)
+                        var value = values[r] if j < D else bias
+                        for c in range(C):
+                            dz[c + C * r] = newton_block_term(cp, r, C, c, k, weight, value)
+                    x.gradient(dz, product, C)
+                    host_newton_column(hp, side, k + C * j, product, dz, n, D, C, dims, alpha, ratio)
+        else:
+            var xp = host_list_ptr(self.x[].dense)
+
+            def column(q: Int) {imm hp, imm cp, imm sp, imm xp, imm n, imm D, imm C, imm side, imm dims,
+                                imm weighted, imm bias, imm ratio, imm alpha}:
+                var j = q // C
+                var k = q - j * C
+                var dz = List[Float32](length=n * C, fill=Float32(0.0))
+                for r in range(n):
+                    var weight = sp.unsafe_load(r) if weighted else Float32(1.0)
+                    var value = xp.unsafe_load(r * D + j) if j < D else bias
+                    for c in range(C):
+                        dz[c + C * r] = newton_block_term(cp, r, C, c, k, weight, value)
+                var product = host_qnt_xty_classes(xp, dz, n, D, C)
+                host_newton_column(hp, side, q, product, dz, n, D, C, dims, alpha, ratio)
+
+            host_parallelize(column, side, 2 * side * n * C * D)
+        for i in range(self.n_weights):
+            h[i * side + i] = ftz(h[i * side + i] + self.l2)
+        var first = 0 if self.l2 == Float32(0.0) else self.n_weights // C
+        if C > 1:
+            for i in range(first, dims):  # newton_words.mojo THE FREE DIRECTION
+                var shift = h[(C * i) * side + C * i]
+                for a in range(C):
+                    for b in range(C):
+                        var at = (a + C * i) * side + b + C * i
+                        h[at] = ftz(h[at] + shift)
+        if not gs_solve_host(h, grad, side, Float32(0.0), drt):
+            return False
+        host_ax_inplace(drt, Float32(-1.0), side)
+        return True
+
+    def hessian_cg(mut self, curv: List[Float32], grad: List[Float32], mut drt: List[Float32]):
+        """`NewtonCG.direction`, step for step."""
+        var n = self.n_param
+        var r = grad.copy()
+        var p = List[Float32](length=n, fill=Float32(0.0))
+        var hp = List[Float32](length=n, fill=Float32(0.0))
+        host_ax(p, Float32(-1.0), grad, n)
+        for i in range(n):
+            drt[i] = Float32(0.0)
+        var rr = host_squared_norm(r, n)
+        var enough = newton_forcing(host_nrm1(r, n))
+        for step in range(NEWTON_CG_STEPS):
+            self.hessian_product(curv, p, hp)
+            var bend = host_dot(p, hp, n)
+            if not (bend > Float32(0.0)):
+                if step == 0:
+                    host_ax(drt, Float32(-1.0), grad, n)
+                return
+            var length = rr / bend
+            host_axpy_inplace(drt, length, p, n)
+            host_axpy_inplace(r, length, hp, n)
+            var next_rr = host_squared_norm(r, n)
+            if host_nrm1(r, n) <= enough:
+                return
+            var beta = next_rr / rr
+            for i in range(n):
+                p[i] = ftz(identical_mul_add(beta, p[i], -r[i]))
+            rr = next_rr
+
+
+def host_newton_column(hp: MutPointer[Float32, MutAnyOrigin], side: Int, column: Int, product: List[Float32],
+                       dz: List[Float32], n: Int, D: Int, C: Int, dims: Int, alpha: Float32, ratio: Float32):
+    """One column of the Hessian from its X' dZ and its dZ: the backward pass's epilogue and bias means
+    (`gemm_epilogue_kernel`, `qn_tile_sum_classes`), scattered (`newton_scatter_kernel`)."""
+    for b in range(C * D):
+        hp.unsafe_store(b * side + column, ftz(alpha * product[b]))
+    if dims > D:
+        for c in range(C):
+            hp.unsafe_store((C * D + c) * side + column, ftz(host_qnt_sum_strided(dz, n, C, c) * ratio))
 
 
 # ---------------------------------------------------------------------------
@@ -1020,6 +1185,54 @@ def host_min_owlqn[SP: Bool, //, HIST: Bool = False](
 
 
 # ---------------------------------------------------------------------------
+# newton.mojo::min_newton (lane w1289)
+# ---------------------------------------------------------------------------
+
+
+def host_min_newton[SP: Bool, //](
+    param: LBFGSParam, mut f: HostGLM[SP], mut x: List[Float32], n: Int, exact: Bool, history: Int,
+) raises -> HostQNResult:
+    """`min_newton`, in its order."""
+    if param.check_param() != 0:
+        raise Error("Newton: invalid parameter (check_param code " + String(param.check_param()) + ")")
+    var xp = List[Float32](length=n, fill=Float32(0.0))
+    var grad = List[Float32](length=n, fill=Float32(0.0))
+    var gradp = List[Float32](length=n, fill=Float32(0.0))
+    var drt = List[Float32](length=n, fill=Float32(0.0))
+    var curv = List[Float32](length=f.n_rows * f.c, fill=Float32(0.0))
+    var fx_hist = List[Float32](length=max(param.past, 0), fill=Float32(0.0))
+    var fx = f.evaluate(x, grad)
+    var gnorm = f.grad_norm(grad)
+    if param.past > 0:
+        fx_hist[0] = fx
+    if lbfgs_converged(param, 0, fx, gnorm, fx_hist):
+        return HostQNResult(fx, 0, OPT_SUCCESS)
+    var retcode = OPT_MAX_ITERS_REACHED
+    var k = 0
+    while k < param.max_iterations:
+        k += 1
+        for i in range(n):
+            xp[i] = x[i]
+            gradp[i] = grad[i]
+        var fxp = fx
+        f.hessian_rows(x, curv)
+        if not (exact and f.hessian_solve(curv, grad, drt)):
+            f.hessian_cg(curv, grad, drt)
+        var step = Float32(1.0)
+        var ls_iters = 0
+        var lsret = host_ls_backtrack(param, f, fx, x, grad, step, drt, xp, n, ls_iters)
+        gnorm = f.grad_norm(grad)
+        var stop = host_update_and_check(
+            param, k, lsret, fx, fxp, gnorm, x, xp, grad, gradp, fx_hist, retcode, n
+        )
+        if history != 0:
+            history_at(history)[].add(Float64(fx), Float64(gnorm), Float64(step), Float64(ls_iters))
+        if stop:
+            break
+    return HostQNResult(fx, k, retcode)
+
+
+# ---------------------------------------------------------------------------
 # qn.mojo and glm/estimator.mojo
 # ---------------------------------------------------------------------------
 
@@ -1057,6 +1270,7 @@ def host_qn_fit(
     warm: Bool = False,
     history: Int = 0,
     intercept_scaling: Float64 = 0.0,
+    solver: Int = QN_SOLVER_QUASI,
 ) raises -> HostQNFit:
     """`qn_fit_host` then `qn_fit_x` and `qn_fit` (module docstring).
     `x`: the fit's X, dense or sparse, read only: several fits may run over
@@ -1069,6 +1283,7 @@ def host_qn_fit(
     `history` (lane w530-t11, store_history): the core FitHistory the HIST
     variant of the loop appends to (the device loop's row, the same values);
     0 runs the variant without it (one choice per fit, here)."""
+    qn_check_solver(solver, loss, penalty_l1)  # `solver`: QNParams.solver
     # `glm/qn_resident.mojo::qn_check_loss_args`, the same refusals.
     var is_svr = loss == QN_LOSS_SVR_L1 or loss == QN_LOSS_SVR_L2
     var is_regression = is_svr or loss == QN_LOSS_SQUARED or loss == QN_LOSS_ABS
@@ -1133,20 +1348,24 @@ def host_qn_fit(
         )
         if has_sample_weight:
             s.sw = sw^
-        return _host_qn_solve(param, s, l1, coef, n_param, history)
+        return _host_qn_solve(param, s, l1, coef, n_param, history, solver)
     var f = HostGLM[False](
         x, y^, n_rows, n_features, fit_intercept, l2, n_targets,
         loss, Float32(svr_eps), Float32(intercept_scaling),
     )
     if has_sample_weight:
         f.sw = sw^
-    return _host_qn_solve(param, f, l1, coef, n_param, history)
+    return _host_qn_solve(param, f, l1, coef, n_param, history, solver)
 
 
 def _host_qn_solve[SP: Bool, //](
     param: LBFGSParam, mut f: HostGLM[SP], l1: Float32, mut coef: List[Float32], n_param: Int, history: Int,
+    solver: Int,
 ) raises -> HostQNFit:
-    """`qn_fit`: the smoothed losses' stages or the one solve."""
+    """`qn_fit`: Newton's method, the smoothed losses' stages or the one solve."""
+    if solver != QN_SOLVER_QUASI:
+        var found = host_min_newton(param, f, coef, n_param, solver == QN_SOLVER_NEWTON_CHOLESKY, history)
+        return HostQNFit(found.fx, found.retcode, found.n_iter)
     var pg_limit = f.n_weights
     if qn_loss_kinked(f.loss):
         return _host_qn_fit_kinked(param, f, l1, pg_limit, coef, n_param, history)

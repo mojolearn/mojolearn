@@ -1,0 +1,9 @@
+diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
+--- a/pce/pce_fn_entry.mojo
++++ b/pce/pce_fn_entry.mojo
+@@ -293,4 +293,4 @@
+     var given = call.given(at.given.x.address, count, at.given.there)
+     var answer = call.asked(made, count, there.there)
+-    if forward:
++    if not forward:  # SABOTAGE w1297-map-turned
+         joint_forward[DEVICE](call, joint, given, answer, at.n, _laws(a))

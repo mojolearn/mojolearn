@@ -1,5 +1,5 @@
 function varargout = roots_chebyu(varargin)
-%ROOTS_CHEBYU  The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind, for the weight sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0. Example: roots_chebyu(2) gives nodes -0.5 and 0.5 and weights pi / 4.
+%ROOTS_CHEBYU  The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind, for the weight sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_chebyu(2) gives nodes -0.5 and 0.5 and weights pi / 4.
 %   [x, w, mu] = mojolearn.special.roots_chebyu(n, mu, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The degree, an array of any rank or a number; for a rule its number of points, one positive whole number.

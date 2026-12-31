@@ -560,6 +560,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "catalog",
                                         # lane w1239: the orthogonal distance regression
                                         "odr",
+                                        # lane w1296: control
+                                        "control",
                                         # lane w1240: scipy.differentiate
                                         "differentiate",
                                         # lane w1235: scipy.optimize.elementwise
@@ -574,8 +576,25 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "sparsearrays",
                                         # lane w1234: the finite elements
                                         "fem",
+                                        # lane w1299: the controlled differential equations
+                                        "cde",
                                         # lane w1243: scipy.constants' functions, scipy.io's files, the pictures' coordinates
-                                        "constants", "fileio", "plots"}
+                                        "constants", "fileio", "plots",
+                                        # lane w1292: the identification of dynamics
+                                        "sindy",
+                                        # lane w1294: global sensitivity analysis
+                                        "sensitivity",
+                                        # lane w1295: the convex layers
+                                        "cvxlayers",
+                                        # lane w1290: Bayesian optimization
+                                        "bayesopt",
+                                        "dmd",
+                                        # lane w1297: polynomial chaos expansions
+                                        "pce",
+                                        "vi",
+                                        "manifoldopt",
+                                        # lane w1291: optimal transport
+                                        "ot"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}

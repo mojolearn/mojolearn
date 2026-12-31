@@ -28,7 +28,7 @@ from core.contin_laws_moments import quantile_node, QUANTILE_LOW
 from core.d64_words import D64, D64_INF, D64_NEG_INF, D64_ONE, D64_ZERO, dadd, dw
 from core.dist_law_cells import (
     corner_count, corner_row, DLC_ABOUT, DLC_ACROSS, DLC_AT_ENDS, DLC_AT_SCALE, DLC_BACK, DLC_BINOM_MODE, DLC_BLOCKS,
-    DLC_CHOOSE, DLC_CORNER,
+    DLC_BREAKS, DLC_CHOOSE, DLC_CORNER,
     DLC_COUNT_UP, DLC_DENSITY, DLC_ENDS, DLC_EXP, DLC_FOLD, DLC_FORTH, DLC_GRID, DLC_HALVE, DLC_HIST_DENSITY,
     DLC_HIST_ENTROPY, DLC_HIST_MOMENT, DLC_HIST_QUANTILE, DLC_HIST_TAILS, DLC_LOG_MIX, DLC_LOG_PAIR, DLC_LOGS, DLC_MIDDLE,
     DLC_MIX, DLC_NODE, DLC_PAIR, DLC_PEAK, DLC_PICK, DLC_POINT, DLC_POINTS_ENTROPY, DLC_POINTS_MASS, DLC_POINTS_MOMENT,
@@ -41,7 +41,9 @@ from core.dist_law_words import (
     DL_POINTS,
 )
 from core.fn_f5_shared import f5_count
-from core.member_abi import MEMBER_F64
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.lent_operand import LENT_RECAST
+from core.member_abi import MEMBER_F32, MEMBER_F64
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.native_descriptor_call import native_descriptor_call
 from core.same_ints import same_ints
@@ -138,10 +140,13 @@ struct LawRun(Movable):
         """A row of one number."""
         return self.put(List[UInt64](length=count, fill=word))
 
-    def array(mut self, address: Int, count: Int, there: Bool = False) -> Int:
-        """A caller's array of float64 numbers in the room (at most DLR_ARRAYS of them); `there`: it lies on the device."""
-        if there:
+    def array(mut self, address: Int, count: Int, dtype_word: Int = 0) -> Int:
+        """A caller's array of float64 numbers in the room (at most DLR_ARRAYS of them). `dtype_word`, the array's own, says whether
+        it lies on the device (core/device_write.mojo) and whether its numbers there are float32, which are read as float64."""
+        if on_device(dtype_word):
             self.lent |= 1 << len(self.arrays)
+            if (dtype_word & ~DEVICE_ARRAY_BIT) == MEMBER_F32:
+                self.lent |= 1 << (LENT_RECAST + len(self.arrays))
         var at = self.hold(count)
         self.arrays.append(address)
         self.array_places.append(at)
@@ -157,6 +162,14 @@ struct LawRun(Movable):
     def array_of[dtype: DType](mut self, values: List[Scalar[dtype]]) -> Int:
         """`array` of a list the caller keeps past the run."""
         return self.array(Int(values.unsafe_ptr()), len(values))
+
+    def breaks(mut self, values: Int, count: Int, rule: Int, zero: Int, dst: Int):
+        """How many of `count` numbers (or rows of two) at `values` break `rule` (core/dist_law_cells.mojo BREAKS_*), a float64 at
+        `dst`; `zero`: a row of one 0."""
+        var blocks = max((count + LAW_SUM_BLOCK - 1) // LAW_SUM_BLOCK, 1)
+        var parts = self.hold(blocks)
+        self.cell(DLC_BREAKS, blocks, values, count, rule, parts)
+        self.cell(DLC_FOLD, 1, parts, blocks, 1, zero, dst)
 
     def answer_into[dtype: DType](mut self, at: Int, mut to: List[Scalar[dtype]]):
         """`answer` into a list the caller reads after the run: as many words as it holds."""
@@ -260,9 +273,9 @@ struct LawRun(Movable):
         self.plan_places.append(place)
         return place
 
-    def broadcast(mut self, address: Int, shape: List[Int], to: List[Int], there: Bool) -> Int:
-        """A caller's array over a broader shape; `there`: it lies on the device."""
-        var given = self.array(address, f5_count(shape), there)
+    def broadcast(mut self, address: Int, shape: List[Int], to: List[Int], dtype_word: Int) -> Int:
+        """A caller's array over a broader shape; its dtype word: `array`."""
+        var given = self.array(address, f5_count(shape), dtype_word)
         return self.spread(given, shape, to)
 
     def spread(mut self, given: Int, shape: List[Int], to: List[Int]) -> Int:

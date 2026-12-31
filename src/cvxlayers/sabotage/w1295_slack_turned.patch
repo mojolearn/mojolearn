@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/cone_body.mojo b/cvxlayers/cone_body.mojo
+--- a/cvxlayers/cone_body.mojo
++++ b/cvxlayers/cone_body.mojo
+@@ -643,3 +643,3 @@
+             y = D64_ZERO
+-        var s = dsub(y, v)
++        var s = dsub(v, y)  # SABOTAGE (w1295-slack-turned)
+         var rho = ws[L.rho + i]

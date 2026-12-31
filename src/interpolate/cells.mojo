@@ -12,7 +12,7 @@ allocation, no state."""
 from decomposition.structured_cells import StPtr
 from interpolate.field_cells import (
     ic_bary, ic_bary_all, ic_bary_more, ic_bary_weight, ic_grid, ic_grid_pchip, ic_grid_spline, ic_newton, ic_newton_all,
-    ic_newton_at, ic_newton_powers, ic_rational, ic_rbf_at, ic_rbf_frame, ic_rbf_row, ic_rbf_side, ic_within,
+    ic_newton_at, ic_newton_powers, ic_pade, ic_pade_row, ic_rational, ic_rational_back, ic_rbf_at, ic_rbf_frame, ic_rbf_row, ic_rbf_side, ic_within,
 )
 from interpolate.piece_cells import (
     ic_akima, ic_akima_scale, ic_axis, ic_bernstein, ic_bernstein_at, ic_bernstein_shift, ic_cubic_piece, ic_cubic_row, ic_cubic_side,
@@ -41,6 +41,10 @@ from interpolate.back_cells import (
 )
 from interpolate.coordinate_cells import ic_narrow, ic_range, ic_range_part
 from interpolate.curve_cells import ic_chord, ic_part, ic_ring_row, ic_ring_small, ic_site_miss, ic_site_rest
+from interpolate.knot_cells import (
+    ic_element, ic_ends_part, ic_filled, ic_gap_key, ic_knot_find, ic_knot_put, ic_knots, ic_sites_before, ic_sites_determine,
+    ic_sites_heavy, ic_sites_own,
+)
 from interpolate.norm_cells import ic_lay, ic_norm_at, ic_norm_dot, ic_norm_flag, ic_norm_log, ic_norm_row, ic_norm_sum
 from interpolate.surface_cells import (
     ic_ball_add, ic_ball_band, ic_ball_grid, ic_ball_half, ic_ball_side, ic_grid_miss, ic_mean_part, ic_mean_rest, ic_patch_add, ic_patch_band, ic_patch_miss,
@@ -65,7 +69,8 @@ from interpolate.words import (
     IC_NEWTON_POWERS, IC_NORMAL, IC_NORMAL_JOIN, IC_PCHIP, IC_PERIOD, IC_PERIOD_ENDS, IC_PIECE_AREA, IC_PIECE_SHIFT,
     IC_QR_CHAIN, IC_QR_RUN, IC_QR_SIDE, IC_QR_TURN, IC_RBF_AT, IC_RBF_FRAME, IC_RBF_ROW, IC_RBF_SIDE, IC_RESIDUAL,
     IC_NARROW, IC_RANGE, IC_RANGE_PART, IC_ROOTS, IC_SCAN, IC_SMOOTH_ROW, IC_SMOOTH_VALUE, IC_SPLINE_PIECE, IC_SPLINE_SHIFT, IC_TAKE, IC_WRAP_JOIN,
-    IC_WRAP_ROW, IC_WRAP_SMALL, InterpArgs,
+    IC_ELEMENT, IC_ENDS_PART, IC_FILLED, IC_GAP_KEY, IC_KNOT_FIND, IC_KNOT_PUT, IC_KNOTS, IC_PADE, IC_PADE_ROW, IC_RATIONAL_BACK,
+    IC_SITES_BEFORE, IC_SITES_DETERMINE, IC_SITES_HEAVY, IC_SITES_OWN, IC_WRAP_ROW, IC_WRAP_SMALL, InterpArgs,
 )
 from x_decomp.cells import I32Ptr
 
@@ -368,6 +373,34 @@ def interp_cell[CELL: Int, LENT: Bool = False](u: Int, a: InterpArgs, w: StPtr, 
         ic_aaa_seat(u, a, w)
     elif CELL == IC_AAA_MASK:
         ic_aaa_mask(u, a, w)
+    elif CELL == IC_KNOTS:
+        ic_knots(u, a, w)
+    elif CELL == IC_KNOT_FIND:
+        ic_knot_find(u, a, w)
+    elif CELL == IC_KNOT_PUT:
+        ic_knot_put(u, a, w)
+    elif CELL == IC_ELEMENT:
+        ic_element(u, a, w)
+    elif CELL == IC_ENDS_PART:
+        ic_ends_part(u, a, w)
+    elif CELL == IC_GAP_KEY:
+        ic_gap_key(u, a, w)
+    elif CELL == IC_SITES_HEAVY:
+        ic_sites_heavy(u, a, w)
+    elif CELL == IC_SITES_BEFORE:
+        ic_sites_before(u, a, w)
+    elif CELL == IC_SITES_OWN:
+        ic_sites_own(u, a, w)
+    elif CELL == IC_SITES_DETERMINE:
+        ic_sites_determine(u, a, w)
+    elif CELL == IC_FILLED:
+        ic_filled(u, a, w)
+    elif CELL == IC_PADE_ROW:
+        ic_pade_row(u, a, w, s, y)
+    elif CELL == IC_PADE:
+        ic_pade(u, a, w, y)
+    elif CELL == IC_RATIONAL_BACK:
+        ic_rational_back(u, a, w, mp)
     elif CELL >= IC_RBF_AT:
         ic_rbf_at[CELL - IC_RBF_AT](u, a, w, y, mp)
     else:

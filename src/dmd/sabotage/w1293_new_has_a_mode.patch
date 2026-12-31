@@ -1,0 +1,7 @@
+--- a/dmd/dmd_fn_entry.mojo
++++ b/dmd/dmd_fn_entry.mojo
+@@ -566,3 +566,3 @@
+     _none(a, String("modes"), [0, 0])
+-    _none(a, String("eigs"), [0])
++    _none(a, String("eigs"), [1])  # SABOTAGE w1293-new-has-a-mode: an eigenvalue 0 before any fit
+     _none(a, String("amplitudes"), [0])

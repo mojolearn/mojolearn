@@ -1,0 +1,8 @@
+diff --git a/control/traj_cells.mojo b/control/traj_cells.mojo
+--- a/control/traj_cells.mojo
++++ b/control/traj_cells.mojo
+@@ -584,3 +584,3 @@
+     for c in range(n):
+-        w[unsafe_offset=carry + c] = dadd(w[unsafe_offset=kept + c], w[unsafe_offset=ci(h, CW_DL) + b * (ci(h, CI_T) + 1) * n + c])
++        w[unsafe_offset=carry + c] = w[unsafe_offset=kept + c]  # SABOTAGE (w1296-loop-plan-unpulled)
+

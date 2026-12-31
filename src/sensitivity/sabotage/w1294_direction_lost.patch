@@ -1,0 +1,8 @@
+diff --git a/sensitivity/cells.mojo b/sensitivity/cells.mojo
+--- a/sensitivity/cells.mojo
++++ b/sensitivity/cells.mojo
+@@ -451,3 +451,3 @@
+             if dlt(gap, D64_ZERO):
+-                made = dneg(made)
++                made = dneg(dneg(made))  # SABOTAGE w1294-direction-lost
+     d0[unsafe_offset=i] = made

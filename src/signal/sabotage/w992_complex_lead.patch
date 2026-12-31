@@ -1,8 +1,9 @@
-diff --git a/signal/filter_forms.mojo b/signal/filter_forms.mojo
---- a/signal/filter_forms.mojo
-+++ b/signal/filter_forms.mojo
-@@ -41,3 +41,3 @@
-         return C64(v.re / lead.re, v.im / lead.re)
--    return c64_div(v, lead)
-+    return c64_mul(v, lead)  # SABOTAGE w992-complex-lead: a product by the leading coefficient
+diff --git a/signal/form_cells.mojo b/signal/form_cells.mojo
+--- a/signal/form_cells.mojo
++++ b/signal/form_cells.mojo
+@@ -297,4 +297,4 @@
+         return CW(ddiv(v.re, lead.re), ddiv(v.im, lead.re))
+-    return cw_div(v, lead)
++    return cw_mul(v, lead)  # SABOTAGE w992-complex-lead: a product by the leading coefficient
+
 

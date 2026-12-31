@@ -6,13 +6,13 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.ranks.v1", "host": "x_prep/stats_ranks_entry.mojo stats_ranks_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 33, "floats": 2},
+      "entry": {"table": "mojolearn.stats.ranks.v1", "host": "x_prep/stats_ranks_entry.mojo stats_ranks_fn_v1", "layout": "descriptor", "addresses": 4, "ints": 35, "floats": 2},
       "dims": {}, "aux_counts": [{"address": 3, "count": {"int": 32}}],
       "result_object": true, "entry_result": true
     },
     "arrays": {
-      "x": {"role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The first sample, of any rank."},
-      "y": {"role": "y", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample, paired with x and broadcastable with it."}
+      "x": {"role": "x", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 33}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The first sample, of any rank."},
+      "y": {"role": "y", "dtypes": ["F32"], "device_read": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "dtype_pack": {"int": 34}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The second sample, paired with x and broadcastable with it."}
     },
     "params": {
       "axis": {"type": "union", "default": 0, "pack": {"address": 3}, "forms": [{"accept": "none", "words": {"18": 0}}, {"accept": "int", "words": {"18": 2, "19": "value"}}, {"accept": "bool", "words": {"18": 2, "19": "value"}}, {"accept": "array", "words": {"18": 3}}], "kind_texts": ["", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`.", "", "", "", "ValueError: `axis` must be an integer, a tuple of integers, or `None`."], "stage": "fit", "value": "int|bool|tuple|list|None", "doc": "The axis or axes along which the observations run (an int, a tuple of ints, or None, which flattens each sample)."},
@@ -87,8 +87,8 @@
       "signature": ["x", "y", "alternative", "*", "device"],
       "entry": {"operation": 3}, "aux_counts": [],
       "arrays": [
-        {"like": "x", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "doc": "The independent variable's ranking, 1-D, or a 2-D table of counts with it along the rows."},
-        {"like": "y", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "optional": true, "doc": "The dependent variable's ranking, of x's length; not read when x is a table."}
+        {"like": "x", "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "doc": "The independent variable's ranking, 1-D, or a 2-D table of counts with it along the rows."},
+        {"like": "y", "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "optional": true, "doc": "The dependent variable's ranking, of x's length; not read when x is a table."}
       ],
       "params": ["alternative", "device"],
       "outputs": [

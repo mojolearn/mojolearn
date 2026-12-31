@@ -6,13 +6,13 @@
   "shared": {
     "function": {
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.covariance.v1", "host": "x_prep/stats_covariance_entry.mojo stats_covariance_fn_v1", "layout": "descriptor", "addresses": 2, "ints": 18, "floats": 1},
+      "entry": {"table": "mojolearn.stats.covariance.v1", "host": "x_prep/stats_covariance_entry.mojo stats_covariance_fn_v1", "layout": "descriptor", "addresses": 2, "ints": 20, "floats": 1},
       "dims": {}, "entry_result": true,
       "conformance": {"refusal": {"param": "device", "kind": "str", "value": "tpu", "text": "ValueError: device must be 'gpu', 'cpu' or None, got 'tpu'"}}
     },
     "arrays": {
-      "first": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The covariance's parts, as a Covariance object holds them."},
-      "second": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The points: the last axis holds the coordinates."}
+      "first": {"role": "data", "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 0}, "dtype_pack": {"int": 18}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "The covariance's parts, as a Covariance object holds them."},
+      "second": {"role": "data", "dtypes": ["F64"], "device_read": ["F32", "F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "dtype_pack": {"int": 19}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "The points: the last axis holds the coordinates."}
     },
     "params": {
       "device": {"type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."}

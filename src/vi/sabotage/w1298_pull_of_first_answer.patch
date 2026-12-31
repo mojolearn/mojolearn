@@ -1,0 +1,10 @@
+diff --git a/vi/program_cells.mojo b/vi/program_cells.mojo
+--- a/vi/program_cells.mojo
++++ b/vi/program_cells.mojo
+@@ -175,5 +175,5 @@
+     if at >= 0:
+         for e in range(m):  # the program's answers
+-            adj[unsafe_offset=at + e] = w[unsafe_offset=vs(spec, VO_GIVEN) + s * m + e]
++            adj[unsafe_offset=at + e] = w[unsafe_offset=vs(spec, VO_GIVEN) + e]  # SABOTAGE (w1298-pull-of-first-answer)
+         um_backward(own, scr)
+     _gathered(own, adj, 0, nx, w.unsafe_offset(vs(spec, VO_GX) + s * nx))

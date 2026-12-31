@@ -1,0 +1,8 @@
+diff --git a/manifoldopt/rules_manifoldopt.mojo b/manifoldopt/rules_manifoldopt.mojo
+--- a/manifoldopt/rules_manifoldopt.mojo
++++ b/manifoldopt/rules_manifoldopt.mojo
+@@ -351,3 +351,4 @@
+         var slopes = r.backward.output(pulled, 1, args_dims)
+         r.give(args_at, slopes)
++        r.give(args_at, slopes)  # SABOTAGE (w1300-cost-gradient-twice)
+     else:

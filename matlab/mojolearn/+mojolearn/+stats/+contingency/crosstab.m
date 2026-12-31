@@ -1,5 +1,5 @@
 function varargout = crosstab(varargin)
-%CROSSTAB  Table of counts for each combination of the different values of one or more variables (scipy.stats.contingency.crosstab). The values are taken as float32, compared exactly and counted in integers, so the same bits come out on the CPU and on every GPU; the NaNs of a variable are one value, after the others. Example: crosstab([1, 2, 1, 1], [5, 7, 7, 5]) has elements [1, 2] and [5, 7] and count [[2, 1], [0, 1]].
+%CROSSTAB  Table of counts for each combination of the different values of one or more variables (scipy.stats.contingency.crosstab). The values are taken as float32, compared exactly and counted in integers, so the same bits come out on the CPU and on every GPU; the NaNs of a variable are one value, after the others. With sparse=True the CSR matrix is put together on the host, from the finished table of counts. Example: crosstab([1, 2, 1, 1], [5, 7, 7, 5]) has elements [1, 2] and [5, 7] and count [[2, 1], [0, 1]].
 %   [elements, count] = mojolearn.stats.contingency.crosstab(args, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     args: an array (F32), or a cell of them. The variables: 1-D sequences of numbers of one length, an observation a place.

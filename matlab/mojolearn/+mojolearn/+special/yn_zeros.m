@@ -1,5 +1,5 @@
 function varargout = yn_zeros(varargin)
-%YN_ZEROS  The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. Example: yn_zeros(0, 1) is [0.8935769662791675].
+%YN_ZEROS  The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: yn_zeros(0, 1) is [0.8935769662791675].
 %   [result] = mojolearn.special.yn_zeros(n, nt, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The order, one whole number.

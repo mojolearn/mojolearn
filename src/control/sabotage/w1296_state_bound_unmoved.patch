@@ -1,0 +1,8 @@
+diff --git a/control/horizon.mojo b/control/horizon.mojo
+--- a/control/horizon.mojo
++++ b/control/horizon.mojo
+@@ -181,3 +181,3 @@
+                 low = dsub(u[unsafe_offset=Int(i[unsafe_offset=HW_XLO]) + row - first], free)
+-                high = dsub(u[unsafe_offset=Int(i[unsafe_offset=HW_XHI]) + row - first], free)
++                high = u[unsafe_offset=Int(i[unsafe_offset=HW_XHI]) + row - first]  # SABOTAGE (w1296-state-bound-unmoved)
+             i[unsafe_offset=q.a1 + t] = bitcast[DType.int32](dto_f32(low))

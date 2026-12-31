@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -669,4 +669,4 @@
+         var high = b[unsafe_offset=k * n + _whole(a, k * n + _whole(p, 3 + asked + q))]
+         var share = p[unsafe_offset=3 + 2 * asked + q]
+-        d0[unsafe_offset=u] = low if deq(share, D64_ZERO) else dcanon(dadd(low, dmul(share, dsub(high, low))))
++        d0[unsafe_offset=u] = low if deq(share, D64_ZERO) else dcanon(dadd(low, dmul(share, high)))  # SABOTAGE w1297-percentile-not-between
+     elif CELL == PC_PICK_BACK:

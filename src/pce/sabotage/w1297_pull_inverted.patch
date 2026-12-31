@@ -1,0 +1,12 @@
+diff --git a/pce/laws.mojo b/pce/laws.mojo
+--- a/pce/laws.mojo
++++ b/pce/laws.mojo
+@@ -145,6 +145,6 @@
+         var ones = call.says(List[UInt64](length=count, fill=D64_ONE))
+         if forward:
+-            call.run[PC_RATIO](count, 4, 0, grad, f, ones, to, 0)
++            call.run[PC_RATIO](count, 4, 0, grad, ones, f, to, 0)  # SABOTAGE w1297-pull-inverted
+         else:
+-            call.run[PC_RATIO](count, 4, 0, grad, ones, f, to, 0)
++            call.run[PC_RATIO](count, 4, 0, grad, f, ones, to, 0)  # SABOTAGE w1297-pull-inverted
+         return

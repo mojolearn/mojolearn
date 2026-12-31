@@ -1,0 +1,8 @@
+diff --git a/x_fft/fftpack_body.mojo b/x_fft/fftpack_body.mojo
+--- a/x_fft/fftpack_body.mojo
++++ b/x_fft/fftpack_body.mojo
+@@ -232,3 +232,3 @@
+         if order < 0:
+-            size = ddiv(D64_ONE, size)
++            size = dneg(ddiv(D64_ONE, size))  # SABOTAGE w1288-integral-sign
+         var turn = order % 4
