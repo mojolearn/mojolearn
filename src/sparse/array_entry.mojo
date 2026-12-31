@@ -255,12 +255,9 @@ def _other(a: FnIntPtr, q: FnIntPtr) -> FnArray:
 
 
 def _other_any(a: FnIntPtr, q: FnIntPtr) -> FnArray:
-    """`_other` of a function whose second operand may be a number or a vector too."""
-    var rank = q[unsafe_offset=_Q_OTHER_RANK]
-    if rank == 2 or (q[unsafe_offset=_Q_OTHER] & MEMBER_LAYOUT_SPARSE) != 0:
-        return _other(a, q)
+    """`_other` of a function whose second operand may be a number or a vector too: its extents by its rank, a sparse one's two."""
     var dims = List[Int]()
-    for k in range(max(0, min(rank, 8))):  # small-loop(the array's axes: at most 8)
+    for k in range(max(0, min(q[unsafe_offset=_Q_OTHER_RANK], 8))):  # small-loop(the array's axes: at most 8)
         dims.append(q[unsafe_offset=_Q_OTHER_RANK + 1 + k])
     return FnArray(a[unsafe_offset=_A_OTHER], q[unsafe_offset=_Q_OTHER], dims^)
 
@@ -455,7 +452,7 @@ def _make(a: FnIntPtr, q: FnIntPtr) raises -> Int:
             made.data_shape = [1, items[0].dims[0]]
         made.offsets = _places(items[1], who, String("offsets"))
         _fits(made, who)
-        return _give(made^, dtype, SP_DIA)
+        return _give_as_held(made^, dtype, SP_DIA)
     if len(items) == 2:
         if items[1].rank() != 2 or items[1].dims[0] != 2 or items[0].rank() != 1 or items[1].dims[1] != items[0].dims[0]:
             raise Error("ValueError: mojolearn.sparse." + who + ": arg1 is (data, (row, col)) with one row and one column for each number of "
