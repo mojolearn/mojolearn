@@ -18,7 +18,7 @@
 #include "estimators.hpp"
 #include "objects.hpp"
 
-static_assert(532808771388236960LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
+static_assert(1015109767321762753LL == static_cast<std::int64_t>(MOJOLEARN_SCHEMA_HASH),
               "functions.hpp was generated from another schema than capi/mojolearn_estimators.h: regenerate (python3 tools/ops/gen_adapters.py --lang cpp)");
 
 namespace mojolearn {
@@ -35186,7 +35186,7 @@ struct genlaguerre_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<genlaguerre_params>(*this, false, {{"n", &genlaguerre_params::n}, {"alpha", &genlaguerre_params::alpha}, {"monic", &genlaguerre_params::monic}, {"device", &genlaguerre_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
+/// The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in the parameter alpha of the weight. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
 /// Python: genlaguerre(n, alpha, monic=False, *, device=None). Returns the poly1d that holds coef, nodes, weights, limits, normcoef, monic, evaluation (array("c")).
 /// Outputs:
 /// - coef: The coefficients, the highest power first, (n + 1,).
@@ -35259,7 +35259,7 @@ struct gegenbauer_params {
     std::optional<Value> device;  ///< str or None, default None: Where the computation runs: None uses this library's device; another device is refused naming the library that serves it. Kernels exist for: cpu, gpu; this program runs on the column of the core library it links (mojolearn::column()).
     template <class R = detail::Pack> R pack() const { return detail::pack_fields<gegenbauer_params>(*this, false, {{"n", &gegenbauer_params::n}, {"alpha", &gegenbauer_params::alpha}, {"monic", &gegenbauer_params::monic}, {"device", &gegenbauer_params::device}}, nullptr, static_cast<R *>(nullptr)); }  ///< The set fields as the core's named values (borrowed from this struct: keep it alive for the call).
 };
-/// The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
+/// The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in the parameter alpha of the weight. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
 /// Python: gegenbauer(n, alpha, monic=False, *, device=None). Returns the poly1d that holds coef, nodes, weights, limits, normcoef, monic, evaluation (array("c")).
 /// Outputs:
 /// - coef: The coefficients, the highest power first, (n + 1,).

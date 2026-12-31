@@ -17,7 +17,7 @@ package mojolearn
 // built from others.
 const abiVersion = 17
 
-const schemaHash int64 = 532808771388236960
+const schemaHash int64 = 1015109767321762753
 
 // The vendor words of the core's vendor codes (the manifest's vendor_codes).
 var vendorWords = map[int64]string{0: "cpu", 1: "metal", 2: "cuda", 3: "hip"}
@@ -518,6 +518,11 @@ func (e *IVFRaBitQIndex) Codes() (*Matrix[int32], error) {
 	return attributeAs[int32](modelOf(e), "codes_")
 }
 
+// CodeBytes returns the fitted attribute _code_bytes: `codes_` as bytes, eight codes to a byte, the first in the lowest bit.
+func (e *IVFRaBitQIndex) CodeBytes() (*Matrix[uint8], error) {
+	return attributeAs[uint8](modelOf(e), "_code_bytes")
+}
+
 // Norms returns the fitted attribute norms_: Each row's residual norm.
 func (e *IVFRaBitQIndex) Norms() ([]float32, error) {
 	return attributeVector[float32](modelOf(e), "norms_")
@@ -548,7 +553,7 @@ func (e *IVFRaBitQIndex) Seed() (int64, error) {
 	return attributeScalar[int64](modelOf(e), "seed_")
 }
 
-var iVFRaBitQIndexInfo = &estimatorInfo{name: "IVFRaBitQIndex", params: paramsOf[IVFRaBitQIndexParams], wrap: wrapAs[IVFRaBitQIndex], fit: iVFRaBitQIndexFitMethod, methods: []*methodInfo{iVFRaBitQIndexFitMethod, iVFRaBitQIndexSearchMethod}, attributes: []string{"n_features_in_", "centers_", "list_offsets_", "list_indices_", "codes_", "norms_", "ip_factors_", "n_candidates_", "n_rows_", "n_lists_", "seed_"}}
+var iVFRaBitQIndexInfo = &estimatorInfo{name: "IVFRaBitQIndex", params: paramsOf[IVFRaBitQIndexParams], wrap: wrapAs[IVFRaBitQIndex], fit: iVFRaBitQIndexFitMethod, methods: []*methodInfo{iVFRaBitQIndexFitMethod, iVFRaBitQIndexSearchMethod}, attributes: []string{"n_features_in_", "centers_", "list_offsets_", "list_indices_", "codes_", "_code_bytes", "norms_", "ip_factors_", "n_candidates_", "n_rows_", "n_lists_", "seed_"}}
 
 // CagraIndex is Approximate nearest-neighbor index over a k-nearest-neighbor graph (CAGRA).
 //
@@ -6838,7 +6843,7 @@ var adaBoostClassifierInfo = &estimatorInfo{name: "AdaBoostClassifier", params: 
 //
 // Make it with NewAdaBoostRegressor; its parameters are the fields of AdaBoostRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewAdaBoostRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreAdaBoostRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadAdaBoostRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadAdaBoostRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, StagedPredict, StagedScore, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, StagedPredict, Apply, DrawnRows, StagedScore, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type AdaBoostRegressor struct {
 	*Model
 	cloner[AdaBoostRegressor]
@@ -6887,6 +6892,31 @@ func (e *AdaBoostRegressor) StagedPredict(x Array, opts ...CallOption) (*Matrix[
 	return answerAs[*Matrix[float32]](modelOf(e).call(adaBoostRegressorStagedPredictMethod, x, nil, opts))
 }
 
+var adaBoostRegressorApplyMethod = &methodInfo{name: "apply", op: opPredict, fitOutput: 0, query: 47, takesY: false, noX: false, result: false}
+
+// Apply: The leaf each row of X reaches in the tree of each kept boosting round: int64 of shape
+// (n_samples, rounds kept), each value the leaf's node index within its tree, as a forest's apply
+// (a position: counted from 1 where positions count from 1); -1 everywhere when the members are not
+// single trees. Raises NotFittedError before fit.
+//
+// Apply returns the Python method apply's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostRegressor) Apply(x Array, opts ...CallOption) (*Matrix[int64], error) {
+	return answerAs[*Matrix[int64]](modelOf(e).call(adaBoostRegressorApplyMethod, x, nil, opts))
+}
+
+var adaBoostRegressorDrawnRowsMethod = &methodInfo{name: "drawn_rows", op: opPredict, fitOutput: 0, query: 48, takesY: true, noX: false, result: false}
+
+// DrawnRows: The rows each kept boosting round drew, given the X, y and sample_weight the ensemble
+// was fitted on: int64 of shape (n_samples, rounds kept), column t the rows round t was fitted on
+// in the order they were drawn, repeats included (positions: counted from 1 where positions count
+// from 1). Nothing is kept by fit: the draws are made again from random_state, the weights and the
+// members' predictions. Raises NotFittedError before fit.
+//
+// DrawnRows returns the Python method drawn_rows's output on X and y, one row per row of X. y holds the labels to transform (numbers, or Labels). X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *AdaBoostRegressor) DrawnRows(x, y Array, opts ...CallOption) (*Matrix[int64], error) {
+	return answerAs[*Matrix[int64]](modelOf(e).call(adaBoostRegressorDrawnRowsMethod, x, y, opts))
+}
+
 var adaBoostRegressorStagedScoreMethod = &methodInfo{name: "staged_score", op: opPredict, fitOutput: 0, query: 46, takesY: true, noX: false, result: false}
 
 // StagedScore: The R^2 on X and y after each boosting round: entry s is the
@@ -6926,7 +6956,7 @@ func (e *AdaBoostRegressor) FeatureImportances() ([]float64, error) {
 var adaBoostRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var adaBoostRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", params: paramsOf[AdaBoostRegressorParams], wrap: wrapAs[AdaBoostRegressor], fit: adaBoostRegressorFitMethod, methods: []*methodInfo{adaBoostRegressorFitMethod, adaBoostRegressorPredictMethod, adaBoostRegressorStagedPredictMethod, adaBoostRegressorStagedScoreMethod, adaBoostRegressorScoreMethod}, attributes: []string{"n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "estimator_", "feature_importances_", "fit_loop_"}}
+var adaBoostRegressorInfo = &estimatorInfo{name: "AdaBoostRegressor", params: paramsOf[AdaBoostRegressorParams], wrap: wrapAs[AdaBoostRegressor], fit: adaBoostRegressorFitMethod, methods: []*methodInfo{adaBoostRegressorFitMethod, adaBoostRegressorPredictMethod, adaBoostRegressorStagedPredictMethod, adaBoostRegressorApplyMethod, adaBoostRegressorDrawnRowsMethod, adaBoostRegressorStagedScoreMethod, adaBoostRegressorScoreMethod}, attributes: []string{"n_features_in_", "estimator_weights_", "estimator_errors_", "estimators_", "estimator_", "feature_importances_", "fit_loop_"}}
 
 // GridSearchCV is Exhaustive search over a parameter grid by cross-validation.
 //
@@ -14632,7 +14662,7 @@ var gradientBoostingRegressorInfo = &estimatorInfo{name: "GradientBoostingRegres
 //
 // Make it with NewHistGradientBoostingClassifier; its parameters are the fields of HistGradientBoostingClassifierParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHistGradientBoostingClassifier checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHistGradientBoostingClassifier makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHistGradientBoostingClassifier makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHistGradientBoostingClassifierFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, PredictProba, DecisionFunction, StagedPredict, StagedPredictProba, StagedDecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, PredictProba, DecisionFunction, LeafNodes, StagedPredict, StagedPredictProba, StagedDecisionFunction, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HistGradientBoostingClassifier struct {
 	*Model
 	cloner[HistGradientBoostingClassifier]
@@ -14703,6 +14733,16 @@ var histGradientBoostingClassifierFitMethod = &methodInfo{name: "fit", op: opFit
 // Fit fits the model (a second call refits it) on X and y (the Python method fit). y holds the class labels: numbers of any of the four element types, or Labels (text); the core encodes them and keeps classes_. SampleWeight gives one weight per row. Its keyword options: Args(HistGradientBoostingClassifierFitArgs{...}), or Arg(name, v) by name. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 func (e *HistGradientBoostingClassifier) Fit(x, y Array, opts ...CallOption) error {
 	return errOf(modelOf(e).fit(histGradientBoostingClassifierFitMethod, x, y, opts))
+}
+
+var histGradientBoostingClassifierLeafNodesMethod = &methodInfo{name: "leaf_nodes", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: false, result: false}
+
+// LeafNodes: The node each row of X ends at in every tree of the fitted model, float64 of shape
+// (n_samples, trees): the root 0, the nodes counted level by level.
+//
+// LeafNodes returns the Python method leaf_nodes's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HistGradientBoostingClassifier) LeafNodes(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(histGradientBoostingClassifierLeafNodesMethod, x, nil, opts))
 }
 
 var histGradientBoostingClassifierStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
@@ -14787,13 +14827,13 @@ var histGradientBoostingClassifierPredictProbaMethod = &methodInfo{name: "predic
 var histGradientBoostingClassifierDecisionFunctionMethod = &methodInfo{name: "decision_function", op: opDecision, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var histGradientBoostingClassifierScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var histGradientBoostingClassifierInfo = &estimatorInfo{name: "HistGradientBoostingClassifier", params: paramsOf[HistGradientBoostingClassifierParams], wrap: wrapAs[HistGradientBoostingClassifier], fit: histGradientBoostingClassifierFitMethod, methods: []*methodInfo{histGradientBoostingClassifierFitMethod, histGradientBoostingClassifierPredictMethod, histGradientBoostingClassifierPredictProbaMethod, histGradientBoostingClassifierDecisionFunctionMethod, histGradientBoostingClassifierStagedPredictMethod, histGradientBoostingClassifierStagedPredictProbaMethod, histGradientBoostingClassifierStagedDecisionFunctionMethod, histGradientBoostingClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_", "model_"}}
+var histGradientBoostingClassifierInfo = &estimatorInfo{name: "HistGradientBoostingClassifier", params: paramsOf[HistGradientBoostingClassifierParams], wrap: wrapAs[HistGradientBoostingClassifier], fit: histGradientBoostingClassifierFitMethod, methods: []*methodInfo{histGradientBoostingClassifierFitMethod, histGradientBoostingClassifierPredictMethod, histGradientBoostingClassifierPredictProbaMethod, histGradientBoostingClassifierDecisionFunctionMethod, histGradientBoostingClassifierLeafNodesMethod, histGradientBoostingClassifierStagedPredictMethod, histGradientBoostingClassifierStagedPredictProbaMethod, histGradientBoostingClassifierStagedDecisionFunctionMethod, histGradientBoostingClassifierScoreMethod}, attributes: []string{"n_features_in_", "n_classes_", "classes_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_", "model_"}}
 
 // HistGradientBoostingRegressor is Histogram gradient-boosted tree regressor with scikit-learn's parameters: best-first trees on binned features.
 //
 // Make it with NewHistGradientBoostingRegressor; its parameters are the fields of HistGradientBoostingRegressorParams (Some(v) gives one, NoneOf[T]() gives None; a field left out is not sent and takes the core's default; a misspelled field or a value of the wrong type does not compile), and Set(name, v) gives one by name (SetParams takes Set too). Its family has kernels for the devices cpu, gpu and the numeric modes identical, fast; a program runs on the column of the core library it is linked with (see Column). NewHistGradientBoostingRegressor checks the parameters given now, where the Python constructor does, and at Fit the others, with the Python class's words (an *Error). RestoreHistGradientBoostingRegressor makes it again from what ToSavedState kept (a SavedState): made from the same options, every fitted block imported, its class labels given back; it then predicts, scores and digests as the saved one did. LoadHistGradientBoostingRegressor makes a fitted one from a model file's bytes (MarshalBinary, or the Python package's save) and LoadHistGradientBoostingRegressorFile from the model file at path (WriteFile): the core reads and checks the file, its hyperparameters included; a file of another class is refused in words. Its file format is mojolearn-meta-1.
 //
-// The X of Fit, Predict, StagedPredict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+// The X of Fit, Predict, LeafNodes, StagedPredict, Score may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
 type HistGradientBoostingRegressor struct {
 	*Model
 	cloner[HistGradientBoostingRegressor]
@@ -14862,6 +14902,16 @@ func (e *HistGradientBoostingRegressor) Fit(x, y Array, opts ...CallOption) erro
 	return errOf(modelOf(e).fit(histGradientBoostingRegressorFitMethod, x, y, opts))
 }
 
+var histGradientBoostingRegressorLeafNodesMethod = &methodInfo{name: "leaf_nodes", op: opPredict, fitOutput: 0, query: 7, takesY: false, noX: false, result: false}
+
+// LeafNodes: The node each row of X ends at in every tree of the fitted model, float64 of shape
+// (n_samples, trees): the root 0, the nodes counted level by level.
+//
+// LeafNodes returns the Python method leaf_nodes's output on X, one row per row of X. X may be a *Table (Numbers, Texts, Categorical columns; MOJOLEARN_X_TABLE): its columns are lent for the call.
+func (e *HistGradientBoostingRegressor) LeafNodes(x Array, opts ...CallOption) (*Matrix[float64], error) {
+	return answerAs[*Matrix[float64]](modelOf(e).call(histGradientBoostingRegressorLeafNodesMethod, x, nil, opts))
+}
+
 var histGradientBoostingRegressorStagedPredictMethod = &methodInfo{name: "staged_predict", op: opPredict, fitOutput: 0, query: 4, takesY: false, noX: false, result: false}
 
 // StagedPredict: The prediction for each row of X after each iteration, float32 of shape
@@ -14914,7 +14964,7 @@ func (e *HistGradientBoostingRegressor) ModelAttr() (string, error) {
 var histGradientBoostingRegressorPredictMethod = &methodInfo{name: "predict", op: opPredict, fitOutput: 0, query: -1, takesY: false, noX: false, result: false}
 var histGradientBoostingRegressorScoreMethod = &methodInfo{name: "score", op: opScore, fitOutput: 0, query: -1, takesY: true, noX: false, result: false}
 
-var histGradientBoostingRegressorInfo = &estimatorInfo{name: "HistGradientBoostingRegressor", params: paramsOf[HistGradientBoostingRegressorParams], wrap: wrapAs[HistGradientBoostingRegressor], fit: histGradientBoostingRegressorFitMethod, methods: []*methodInfo{histGradientBoostingRegressorFitMethod, histGradientBoostingRegressorPredictMethod, histGradientBoostingRegressorStagedPredictMethod, histGradientBoostingRegressorScoreMethod}, attributes: []string{"n_features_in_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_", "model_"}}
+var histGradientBoostingRegressorInfo = &estimatorInfo{name: "HistGradientBoostingRegressor", params: paramsOf[HistGradientBoostingRegressorParams], wrap: wrapAs[HistGradientBoostingRegressor], fit: histGradientBoostingRegressorFitMethod, methods: []*methodInfo{histGradientBoostingRegressorFitMethod, histGradientBoostingRegressorPredictMethod, histGradientBoostingRegressorLeafNodesMethod, histGradientBoostingRegressorStagedPredictMethod, histGradientBoostingRegressorScoreMethod}, attributes: []string{"n_features_in_", "n_iter_", "n_trees_per_iteration_", "do_early_stopping_", "train_score_", "validation_score_", "is_categorical_", "numeric_mode_", "model_"}}
 
 // OrderedRMSE is Ordered-boosting RMSE regressor with an explicit row permutation.
 //
@@ -33275,6 +33325,32 @@ func (e *SGD) Step(grads []Array, opts ...CallOption) (Array, error) {
 	return modelOf(e).admitArray("total_norm", sGDStepMethod, append(append([]Array{}, modelOf(e).heldArrays()...), grads...), nil, []admitOut{{kind: "data"}}, opts)
 }
 
+var sGDStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does. Returns the new
+// parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *SGD) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(sGDStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var sGDStepAccumulatedMethod = &methodInfo{name: "step_accumulated", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false, args: argsOf[SGDStepAccumulatedArgs]}
 
 // StepAccumulated: One step from several microbatches: `microbatch_grads` is a list of
@@ -33765,7 +33841,7 @@ func (e *SGD) NumericMode() (any, error) { return modelOf(e).Param("numeric_mode
 // Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
 func (e *SGD) Device() (any, error) { return modelOf(e).Param("device") }
 
-var sGDInfo = &estimatorInfo{name: "SGD", params: paramsOf[SGDParams], wrap: wrapAs[SGD], fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamGroupsMethod, sGDAddParamGroupMethod, sGDSetGroupOptionMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod, sGDParamDeviceMethod, sGDStepAllReduceMethod, sGDJoinMethod, sGDLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var sGDInfo = &estimatorInfo{name: "SGD", params: paramsOf[SGDParams], wrap: wrapAs[SGD], fit: nil, methods: []*methodInfo{sGDBindParamsMethod, sGDStepMethod, sGDStepFunctionalMethod, sGDStepAccumulatedMethod, sGDZeroGradMethod, sGDStateDictMethod, sGDLoadStateDictMethod, sGDParamGroupsMethod, sGDAddParamGroupMethod, sGDSetGroupOptionMethod, sGDParamsResidentAvailableMethod, sGDParamsToDeviceMethod, sGDParamsToHostMethod, sGDGradsToDeviceMethod, sGDGradsToHostMethod, sGDStepDeviceMethod, sGDSetLrMethod, sGDSetTMethod, sGDSetExpAvgMethod, sGDSetExpAvgSqMethod, sGDParamDeviceMethod, sGDStepAllReduceMethod, sGDJoinMethod, sGDLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "momentum", "dampening", "weight_decay", "nesterov", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // Adam is Adam, as torch.optim.Adam, over float32 arrays updated in place; coupled weight decay; bias corrections in float32. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it. A step with max_norm, which clips the gradients in place, takes float32 gradients.
 //
@@ -33906,6 +33982,32 @@ var adamStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, quer
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(AdamStepArgs{...}), or Arg(name, v) by name; it returns total_norm (data).
 func (e *Adam) Step(grads []Array, opts ...CallOption) (Array, error) {
 	return modelOf(e).admitArray("total_norm", adamStepMethod, append(append([]Array{}, modelOf(e).heldArrays()...), grads...), nil, []admitOut{{kind: "data"}}, opts)
+}
+
+var adamStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does. Returns the new
+// parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Adam) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(adamStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
 }
 
 var adamStepAccumulatedMethod = &methodInfo{name: "step_accumulated", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false, args: argsOf[AdamStepAccumulatedArgs]}
@@ -34397,7 +34499,7 @@ func (e *Adam) NumericMode() (any, error) { return modelOf(e).Param("numeric_mod
 // Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
 func (e *Adam) Device() (any, error) { return modelOf(e).Param("device") }
 
-var adamInfo = &estimatorInfo{name: "Adam", params: paramsOf[AdamParams], wrap: wrapAs[Adam], fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamGroupsMethod, adamAddParamGroupMethod, adamSetGroupOptionMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod, adamParamDeviceMethod, adamStepAllReduceMethod, adamJoinMethod, adamLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var adamInfo = &estimatorInfo{name: "Adam", params: paramsOf[AdamParams], wrap: wrapAs[Adam], fit: nil, methods: []*methodInfo{adamBindParamsMethod, adamStepMethod, adamStepFunctionalMethod, adamStepAccumulatedMethod, adamZeroGradMethod, adamStateDictMethod, adamLoadStateDictMethod, adamParamGroupsMethod, adamAddParamGroupMethod, adamSetGroupOptionMethod, adamParamsResidentAvailableMethod, adamParamsToDeviceMethod, adamParamsToHostMethod, adamGradsToDeviceMethod, adamGradsToHostMethod, adamStepDeviceMethod, adamSetLrMethod, adamSetTMethod, adamSetExpAvgMethod, adamSetExpAvgSqMethod, adamParamDeviceMethod, adamStepAllReduceMethod, adamJoinMethod, adamLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // AdamW is AdamW, as torch.optim.AdamW: Adam with decoupled weight decay (default 0.01, torch's). Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it. A step with max_norm, which clips the gradients in place, takes float32 gradients.
 //
@@ -34537,6 +34639,32 @@ var adamWStepMethod = &methodInfo{name: "step", op: opPredict, fitOutput: 0, que
 // Step runs the Python method step (a typed core admission: the values in Python's order, checked by the core). Its keyword options: Args(AdamWStepArgs{...}), or Arg(name, v) by name; it returns total_norm (data).
 func (e *AdamW) Step(grads []Array, opts ...CallOption) (Array, error) {
 	return modelOf(e).admitArray("total_norm", adamWStepMethod, append(append([]Array{}, modelOf(e).heldArrays()...), grads...), nil, []admitOut{{kind: "data"}}, opts)
+}
+
+var adamWStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does. Returns the new
+// parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *AdamW) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(adamWStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
 }
 
 var adamWStepAccumulatedMethod = &methodInfo{name: "step_accumulated", op: opPredict, fitOutput: 0, query: 2, takesY: false, noX: true, result: false, args: argsOf[AdamWStepAccumulatedArgs]}
@@ -35028,7 +35156,7 @@ func (e *AdamW) NumericMode() (any, error) { return modelOf(e).Param("numeric_mo
 // Device returns the fitted attribute device: As constructed. The construction value (the record; no fitted read).
 func (e *AdamW) Device() (any, error) { return modelOf(e).Param("device") }
 
-var adamWInfo = &estimatorInfo{name: "AdamW", params: paramsOf[AdamWParams], wrap: wrapAs[AdamW], fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamGroupsMethod, adamWAddParamGroupMethod, adamWSetGroupOptionMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod, adamWParamDeviceMethod, adamWStepAllReduceMethod, adamWJoinMethod, adamWLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
+var adamWInfo = &estimatorInfo{name: "AdamW", params: paramsOf[AdamWParams], wrap: wrapAs[AdamW], fit: nil, methods: []*methodInfo{adamWBindParamsMethod, adamWStepMethod, adamWStepFunctionalMethod, adamWStepAccumulatedMethod, adamWZeroGradMethod, adamWStateDictMethod, adamWLoadStateDictMethod, adamWParamGroupsMethod, adamWAddParamGroupMethod, adamWSetGroupOptionMethod, adamWParamsResidentAvailableMethod, adamWParamsToDeviceMethod, adamWParamsToHostMethod, adamWGradsToDeviceMethod, adamWGradsToHostMethod, adamWStepDeviceMethod, adamWSetLrMethod, adamWSetTMethod, adamWSetExpAvgMethod, adamWSetExpAvgSqMethod, adamWParamDeviceMethod, adamWStepAllReduceMethod, adamWJoinMethod, adamWLeaveMethod}, attributes: []string{"t", "lr", "lr_", "total_norm_", "clip_coef_", "packed_", "step_state_", "resident_", "n_total", "exp_avg", "exp_avg_sq", "buf_initialized", "betas", "eps", "weight_decay", "maximize", "accumulation_steps", "numeric_mode", "device"}}
 
 // RMSprop is RMSprop, as torch.optim.RMSprop, over arrays updated in place. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it.
 //
@@ -35312,6 +35440,33 @@ func (e *RMSprop) SetT(value int, opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(rMSpropSetTMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", Int(int64(value)))}, opts...)))
 }
 
+var rMSpropStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the
+// sign of an average of the gradients, so it carries one with respect to the parameters, lr and
+// weight_decay alone. Returns the new parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *RMSprop) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(rMSpropStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var rMSpropSetStateMethod = &methodInfo{name: "set_state", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, args: argsOf[RMSpropSetStateArgs]}
 
 // SetState: Set the `state` property: the optimizer's state buffers by name, as the `state`
@@ -35416,7 +35571,7 @@ func (e *RMSprop) State() (Output, error) { return attributeNested(modelOf(e), "
 // NTotal returns the fitted attribute n_total: Floats over all parameters.
 func (e *RMSprop) NTotal() (int64, error) { return attributeScalar[int64](modelOf(e), "n_total") }
 
-var rMSpropInfo = &estimatorInfo{name: "RMSprop", params: paramsOf[RMSpropParams], wrap: wrapAs[RMSprop], fit: nil, methods: []*methodInfo{rMSpropBindParamsMethod, rMSpropStepMethod, rMSpropZeroGradMethod, rMSpropStateDictMethod, rMSpropLoadStateDictMethod, rMSpropParamGroupsMethod, rMSpropAddParamGroupMethod, rMSpropSetGroupOptionMethod, rMSpropSetLrMethod, rMSpropSetTMethod, rMSpropSetStateMethod, rMSpropStepAllReduceMethod, rMSpropJoinMethod, rMSpropLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "square_avg", "state", "n_total"}}
+var rMSpropInfo = &estimatorInfo{name: "RMSprop", params: paramsOf[RMSpropParams], wrap: wrapAs[RMSprop], fit: nil, methods: []*methodInfo{rMSpropBindParamsMethod, rMSpropStepMethod, rMSpropZeroGradMethod, rMSpropStateDictMethod, rMSpropLoadStateDictMethod, rMSpropParamGroupsMethod, rMSpropAddParamGroupMethod, rMSpropSetGroupOptionMethod, rMSpropSetLrMethod, rMSpropSetTMethod, rMSpropStepFunctionalMethod, rMSpropSetStateMethod, rMSpropStepAllReduceMethod, rMSpropJoinMethod, rMSpropLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "square_avg", "state", "n_total"}}
 
 // Adagrad is Adagrad, as torch.optim.Adagrad, over arrays updated in place. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it.
 //
@@ -35699,6 +35854,33 @@ func (e *Adagrad) SetT(value int, opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(adagradSetTMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", Int(int64(value)))}, opts...)))
 }
 
+var adagradStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the
+// sign of an average of the gradients, so it carries one with respect to the parameters, lr and
+// weight_decay alone. Returns the new parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Adagrad) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(adagradStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var adagradSetStateMethod = &methodInfo{name: "set_state", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, args: argsOf[AdagradSetStateArgs]}
 
 // SetState: Set the `state` property: the optimizer's state buffers by name, as the `state`
@@ -35798,7 +35980,7 @@ func (e *Adagrad) Sum() ([]float32, error) { return attributeVector[float32](mod
 // State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Adagrad) State() (Output, error) { return attributeNested(modelOf(e), "state") }
 
-var adagradInfo = &estimatorInfo{name: "Adagrad", params: paramsOf[AdagradParams], wrap: wrapAs[Adagrad], fit: nil, methods: []*methodInfo{adagradBindParamsMethod, adagradStepMethod, adagradZeroGradMethod, adagradStateDictMethod, adagradLoadStateDictMethod, adagradParamGroupsMethod, adagradAddParamGroupMethod, adagradSetGroupOptionMethod, adagradSetLrMethod, adagradSetTMethod, adagradSetStateMethod, adagradStepAllReduceMethod, adagradJoinMethod, adagradLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "sum", "state"}}
+var adagradInfo = &estimatorInfo{name: "Adagrad", params: paramsOf[AdagradParams], wrap: wrapAs[Adagrad], fit: nil, methods: []*methodInfo{adagradBindParamsMethod, adagradStepMethod, adagradZeroGradMethod, adagradStateDictMethod, adagradLoadStateDictMethod, adagradParamGroupsMethod, adagradAddParamGroupMethod, adagradSetGroupOptionMethod, adagradSetLrMethod, adagradSetTMethod, adagradStepFunctionalMethod, adagradSetStateMethod, adagradStepAllReduceMethod, adagradJoinMethod, adagradLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "sum", "state"}}
 
 // Lion is Lion (Chen et al., 2023), the lion-pytorch update, over arrays updated in place. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch's optimizers step one: its gradient and state have its dtype, and each operation computes in float32 and rounds to it.
 //
@@ -36075,6 +36257,33 @@ func (e *Lion) SetT(value int, opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(lionSetTMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", Int(int64(value)))}, opts...)))
 }
 
+var lionStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the
+// sign of an average of the gradients, so it carries one with respect to the parameters, lr and
+// weight_decay alone. Returns the new parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Lion) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(lionStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var lionSetStateMethod = &methodInfo{name: "set_state", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, args: argsOf[LionSetStateArgs]}
 
 // SetState: Set the `state` property: the optimizer's state buffers by name, as the `state`
@@ -36176,7 +36385,7 @@ func (e *Lion) ExpAvg() ([]float32, error) {
 // State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Lion) State() (Output, error) { return attributeNested(modelOf(e), "state") }
 
-var lionInfo = &estimatorInfo{name: "Lion", params: paramsOf[LionParams], wrap: wrapAs[Lion], fit: nil, methods: []*methodInfo{lionBindParamsMethod, lionStepMethod, lionZeroGradMethod, lionStateDictMethod, lionLoadStateDictMethod, lionParamGroupsMethod, lionAddParamGroupMethod, lionSetGroupOptionMethod, lionSetLrMethod, lionSetTMethod, lionSetStateMethod, lionStepAllReduceMethod, lionJoinMethod, lionLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "exp_avg", "state"}}
+var lionInfo = &estimatorInfo{name: "Lion", params: paramsOf[LionParams], wrap: wrapAs[Lion], fit: nil, methods: []*methodInfo{lionBindParamsMethod, lionStepMethod, lionZeroGradMethod, lionStateDictMethod, lionLoadStateDictMethod, lionParamGroupsMethod, lionAddParamGroupMethod, lionSetGroupOptionMethod, lionSetLrMethod, lionSetTMethod, lionStepFunctionalMethod, lionSetStateMethod, lionStepAllReduceMethod, lionJoinMethod, lionLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "exp_avg", "state"}}
 
 // Adafactor is Adafactor, as torch.optim.Adafactor: a relative step, a factored second moment for matrices, the update clipped by its RMS over d. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and factors have its dtype, and each operation computes in float32 and rounds to it.
 //
@@ -36469,6 +36678,30 @@ func (e *Adafactor) SetGroupOption(group int, name string, value Value, opts ...
 	return errOf(modelOf(e).callAdmit(adafactorSetGroupOptionMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("group", Int(int64(group))), Keyword("name", Str(name)), Keyword("value", value)}, opts...)))
 }
 
+var adafactorStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, weight_decay, ...). Returns the new parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, a 1, then the
+//     factors of the parameters' second moments.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Adafactor) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(adafactorStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var adafactorStateItemsMethod = &methodInfo{name: "state_items", op: opPredict, fitOutput: 0, query: 17, takesY: false, noX: true, result: false}
 
 // stateItems: The factored second-moment state per parameter, as the `state` attribute reads it:
@@ -36562,7 +36795,7 @@ func (e *Adafactor) Resident() (bool, error) { return attributeBool(modelOf(e), 
 // State returns the fitted attribute state: Per parameter: {'row_var', 'col_var'} for a matrix, {'variance'} for a vector. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Adafactor) State() (Output, error) { return attributeNested(modelOf(e), "state") }
 
-var adafactorInfo = &estimatorInfo{name: "Adafactor", params: paramsOf[AdafactorParams], wrap: wrapAs[Adafactor], fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorZeroGradMethod, adafactorSetLrMethod, adafactorSetTMethod, adafactorSetStateMethod, adafactorStateDictMethod, adafactorLoadStateDictMethod, adafactorParamGroupsMethod, adafactorAddParamGroupMethod, adafactorSetGroupOptionMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
+var adafactorInfo = &estimatorInfo{name: "Adafactor", params: paramsOf[AdafactorParams], wrap: wrapAs[Adafactor], fit: nil, methods: []*methodInfo{adafactorBindParamsMethod, adafactorStepMethod, adafactorZeroGradMethod, adafactorSetLrMethod, adafactorSetTMethod, adafactorSetStateMethod, adafactorStateDictMethod, adafactorLoadStateDictMethod, adafactorParamGroupsMethod, adafactorAddParamGroupMethod, adafactorSetGroupOptionMethod, adafactorStepFunctionalMethod, adafactorStateItemsMethod, adafactorStepAllReduceMethod, adafactorJoinMethod, adafactorLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
 
 // LAMB is LAMB (You et al. 2019), as timm's Lamb, over arrays updated in place. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch's tensors compute: its gradient and state have its dtype, and each operation computes in float32 and rounds to it.
 //
@@ -36849,6 +37082,31 @@ func (e *LAMB) SetT(value int, opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(lAMBSetTMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", Int(int64(value)))}, opts...)))
 }
 
+var lAMBStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...). Returns the new parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *LAMB) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(lAMBStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var lAMBSetFlagsMethod = &methodInfo{name: "set_flags", op: opPredict, fitOutput: 0, query: 16, takesY: false, noX: true, result: false}
 
 // SetFlags: Set the `flags` property: the optimizer's state flags word, as the `flags` attribute
@@ -36964,7 +37222,7 @@ func (e *LAMB) Flags() (int64, error) { return attributeScalar[int64](modelOf(e)
 // State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *LAMB) State() (Output, error) { return attributeNested(modelOf(e), "state") }
 
-var lAMBInfo = &estimatorInfo{name: "LAMB", params: paramsOf[LAMBParams], wrap: wrapAs[LAMB], fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBZeroGradMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBParamGroupsMethod, lAMBAddParamGroupMethod, lAMBSetGroupOptionMethod, lAMBSetLrMethod, lAMBSetTMethod, lAMBSetFlagsMethod, lAMBSetStateMethod, lAMBStepAllReduceMethod, lAMBJoinMethod, lAMBLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "flags", "state"}}
+var lAMBInfo = &estimatorInfo{name: "LAMB", params: paramsOf[LAMBParams], wrap: wrapAs[LAMB], fit: nil, methods: []*methodInfo{lAMBBindParamsMethod, lAMBStepMethod, lAMBZeroGradMethod, lAMBStateDictMethod, lAMBLoadStateDictMethod, lAMBParamGroupsMethod, lAMBAddParamGroupMethod, lAMBSetGroupOptionMethod, lAMBSetLrMethod, lAMBSetTMethod, lAMBStepFunctionalMethod, lAMBSetFlagsMethod, lAMBSetStateMethod, lAMBStepAllReduceMethod, lAMBJoinMethod, lAMBLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "flags", "state"}}
 
 // Adamax is Adamax, as torch.optim.Adamax, over arrays updated in place. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it.
 //
@@ -37246,6 +37504,33 @@ func (e *Adamax) SetT(value int, opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(adamaxSetTMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", Int(int64(value)))}, opts...)))
 }
 
+var adamaxStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the
+// sign of an average of the gradients, so it carries one with respect to the parameters, lr and
+// weight_decay alone. Returns the new parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Adamax) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(adamaxStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var adamaxSetStateMethod = &methodInfo{name: "set_state", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, args: argsOf[AdamaxSetStateArgs]}
 
 // SetState: Set the `state` property: the optimizer's state buffers by name, as the `state`
@@ -37342,7 +37627,7 @@ func (e *Adamax) Resident() (bool, error) { return attributeBool(modelOf(e), "re
 // State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Adamax) State() (Output, error) { return attributeNested(modelOf(e), "state") }
 
-var adamaxInfo = &estimatorInfo{name: "Adamax", params: paramsOf[AdamaxParams], wrap: wrapAs[Adamax], fit: nil, methods: []*methodInfo{adamaxBindParamsMethod, adamaxStepMethod, adamaxZeroGradMethod, adamaxStateDictMethod, adamaxLoadStateDictMethod, adamaxParamGroupsMethod, adamaxAddParamGroupMethod, adamaxSetGroupOptionMethod, adamaxSetLrMethod, adamaxSetTMethod, adamaxSetStateMethod, adamaxStepAllReduceMethod, adamaxJoinMethod, adamaxLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
+var adamaxInfo = &estimatorInfo{name: "Adamax", params: paramsOf[AdamaxParams], wrap: wrapAs[Adamax], fit: nil, methods: []*methodInfo{adamaxBindParamsMethod, adamaxStepMethod, adamaxZeroGradMethod, adamaxStateDictMethod, adamaxLoadStateDictMethod, adamaxParamGroupsMethod, adamaxAddParamGroupMethod, adamaxSetGroupOptionMethod, adamaxSetLrMethod, adamaxSetTMethod, adamaxStepFunctionalMethod, adamaxSetStateMethod, adamaxStepAllReduceMethod, adamaxJoinMethod, adamaxLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
 
 // NAdam is NAdam, as torch.optim.NAdam, over arrays updated in place. Parameters are float32, float16 or bfloat16 arrays. A float32 parameter is stepped in float32, and a float64 gradient of one is converted once. A float16 or bfloat16 parameter is stepped as PyTorch steps it: its gradient and state have its dtype, and each operation computes in float32 and rounds to it.
 //
@@ -37626,6 +37911,33 @@ func (e *NAdam) SetT(value int, opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(nAdamSetTMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", Int(int64(value)))}, opts...)))
 }
 
+var nAdamStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the
+// sign of an average of the gradients, so it carries one with respect to the parameters, lr and
+// weight_decay alone. Returns the new parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *NAdam) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(nAdamStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var nAdamSetStateMethod = &methodInfo{name: "set_state", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, args: argsOf[NAdamSetStateArgs]}
 
 // SetState: Set the `state` property: the optimizer's state buffers by name, as the `state`
@@ -37722,7 +38034,7 @@ func (e *NAdam) Resident() (bool, error) { return attributeBool(modelOf(e), "res
 // State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *NAdam) State() (Output, error) { return attributeNested(modelOf(e), "state") }
 
-var nAdamInfo = &estimatorInfo{name: "NAdam", params: paramsOf[NAdamParams], wrap: wrapAs[NAdam], fit: nil, methods: []*methodInfo{nAdamBindParamsMethod, nAdamStepMethod, nAdamZeroGradMethod, nAdamStateDictMethod, nAdamLoadStateDictMethod, nAdamParamGroupsMethod, nAdamAddParamGroupMethod, nAdamSetGroupOptionMethod, nAdamSetLrMethod, nAdamSetTMethod, nAdamSetStateMethod, nAdamStepAllReduceMethod, nAdamJoinMethod, nAdamLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
+var nAdamInfo = &estimatorInfo{name: "NAdam", params: paramsOf[NAdamParams], wrap: wrapAs[NAdam], fit: nil, methods: []*methodInfo{nAdamBindParamsMethod, nAdamStepMethod, nAdamZeroGradMethod, nAdamStateDictMethod, nAdamLoadStateDictMethod, nAdamParamGroupsMethod, nAdamAddParamGroupMethod, nAdamSetGroupOptionMethod, nAdamSetLrMethod, nAdamSetTMethod, nAdamStepFunctionalMethod, nAdamSetStateMethod, nAdamStepAllReduceMethod, nAdamJoinMethod, nAdamLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
 
 // GradScaler is Loss scaling for mixed-precision training, as torch.amp.GradScaler: scale the loss before the backward, unscale the gradients, skip an optimizer step whose gradients hold inf or NaN, and grow or back off the scale.
 //
@@ -69013,6 +69325,33 @@ func (e *RAdam) SetT(value int, opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(rAdamSetTMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", Int(int64(value)))}, opts...)))
 }
 
+var rAdamStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the
+// sign of an average of the gradients, so it carries one with respect to the parameters, lr and
+// weight_decay alone. Returns the new parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *RAdam) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(rAdamStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var rAdamSetStateMethod = &methodInfo{name: "set_state", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, args: argsOf[RAdamSetStateArgs]}
 
 // SetState: Set the `state` property: the optimizer's state buffers by name, as the `state`
@@ -69109,7 +69448,7 @@ func (e *RAdam) Resident() (bool, error) { return attributeBool(modelOf(e), "res
 // State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *RAdam) State() (Output, error) { return attributeNested(modelOf(e), "state") }
 
-var rAdamInfo = &estimatorInfo{name: "RAdam", params: paramsOf[RAdamParams], wrap: wrapAs[RAdam], fit: nil, methods: []*methodInfo{rAdamBindParamsMethod, rAdamStepMethod, rAdamZeroGradMethod, rAdamStateDictMethod, rAdamLoadStateDictMethod, rAdamParamGroupsMethod, rAdamAddParamGroupMethod, rAdamSetGroupOptionMethod, rAdamSetLrMethod, rAdamSetTMethod, rAdamSetStateMethod, rAdamStepAllReduceMethod, rAdamJoinMethod, rAdamLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
+var rAdamInfo = &estimatorInfo{name: "RAdam", params: paramsOf[RAdamParams], wrap: wrapAs[RAdam], fit: nil, methods: []*methodInfo{rAdamBindParamsMethod, rAdamStepMethod, rAdamZeroGradMethod, rAdamStateDictMethod, rAdamLoadStateDictMethod, rAdamParamGroupsMethod, rAdamAddParamGroupMethod, rAdamSetGroupOptionMethod, rAdamSetLrMethod, rAdamSetTMethod, rAdamStepFunctionalMethod, rAdamSetStateMethod, rAdamStepAllReduceMethod, rAdamJoinMethod, rAdamLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
 
 // Adadelta is Adadelta, as torch.optim.Adadelta, over float32, float16 or bfloat16 arrays updated in place, over a model's own parameters (`module=`, Python's `model.parameters()`), or made without parameters as the settings of Sequential.configure, whose model supplies them. Computation is float32; the state of a float16 or bfloat16 array has its dtype, and each operation's result is rounded to it, as PyTorch rounds.
 //
@@ -69391,6 +69730,33 @@ func (e *Adadelta) SetT(value int, opts ...CallOption) error {
 	return errOf(modelOf(e).callAdmit(adadeltaSetTMethod, []Array{}, nil, []admitOut{{kind: "none"}}, append([]CallOption{Keyword("value", Int(int64(value)))}, opts...)))
 }
 
+var adadeltaStepFunctionalMethod = &methodInfo{name: "step_functional", op: opPredict, fitOutput: 0, query: 21, takesY: false, noX: true, result: false}
+
+// StepFunctional: Take one optimization step as a function: the answer holds the parameters after
+// it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and
+// then their gradients (`params + grads`), one float32 array each, in the order and shapes the
+// optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the
+// new parameters carry the gradient with respect to the parameters, the gradients and the settings
+// given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the
+// sign of an average of the gradients, so it carries one with respect to the parameters, lr and
+// weight_decay alone. Returns the new parameters, then `state_before`.
+//
+// Arrays:
+//   - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter,
+//     in the parameters' order and shapes; read and not written.
+//
+// Outputs:
+//   - updated: The parameters after the step, float32 in their shapes; one array, or a list for
+//     several.
+//   - state_before: The state the step started from, in one array: the step's number, NAdam's
+//     product of its momentum schedule (1 for every other optimizer), then the state buffers of the
+//     parameters.
+//
+// StepFunctional runs the Python method step_functional (a typed core admission: the values in Python's order, checked by the core); its outputs (updated (data), state_before (data)), in order: tensor / int words and states by index, tensors and data by name, a scalar as Value.
+func (e *Adadelta) StepFunctional(paramsAndGrads []Array, opts ...CallOption) (*AdmitResult, error) {
+	return modelOf(e).callAdmit(adadeltaStepFunctionalMethod, append([]Array{}, paramsAndGrads...), nil, []admitOut{{kind: "data"}, {kind: "data"}}, opts)
+}
+
 var adadeltaSetStateMethod = &methodInfo{name: "set_state", op: opPredict, fitOutput: 0, query: 15, takesY: false, noX: true, result: false, args: argsOf[AdadeltaSetStateArgs]}
 
 // SetState: Set the `state` property: the optimizer's state buffers by name, as the `state`
@@ -69487,7 +69853,7 @@ func (e *Adadelta) Resident() (bool, error) { return attributeBool(modelOf(e), "
 // State returns the fitted attribute state: The state buffers. Python's container as the core nests it: Items (the items in their types, one per row; Tuple for a tuple) or Sparse (a CSR matrix); Absent for None.
 func (e *Adadelta) State() (Output, error) { return attributeNested(modelOf(e), "state") }
 
-var adadeltaInfo = &estimatorInfo{name: "Adadelta", params: paramsOf[AdadeltaParams], wrap: wrapAs[Adadelta], fit: nil, methods: []*methodInfo{adadeltaBindParamsMethod, adadeltaStepMethod, adadeltaZeroGradMethod, adadeltaStateDictMethod, adadeltaLoadStateDictMethod, adadeltaParamGroupsMethod, adadeltaAddParamGroupMethod, adadeltaSetGroupOptionMethod, adadeltaSetLrMethod, adadeltaSetTMethod, adadeltaSetStateMethod, adadeltaStepAllReduceMethod, adadeltaJoinMethod, adadeltaLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
+var adadeltaInfo = &estimatorInfo{name: "Adadelta", params: paramsOf[AdadeltaParams], wrap: wrapAs[Adadelta], fit: nil, methods: []*methodInfo{adadeltaBindParamsMethod, adadeltaStepMethod, adadeltaZeroGradMethod, adadeltaStateDictMethod, adadeltaLoadStateDictMethod, adadeltaParamGroupsMethod, adadeltaAddParamGroupMethod, adadeltaSetGroupOptionMethod, adadeltaSetLrMethod, adadeltaSetTMethod, adadeltaStepFunctionalMethod, adadeltaSetStateMethod, adadeltaStepAllReduceMethod, adadeltaJoinMethod, adadeltaLeaveMethod}, attributes: []string{"t", "lr", "step_state_", "resident_", "state"}}
 
 // MultiStepLR is The learning rate of each parameter group multiplied by gamma at each milestone epoch, as torch.optim.lr_scheduler.MultiStepLR (initial lr times gamma ** the milestones passed, float32); Sequential.configure trains with it once per epoch.
 //
@@ -78842,6 +79208,11 @@ func (e *SessionEstimator) DrainEvents(args ...any) (Outputs, error) {
 	return e.Call("drain_events", args...)
 }
 
+// DrawnRows calls drawn_rows of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) DrawnRows(args ...any) (Outputs, error) {
+	return e.Call("drawn_rows", args...)
+}
+
 // Dropout calls dropout of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Dropout(args ...any) (Outputs, error) {
 	return e.Call("dropout", args...)
@@ -79532,6 +79903,11 @@ func (e *SessionEstimator) LayerWeights(args ...any) (Outputs, error) {
 
 // Layers calls layers of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) Layers(args ...any) (Outputs, error) { return e.Call("layers", args...) }
+
+// LeafNodes calls leaf_nodes of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) LeafNodes(args ...any) (Outputs, error) {
+	return e.Call("leaf_nodes", args...)
+}
 
 // LeakyRelu calls leaky_relu of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) LeakyRelu(args ...any) (Outputs, error) {
@@ -80857,6 +81233,11 @@ func (e *SessionEstimator) StepAllReduce(args ...any) (Outputs, error) {
 // StepDevice calls step_device of the estimator's class, which the core says whether it has (Call).
 func (e *SessionEstimator) StepDevice(args ...any) (Outputs, error) {
 	return e.Call("step_device", args...)
+}
+
+// StepFunctional calls step_functional of the estimator's class, which the core says whether it has (Call).
+func (e *SessionEstimator) StepFunctional(args ...any) (Outputs, error) {
+	return e.Call("step_functional", args...)
 }
 
 // Stream calls stream of the estimator's class, which the core says whether it has (Call).

@@ -20,7 +20,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 532808771388236960LL;
+inline constexpr std::int64_t schema_hash = 1015109767321762753LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.2.dev0";
@@ -211,6 +211,7 @@ public:
     template <class T = std::int32_t> Matrix<T> list_offsets_() { return attribute<T>("list_offsets_"); }  ///< list_offsets_: Start of each list in `list_indices_` and `codes_` (n_lists + 1 values).
     template <class T = std::int32_t> Matrix<T> list_indices_() { return attribute<T>("list_indices_"); }  ///< list_indices_: Original row ids, grouped by list.
     template <class T = std::int32_t> Matrix<T> codes_() { return attribute<T>("codes_"); }  ///< codes_: Each row's one-bit codes, packed 32 to a word.
+    Matrix<std::uint8_t> _code_bytes() { return bytes_attribute("_code_bytes"); }  ///< _code_bytes: `codes_` as bytes, eight codes to a byte, the first in the lowest bit.
     template <class T = float> Matrix<T> norms_() { return attribute<T>("norms_"); }  ///< norms_: Each row's residual norm.
     template <class T = float> Matrix<T> ip_factors_() { return attribute<T>("ip_factors_"); }  ///< ip_factors_: Each row's inner-product correction factor.
     template <class T = std::int32_t> Matrix<T> n_candidates_() { return attribute<T>("n_candidates_"); }  ///< n_candidates_: Set by `search`: how many indexed rows each query scanned.
@@ -2454,7 +2455,7 @@ public:
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, predict, staged_predict, staged_score, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, predict, staged_predict, apply, drawn_rows, staged_score, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class AdaBoostRegressor : public Model {
 public:
     struct Params {
@@ -2475,6 +2476,9 @@ public:
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = float> Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 43, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises NotFittedError before fit. staged_predict(X): F32 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 43, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = std::int64_t> Matrix<T> apply(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 47, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The leaf each row of X reaches in the tree of each kept boosting round: int64 of shape (n_samples, rounds kept), each value the leaf's node index within its tree, as a forest's apply (a position: counted from 1 where positions count from 1); -1 everywhere when the members are not single trees. Raises NotFittedError before fit. apply(X): I64 [n,t] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void apply(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 47, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    Outputs drawn_rows(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, 48, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< The rows each kept boosting round drew, given the X, y and sample_weight the ensemble was fitted on: int64 of shape (n_samples, rounds kept), column t the rows round t was fitted on in the order they were drawn, repeats included (positions: counted from 1 where positions count from 1). Nothing is kept by fit: the draws are made again from random_state, the weights and the members' predictions. Raises NotFittedError before fit. drawn_rows(X, y, sample_weight): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     Outputs staged_score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_result(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_ROWS, 46, MOJOLEARN_ROLE_VALUES, 2}, X, y, sample_weight, keywords); }  ///< The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit. staged_score(X, y, sample_weight): answers, every output by name, in the outputs' order (Outputs: the RESULT's fields).
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number.
     std::int64_t n_features_in_() { return integer_attribute("n_features_in_"); }  ///< n_features_in_: Number of features seen in fit.
@@ -4807,7 +4811,7 @@ public:
 ///
 /// Role: classifier. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, predict, predict_proba, decision_function, staged_predict, staged_predict_proba, staged_decision_function, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, predict, predict_proba, decision_function, leaf_nodes, staged_predict, staged_predict_proba, staged_decision_function, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class HistGradientBoostingClassifier : public Model {
 public:
     struct Params {
@@ -4847,6 +4851,8 @@ public:
     void predict_proba(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT_PROBA, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = float> Matrix<T> decision_function(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_, scikit-learn's raw scores: each class starts at the log of its frequency less the mean of those logs and takes the trees fitted for it. Raises NotFittedError before fit. decision_function(X): F32 [n,c] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void decision_function(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_DECISION, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> leaf_nodes(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 7, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level. leaf_nodes(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void leaf_nodes(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 7, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = std::int32_t> Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 4, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The predicted class of each row of X after each iteration, of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: - staged: The predicted class after each iteration, rows x iterations. staged_predict(X): I32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 4, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = float> Matrix<T> staged_predict_proba(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 5, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The class probabilities of each row of X after each iteration, float32 of shape (n_samples, max_iter, n_classes). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: - staged: The probabilities after each iteration. staged_predict_proba(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
@@ -4871,7 +4877,7 @@ public:
 ///
 /// Role: regressor. Kernels exist for: cpu, gpu (modes: identical, fast); every model runs on the column of the linked core library (mojolearn::column()).
 ///
-/// The X of fit, predict, staged_predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
+/// The X of fit, predict, leaf_nodes, staged_predict, score may be a mojolearn::Table (numbers, texts and categorical columns, MOJOLEARN_X_TABLE): its columns are lent for the call.
 class HistGradientBoostingRegressor : public Model {
 public:
     struct Params {
@@ -4906,6 +4912,8 @@ public:
     HistGradientBoostingRegressor &fit(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { fit_with(detail::Method{MOJOLEARN_OP_FIT, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR | MOJOLEARN_INPUT_CHANGES_STATE, MOJOLEARN_OUTPUT_SELF, -1, MOJOLEARN_ROLE_VALUES, -1}, X, y, sample_weight, keywords); return *this; }  ///< fit(X, y, sample_weight): fits the model in place and returns it. Keywords (by name): X_val (array or None, default None): Held-out rows for early stopping, in place of the validation_fraction split; validation_score_ holds their scores. Given with y_val; early_stopping=False with them raises ValueError.; y_val (array or None, default None): The targets of X_val.; sample_weight_val (array or None, default None): The weights of the rows of X_val, one per row, finite and non-negative: the validation loss is then their weighted average. Without it, or with one positive number for all, every row of X_val counts alike, also when sample_weight is given, as in scikit-learn; without X_val it raises ValueError..
     template <class T = float> Matrix<T> predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< predict(X): F32 [n] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, -1, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
+    template <class T = double> Matrix<T> leaf_nodes(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 7, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level. leaf_nodes(X): F64 [n,k] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
+    void leaf_nodes(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 7, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     template <class T = float> Matrix<T> staged_predict(const Input &X, const Keywords &keywords = Keywords()) { return call_rows<T>(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 4, MOJOLEARN_ROLE_VALUES, 2}, X, keywords); }  ///< The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: - staged: The prediction after each iteration, rows x iterations. staged_predict(X): F32 [n,t*o] rows, role values, sized by the core for the call; T: the element type wanted (the core converts once), or write into your own Output view.
     void staged_predict(const Input &X, const Output &out, const Keywords &keywords = Keywords()) { call_into(detail::Method{MOJOLEARN_OP_PREDICT, 0, MOJOLEARN_INPUT_X, MOJOLEARN_OUTPUT_ROWS, 4, MOJOLEARN_ROLE_VALUES, 2}, X, out, keywords); }
     double score(const Input &X, const Input &y, const Input &sample_weight = Input(), const Keywords &keywords = Keywords()) { return call_scalar(detail::Method{MOJOLEARN_OP_SCORE, 0, MOJOLEARN_INPUT_X | MOJOLEARN_INPUT_Y | MOJOLEARN_INPUT_WEIGHTS | MOJOLEARN_INPUT_Y_VECTOR, MOJOLEARN_OUTPUT_SCALAR, -1, MOJOLEARN_ROLE_VALUES, 0}, X, y, sample_weight, keywords); }  ///< score(X, y, sample_weight): one number.
@@ -11275,6 +11283,19 @@ public:
         arrays_.insert(arrays_.end(), grads.begin(), grads.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
+    }
     /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
     /// Arrays:
     /// - params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -11560,6 +11581,19 @@ public:
         arrays_.insert(arrays_.end(), grads.begin(), grads.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
     }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
+    }
     /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
     /// Arrays:
     /// - params: The registered parameter arrays, float32, in the order of `bind_params`; read and written in place.
@@ -11842,6 +11876,19 @@ public:
         arrays_.insert(arrays_.end(), held().begin(), held().end());
         arrays_.insert(arrays_.end(), grads.begin(), grads.end());
         return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs;
+    }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
     /// One step from several microbatches: `microbatch_grads` is a list of microbatches, each a list of one gradient per parameter. Each parameter's gradients are summed in a fixed order over the microbatches, so the result does not depend on how the work was spread, and one `step` follows with optional clipping to `max_norm`. Parameters and gradients that are CUDA or ROCm tensors on this library's GPU are summed and stepped there. `tokens`, the token count of the whole step, is checked against the split. Returns the norm before clipping, or None without `max_norm`.
     /// Arrays:
@@ -12196,6 +12243,19 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
+    }
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
     /// Outputs:
     /// - none: Nothing (None).
@@ -12368,6 +12428,19 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
+    }
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
     /// Outputs:
     /// - none: Nothing (None).
@@ -12532,6 +12605,19 @@ public:
         std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
+    }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
     /// Outputs:
@@ -12712,6 +12798,19 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, weight_decay, ...). Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, a 1, then the factors of the parameters' second moments.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
+    }
 private:
     Outputs state_items(const Keywords &keywords = Keywords()) { static const detail::Method method_ = detail::method_of(python_class, "state_items"); std::vector<Input> arrays_; return call_admit(method_, arrays_, std::vector<std::string>(), {"data"}, keywords).outputs; }  ///< state_items: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: state (data).
 public:
@@ -12878,6 +12977,19 @@ public:
         std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
+    }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...). Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
     /// Set the `flags` property: the optimizer's state flags word, as the `flags` attribute reads it.
     /// Outputs:
@@ -13059,6 +13171,19 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
+    }
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
     /// Outputs:
     /// - none: Nothing (None).
@@ -13229,6 +13354,19 @@ public:
         std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
+    }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
     /// Outputs:
@@ -22252,6 +22390,19 @@ public:
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
     }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
+    }
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
     /// Outputs:
     /// - none: Nothing (None).
@@ -22420,6 +22571,19 @@ public:
         std::vector<Input> arrays_;
         call_admit(method_, arrays_, std::vector<std::string>(), {"none"}, keywords);
         return *this;
+    }
+    /// Take one optimization step as a function: the answer holds the parameters after it, and the arrays given stay as they were. `params_and_grads` is one list, the parameters and then their gradients (`params + grads`), one float32 array each, in the order and shapes the optimizer was made with; the optimizer's state advances as `step` advances it. In a Session the new parameters carry the gradient with respect to the parameters, the gradients and the settings given as tensors (lr, betas, ...), as PyTorch's differentiable=True does; Lion's step takes the sign of an average of the gradients, so it carries one with respect to the parameters, lr and weight_decay alone. Returns the new parameters, then `state_before`.
+    /// Arrays:
+    /// - params_and_grads: One float32 array per parameter, then one float32 gradient per parameter, in the parameters' order and shapes; read and not written.
+    /// Outputs:
+    /// - updated: The parameters after the step, float32 in their shapes; one array, or a list for several.
+    /// - state_before: The state the step started from, in one array: the step's number, NAdam's product of its momentum schedule (1 for every other optimizer), then the state buffers of the parameters.
+    /// step_functional: a typed core admission (its values checked by the core, in Python's order and words; every keyword in `keywords`, a list of tensors as Value::tensors). Outputs: updated (data), state_before (data).
+    Outputs step_functional(const std::vector<Input> &params_and_grads, const Keywords &keywords = Keywords()) {
+        static const detail::Method method_ = detail::method_of(python_class, "step_functional");
+        std::vector<Input> arrays_;
+        arrays_.insert(arrays_.end(), params_and_grads.begin(), params_and_grads.end());
+        return call_admit(method_, arrays_, std::vector<std::string>(), {"data", "data"}, keywords).outputs;
     }
     /// Set the `state` property: the optimizer's state buffers by name, as the `state` attribute reads them; each must have its buffer's size.
     /// Outputs:
