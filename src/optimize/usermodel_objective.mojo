@@ -17,8 +17,8 @@ The program's inputs are the variables in order (their words concatenated: n in 
 objective. Module state: none.
 """
 from optimize.linalg_body import PF
-from optimize.words import MW_N, MW_OBJECTIVE
-from usermodel.asked import ask_state_words, ask_value_grad
+from optimize.words import MW_OBJECTIVE, MW_SB
+from usermodel.asked import ask_value_grad
 from usermodel.eval import um_value, um_value_grad, um_hessian_product, um_plan_words, um_scratch_words, um_header
 from usermodel.arith import ufp
 from usermodel.words import UH_D
@@ -71,7 +71,7 @@ def user_rhs_words(p: List[Int], built_in: Int) -> Int:
     if p[MW_OBJECTIVE] == OBJ_USER:
         return 0
     if p[MW_OBJECTIVE] == OBJ_ASKED:
-        return ask_state_words(p[MW_N])
+        return p[MW_SB]  # (a state a problem, its words the stride: optimize/asked_run.mojo sizes it by the method)
     return built_in
 
 
