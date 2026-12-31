@@ -28,6 +28,7 @@ from . import dde as dde
 from . import decomposition as decomposition
 from . import density as density
 from . import diagnostics as diagnostics
+from . import differentiate as differentiate
 from . import discriminant_analysis as discriminant_analysis
 from . import dummy as dummy
 from . import ecg as ecg
@@ -38,6 +39,7 @@ from . import exporters as exporters
 from . import extratrees as extratrees
 from . import feature_extraction as feature_extraction
 from . import feature_selection as feature_selection
+from . import fem as fem
 from . import fft as fft
 from . import frozen as frozen
 from . import gaussian_process as gaussian_process
@@ -1278,6 +1280,7 @@ __all__ = [
     'density',
     'device_plan_log',
     'diagnostics',
+    'differentiate',
     'digest',
     'discriminant_analysis',
     'dlpack_lend',
@@ -1291,6 +1294,7 @@ __all__ = [
     'extratrees',
     'feature_extraction',
     'feature_selection',
+    'fem',
     'fft',
     'fingerprint_distances',
     'fingerprint_kneighbors',

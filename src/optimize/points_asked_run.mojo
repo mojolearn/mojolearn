@@ -1,0 +1,279 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE REPLAY OF A LAUNCH'S POINTS (lane w1256, 2026-12-31; docs/plans/SCIENTIFIC_COMPOSITION.md part (g)): between the asking pass of a
+launch and its second pass (optimize/points_asked_cells.mojo), the program that calls functions of the library is run at every point
+the units asked, and its answers are put where they read them.
+
+TWO FORMS, decided ONCE, at a program's first launch (`PointsAsked.prepare`):
+  TOGETHER    a program that is elementwise in its points: ONE replay takes every point of the launch, input i an array of the points'
+              i-th numbers. The session says whether a program is one (its load over many points refuses any other:
+              autograd/program_over_points.mojo). A point's answer is the same words whatever the others are, so a launch is filled up to
+              the next power of two with zeros, and a call loads the program once a power of two it meets, never once a launch
+  A POINT     any other program: a replay for each point asked, in the order of the units. It is the program as it was saved, so what it
+              does with its own numbers (a sum over them, a matrix of them) is its own affair. Serial by nature: one session, one queue; the
+              library's functions are parallel inside
+A program saved over all the points at once (scipy.odr's form) has only the first form: refused in words where the session does not say
+that it is elementwise, because its points could then depend on one another.
+
+ON THE DEVICE nothing of a point or an answer comes to the host: the units' words, the points and the answers are buffers of the
+session's context, and the replay reads and writes them where they lie (usermodel/replay.mojo THE CONTRACT). A program of the second
+form brings one int a point home a launch: which of them were asked.
+
+COST, a launch of such a program: the body twice, one launch out and one in, and the replays. A program the point evaluator runs never
+comes here (points_asks, points_places).
+
+STATE: none of the module; a call's sessions are this value's and are closed with it. LIFETIMES: every buffer a queued launch or a replay
+reads is a field, and a replay has waited when it returns. UNSAFE MEMORY OPERATIONS: the addresses of the buffers the replay is told."""
+from std.math import ceildiv
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from core.launch_words import launch_tid
+from max.gpu.host import DeviceBuffer, DeviceContext
+from optimize.points_asked_cells import PF32, PI32, pa_block_words, pa_in, pa_out
+from optimize.points_asked_plan import PointsPlace
+from usermodel.replay import Lent, ProgramReplay
+
+#: the most points of one launch of an asking body: a family cuts its units to it
+comptime PA_MOST = 1 << 18
+comptime _TPB = 64
+
+
+def points_span(units: Int, evaluations: Int, most: Int) -> Int:
+    """The units one launch takes: `most` of them at most (what the family's memory holds), and PA_MOST points."""
+    return max(1, min(min(units, most), PA_MOST // max(evaluations, 1)))
+
+
+struct PointsAsked(Movable):
+    """One program of a call, and its replays (module note)."""
+
+    var place: PointsPlace
+    var where: String
+    var decided: Bool
+    var together: Bool
+    #: the points a replay takes (0: one, as the program was saved), a session each
+    var widths: List[Int]
+    var replays: List[ProgramReplay]
+
+    def __init__(out self, var place: PointsPlace, where: String):
+        self.place = place^
+        self.where = where.copy()
+        self.decided = False
+        self.together = False
+        self.widths = List[Int]()
+        self.replays = List[ProgramReplay]()
+
+    def __deinit__(deinit self):
+        for k in range(len(self.replays)):  # small-loop(the call's sessions: one, or one a power of two)
+            self.replays[k].close()
+
+    def _add(mut self, width: Int) raises:
+        """One more session: the program over `width` points, or (0) as it was saved."""
+        var replay = ProgramReplay(self.place.path, self.where, width)
+        try:
+            var words = replay.words()
+            if words != self.place.inputs * max(width, 1) or replay.outputs != self.place.outputs * max(width, 1):
+                raise Error("ValueError: " + self.where + ": the program at '" + self.place.path + "' takes " + String(words)
+                            + " numbers and answers " + String(replay.outputs) + "; it is not the one that was admitted")
+            replay.variables_are(words)
+        except problem:
+            replay.close()
+            raise problem^
+        self.widths.append(width)
+        self.replays.append(replay^)
+
+    def prepare(mut self, points: Int) raises -> Int:
+        """The session that takes a launch of `points` points: its number."""
+        var width = 1
+        while width < points:  # small-loop(the powers of two)
+            width *= 2
+        if not self.decided:
+            var why = String("its inputs and its answer are not one number a point")
+            if self.place.singles and self.place.outputs == 1:
+                try:
+                    self._add(width)
+                    self.together = True
+                except refused:
+                    why = String(refused)
+            if not self.together:
+                if self.place.whole:
+                    raise Error("ValueError: " + self.where + ": the program at '" + self.place.path + "' holds all the points at once and calls "
+                                + "functions of the library, and it is not known to treat each point by itself (" + why + "). Save the program "
+                                + "over one point: it is then run at each")
+                self._add(0)
+            self.decided = True
+            return 0
+        if not self.together:
+            return 0
+        for k in range(len(self.widths)):  # small-loop(the powers of two met)
+            if self.widths[k] == width:
+                return k
+        self._add(width)
+        return len(self.widths) - 1
+
+    def run(mut self, which: Int, points: Int, values: Int, slopes: Int, seeds: Int, asked: List[Int32], graded: Bool) raises:
+        """The replays of a launch at session `which`; the buffers' addresses, where the session runs. `asked`: a word a point, read
+        where a replay takes one."""
+        if self.together:
+            self.replays[which].evaluate_slots(Lent(points, 0), Lent(points, 0), Lent(values, 0), Lent(slopes, 0), Lent(seeds, 0), graded)
+            return
+        var d = self.place.inputs
+        var m = self.place.outputs
+        for v in range(len(asked)):  # driver-loop: over the points asked (module note, A POINT)
+            if asked[v] == Int32(0):
+                continue
+            self.replays[which].evaluate_slots(Lent(points, v * d), Lent(points, v * d), Lent(values, v * m), Lent(slopes, v * d),
+                                               Lent(seeds, 0), graded)
+
+
+# ---------------------------------------------------------------- the device
+
+
+def pa_out_kernel[W: DType](scr: MutPointer[Scalar[W], MutAnyOrigin], points: PF32, asked: PI32, total: Int64, units: Int64,
+                            evaluations: Int32, stride: Int64, d: Int32, m: Int32, width: Int64):
+    var t = launch_tid()
+    if t >= Int(total):
+        return
+    pa_out[W](t, Int(units), Int(evaluations), Int(stride), Int(d), Int(m), Int(width), scr, points, asked)
+
+
+def pa_in_kernel[W: DType](scr: MutPointer[Scalar[W], MutAnyOrigin], values: PF32, slopes: PF32, asked: PI32, total: Int64,
+                           evaluations: Int32, stride: Int64, d: Int32, m: Int32, width: Int64, graded: Int32):
+    var t = launch_tid()
+    if t >= Int(total):
+        return
+    pa_in[W](t, Int(evaluations), Int(stride), Int(d), Int(m), Int(width), graded != Int32(0), scr, values, slopes, asked)
+
+
+struct PointsDevice(Movable):
+    """The replays of one program on a GPU library, and the buffers between them and the units."""
+
+    var program: PointsAsked
+    var ctx: DeviceContext
+    var points: DeviceBuffer[DType.float32]
+    var values: DeviceBuffer[DType.float32]
+    var slopes: DeviceBuffer[DType.float32]
+    var seeds: DeviceBuffer[DType.float32]
+    var asked: DeviceBuffer[DType.int32]
+
+    def __init__(out self, var place: PointsPlace, where: String, ctx: DeviceContext) raises:
+        self.program = PointsAsked(place^, where)
+        self.ctx = ctx.copy()
+        self.points = ctx.enqueue_create_buffer[DType.float32](1)
+        self.values = ctx.enqueue_create_buffer[DType.float32](1)
+        self.slopes = ctx.enqueue_create_buffer[DType.float32](1)
+        self.seeds = ctx.enqueue_create_buffer[DType.float32](1)
+        self.seeds.enqueue_fill(Float32(1.0))
+        self.asked = ctx.enqueue_create_buffer[DType.int32](1)
+
+    def _room(mut self, total: Int, graded: Bool) raises:
+        """The buffers for `total` points. No launch of an earlier round reads them: the units have taken their answers' words, whose
+        launch is waited for here before a buffer goes."""
+        var d = self.program.place.inputs
+        var m = self.program.place.outputs
+        if len(self.asked) < total:
+            self.ctx.synchronize()
+            self.asked = self.ctx.enqueue_create_buffer[DType.int32](total)
+            self.points = self.ctx.enqueue_create_buffer[DType.float32](total * d)
+            self.values = self.ctx.enqueue_create_buffer[DType.float32](total * m)
+        if graded and len(self.slopes) < total * d:
+            self.ctx.synchronize()
+            self.slopes = self.ctx.enqueue_create_buffer[DType.float32](total * d)
+            self.seeds = self.ctx.enqueue_create_buffer[DType.float32](total)
+            self.seeds.enqueue_fill(Float32(1.0))
+
+    def answer[W: DType](mut self, mut scr: DeviceBuffer[W], units: Int, stride: Int, graded: Bool = False, own: Int = 0) raises:
+        """The evaluations the `units` units of an asking pass left in `scr`, `stride` words each, answered there. `own`: the most
+        evaluations a unit of this launch makes (0: the plan's, the most of any)."""
+        var each = own if own > 0 else self.program.place.evaluations
+        var points = units * each
+        var which = self.program.prepare(points)
+        var width = self.program.widths[which]
+        var total = max(width, points)
+        self._room(total, graded)
+        var d = self.program.place.inputs
+        var m = self.program.place.outputs
+        self.ctx.enqueue_function[pa_out_kernel[W]](
+            scr.unsafe_ptr(), self.points.unsafe_ptr(), self.asked.unsafe_ptr(), Int64(total), Int64(units), Int32(each), Int64(stride),
+            Int32(d), Int32(m), Int64(width), grid_dim=(ceildiv(total, _TPB), 1, 1), block_dim=(_TPB, 1, 1))
+        var marks = List[Int32]()
+        if width == 0:
+            marks = List[Int32](length=points, fill=Int32(0))
+            self.ctx.enqueue_copy(dst_ptr=marks.unsafe_ptr(), src_buf=self.asked.create_sub_buffer[DType.int32](0, points))
+            self.ctx.synchronize()
+        self.program.run(which, Int(self.points.unsafe_ptr()), Int(self.values.unsafe_ptr()), Int(self.slopes.unsafe_ptr()),
+                         Int(self.seeds.unsafe_ptr()), marks, graded)
+        self.ctx.enqueue_function[pa_in_kernel[W]](
+            scr.unsafe_ptr(), self.values.unsafe_ptr(), self.slopes.unsafe_ptr(), self.asked.unsafe_ptr(), Int64(points), Int32(each),
+            Int64(stride), Int32(d), Int32(m), Int64(width), Int32(1 if graded else 0), grid_dim=(ceildiv(points, _TPB), 1, 1),
+            block_dim=(_TPB, 1, 1))
+
+
+# ---------------------------------------------------------------- the host
+
+
+struct PointsHost(Movable):
+    """The same on the CPU library."""
+
+    var program: PointsAsked
+    var points: List[Float32]
+    var values: List[Float32]
+    var slopes: List[Float32]
+    var seeds: List[Float32]
+    var asked: List[Int32]
+
+    def __init__(out self, var place: PointsPlace, where: String):
+        self.program = PointsAsked(place^, where)
+        self.points = List[Float32]()
+        self.values = List[Float32]()
+        self.slopes = List[Float32]()
+        self.seeds = List[Float32]()
+        self.asked = List[Int32]()
+
+    def answer[W: DType](mut self, scr: Int, units: Int, stride: Int, graded: Bool = False, own: Int = 0) raises:
+        """`PointsDevice.answer`; `scr` the address of the units' words."""
+        var each = own if own > 0 else self.program.place.evaluations
+        var points = units * each
+        var which = self.program.prepare(points)
+        var width = self.program.widths[which]
+        var total = max(width, points)
+        var d = self.program.place.inputs
+        var m = self.program.place.outputs
+        self.asked.resize(total, Int32(0))  # (a word a point of this launch: `run` reads them all)
+        if len(self.points) < total * d:
+            self.points.resize(total * d, Float32(0.0))
+        if len(self.values) < total * m:
+            self.values.resize(total * m, Float32(0.0))
+        if graded and len(self.slopes) < total * d:
+            self.slopes.resize(total * d, Float32(0.0))
+        if len(self.seeds) < total:
+            self.seeds.resize(total, Float32(1.0))
+        if len(self.slopes) == 0:
+            self.slopes.append(Float32(0.0))  # (a word to point at)
+        var points_at = Int(self.points.unsafe_ptr())
+        var values_at = Int(self.values.unsafe_ptr())
+        var slopes_at = Int(self.slopes.unsafe_ptr())
+        var asked_at = Int(self.asked.unsafe_ptr())
+        var tasks = max(host_predict_task_count_work(total, total * pa_block_words(d, m)), 1)
+        var chunk = host_predict_chunk(total, tasks)
+
+        def leave(t: Int) {imm scr, imm units, imm each, imm stride, imm d, imm m, imm width, imm points_at, imm asked_at, imm total, imm chunk}:
+            var own = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=scr)
+            for v in range(t * chunk, min((t + 1) * chunk, total)):  # native data loop (this task's points)
+                pa_out[W](v, units, each, stride, d, m, width, own, PF32(unsafe_from_address=points_at), PI32(unsafe_from_address=asked_at))
+
+        host_parallelize(leave, tasks)
+        self.program.run(which, points_at, values_at, slopes_at, Int(self.seeds.unsafe_ptr()), self.asked, graded)
+
+        def enter(t: Int) {imm scr, imm each, imm stride, imm d, imm m, imm width, imm graded, imm values_at, imm slopes_at, imm asked_at,
+                           imm points, imm chunk}:
+            var own = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=scr)
+            for v in range(t * chunk, min((t + 1) * chunk, points)):  # native data loop (this task's points)
+                pa_in[W](v, each, stride, d, m, width, graded, own, PF32(unsafe_from_address=values_at), PF32(unsafe_from_address=slopes_at),
+                         PI32(unsafe_from_address=asked_at))
+
+        host_parallelize(enter, tasks)
+        _ = len(self.points)  # read and written through their addresses above
+        _ = len(self.values)
+        _ = len(self.slopes)
+        _ = len(self.seeds)
+        _ = len(self.asked)

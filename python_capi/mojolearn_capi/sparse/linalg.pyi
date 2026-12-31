@@ -157,7 +157,7 @@ class MultilevelSolver(_FittedObject):
 class aslinearoperator(LinearOperator):
     """A matrix as a LinearOperator, SciPy's aslinearoperator(A): a CSR, CSC or COO matrix, or a dense array."""
 
-    def __init__(self, A: ArrayLike, *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def __init__(self, A: ArrayLike | None, *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
 
 def bicg(A: ArrayLike, b: ArrayLike, x0: ArrayLike | None = ..., *, rtol: Float = ..., atol: Float = ..., maxiter: Int | None = ..., M: ArrayLike | None = ..., callback: None = ..., preconditioner: Literal["none", "jacobi"] | None = ..., args: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> tuple[NDArray, int]:
     """Solve A x = b for a general square A with the biconjugate gradient method (scipy.sparse.linalg.bicg), which multiplies by A and by its transpose at every iteration."""

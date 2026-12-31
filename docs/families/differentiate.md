@@ -16,8 +16,17 @@
 
 A saved program has exact derivatives, and every optimizer here uses them. A finite difference serves where they are in question or
 absent: checking the rules a program's gradient is made of (`check_gradient`), and a program whose gradient is not the function's
-derivative (`detach`). A program that calls a library function (`Session.function`) has no per-point form and is refused by the
-evaluator, as it is by every solver: such a function's gradient is checked in a session, with `ops.gradcheck`.
+derivative (`detach`).
+
+## A program that calls functions of the library
+
+A program with `Session.function` nodes has no instructions to run inside a launch. `derivative`, `jacobian`, `hessian` and
+`check_gradient` take it all the same: a unit's iteration is stopped at each evaluation (`src/differentiate/ladder_asked.mojo`), every
+unit's point goes to one replay of the program where it is elementwise in its points, else to a replay of its own, and the unit goes on
+from the answer (`src/optimize/points_asked_run.mojo`). The points, the estimates and the tests are the functions the other route calls.
+The function's values are then float32 numbers, so an estimate is good to about 1e-7 over the step: a tolerance under that ends
+with status -1 or -2. `check_gradient` compares with the program's own backward, for a program of one value. `difference_vjp` needs
+second derivatives, which a replay does not give: refused in words.
 
 ## The stencils
 

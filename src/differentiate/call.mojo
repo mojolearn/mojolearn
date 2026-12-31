@@ -3,6 +3,7 @@
 """ONE CALL of the numerical derivatives as its column runs it, a leaf: the words of differentiate/words.mojo, the caller's arrays and where the
 answers go. Made by differentiate/admit.mojo; read by differentiate/run_host.mojo and run_device.mojo."""
 from differentiate.words import DK_ELEMENTS, DK_HESSIAN, DQ_ARGS, DQ_COUNT, DQ_D, DQ_KIND, DQ_PAIRS, DQ_POINTS, DQ_X_WORDS
+from optimize.points_asked_plan import PointsPlace
 
 #: what a call answers
 comptime JOB_ANSWER = 0   # the derivatives
@@ -52,6 +53,9 @@ struct DqCall(Movable):
     var x_bar: Int
     var args_bar: Int
     var there: Bool           # they are device memory
+    # a program that calls functions of the library (one place; none for any other), and the public function's name for a refusal
+    var asked: List[PointsPlace]
+    var where: String
 
     def __init__(out self, job: Int, var p: List[Int], var numbers: List[UInt64], var plan: List[Float32], x: DqArray, args: DqArray,
                  step: DqArray, side: DqArray, work: Int, evaluations: Int):
@@ -81,6 +85,8 @@ struct DqCall(Movable):
         self.x_bar = 0
         self.args_bar = 0
         self.there = False
+        self.asked = List[PointsPlace]()
+        self.where = String("")
 
     def hessian(self) -> Bool:
         return self.p[DQ_KIND] == DK_HESSIAN

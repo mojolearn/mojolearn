@@ -181,6 +181,12 @@ which asks the value alone, takes it.
   (`src/usermodel/replay.mojo` `evaluate_slots`, `src/autograd/program_slots.mojo`). A round brings home the info
   rows alone (5 words a problem: the flag, the ask's kind and row) and sends up the operation's own request. A start
   and args a session lent on the device are read there; `x` and `jac` then stay device answers.
+- `optimize.elementwise` and the quadratures (`integrate.quad`, `dblquad`, `tplquad`, `nquad`, `quad_vec`, `cubature`, `fixed_quad`,
+  `tanhsinh`, `nsum`, `qmc_quad`, `solve_bvp` with `fun_jac` and `bc_jac`, `interpolate.approximate_taylor_polynomial`) take one by another
+  form (lane w1256), because they evaluate it at many points in one launch and keep their state between launches: the launch is
+  run twice, asking and taking (`src/optimize/points_asked_cells.mojo`, a compile-time word of the body), with ONE replay between over all
+  the points where the program is elementwise in them, else one a point (`src/optimize/points_asked_run.mojo`). Nothing is run again.
+  The replay's numbers are float32. `find_minimum_vjp` needs second derivatives and refuses. Tests: `identity.w1256.*`.
 - The finders over one number (`src/optimize/asked_one.mojo`) and the initial-value solvers
   (`src/optimize/asked_stepper.mojo`) take such a program too (lane w1253): docs/plans/SCIENTIFIC_COMPOSITION.md part (g).
 - Every other method, and every other solver that takes a program, refuses such a program in words that name the

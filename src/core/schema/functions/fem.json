@@ -43,7 +43,7 @@
         {"name": "points", "role": "data", "optional": true, "default_python": "(0.0, 1.0)", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 11}, "rank_pack": {"int": 111}, "extents_pack": {"int": 112}, "doc": "The two ends, (2,). None: 0 and 1."}
       ],
       "params": [
-        {"name": "nx", "type": "number", "integral_only": true, "pack": {"int": 159}, "kind_texts": ["", "TypeError: mojolearn.fem: nx must be an int, got float", "TypeError: mojolearn.fem: nx must be an int, got bool", "TypeError: mojolearn.fem: nx must be an int, got str", "TypeError: mojolearn.fem: nx must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fem: nx must be at least 1"}, "stage": "construct", "value": "int", "doc": "The number of cells."},
+        {"name": "nx", "type": "number", "default": null, "required": true, "integral_only": true, "pack": {"int": 159}, "kind_texts": ["", "TypeError: mojolearn.fem: nx must be an int, got float", "TypeError: mojolearn.fem: nx must be an int, got bool", "TypeError: mojolearn.fem: nx must be an int, got str", "TypeError: mojolearn.fem: nx must be an int, got NoneType"], "min": {"value": 1, "inclusive": true, "text": "ValueError: mojolearn.fem: nx must be at least 1"}, "stage": "construct", "value": "int", "doc": "The number of cells."},
         "device"
       ],
       "outputs": [
@@ -53,7 +53,6 @@
         {"name": "facet_tags", "kind": "data", "entry": true, "dtype": "I32", "shape": "[...]", "doc": "A whole number a facet: of a generated mesh the side of the box it lies on, 1 x low, 2 x high, 3 y low, 4 y high, 5 z low, 6 z high."},
         {"name": "cell_type", "kind": "data", "entry": true, "dtype": "TEXT", "shape": "[...]", "doc": "The cell's name."}
       ],
-      "python_required": ["nx"],
       "conformance": {"refusal": {"param": "nx", "kind": "int", "value": 0, "text": "ValueError: mojolearn.fem: nx must be at least 1"}}
     },
     {
@@ -140,6 +139,7 @@
       "doc": "The Gauss rule of a reference cell that integrates polynomials of a degree exactly: its points (Q, dim) and weights (Q,), float64, the weights' sum the cell's volume. On the interval, the square and the cube the Gauss-Legendre points of each direction; on the triangle and the tetrahedron the same points in the collapsed coordinates (x, y, z) = (u, v (1 - u), w (1 - u)(1 - v)). The reference triangle has the vertices (0, 0), (1, 0), (0, 1), the others likewise. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.",
       "signature": ["cell_type", "degree", "*", "device"],
       "entry": {"operation": 7},
+      "arrays": [],
       "params": [
         "cell_type",
         {"name": "degree", "type": "number", "integral_only": true, "default": 2, "pack": {"int": 151}, "kind_texts": ["", "TypeError: mojolearn.fem: degree must be an int, got float", "TypeError: mojolearn.fem: degree must be an int, got bool", "TypeError: mojolearn.fem: degree must be an int, got str", "TypeError: mojolearn.fem: degree must be an int, got NoneType"], "min": {"value": 0, "inclusive": true, "text": "ValueError: mojolearn.fem: degree must not be negative"}, "stage": "construct", "value": "int", "doc": "The polynomial degree the rule is exact to, up to 30."},
@@ -177,7 +177,7 @@
       "result_class": {"name": "SparseMatrix", "doc": "A sparse matrix by its arrays, with the attributes scipy.sparse gives a matrix of its format: format, shape, nnz and data; indices and indptr ('csr', 'csc', 'bsr'), row and col ('coo') or offsets ('dia'). Those its format does not have are None.", "fields": ["format", "shape", "nnz", "data", "indices", "indptr", "row", "col", "offsets"]},
       "arrays": ["points", "cells", "dofmap", "coefficient", "velocity", "lmbda", "args", "facets", "facet_tags"],
       "params": [
-        {"name": "form", "type": "enum", "pack": {"int": 154}, "spellings": {"mass": 0, "stiffness": 1, "advection": 2, "elasticity": 3, "robin": 4}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The bilinear form: 'mass', 'stiffness', 'advection', 'elasticity' or 'robin'."},
+        {"name": "form", "type": "enum", "default": null, "required": true, "pack": {"int": 154}, "spellings": {"mass": 0, "stiffness": 1, "advection": 2, "elasticity": 3, "robin": 4}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The bilinear form: 'mass', 'stiffness', 'advection', 'elasticity' or 'robin'."},
         "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "device"
       ],
       "outputs": [
@@ -191,7 +191,6 @@
         {"name": "col", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Not of a csr matrix."},
         {"name": "offsets", "kind": "data", "entry": true, "entry_omits": true, "optional": true, "dtype": "I32", "shape": "[...]", "doc": "Not of a csr matrix."}
       ],
-      "python_required": ["form"],
       "conformance": {"refusal": {"param": "form", "kind": "str", "value": "curl", "text": "ValueError: mojolearn.fem: form 'curl' is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'"}}
     },
     {
@@ -202,11 +201,10 @@
       "takes_estimator": true,
       "arrays": ["points", "cells", "dofmap", "coefficient", "args", "facets", "facet_tags"],
       "params": [
-        {"name": "form", "type": "enum", "pack": {"int": 154}, "spellings": {"source": 5, "neumann": 6}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'source' and 'neumann'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The linear form: 'source' or 'neumann'."},
+        {"name": "form", "type": "enum", "default": null, "required": true, "pack": {"int": 154}, "spellings": {"source": 5, "neumann": 6}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'source' and 'neumann'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The linear form: 'source' or 'neumann'."},
         "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "device"
       ],
       "outputs": [{"name": "b", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The vector, one number an unknown."}],
-      "python_required": ["form"],
       "conformance": {"refusal": {"param": "form", "kind": "str", "value": "mass", "text": "ValueError: mojolearn.fem: form 'mass' is not one of 'source' and 'neumann'"}}
     },
     {
@@ -217,14 +215,14 @@
       "takes_estimator": true,
       "arrays": ["points", "cells", "dofmap", "coefficient", "velocity", "lmbda", "args", "facets", "facet_tags"],
       "params": [
-        {"name": "form", "type": "enum", "pack": {"int": 154}, "spellings": {"mass": 0, "stiffness": 1, "advection": 2, "elasticity": 3, "robin": 4}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The bilinear form, as in assemble_matrix."},
+        {"name": "form", "type": "enum", "default": null, "required": true, "pack": {"int": 154}, "spellings": {"mass": 0, "stiffness": 1, "advection": 2, "elasticity": 3, "robin": 4}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The bilinear form, as in assemble_matrix."},
         "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "device"
       ],
       "outputs": [
         {"name": "operator", "kind": "data", "entry": true, "dtype": "U32", "shape": "[...]", "doc": "The operator, a uint32 array that every solver of sparse.linalg takes in the place of a matrix."},
         {"name": "shape", "kind": "data", "entry": true, "dtype": "I64", "shape": "[...]", "doc": "(N, N), N the unknowns."}
       ],
-      "python_required": ["form"]
+      "conformance": {"refusal": {"param": "form", "kind": "str", "value": "curl", "text": "ValueError: mojolearn.fem: form 'curl' is not one of 'mass', 'stiffness', 'advection', 'elasticity' and 'robin'"}}
     },
     {
       "name": "assemble_vjp",
@@ -238,7 +236,7 @@
         "points", "cells", "dofmap", "coefficient", "velocity", "lmbda", "args", "facets", "facet_tags"
       ],
       "params": [
-        {"name": "form", "type": "enum", "pack": {"int": 154}, "spellings": {"mass": 0, "stiffness": 1, "advection": 2, "elasticity": 3, "robin": 4, "source": 5, "neumann": 6}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'mass', 'stiffness', 'advection', 'elasticity', 'robin', 'source' and 'neumann'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The form that was assembled."},
+        {"name": "form", "type": "enum", "default": null, "required": true, "pack": {"int": 154}, "spellings": {"mass": 0, "stiffness": 1, "advection": 2, "elasticity": 3, "robin": 4, "source": 5, "neumann": 6}, "enum_text": "ValueError: mojolearn.fem: form {repr} is not one of 'mass', 'stiffness', 'advection', 'elasticity', 'robin', 'source' and 'neumann'", "kind_texts": ["TypeError: mojolearn.fem: form must be a str, got int", "TypeError: mojolearn.fem: form must be a str, got float", "TypeError: mojolearn.fem: form must be a str, got bool", "", "TypeError: mojolearn.fem: form must be a str, got NoneType"], "stage": "construct", "value": "str", "doc": "The form that was assembled."},
         "cell_type", "degree", "block_size", "coefficient_on", "program", "tag", "quadrature_degree", "device"
       ],
       "outputs": [
@@ -248,7 +246,7 @@
         {"name": "points", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in the vertices' coordinates, of points' shape."},
         {"name": "args", "kind": "data", "entry": true, "dtype": "F32", "shape": "[...]", "doc": "The gradient in args, likewise."}
       ],
-      "python_required": ["form", "grad"]
+      "conformance": {"refusal": {"param": "form", "kind": "str", "value": "curl", "text": "ValueError: mojolearn.fem: form 'curl' is not one of 'mass', 'stiffness', 'advection', 'elasticity', 'robin', 'source' and 'neumann'"}}
     },
     {
       "name": "dirichlet_bc",

@@ -12,7 +12,8 @@
   6 find_minimum_vjp     the same of find_minimum's x and f_x
 
 f is a UserObjective over a saved mojolearn.ops program of x and one number of each array of args; it answers one value. No
-Python function is called. The arrays broadcast, and each element of the broadcast is a problem of its own.
+Python function is called. A program that calls functions of the library is replayed by a session at the points the elements ask,
+one evaluation an element a round (optimize/points_asked_run.mojo); decided once, by `_Program`. The arrays broadcast, and each element of the broadcast is a problem of its own.
 
 THE WORD OF A CALL. float32 where every array given is float32, else float64: a float32 array beside a float64 one is widened.
 A float64 call reads the program's numbers as they were written (autograd/program_literals.mojo).
@@ -45,7 +46,7 @@ from optimize.elementwise_host import ew_pull_host, ew_search_host
 from optimize.elementwise_words import (
     BI_XL0, EG_AXES, EW_BRACKET_MINIMUM, EW_BRACKET_ROOT, EW_MINIMUM, EW_ROOT, ew_finds, ew_own, ew_points,
 )
-from optimize.fn_shared import opt_objective_plan_wide
+from optimize.points_asked_plan import points_is_asked, points_place, points_plan
 from optimize.program_work import program_work
 from usermodel.lower import um_plan_header, um_widen_plan
 from usermodel.words import UH_D, UH_OUTN, UH_SLOTS, uh_in_size
@@ -188,7 +189,7 @@ struct _Program(Movable):
         if handle == 0:
             raise Error("TypeError: " + where + ": give f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
         var literals = ProgramLiterals()
-        var plan = opt_objective_plan_wide(handle, where, "f must be a mojolearn.optimize.UserObjective", literals)
+        var plan = points_plan(handle, where, "f must be a mojolearn.optimize.UserObjective", literals, 1)
         if um_plan_header(plan, uh_in_size(0)) != 1:
             raise Error("ValueError: " + where + ": the first input of the program of f holds "
                         + String(um_plan_header(plan, uh_in_size(0))) + " values; it is x, one number: every element is an "
@@ -211,7 +212,7 @@ def _number[W: DType](v: Float64) -> Scalar[W]:
         return uflush(rebind[Scalar[W]](Float32(v)))
 
 
-def _call[W: DType](program: _Program, arrays: _Arrays, args: Int, stride: Int) raises -> ElementCall[W]:
+def _call[W: DType](program: _Program, arrays: _Arrays, args: Int, stride: Int, where: String) raises -> ElementCall[W]:
     """The program in the call's word, and the arrays."""
     var plan = List[Scalar[W]](capacity=len(program.plan))
     comptime if W == DType.uint64:
@@ -225,6 +226,9 @@ def _call[W: DType](program: _Program, arrays: _Arrays, args: Int, stride: Int) 
     for k in range(len(arrays.own)):  # small-loop(the call's arrays)
         call.source(arrays.own[k].source.copy(), arrays.strides(k))
     call.there = arrays.there and call.elements > 0
+    if points_is_asked(program.plan):
+        call.asked.append(points_place(program.plan))
+        call.where = where.copy()
     return call^
 
 
@@ -267,7 +271,7 @@ def _search[W: DType](kind: Int, given: Int, limit: Int, program: _Program, arra
                       where: String, result: Int) raises:
     """The run and the answers, in the order of scipy's result."""
     comptime dtype = MEMBER_F64 if W == DType.uint64 else MEMBER_F32
-    var call = _call[W](program, arrays, args, ew_own(kind) + args)
+    var call = _call[W](program, arrays, args, ew_own(kind) + args, where)
     call.kind = kind
     call.given = given
     call.settings = _tolerances[W](kind, options, where)
@@ -336,9 +340,10 @@ def _searched(kind: Int, a: FnIntPtr, q: FnIntPtr, where: String, result: Int) r
         _search[DType.float32](kind, given, limit, program, arrays, args, options, where, result)
 
 
-def _pull[W: DType](minimum: Bool, valued: Bool, program: _Program, arrays: _Arrays, args: Int, result: Int) raises:
+def _pull[W: DType](minimum: Bool, valued: Bool, program: _Program, arrays: _Arrays, args: Int, where: String,
+                    result: Int) raises:
     comptime dtype = MEMBER_F64 if W == DType.uint64 else MEMBER_F32
-    var call = _call[W](program, arrays, args, 3 + args)
+    var call = _call[W](program, arrays, args, 3 + args, where)
     call.minimum = minimum
     call.valued = valued
     var shape: List[Int] = [args]
@@ -377,10 +382,13 @@ def _pulled(minimum: Bool, a: FnIntPtr, q: FnIntPtr, where: String, result: Int)
         raise Error("ValueError: " + where + ": x has the shape that init and args broadcast to, " + f5_shape_text(arrays.shape)
                     + " or more, got " + f5_shape_text(shape))
     var program = _Program(q[unsafe_offset=_I_FUN], args, where)
+    if minimum and points_is_asked(program.plan):
+        raise Error("ValueError: " + where + ": the program of f calls functions of the library, and the gradient of a minimum is formed "
+                    + "from f's second derivatives, which a replayed program does not give; find_root_vjp takes such a program")
     if arrays.wide:
-        _pull[DType.uint64](minimum, valued, program, arrays, args, result)
+        _pull[DType.uint64](minimum, valued, program, arrays, args, where, result)
     else:
-        _pull[DType.float32](minimum, valued, program, arrays, args, result)
+        _pull[DType.float32](minimum, valued, program, arrays, args, where, result)
 
 
 def elementwise_fn_entry_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, result: Int, context: Int,

@@ -20,7 +20,10 @@ from odr.words import (
     RM_PROGRAM, WF_DIAGONAL, WF_MATRICES, WF_MATRIX, WF_NONE, WF_NUMBER, WK_COVARIANCE, WK_DEVIATION, WK_WEIGHT, WR_ALPHA, WR_ITERATIONS, WR_LEN,
     WR_PENALTY, WR_RADIUS,
 )
-from optimize.fn_shared import opt_objective_plan_wide
+from odr.cells import odr_quotients_most
+from optimize.points_asked_plan import points_is_asked, points_one, points_plan, points_remade
+from usermodel.lower import um_plan_header
+from usermodel.words import UH_D, UH_OUTN
 
 # ---- the request
 comptime A_X = 0
@@ -208,14 +211,15 @@ def admit_model(a: F5IntPtr, q: F5IntPtr, where: String) raises -> OdrModel:
         var literals = ProgramLiterals()
         var plan = List[Float32]()
         if q[unsafe_offset=I_FCN + k] != 0:
-            plan = opt_objective_plan_wide(q[unsafe_offset=I_FCN + k], where, names[k] + " must be a mojolearn.optimize.UserObjective", literals)
+            plan = points_plan(q[unsafe_offset=I_FCN + k], where, names[k] + " must be a mojolearn.optimize.UserObjective", literals, 1)
         model.program(plan^, literals)
     model.implicit = q[unsafe_offset=I_IMPLICIT] > 0
     return model^
 
 
-def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where: String) raises:
-    """The model's programs for one observation. `responses`: the numbers of one, 0 for what the program answers."""
+def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where: String, derives: Bool = True) raises:
+    """The model's programs for one observation. `responses`: the numbers of one, 0 for what the program answers. `derives`: the call
+    takes the model's derivatives."""
     var m = g.data.m
     var n = g.data.n
     if model.ready != RM_PROGRAM:
@@ -234,7 +238,11 @@ def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where
         if not model.given(k):
             g.no_program()
             continue
-        var made = odr_observed(model.plans[k].copy(), model.literals[k], g.p, m, n, g.nargs, where, names[k])
+        var plan = model.plans[k].copy()
+        if points_is_asked(plan):
+            g.asks = True
+            plan = _asked_observation(plan, g, k == 0, where, names[k])
+        var made = odr_observed(plan^, model.literals[k], g.p, m, n, g.nargs, where, names[k])
         var wanted = responses
         var held = String("y has ")
         if k > 0:
@@ -245,7 +253,31 @@ def admit_programs(mut g: OdrProblem, var model: OdrModel, responses: Int, where
                         + " numbers for an observation; " + held + String(wanted))
         if k == 0:
             g.data.q = made.outputs
+            var exact_beta = not (g.given and model.given(1)) and len(g.step_beta) == 0
+            var exact_x = not (g.given and model.given(2)) and g.step_delta == 0
+            if derives and g.asks and made.outputs != 1 and (exact_beta or exact_x or g.compared):
+                raise Error("ValueError: " + where + ": the program of fcn calls functions of the library and answers " + String(made.outputs)
+                            + " numbers for an observation; its own derivative is given for one: give fjacb and fjacd, or the steps of "
+                            + "differences, stpb and stpd")
         g.program(made^)
+
+
+def _asked_observation(plan: List[Float32], g: OdrProblem, model: Bool, where: String, name: String) raises -> List[Float32]:
+    """The asking plan of one observation of a program that calls functions of the library (optimize/points_asked_plan.mojo), which was
+    saved over one or, SciPy's form, over all of them. `model`: it is fcn, whose differences a fit may take."""
+    var n = g.data.n
+    var m = g.data.m
+    var d = um_plan_header(plan, UH_D)
+    var evaluations = 1  # (a unit's words are sized by it: the differences' only where a fit takes them)
+    if model and (len(g.step_beta) > 0 or g.step_delta != 0):
+        evaluations = odr_quotients_most(g.p, m)
+    if d == g.p + m + g.nargs:
+        return points_remade(plan, evaluations)
+    if n > 1 and m == 1 and d == g.p + n + g.nargs and um_plan_header(plan, UH_OUTN) == n:
+        return points_one(plan, n, evaluations, where, name)
+    raise Error("ValueError: " + where + ": the program of " + name + " calls functions of the library and takes " + String(d)
+                + " numbers; save it over one observation (beta, then the " + String(m) + " numbers of its x, then extra_args': "
+                + String(g.p + m + g.nargs) + ")" + (", or over all " + String(n) + " of a one-dimensional x" if m == 1 else ""))
 
 
 def odr_doubles(a: F5IntPtr, q: F5IntPtr, k: Int) raises -> List[Float64]:

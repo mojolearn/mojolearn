@@ -5,7 +5,8 @@
 from collections.abc import Mapping, Sequence
 from os import PathLike
 from typing import Any, Literal
-from .._typing import ArrayLike, Estimator, Float, Int, NDArray
+from .._runtime import _FittedObject
+from .._typing import ArrayLike, Estimator, Float, Int, NDArray, Varies
 from ..datasets import SparseMatrix as _SparseMatrix_
 from . import csgraph as csgraph
 from . import linalg as linalg
@@ -13,12 +14,28 @@ from ..datasets import SparseMatrix as SparseMatrix
 
 __all__ = [
     'SparseMatrix',
+    'array_dot_adjoint_gradient',
+    'array_dot_gradient',
+    'array_matmul_gradient',
+    'array_sample',
     'block_array',
     'block_diag',
     'bmat',
+    'bsr_array',
+    'bsr_matrix',
+    'coo_array',
+    'coo_matrix',
+    'csc_array',
+    'csc_matrix',
     'csgraph',
+    'csr_array',
+    'csr_matrix',
+    'dia_array',
+    'dia_matrix',
     'diags',
     'diags_array',
+    'dok_array',
+    'dok_matrix',
     'eye',
     'eye_array',
     'find',
@@ -26,6 +43,8 @@ __all__ = [
     'identity',
     'kron',
     'kronsum',
+    'lil_array',
+    'lil_matrix',
     'linalg',
     'load_npz',
     'matrix_transpose',
@@ -41,6 +60,18 @@ __all__ = [
     'vstack',
 ]
 
+def array_dot_adjoint_gradient(data: ArrayLike, shape: ArrayLike, x: ArrayLike, y: ArrayLike, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"] = ..., *, indices: ArrayLike | None = ..., indptr: ArrayLike | None = ..., row: ArrayLike | None = ..., col: ArrayLike | None = ..., offsets: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of the sum of y * (A.T x) in the numbers A stores: for the number at (i, j) the sum over the vectors of x[i] y[j]."""
+
+def array_dot_gradient(data: ArrayLike, shape: ArrayLike, x: ArrayLike, y: ArrayLike, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"] = ..., *, indices: ArrayLike | None = ..., indptr: ArrayLike | None = ..., row: ArrayLike | None = ..., col: ArrayLike | None = ..., offsets: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of the sum of y * (A x) in the numbers A stores, its pattern fixed: for the number at (i, j) the sum over the vectors of x[j] y[i]."""
+
+def array_matmul_gradient(data: ArrayLike, shape: ArrayLike, other: ArrayLike, y: ArrayLike, y_indices: ArrayLike, y_indptr: ArrayLike, side: Literal["left", "right"] = ..., format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"] = ..., *, indices: ArrayLike | None = ..., indptr: ArrayLike | None = ..., row: ArrayLike | None = ..., col: ArrayLike | None = ..., offsets: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The gradient of the sum of Y * (A @ B) in the numbers A stores (side 'left') or B stores ('right'), the patterns fixed."""
+
+def array_sample(data: ArrayLike, shape: ArrayLike, other: ArrayLike, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"] = ..., *, indices: ArrayLike | None = ..., indptr: ArrayLike | None = ..., row: ArrayLike | None = ..., col: ArrayLike | None = ..., offsets: ArrayLike | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> NDArray:
+    """The numbers of another matrix at the places this one stores, 0 where the other has none: a mask, or a gradient put back on a pattern."""
+
 def block_array(blocks: Sequence[Sequence[ArrayLike] | None], *, format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """A matrix made of rows of blocks (scipy.sparse.block_array): a list of rows, each a list of as many matrices."""
 
@@ -50,11 +81,1649 @@ def block_diag(mats: Sequence[ArrayLike], format: Literal["csr", "csc", "coo", "
 def bmat(blocks: Sequence[Sequence[ArrayLike] | None], format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """block_array by SciPy's older name for it (scipy.sparse.bmat)."""
 
+class bsr_array(_FittedObject):
+    """A sparse matrix of dense blocks (scipy.sparse.bsr_array), for the matrices of vector-valued problems: its product takes a block at a time."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    indices: NDArray
+    indptr: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_array:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_array:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_array:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_array:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_array:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_array:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> bsr_array:
+        """The matrix by dense blocks of block_shape."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> bsr_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> bsr_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> bsr_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> bsr_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> bsr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> bsr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> bsr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> bsr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> bsr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> bsr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> bsr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> bsr_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> bsr_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> bsr_array:
+        """The size of each number stored."""
+    def negative(self) -> bsr_array:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> bsr_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> bsr_array:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> bsr_array:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> bsr_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> bsr_array:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> bsr_array:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> bsr_array:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> bsr_array:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> bsr_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> bsr_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> bsr_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> bsr_array:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> bsr_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> bsr_array:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> bsr_array:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> bsr_array:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> bsr_array:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> bsr_array:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> bsr_array:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
+class bsr_matrix(_FittedObject):
+    """bsr_array under SciPy's older class (scipy.sparse.bsr_matrix); csr_matrix says what differs."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    indices: NDArray
+    indptr: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_matrix:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_matrix:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_matrix:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_matrix:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_matrix:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> bsr_matrix:
+        """The matrix by dense blocks of block_shape."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> bsr_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> bsr_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> bsr_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getrow(self, i: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getcol(self, j: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> bsr_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def getnnz(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> bsr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> bsr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> bsr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> bsr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> bsr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> bsr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> bsr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> bsr_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> bsr_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> bsr_matrix:
+        """The size of each number stored."""
+    def negative(self) -> bsr_matrix:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> bsr_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> bsr_matrix:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> bsr_matrix:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> bsr_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> bsr_matrix:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> bsr_matrix:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> bsr_matrix:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> bsr_matrix:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> bsr_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> bsr_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> bsr_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> bsr_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> bsr_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> bsr_matrix:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> bsr_matrix:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> bsr_matrix:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> bsr_matrix:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> bsr_matrix:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> bsr_matrix:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
+class coo_array(_FittedObject):
+    """A sparse matrix by its entries' places (scipy.sparse.coo_array): the form for assembling one, for entries given twice at a place stay two and count as their sum."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    row: NDArray
+    col: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_array:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_array:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_array:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_array:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_array:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_array:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> coo_array:
+        """The matrix by its entries' places, in the order it stores them."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> coo_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> coo_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> coo_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> coo_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> coo_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> coo_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> coo_array:
+        """The size of each number stored."""
+    def negative(self) -> coo_array:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> coo_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> coo_array:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> coo_array:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> coo_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> coo_array:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> coo_array:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> coo_array:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> coo_array:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> coo_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> coo_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> coo_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> coo_array:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> coo_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> coo_array:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> coo_array:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> coo_array:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> coo_array:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> coo_array:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> coo_array:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
+class coo_matrix(_FittedObject):
+    """coo_array under SciPy's older class (scipy.sparse.coo_matrix); csr_matrix says what differs."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    row: NDArray
+    col: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_matrix:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_matrix:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_matrix:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_matrix:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_matrix:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> coo_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> coo_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> coo_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getrow(self, i: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getcol(self, j: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> coo_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def getnnz(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> coo_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> coo_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> coo_matrix:
+        """The size of each number stored."""
+    def negative(self) -> coo_matrix:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> coo_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> coo_matrix:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> coo_matrix:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> coo_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> coo_matrix:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> coo_matrix:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> coo_matrix:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> coo_matrix:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> coo_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> coo_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> coo_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> coo_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> coo_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> coo_matrix:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> coo_matrix:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> coo_matrix:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> coo_matrix:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> coo_matrix:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> coo_matrix:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
+class csc_array(_FittedObject):
+    """A sparse matrix by its columns (scipy.sparse.csc_array): the form for taking columns and for the direct solves."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    indices: NDArray
+    indptr: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_array:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_array:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_array:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_array:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_array:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_array:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> csc_array:
+        """The matrix in the csc format, by columns."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> csc_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> csr_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> csr_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csc_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> csc_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csc_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csc_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csc_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csc_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csc_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csc_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csc_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> csc_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> csc_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> csc_array:
+        """The size of each number stored."""
+    def negative(self) -> csc_array:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> csc_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> csc_array:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> csc_array:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> csc_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> csc_array:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> csc_array:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> csc_array:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> csc_array:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> csc_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> csc_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> csc_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> csc_array:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> csc_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> csc_array:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> csc_array:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> csc_array:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> csc_array:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> csc_array:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> csc_array:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
+class csc_matrix(_FittedObject):
+    """csc_array under SciPy's older class (scipy.sparse.csc_matrix); csr_matrix says what differs."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    indices: NDArray
+    indptr: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_matrix:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_matrix:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_matrix:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_matrix:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_matrix:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> csc_matrix:
+        """The matrix in the csc format, by columns."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> csc_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> csr_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> csr_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csc_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getrow(self, i: ArrayLike) -> csc_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getcol(self, j: ArrayLike) -> csc_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> csc_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def getnnz(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csc_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csc_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csc_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csc_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csc_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csc_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csc_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> csc_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> csc_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> csc_matrix:
+        """The size of each number stored."""
+    def negative(self) -> csc_matrix:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> csc_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> csc_matrix:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> csc_matrix:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> csc_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> csc_matrix:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> csc_matrix:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> csc_matrix:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> csc_matrix:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> csc_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> csc_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> csc_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> csc_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> csc_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> csc_matrix:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> csc_matrix:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> csc_matrix:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> csc_matrix:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> csc_matrix:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> csc_matrix:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
+class csr_array(_FittedObject):
+    """A sparse matrix by its rows (scipy.sparse.csr_array): data, indices and indptr, the form for products and for taking rows."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    indices: NDArray
+    indptr: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_array:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_array:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_array:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_array:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_array:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_array:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> csr_array:
+        """The matrix in the csr format, by rows."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> csr_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> csc_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> csc_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> csr_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> csr_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> csr_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> csr_array:
+        """The size of each number stored."""
+    def negative(self) -> csr_array:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> csr_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> csr_array:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> csr_array:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> csr_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> csr_array:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> csr_array:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> csr_array:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> csr_array:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> csr_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> csr_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> csr_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> csr_array:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> csr_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> csr_array:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> csr_array:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> csr_array:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> csr_array:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> csr_array:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> csr_array:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
+class csr_matrix(_FittedObject):
+    """csr_array under SciPy's older class (scipy.sparse.csr_matrix)."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    indices: NDArray
+    indptr: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_matrix:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_matrix:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_matrix:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_matrix:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_matrix:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> csr_matrix:
+        """The matrix in the csr format, by rows."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> csr_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> csc_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> csc_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getrow(self, i: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getcol(self, j: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> csr_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def getnnz(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> csr_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> csr_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> csr_matrix:
+        """The size of each number stored."""
+    def negative(self) -> csr_matrix:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> csr_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> csr_matrix:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> csr_matrix:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> csr_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> csr_matrix:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> csr_matrix:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> csr_matrix:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> csr_matrix:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> csr_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> csr_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> csr_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> csr_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> csr_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> csr_matrix:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> csr_matrix:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> csr_matrix:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> csr_matrix:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> csr_matrix:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> csr_matrix:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
+class dia_array(_FittedObject):
+    """A sparse matrix by its diagonals (scipy.sparse.dia_array), for the matrices of grids: its product reads no column number."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    offsets: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_array:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_array:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_array:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_array:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_array:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_array:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> dia_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> dia_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> dia_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> dia_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> dia_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> dia_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> dia_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> dia_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> dia_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> dia_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> dia_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> dia_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> dia_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> dia_array:
+        """The size of each number stored."""
+    def negative(self) -> dia_array:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> dia_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> dia_array:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> dia_array:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> dia_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> dia_array:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> dia_array:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> dia_array:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> dia_array:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> dia_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> dia_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> dia_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> dia_array:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> dia_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> dia_array:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> dia_array:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> dia_array:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> dia_array:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> dia_array:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> dia_array:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
+class dia_matrix(_FittedObject):
+    """dia_array under SciPy's older class (scipy.sparse.dia_matrix); csr_matrix says what differs."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    offsets: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_matrix:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_matrix:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_matrix:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_matrix:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_matrix:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> dia_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> dia_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> dia_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getrow(self, i: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getcol(self, j: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> dia_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def getnnz(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> dia_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> dia_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> dia_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> dia_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> dia_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> dia_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> dia_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> dia_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> dia_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> dia_matrix:
+        """The size of each number stored."""
+    def negative(self) -> dia_matrix:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> dia_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def sin(self) -> dia_matrix:
+        """The sine of each number stored, in radians."""
+    def tan(self) -> dia_matrix:
+        """The tangent of each number stored, in radians."""
+    def arcsin(self) -> dia_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]."""
+    def arctan(self) -> dia_matrix:
+        """The angle in radians whose tangent each number stored is."""
+    def sinh(self) -> dia_matrix:
+        """The hyperbolic sine of each number stored."""
+    def tanh(self) -> dia_matrix:
+        """The hyperbolic tangent of each number stored."""
+    def arcsinh(self) -> dia_matrix:
+        """The number whose hyperbolic sine each number stored is."""
+    def arctanh(self) -> dia_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond."""
+    def rint(self) -> dia_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one."""
+    def sign(self) -> dia_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype."""
+    def expm1(self) -> dia_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept."""
+    def log1p(self) -> dia_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below."""
+    def deg2rad(self) -> dia_matrix:
+        """Each number stored taken from degrees to radians."""
+    def rad2deg(self) -> dia_matrix:
+        """Each number stored taken from radians to degrees."""
+    def floor(self) -> dia_matrix:
+        """The greatest whole number not above each number stored, in its dtype."""
+    def ceil(self) -> dia_matrix:
+        """The least whole number not below each number stored, in its dtype."""
+    def trunc(self) -> dia_matrix:
+        """Each number stored without what stands behind its point, in its dtype."""
+    def sqrt(self) -> dia_matrix:
+        """The square root of each number stored, NaN of one below 0."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def max(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The greatest number, a cell without an entry being 0."""
+    def min(self, axis: Int | None = ..., explicit: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray] | Varies:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest."""
+    def argmax(self, axis: Int | None = ...) -> NDArray:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows."""
+    def argmin(self, axis: Int | None = ...) -> NDArray:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+    def eliminate_zeros(self) -> None:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero."""
+    def sum_duplicates(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+    def sort_indices(self) -> None:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order."""
+
 def diags(diagonals: Sequence[ArrayLike], offsets: ArrayLike | None = ..., shape: ArrayLike | None = ..., format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """A matrix by its diagonals (scipy.sparse.diags): a list of them, each a vector or one number for all of its diagonal, and the offset of each."""
 
 def diags_array(diagonals: Sequence[ArrayLike], *, offsets: ArrayLike | None = ..., shape: ArrayLike | None = ..., format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """diags with SciPy's newer signature (scipy.sparse.diags_array): everything after the diagonals by name."""
+
+class dok_array(_FittedObject):
+    """A sparse matrix that is built place by place (scipy.sparse.dok_array): set puts numbers at places, many in one call, and a zero that is set is no entry."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    row: NDArray
+    col: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_array:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_array:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_array:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_array:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_array:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_array:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> dok_array:
+        """The matrix in the form that is built place by place."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> dok_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> dok_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> dok_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> dok_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> csr_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> csr_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> csr_array:
+        """The size of each number stored."""
+    def negative(self) -> csr_array:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> csr_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+
+class dok_matrix(_FittedObject):
+    """dok_array under SciPy's older class (scipy.sparse.dok_matrix): a form for building."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    row: NDArray
+    col: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_matrix:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_matrix:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_matrix:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_matrix:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_matrix:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> dok_matrix:
+        """The matrix in the form that is built place by place."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> dok_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> dok_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> dok_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getrow(self, i: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getcol(self, j: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> dok_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def getnnz(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> csr_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> csr_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> csr_matrix:
+        """The size of each number stored."""
+    def negative(self) -> csr_matrix:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> csr_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
 
 def eye(m: Int, n: Int | None = ..., k: Int = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """Ones on the k-th diagonal of an m x n matrix (scipy.sparse.eye)."""
@@ -76,6 +1745,196 @@ def kron(A: ArrayLike, B: ArrayLike, format: Literal["csr", "csc", "coo", "dia",
 
 def kronsum(A: ArrayLike, B: ArrayLike, format: Literal["csr", "csc", "coo", "dia", "bsr"] | None = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> _SparseMatrix_:
     """The Kronecker sum of two square matrices (scipy.sparse.kronsum): kron(I, A) + kron(B, I), with I the identity of the other's order; sums that are zero are no entries."""
+
+class lil_array(_FittedObject):
+    """A sparse matrix that is built row by row (scipy.sparse.lil_array): as dok_array, a form for building, held by its rows."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    indices: NDArray
+    indptr: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_array:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_array:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_array:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_array:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_array:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_array:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> lil_array:
+        """The matrix in the form that is built row by row."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> lil_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> lil_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> lil_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> lil_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> csr_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> csr_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> csr_array:
+        """The size of each number stored."""
+    def negative(self) -> csr_array:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> csr_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
+
+class lil_matrix(_FittedObject):
+    """lil_array under SciPy's older class (scipy.sparse.lil_matrix): a form for building."""
+
+    device: Literal["gpu", "cpu"] | None
+    shape: NDArray
+    nnz: NDArray
+    data: NDArray
+    indices: NDArray
+    indptr: NDArray
+    def __init__(self, arg1: ArrayLike | tuple[ArrayLike, ...], shape: ArrayLike | None = ..., dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"] | None = ..., copy: bool = ..., *, device: Literal["gpu", "cpu"] | None = ...) -> None: ...
+    def toarray(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def todense(self) -> NDArray:
+        """The matrix as a dense array, entries at one place added."""
+    def tocsr(self, copy: bool = ...) -> csr_matrix:
+        """The matrix in the csr format, by rows."""
+    def tocsc(self, copy: bool = ...) -> csc_matrix:
+        """The matrix in the csc format, by columns."""
+    def tocoo(self, copy: bool = ...) -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them."""
+    def tobsr(self, blocksize: tuple[Any, ...] | Sequence[Any] | None = ..., copy: bool = ...) -> bsr_matrix:
+        """The matrix by dense blocks of block_shape."""
+    def todia(self, copy: bool = ...) -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending."""
+    def todok(self, copy: bool = ...) -> dok_matrix:
+        """The matrix in the form that is built place by place."""
+    def tolil(self, copy: bool = ...) -> lil_matrix:
+        """The matrix in the form that is built row by row."""
+    def asformat(self, format: Literal["csr", "csc", "coo", "dia", "bsr", "dok", "lil"], copy: bool = ...) -> tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty)."""
+    def copy(self) -> lil_matrix:
+        """The matrix in the form that is built row by row."""
+    def astype(self, dtype: Literal["float32", "f", "float64", "float", "d", "int32", "i", "int64", "int"]) -> lil_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers."""
+    def transpose(self) -> lil_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    @property
+    def T(self) -> lil_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format."""
+    def select(self, rows: ArrayLike | None = ..., columns: ArrayLike | None = ...) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getrow(self, i: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def getcol(self, j: ArrayLike) -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other."""
+    def values_at(self, rows: ArrayLike, columns: ArrayLike) -> NDArray:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row."""
+    def set(self, rows: ArrayLike, columns: ArrayLike, values: ArrayLike) -> None:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one."""
+    def setdiag(self, values: ArrayLike, k: Int = ...) -> None:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start."""
+    def reshape(self, shape: ArrayLike) -> lil_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1."""
+    def resize(self, shape: ArrayLike) -> None:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are."""
+    def count_nonzero(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all."""
+    def getnnz(self, axis: Int | None = ...) -> NDArray:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all."""
+    def dot(self, x: ArrayLike) -> NDArray:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own."""
+    def rdot(self, x: ArrayLike) -> NDArray:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K)."""
+    def matmul(self, other: ArrayLike) -> csr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil."""
+    def add(self, other: ArrayLike) -> csr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry."""
+    def subtract(self, other: ArrayLike) -> csr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry."""
+    def multiply(self, other: ArrayLike) -> csr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number."""
+    def maximum(self, other: ArrayLike) -> csr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def minimum(self, other: ArrayLike) -> csr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers."""
+    def compare(self, other: ArrayLike, comparison: Literal["equal", "not_equal", "less", "greater", "less_equal", "greater_equal"] = ...) -> csr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0."""
+    def scale(self, x: ArrayLike) -> csr_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell."""
+    def divide(self, x: ArrayLike) -> csr_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64."""
+    def abs(self) -> csr_matrix:
+        """The size of each number stored."""
+    def negative(self) -> csr_matrix:
+        """The matrix with every number's sign changed, -A."""
+    def power(self, n: Float) -> csr_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry)."""
+    def nonzero(self) -> tuple[NDArray, NDArray]:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored."""
+    def sum(self, axis: Int | None = ...) -> NDArray:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64."""
+    def mean(self, axis: Int | None = ...) -> NDArray:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0."""
+    def diagonal(self, k: Int = ...) -> NDArray:
+        """The k-th diagonal as a dense vector."""
+    def trace(self, offset: Int = ...) -> NDArray:
+        """The sum of a diagonal, the main one or the one offset above it."""
 
 def load_npz(file: str | PathLike[str]) -> _SparseMatrix_:
     """Read a sparse matrix from a .npz file that scipy.sparse.save_npz or this library's save_npz wrote (scipy.sparse.load_npz), in the format the file names."""

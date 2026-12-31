@@ -7,7 +7,7 @@ from std.collections import Optional
 from mojo_api.functions import FunctionArray, FunctionOutputs, function_id
 from mojo_api.member import Value, named_bool, named_float, named_int, named_text, named_texts
 from mojo_api.objects import HeldFit, Points
-from mojo_api.functions_generated import FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_METRICS_PAIRWISE_DISTANCES, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_STFT_FROM_DUAL, FN_SIGNAL_STFT_FROM_WINDOW, FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL, FN_SPARSE_LINALG_MULTIGRID_SOLVE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_CONCATENATE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_COMPONENTS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_DUAL_QUAT, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_EXP_COORDS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_ROTATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_TRANSLATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_CONCATENATE, FN_SPATIAL_TRANSFORM_ROTATION_CREATE_GROUP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_DAVENPORT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_EULER, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MATRIX, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MRP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_ROTVEC, FN_SPATIAL_TRANSFORM_ROTATION_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_RANDOM, FN_SPATIAL_TRANSFORM_ROTATION_REDUCE, FN_STATS_ABS, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_EXP, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE
+from mojo_api.functions_generated import FN_INTERPOLATE_BARYCENTRIC_INTERPOLATE, FN_INTERPOLATE_BPOLY_FROM_DERIVATIVES, FN_INTERPOLATE_BPOLY_FROM_POWER_BASIS, FN_INTERPOLATE_BSPLINE_BASIS_ELEMENT, FN_INTERPOLATE_BSPLINE_FROM_POWER_BASIS, FN_INTERPOLATE_INSERT, FN_INTERPOLATE_INTERPN, FN_INTERPOLATE_KROGH_INTERPOLATE, FN_INTERPOLATE_MAKE_INTERP_SPLINE, FN_INTERPOLATE_MAKE_LSQ_SPLINE, FN_INTERPOLATE_MAKE_SMOOTHING_SPLINE, FN_INTERPOLATE_MAKE_SPLREP, FN_INTERPOLATE_PPOLY_FROM_BERNSTEIN_BASIS, FN_INTERPOLATE_PPOLY_FROM_SPLINE, FN_INTERPOLATE_SPALDE, FN_INTERPOLATE_SPLANTIDER, FN_INTERPOLATE_SPLDER, FN_INTERPOLATE_SPLEV, FN_INTERPOLATE_SPLINT, FN_INTERPOLATE_SPROOT, FN_METRICS_PAIRWISE_DISTANCES, FN_SIGNAL_ABCD_NORMALIZE, FN_SIGNAL_STFT_FROM_DUAL, FN_SIGNAL_STFT_FROM_WINDOW, FN_SIGNAL_STFT_FROM_WIN_EQUALS_DUAL, FN_SPARSE_LINALG_MULTIGRID_SOLVE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_CONCATENATE, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_COMPONENTS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_DUAL_QUAT, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_EXP_COORDS, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_MATRIX, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_ROTATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_FROM_TRANSLATION, FN_SPATIAL_TRANSFORM_RIGID_TRANSFORM_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_CONCATENATE, FN_SPATIAL_TRANSFORM_ROTATION_CREATE_GROUP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_DAVENPORT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_EULER, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MATRIX, FN_SPATIAL_TRANSFORM_ROTATION_FROM_MRP, FN_SPATIAL_TRANSFORM_ROTATION_FROM_QUAT, FN_SPATIAL_TRANSFORM_ROTATION_FROM_ROTVEC, FN_SPATIAL_TRANSFORM_ROTATION_IDENTITY, FN_SPATIAL_TRANSFORM_ROTATION_RANDOM, FN_SPATIAL_TRANSFORM_ROTATION_REDUCE, FN_SPECIAL_CHEBYC, FN_SPECIAL_CHEBYS, FN_SPECIAL_CHEBYT, FN_SPECIAL_CHEBYU, FN_SPECIAL_GEGENBAUER, FN_SPECIAL_GENLAGUERRE, FN_SPECIAL_HERMITE, FN_SPECIAL_HERMITENORM, FN_SPECIAL_JACOBI, FN_SPECIAL_LAGUERRE, FN_SPECIAL_LEGENDRE, FN_SPECIAL_SH_CHEBYT, FN_SPECIAL_SH_CHEBYU, FN_SPECIAL_SH_JACOBI, FN_SPECIAL_SH_LEGENDRE, FN_STATS_ABS, FN_STATS_COVARIANCE_FROM_CHOLESKY, FN_STATS_COVARIANCE_FROM_DIAGONAL, FN_STATS_COVARIANCE_FROM_EIGENDECOMPOSITION, FN_STATS_COVARIANCE_FROM_PRECISION, FN_STATS_EXP, FN_STATS_INTERVAL_CENSORED, FN_STATS_LEFT_CENSORED, FN_STATS_LOG, FN_STATS_MAKE_DISTRIBUTION, FN_STATS_ORDER_STATISTIC, FN_STATS_RIGHT_CENSORED, FN_STATS_TRUNCATE
 
 # the functions that only these objects call: their paths
 comptime _FN_COMPOSE_COLUMN_SELECTION = "compose.column_selection"
@@ -100,6 +100,22 @@ comptime _FN_INTERPOLATE_SPLINE_RESIDUAL = "interpolate.spline_residual"
 comptime _FN_INTERPOLATE_UNIVARIATE_SPLINE_FIT = "interpolate.univariate_spline_fit"
 comptime _FN_METRICS_DIST_TO_RDIST = "metrics.dist_to_rdist"
 comptime _FN_METRICS_RDIST_TO_DIST = "metrics.rdist_to_dist"
+comptime _FN_ODR_DATA_X_WEIGHTS = "odr.data_x_weights"
+comptime _FN_ODR_DATA_Y_WEIGHTS = "odr.data_y_weights"
+comptime _FN_ODR_EXPONENTIAL_MODEL = "odr.exponential_model"
+comptime _FN_ODR_MAKE_DATA = "odr.make_data"
+comptime _FN_ODR_MAKE_MODEL = "odr.make_model"
+comptime _FN_ODR_MAKE_REAL_DATA = "odr.make_real_data"
+comptime _FN_ODR_MODEL_BETA_JACOBIAN = "odr.model_beta_jacobian"
+comptime _FN_ODR_MODEL_VALUES = "odr.model_values"
+comptime _FN_ODR_MODEL_X_JACOBIAN = "odr.model_x_jacobian"
+comptime _FN_ODR_MULTILINEAR_MODEL = "odr.multilinear_model"
+comptime _FN_ODR_POLYNOMIAL_MODEL = "odr.polynomial_model"
+comptime _FN_ODR_QUADRATIC_MODEL = "odr.quadratic_model"
+comptime _FN_ODR_RESTART_ODR = "odr.restart_odr"
+comptime _FN_ODR_RUN_ODR = "odr.run_odr"
+comptime _FN_ODR_SET_JOB = "odr.set_job"
+comptime _FN_ODR_UNILINEAR_MODEL = "odr.unilinear_model"
 comptime _FN_OPTIMIZE_BFGS_NEW = "optimize.bfgs_new"
 comptime _FN_OPTIMIZE_BFGS_UPDATE = "optimize.bfgs_update"
 comptime _FN_OPTIMIZE_LBFGS_INVERSE_DENSE = "optimize.lbfgs_inverse_dense"
@@ -150,6 +166,75 @@ comptime _FN_SIGNAL_SYSTEM_TO_ZPK = "signal.system_to_zpk"
 comptime _FN_SIGNAL_SYSTEM_ZPK_TO_DISCRETE = "signal.system_zpk_to_discrete"
 comptime _FN_SIGNAL_ZOOM_FFT_APPLY = "signal.zoom_fft_apply"
 comptime _FN_SIGNAL_ZOOM_FFT_APPLY_POINTS = "signal.zoom_fft_apply_points"
+comptime _FN_SPARSE_ARRAY_ABS = "sparse.array_abs"
+comptime _FN_SPARSE_ARRAY_ADD = "sparse.array_add"
+comptime _FN_SPARSE_ARRAY_ARCSIN = "sparse.array_arcsin"
+comptime _FN_SPARSE_ARRAY_ARCSINH = "sparse.array_arcsinh"
+comptime _FN_SPARSE_ARRAY_ARCTAN = "sparse.array_arctan"
+comptime _FN_SPARSE_ARRAY_ARCTANH = "sparse.array_arctanh"
+comptime _FN_SPARSE_ARRAY_ARGMAX = "sparse.array_argmax"
+comptime _FN_SPARSE_ARRAY_ARGMIN = "sparse.array_argmin"
+comptime _FN_SPARSE_ARRAY_ASFORMAT = "sparse.array_asformat"
+comptime _FN_SPARSE_ARRAY_ASTYPE = "sparse.array_astype"
+comptime _FN_SPARSE_ARRAY_BSR = "sparse.array_bsr"
+comptime _FN_SPARSE_ARRAY_CEIL = "sparse.array_ceil"
+comptime _FN_SPARSE_ARRAY_COMPARE = "sparse.array_compare"
+comptime _FN_SPARSE_ARRAY_COO = "sparse.array_coo"
+comptime _FN_SPARSE_ARRAY_COUNT_NONZERO = "sparse.array_count_nonzero"
+comptime _FN_SPARSE_ARRAY_CSC = "sparse.array_csc"
+comptime _FN_SPARSE_ARRAY_CSR = "sparse.array_csr"
+comptime _FN_SPARSE_ARRAY_DEG2RAD = "sparse.array_deg2rad"
+comptime _FN_SPARSE_ARRAY_DIA = "sparse.array_dia"
+comptime _FN_SPARSE_ARRAY_DIAGONAL = "sparse.array_diagonal"
+comptime _FN_SPARSE_ARRAY_DIVIDE = "sparse.array_divide"
+comptime _FN_SPARSE_ARRAY_DOK = "sparse.array_dok"
+comptime _FN_SPARSE_ARRAY_DOT = "sparse.array_dot"
+comptime _FN_SPARSE_ARRAY_DOT_ADJOINT = "sparse.array_dot_adjoint"
+comptime _FN_SPARSE_ARRAY_ELIMINATE_ZEROS = "sparse.array_eliminate_zeros"
+comptime _FN_SPARSE_ARRAY_EXPM1 = "sparse.array_expm1"
+comptime _FN_SPARSE_ARRAY_FLOOR = "sparse.array_floor"
+comptime _FN_SPARSE_ARRAY_GETNNZ = "sparse.array_getnnz"
+comptime _FN_SPARSE_ARRAY_LIL = "sparse.array_lil"
+comptime _FN_SPARSE_ARRAY_LOG1P = "sparse.array_log1p"
+comptime _FN_SPARSE_ARRAY_MATMUL = "sparse.array_matmul"
+comptime _FN_SPARSE_ARRAY_MAX = "sparse.array_max"
+comptime _FN_SPARSE_ARRAY_MAXIMUM = "sparse.array_maximum"
+comptime _FN_SPARSE_ARRAY_MEAN = "sparse.array_mean"
+comptime _FN_SPARSE_ARRAY_MIN = "sparse.array_min"
+comptime _FN_SPARSE_ARRAY_MINIMUM = "sparse.array_minimum"
+comptime _FN_SPARSE_ARRAY_MULTIPLY = "sparse.array_multiply"
+comptime _FN_SPARSE_ARRAY_NEGATIVE = "sparse.array_negative"
+comptime _FN_SPARSE_ARRAY_NONZERO = "sparse.array_nonzero"
+comptime _FN_SPARSE_ARRAY_POWER = "sparse.array_power"
+comptime _FN_SPARSE_ARRAY_RAD2DEG = "sparse.array_rad2deg"
+comptime _FN_SPARSE_ARRAY_RESHAPE = "sparse.array_reshape"
+comptime _FN_SPARSE_ARRAY_RESIZE = "sparse.array_resize"
+comptime _FN_SPARSE_ARRAY_RINT = "sparse.array_rint"
+comptime _FN_SPARSE_ARRAY_SCALE = "sparse.array_scale"
+comptime _FN_SPARSE_ARRAY_SELECT = "sparse.array_select"
+comptime _FN_SPARSE_ARRAY_SET = "sparse.array_set"
+comptime _FN_SPARSE_ARRAY_SETDIAG = "sparse.array_setdiag"
+comptime _FN_SPARSE_ARRAY_SIGN = "sparse.array_sign"
+comptime _FN_SPARSE_ARRAY_SIN = "sparse.array_sin"
+comptime _FN_SPARSE_ARRAY_SINH = "sparse.array_sinh"
+comptime _FN_SPARSE_ARRAY_SQRT = "sparse.array_sqrt"
+comptime _FN_SPARSE_ARRAY_SUBTRACT = "sparse.array_subtract"
+comptime _FN_SPARSE_ARRAY_SUM = "sparse.array_sum"
+comptime _FN_SPARSE_ARRAY_SUM_DUPLICATES = "sparse.array_sum_duplicates"
+comptime _FN_SPARSE_ARRAY_TAN = "sparse.array_tan"
+comptime _FN_SPARSE_ARRAY_TANH = "sparse.array_tanh"
+comptime _FN_SPARSE_ARRAY_TOARRAY = "sparse.array_toarray"
+comptime _FN_SPARSE_ARRAY_TOBSR = "sparse.array_tobsr"
+comptime _FN_SPARSE_ARRAY_TOCOO = "sparse.array_tocoo"
+comptime _FN_SPARSE_ARRAY_TOCSC = "sparse.array_tocsc"
+comptime _FN_SPARSE_ARRAY_TOCSR = "sparse.array_tocsr"
+comptime _FN_SPARSE_ARRAY_TODIA = "sparse.array_todia"
+comptime _FN_SPARSE_ARRAY_TODOK = "sparse.array_todok"
+comptime _FN_SPARSE_ARRAY_TOLIL = "sparse.array_tolil"
+comptime _FN_SPARSE_ARRAY_TRACE = "sparse.array_trace"
+comptime _FN_SPARSE_ARRAY_TRANSPOSE = "sparse.array_transpose"
+comptime _FN_SPARSE_ARRAY_TRUNC = "sparse.array_trunc"
+comptime _FN_SPARSE_ARRAY_VALUES_AT = "sparse.array_values_at"
 comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_APPLY = "sparse.linalg.laplacian_nd_apply"
 comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVALUES = "sparse.linalg.laplacian_nd_eigenvalues"
 comptime _FN_SPARSE_LINALG_LAPLACIAN_ND_EIGENVECTORS = "sparse.linalg.laplacian_nd_eigenvectors"
@@ -212,6 +297,24 @@ comptime _FN_SPATIAL_TRANSFORM_ROTATION_POWER = "spatial.transform.rotation_powe
 comptime _FN_SPATIAL_TRANSFORM_ROTATION_SPLINE = "spatial.transform.rotation_spline"
 comptime _FN_SPATIAL_TRANSFORM_ROTATION_SPLINE_EVALUATE = "spatial.transform.rotation_spline_evaluate"
 comptime _FN_SPATIAL_TRANSFORM_SLERP = "spatial.transform.slerp"
+comptime _FN_SPECIAL_POLY1D_ADD = "special.poly1d_add"
+comptime _FN_SPECIAL_POLY1D_COEFFICIENT = "special.poly1d_coefficient"
+comptime _FN_SPECIAL_POLY1D_COEFFICIENTS = "special.poly1d_coefficients"
+comptime _FN_SPECIAL_POLY1D_COMPOSE = "special.poly1d_compose"
+comptime _FN_SPECIAL_POLY1D_DERIV = "special.poly1d_deriv"
+comptime _FN_SPECIAL_POLY1D_DIVIDE = "special.poly1d_divide"
+comptime _FN_SPECIAL_POLY1D_EQUAL = "special.poly1d_equal"
+comptime _FN_SPECIAL_POLY1D_INTEG = "special.poly1d_integ"
+comptime _FN_SPECIAL_POLY1D_MULTIPLY = "special.poly1d_multiply"
+comptime _FN_SPECIAL_POLY1D_NEGATIVE = "special.poly1d_negative"
+comptime _FN_SPECIAL_POLY1D_ORDER = "special.poly1d_order"
+comptime _FN_SPECIAL_POLY1D_POLYDIV = "special.poly1d_polydiv"
+comptime _FN_SPECIAL_POLY1D_POWER = "special.poly1d_power"
+comptime _FN_SPECIAL_POLY1D_ROOTS = "special.poly1d_roots"
+comptime _FN_SPECIAL_POLY1D_SUBTRACT = "special.poly1d_subtract"
+comptime _FN_SPECIAL_POLY1D_SUBTRACT_FROM = "special.poly1d_subtract_from"
+comptime _FN_SPECIAL_POLY1D_VALUE = "special.poly1d_value"
+comptime _FN_SPECIAL_POLY1D_WEIGHT_FUNC = "special.poly1d_weight_func"
 comptime _FN_STATS_BINOMIAL_DISTRIBUTION = "stats.binomial_distribution"
 comptime _FN_STATS_CENSORED_DATA = "stats.censored_data"
 comptime _FN_STATS_COVARIANCE_COLORIZE = "stats.covariance_colorize"
@@ -300,6 +403,30 @@ comptime _FN_STATS_LOGISTIC_DISTRIBUTION = "stats.logistic_distribution"
 comptime _FN_STATS_MIXTURE_DISTRIBUTION = "stats.mixture_distribution"
 comptime _FN_STATS_NORMAL_DISTRIBUTION = "stats.normal_distribution"
 comptime _FN_STATS_NUM_CENSORED = "stats.num_censored"
+comptime _FN_STATS_SAMPLING_DISCRETE_ALIAS_URN = "stats.sampling.discrete_alias_urn"
+comptime _FN_STATS_SAMPLING_DISCRETE_GUIDE_TABLE = "stats.sampling.discrete_guide_table"
+comptime _FN_STATS_SAMPLING_DISCRETE_RVS = "stats.sampling.discrete_rvs"
+comptime _FN_STATS_SAMPLING_FAST_GENERATOR_INVERSION = "stats.sampling.fast_generator_inversion"
+comptime _FN_STATS_SAMPLING_FAST_INVERSION_EVALUATE_ERROR = "stats.sampling.fast_inversion_evaluate_error"
+comptime _FN_STATS_SAMPLING_GUIDE_PPF = "stats.sampling.guide_ppf"
+comptime _FN_STATS_SAMPLING_HAT_AREA = "stats.sampling.hat_area"
+comptime _FN_STATS_SAMPLING_HAT_PPF = "stats.sampling.hat_ppf"
+comptime _FN_STATS_SAMPLING_INVERSE_CDF = "stats.sampling.inverse_cdf"
+comptime _FN_STATS_SAMPLING_INVERSE_MIDPOINT_ERROR = "stats.sampling.inverse_midpoint_error"
+comptime _FN_STATS_SAMPLING_INVERSE_PPF = "stats.sampling.inverse_ppf"
+comptime _FN_STATS_SAMPLING_INVERSE_QRVS = "stats.sampling.inverse_qrvs"
+comptime _FN_STATS_SAMPLING_INVERSE_SUPPORT = "stats.sampling.inverse_support"
+comptime _FN_STATS_SAMPLING_INVERSE_U_ERROR = "stats.sampling.inverse_u_error"
+comptime _FN_STATS_SAMPLING_NUMERICAL_INVERSE_HERMITE = "stats.sampling.numerical_inverse_hermite"
+comptime _FN_STATS_SAMPLING_NUMERICAL_INVERSE_POLYNOMIAL = "stats.sampling.numerical_inverse_polynomial"
+comptime _FN_STATS_SAMPLING_RATIO_UNIFORMS = "stats.sampling.ratio_uniforms"
+comptime _FN_STATS_SAMPLING_SAMPLER_INTERVALS = "stats.sampling.sampler_intervals"
+comptime _FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE = "stats.sampling.sampler_random_state"
+comptime _FN_STATS_SAMPLING_SAMPLER_RVS = "stats.sampling.sampler_rvs"
+comptime _FN_STATS_SAMPLING_SIMPLE_RATIO_UNIFORMS = "stats.sampling.simple_ratio_uniforms"
+comptime _FN_STATS_SAMPLING_SQUEEZE_AREA = "stats.sampling.squeeze_area"
+comptime _FN_STATS_SAMPLING_SQUEEZE_HAT_RATIO = "stats.sampling.squeeze_hat_ratio"
+comptime _FN_STATS_SAMPLING_TRANSFORMED_DENSITY_REJECTION = "stats.sampling.transformed_density_rejection"
 comptime _FN_STATS_UNIFORM_DISTRIBUTION = "stats.uniform_distribution"
 
 
@@ -4406,6 +4533,519 @@ struct DistanceMetric(Movable):
         var uses: List[String] = List[String]()
         return self.held.call_with(self._ids[2], takes, uses, own^)
 
+struct Data(Movable):
+    """The data to fit, SciPy's Data(x, y, we, wd, fix): x of shape (n,) or (m, n), y of shape (n,) or (q, n), or for an implicit model the count q of its equations, and the weights of their errors, in any of the forms odr takes. x and y are the arrays, we and wd the weights the fit uses. fix marks the numbers of x that are exact with 0. Example: ODR(Data([0, 1, 2], [1, 3, 5]), unilinear).run().beta is (2, 1)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var x: FunctionArray, var y: FunctionArray, var we: Optional[FunctionArray] = None, var wd: Optional[FunctionArray] = None, var fix: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: x, y, we, wd, fix, meta, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("x", x^)
+        held.put_array("y", y^)
+        if we:
+            held.put_array("we", we.take())
+        if wd:
+            held.put_array("wd", wd.take())
+        if fix:
+            held.put_array("fix", fix.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["x", "y", "we", "wd", "fix"]
+        var fit_values: List[String] = ["meta", "device"]
+        var got = held.fit(function_id(_FN_ODR_MAKE_DATA), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["data", "x", "y"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_ODR_DATA_Y_WEIGHTS), function_id(_FN_ODR_DATA_X_WEIGHTS)]
+
+    def we(mut self) raises -> FunctionOutputs:
+        """The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["data"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def wd(mut self) raises -> FunctionOutputs:
+        """The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["data"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `data`."""
+        return self.held.array("data")
+
+struct RealData(Movable):
+    """Data with the uncertainties of a measurement, SciPy's RealData(x, y, sx, sy, covx, covy, fix): standard deviations, whose weights are 1 / s^2, or covariance matrices, whose weights are their inverses. we and wd answer those weights."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var x: FunctionArray, var y: FunctionArray, var sx: Optional[FunctionArray] = None, var sy: Optional[FunctionArray] = None, var covx: Optional[FunctionArray] = None, var covy: Optional[FunctionArray] = None, var fix: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: x, y, sx, sy, covx, covy, fix, meta, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("x", x^)
+        held.put_array("y", y^)
+        if sx:
+            held.put_array("sx", sx.take())
+        if sy:
+            held.put_array("sy", sy.take())
+        if covx:
+            held.put_array("covx", covx.take())
+        if covy:
+            held.put_array("covy", covy.take())
+        if fix:
+            held.put_array("fix", fix.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["x", "y", "sx", "sy", "covx", "covy", "fix"]
+        var fit_values: List[String] = ["meta", "device"]
+        var got = held.fit(function_id(_FN_ODR_MAKE_REAL_DATA), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["data", "x", "y"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_ODR_DATA_Y_WEIGHTS), function_id(_FN_ODR_DATA_X_WEIGHTS)]
+
+    def we(mut self) raises -> FunctionOutputs:
+        """The weights of the errors in y a Data or RealData gives the fit, what data.we answers: those given, or 1 / sy^2, or the inverses of covy, in the shape they were given in; 1 where none were. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["data"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def wd(mut self) raises -> FunctionOutputs:
+        """The weights of the errors in x a Data or RealData gives the fit, what data.wd answers: those given, or 1 / sx^2, or the inverses of covx, in the shape they were given in; 1 where none were. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["data"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `data`."""
+        return self.held.array("data")
+
+struct Model(Movable):
+    """The model to fit, SciPy's Model(fcn, fjacb, fjacd, extra_args, estimate, implicit): fcn is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of the parameters and x, whose derivatives are exact, so fjacb and fjacd need not be given. fcn(beta, x) evaluates it, fjacb(beta, x) and fjacd(beta, x) its derivatives. The ready ones are unilinear, quadratic, exponential and multilinear, objects as in SciPy (in C++, Rust, Go, Mojo and Lean a call without arguments), and polynomial(order)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, fcn: Optional[Value] = None, fjacb: Optional[Value] = None, fjacd: Optional[Value] = None, var extra_args: Optional[FunctionArray] = None, implicit: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: fcn, fjacb, fjacd, extra_args, estimate, implicit, meta, device; the arrays are moved in."""
+        var held = HeldFit()
+        if fcn:
+            held.put("fcn", fcn.value().named())
+        if fjacb:
+            held.put("fjacb", fjacb.value().named())
+        if fjacd:
+            held.put("fjacd", fjacd.value().named())
+        if extra_args:
+            held.put_array("extra_args", extra_args.take())
+        if implicit:
+            held.put("implicit", named_bool(implicit.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["extra_args"]
+        var fit_values: List[String] = ["fcn", "fjacb", "fjacd", "estimate", "implicit", "meta", "device"]
+        var got = held.fit(function_id(_FN_ODR_MAKE_MODEL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_ODR_MODEL_VALUES), function_id(_FN_ODR_MODEL_BETA_JACOBIAN), function_id(_FN_ODR_MODEL_X_JACOBIAN)]
+
+    def fcn(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """A model at given parameters, what model.fcn(beta, x) answers: f(beta, x), (n,) or (q, n), evaluated in float64 on the device and answered in float32. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def fjacb(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in its parameters, what model.fjacb(beta, x) answers: (p, n), or (q, p, n) of more than one response, by the model's own fjacb where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def fjacd(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in x, what model.fjacd(beta, x) answers: (n,) for a one-dimensional x and (m, n) else, with an axis of q before them for more than one response, by the model's own fjacd where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct unilinear(Movable):
+    """The model beta[0] x + beta[1], SciPy's unilinear. Example: ODR(Data(x, y), unilinear).run()."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: device; the arrays are moved in."""
+        var held = HeldFit()
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_ODR_UNILINEAR_MODEL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_ODR_MODEL_VALUES), function_id(_FN_ODR_MODEL_BETA_JACOBIAN), function_id(_FN_ODR_MODEL_X_JACOBIAN)]
+
+    def fcn(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """A model at given parameters, what model.fcn(beta, x) answers: f(beta, x), (n,) or (q, n), evaluated in float64 on the device and answered in float32. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def fjacb(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in its parameters, what model.fjacb(beta, x) answers: (p, n), or (q, p, n) of more than one response, by the model's own fjacb where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def fjacd(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in x, what model.fjacd(beta, x) answers: (n,) for a one-dimensional x and (m, n) else, with an axis of q before them for more than one response, by the model's own fjacd where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct quadratic(Movable):
+    """The model (beta[0] x + beta[1]) x + beta[2], SciPy's quadratic."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: device; the arrays are moved in."""
+        var held = HeldFit()
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_ODR_QUADRATIC_MODEL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_ODR_MODEL_VALUES), function_id(_FN_ODR_MODEL_BETA_JACOBIAN), function_id(_FN_ODR_MODEL_X_JACOBIAN)]
+
+    def fcn(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """A model at given parameters, what model.fcn(beta, x) answers: f(beta, x), (n,) or (q, n), evaluated in float64 on the device and answered in float32. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def fjacb(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in its parameters, what model.fjacb(beta, x) answers: (p, n), or (q, p, n) of more than one response, by the model's own fjacb where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def fjacd(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in x, what model.fjacd(beta, x) answers: (n,) for a one-dimensional x and (m, n) else, with an axis of q before them for more than one response, by the model's own fjacd where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct exponential(Movable):
+    """The model beta[0] + exp(beta[1] x), SciPy's exponential."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: device; the arrays are moved in."""
+        var held = HeldFit()
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_ODR_EXPONENTIAL_MODEL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_ODR_MODEL_VALUES), function_id(_FN_ODR_MODEL_BETA_JACOBIAN), function_id(_FN_ODR_MODEL_X_JACOBIAN)]
+
+    def fcn(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """A model at given parameters, what model.fcn(beta, x) answers: f(beta, x), (n,) or (q, n), evaluated in float64 on the device and answered in float32. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def fjacb(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in its parameters, what model.fjacb(beta, x) answers: (p, n), or (q, p, n) of more than one response, by the model's own fjacb where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def fjacd(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in x, what model.fjacd(beta, x) answers: (n,) for a one-dimensional x and (m, n) else, with an axis of q before them for more than one response, by the model's own fjacd where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct multilinear(Movable):
+    """The model beta[0] + the sum of beta[j] x[j - 1] over x's variables, SciPy's multilinear."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: device; the arrays are moved in."""
+        var held = HeldFit()
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["device"]
+        var got = held.fit(function_id(_FN_ODR_MULTILINEAR_MODEL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_ODR_MODEL_VALUES), function_id(_FN_ODR_MODEL_BETA_JACOBIAN), function_id(_FN_ODR_MODEL_X_JACOBIAN)]
+
+    def fcn(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """A model at given parameters, what model.fcn(beta, x) answers: f(beta, x), (n,) or (q, n), evaluated in float64 on the device and answered in float32. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def fjacb(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in its parameters, what model.fjacb(beta, x) answers: (p, n), or (q, p, n) of more than one response, by the model's own fjacb where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def fjacd(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in x, what model.fjacd(beta, x) answers: (n,) for a one-dimensional x and (m, n) else, with an axis of q before them for more than one response, by the model's own fjacd where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct polynomial(Movable):
+    """The model beta[0] + the sum of beta[k] x**k for k from 1 to order, or over a list of powers, SciPy's polynomial(order)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, order: Float64, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: order, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put("order", named_float(order))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = List[String]()
+        var fit_values: List[String] = ["order", "device"]
+        var got = held.fit(function_id(_FN_ODR_POLYNOMIAL_MODEL), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["model"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_ODR_MODEL_VALUES), function_id(_FN_ODR_MODEL_BETA_JACOBIAN), function_id(_FN_ODR_MODEL_X_JACOBIAN)]
+
+    def fcn(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """A model at given parameters, what model.fcn(beta, x) answers: f(beta, x), (n,) or (q, n), evaluated in float64 on the device and answered in float32. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def fjacb(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in its parameters, what model.fjacb(beta, x) answers: (p, n), or (q, p, n) of more than one response, by the model's own fjacb where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def fjacd(mut self, var beta: FunctionArray, var x: FunctionArray) raises -> FunctionOutputs:
+        """The derivative of a model in x, what model.fjacd(beta, x) answers: (n,) for a one-dimensional x and (m, n) else, with an axis of q before them for more than one response, by the model's own fjacd where it has one, else exactly. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("beta", beta^)
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def given(self) raises -> FunctionArray:
+        """The array that is this object where a function takes one: its `model`."""
+        return self.held.array("model")
+
+struct ODR(Movable):
+    """A fit of a model to data with errors in both variables, SciPy's ODR(data, model, beta0, ...): run() makes it and answers an Output, set_job(fit_type=2) before it chooses ordinary least squares (1 an implicit model, 0 errors in both variables), restart(iter) goes on for iter more iterations from last_work, the work of an Output. Python gives it by itself: output is the last Output of run or restart. restart before run raises OdrError. Example: ODR(RealData(x, y, sx=sx, sy=sy), unilinear, beta0=[1, 0]).run().beta."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var data: FunctionArray, var model: FunctionArray, var beta0: Optional[FunctionArray] = None, var delta0: Optional[FunctionArray] = None, var ifixb: Optional[FunctionArray] = None, var ifixx: Optional[FunctionArray] = None, job: Optional[Int] = None, ndigit: Optional[Int] = None, taufac: Optional[Float64] = None, sstol: Optional[Float64] = None, partol: Optional[Float64] = None, maxit: Optional[Int] = None, var stpb: Optional[FunctionArray] = None, var stpd: Optional[FunctionArray] = None, var sclb: Optional[FunctionArray] = None, var scld: Optional[FunctionArray] = None, var work: Optional[FunctionArray] = None, overwrite: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Holds the arguments: data, model, beta0, delta0, ifixb, ifixx, job, iprint, errfile, rptfile, ndigit, taufac, sstol, partol, maxit, stpb, stpd, sclb, scld, work, iwork, overwrite, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("data", data^)
+        held.put_array("model", model^)
+        if beta0:
+            held.put_array("beta0", beta0.take())
+        if delta0:
+            held.put_array("delta0", delta0.take())
+        if ifixb:
+            held.put_array("ifixb", ifixb.take())
+        if ifixx:
+            held.put_array("ifixx", ifixx.take())
+        if job:
+            held.put("job", named_int(job.value()))
+        if ndigit:
+            held.put("ndigit", named_int(ndigit.value()))
+        if taufac:
+            held.put("taufac", named_float(taufac.value()))
+        if sstol:
+            held.put("sstol", named_float(sstol.value()))
+        if partol:
+            held.put("partol", named_float(partol.value()))
+        if maxit:
+            held.put("maxit", named_int(maxit.value()))
+        if stpb:
+            held.put_array("stpb", stpb.take())
+        if stpd:
+            held.put_array("stpd", stpd.take())
+        if sclb:
+            held.put_array("sclb", sclb.take())
+        if scld:
+            held.put_array("scld", scld.take())
+        if work:
+            held.put_array("work", work.take())
+        if overwrite:
+            held.put("overwrite", named_bool(overwrite.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var holds: List[String] = ["data", "model", "beta0", "delta0", "ifixb", "ifixx", "job", "iprint", "errfile", "rptfile", "ndigit", "taufac", "sstol", "partol", "maxit", "stpb", "stpd", "sclb", "scld", "work", "iwork", "overwrite", "device"]
+        held.hold(holds)
+        self.held = held^
+        self._ids = [function_id(_FN_ODR_RUN_ODR), function_id(_FN_ODR_RESTART_ODR), function_id(_FN_ODR_SET_JOB)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_ODR_RUN_ODR), function_id(_FN_ODR_RESTART_ODR), function_id(_FN_ODR_SET_JOB)]
+
+    def run(mut self) raises -> FunctionOutputs:
+        """Fit a model to data, what ODR(data, model, beta0, ...).run() answers: odr's fit of a Data and a Model. beta0 may be left out for a ready model. Returns an Output: beta, sd_beta, cov_beta, delta, eps, xplus, y, res_var, sum_square, sum_square_delta, sum_square_eps, inv_condnum, rel_error, work, info and stopreason, each as odr answers it. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["job", "iprint", "errfile", "rptfile", "ndigit", "taufac", "sstol", "partol", "maxit", "iwork", "overwrite", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def restart(mut self, iter: Optional[Int] = None, var last_work: Optional[FunctionArray] = None) raises -> FunctionOutputs:
+        """Go on with a fit for iter more iterations, what ODR(...).restart(iter) answers. last_work is the work of the Output to go on from, which holds the point and the next step's numbers in full, so restarts one after another add up: the numbers are those of one longer run. It stays on the device where the run's data were there. Without last_work there is no run to go on with: an OdrError, as SciPy's. The other arguments are the run's own: beta0 then gives the scales alone. Returns run_odr's Output. With what the object holds."""
+        var own = HeldFit()
+        if iter:
+            own.put("iter", named_int(iter.value()))
+        if last_work:
+            own.put_array("last_work", last_work.take())
+        var takes: List[String] = ["job", "iprint", "errfile", "rptfile", "ndigit", "taufac", "sstol", "partol", "maxit", "iwork", "overwrite", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def set_job(mut self, fit_type: Optional[Int] = None, deriv: Optional[Int] = None, var_calc: Optional[Int] = None, del_init: Optional[Int] = None, restart: Optional[Int] = None) raises -> ODR:
+        """The number job with some of its digits set, what ODR.set_job(fit_type, deriv, var_calc, del_init, restart) keeps; an argument left out leaves its digit. The digits are odr's. Raises ValueError for a digit out of range. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if fit_type:
+            own.put("fit_type", named_int(fit_type.value()))
+        if deriv:
+            own.put("deriv", named_int(deriv.value()))
+        if var_calc:
+            own.put("var_calc", named_int(var_calc.value()))
+        if del_init:
+            own.put("del_init", named_int(del_init.value()))
+        if restart:
+            own.put("restart", named_int(restart.value()))
+        var takes: List[String] = ["job", "device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["job"]
+        var numbers: List[String] = ["job"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return ODR(wrapped=made^)
+
 struct BFGS(Movable):
     """The matrix of a quasi-Newton iteration by Broyden, Fletcher, Goldfarb and Shanno's update, SciPy's BFGS(exception_strategy, min_curvature, init_scale): initialize(n, approx_type), then update(delta_x, delta_grad) after every step, dot(p) and get_matrix(). It is for an iteration of your own; minimize's 'trust-constr' keeps such a matrix itself, by these settings, when it is given this object as hess_strategy (in Python as hess), or hess='BFGS' and the hess_ arguments."""
 
@@ -6389,6 +7029,11323 @@ struct dlti(Movable):
         """`divided`."""
         return self.divided(other^)
 
+struct csr_array(Movable):
+    """A sparse matrix by its rows (scipy.sparse.csr_array): data, indices and indptr, the form for products and for taking rows. arg1 is a matrix, dense or sparse, (M, N), (data, (row, col)) or (data, indices, indptr). Each row's columns ascend and repeated entries are added from the start. It is taken wherever a sparse matrix is: an estimator's X, sparse.linalg's solvers and aslinearoperator, hstack and the other functions of this module. In Python A @ B, A + B, A - B, A * B, A / 2, -A, A ** 2, A > B (and ==, !=, <, <=, >=), A[rows, columns] and A[i, j] = v are the methods matmul or dot, add, subtract, multiply or scale, divide, negative, power, compare, select or values_at, and set; a row or a column taken out has two axes. set makes the arrays anew, so one place costs as much as all of the matrix: give many places in one call, or build a lil_array or a dok_array and convert it once. Example: csr_array([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_CSR), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("csr")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_array:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_array:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_array:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_array:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_array:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_array(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_array:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_array(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> csr_array:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> csr_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def transpose(mut self) raises -> csc_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def T(mut self) raises -> csc_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[15], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> csr_array:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> csr_array:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[17], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> csr_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> csr_array:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[20], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[21], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[23], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[24], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[25], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> csr_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> csr_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def abs(mut self) raises -> csr_array:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def negative(mut self) raises -> csr_array:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> csr_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def sin(mut self) raises -> csr_array:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def tan(mut self) raises -> csr_array:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def arcsin(mut self) raises -> csr_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def arctan(mut self) raises -> csr_array:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def sinh(mut self) raises -> csr_array:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def tanh(mut self) raises -> csr_array:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def arcsinh(mut self) raises -> csr_array:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def arctanh(mut self) raises -> csr_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def rint(mut self) raises -> csr_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def sign(mut self) raises -> csr_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def expm1(mut self) raises -> csr_array:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def log1p(mut self) raises -> csr_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def deg2rad(mut self) raises -> csr_array:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def rad2deg(mut self) raises -> csr_array:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def floor(mut self) raises -> csr_array:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def ceil(mut self) raises -> csr_array:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def trunc(mut self) raises -> csr_array:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def sqrt(mut self) raises -> csr_array:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[53], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[54], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[55], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> csr_array:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[62], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> csr_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[63], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+    def sort_indices(mut self) raises -> csr_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[64], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_array(wrapped=made^)
+
+struct csc_array(Movable):
+    """A sparse matrix by its columns (scipy.sparse.csc_array): the form for taking columns and for the direct solves. Its arguments and methods are csr_array's. Example: csc_array([[1, 0], [0, 2]]).T is the csr_array of the same arrays."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_CSC), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("csc")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_array:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_array:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_array:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_array:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_array:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_array(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_array:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_array(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> csc_array:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> csc_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def transpose(mut self) raises -> csr_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def T(mut self) raises -> csr_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csc_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[15], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> csc_array:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> csc_array:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[17], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> csc_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> csc_array:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[20], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[21], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csc_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[23], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csc_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[24], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csc_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[25], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csc_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csc_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csc_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csc_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> csc_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> csc_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def abs(mut self) raises -> csc_array:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def negative(mut self) raises -> csc_array:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> csc_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def sin(mut self) raises -> csc_array:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def tan(mut self) raises -> csc_array:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def arcsin(mut self) raises -> csc_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def arctan(mut self) raises -> csc_array:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def sinh(mut self) raises -> csc_array:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def tanh(mut self) raises -> csc_array:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def arcsinh(mut self) raises -> csc_array:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def arctanh(mut self) raises -> csc_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def rint(mut self) raises -> csc_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def sign(mut self) raises -> csc_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def expm1(mut self) raises -> csc_array:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def log1p(mut self) raises -> csc_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def deg2rad(mut self) raises -> csc_array:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def rad2deg(mut self) raises -> csc_array:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def floor(mut self) raises -> csc_array:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def ceil(mut self) raises -> csc_array:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def trunc(mut self) raises -> csc_array:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def sqrt(mut self) raises -> csc_array:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[53], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[54], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[55], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> csc_array:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[62], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> csc_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[63], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+    def sort_indices(mut self) raises -> csc_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[64], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_array(wrapped=made^)
+
+struct coo_array(Movable):
+    """A sparse matrix by its entries' places (scipy.sparse.coo_array): the form for assembling one, for entries given twice at a place stay two and count as their sum. Its arguments and methods are csr_array's; with another operand it answers csr. Example: coo_array(([1, 2], ([0, 0], [1, 1])), shape=(1, 2)).toarray() is [[0, 3]]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_COO), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("coo")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_array:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_array:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_array:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_array:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_array:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_array(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_array:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_array(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> coo_array:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> coo_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def transpose(mut self) raises -> coo_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def T(mut self) raises -> coo_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[15], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> coo_array:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> coo_array:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[17], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> coo_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> coo_array:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[20], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[21], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[23], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[24], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[25], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> coo_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> coo_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def abs(mut self) raises -> coo_array:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def negative(mut self) raises -> coo_array:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> coo_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def sin(mut self) raises -> coo_array:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def tan(mut self) raises -> coo_array:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def arcsin(mut self) raises -> coo_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def arctan(mut self) raises -> coo_array:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def sinh(mut self) raises -> coo_array:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def tanh(mut self) raises -> coo_array:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def arcsinh(mut self) raises -> coo_array:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def arctanh(mut self) raises -> coo_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def rint(mut self) raises -> coo_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def sign(mut self) raises -> coo_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def expm1(mut self) raises -> coo_array:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def log1p(mut self) raises -> coo_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def deg2rad(mut self) raises -> coo_array:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def rad2deg(mut self) raises -> coo_array:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def floor(mut self) raises -> coo_array:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def ceil(mut self) raises -> coo_array:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def trunc(mut self) raises -> coo_array:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def sqrt(mut self) raises -> coo_array:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[53], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[54], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[55], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> coo_array:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[62], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> coo_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[63], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+    def sort_indices(mut self) raises -> coo_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[64], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_array(wrapped=made^)
+
+struct bsr_array(Movable):
+    """A sparse matrix of dense blocks (scipy.sparse.bsr_array), for the matrices of vector-valued problems: its product takes a block at a time. data is (blocks, R, C). Its other arguments and its methods are csr_array's. Example: bsr_array([[1, 2], [3, 4]], blocksize=(2, 2)).dot([1, 1]) is [3, 7]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, blocksize: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, blocksize, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if blocksize:
+            held.put("blocksize", blocksize.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "blocksize", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_BSR), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("bsr")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_array:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_array:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_array:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_array:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_array:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_array(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_array:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_array(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> bsr_array:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> bsr_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def transpose(mut self) raises -> bsr_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def T(mut self) raises -> bsr_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[15], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> bsr_array:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> bsr_array:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[17], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> bsr_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> bsr_array:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[20], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[21], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> bsr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[23], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> bsr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[24], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> bsr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[25], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> bsr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> bsr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> bsr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> bsr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> bsr_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> bsr_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def abs(mut self) raises -> bsr_array:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def negative(mut self) raises -> bsr_array:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> bsr_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def sin(mut self) raises -> bsr_array:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def tan(mut self) raises -> bsr_array:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def arcsin(mut self) raises -> bsr_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def arctan(mut self) raises -> bsr_array:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def sinh(mut self) raises -> bsr_array:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def tanh(mut self) raises -> bsr_array:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def arcsinh(mut self) raises -> bsr_array:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def arctanh(mut self) raises -> bsr_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def rint(mut self) raises -> bsr_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def sign(mut self) raises -> bsr_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def expm1(mut self) raises -> bsr_array:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def log1p(mut self) raises -> bsr_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def deg2rad(mut self) raises -> bsr_array:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def rad2deg(mut self) raises -> bsr_array:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def floor(mut self) raises -> bsr_array:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def ceil(mut self) raises -> bsr_array:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def trunc(mut self) raises -> bsr_array:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def sqrt(mut self) raises -> bsr_array:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[53], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[54], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[55], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> bsr_array:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[62], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> bsr_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[63], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+    def sort_indices(mut self) raises -> bsr_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[64], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_array(wrapped=made^)
+
+struct dia_array(Movable):
+    """A sparse matrix by its diagonals (scipy.sparse.dia_array), for the matrices of grids: its product reads no column number. arg1 is also (data, offsets) with a shape: entry c of data's row d stands in column c of diagonal offsets[d]. Its other arguments and its methods are csr_array's. Example: dia_array(([[1, 2]], [0]), shape=(2, 2)).dot([3, 4]) is [3, 8]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_DIA), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("dia")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_array:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_array:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_array:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_array:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_array:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_array(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_array:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_array(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> dia_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def transpose(mut self) raises -> dia_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def T(mut self) raises -> dia_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[15], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> dia_array:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> dia_array:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[17], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> dia_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> dia_array:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[20], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[21], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> dia_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[23], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> dia_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[24], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> dia_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[25], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> dia_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> dia_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> dia_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> dia_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> dia_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> dia_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def abs(mut self) raises -> dia_array:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def negative(mut self) raises -> dia_array:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> dia_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def sin(mut self) raises -> dia_array:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def tan(mut self) raises -> dia_array:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def arcsin(mut self) raises -> dia_array:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def arctan(mut self) raises -> dia_array:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def sinh(mut self) raises -> dia_array:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def tanh(mut self) raises -> dia_array:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def arcsinh(mut self) raises -> dia_array:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def arctanh(mut self) raises -> dia_array:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def rint(mut self) raises -> dia_array:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def sign(mut self) raises -> dia_array:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def expm1(mut self) raises -> dia_array:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def log1p(mut self) raises -> dia_array:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def deg2rad(mut self) raises -> dia_array:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def rad2deg(mut self) raises -> dia_array:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def floor(mut self) raises -> dia_array:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def ceil(mut self) raises -> dia_array:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def trunc(mut self) raises -> dia_array:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def sqrt(mut self) raises -> dia_array:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[53], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[54], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[55], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> dia_array:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[62], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> dia_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[63], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+    def sort_indices(mut self) raises -> dia_array:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[64], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_array(wrapped=made^)
+
+struct dok_array(Movable):
+    """A sparse matrix that is built place by place (scipy.sparse.dok_array): set puts numbers at places, many in one call, and a zero that is set is no entry. In Python A[i, j] = v only notes the number, and what was noted is put in its places together when the matrix is next read, so a loop over places is cheap. Its arithmetic answers csr. It is a form for building: convert it once, with tocsr(), and compute with the answer. Its entries are held in order as data, row and col. Example: A = dok_array((2, 2)); A.set([0, 1], [1, 0], [5, 6]); A.toarray() is [[0, 5], [6, 0]]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_DOK), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("dok")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_array:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_array:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_array:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_array:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_array:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_array(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_array:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_array(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> dok_array:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_array(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> dok_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_array(wrapped=made^)
+
+    def transpose(mut self) raises -> dok_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_array(wrapped=made^)
+
+    def T(mut self) raises -> dok_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_array(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[15], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> dok_array:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_array(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> dok_array:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[17], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_array(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> dok_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_array(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> dok_array:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_array(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[20], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[21], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[23], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[24], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[25], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> csr_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> csr_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def abs(mut self) raises -> csr_array:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def negative(mut self) raises -> csr_array:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> csr_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[35], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[36], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[37], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[38], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[39], takes, uses, own^)
+
+struct lil_array(Movable):
+    """A sparse matrix that is built row by row (scipy.sparse.lil_array): as dok_array, a form for building, held by its rows. Convert it once, with tocsr(), and compute with the answer. Row i's columns are indices[indptr[i]:indptr[i + 1]], where SciPy has a list a row. Example: A = lil_array((2, 2)); A.set([0], [1], [5]); A.tocsr().nnz is 1."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_LIL), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("lil")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_array:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_array:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_array(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_array:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_array(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_array:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_array(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_array:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_array(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_array:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_array(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_array:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_array(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> lil_array:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_array(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> lil_array:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_array(wrapped=made^)
+
+    def transpose(mut self) raises -> lil_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_array(wrapped=made^)
+
+    def T(mut self) raises -> lil_array:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_array(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_array:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[15], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> lil_array:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_array(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> lil_array:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[17], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_array(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> lil_array:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_array(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> lil_array:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_array(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[20], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[21], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csr_array:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[23], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csr_array:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[24], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csr_array:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[25], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csr_array:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csr_array:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csr_array:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csr_array:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> csr_array:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> csr_array:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def abs(mut self) raises -> csr_array:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def negative(mut self) raises -> csr_array:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> csr_array:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_array(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[35], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[36], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[37], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[38], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[39], takes, uses, own^)
+
+struct csr_matrix(Movable):
+    """csr_array under SciPy's older class (scipy.sparse.csr_matrix). What differs, as in SciPy: A * B is the matrix product and A ** n the matrix power (sparse.linalg.matrix_power) in Python, A.multiply(B) and A.power(n) being the ones number by number; and there are getrow(i), getcol(j) and getnnz(axis). Example: csr_matrix([[1, 0], [0, 2]]).dot([3, 4]) is [3, 8]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_CSR), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("csr")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_matrix:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_matrix:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_matrix:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_matrix:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_matrix(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_matrix:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_matrix(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> csr_matrix:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> csr_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def transpose(mut self) raises -> csc_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def T(mut self) raises -> csc_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getrow(mut self, var i: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", i^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[15], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getcol(mut self, var j: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("columns", j^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[17], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> csr_matrix:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> csr_matrix:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> csr_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[20], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> csr_matrix:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[21], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def getnnz(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[23], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[24], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[25], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> csr_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> csr_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def abs(mut self) raises -> csr_matrix:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def negative(mut self) raises -> csr_matrix:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> csr_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def sin(mut self) raises -> csr_matrix:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def tan(mut self) raises -> csr_matrix:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def arcsin(mut self) raises -> csr_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def arctan(mut self) raises -> csr_matrix:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def sinh(mut self) raises -> csr_matrix:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def tanh(mut self) raises -> csr_matrix:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def arcsinh(mut self) raises -> csr_matrix:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def arctanh(mut self) raises -> csr_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def rint(mut self) raises -> csr_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def sign(mut self) raises -> csr_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def expm1(mut self) raises -> csr_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def log1p(mut self) raises -> csr_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def deg2rad(mut self) raises -> csr_matrix:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def rad2deg(mut self) raises -> csr_matrix:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def floor(mut self) raises -> csr_matrix:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def ceil(mut self) raises -> csr_matrix:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[53], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def trunc(mut self) raises -> csr_matrix:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[54], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def sqrt(mut self) raises -> csr_matrix:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[55], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[62], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[63], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[64], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> csr_matrix:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[65], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> csr_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[66], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+    def sort_indices(mut self) raises -> csr_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[67], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csr_matrix(wrapped=made^)
+
+struct csc_matrix(Movable):
+    """csc_array under SciPy's older class (scipy.sparse.csc_matrix); csr_matrix says what differs. Example: csc_matrix([[1, 0], [0, 2]]).nnz is 2."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_CSC), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("csc")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_matrix:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_matrix:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_matrix:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_matrix:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_matrix(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_matrix:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_matrix(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> csc_matrix:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> csc_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def transpose(mut self) raises -> csr_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def T(mut self) raises -> csr_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csc_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def getrow(mut self, var i: FunctionArray) raises -> csc_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", i^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[15], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def getcol(mut self, var j: FunctionArray) raises -> csc_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("columns", j^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[17], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> csc_matrix:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> csc_matrix:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> csc_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[20], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> csc_matrix:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[21], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def getnnz(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[23], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[24], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[25], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csc_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csc_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csc_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csc_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csc_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csc_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csc_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> csc_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> csc_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def abs(mut self) raises -> csc_matrix:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def negative(mut self) raises -> csc_matrix:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> csc_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def sin(mut self) raises -> csc_matrix:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def tan(mut self) raises -> csc_matrix:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def arcsin(mut self) raises -> csc_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def arctan(mut self) raises -> csc_matrix:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def sinh(mut self) raises -> csc_matrix:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def tanh(mut self) raises -> csc_matrix:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def arcsinh(mut self) raises -> csc_matrix:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def arctanh(mut self) raises -> csc_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def rint(mut self) raises -> csc_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def sign(mut self) raises -> csc_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def expm1(mut self) raises -> csc_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def log1p(mut self) raises -> csc_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def deg2rad(mut self) raises -> csc_matrix:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def rad2deg(mut self) raises -> csc_matrix:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def floor(mut self) raises -> csc_matrix:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def ceil(mut self) raises -> csc_matrix:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[53], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def trunc(mut self) raises -> csc_matrix:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[54], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def sqrt(mut self) raises -> csc_matrix:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[55], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[62], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[63], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[64], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> csc_matrix:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[65], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> csc_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[66], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+    def sort_indices(mut self) raises -> csc_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[67], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return csc_matrix(wrapped=made^)
+
+struct coo_matrix(Movable):
+    """coo_array under SciPy's older class (scipy.sparse.coo_matrix); csr_matrix says what differs. Example: coo_matrix(([5], ([0], [1])), shape=(2, 2)).toarray() is [[0, 5], [0, 0]]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_COO), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("coo")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_matrix:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_matrix:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_matrix:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_matrix:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_matrix(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_matrix:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_matrix(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> coo_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def transpose(mut self) raises -> coo_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def T(mut self) raises -> coo_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getrow(mut self, var i: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", i^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[15], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getcol(mut self, var j: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("columns", j^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[17], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> coo_matrix:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> coo_matrix:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> coo_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[20], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> coo_matrix:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[21], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def getnnz(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[23], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[24], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[25], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> coo_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> coo_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def abs(mut self) raises -> coo_matrix:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def negative(mut self) raises -> coo_matrix:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> coo_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def sin(mut self) raises -> coo_matrix:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def tan(mut self) raises -> coo_matrix:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def arcsin(mut self) raises -> coo_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def arctan(mut self) raises -> coo_matrix:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def sinh(mut self) raises -> coo_matrix:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def tanh(mut self) raises -> coo_matrix:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def arcsinh(mut self) raises -> coo_matrix:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def arctanh(mut self) raises -> coo_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def rint(mut self) raises -> coo_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def sign(mut self) raises -> coo_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def expm1(mut self) raises -> coo_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def log1p(mut self) raises -> coo_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def deg2rad(mut self) raises -> coo_matrix:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def rad2deg(mut self) raises -> coo_matrix:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def floor(mut self) raises -> coo_matrix:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def ceil(mut self) raises -> coo_matrix:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[53], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def trunc(mut self) raises -> coo_matrix:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[54], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def sqrt(mut self) raises -> coo_matrix:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[55], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[62], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[63], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[64], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> coo_matrix:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[65], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> coo_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[66], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+    def sort_indices(mut self) raises -> coo_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[67], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return coo_matrix(wrapped=made^)
+
+struct bsr_matrix(Movable):
+    """bsr_array under SciPy's older class (scipy.sparse.bsr_matrix); csr_matrix says what differs. Example: bsr_matrix([[1, 2], [3, 4]], blocksize=(2, 2)).data has the shape (1, 2, 2)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, blocksize: Optional[Value] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, blocksize, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if blocksize:
+            held.put("blocksize", blocksize.value().named())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "blocksize", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_BSR), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("bsr")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_matrix:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_matrix:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_matrix:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_matrix:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_matrix(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_matrix:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_matrix(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> bsr_matrix:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> bsr_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def transpose(mut self) raises -> bsr_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def T(mut self) raises -> bsr_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getrow(mut self, var i: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", i^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[15], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getcol(mut self, var j: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("columns", j^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[17], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> bsr_matrix:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> bsr_matrix:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> bsr_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[20], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> bsr_matrix:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[21], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def getnnz(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[23], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[24], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[25], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> bsr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> bsr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> bsr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> bsr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> bsr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> bsr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> bsr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> bsr_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> bsr_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def abs(mut self) raises -> bsr_matrix:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def negative(mut self) raises -> bsr_matrix:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> bsr_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def sin(mut self) raises -> bsr_matrix:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def tan(mut self) raises -> bsr_matrix:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def arcsin(mut self) raises -> bsr_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def arctan(mut self) raises -> bsr_matrix:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def sinh(mut self) raises -> bsr_matrix:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def tanh(mut self) raises -> bsr_matrix:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def arcsinh(mut self) raises -> bsr_matrix:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def arctanh(mut self) raises -> bsr_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def rint(mut self) raises -> bsr_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def sign(mut self) raises -> bsr_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def expm1(mut self) raises -> bsr_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def log1p(mut self) raises -> bsr_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def deg2rad(mut self) raises -> bsr_matrix:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def rad2deg(mut self) raises -> bsr_matrix:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def floor(mut self) raises -> bsr_matrix:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def ceil(mut self) raises -> bsr_matrix:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[53], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def trunc(mut self) raises -> bsr_matrix:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[54], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def sqrt(mut self) raises -> bsr_matrix:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[55], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[62], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[63], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[64], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> bsr_matrix:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[65], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> bsr_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[66], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+    def sort_indices(mut self) raises -> bsr_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[67], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return bsr_matrix(wrapped=made^)
+
+struct dia_matrix(Movable):
+    """dia_array under SciPy's older class (scipy.sparse.dia_matrix); csr_matrix says what differs. Example: dia_matrix(([[1, 2]], [0]), shape=(2, 2)).toarray() is [[1, 0], [0, 2]]."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_DIA), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("dia")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_SIN), function_id(_FN_SPARSE_ARRAY_TAN), function_id(_FN_SPARSE_ARRAY_ARCSIN), function_id(_FN_SPARSE_ARRAY_ARCTAN), function_id(_FN_SPARSE_ARRAY_SINH), function_id(_FN_SPARSE_ARRAY_TANH), function_id(_FN_SPARSE_ARRAY_ARCSINH), function_id(_FN_SPARSE_ARRAY_ARCTANH), function_id(_FN_SPARSE_ARRAY_RINT), function_id(_FN_SPARSE_ARRAY_SIGN), function_id(_FN_SPARSE_ARRAY_EXPM1), function_id(_FN_SPARSE_ARRAY_LOG1P), function_id(_FN_SPARSE_ARRAY_DEG2RAD), function_id(_FN_SPARSE_ARRAY_RAD2DEG), function_id(_FN_SPARSE_ARRAY_FLOOR), function_id(_FN_SPARSE_ARRAY_CEIL), function_id(_FN_SPARSE_ARRAY_TRUNC), function_id(_FN_SPARSE_ARRAY_SQRT), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_MAX), function_id(_FN_SPARSE_ARRAY_MIN), function_id(_FN_SPARSE_ARRAY_ARGMAX), function_id(_FN_SPARSE_ARRAY_ARGMIN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE), function_id(_FN_SPARSE_ARRAY_ELIMINATE_ZEROS), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES), function_id(_FN_SPARSE_ARRAY_SUM_DUPLICATES)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_matrix:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_matrix:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_matrix:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_matrix:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_matrix(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_matrix:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_matrix(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> dia_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def transpose(mut self) raises -> dia_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def T(mut self) raises -> dia_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getrow(mut self, var i: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", i^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[15], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getcol(mut self, var j: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("columns", j^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz", "offsets"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[17], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> dia_matrix:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> dia_matrix:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> dia_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[20], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> dia_matrix:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[21], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def getnnz(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[23], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[24], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[25], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> dia_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> dia_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> dia_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> dia_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> dia_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> dia_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> dia_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> dia_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> dia_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def abs(mut self) raises -> dia_matrix:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def negative(mut self) raises -> dia_matrix:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> dia_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def sin(mut self) raises -> dia_matrix:
+        """The sine of each number stored, in radians. A cell without an entry stays one, as in every function of this kind: they are 0 at 0. float32 numbers give float32 ones, whole numbers float64. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[38], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def tan(mut self) raises -> dia_matrix:
+        """The tangent of each number stored, in radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[39], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def arcsin(mut self) raises -> dia_matrix:
+        """The angle in radians whose sine each number stored is, NaN outside [-1, 1]. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[40], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def arctan(mut self) raises -> dia_matrix:
+        """The angle in radians whose tangent each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[41], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def sinh(mut self) raises -> dia_matrix:
+        """The hyperbolic sine of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[42], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def tanh(mut self) raises -> dia_matrix:
+        """The hyperbolic tangent of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[43], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def arcsinh(mut self) raises -> dia_matrix:
+        """The number whose hyperbolic sine each number stored is. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[44], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def arctanh(mut self) raises -> dia_matrix:
+        """The number whose hyperbolic tangent each number stored is: an infinity at 1 and -1, NaN beyond. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[45], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def rint(mut self) raises -> dia_matrix:
+        """Each number stored rounded to the nearest whole number, a half to the even one. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[46], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def sign(mut self) raises -> dia_matrix:
+        """The sign of each number stored: -1, 0 or 1, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[47], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def expm1(mut self) raises -> dia_matrix:
+        """e to each number stored, less 1, with the digits of a small number kept. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[48], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def log1p(mut self) raises -> dia_matrix:
+        """The logarithm of 1 plus each number stored, with the digits of a small number kept: -inf at -1, NaN below. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[49], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def deg2rad(mut self) raises -> dia_matrix:
+        """Each number stored taken from degrees to radians. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[50], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def rad2deg(mut self) raises -> dia_matrix:
+        """Each number stored taken from radians to degrees. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[51], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def floor(mut self) raises -> dia_matrix:
+        """The greatest whole number not above each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[52], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def ceil(mut self) raises -> dia_matrix:
+        """The least whole number not below each number stored, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[53], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def trunc(mut self) raises -> dia_matrix:
+        """Each number stored without what stands behind its point, in its dtype. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[54], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def sqrt(mut self) raises -> dia_matrix:
+        """The square root of each number stored, NaN of one below 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[55], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[56], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[57], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[58], takes, uses, own^)
+
+    def max(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The greatest number, a cell without an entry being 0. Of everything it is one number, result; over an axis it is a coo matrix by its arrays, as SciPy answers one: a row (1, N) of the columns' for axis 0, a column (M, 1) of the rows' for axis 1, a zero being no entry. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[59], takes, uses, own^)
+
+    def min(mut self, axis: Optional[Int] = None, explicit: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The least number, a cell without an entry being 0, answered as array_max answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        if explicit:
+            own.put("explicit", named_bool(explicit.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[60], takes, uses, own^)
+
+    def argmax(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the greatest number is, a cell without an entry being 0: its row for each column (axis 0), its column for each row (axis 1), or its place among all the cells counted by rows. Of equal numbers the first. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[61], takes, uses, own^)
+
+    def argmin(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """Where the least number is, a cell without an entry being 0, as array_argmax answers the greatest. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[62], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[63], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        return self.held.call_with(self._ids[64], takes, uses, own^)
+
+    def eliminate_zeros(mut self) raises -> dia_matrix:
+        """The matrix without the zeros it stores; a block goes only when all of it is zero. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[65], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def sum_duplicates(mut self) raises -> dia_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[66], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+    def sort_indices(mut self) raises -> dia_matrix:
+        """The matrix with one entry a place, those stored twice added in the order they are stored, and the entries in order. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "offsets"]
+        var got = self.held.call_with(self._ids[67], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dia_matrix(wrapped=made^)
+
+struct dok_matrix(Movable):
+    """dok_array under SciPy's older class (scipy.sparse.dok_matrix): a form for building. Example: dok_matrix((2, 2)).nnz is 0."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_DOK), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("dok")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_matrix:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_matrix:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_matrix:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_matrix:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_matrix(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_matrix:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_matrix(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> dok_matrix:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_matrix(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> dok_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_matrix(wrapped=made^)
+
+    def transpose(mut self) raises -> dok_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_matrix(wrapped=made^)
+
+    def T(mut self) raises -> dok_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_matrix(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getrow(mut self, var i: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", i^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[15], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getcol(mut self, var j: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("columns", j^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[17], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> dok_matrix:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_matrix(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> dok_matrix:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_matrix(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> dok_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[20], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_matrix(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> dok_matrix:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[21], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return dok_matrix(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def getnnz(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[23], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[24], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[25], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> csr_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> csr_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def abs(mut self) raises -> csr_matrix:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def negative(mut self) raises -> csr_matrix:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> csr_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["col", "nnz", "row"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[38], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[39], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[40], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[41], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "row", "col"]
+        return self.held.call_with(self._ids[42], takes, uses, own^)
+
+struct lil_matrix(Movable):
+    """lil_array under SciPy's older class (scipy.sparse.lil_matrix): a form for building. Example: lil_matrix((2, 2)).nnz is 0."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var arg1: Points, var shape: Optional[FunctionArray] = None, dtype: Optional[String] = None, copy: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: arg1, shape, dtype, copy, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_points("arg1", arg1^)
+        if shape:
+            held.put_array("shape", shape.take())
+        if dtype:
+            held.put("dtype", named_text(dtype.value()))
+        if copy:
+            held.put("copy", named_bool(copy.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["arg1", "shape"]
+        var fit_values: List[String] = ["dtype", "copy", "device"]
+        var got = held.fit(function_id(_FN_SPARSE_ARRAY_LIL), fit_arrays, fit_values)
+        if held.lacks("format"):
+            held.put("format", named_text(String("lil")))
+        var holds: List[String] = ["device", "format"]
+        held.hold(holds)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOARRAY), function_id(_FN_SPARSE_ARRAY_TOCSR), function_id(_FN_SPARSE_ARRAY_TOCSC), function_id(_FN_SPARSE_ARRAY_TOCOO), function_id(_FN_SPARSE_ARRAY_TOBSR), function_id(_FN_SPARSE_ARRAY_TODIA), function_id(_FN_SPARSE_ARRAY_TODOK), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASFORMAT), function_id(_FN_SPARSE_ARRAY_TOLIL), function_id(_FN_SPARSE_ARRAY_ASTYPE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_TRANSPOSE), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_SELECT), function_id(_FN_SPARSE_ARRAY_VALUES_AT), function_id(_FN_SPARSE_ARRAY_SET), function_id(_FN_SPARSE_ARRAY_SETDIAG), function_id(_FN_SPARSE_ARRAY_RESHAPE), function_id(_FN_SPARSE_ARRAY_RESIZE), function_id(_FN_SPARSE_ARRAY_COUNT_NONZERO), function_id(_FN_SPARSE_ARRAY_GETNNZ), function_id(_FN_SPARSE_ARRAY_DOT), function_id(_FN_SPARSE_ARRAY_DOT_ADJOINT), function_id(_FN_SPARSE_ARRAY_MATMUL), function_id(_FN_SPARSE_ARRAY_ADD), function_id(_FN_SPARSE_ARRAY_SUBTRACT), function_id(_FN_SPARSE_ARRAY_MULTIPLY), function_id(_FN_SPARSE_ARRAY_MAXIMUM), function_id(_FN_SPARSE_ARRAY_MINIMUM), function_id(_FN_SPARSE_ARRAY_COMPARE), function_id(_FN_SPARSE_ARRAY_SCALE), function_id(_FN_SPARSE_ARRAY_DIVIDE), function_id(_FN_SPARSE_ARRAY_ABS), function_id(_FN_SPARSE_ARRAY_NEGATIVE), function_id(_FN_SPARSE_ARRAY_POWER), function_id(_FN_SPARSE_ARRAY_NONZERO), function_id(_FN_SPARSE_ARRAY_SUM), function_id(_FN_SPARSE_ARRAY_MEAN), function_id(_FN_SPARSE_ARRAY_DIAGONAL), function_id(_FN_SPARSE_ARRAY_TRACE)]
+
+    def toarray(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def todense(mut self) raises -> FunctionOutputs:
+        """The matrix as a dense array, entries at one place added. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def tocsr(mut self, copy: Optional[Bool] = None) raises -> csr_matrix:
+        """The matrix in the csr format, by rows. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def tocsc(mut self, copy: Optional[Bool] = None) raises -> csc_matrix:
+        """The matrix in the csc format, by columns. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[3], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csc")))
+        return csc_matrix(wrapped=made^)
+
+    def tocoo(mut self, copy: Optional[Bool] = None) raises -> coo_matrix:
+        """The matrix by its entries' places, in the order it stores them. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("coo")))
+        return coo_matrix(wrapped=made^)
+
+    def tobsr(mut self, blocksize: Optional[Value] = None, copy: Optional[Bool] = None) raises -> bsr_matrix:
+        """The matrix by dense blocks of block_shape. With what the object holds."""
+        var own = HeldFit()
+        if blocksize:
+            own.put("block_shape", blocksize.value().named())
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("bsr")))
+        return bsr_matrix(wrapped=made^)
+
+    def todia(mut self, copy: Optional[Bool] = None) raises -> dia_matrix:
+        """The matrix by its diagonals, those that hold an entry, ascending. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "offsets"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dia")))
+        return dia_matrix(wrapped=made^)
+
+    def todok(mut self, copy: Optional[Bool] = None) raises -> dok_matrix:
+        """The matrix in the form that is built place by place. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "row", "col"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["indices", "indptr", "nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("dok")))
+        return dok_matrix(wrapped=made^)
+
+    def tolil(mut self, copy: Optional[Bool] = None) raises -> lil_matrix:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_matrix(wrapped=made^)
+
+    def asformat(mut self, format: String, copy: Optional[Bool] = None) raises -> FunctionOutputs:
+        """The matrix in the format named, by its arrays (the csr, csc, coo, dia, bsr, dok or lil one's; those its format has not are empty). In Python the method answers the class of that format. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(format))
+        if copy:
+            own.put("fresh", named_bool(copy.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[9], takes, uses, own^)
+
+    def copy(mut self) raises -> lil_matrix:
+        """The matrix in the form that is built row by row. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_matrix(wrapped=made^)
+
+    def astype(mut self, dtype: String) raises -> lil_matrix:
+        """The matrix with its numbers in another dtype: rounded to float32, or cut to whole numbers. With what the object holds."""
+        var own = HeldFit()
+        own.put("to", named_text(dtype))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_matrix(wrapped=made^)
+
+    def transpose(mut self) raises -> lil_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_matrix(wrapped=made^)
+
+    def T(mut self) raises -> lil_matrix:
+        """The transpose: of a csr matrix as csc and of a csc one as csr, the same arrays; of every other in its own format. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[13], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("lil")))
+        return lil_matrix(wrapped=made^)
+
+    def select(mut self, var rows: Optional[FunctionArray] = None, var columns: Optional[FunctionArray] = None) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        if rows:
+            own.put_array("rows", rows.take())
+        if columns:
+            own.put_array("columns", columns.take())
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getrow(mut self, var i: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", i^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[15], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def getcol(mut self, var j: FunctionArray) raises -> csr_matrix:
+        """Rows and columns of a matrix, in the order they are named: a csc matrix of a csc one, a csr matrix of any other. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("columns", j^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def values_at(mut self, var rows: FunctionArray, var columns: FunctionArray) raises -> FunctionOutputs:
+        """The numbers at places (rows[t], columns[t]), 0 where nothing is stored; one row goes with every column named, and one column with every row. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[17], takes, uses, own^)
+
+    def set(mut self, var rows: FunctionArray, var columns: FunctionArray, var values: FunctionArray) raises -> lil_matrix:
+        """The matrix with x[t] at (rows[t], columns[t]), or the one number x at each; of a place named twice the last one. A dok or lil matrix stores no zero that is set. Setting many places in one call costs what one does. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("rows", rows^)
+        own.put_array("columns", columns^)
+        own.put_array("x", values^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[18], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_matrix(wrapped=made^)
+
+    def setdiag(mut self, var values: FunctionArray, k: Optional[Int] = None) raises -> lil_matrix:
+        """The matrix with x along its k-th diagonal: one number for all of it, or a vector from its start. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("x", values^)
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[19], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_matrix(wrapped=made^)
+
+    def reshape(mut self, var shape: FunctionArray) raises -> lil_matrix:
+        """The matrix' cells, read by rows, in another shape of as many; one of the two numbers may be -1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[20], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_matrix(wrapped=made^)
+
+    def resize(mut self, var shape: FunctionArray) raises -> lil_matrix:
+        """The matrix cut or widened to another shape: the entries inside it stay where they are. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        own.put_array("new_shape", shape^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[21], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return lil_matrix(wrapped=made^)
+
+    def count_nonzero(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers of the matrix are not zero, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[22], takes, uses, own^)
+
+    def getnnz(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """How many numbers are stored, a stored zero counted, by column (axis 0), by row (axis 1) or in all. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[23], takes, uses, own^)
+
+    def dot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product A x with a vector or a dense block of them, in the matrix' own format: a table of diagonals and blocks have a kernel of their own. float32 for a float32 matrix and block, computed in float32 with rounded multiply-adds in a fixed order; float64, or whole numbers, otherwise. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[24], takes, uses, own^)
+
+    def rdot(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The product of the transpose with a vector or a dense block, A.T x, without making the transpose: x is (M,) or (M, K). It is also x @ A for a vector x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[25], takes, uses, own^)
+
+    def matmul(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The product of two sparse matrices, A @ B, in A's format, or csr where A is coo, dok or lil. The products are added in the order of A's entries by rows and then B's, the same on every device. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[26], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The sum of two matrices, A + B, in A's format, or csr where A is coo, dok or lil; a sum that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[27], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The difference of two matrices, A - B, in the format array_add answers; one that is zero is no entry. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[28], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The matrix times another operand, number by number (scipy.sparse's multiply), in the format array_add answers: a matrix of its shape, sparse or dense; one row or one column, which goes with every row or column; or a number. A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[29], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def maximum(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The greater of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[30], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def minimum(mut self, var other: FunctionArray) raises -> csr_matrix:
+        """The lesser of two matrices' numbers at each place, a cell without an entry being 0, in the format array_add answers. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[31], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def compare(mut self, var other: FunctionArray, comparison: Optional[String] = None) raises -> csr_matrix:
+        """Where a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a number, a cell without an entry being 0. The answer has a 1 (int32) at each place where it holds and no entry elsewhere, in the format array_add answers. A comparison that holds between zeros fills most cells, and as many words as the matrix has cells are made for it. With a NaN only 'not_equal' holds. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        if comparison:
+            own.put("comparison", named_text(comparison.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[32], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def scale(mut self, var x: FunctionArray) raises -> csr_matrix:
+        """The matrix times a number, or times a dense array place by place: a row (N,) or (1, N) multiplies the columns, a column (M, 1) the rows, (M, N) each cell. Its pattern and its format stay (a dok matrix answers csr). A number alone keeps a float matrix' dtype. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[33], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def divide(mut self, var x: FunctionArray) raises -> csr_matrix:
+        """The matrix divided by a number or by a dense array place by place, as array_scale multiplies; whole numbers become float64. Its pattern stays: a cell without an entry stays 0. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", x^)
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[34], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def abs(mut self) raises -> csr_matrix:
+        """The size of each number stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[35], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def negative(mut self) raises -> csr_matrix:
+        """The matrix with every number's sign changed, -A. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[36], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def power(mut self, n: Float64) raises -> csr_matrix:
+        """Each number stored to the power n, which is not 0 (it would fill the cells without an entry). A whole n is products alone, a whole one below 0 one over them; the cells without an entry stay empty. Whole numbers take no whole n below 0. With what the object holds."""
+        var own = HeldFit()
+        own.put("n", named_float(n))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        var got = self.held.call_with(self._ids[37], takes, uses, own^)
+        var keeps: List[String] = ["shape", "nnz", "data", "indices", "indptr"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["shape", "nnz"]
+        var drops: List[String] = ["nnz"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        made.put("format", named_text(String("csr")))
+        return csr_matrix(wrapped=made^)
+
+    def nonzero(mut self) raises -> FunctionOutputs:
+        """The rows and the columns of the numbers stored that are not zero, in the order they are stored. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[38], takes, uses, own^)
+
+    def sum(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum over the rows, over the columns or of everything, whole numbers in int64. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[39], takes, uses, own^)
+
+    def mean(mut self, axis: Optional[Int] = None) raises -> FunctionOutputs:
+        """The mean over the rows, over the columns or of everything, the cells without an entry counted as 0. With what the object holds."""
+        var own = HeldFit()
+        if axis:
+            own.put("axis", named_int(axis.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[40], takes, uses, own^)
+
+    def diagonal(mut self, k: Optional[Int] = None) raises -> FunctionOutputs:
+        """The k-th diagonal as a dense vector. With what the object holds."""
+        var own = HeldFit()
+        if k:
+            own.put("k", named_int(k.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[41], takes, uses, own^)
+
+    def trace(mut self, offset: Optional[Int] = None) raises -> FunctionOutputs:
+        """The sum of a diagonal, the main one or the one offset above it. With what the object holds."""
+        var own = HeldFit()
+        if offset:
+            own.put("offset", named_int(offset.value()))
+        var takes: List[String] = ["format", "device"]
+        var uses: List[String] = ["data", "shape", "indices", "indptr"]
+        return self.held.call_with(self._ids[42], takes, uses, own^)
+
 struct LaplacianNd(Movable):
     """The Laplacian of a rectangular grid, SciPy's LaplacianNd(grid_shape, boundary_conditions=, dtype=): its product with a vector or a block of them (a call, matvec, matmat or dot), the matrix itself in dtype, dense or sparse, and its eigenvalues and eigenvectors from their formulas."""
 
@@ -6778,10 +18735,11 @@ struct aslinearoperator(Movable):
     var held: HeldFit
     var _ids: List[Int]
 
-    def __init__(out self, var A: FunctionArray, device: Optional[String] = None) raises:
+    def __init__(out self, var A: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
         """Fits once and holds the answer: A, device; the arrays are moved in."""
         var held = HeldFit()
-        held.put_array("A", A^)
+        if A:
+            held.put_array("A", A.take())
         if device:
             held.put("device", named_text(device.value()))
         var fit_arrays: List[String] = ["A"]
@@ -8407,6 +20365,647 @@ def rigid_transform_identity(num: Optional[Int] = None, var shape: Optional[Func
     var integers: List[String] = List[String]()
     held.keep(got^, keeps, numbers, integers)
     return RigidTransform(wrapped=held^)
+
+struct poly1d(Movable):
+    """A polynomial in one variable, numpy's poly1d(c_or_r, r): given by its coefficients, the highest power first, or with r=True by its zeros. legendre, jacobi and scipy.special's other orthogonal polynomials answer one with their Gauss rule beside it, SciPy's orthopoly1d: nodes, weights (a row of zero, weight, weight over the weight function for each), limits, normcoef and monic. Called with points it gives the values, an orthogonal polynomial's by its own recurrence at any degree. +, -, * with polynomials and numbers, / by a number, ** (the method power), and deriv, integ and polydiv answer polynomials of their coefficients alone, as numpy's do. coef holds the coefficients, coefficient(k) is that of x^k (numpy's p[k]), r (or roots) the zeros and order the degree; compose(q) is the polynomial p(q(x)), equal(q) whether the two are one, and weight_func(x) the weight function of an orthogonal polynomial, SciPy's attribute of that name. The coefficients are real, and a polynomial does not change: poly1d(p.coef) is a new one, without the zeros a sum may leave in front. A polynomial is not printed. Example: poly1d([1, 0, -1])(2) is 3."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var c_or_r: FunctionArray, r: Optional[Bool] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: c_or_r, r, variable, device; the arrays are moved in."""
+        var held = HeldFit()
+        held.put_array("c_or_r", c_or_r^)
+        if r:
+            held.put("r", named_bool(r.value()))
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["c_or_r"]
+        var fit_values: List[String] = ["r", "variable", "device"]
+        var got = held.fit(function_id(_FN_SPECIAL_POLY1D_COEFFICIENTS), fit_arrays, fit_values)
+        var holds: List[String] = ["device"]
+        held.hold(holds)
+        var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = ["monic"]
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_SPECIAL_POLY1D_VALUE), function_id(_FN_SPECIAL_POLY1D_ORDER), function_id(_FN_SPECIAL_POLY1D_ROOTS), function_id(_FN_SPECIAL_POLY1D_ROOTS), function_id(_FN_SPECIAL_POLY1D_DERIV), function_id(_FN_SPECIAL_POLY1D_INTEG), function_id(_FN_SPECIAL_POLY1D_ADD), function_id(_FN_SPECIAL_POLY1D_SUBTRACT), function_id(_FN_SPECIAL_POLY1D_SUBTRACT_FROM), function_id(_FN_SPECIAL_POLY1D_MULTIPLY), function_id(_FN_SPECIAL_POLY1D_DIVIDE), function_id(_FN_SPECIAL_POLY1D_NEGATIVE), function_id(_FN_SPECIAL_POLY1D_POWER), function_id(_FN_SPECIAL_POLY1D_POLYDIV), function_id(_FN_SPECIAL_POLY1D_COMPOSE), function_id(_FN_SPECIAL_POLY1D_COEFFICIENT), function_id(_FN_SPECIAL_POLY1D_EQUAL), function_id(_FN_SPECIAL_POLY1D_WEIGHT_FUNC)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_SPECIAL_POLY1D_VALUE), function_id(_FN_SPECIAL_POLY1D_ORDER), function_id(_FN_SPECIAL_POLY1D_ROOTS), function_id(_FN_SPECIAL_POLY1D_ROOTS), function_id(_FN_SPECIAL_POLY1D_DERIV), function_id(_FN_SPECIAL_POLY1D_INTEG), function_id(_FN_SPECIAL_POLY1D_ADD), function_id(_FN_SPECIAL_POLY1D_SUBTRACT), function_id(_FN_SPECIAL_POLY1D_SUBTRACT_FROM), function_id(_FN_SPECIAL_POLY1D_MULTIPLY), function_id(_FN_SPECIAL_POLY1D_DIVIDE), function_id(_FN_SPECIAL_POLY1D_NEGATIVE), function_id(_FN_SPECIAL_POLY1D_POWER), function_id(_FN_SPECIAL_POLY1D_POLYDIV), function_id(_FN_SPECIAL_POLY1D_COMPOSE), function_id(_FN_SPECIAL_POLY1D_COEFFICIENT), function_id(_FN_SPECIAL_POLY1D_EQUAL), function_id(_FN_SPECIAL_POLY1D_WEIGHT_FUNC)]
+
+    def __call__(mut self, var val: FunctionArray) raises -> FunctionOutputs:
+        """The values of a polynomial at points: by its family's own recurrence where it has an evaluation (those of eval_legendre, eval_jacobi and the others, times the polynomial's factor), else by Horner's rule on its coefficients. In a session it has a gradient in x and, without an evaluation, in coef. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", val^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef", "evaluation"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def order(mut self) raises -> FunctionOutputs:
+        """The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def r(mut self) raises -> FunctionOutputs:
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef", "nodes"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def roots(mut self) raises -> FunctionOutputs:
+        """The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef, refused where roots meet. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef", "nodes"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def deriv(mut self, m: Optional[Int] = None) raises -> poly1d:
+        """The m-th derivative of a polynomial (numpy.polyder); one coefficient, 0, where m is above the degree. With what the object holds."""
+        var own = HeldFit()
+        if m:
+            own.put("m", named_int(m.value()))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[4], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def integ(mut self, m: Optional[Int] = None, var k: Optional[FunctionArray] = None) raises -> poly1d:
+        """The m-th antiderivative of a polynomial (numpy.polyint), with the constants of integration k: one for every integral, or m of them in the order they come in; None is 0. With what the object holds."""
+        var own = HeldFit()
+        if m:
+            own.put("m", named_int(m.value()))
+        if k:
+            own.put_array("k", k.take())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def add(mut self, var other: FunctionArray) raises -> poly1d:
+        """The sum of two polynomials, or of a polynomial and a number: as many coefficients as the longer has. A leading coefficient that the sum makes 0 stays. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def subtract(mut self, var other: FunctionArray) raises -> poly1d:
+        """A polynomial less another, or less a number. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def subtract_from(mut self, var other: FunctionArray) raises -> poly1d:
+        """Another polynomial, or a number, less this one: other - coef. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[8], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def multiply(mut self, var other: FunctionArray) raises -> poly1d:
+        """The product of two polynomials, or of a polynomial and a number. coef may hold a polynomial a row, (B, n), and other then one for all of them or a row for each: the products are rows. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[9], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def divide(mut self, var other: FunctionArray) raises -> poly1d:
+        """A polynomial divided by a number; poly1d_polydiv divides by a polynomial. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[10], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def negative(mut self) raises -> poly1d:
+        """A polynomial with the other sign. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[11], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def power(mut self, k: Int) raises -> poly1d:
+        """A whole power of a polynomial, by its squares; the power 0 is 1. With what the object holds."""
+        var own = HeldFit()
+        own.put("k", named_int(k))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[12], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def polydiv(mut self, var other: FunctionArray) raises -> FunctionOutputs:
+        """The quotient and the remainder of a polynomial by another (numpy.polydiv): coef is q times other plus r. The remainder has as many coefficients as other less one, its leading zeros kept; by a number it is one 0, and by a longer polynomial it is coef itself and the quotient 0. other leads with a number that is not 0. coef may hold a polynomial a row, (B, n), and other then one for all of them or a row for each: q and r are rows, and the divisions run at once. In a session q and r have gradients in both. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        return self.held.call_with(self._ids[13], takes, uses, own^)
+
+    def compose(mut self, var other: FunctionArray) raises -> poly1d:
+        """A polynomial of a polynomial, numpy's p(q): the coefficients of coef(other(x)). In a session it has a gradient in both. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return poly1d(wrapped=made^)
+
+    def coefficient(mut self, k: Int) raises -> FunctionOutputs:
+        """The coefficient of x^k, numpy's p[k]: 0 for a k above the degree or below 0. In a session it has a gradient in coef. With what the object holds."""
+        var own = HeldFit()
+        own.put("k", named_int(k))
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        return self.held.call_with(self._ids[15], takes, uses, own^)
+
+    def equal(mut self, var other: FunctionArray) raises -> FunctionOutputs:
+        """Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("other", other^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        return self.held.call_with(self._ids[16], takes, uses, own^)
+
+    def weight_func(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["evaluation"]
+        return self.held.call_with(self._ids[17], takes, uses, own^)
+
+    def __mul__(mut self, other: Self) raises -> Self:
+        """`multiply` with the other object's arrays."""
+        var operand: List[String] = ["coef"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[9], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __mul__(mut self, var other: FunctionArray) raises -> Self:
+        """`multiply`."""
+        return self.multiply(other^)
+
+    def __rmul__(mut self, var other: FunctionArray) raises -> Self:
+        """`multiply`."""
+        return self.multiply(other^)
+
+    def __add__(mut self, other: Self) raises -> Self:
+        """`add` with the other object's arrays."""
+        var operand: List[String] = ["coef"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __add__(mut self, var other: FunctionArray) raises -> Self:
+        """`add`."""
+        return self.add(other^)
+
+    def __radd__(mut self, var other: FunctionArray) raises -> Self:
+        """`add`."""
+        return self.add(other^)
+
+    def __sub__(mut self, other: Self) raises -> Self:
+        """`subtract` with the other object's arrays."""
+        var operand: List[String] = ["coef"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[7], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __sub__(mut self, var other: FunctionArray) raises -> Self:
+        """`subtract`."""
+        return self.subtract(other^)
+
+    def __rsub__(mut self, var other: FunctionArray) raises -> Self:
+        """`subtract_from`."""
+        return self.subtract_from(other^)
+
+    def __neg__(mut self) raises -> Self:
+        """`negative`."""
+        return self.negative()
+
+    def __truediv__(mut self, var other: FunctionArray) raises -> Self:
+        """`divide`."""
+        return self.divide(other^)
+
+    def __call__(mut self, other: Self) raises -> Self:
+        """`compose` with the other object's arrays."""
+        var operand: List[String] = ["coef"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[14], takes, uses, own^)
+        var keeps: List[String] = ["coef"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        var drops: List[String] = ["nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+        return Self(wrapped=self.held.answered(got^, keeps, numbers, integers, drops))
+
+    def __truediv__(mut self, other: Self) raises -> FunctionOutputs:
+        """`polydiv` with the other object's arrays."""
+        var operand: List[String] = ["coef"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var own = other.held.lent(operand, targets)
+        return self.held.call_with(self._ids[13], takes, uses, own^)
+
+    def __eq__(mut self, other: Self) raises -> Bool:
+        """`equal` with the other object's arrays."""
+        var operand: List[String] = ["coef"]
+        var targets: List[String] = ["other"]
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["coef"]
+        var own = other.held.lent(operand, targets)
+        var got = self.held.call_with(self._ids[16], takes, uses, own^)
+        return got.flag("equal")
+
+    def __ne__(mut self, other: Self) raises -> Bool:
+        """Whether `equal` says no."""
+        return not self.__eq__(other)
+
+    def __getitem__(mut self, k: Int) raises -> FunctionOutputs:
+        """`coefficient`."""
+        return self.coefficient(k)
+
+def legendre(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The Legendre polynomial of degree n, orthogonal on [-1, 1] with the weight 1 (scipy.special.legendre): its coefficients, its zeros and the Gauss rule on them, and its norm, sqrt(2 / (2 n + 1)). Called with points it gives the values that eval_legendre gives, which keep their digits at any degree; the coefficients of a high degree are large and of both signs. Example: legendre(2) has the coefficients 1.5, 0, -0.5. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_LEGENDRE), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def chebyt(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The Chebyshev polynomial of the first kind T_n, orthogonal on [-1, 1] with the weight 1 / sqrt(1 - x^2) (scipy.special.chebyt). Its norm is sqrt(pi / 2), sqrt(pi) at degree 0. Called with points it gives eval_chebyt's values. Example: chebyt(2) has the coefficients 2, 0, -1. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_CHEBYT), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def chebyu(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The Chebyshev polynomial of the second kind U_n, orthogonal on [-1, 1] with the weight sqrt(1 - x^2) (scipy.special.chebyu). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_chebyu's values. Example: chebyu(2) has the coefficients 4, 0, -1. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_CHEBYU), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def chebyc(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The Chebyshev polynomial of the first kind on [-2, 2], C_n(x) = 2 T_n(x / 2), orthogonal with the weight 1 / sqrt(1 - x^2 / 4) (scipy.special.chebyc). Its norm is 2 sqrt(pi); at degree 0, where the polynomial is 2, normcoef is SciPy's 2 sqrt(8 pi). Called with points it gives eval_chebyc's values. Example: chebyc(2) has the coefficients 1, 0, -2. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_CHEBYC), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def chebys(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), orthogonal with the weight sqrt(1 - x^2 / 4) (scipy.special.chebys). Its norm is sqrt(pi). Called with points it gives eval_chebys's values. Example: chebys(2) has the coefficients 1, 0, -1. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_CHEBYS), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def jacobi(n: Int, alpha: Float64, beta: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The Jacobi polynomial of degree n and the parameters alpha and beta, both above -1, orthogonal on [-1, 1] with the weight (1 - x)^alpha (1 + x)^beta (scipy.special.jacobi). Called with points it gives eval_jacobi's values; to differentiate in alpha or beta call eval_jacobi in a session. Example: jacobi(1, 1.0, 0.0) has the coefficients 1.5, 0.5. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    held.put("alpha", named_float(alpha))
+    held.put("beta", named_float(beta))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "alpha", "beta", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_JACOBI), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def laguerre(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The Laguerre polynomial of degree n, orthogonal on [0, inf) with the weight exp(-x) (scipy.special.laguerre). Its norm is 1. Called with points it gives eval_laguerre's values. Example: laguerre(2) has the coefficients 0.5, -2, 1. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_LAGUERRE), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def genlaguerre(n: Int, alpha: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. Example: genlaguerre(1, 1.0) has the coefficients -1, 2. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    held.put("alpha", named_float(alpha))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "alpha", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_GENLAGUERRE), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def hermite(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The physicists' Hermite polynomial H_n, orthogonal on the whole line with the weight exp(-x^2) (scipy.special.hermite). Its norm is sqrt(2^n n! sqrt(pi)). Called with points it gives eval_hermite's values. Example: hermite(2) has the coefficients 4, 0, -2. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_HERMITE), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def hermitenorm(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The probabilists' Hermite polynomial He_n, orthogonal on the whole line with the weight exp(-x^2 / 2) (scipy.special.hermitenorm). Its leading coefficient is 1 and its norm sqrt(n! sqrt(2 pi)). Called with points it gives eval_hermitenorm's values. Example: hermitenorm(2) has the coefficients 1, 0, -1. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_HERMITENORM), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def gegenbauer(n: Int, alpha: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    held.put("alpha", named_float(alpha))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "alpha", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_GEGENBAUER), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def sh_legendre(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1] with the weight 1 (scipy.special.sh_legendre). Its norm is sqrt(1 / (2 n + 1)). Called with points it gives eval_sh_legendre's values. Example: sh_legendre(2) has the coefficients 6, -6, 1. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_SH_LEGENDRE), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def sh_chebyt(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The shifted Chebyshev polynomial of the first kind T_n(2 x - 1), orthogonal on [0, 1] with the weight 1 / sqrt(x - x^2) (scipy.special.sh_chebyt). Its norm is sqrt(pi / 2); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyt's values. Example: sh_chebyt(2) has the coefficients 8, -8, 1. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_SH_CHEBYT), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def sh_chebyu(n: Int, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The shifted Chebyshev polynomial of the second kind U_n(2 x - 1), orthogonal on [0, 1] with the weight sqrt(x - x^2) (scipy.special.sh_chebyu). Its norm is sqrt(pi / 8); normcoef is SciPy's 1 at degree 0. Called with points it gives eval_sh_chebyu's values. Example: sh_chebyu(1) has the coefficients 4, -2. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_SH_CHEBYU), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
+
+def sh_jacobi(n: Int, p: Float64, q: Float64, monic: Optional[Bool] = None, device: Optional[String] = None) raises -> poly1d:
+    """The shifted Jacobi polynomial G_n(p, q, x) of degree n, orthogonal on [0, 1] with the weight (1 - x)^(p - q) x^(q - 1), p - q above -1 and q above 0 (scipy.special.sh_jacobi). Its leading coefficient is 1. Called with points it gives eval_sh_jacobi's values. Example: sh_jacobi(1, 3.0, 2.0) has the coefficients 1, -0.5. The arrays are moved in."""
+    var held = HeldFit()
+    held.put("n", named_int(n))
+    held.put("p", named_float(p))
+    held.put("q", named_float(q))
+    if monic:
+        held.put("monic", named_bool(monic.value()))
+    if device:
+        held.put("device", named_text(device.value()))
+    var fit_arrays: List[String] = List[String]()
+    var fit_values: List[String] = ["n", "p", "q", "monic", "device"]
+    var got = held.fit(function_id(FN_SPECIAL_SH_JACOBI), fit_arrays, fit_values)
+    var holds: List[String] = ["device"]
+    held.hold(holds)
+    var keeps: List[String] = ["coef", "nodes", "weights", "limits", "normcoef", "monic", "evaluation"]
+    var numbers: List[String] = List[String]()
+    var integers: List[String] = ["monic"]
+    held.keep(got^, keeps, numbers, integers)
+    return poly1d(wrapped=held^)
 
 struct Covariance(Movable):
     """A covariance matrix given by a factor of it, as scipy.stats.Covariance: made by Covariance.from_diagonal, from_precision, from_cholesky or from_eigendecomposition, and given to stats.multivariate_normal in the place of cov, which then whitens its points and colorizes its draws by that factor and takes no matrix apart. It holds one array, `parts`. Example: stats.multivariate_normal.logpdf([1, 2], [0, 0], Covariance.from_diagonal([1, 4]))."""
@@ -12184,3 +24783,681 @@ def interval_censored(var low: FunctionArray, var high: FunctionArray, device: O
     var integers: List[String] = List[String]()
     held.keep(got^, keeps, numbers, integers)
     return CensoredData(wrapped=held^)
+
+struct NumericalInversePolynomial(Movable):
+    """Random variates of a continuous distribution by a fast quantile function made from its density alone, SciPy's NumericalInversePolynomial(dist, order=, u_resolution=): the setup cuts the density's mass into pieces whose inverse is a polynomial, and ppf, cdf, rvs and qrvs read them. dist is a distribution of mojolearn.stats; a density of your own is pdf, a mojolearn.optimize.UserObjective over a saved program, and cdf, needed by u_error alone, its distribution function. The draws are those of random_state, given here, to one rvs call, or by set_random_state for the calls after it: rvs() of one sampler gives the same draws until it is set anew. Example: s = NumericalInversePolynomial(stats.make_distribution('gamma', 2)); s.ppf(0.5); s.rvs(1000, random_state=7)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dist: Optional[FunctionArray] = None, mode: Optional[Float64] = None, center: Optional[Float64] = None, var domain: Optional[FunctionArray] = None, order: Optional[Int] = None, u_resolution: Optional[Float64] = None, random_state: Optional[Value] = None, pdf: Optional[Value] = None, cdf: Optional[Value] = None, var args: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dist, mode, center, domain, order, u_resolution, random_state, pdf, cdf, args, device; the arrays are moved in."""
+        var held = HeldFit()
+        if dist:
+            held.put_array("dist", dist.take())
+        if mode:
+            held.put("mode", named_float(mode.value()))
+        if center:
+            held.put("center", named_float(center.value()))
+        if domain:
+            held.put_array("domain", domain.take())
+        if order:
+            held.put("order", named_int(order.value()))
+        if u_resolution:
+            held.put("u_resolution", named_float(u_resolution.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if pdf:
+            held.put("pdf", pdf.value().named())
+        if cdf:
+            held.put("cdf", cdf.value().named())
+        if args:
+            held.put_array("args", args.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["dist", "domain", "args"]
+        var fit_values: List[String] = ["mode", "center", "order", "u_resolution", "pdf", "device"]
+        var got = held.fit(function_id(_FN_STATS_SAMPLING_NUMERICAL_INVERSE_POLYNOMIAL), fit_arrays, fit_values)
+        var holds: List[String] = ["dist", "random_state", "pdf", "cdf", "args", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["table"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STATS_SAMPLING_INVERSE_PPF), function_id(_FN_STATS_SAMPLING_INVERSE_CDF), function_id(_FN_STATS_SAMPLING_SAMPLER_RVS), function_id(_FN_STATS_SAMPLING_INVERSE_QRVS), function_id(_FN_STATS_SAMPLING_INVERSE_U_ERROR), function_id(_FN_STATS_SAMPLING_SAMPLER_INTERVALS), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STATS_SAMPLING_INVERSE_PPF), function_id(_FN_STATS_SAMPLING_INVERSE_CDF), function_id(_FN_STATS_SAMPLING_SAMPLER_RVS), function_id(_FN_STATS_SAMPLING_INVERSE_QRVS), function_id(_FN_STATS_SAMPLING_INVERSE_U_ERROR), function_id(_FN_STATS_SAMPLING_SAMPLER_INTERVALS), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def ppf(mut self, var u: FunctionArray) raises -> FunctionOutputs:
+        """The quantiles by an inverse's table, the ppf method of scipy.stats.sampling's numerical inverses, float64: the ends of the domain at 0 and 1, NaN outside. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("u", u^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def cdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The distribution function by an inverse's table, the cdf method of scipy.stats.sampling.NumericalInversePolynomial, float64: the probability whose quantile by the table is x, so cdf(ppf(u)) is u to rounding. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def rvs(mut self, size: Optional[Value] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random draws of a continuous sampler, the rvs method of scipy.stats.sampling's classes, float64. A table of an inverse takes one uniform a draw. A table of a hat or of a ratio of uniforms tries candidates of the draw's own stream until one is accepted, and asks the density it was made of: give it again as dist or pdf. Draw i depends on random_state and i alone, so a longer call begins with a shorter one's draws, and every device gives the same (they are not NumPy's). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        if random_state:
+            own.put_given("random_state", random_state.value().named())
+        var takes: List[String] = ["random_state", "pdf", "device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def qrvs(mut self, size: Optional[Value] = None, d: Optional[Int] = None, qmc_engine: Optional[Value] = None) raises -> FunctionOutputs:
+        """Quasi-random draws of an inverse, the qrvs method of scipy.stats.sampling's numerical inverses, float64: the quantiles of the next points of a stats.qmc engine, whose mean over a smooth function errs by about 1 / n and not 1 / sqrt(n). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        if d:
+            own.put("d", named_int(d.value()))
+        if qmc_engine:
+            own.put("qmc_engine", qmc_engine.value().named())
+        var takes: List[String] = ["random_state", "device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def u_error(mut self, sample_size: Optional[Int] = None) raises -> FunctionOutputs:
+        """How far an inverse's table is off, the u_error method of scipy.stats.sampling's numerical inverses: the largest and the mean |cdf(ppf(u)) - u| over sample_size uniform numbers, by the exact distribution function, of dist or given as cdf. With what the object holds."""
+        var own = HeldFit()
+        if sample_size:
+            own.put("sample_size", named_int(sample_size.value()))
+        var takes: List[String] = ["cdf", "random_state", "device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def intervals(mut self) raises -> FunctionOutputs:
+        """The number of pieces of an inverse's table, the intervals attribute of scipy.stats.sampling's numerical inverses. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def set_random_state(mut self, random_state: Optional[Value] = None) raises -> NumericalInversePolynomial:
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if random_state:
+            own.put("seed", random_state.value().named())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["random_state"]
+        var numbers: List[String] = ["random_state"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return NumericalInversePolynomial(wrapped=made^)
+
+struct NumericalInverseHermite(Movable):
+    """Random variates of a continuous distribution by a fast quantile function made from its distribution function, SciPy's NumericalInverseHermite(dist, order=, u_resolution=): Hermite polynomials of order 1 (cdf alone), 3 (the density too) or 5 (its derivative too). dist is a distribution of mojolearn.stats; of your own give cdf, pdf and dpdf, each a mojolearn.optimize.UserObjective over a saved program. Example: s = NumericalInverseHermite(stats.make_distribution('norm')); s.ppf(0.975) is 1.95996."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dist: Optional[FunctionArray] = None, var domain: Optional[FunctionArray] = None, order: Optional[Int] = None, u_resolution: Optional[Float64] = None, var construction_points: Optional[FunctionArray] = None, random_state: Optional[Value] = None, pdf: Optional[Value] = None, dpdf: Optional[Value] = None, cdf: Optional[Value] = None, var args: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dist, domain, order, u_resolution, construction_points, random_state, pdf, dpdf, cdf, args, device; the arrays are moved in."""
+        var held = HeldFit()
+        if dist:
+            held.put_array("dist", dist.take())
+        if domain:
+            held.put_array("domain", domain.take())
+        if order:
+            held.put("order", named_int(order.value()))
+        if u_resolution:
+            held.put("u_resolution", named_float(u_resolution.value()))
+        if construction_points:
+            held.put_array("construction_points", construction_points.take())
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if pdf:
+            held.put("pdf", pdf.value().named())
+        if dpdf:
+            held.put("dpdf", dpdf.value().named())
+        if cdf:
+            held.put("cdf", cdf.value().named())
+        if args:
+            held.put_array("args", args.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["dist", "domain", "construction_points", "args"]
+        var fit_values: List[String] = ["order", "u_resolution", "pdf", "dpdf", "cdf", "device"]
+        var got = held.fit(function_id(_FN_STATS_SAMPLING_NUMERICAL_INVERSE_HERMITE), fit_arrays, fit_values)
+        var holds: List[String] = ["dist", "random_state", "pdf", "cdf", "args", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["table"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STATS_SAMPLING_INVERSE_PPF), function_id(_FN_STATS_SAMPLING_SAMPLER_RVS), function_id(_FN_STATS_SAMPLING_INVERSE_QRVS), function_id(_FN_STATS_SAMPLING_INVERSE_U_ERROR), function_id(_FN_STATS_SAMPLING_INVERSE_MIDPOINT_ERROR), function_id(_FN_STATS_SAMPLING_SAMPLER_INTERVALS), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STATS_SAMPLING_INVERSE_PPF), function_id(_FN_STATS_SAMPLING_SAMPLER_RVS), function_id(_FN_STATS_SAMPLING_INVERSE_QRVS), function_id(_FN_STATS_SAMPLING_INVERSE_U_ERROR), function_id(_FN_STATS_SAMPLING_INVERSE_MIDPOINT_ERROR), function_id(_FN_STATS_SAMPLING_SAMPLER_INTERVALS), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def ppf(mut self, var u: FunctionArray) raises -> FunctionOutputs:
+        """The quantiles by an inverse's table, the ppf method of scipy.stats.sampling's numerical inverses, float64: the ends of the domain at 0 and 1, NaN outside. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("u", u^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def rvs(mut self, size: Optional[Value] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random draws of a continuous sampler, the rvs method of scipy.stats.sampling's classes, float64. A table of an inverse takes one uniform a draw. A table of a hat or of a ratio of uniforms tries candidates of the draw's own stream until one is accepted, and asks the density it was made of: give it again as dist or pdf. Draw i depends on random_state and i alone, so a longer call begins with a shorter one's draws, and every device gives the same (they are not NumPy's). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        if random_state:
+            own.put_given("random_state", random_state.value().named())
+        var takes: List[String] = ["random_state", "pdf", "device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def qrvs(mut self, size: Optional[Value] = None, d: Optional[Int] = None, qmc_engine: Optional[Value] = None) raises -> FunctionOutputs:
+        """Quasi-random draws of an inverse, the qrvs method of scipy.stats.sampling's numerical inverses, float64: the quantiles of the next points of a stats.qmc engine, whose mean over a smooth function errs by about 1 / n and not 1 / sqrt(n). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        if d:
+            own.put("d", named_int(d.value()))
+        if qmc_engine:
+            own.put("qmc_engine", qmc_engine.value().named())
+        var takes: List[String] = ["random_state", "device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def u_error(mut self, sample_size: Optional[Int] = None) raises -> FunctionOutputs:
+        """How far an inverse's table is off, the u_error method of scipy.stats.sampling's numerical inverses: the largest and the mean |cdf(ppf(u)) - u| over sample_size uniform numbers, by the exact distribution function, of dist or given as cdf. With what the object holds."""
+        var own = HeldFit()
+        if sample_size:
+            own.put("sample_size", named_int(sample_size.value()))
+        var takes: List[String] = ["cdf", "random_state", "device"]
+        return self.held.call(self._ids[3], takes, own^)
+
+    def midpoint_error(mut self) raises -> FunctionOutputs:
+        """The largest error found where an inverse's pieces were judged, the midpoint_error attribute of scipy.stats.sampling.NumericalInverseHermite: |cdf(ppf(u)) - u| at the middle of a piece's probabilities. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def intervals(mut self) raises -> FunctionOutputs:
+        """The number of pieces of an inverse's table, the intervals attribute of scipy.stats.sampling's numerical inverses. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+    def set_random_state(mut self, random_state: Optional[Value] = None) raises -> NumericalInverseHermite:
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if random_state:
+            own.put("seed", random_state.value().named())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[6], takes, uses, own^)
+        var keeps: List[String] = ["random_state"]
+        var numbers: List[String] = ["random_state"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return NumericalInverseHermite(wrapped=made^)
+
+struct FastGeneratorInversion(Movable):
+    """Fast random variates of a distribution of mojolearn.stats by numerical inversion, SciPy's FastGeneratorInversion(dist): order 5 and an error in the probability under 1e-10. loc and scale are read from the distribution, as in SciPy: those of stats.make_distribution(stats.gamma(2, loc=1, scale=3)) are 1 and 3; given as arguments they stand in their place. loc, scale and random_state are attributes that may be set, and the draws, the quantiles and the support follow with no new setup. No list limits the distributions or their shape parameters: the error is measured as the table is made. Example: g = FastGeneratorInversion(stats.make_distribution('gamma', 2), scale=3); g.rvs(1000); g.evaluate_error()."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dist: Optional[FunctionArray] = None, var domain: Optional[FunctionArray] = None, ignore_shape_range: Optional[Bool] = None, random_state: Optional[Value] = None, var loc: Optional[FunctionArray] = None, var scale: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dist, domain, ignore_shape_range, random_state, loc, scale, device; the arrays are moved in."""
+        var held = HeldFit()
+        if dist:
+            held.put_array("dist", dist.take())
+        if domain:
+            held.put_array("domain", domain.take())
+        if ignore_shape_range:
+            held.put("ignore_shape_range", named_bool(ignore_shape_range.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if loc:
+            held.put_array("loc", loc.take())
+        if scale:
+            held.put_array("scale", scale.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["dist", "domain", "loc", "scale"]
+        var fit_values: List[String] = ["ignore_shape_range", "device"]
+        var got = held.fit(function_id(_FN_STATS_SAMPLING_FAST_GENERATOR_INVERSION), fit_arrays, fit_values)
+        var holds: List[String] = ["dist", "random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["table", "loc", "scale"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STATS_SAMPLING_INVERSE_PPF), function_id(_FN_STATS_SAMPLING_INVERSE_CDF), function_id(_FN_STATS_SAMPLING_SAMPLER_RVS), function_id(_FN_STATS_SAMPLING_INVERSE_QRVS), function_id(_FN_STATS_SAMPLING_FAST_INVERSION_EVALUATE_ERROR), function_id(_FN_STATS_SAMPLING_INVERSE_SUPPORT)]
+
+    def ppf(mut self, var q: FunctionArray) raises -> FunctionOutputs:
+        """The quantiles by an inverse's table, the ppf method of scipy.stats.sampling's numerical inverses, float64: the ends of the domain at 0 and 1, NaN outside. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("u", q^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table", "loc", "scale"]
+        return self.held.call_with(self._ids[0], takes, uses, own^)
+
+    def cdf(mut self, var x: FunctionArray) raises -> FunctionOutputs:
+        """The distribution function by an inverse's table, the cdf method of scipy.stats.sampling.NumericalInversePolynomial, float64: the probability whose quantile by the table is x, so cdf(ppf(u)) is u to rounding. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("x", x^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table", "loc", "scale"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def rvs(mut self, size: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random draws of a continuous sampler, the rvs method of scipy.stats.sampling's classes, float64. A table of an inverse takes one uniform a draw. A table of a hat or of a ratio of uniforms tries candidates of the draw's own stream until one is accepted, and asks the density it was made of: give it again as dist or pdf. Draw i depends on random_state and i alone, so a longer call begins with a shorter one's draws, and every device gives the same (they are not NumPy's). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        var takes: List[String] = ["random_state", "device"]
+        return self.held.call(self._ids[2], takes, own^)
+
+    def qrvs(mut self, size: Optional[Value] = None, d: Optional[Int] = None, qmc_engine: Optional[Value] = None) raises -> FunctionOutputs:
+        """Quasi-random draws of an inverse, the qrvs method of scipy.stats.sampling's numerical inverses, float64: the quantiles of the next points of a stats.qmc engine, whose mean over a smooth function errs by about 1 / n and not 1 / sqrt(n). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        if d:
+            own.put("d", named_int(d.value()))
+        if qmc_engine:
+            own.put("qmc_engine", qmc_engine.value().named())
+        var takes: List[String] = ["random_state", "device"]
+        var uses: List[String] = ["table", "loc", "scale"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def evaluate_error(mut self, size: Optional[Int] = None, random_state: Optional[Value] = None, x_error: Optional[Bool] = None) raises -> FunctionOutputs:
+        """How far a FastGeneratorInversion is off, scipy.stats.sampling.FastGeneratorInversion.evaluate_error(size, random_state, x_error): the largest |cdf(ppf(u)) - u| over size uniform numbers, and with x_error the largest distance of ppf(u) from the distribution's own quantile, over the quantile's size where that is above 1. With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", named_int(size.value()))
+        if random_state:
+            own.put_given("random_state", random_state.value().named())
+        if x_error:
+            own.put("x_error", named_bool(x_error.value()))
+        var takes: List[String] = ["random_state", "device"]
+        return self.held.call(self._ids[4], takes, own^)
+
+    def support(mut self) raises -> FunctionOutputs:
+        """The ends of the numbers an inverse answers, the support method of scipy.stats.sampling.FastGeneratorInversion, shifted and scaled. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table", "loc", "scale"]
+        return self.held.call_with(self._ids[5], takes, uses, own^)
+
+struct TransformedDensityRejection(Movable):
+    """Random variates of a continuous distribution by rejection from tangents of its transformed density, SciPy's TransformedDensityRejection(dist, c=, construction_points=): exact draws of a density whose -1 / sqrt (c = -0.5) or logarithm (c = 0) is concave, with a short setup, and almost none of them needing a value of the density. dist is a distribution of mojolearn.stats; of your own give pdf and its derivative dpdf, each a mojolearn.optimize.UserObjective over a saved program. Example: s = TransformedDensityRejection(stats.make_distribution('norm')); s.rvs(1000); s.squeeze_hat_ratio."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dist: Optional[FunctionArray] = None, mode: Optional[Float64] = None, center: Optional[Float64] = None, var domain: Optional[FunctionArray] = None, c: Optional[Float64] = None, var construction_points: Optional[FunctionArray] = None, use_dars: Optional[Bool] = None, max_squeeze_hat_ratio: Optional[Float64] = None, random_state: Optional[Value] = None, pdf: Optional[Value] = None, dpdf: Optional[Value] = None, var args: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dist, mode, center, domain, c, construction_points, use_dars, max_squeeze_hat_ratio, random_state, pdf, dpdf, args, device; the arrays are moved in."""
+        var held = HeldFit()
+        if dist:
+            held.put_array("dist", dist.take())
+        if mode:
+            held.put("mode", named_float(mode.value()))
+        if center:
+            held.put("center", named_float(center.value()))
+        if domain:
+            held.put_array("domain", domain.take())
+        if c:
+            held.put("c", named_float(c.value()))
+        if construction_points:
+            held.put_array("construction_points", construction_points.take())
+        if use_dars:
+            held.put("use_dars", named_bool(use_dars.value()))
+        if max_squeeze_hat_ratio:
+            held.put("max_squeeze_hat_ratio", named_float(max_squeeze_hat_ratio.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if pdf:
+            held.put("pdf", pdf.value().named())
+        if dpdf:
+            held.put("dpdf", dpdf.value().named())
+        if args:
+            held.put_array("args", args.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["dist", "domain", "construction_points", "args"]
+        var fit_values: List[String] = ["mode", "center", "c", "use_dars", "max_squeeze_hat_ratio", "pdf", "dpdf", "device"]
+        var got = held.fit(function_id(_FN_STATS_SAMPLING_TRANSFORMED_DENSITY_REJECTION), fit_arrays, fit_values)
+        var holds: List[String] = ["dist", "random_state", "pdf", "args", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["table"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STATS_SAMPLING_SAMPLER_RVS), function_id(_FN_STATS_SAMPLING_HAT_PPF), function_id(_FN_STATS_SAMPLING_HAT_AREA), function_id(_FN_STATS_SAMPLING_SQUEEZE_AREA), function_id(_FN_STATS_SAMPLING_SQUEEZE_HAT_RATIO), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STATS_SAMPLING_SAMPLER_RVS), function_id(_FN_STATS_SAMPLING_HAT_PPF), function_id(_FN_STATS_SAMPLING_HAT_AREA), function_id(_FN_STATS_SAMPLING_SQUEEZE_AREA), function_id(_FN_STATS_SAMPLING_SQUEEZE_HAT_RATIO), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def rvs(mut self, size: Optional[Value] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random draws of a continuous sampler, the rvs method of scipy.stats.sampling's classes, float64. A table of an inverse takes one uniform a draw. A table of a hat or of a ratio of uniforms tries candidates of the draw's own stream until one is accepted, and asks the density it was made of: give it again as dist or pdf. Draw i depends on random_state and i alone, so a longer call begins with a shorter one's draws, and every device gives the same (they are not NumPy's). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        if random_state:
+            own.put_given("random_state", random_state.value().named())
+        var takes: List[String] = ["random_state", "pdf", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def ppf_hat(mut self, var u: FunctionArray) raises -> FunctionOutputs:
+        """The quantiles of a hat, the ppf_hat method of scipy.stats.sampling.TransformedDensityRejection, float64: the number below which the hat holds the share u of its area. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("u", u^)
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[1], takes, uses, own^)
+
+    def hat_area(mut self) raises -> FunctionOutputs:
+        """The area under a sampler's hat, the hat_area attribute of scipy.stats.sampling.TransformedDensityRejection: over the density's own area it is the candidates a draw takes. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[2], takes, uses, own^)
+
+    def squeeze_area(mut self) raises -> FunctionOutputs:
+        """The area under a sampler's squeeze, the squeeze_area attribute of scipy.stats.sampling.TransformedDensityRejection. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[3], takes, uses, own^)
+
+    def squeeze_hat_ratio(mut self) raises -> FunctionOutputs:
+        """The squeeze's area over the hat's, the squeeze_hat_ratio attribute of scipy.stats.sampling.TransformedDensityRejection: the share of the candidates accepted with no value of the density. With what the object holds."""
+        var own = HeldFit()
+        var takes: List[String] = ["device"]
+        var uses: List[String] = ["table"]
+        return self.held.call_with(self._ids[4], takes, uses, own^)
+
+    def set_random_state(mut self, random_state: Optional[Value] = None) raises -> TransformedDensityRejection:
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if random_state:
+            own.put("seed", random_state.value().named())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[5], takes, uses, own^)
+        var keeps: List[String] = ["random_state"]
+        var numbers: List[String] = ["random_state"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return TransformedDensityRejection(wrapped=made^)
+
+struct SimpleRatioUniforms(Movable):
+    """Random variates of a continuous distribution by the ratio of uniforms from its mode and area, SciPy's SimpleRatioUniforms(dist, mode=, pdf_area=, cdf_at_mode=): the shortest setup, for a density whose -1 / sqrt is concave. dist is a distribution of mojolearn.stats; a density of your own is pdf, a mojolearn.optimize.UserObjective over a saved program. Example: s = SimpleRatioUniforms(stats.make_distribution('norm'), mode=0); s.rvs(10)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dist: Optional[FunctionArray] = None, mode: Optional[Float64] = None, pdf_area: Optional[Float64] = None, var domain: Optional[FunctionArray] = None, cdf_at_mode: Optional[Float64] = None, random_state: Optional[Value] = None, pdf: Optional[Value] = None, var args: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dist, mode, pdf_area, domain, cdf_at_mode, random_state, pdf, args, device; the arrays are moved in."""
+        var held = HeldFit()
+        if dist:
+            held.put_array("dist", dist.take())
+        if mode:
+            held.put("mode", named_float(mode.value()))
+        if pdf_area:
+            held.put("pdf_area", named_float(pdf_area.value()))
+        if domain:
+            held.put_array("domain", domain.take())
+        if cdf_at_mode:
+            held.put("cdf_at_mode", named_float(cdf_at_mode.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if pdf:
+            held.put("pdf", pdf.value().named())
+        if args:
+            held.put_array("args", args.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["dist", "domain", "args"]
+        var fit_values: List[String] = ["mode", "pdf_area", "cdf_at_mode", "pdf", "device"]
+        var got = held.fit(function_id(_FN_STATS_SAMPLING_SIMPLE_RATIO_UNIFORMS), fit_arrays, fit_values)
+        var holds: List[String] = ["dist", "random_state", "pdf", "args", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["table"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STATS_SAMPLING_SAMPLER_RVS), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STATS_SAMPLING_SAMPLER_RVS), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def rvs(mut self, size: Optional[Value] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random draws of a continuous sampler, the rvs method of scipy.stats.sampling's classes, float64. A table of an inverse takes one uniform a draw. A table of a hat or of a ratio of uniforms tries candidates of the draw's own stream until one is accepted, and asks the density it was made of: give it again as dist or pdf. Draw i depends on random_state and i alone, so a longer call begins with a shorter one's draws, and every device gives the same (they are not NumPy's). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        if random_state:
+            own.put_given("random_state", random_state.value().named())
+        var takes: List[String] = ["random_state", "pdf", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def set_random_state(mut self, random_state: Optional[Value] = None) raises -> SimpleRatioUniforms:
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if random_state:
+            own.put("seed", random_state.value().named())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["random_state"]
+        var numbers: List[String] = ["random_state"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return SimpleRatioUniforms(wrapped=made^)
+
+struct RatioUniforms(Movable):
+    """Random variates of a density by the ratio of uniforms from a box you give, SciPy's RatioUniforms(pdf, umax=, vmin=, vmax=, c=): umax is the largest sqrt(pdf(x)), vmin and vmax the least and the largest (x - c) sqrt(pdf(x)). pdf is a mojolearn.optimize.UserObjective over a saved program, and need not integrate to 1; or give dist, a distribution of mojolearn.stats. Example: with the program of exp(-x^2 / 2), RatioUniforms(pdf, umax=1, vmin=-0.8578, vmax=0.8578).rvs(1000) draws from the normal distribution."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, umax: Float64, vmin: Float64, vmax: Float64, pdf: Optional[Value] = None, c: Optional[Float64] = None, random_state: Optional[Value] = None, var dist: Optional[FunctionArray] = None, var args: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: pdf, umax, vmin, vmax, c, random_state, dist, args, device; the arrays are moved in."""
+        var held = HeldFit()
+        if pdf:
+            held.put("pdf", pdf.value().named())
+        held.put("umax", named_float(umax))
+        held.put("vmin", named_float(vmin))
+        held.put("vmax", named_float(vmax))
+        if c:
+            held.put("c", named_float(c.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if dist:
+            held.put_array("dist", dist.take())
+        if args:
+            held.put_array("args", args.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["dist", "args"]
+        var fit_values: List[String] = ["pdf", "umax", "vmin", "vmax", "c", "device"]
+        var got = held.fit(function_id(_FN_STATS_SAMPLING_RATIO_UNIFORMS), fit_arrays, fit_values)
+        var holds: List[String] = ["pdf", "random_state", "dist", "args", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["table"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STATS_SAMPLING_SAMPLER_RVS)]
+
+    def rvs(mut self, size: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random draws of a continuous sampler, the rvs method of scipy.stats.sampling's classes, float64. A table of an inverse takes one uniform a draw. A table of a hat or of a ratio of uniforms tries candidates of the draw's own stream until one is accepted, and asks the density it was made of: give it again as dist or pdf. Draw i depends on random_state and i alone, so a longer call begins with a shorter one's draws, and every device gives the same (they are not NumPy's). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        var takes: List[String] = ["random_state", "pdf", "device"]
+        if own.lacks("size"):
+            own.put("size", named_int(1))
+        return self.held.call(self._ids[0], takes, own^)
+
+struct DiscreteAliasUrn(Movable):
+    """Random numbers with given probabilities by the alias method, SciPy's DiscreteAliasUrn(dist, domain=, urn_factor=): one look at a table a draw, however many numbers there are. dist is the vector of the probabilities of 0, 1, .., or of the numbers from domain's first; a discrete distribution of mojolearn.stats is pmf. Example: DiscreteAliasUrn([0.18, 0.02, 0.8]).rvs(10)."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dist: Optional[FunctionArray] = None, var domain: Optional[FunctionArray] = None, urn_factor: Optional[Float64] = None, random_state: Optional[Value] = None, var pmf: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dist, domain, urn_factor, random_state, pmf, device; the arrays are moved in."""
+        var held = HeldFit()
+        if dist:
+            held.put_array("dist", dist.take())
+        if domain:
+            held.put_array("domain", domain.take())
+        if urn_factor:
+            held.put("urn_factor", named_float(urn_factor.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if pmf:
+            held.put_array("pmf", pmf.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["dist", "domain", "pmf"]
+        var fit_values: List[String] = ["urn_factor", "device"]
+        var got = held.fit(function_id(_FN_STATS_SAMPLING_DISCRETE_ALIAS_URN), fit_arrays, fit_values)
+        var holds: List[String] = ["random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["table"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STATS_SAMPLING_DISCRETE_RVS), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STATS_SAMPLING_DISCRETE_RVS), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def rvs(mut self, size: Optional[Value] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random draws of a list of probabilities, the rvs method of scipy.stats.sampling.DiscreteAliasUrn and DiscreteGuideTable, int64. The two tables give different draws of the same distribution. Draw i depends on random_state and i alone, and every device gives the same (they are not NumPy's). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        if random_state:
+            own.put_given("random_state", random_state.value().named())
+        var takes: List[String] = ["random_state", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def set_random_state(mut self, random_state: Optional[Value] = None) raises -> DiscreteAliasUrn:
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if random_state:
+            own.put("seed", random_state.value().named())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[1], takes, uses, own^)
+        var keeps: List[String] = ["random_state"]
+        var numbers: List[String] = ["random_state"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DiscreteAliasUrn(wrapped=made^)
+
+struct DiscreteGuideTable(Movable):
+    """Random numbers with given probabilities by inversion with a guide table, SciPy's DiscreteGuideTable(dist, domain=, guide_factor=), whose ppf is the quantile function. dist is the vector of the probabilities of 0, 1, .., or of the numbers from domain's first; a discrete distribution of mojolearn.stats is pmf. Example: DiscreteGuideTable([0.18, 0.02, 0.8]).ppf(0.19) is 1."""
+
+    var held: HeldFit
+    var _ids: List[Int]
+
+    def __init__(out self, var dist: Optional[FunctionArray] = None, var domain: Optional[FunctionArray] = None, guide_factor: Optional[Float64] = None, random_state: Optional[Value] = None, var pmf: Optional[FunctionArray] = None, device: Optional[String] = None) raises:
+        """Fits once and holds the answer: dist, domain, guide_factor, random_state, pmf, device; the arrays are moved in."""
+        var held = HeldFit()
+        if dist:
+            held.put_array("dist", dist.take())
+        if domain:
+            held.put_array("domain", domain.take())
+        if guide_factor:
+            held.put("guide_factor", named_float(guide_factor.value()))
+        if random_state:
+            held.put("random_state", random_state.value().named())
+        if pmf:
+            held.put_array("pmf", pmf.take())
+        if device:
+            held.put("device", named_text(device.value()))
+        var fit_arrays: List[String] = ["dist", "domain", "pmf"]
+        var fit_values: List[String] = ["guide_factor", "device"]
+        var got = held.fit(function_id(_FN_STATS_SAMPLING_DISCRETE_GUIDE_TABLE), fit_arrays, fit_values)
+        var holds: List[String] = ["random_state", "device"]
+        held.hold(holds)
+        var keeps: List[String] = ["table"]
+        var numbers: List[String] = List[String]()
+        var integers: List[String] = List[String]()
+        held.keep(got^, keeps, numbers, integers)
+        self.held = held^
+        self._ids = [function_id(_FN_STATS_SAMPLING_DISCRETE_RVS), function_id(_FN_STATS_SAMPLING_GUIDE_PPF), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def __init__(out self, *, var wrapped: HeldFit) raises:
+        """The object a method answers, over what it holds."""
+        self.held = wrapped^
+        self._ids = [function_id(_FN_STATS_SAMPLING_DISCRETE_RVS), function_id(_FN_STATS_SAMPLING_GUIDE_PPF), function_id(_FN_STATS_SAMPLING_SAMPLER_RANDOM_STATE)]
+
+    def rvs(mut self, size: Optional[Value] = None, random_state: Optional[Value] = None) raises -> FunctionOutputs:
+        """Random draws of a list of probabilities, the rvs method of scipy.stats.sampling.DiscreteAliasUrn and DiscreteGuideTable, int64. The two tables give different draws of the same distribution. Draw i depends on random_state and i alone, and every device gives the same (they are not NumPy's). With what the object holds."""
+        var own = HeldFit()
+        if size:
+            own.put("size", size.value().named())
+        if random_state:
+            own.put_given("random_state", random_state.value().named())
+        var takes: List[String] = ["random_state", "device"]
+        return self.held.call(self._ids[0], takes, own^)
+
+    def ppf(mut self, var u: FunctionArray) raises -> FunctionOutputs:
+        """The quantiles of a list of probabilities by its guide table, the ppf method of scipy.stats.sampling.DiscreteGuideTable, float64: the first number whose summed probability reaches u; at 0 one below the first number, as in SciPy; NaN outside 0 to 1. With what the object holds."""
+        var own = HeldFit()
+        own.put_array("u", u^)
+        var takes: List[String] = ["device"]
+        return self.held.call(self._ids[1], takes, own^)
+
+    def set_random_state(mut self, random_state: Optional[Value] = None) raises -> DiscreteGuideTable:
+        """The seed a sampler draws with from now on, what the set_random_state method of scipy.stats.sampling's classes sets. With what the object holds: the changed object, this one stays as it is."""
+        var own = HeldFit()
+        if random_state:
+            own.put("seed", random_state.value().named())
+        var takes: List[String] = ["device"]
+        var uses: List[String] = List[String]()
+        var got = self.held.call_with(self._ids[2], takes, uses, own^)
+        var keeps: List[String] = ["random_state"]
+        var numbers: List[String] = ["random_state"]
+        var integers: List[String] = List[String]()
+        var drops: List[String] = List[String]()
+        var made = self.held.answered(got^, keeps, numbers, integers, drops)
+        return DiscreteGuideTable(wrapped=made^)
