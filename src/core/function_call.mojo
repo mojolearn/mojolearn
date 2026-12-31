@@ -136,6 +136,7 @@ from core.member_schema_types import (
     SchemaEstimator, SchemaValue, SCHEMA_VALUE_TEXT, SCHEMA_DEVICE, SCHEMA_ESTIMATOR,
     SCHEMA_VALUE_NONE,  # lane thin5-core (D3): a per-key call's var_names None
     SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_INT,  # a number that stands for an array (`function_numbers_split`)
+    SCHEMA_VALUE_ARRAY,  # lane w1277: the stand-in of a line of numbers lent on the device (`_call_body_values`)
     SCHEMA_STAGE_CONSTRUCT, SCHEMA_STAGE_FIT, SCHEMA_STAGE_FIT_X, SCHEMA_STAGE_FIT_XY, SCHEMA_STAGE_FIT_DATA,
 )
 from core.member_schema_types import SCHEMA_VALUE_ESTIMATOR  # lane core-forms (R17): the given handle
@@ -4304,6 +4305,7 @@ def _call_body_values(plan: FunctionPlan, keys: List[String], values: List[Schem
     var left_keys = List[String]()
     var left_arrays = List[FunctionView]()
     var there = List[Int]()
+    var ranks = List[Int]()
     for k in range(len(arrays)):  # small-loop(the call's arrays)
         var lent_at = -1
         if k < len(array_keys) and (arrays[k].dtype & _FUNCTION_LAYOUT_DEVICE) != 0:
@@ -4320,6 +4322,7 @@ def _call_body_values(plan: FunctionPlan, keys: List[String], values: List[Schem
         there.append(arrays[k].data)
         there.append(arrays[k].dtype)
         there.append(arrays[k].count())
+        ranks.append(arrays[k].rank)
     var rest_keys = List[String]()
     var rest_values = List[SchemaValue]()
     for k in range(len(keys)):  # small-loop(the caller's named values)
@@ -4339,10 +4342,13 @@ def _call_body_values(plan: FunctionPlan, keys: List[String], values: List[Schem
         var lent_at = there[t]
         rest_keys.append(lay.value_there_param[lent_at].copy())
         var stand = bitcast[DType.float64](Int64(lay.value_there_stand[lent_at]))
-        if lay.value_there_count[lent_at] < 0:
+        if lay.value_there_count[lent_at] < 0 or ranks[t // 4] == 0:
+            # one number, as a tensor of no axis read on the host is (autograd/function_args.mojo `fn_view_value`)
             rest_values.append(SchemaValue(SCHEMA_VALUE_FLOAT, stand, String("")))
         else:
-            rest_values.append(SchemaValue(List[Float64](length=there[t + 3], fill=stand)))
+            # a line of numbers: the array a tensor with an axis read on the host is, as many elements
+            rest_values.append(SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](length=there[t + 3], fill=stand), 0,
+                                           List[String]()))
     var given_at = List[Int]()
     var view_of = function_admit_keys(plan, rest_keys, left_keys, given_at)
     if len(given_at) == len(e.params):

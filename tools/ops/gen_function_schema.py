@@ -3061,8 +3061,11 @@ def check_device_values(gen, f, where, req):
     entry reads the param's packed word as before.
       - a NUMBER is a param of type "number" whose "value" has "float", packed as one float, never truncated: `a` is a
         free address of the request.
-      - a LIST is a param of type "number_list" packed by address: `a` is that same address (the tensor's words take the
-        place of the host list), and `c` may be the int its "aux_counts" entry already names.
+      - a LIST is a param of type "number_list", or a union with an "array" form (a solver's args), packed by address:
+        `a` is that same address (the tensor's words take the place of the host list), and `c` may be the int its
+        "aux_counts" entry already names. The host's reader is given the stand-in as one number for a tensor of no
+        axis and as an array of as many elements for one with an axis, so the param's own words (a union's form word, a
+        list's count) say what they say for such a value read on the host.
       - WHAT IS REFUSED HERE, AND WHY: any other param. A value that decides a shape or a count on the host (an order, a
         length, a size, a number of steps, a seed, a flag, a word of an enum) is read on the host, because the host sizes
         the answer and plans the launches from it before any kernel runs: a tensor given for it comes home once a call,
@@ -3094,8 +3097,11 @@ def check_device_values(gen, f, where, req):
         seen.add(v["param"])
         packs = list(gen.param_packs(p))
         if "count" in v:
-            if p.get("type") != "number_list" or packs != [("address", v["address"])]:
-                gen.problem(w, "with \"count\": a number_list param packed by address, and \"address\" is that address")
+            lines = p.get("type") == "number_list" or (p.get("type") == "union" and any(
+                isinstance(form, dict) and form.get("accept") == "array" for form in p.get("forms") or []))
+            if not lines or packs != [("address", v["address"])]:
+                gen.problem(w, "with \"count\": a number_list param, or a union with an \"array\" form (a solver's args), "
+                               "packed by address, and \"address\" is that address")
                 continue
             if not isinstance(v["count"], dict) or counted.get(v["address"]) != v["count"].get("int"):
                 int_target(gen, v["count"], w, req, "device_values[%d] count" % k)
