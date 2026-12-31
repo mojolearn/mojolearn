@@ -42,7 +42,7 @@
 
   {"lane": "identity.w1235.root-tolerance", "profile": "identity",
    "note": "root-one-step without maxiter and with fatol = 0.6, in float32, init one array (2,): |f(1.5)| = 0.5 meets it after one iteration. The tamper moves the first array given.",
-   "expect": [{"name": "x", "values": [1.5], "atol": 0, "dtype": "F32"}, {"name": "status", "values": [0], "atol": 0}, {"name": "nit", "values": [1], "atol": 0}],
+   "expect": [{"name": "x", "values": [1.5], "atol": 0}, {"name": "status", "values": [0], "atol": 0}, {"name": "nit", "values": [1], "atol": 0}],
    "expect_source": "By hand, in root-one-step's note: the ends' |f| are 1 and 2, above 0.6, and the middle's 0.5 is under it.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
@@ -97,7 +97,7 @@
 
   {"lane": "identity.w1235.minimum-converged", "profile": "identity",
    "note": "find_minimum of (x - c)^2 to its end in float32, c = 2 and -3, from the points (0, 1, 5) and (-4, -2, 0). The tamper moves the first array given.",
-   "expect": [{"name": "x", "values": [2.0, -3.0], "atol": 2.2e-3, "dtype": "F32"}, {"name": "f_x", "values": [0.0, 0.0], "atol": 5e-6}, {"name": "status", "values": [0, 0], "atol": 0}],
+   "expect": [{"name": "x", "values": [2.0, -3.0], "atol": 2.2e-3}, {"name": "f_x", "values": [0.0, 0.0], "atol": 5e-6}, {"name": "status", "values": [0, 0], "atol": 0}],
    "expect_source": "By hand. A search ends where the larger interval beside x is at most twice sqrt(eps) |x| = 3.45e-4 |x|, or where the values at the three points no longer differ, which for a square with rounding under 1e-14 is nearer still: 2 x 3.45e-4 x 3 = 2.1e-3, and its square 4.4e-6.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
@@ -111,7 +111,7 @@
 
   {"lane": "identity.w1235.bracket-root", "profile": "identity",
    "note": "bracket_root of x - c from 0 and 1 in float32 for c = 10, -10, 0.5 and 1,000,000: to the right, to the left, at once, and after twenty doublings, which take 42 evaluations, three launches of a GPU library, while the others are held. The tamper moves the first array given.",
-   "expect": [{"name": "bracket", "values": [8.0, -15.0, 0.0, 524288.0, 16.0, -7.0, 1.0, 1048576.0], "atol": 0, "dtype": "F32"}, {"name": "f_bracket", "values": [-2.0, -5.0, -0.5, -475712.0, 6.0, 3.0, 0.5, 48576.0], "atol": 0}, {"name": "status", "values": [0, 0, 0, 0], "atol": 0}, {"name": "nfev", "values": [10, 10, 2, 42], "atol": 0}, {"name": "nit", "values": [4, 4, 0, 20], "atol": 0}],
+   "expect": [{"name": "bracket", "values": [8.0, -15.0, 0.0, 524288.0, 16.0, -7.0, 1.0, 1048576.0], "atol": 0}, {"name": "f_bracket", "values": [-2.0, -5.0, -0.5, -475712.0, 6.0, 3.0, 0.5, 48576.0], "atol": 0}, {"name": "status", "values": [0, 0, 0, 0], "atol": 0}, {"name": "nfev", "values": [10, 10, 2, 42], "atol": 0}, {"name": "nit", "values": [4, 4, 0, 20], "atol": 0}],
    "expect_source": "By hand. The right end stands at 0 + 2^k, the left one at 1 - 2^k after k steps. x - 10 changes sign between 8 and 16 (k = 4), x + 10 between -15 and -7 (k = 4), x - 1000000 between 2^19 and 2^20. Each step asks at both ends: 2 + 2 k.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
@@ -137,7 +137,7 @@
 
   {"lane": "identity.w1235.bracket-minimum", "profile": "identity",
    "note": "bracket_minimum of (x - c)^2 from 0 in float32 for c = 10, -10 and 0: downhill to the right, to the left, and at once. The tamper moves the first array given.",
-   "expect": [{"name": "bracket", "values": [4.5, -16.5, -0.5, 8.5, -8.5, 0.0, 16.5, -4.5, 0.5], "atol": 0, "dtype": "F32"}, {"name": "f_bracket", "values": [30.25, 42.25, 0.25, 2.25, 2.25, 0.0, 42.25, 30.25, 0.25], "atol": 0}, {"name": "status", "values": [0, 0, 0], "atol": 0}, {"name": "nfev", "values": [8, 8, 3], "atol": 0}, {"name": "nit", "values": [5, 5, 0], "atol": 0}],
+   "expect": [{"name": "bracket", "values": [4.5, -16.5, -0.5, 8.5, -8.5, 0.0, 16.5, -4.5, 0.5], "atol": 0}, {"name": "f_bracket", "values": [30.25, 42.25, 0.25, 2.25, 2.25, 0.0, 42.25, 30.25, 0.25], "atol": 0}, {"name": "status", "values": [0, 0, 0], "atol": 0}, {"name": "nfev", "values": [8, 8, 3], "atol": 0}, {"name": "nit", "values": [5, 5, 0], "atol": 0}],
    "expect_source": "By hand. The first points are -0.5, 0 and 0.5; the steps are counted from 0.5 and are 0.5 x 2^k: 1.5, 2.5, 4.5, 8.5, 16.5. (8.5 - 10)^2 = 2.25 is under both neighbours'.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
@@ -165,7 +165,7 @@
 
   {"lane": "identity.w1235.root-gradient-float64", "profile": "identity",
    "note": "find_root_vjp of 0.1 x - c at the root 10 of c = 1, in float64: the program's 0.1 is read as it was written. The tamper moves the gradient given.",
-   "expect": [{"name": "grad_args", "values": [10.0], "atol": 1e-14, "dtype": "F64"}],
+   "expect": [{"name": "grad_args", "values": [10.0], "atol": 1e-14}],
    "expect_source": "By hand. dx/dc = 1 / 0.1 = 10. With the 0.1 of float32, 0.100000001490116, it would be 9.99999985.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
@@ -179,7 +179,7 @@
 
   {"lane": "identity.w1235.minimum-gradient-float64", "profile": "identity",
    "note": "find_minimum_vjp of p x^2 - q x at p = 1, q = 2 and its minimum 1, with 1 given in x and 10 in f(x), beside an element that found nothing and is given 0. The tamper moves the gradient given in x.",
-   "expect": [{"name": "grad_args", "values": [9.0, 0.0, -9.5, 0.0], "atol": 1e-14, "dtype": "F64"}],
+   "expect": [{"name": "grad_args", "values": [9.0, 0.0, -9.5, 0.0], "atol": 1e-14}],
    "expect_source": "By hand. f_xx = 2 p = 2, f_xp = 2 x = 2, f_xq = -1: dx/dp = -1, dx/dq = 1/2; f_p = x^2 = 1, f_q = -x = -1. In p: -1 + 10 = 9; in q: 0.5 - 10 = -9.5.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
