@@ -102,6 +102,9 @@ def reach_of(mut f: Density, given: Real, low: Real, high: Real, share: Real) ra
                             + " and at every power of two from it: give center, a number where it is large")
             center = made.best
             continue
+        if tried == 0 and most > v[0] * real(1024.0):  # (the centre lies far out in a tail: the scale is another there)
+            center = made.best
+            continue
         made.center = center
         made.height = v[0]
         var sides = List[List[Real]]()

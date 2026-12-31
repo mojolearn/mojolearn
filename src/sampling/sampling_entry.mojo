@@ -607,8 +607,15 @@ def _name(op: Int) -> String:
     var at = 0
     for part in names.split(";"):  # small-loop(the names, once per call)
         if at == op:
-            var words = String(part).split(" ")
-            return "mojolearn.stats.sampling." + String(words[1])
+            var row = String(part)
+            var name = String("mojolearn.stats.sampling.")
+            var k = 0
+            for word in row.split(" "):  # small-loop(the row: its number, its name, its parameters)
+                if k == 1:
+                    name += String(word)
+                k += 1
+            _ = row.byte_length()  # (the words are views of it)
+            return name^
         at += 1
     return String("mojolearn.stats.sampling")
 
