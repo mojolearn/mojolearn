@@ -1,0 +1,8 @@
+diff --git a/x_prep/stats_program_lines.mojo b/x_prep/stats_program_lines.mojo
+--- a/x_prep/stats_program_lines.mojo
++++ b/x_prep/stats_program_lines.mojo
+@@ -58,3 +58,3 @@
+     if m > 0:
+-        prep_program_stage(prog.program, SN_PLACE, rows * m, y, m, made, n + m, n)
++        prep_program_stage(prog.program, SN_PLACE, rows * m, y, m, made, n + m, 0)  # SABOTAGE w1287-lines-beside: the second sample is written over the first
+     return made

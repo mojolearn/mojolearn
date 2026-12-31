@@ -2290,8 +2290,8 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 
 | Remaining SciPy functionality | Decision | Lane |
 |---|---|---|
-| Sparse matrix utilities and type detection | Finish | w1287 |
-| Statistical resampling interfaces | Finish | w1287 |
+| Sparse matrix utilities and type detection | Finish | w1287 (WRITTEN; not compiled, not run) |
+| Statistical resampling interfaces | Finish | w1287 (WRITTEN; not compiled, not run) |
 | Missing numerical methods with genuine utility | Finish | w1288 |
 | Remaining useful scientific file formats | Finish | w1288 |
 | Missing parameters and limitations of existing algorithms | High priority | w1289 |

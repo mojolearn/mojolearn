@@ -1,0 +1,8 @@
+diff --git a/optimize/rules_resampled_program.mojo b/optimize/rules_resampled_program.mojo
+--- a/optimize/rules_resampled_program.mojo
++++ b/optimize/rules_resampled_program.mojo
+@@ -133,3 +133,3 @@
+         var own = s.p.transpose(s.p.output(called, 1, [n, drawn]))  # (resamples, places)
+-        parts.append(s.p.add(own, s.p.full([1, 1], Float32(start))))
++        parts.append(s.p.add(s.p.scale(own, Float32(0)), s.p.full([1, 1], Float32(start))))  # SABOTAGE w1287-places-of-one: every place reads the sample's first observation
+         start += n
