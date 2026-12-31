@@ -409,7 +409,7 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     c[DC_MAX_STEP] = max(Float32(longest), _TINY)
     c[DC_FIRST_STEP] = max(Float32(first_step), _TINY) if first_step > 0.0 else Float32(0)
     c[DC_REACH] = Float32(largest)
-    c[DC_GAP] = Float32(gap)
+    c[DC_GAP] = Float32(1.25 * gap)  # (two spacings more: a time `_apart` joined to the one before it is passed there after rounding too)
     p[DP_N] = n
     p[DP_LAGS] = lags
     p[DP_NARGS] = args.count

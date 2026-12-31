@@ -85,7 +85,12 @@ Where the state does not jump f- = f+, and a moved breakpoint changes the soluti
 BY HAND, two Euler steps of length 1 of y' = -k y(t - 1), history c, y(0) = y0: K_0 = -k c, y_1 = y0 + K_0, K_1 = -k y0 (the delayed time of
 the second step's start is 0), y_2 = y_1 + K_1 = y0 - k c - k y0. Backward from bar y_2 = 1: bar y_1 = 1, bar K_1 = 1: theta' = -y0 for k, z' = -k,
 which belongs to step 0's state (x = 0): bar y_0 += -k. Then bar K_0 = 1: theta' = -c, z' = -k to c; bar y_0 += 1. So d/dy0 = 1 - k,
-d/dk = -y0 - c, d/dc = -k: the derivatives of the closed form. Without the advanced term d/dy0 would be 1.
+d/dk = -y0 - c, d/dc = -k: the derivatives of y_2 above. Without the advanced term d/dy0 would be 1. The native check runs these two steps
+through the solver's own bodies, over Euler's table (`src/dde/checks/dde_suite.mojo` `_euler`).
+
+A solve that ended before a time of `t_eval` answers the times it reached, and `grad_y` has the same columns; in a batch, where every time has
+a column, those a trajectory did not reach hold NaN and their gradient is not read. The steps taken are what is differentiated, those of a
+trajectory that failed too.
 
 `t_span`, `t_eval` and constant `delays` have no gradient; to learn a delay, give `delays` as a program that answers one of `args`.
 
