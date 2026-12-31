@@ -208,8 +208,7 @@ def run_block_reduce(ctx: DeviceContext) raises:
     var d_nleft = ctx.enqueue_create_buffer[DType.int32](N_NODES)
     var h_nleft = ctx.enqueue_create_host_buffer[DType.int32](N_NODES)
     d_nleft.enqueue_fill(0)
-    comptime kc = count_local_left_kernel[0]
-    ctx.enqueue_function[kc](
+    ctx.enqueue_function[count_local_left_kernel](
         d_node.unsafe_ptr(),
         d_left.unsafe_ptr(),
         Int32(RED_N),
@@ -522,6 +521,10 @@ def scan_run[
     )
     download_host_into[DType.int32](ctx, bufs.partition, h_part)
     ctx.synchronize()
+    # `opsp` is an address into `db`: both blobs are named past the wait
+    # that drains the three launches reading it (AGENTS.md part 6).
+    _ = hb^
+    _ = db^
 
 
 def cells_wrong(
