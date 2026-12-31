@@ -213,5 +213,27 @@
              {"method": "cat", "values": [{"key": "tensors", "ref": "$c"}, {"key": "tensors", "ref": "$d"}, {"key": "tensors", "ref": "$e"}, {"key": "dim", "kind": "int", "integer": 0}], "as": "$own"},
              {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
              {"method": "numpy", "values": [{"key": "h", "ref": "$pairs"}], "expect": [{"name": "array", "values": [1.25, 1.25], "atol": 1e-5}], "digest": true},
-             {"method": "numpy", "values": [{"key": "h", "ref": "$own"}], "digest": true}]}
+             {"method": "numpy", "values": [{"key": "h", "ref": "$own"}], "digest": true}]},
+
+  {"lane": "identity.w1278.optimize-float64-functions", "profile": "identity",
+   "note": "The functions of scipy.optimize that compute in float64, given a session's float32 tensors: linprog of the cost (1, 2) under -x1 - x2 <= -1, linear_sum_assignment of the costs [[4, 1], [2, 3]], quasi_newton_dot of the matrix [[2, 0], [0, 1]] with (1, 1), and milp of the cost (1, 2) with its bounds alone. Each tensor is widened where it lies on the device, exactly, and read there as the float64 array the function reads. Nothing crosses at any of the four calls. The four answers are read back. The tamper moves the first cost.",
+   "expect": [{"name": "report", "text": "[\n  {\n    \"function\": \"optimize.linprog\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"optimize.linear_sum_assignment\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"optimize.quasi_newton_dot\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  },\n  {\n    \"function\": \"optimize.milp\",\n    \"uploads\": 0,\n    \"downloads\": 0\n  }\n]"}],
+   "expect_source": "By hand: with x >= 0 and x1 + x2 >= 1 the cost x1 + 2 x2 is least at the vertex (1, 0), where it is 1 (the other vertex, (0, 1), costs 2). The assignment of rows to columns with the least sum is row 0 to column 1 and row 1 to column 0: 1 + 2 = 3 against 4 + 3 = 7. The product of [[2, 0], [0, 1]] with (1, 1) is (2, 1). With no constraint and x >= 0 the least of x1 + 2 x2 is at (0, 0). Every number here is a float32 and a float64 alike, so the widening is exact. A float32 array lent on the device is widened there by one launch (core/lent_wide.mojo; optimize/optimize_fn_entry.mojo `optimize_fn_run`, optimize/search_fn_entry.mojo). Fault arm w1278-optimize-float64-functions on a GPU library: the first tensor of every call comes home, downloads 1 for 0.",
+   "estimator": "Session", "construct": {"record": false}, "fit": false,
+   "calls": [{"method": "tensor", "tamper": true, "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 2.0]}], "as": "$c"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1, 2], "data": [-1.0, -1.0]}], "as": "$a"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [1], "data": [-1.0]}], "as": "$b"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [4.0, 1.0, 2.0, 3.0]}], "as": "$cost"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2, 2], "data": [2.0, 0.0, 0.0, 1.0]}], "as": "$m"},
+             {"method": "tensor", "arrays": [{"key": "x", "dtype": "F32", "shape": [2], "data": [1.0, 1.0]}], "as": "$p"},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.linprog"}, {"key": "arguments", "kind": "str", "text": "{\"c\": {\"@input\": 0}, \"A_ub\": {\"@input\": 1}, \"b_ub\": {\"@input\": 2}}"}, {"key": "inputs", "ref": "$c"}, {"key": "inputs", "ref": "$a"}, {"key": "inputs", "ref": "$b"}], "also": {"$x": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.linear_sum_assignment"}, {"key": "arguments", "kind": "str", "text": "{\"cost_matrix\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$cost"}], "also": {"$cols": "field:outputs#1"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.quasi_newton_dot"}, {"key": "arguments", "kind": "str", "text": "{\"matrix\": {\"@input\": 0}, \"p\": {\"@input\": 1}}"}, {"key": "inputs", "ref": "$m"}, {"key": "inputs", "ref": "$p"}], "also": {"$hp": "field:outputs#0"}},
+             {"method": "function", "values": [{"key": "function", "kind": "str", "text": "optimize.milp"}, {"key": "arguments", "kind": "str", "text": "{\"c\": {\"@input\": 0}}"}, {"key": "inputs", "ref": "$c"}], "also": {"$z": "field:outputs#0"}},
+             {"method": "function_report", "values": [{"key": "fields", "kind": "texts", "texts": ["function", "uploads", "downloads"]}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$x"}], "expect": [{"name": "array", "values": [1.0, 0.0], "atol": 1e-6}], "digest": true},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$cols"}], "expect": [{"name": "array", "values": [1, 0], "atol": 0}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$hp"}], "expect": [{"name": "array", "values": [2.0, 1.0], "atol": 0}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$z"}], "expect": [{"name": "array", "values": [0.0, 0.0], "atol": 1e-6}]},
+             {"method": "numpy", "values": [{"key": "h", "ref": "$c"}], "digest": true}]}
  ]}
