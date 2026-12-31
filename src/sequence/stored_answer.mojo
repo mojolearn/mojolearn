@@ -3,11 +3,67 @@
 """AN ANSWER A STATE OF THIS FAMILY KEEPS UNTIL ITS NEXT CALL (a forecaster's forecast; a recurrent network's
 hidden_sequence and step): float32 rows in host words, or in a slot of the hand-off store the operation writes in their
 place. A leaf: layouts and the slot's own calls, no fit. No state of its own."""
-from std.memory import ArcPointer
+from std.memory import ArcPointer, unsafe_memcpy
 from core.device_route import DeviceRoute
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
 from core.member_abi import MemberMatrix
-from core.member_device_io import member_handoff_new, member_handoff_read, member_x_word
+from core.member_device_io import (
+    member_handoff_columns, member_handoff_home, member_handoff_new, member_handoff_read, member_handoff_write_list,
+    member_identity_columns, member_word_view, member_x_word,
+)
 from core.member_predict_dst import MemberLeft
+
+comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
+
+
+def answer_copy_rows(src: Int, dst: Int, rows: Int, cols: Int, src_cols: Int):
+    """`dst` (rows x cols float32, dense) = the first `cols` words of each `src` row (rows x src_cols, dense), split
+    over the rows across the host workers: one copy per task where the two widths are equal, else one per row."""
+    if rows <= 1 or cols == 0:
+        unsafe_memcpy(dest=_F32P(unsafe_from_address=dst), src=_F32P(unsafe_from_address=src), count=rows * cols)
+        return
+    var tasks = host_predict_task_count_work(rows, rows * cols)
+    var chunk = host_predict_chunk(rows, tasks)
+
+    def task(unit: Int) {imm src, imm dst, imm chunk, imm rows, imm cols, imm src_cols}:
+        var first = unit * chunk
+        var last = min((unit + 1) * chunk, rows)
+        if last <= first:
+            return
+        if src_cols == cols:
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=dst + first * cols * 4),
+                src=_F32P(unsafe_from_address=src + first * cols * 4), count=(last - first) * cols)
+            return
+        for r in range(first, last):  # one task's rows
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=dst + r * cols * 4),
+                src=_F32P(unsafe_from_address=src + r * src_cols * 4), count=cols)
+
+    host_parallelize(task, tasks)
+
+
+def answer_first_steps(route: DeviceRoute, src: Int, dst: Int, batch: Int, h: Int, stored_h: Int) raises:
+    """The first h of each series' `stored_h` steps at `src` into `dst` (batch x h), each a host address or a slot's address
+    word: host to host as `answer_copy_rows`; slot to slot on the device; a slot read into host words is brought home once,
+    counted; host words into a slot (a state fitted on them, asked by a caller that keeps answers on the device) go up
+    once."""
+    if batch * h < 1:
+        return
+    if src >= 0 and dst >= 0:
+        answer_copy_rows(src, dst, batch, h, stored_h)
+        return
+    if src < 0 and dst < 0:
+        member_handoff_columns(route, member_word_view(src, batch, stored_h), member_identity_columns(h),
+                               member_word_view(dst, batch, h), 0, 1.0)
+        return
+    if src < 0:
+        var home = member_handoff_home(route, member_word_view(src, batch, stored_h))
+        answer_copy_rows(Int(home.unsafe_ptr()), dst, batch, h, stored_h)
+        _ = len(home)  # read through its address above
+        return
+    var rows = List[Float32](length=batch * h, fill=0.0)
+    answer_copy_rows(src, Int(rows.unsafe_ptr()), batch, h, stored_h)
+    member_handoff_write_list(route, member_word_view(dst, batch, h), rows)
 
 
 struct StoredAnswer(Copyable, Movable):

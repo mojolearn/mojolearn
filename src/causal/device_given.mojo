@@ -14,7 +14,7 @@ from causal.device_dr import (
 )
 from causal.device_fold import cf_grid, CF_TPB, dev_sums
 from causal.request import GIVEN_TWO, GIVEN_X_TURNED, GIVEN_X_TWO, WordReader
-from core.array_copy_device import array_down
+from causal.device_there import answer_down as array_down  # (an answer may be a slot's)
 from core.d64_words import dfrom_f32
 from core.fold_x_device import fold_x_fill
 from core.launch_words import launch_tid as _tid
@@ -243,8 +243,8 @@ def op_given_boot(ctx: DeviceContext, mut r: WordReader) raises:
         ctx.enqueue_function[k_boot](_dp(reps), Int32(m), Int32(count), _dp(estimate), Int32(boot), Int32(low), Int32(high),
                                      _dp(given), _dp(lower), _dp(upper), grid_dim=cf_grid(m), block_dim=CF_TPB)
         ctx.synchronize()
-        array_down(ctx, lower, 0, m, out_lower + 8 * at)
-        array_down(ctx, upper, 0, m, out_upper + 8 * at)
+        array_down(ctx, lower, 0, m, out_lower, at)
+        array_down(ctx, upper, 0, m, out_upper, at)
         _ = estimate^
         _ = reps^
         _ = lower^

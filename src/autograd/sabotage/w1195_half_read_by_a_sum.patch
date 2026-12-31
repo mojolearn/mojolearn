@@ -1,0 +1,12 @@
+diff --git a/autograd/program_optimize_fast.mojo b/autograd/program_optimize_fast.mojo
+--- a/autograd/program_optimize_fast.mojo
++++ b/autograd/program_optimize_fast.mojo
+@@ -140,7 +140,7 @@
+             takes = 1
+         for i in range(takes, operands):  # driver-loop: over operand references
+             if p.args[first + i] >= 0:
+-                exact[p.args[first + i]] = True
++                exact[p.args[first + i]] = False  # SABOTAGE w1195-half-read-by-a-sum (lane w1195): a reduction reads a half product
+     var ints = List[Int](capacity=len(p.ints) + 2)
+     var starts = List[Int](capacity=len(p.i_at))
+     starts.append(0)

@@ -66,9 +66,19 @@ from core.member_families import (
 from core.device_route import DeviceRoute
 from core.fold_x_word import fold_x_word
 from core.member_device_io import (
-    MemberHandoff, member_device_x, member_device_dst, member_handoff_free, member_handoff_input, member_handoff_route,
-    member_handoff_routes_match,
+    MemberHandoff, member_device_x, member_device_dst, member_handoff_codes, member_handoff_free, member_handoff_input,
+    member_handoff_route, member_handoff_routes_match, member_word_view, member_y_floats,
 )
+# lane w1184: the arrays a session lends the explaining methods, and the answers it keeps there
+from core.device_array_rule import DEVICE_ARRAY_OWN, DEVICE_LEND_KEEPS
+from core.device_lent import (
+    LENT_INFINITE, LENT_NAN, LentAnswers, LentSlots, device_answer_end, device_view, lent_home_counted, lent_slot_marks,
+    words_home,
+)
+from core.device_write import on_device
+from core.member_abi import MEMBER_DEVICE_X_FIT
+from core.member_predict_dst import MemberLeft
+from core.session_context import sequence_ctx
 from core.member_schema_types import (
     SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_FLOAT, SCHEMA_VALUE_BOOL, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE,
     SCHEMA_ESTIMATOR_CLASSIFIER, SCHEMA_ESTIMATOR_FORECASTER,
@@ -848,6 +858,17 @@ def _code_categories(categories: List[UInt64], d: Int, mut x: List[Float32], n: 
         host_parallelize(code, units)
 
 
+def _coded(s: ExplainState, mut x: List[Float32], x_at: Int, n: Int, mut there: _There) raises -> Int:
+    """The rows at `x_at` with the model's category codes in its categorical columns, for a model that has a category map: the
+    host rows `x` written over, or (lane w1184) the rows of a slot coded on the device in another (one launch)."""
+    if x_at >= 0:
+        _code_categories(s.categories, s.d, x, n)
+        return x_at
+    var view = member_word_view(x_at, n, s.d)
+    there.made.slot = member_handoff_codes(s.route, view, Int(s.categories.unsafe_ptr()), len(s.categories))
+    return fold_x_word(there.made.slot.slot)
+
+
 def _gbdt_forest(mut s: ExplainState, data_given: Bool) raises:
     """GradientBoosting (and its two adapters): its model text loaded once into an imported forest this state owns
     (the door's `_construct_gbdt` :763-851)."""
@@ -1339,9 +1360,61 @@ def _value(call: _CallPtr, k: Int) -> SchemaValue:
 # _hp: deleted by lane dedup-core (2026-12-10); the one body is core/member_hp_dtype.mojo, imported as `_hp`.
 
 
-def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:
+struct _There(Movable):
+    """The arrays of one call that a session lent it where they lie (lane w1184; core/device_array_rule.mojo
+    `member_array_lent_method`), as the glue's programs and the model's member read them, and the slots they are read in, alive
+    until this value ends: after the last run (`slots.keep()`). Empty, and nothing asked, for host arrays."""
+    var x: Int                # X's device address; 0: host rows
+    var keeps: Bool           # the session keeps the call's answer on the device
+    var slots: LentSlots
+    var made: MemberLeft      # X with its category codes
+    var labels: MemberLeft    # int32 labels as float32
+
+    def __init__(out self):
+        self.x = 0
+        self.keeps = False
+        self.slots = LentSlots()
+        self.made = MemberLeft(MemberHandoff())
+        self.labels = MemberLeft(MemberHandoff())
+
+
+def _lent_at(call: _CallPtr, i: Int, name: String, what: String, word: Int, mut there: _There) raises -> Int:
+    """The device address of array `i` of the call where a session lent it, 0 for a host array (one bit test). A caller's own
+    device array is refused in words, as before."""
+    if not on_device(word):
+        return 0
+    if (word & DEVICE_ARRAY_OWN) == 0:
+        raise Error("TypeError: " + name + ": " + what + " is a device array (a CUDA / ROCm DLPack tensor); this method reads "
+            + "host arrays only: copy it to the host first")
+    # (the session's own record: its address first, its marks in word 5)
+    var lend = _I64P(unsafe_from_address=_IntP(unsafe_from_address=call[].arrays)[unsafe_offset=i])
+    if i == 0:
+        there.keeps = (Int(lend[unsafe_offset=5]) & DEVICE_LEND_KEEPS) != 0 and call[].result_sink != 0
+    return Int(lend[unsafe_offset=0])
+
+
+def _put_there(call: _CallPtr, var name: String, mut answers: LentAnswers, dtype: Int, var shape: List[Int], ran: Bool) raises:
+    """The call's one answer, left on the device where the runs wrote it (`ran`; zeros where no tree gives a value), as the
+    RESULT field that owns its words: their NaN words published there and the queue drained (lane w1184)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: an answer on a device in the CPU library")
+    else:
+        var count = 1
+        for i in range(len(shape)):  # small-loop(the field's extents)
+            count *= shape[i]
+        var ctx = sequence_ctx()
+        if not ran:
+            var words = device_view[DType.float32](ctx, answers.made[0].address, count * (2 if dtype == MEMBER_F64 else 1))
+            words.enqueue_fill(Float32(0))
+            _ = words^
+        device_answer_end(ctx, answers.made[0].address, count, dtype)
+        _RESULTS(unsafe_from_address=call[].result_sink)[].append(answers.field(0, name^, dtype, shape))
+
+
+def _rows(s: _StatePtr, call: _CallPtr, mut n: Int, mut there: _There) raises -> List[Float32]:
     """X (array 0) as float32 C-order rows (the door's `_snapshot(X, "<f4", 2)`: one cast, split across the host
-    cores), its feature count the explainer's."""
+    cores), its feature count the explainer's; or `there.x`, float32 rows a session lent (one word is then returned, never
+    read)."""
     var name = _name(s[].kind)
     if call[].array_count < 1 or call[].arrays == 0 or _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=0] == 0:
         raise Error("TypeError: " + name + ".shap_values() missing required argument: 'X'")
@@ -1361,6 +1434,9 @@ def _rows(s: _StatePtr, call: _CallPtr, mut n: Int) raises -> List[Float32]:
         if s[].kind == EXPLAIN_KIND_TREE:
             raise Error("ValueError: X feature count differs from TreeExplainer background data")
         raise Error("ValueError: X has " + String(d) + " features, data has " + String(s[].d))
+    there.x = _lent_at(call, 0, name, "X", word, there)
+    if there.x != 0:
+        return List[Float32](length=1, fill=Float32(0))
     var code = _hp(word & MEMBER_DTYPE_MASK)
     if code < 0:
         raise Error("TypeError: " + name + ": X must hold numbers")
@@ -1415,9 +1491,11 @@ def _limit_trees(s: ExplainState, value: SchemaValue, who: String) raises -> Int
     return -1 if asked > held // per else asked * per
 
 
-def _labels(s: ExplainState, call: _CallPtr, n: Int) raises -> List[Float32]:
+def _labels(s: ExplainState, call: _CallPtr, n: Int, mut there: _There, mut y_at: Int) raises -> List[Float32]:
     """y (array 1, optional) as float32, one label a row of X: read for model_output='log_loss' alone, which needs it
-    (shap's refusals); no other output reads one."""
+    (shap's refusals); no other output reads one. `y_at`: where the runs read it, the returned words' address, 0 for no y, or
+    (lane w1184) the slot word of a y a session lent."""
+    y_at = 0
     var address = _IntP(unsafe_from_address=call[].arrays)[unsafe_offset=1] if call[].array_count > 1 else 0
     if s.out_code < SHAP_OUT_LOG_LOSS:
         if address != 0:
@@ -1435,10 +1513,21 @@ def _labels(s: ExplainState, call: _CallPtr, n: Int) raises -> List[Float32]:
         raise Error("ValueError: The number of labels (" + String(count) + ") does not match the number of samples to"
             + " explain (" + String(n) + ")!")
     var word = Int(_I64P(unsafe_from_address=call[].array_dtypes)[unsafe_offset=1]) if call[].array_dtypes != 0 else MEMBER_F32
+    var lent = _lent_at(call, 1, String("TreeExplainer"), "y", word, there)
+    if lent != 0 and n > 0:
+        y_at = there.slots.word(lent, n, True)
+        if (word & MEMBER_DTYPE_MASK) == MEMBER_I32:
+            var view = member_word_view(y_at, n, 1)
+            there.labels.slot = member_y_floats(s.route, view)
+            y_at = fold_x_word(there.labels.slot.slot)
+        elif (lent_slot_marks(y_at, n) & (LENT_NAN | LENT_INFINITE)) != 0:
+            raise Error("ValueError: Input y contains NaN or infinity.")
+        return List[Float32]()
     var code = _hp(word & MEMBER_DTYPE_MASK)
     if code < 0:
         raise Error("TypeError: TreeExplainer: y must hold numbers")
     var out = List[Float32](length=max(n, 1), fill=Float32(0))
+    y_at = Int(out.unsafe_ptr())
     if n > 0:
         _ = admitted_cast_elements(address, code, Int(out.unsafe_ptr()), HP_F32, n)
         if not host_all_finite_f32(_F32P(unsafe_from_address=Int(out.unsafe_ptr())), n):
@@ -1477,39 +1566,53 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
     var algorithm = _tree_algorithm(s[], call, interactions)
     var limit = _limit_trees(s[], _value(call, 0), who)
     var n = 0
-    var x = _rows(s, call, n)
-    if len(s[].categories) > 0:
-        _code_categories(s[].categories, s[].d, x, n)
-    var y = _labels(s[], call, n)
+    var there = _There()
+    var x = _rows(s, call, n, there)
     var d = s[].d
     var k = s[].k
+    var x_at = there.slots.word(there.x, n * d, True) if there.x != 0 else Int(x.unsafe_ptr())
+    if len(s[].categories) > 0:
+        x_at = _coded(s[], x, x_at, n, there)
+    var y_at = 0
+    var y = _labels(s[], call, n, there, y_at)
     var count = n * d * (d if interactions else 1) * k
+    # (lane w1184) the values stay on the device for a session that lent X there and keeps the answer
+    var answers = LentAnswers(there.keeps and there.x != 0 and count > 0)
     # the values are written straight into the RESULT field's bytes (zeroed: the glue adds into them); audit-misc:
     # they were written into a float32 list, then copied once more into a second buffer per call (n d d k words for
     # the interactions)
-    var bytes = List[UInt8](length=max(count, 1) * 4, fill=UInt8(0))
-    var phi = _F32P(unsafe_from_address=Int(bytes.unsafe_ptr()))
+    var bytes = List[UInt8](length=4 if answers.there else max(count, 1) * 4, fill=UInt8(0))
+    var phi_at = Int(bytes.unsafe_ptr())
+    if answers.there:
+        phi_at = there.slots.word(answers.alloc(count * 4), count, True)
+    var ran = False
     var other = limit >= 0 or algorithm == SHAP_ALGORITHM_SAABAS or algorithm == SHAP_ALGORITHM_INTERVENTIONAL
     var flat = s[].form == _FORM_FLAT
     # (lane w1101) rows with a NaN are explained by the nodes' sides, in the imported form (`_by_sides`)
     var marked = 0
-    if _by_sides(s[], Int(x.unsafe_ptr()), n):
+    var by_sides: Bool
+    if x_at < 0:
+        by_sides = s[].by_rows and (lent_slot_marks(x_at, n * d) & LENT_NAN) != 0  # (the same test, on the device)
+    else:
+        by_sides = _by_sides(s[], x_at, n)
+    if by_sides:
         marked = _marked(s[])
     if n > 0 and other and limit != 0:  # (no tree gives no value: zeros)
+        ran = True
         if flat and marked == 0:
             _twin(s[])
         var explainer = marked
         if marked == 0:
             explainer = s[].twin if flat else s[].handle
-        xt_import_shap_explain(s[].glue, explainer, Int(x.unsafe_ptr()), Int(phi),
-                               Int(y.unsafe_ptr()) if len(y) > 0 else 0, n, s[].twin_slots if flat else s[].slots,
+        xt_import_shap_explain(s[].glue, explainer, x_at, phi_at, y_at, n, s[].twin_slots if flat else s[].slots,
                                s[].twin_width if flat else s[].width, algorithm,
                                SHAP_OUT_RAW if algorithm == SHAP_ALGORITHM_SAABAS else s[].out_code, s[].out_scale,
                                max(limit, 0), s[].twice and algorithm == SHAP_ALGORITHM_INTERVENTIONAL)
     elif n > 0 and not other:
+        ran = True
         if marked != 0:
             _ = xt_shap_handle_values(s[].glue, XT_IMPORT_SHAP_INTERACTIONS if interactions else XT_IMPORT_SHAP_VALUES,
-                                      marked, Int(x.unsafe_ptr()), Int(phi), n, s[].twin_slots if flat else s[].slots,
+                                      marked, x_at, phi_at, n, s[].twin_slots if flat else s[].slots,
                                       s[].twin_width if flat else s[].width)
         elif s[].handle > 0:
             var op: Int
@@ -1517,20 +1620,25 @@ def _tree_values(s: _StatePtr, call: _CallPtr, interactions: Bool) raises:
                 op = XT_IMPORT_SHAP_INTERACTIONS if interactions else XT_IMPORT_SHAP_VALUES
             else:
                 op = XT_TREE_SHAP_CACHE_INTERACTIONS if interactions else XT_TREE_SHAP_CACHE_VALUES
-            _ = xt_shap_handle_values(s[].glue, op, s[].handle, Int(x.unsafe_ptr()), Int(phi), n,
+            _ = xt_shap_handle_values(s[].glue, op, s[].handle, x_at, phi_at, n,
                                       s[].slots, s[].width)
         else:
             var words: List[Int] = [n, d, s[].nt, k, s[].nn, s[].slots, s[].width]
             _ = xt_tree_shap_values(s[].glue, s[].forest_words(), Int(s[].scales.unsafe_ptr()),
-                                    Int(s[].cover.unsafe_ptr()), Int(x.unsafe_ptr()), Int(phi), words,
-                                    interactions)
+                                    Int(s[].cover.unsafe_ptr()), x_at, phi_at, words, interactions)
     _ = len(x)
     _ = len(y)
+    there.slots.keep()  # (read by the runs above, as the two slots beside them)
+    _ = there.made.slot.given()
+    _ = there.labels.slot.given()
     var shape: List[Int] = [n, d]
     if interactions:
         shape.append(d)
     if k > 1:
         shape.append(k)
+    if answers.there:
+        _put_there(call, who^, answers, MEMBER_F32, shape^, ran)
+        return
     _put(call, who^, bytes^, MEMBER_F32, shape^)
 
 
@@ -1706,13 +1814,17 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
         if npm < 1:
             raise Error("ValueError: npermutations must be >= 1")
     var n = 0
-    var x = _rows(s, call, n)
+    var there = _There()
+    var x = _rows(s, call, n, there)
     var d = s[].d
     var k = s[].k
     var count = n * d * k
+    # (lane w1184) the rows a session lent, as the model's member reads them; and the values on the device for its answer
+    var x_at = there.slots.word(there.x, n * d, True) if there.x != 0 else Int(x.unsafe_ptr())
+    var answers = LentAnswers(there.keeps and there.x != 0 and count > 0)
     # written straight into the RESULT field's bytes (zeroed as before); audit-misc: no second copy per call
-    var bytes = List[UInt8](length=max(count, 1) * 8, fill=UInt8(0))
-    var phi = _F64Words(unsafe_from_address=Int(bytes.unsafe_ptr()))
+    var bytes = List[UInt8](length=8 if answers.there else max(count, 1) * 8, fill=UInt8(0))
+    var phi_at = answers.alloc(count * 8) if answers.there else Int(bytes.unsafe_ptr())
     if n > 0:
         var entry = member_state_find(s[].model)
         var plan = entry[].plan.copy()
@@ -1733,12 +1845,19 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
         # (lane w1101b) rows with a NaN for a tree or forest (`_agnostic_new`'s note): taken; the model is then asked
         # through its member (which predicts by its missing sides), never through the device's own flat-forest walk
         var by_member = s[].bg_nan
-        if not host_all_finite_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
-            if not s[].agn_nan or host_any_inf_f32(_F32P(unsafe_from_address=Int(x.unsafe_ptr())), n * d):
+        if x_at < 0:
+            var marks = lent_slot_marks(x_at, n * d)  # (the same tests, on the device)
+            if (marks & LENT_INFINITE) != 0 or ((marks & LENT_NAN) != 0 and not s[].agn_nan):
+                raise Error(_NONFINITE)
+            by_member = by_member or (marks & LENT_NAN) != 0
+        elif not host_all_finite_f32(_F32P(unsafe_from_address=x_at), n * d):
+            if not s[].agn_nan or host_any_inf_f32(_F32P(unsafe_from_address=x_at), n * d):
                 raise Error(_NONFINITE)
             by_member = True
-        var req = AgnRequest(Int(x.unsafe_ptr()), Int(s[].bg.unsafe_ptr()), Int(phi), n, s[].nb, d, k,
+        var req = AgnRequest(there.x if x_at < 0 else x_at, Int(s[].bg.unsafe_ptr()), phi_at, n, s[].nb, d, k,
                              s[].seed, s[].switches, MEMBER_ROUTE_MODE != 1, MEMBER_ROUTE_COLUMN_HOST)
+        req.x_there = x_at < 0
+        req.phi_there = answers.there
         if l1.mode != KL1_NONE and d > 1:
             # the coalitions the schedule makes: as many as asked for, or every one of a model of few features
             var made = min(ns, (1 << d) - 2) if d <= 30 else ns
@@ -1777,16 +1896,27 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
                 req.head = s[].model_head
                 req.table_n = len(s[].table)
                 req.table = Int(s[].table.unsafe_ptr()) if req.table_n > 0 else 0
-            if linear_at == 0 and not req.device_forest() and not by_member:
-                # (lane w1101b: rows with a NaN go to the member as host rows, which it tests and predicts by its sides)
+            if linear_at == 0 and (x_at < 0 or not req.device_forest()):
+                # (rows with a NaN too, lane w1184: a tree or forest predicts a slot's by its sides where they lie,
+                # ensemble/forest_member_run.mojo `_x_refused_missing`; they came home a chunk at a time)
                 handed = _reads_slots(s[], plan, caps)
         # lane w1027: a model whose member leaves its outputs in a slot too (core/member_abi.mojo
         # MEMBER_DEVICE_DST_PREDICT) is read there by the stream (`AgnMember.out_handed`); one mask test a values call
         var out_handed = handed and member_device_dst(caps, s[].operation)
+        # (lane w1184) a model whose member reads no slot is asked about lent rows in host words: KernelExplainer's f(x) alone
+        # (a linear model's is computed beside its values)
+        var by_host = x_at < 0 and not handed and linear_at == 0 and not (
+            req.device_forest() and s[].kind == EXPLAIN_KIND_PERMUTATION)
+        var home = List[Float32]()
+        if by_host and s[].kind == EXPLAIN_KIND_KERNEL:
+            home = words_home(there.x, n * d)
         var handle = AgnMember(plan.member, Int(MutPointer(to=plan)), entry[].state, s[].operation,
-                               Int(x.unsafe_ptr()), n, d, k, s[].parallel, s[].wide, MEMBER_ROUTE_COLUMN_HOST,
-                               s[].glue, Int(s[].labels.unsafe_ptr()) if len(s[].labels) > 0 else 0,
-                               len(s[].labels), s[].ints, handed, together, out_handed)
+                               Int(home.unsafe_ptr()) if len(home) > 0 else x_at, n, d, k, s[].parallel, s[].wide,
+                               MEMBER_ROUTE_COLUMN_HOST, s[].glue,
+                               Int(s[].labels.unsafe_ptr()) if len(s[].labels) > 0 else 0, len(s[].labels), s[].ints, handed,
+                               together, out_handed, caps)
+        if by_host or (x_at < 0 and handed and not handle.out_handed and not handle.codes_there):
+            lent_home_counted()  # its rows or its outputs come home, a chunk at a time: the session's record says so
         if by_member:
             handle.call.flags |= MEMBER_X_NONFINITE  # its rows are of an X found to hold a NaN: the model looks them over
         if s[].kind == EXPLAIN_KIND_KERNEL:
@@ -1797,12 +1927,17 @@ def _agnostic_values(s: _StatePtr, call: _CallPtr) raises:
         s[].execution = List[Int32](length=1, fill=Int32(handle.crossed))
         _ = len(linear)  # read by address through the RUN above
         _ = handle^
+        _ = len(home)  # read by address through the RUN above
         _ = req^
         _ = plan.family  # read by address through the RUN above
     _ = len(x)
+    there.slots.keep()  # (read by the RUN above)
     var shape: List[Int] = [n, d]
     if k > 1:
         shape.append(k)
+    if answers.there:
+        _put_there(call, String("shap_values"), answers, MEMBER_F64, shape^, True)
+        return
     _put(call, String("shap_values"), bytes^, MEMBER_F64, shape^)
 
 
@@ -1916,7 +2051,10 @@ def _import_block(s: _StatePtr, call: _CallPtr) raises:
 def _explain_member(operation: Int, address: Int) raises -> Int:
     var call = _CallPtr(unsafe_from_address=address)
     if operation == MEMBER_OP_CAPABILITIES:
-        return MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+        var can = MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
+        if call[].state != 0 and member_handoff_route(_StatePtr(unsafe_from_address=call[].state)[].route):
+            can |= MEMBER_DEVICE_X_FIT  # (lane w1184: the arrays of its two explaining methods, where a session lends them)
+        return can
     if operation == MEMBER_OP_NEW:
         call[].state = _new(call)
         return 0

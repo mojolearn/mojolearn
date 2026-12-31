@@ -20,6 +20,8 @@ the same order (`sequence/ops_impl.mojo` documents each `*_impl`):
                             (each series' best of C models: sequence/ets_forms_impl.mojo)
   XS_GARCH                  a [y, params, info, sigma, forecast] p [7 or 9]
   XS_PROPHET_DAYS           a [src, days, info]           p [N, kind]
+                            (lane w1180: src a slot's word, below 0: float64 days read there, days not written, info 5
+                            words; the Prophet lists' other arrays may be slots' words too, but holidays, cap and floor)
   XS_PROPHET_FEATURES       a [days, periods, t, frac]    p [N, ns]    f [start, t_scale]
   XS_PROPHET_CHANGEPOINTS   a [days, user, out]           p [N, n_user, hist, n_cp] f [start, t_scale]
   XS_PROPHET_FIT            prophet_fit_impl's lists

@@ -50,6 +50,16 @@ THE DESIGN (once, for every array-valued constructor parameter).
   conversion, at construction (the aux members read their aux at NEW and at every fit: forecasters' endog,
   UnobservedComponents' endog, SVGP's inducing_points).
 
+  THE SLOT FORM (lane w1183): A METHOD'S KEYWORD ARRAY THAT LIES ON THE DEVICE. A tensor a session lends as a method's
+  keyword (a recurrent network's h_0, c_0 and lengths) is a value of kind ARRAY whose `lent_dtype` is MEMBER_LENT_SLOT
+  and whose `lent_data` is THE FOLD X WORD (core/fold_x_word.mojo) of the hand-off slot that holds its float32 words,
+  below 0. WHO MAKES ONE: core/member_keyword_slot.mojo alone, for one call, of an array of the call's block marked as the
+  session's own; WHICH KEYWORDS: core/device_array_rule.mojo `member_keyword_lent`, one row a family. A keyword enters that
+  list only where its reading is SCHEMA_ARRAY and its pack matrix_words, with no check that reads an element, and its member
+  reads the form in the same change. THE PACK: the header's GIVEN word is the slot's word itself (`member_given_slot`; 1.0 a
+  packed array, 2.0 a lent one, 0.0 none), rows and cols as before, and no tail word. It is never a constructor's value,
+  so no record, clone, digest or saved form meets one; it is ended with the call, whose slots the C entry holds.
+
   THE MEMBERS. mixedmodels/mixedmodels_member.mojo reads its count_tail arrays IN PLACE (float64, the member's own
   dtype) at every fit and predict: zero copies of the data anywhere in the core. statespace/statespace_member.mojo and
   geostat/geostat_member.mojo own a float32 form of their matrices and make it at NEW, where they always read them;
@@ -107,6 +117,30 @@ comptime MEMBER_LENT_GIVEN = Float64(2.0)
 comptime MEMBER_GIVEN_FLAT = Float64(10.0)
 #: The tail words a lent count_tail or matrix_words value takes: its address's Int64 bits.
 comptime MEMBER_LENT_TAIL_WORDS = 1
+#: `lent_dtype` of a value that names a hand-off slot (module note, THE SLOT FORM): no element type, for no host word is read
+comptime MEMBER_LENT_SLOT = -2
+
+
+def lent_slot(word: Int, count: Int, cols: Int) -> SchemaValue:
+    """An ARRAY of `count` float32 elements, `cols` columns (0 a vector), in the hand-off slot `word` names (module note, THE
+    SLOT FORM). The caller holds the slot past the call that reads the value."""
+    var value = SchemaValue(SCHEMA_VALUE_ARRAY, List[Float64](), cols, List[String]())
+    value.lent_data = word
+    value.lent_dtype = MEMBER_LENT_SLOT
+    value.lent_count = count
+    return value^
+
+
+@always_inline
+def lent_is_slot(value: SchemaValue) -> Bool:
+    """The value's elements are in a hand-off slot, never at a host address."""
+    return value.lent_dtype == MEMBER_LENT_SLOT
+
+
+@always_inline
+def member_given_slot(given: Float64) -> Int:
+    """The address word of the slot a matrix_words header's given word names, below 0; 0 for every other header."""
+    return Int(given) if given < 0.0 else 0
 
 
 # ---------------------------------------------------------------- the view (C entry and reader side)
@@ -162,8 +196,9 @@ def lent_f64_ptr(value: SchemaValue) -> _F64P:
 
 def lent_owned(value: SchemaValue) -> SchemaValue:
     """An OWNED copy of a view (its elements copied once into `numbers`); an owned value is copied as it is. For the
-    readings that read `numbers` (module note, THE READER), the save, and a refusal's {repr}."""
-    if value.lent_data == 0:
+    readings that read `numbers` (module note, THE READER), the save, and a refusal's {repr}. A value in a slot (below 0) has
+    no host element: itself."""
+    if value.lent_data <= 0:
         return value.copy()
     var count = value.lent_count
     var elements = List[Float64](capacity=count)

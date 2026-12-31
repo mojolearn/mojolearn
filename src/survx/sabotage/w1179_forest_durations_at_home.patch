@@ -1,0 +1,8 @@
+diff --git a/survx/survx_member.mojo b/survx/survx_member.mojo
+--- a/survx/survx_member.mojo
++++ b/survx/survx_member.mojo
+@@ -1846,3 +1846,3 @@
+                     return (_CAPABILITIES | MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_X_QUERY | MEMBER_DEVICE_X_FIT
+-                            | MEMBER_DEVICE_Y_FIT)
++                            | MEMBER_DEVICE_X_FIT)  # SABOTAGE w1179-forest-durations-at-home: a fit reads its events and times on the host
+             except:

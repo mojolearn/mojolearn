@@ -15,14 +15,16 @@ from model_selection.holdout_split import holdout_codes_words, holdout_draw, hol
 comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 
 
-def holdout_mask_there(route: DeviceRoute, word: Int, n: Int, n_val: Int, k: Int, seed: UInt64) raises -> List[UInt8]:
+def holdout_mask_there(route: DeviceRoute, word: Int, n: Int, n_val: Int, k: Int, seed: UInt64,
+                       sample: Bool = False) raises -> List[UInt8]:
     """model_selection/holdout_split.mojo `holdout_mask` of a classifier whose n int32 codes of k classes lie in a slot (`word`, THE
     FOLD X WORD of it): the same refusals in the same order, the same draw, the same rows held out. The classes' rows are
     counted where they lie (k integers home: their quotas); the draw reads no label (`holdout_draw`); the codes are gathered
     in the drawn order on the device, and the first of them come home, a little more than the n_val rows to hold out, each
     held out while its class has a quota left, as `holdout_mask` walks the whole order. Where a class's last held-out row
     stands further on, the next part comes home, twice as long. A gather and, mostly, one or two reads, however many classes
-    there are (sweep w1168: it was two launches and three waits a class); once per fit that stops early."""
+    there are (sweep w1168: it was two launches and three waits a class); once per fit that stops early. `sample`:
+    `holdout_mask`'s (lane w1179: a scorer's training rows, gbdt/stage_scorer.mojo)."""
     holdout_sizes_check(n, n_val)
     var codes = member_word_view(word, n, 1)
     codes.dtype = MEMBER_I32
@@ -32,7 +34,7 @@ def holdout_mask_there(route: DeviceRoute, word: Int, n: Int, n_val: Int, k: Int
     var counts = List[Int](capacity=k)
     for c in range(k):  # small-loop(classes)
         counts.append(Int(counted[c]))
-    var quota = holdout_quota(counts, n, n_val)
+    var quota = holdout_quota(counts, n, n_val, sample)
     var order = holdout_draw(n, seed)
     var numbers = List[Int64](capacity=n)
     for t in range(n):  # native input marshaling: the drawn order's row numbers, once per fit

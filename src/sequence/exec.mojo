@@ -51,6 +51,7 @@ from sequence.ets_wide import OP_ETS_WIDE
 from sequence.croston import CROSTON_OPTIMIZED
 from sequence.prophet import OP_PROPHET_GROWTH_FIT, OP_PROPHET_GROWTH_PREDICT
 from sequence.prophet import OP_PROPHET_SLOPE, OP_PROPHET_GROWTH_SLOPE  # lane w1116
+from sequence.prophet import OP_PROPHET_DAY_MARKS, OP_PROPHET_MARKS_FOLD, PROPHET_MARK_TILE  # lane w1180
 from autograd.kernels.moe import OP_MOEB_HIDDEN_ACT
 from autograd.optim import OP_AGO_CLIP_LEAF, OP_AGO_SUMSQ_PART  # lane w703a: the task weights of the clip's folds
 from std.time import perf_counter_ns
@@ -262,6 +263,8 @@ def _element_weight[OP: Int](a: Args) -> Int:
         return _HEAVY  # (lane w1116: a series' gradient is one pass over its points and parameters)
     elif OP == OP_PROPHET_GROWTH_PREDICT:
         return _ROW
+    elif OP == OP_PROPHET_DAY_MARKS or OP == OP_PROPHET_MARKS_FOLD:
+        return 16 * PROPHET_MARK_TILE  # (lane w1180: a block of points, a float64 subtraction and a few compares each)
     # a grouped convolution's product, a batched matrix product: a word is a chain (lane w944; it was priced as an addition)
     elif OP == OP_RN_BMM:
         return host_bmm_weight(a)

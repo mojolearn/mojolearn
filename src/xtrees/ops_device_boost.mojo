@@ -51,7 +51,7 @@ from core.special_d64 import sd_softplus_core  # lane w530-t1: the one softplus 
 from xtrees.ops_device import OPS_TPB, _blocks, _ctx, _dp
 from core.fold_x_device import fold_x_fill_i32  # lane w1143: a calibration's targets in a slot
 from core.fold_x_wide import fold_x_wide_fill  # and its scores and weights
-from xtrees.ops_device_elem import _flags, _gt64, _read_i32, _up_f32, _up_f64, _up_i32
+from xtrees.ops_device_elem import _down_f64, _flags, _gt64, _read_i32, _up_f32, _up_f64, _up_i32
 
 
 @always_inline
@@ -151,8 +151,7 @@ def samme_step_device(
     var d_p = _up_i32(ctx, pred, n)
     var d_y = _up_i32(ctx, y, n)
     if samme_step_on(ctx, d_w, d_p, d_y, n, n_classes, learning_rate, last, stats):
-        ctx.enqueue_copy(dst_ptr=w.unsafe_bitcast[UInt64](), src_buf=d_w)
-        ctx.synchronize()
+        _down_f64(ctx, d_w, w, n)  # (waits)
     _ = d_w^
     _ = d_p^
     _ = d_y^
@@ -323,8 +322,7 @@ def r2_step_device(
     var d_p = _up_f32(ctx, pred, n)
     var d_y = _up_f32(ctx, y, n)
     if r2_step_on(ctx, d_w, d_p, d_y, n, loss, learning_rate, last, stats):
-        ctx.enqueue_copy(dst_ptr=w.unsafe_bitcast[UInt64](), src_buf=d_w)
-        ctx.synchronize()
+        _down_f64(ctx, d_w, w, n)  # (waits)
     _ = d_w^
     _ = d_p^
     _ = d_y^

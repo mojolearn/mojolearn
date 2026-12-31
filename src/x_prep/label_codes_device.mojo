@@ -41,6 +41,9 @@ def _no_class(word: UInt32) -> Bool:
 comptime LABEL_WORDS_CLASSES = 0
 comptime LABEL_WORDS_INTEGERS = 1
 comptime LABEL_WORDS_NUMBERS = 2
+#: float32 labels of which a fraction is one too, and a NaN or an infinity none (lane w1179; core/member_labels.mojo
+#: MEMBER_LABELS_ANY_FINITE: UMAP's categorical target)
+comptime LABEL_WORDS_ANY_FINITE = 3
 
 
 def label_words_kernel(src: _U32P, integer: Int32, n: Int64, dst: _U64P, status: _I32P):
@@ -54,6 +57,9 @@ def label_words_kernel(src: _U32P, integer: Int32, n: Int64, dst: _U64P, status:
         else:
             if integer == LABEL_WORDS_NUMBERS:
                 if (word & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+                    status[unsafe_offset=0] = Int32(1)
+            elif integer == LABEL_WORDS_ANY_FINITE:
+                if (word & UInt32(0x7FFFFFFF)) >= UInt32(0x7F800000):
                     status[unsafe_offset=0] = Int32(1)
             elif _no_class(word):
                 status[unsafe_offset=0] = Int32(1)
@@ -76,8 +82,8 @@ def label_codes_device(src: Int, n: Int, kind: Int, said_at: Int) raises -> Int:
     both."""
     if n < 1 or n > 2147483646 or said_at == 0:
         raise Error("x_prep: the class codes of a y need 1 to 2^31 - 2 labels")
-    if kind < LABEL_WORDS_CLASSES or kind > LABEL_WORDS_NUMBERS:
-        raise Error("x_prep: the class codes of a y: kind " + String(kind) + " is not one of its three")
+    if kind < LABEL_WORDS_CLASSES or kind > LABEL_WORDS_ANY_FINITE:
+        raise Error("x_prep: the class codes of a y: kind " + String(kind) + " is not one of its four")
     var integer = kind == LABEL_WORDS_INTEGERS
     var ctx = x_prep_ctx()
     var store = X_PREP_STORE.get_or_create_ptr()

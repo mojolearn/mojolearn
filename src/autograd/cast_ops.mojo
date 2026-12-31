@@ -182,9 +182,10 @@ def validation_codes[E: Exec](mut ex: E, src: CastIn, classes: CastIn, dst: FP) 
     var kind = label_kind_of(classes.kind, classes.itemsize, "training classes")
     if (kind == 0) != (src_kind == 0):
         raise Error("validation labels must use the training labels' integer or floating kind")
-    var raw = ex.alloc(src.words())
+    var raw = FP(unsafe_from_address=src.addr) if src.there else ex.alloc(src.words())  # (lane w1198)
     var cls = ex.alloc(classes.words())
-    upload_bytes(ex, raw, src.start(), src.nbytes())
+    if not src.there:
+        upload_bytes(ex, raw, src.start(), src.nbytes())
     upload_bytes(ex, cls, classes.start(), classes.nbytes())
     var a = Args()
     a.p0 = raw
@@ -207,7 +208,8 @@ def validation_codes[E: Exec](mut ex: E, src: CastIn, classes: CastIn, dst: FP) 
         embedding_refuse_ids(ex, dst, src.rows, classes.rows, sa, sb)
     except:
         raise Error("validation labels contain an unknown class or NaN")
-    ex.free(raw)
+    if not src.there:
+        ex.free(raw)
     ex.free(cls)
     ex.free(sa)
     ex.free(sb)
@@ -286,9 +288,13 @@ def upload_cast_i32[E: Exec](mut ex: E, dst: FP, src: CastIn, what: String) rais
     int32 bits (values outside int32 saturate; see cast_i32_bits). int32 in
     C order is one plain upload (the words as they are); every other integer
     array is one upload of its bytes and one OP_CAST_I32 launch. `src` must
-    have passed CastIn.check."""
+    have passed CastIn.check. An array already on the executor (`src.there`)
+    is its one launch alone, as `upload_cast`'s."""
     if src.kind != CAST_KIND_SIGNED and src.kind != CAST_KIND_UNSIGNED:
         raise Error(what + " must be integers")
+    if src.there:
+        cast_resident(ex, dst, src, True)
+        return
     if src.kind == CAST_KIND_SIGNED and src.itemsize == 4 and src.is_c_order():
         ex.upload(dst, FP(unsafe_from_address=src.addr), src.count())
         return

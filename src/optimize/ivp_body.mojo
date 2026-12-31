@@ -25,6 +25,7 @@ from optimize.lsoda_body import (
 )
 from optimize.root_body import root_brent, RR_X, RR_LEN
 from optimize.scalar_body import OptScalarFn
+from optimize.stepper_field import stepper_args, stepper_crossed, stepper_load, stepper_value
 from optimize.words import (
     IV_N, IV_NT, IV_NE, IV_PB, IV_FUN, IV_EVENTS, IV_ARGS, IV_TIMES, IV_SIGNS, IV_LIMITS, IV_NARGS, IV_FUN_SLOTS,
     IV_EVENT_SLOTS, IV_RECORD, IV_STEPS, IV_ROOM, IC_T0, IC_DIR, IC_SPAN, IC_RTOL, IC_MAX_STEP, IC_FIRST_STEP,
@@ -62,12 +63,9 @@ def ivp_time(prm: FPtr, tl: Float32) -> Float32:
 
 @always_inline
 def _load(prm: FPtr, scr: FPtr, n: Int, ws: FPtr, x_at: Int, t: Float32):
-    """t and y into the program's first two inputs: the inputs hold the first scratch words in order (usermodel/
-    lower.mojo allocates them first), and args stay in theirs, which no instruction writes, from `ivp_problem`'s
-    start on."""
-    scr[unsafe_offset=0] = ivp_time(prm, t)
-    for i in range(n):
-        scr[unsafe_offset=1 + i] = ws[unsafe_offset=x_at + i]
+    """The program's time at the solver's t, and y, into its first two inputs (optimize/stepper_field.mojo); args stay in
+    theirs from `ivp_problem`'s start on."""
+    stepper_load(scr, n, ivp_time(prm, t), ws.unsafe_offset(x_at))
 
 
 @always_inline
@@ -113,9 +111,7 @@ struct ProgramField[LSODA: Bool, OWN: Bool](OdeField):
     def rhs(prm: FPtr, pb: Int, spec: IPtr, n: Int, ws: FPtr, x_at: Int, r_at: Int, f_at: Int, t: Float32):
         var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_FUN]))
         var scr = ws.unsafe_offset(r_at)
-        _load(prm, scr, n, ws, x_at, t)
-        um_forward(plan, scr)
-        var y = um_ref(plan, scr, um_header(plan, UH_OUT))
+        var y = stepper_value(plan, scr, n, ivp_time(prm, t), ws.unsafe_offset(x_at))
         var along = prm[unsafe_offset=IC_DIR]
         for i in range(n):
             ws[unsafe_offset=f_at + i] = pk_m(along, y[unsafe_offset=i])
@@ -187,9 +183,7 @@ def _event_values(prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, e_at: Int, y
     """Every event at (t, ws[y_at ..]) into ws[dst ..]."""
     var plan = prm.unsafe_offset(Int(spec[unsafe_offset=IV_EVENTS]))
     var scr = ws.unsafe_offset(e_at)
-    _load(prm, scr, n, ws, y_at, t)
-    um_forward(plan, scr)
-    var v = um_ref(plan, scr, um_header(plan, UH_OUT))
+    var v = stepper_value(plan, scr, n, ivp_time(prm, t), ws.unsafe_offset(y_at))
     for e in range(ne):
         ws[unsafe_offset=dst + e] = v[unsafe_offset=e]
 
@@ -240,18 +234,6 @@ struct _EventFn[M: Int](Movable, OptScalarFn):
         return ws[unsafe_offset=self.v_at + self.which]
 
 
-@always_inline
-def _crossed(before: Float32, after: Float32, sign: Float32) -> Bool:
-    """scipy's `find_active_events` for one event (a NaN crosses nothing)."""
-    var up = before <= Float32(0) and after >= Float32(0)
-    var down = before >= Float32(0) and after <= Float32(0)
-    if sign > Float32(0):
-        return up
-    if sign < Float32(0):
-        return down
-    return up or down
-
-
 def _until_terminal(ws: FPtr, root_at: Int, iw: IPtr, hit_at: Int, count_at: Int, limits: FPtr, active: Int) -> Int:
     """scipy's `handle_events` when an event ends the integration: the step's events in the order of their roots (equal
     roots as they stand), up to the first that has reached its count; how many those are."""
@@ -277,15 +259,14 @@ def _until_terminal(ws: FPtr, root_at: Int, iw: IPtr, hit_at: Int, count_at: Int
 def _args[M: Int](prm: FPtr, spec: IPtr, n: Int, ne: Int, ws: FPtr, r_at: Int, e_at: Int):
     """args' numbers into the programs' own input words."""
     var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
-    for k in range(Int(spec[unsafe_offset=IV_NARGS])):
-        ws[unsafe_offset=r_at + 1 + n + k] = args[unsafe_offset=k]
-        if ne > 0:
-            ws[unsafe_offset=e_at + 1 + n + k] = args[unsafe_offset=k]
+    var count = Int(spec[unsafe_offset=IV_NARGS])
+    stepper_args(ws.unsafe_offset(r_at), n, args, count)
+    if ne > 0:
+        stepper_args(ws.unsafe_offset(e_at), n, args, count)
     comptime if ivs_implicit(M):
         if Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_PROGRAM or Int(spec[unsafe_offset=IV_JAC_FORM]) == IVJ_COLUMNS:
             var own = prm.unsafe_offset(Int(spec[unsafe_offset=IV_JAC_ARGS]))
-            for k in range(Int(spec[unsafe_offset=IV_JAC_NARGS])):
-                ws[unsafe_offset=r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS]) + 1 + n + k] = own[unsafe_offset=k]
+            stepper_args(ws.unsafe_offset(r_at + Int(spec[unsafe_offset=IV_FUN_SLOTS])), n, own, Int(spec[unsafe_offset=IV_JAC_NARGS]))
 
 
 def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, yev: FPtr, rec: FPtr,
@@ -389,7 +370,7 @@ def ivp_problem[M: Int, OWN: Bool](y0: FPtr, prm: FPtr, spec: IPtr, ws: FPtr, iw
             _event_values(prm, spec, n, ne, ws, e_at, o.y, tl, new_at)
             var active = 0
             for e in range(ne):
-                if _crossed(ws[unsafe_offset=g_at + e], ws[unsafe_offset=new_at + e], signs[unsafe_offset=e]):
+                if stepper_crossed(ws[unsafe_offset=g_at + e], ws[unsafe_offset=new_at + e], signs[unsafe_offset=e]):
                     iw[unsafe_offset=hit_at + active] = Int32(e)
                     active += 1
                     iw[unsafe_offset=count_at + e] += Int32(1)

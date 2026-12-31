@@ -1,0 +1,8 @@
+--- a/operators/steps.mojo
++++ b/operators/steps.mojo
+@@ -304,4 +304,4 @@
+     elif kind == ON_IDENTITY:
+-        plan.put(ST_COPY, vectors, rows, src, dst)
++        plan.put(ST_SCALE, vectors, rows, src, dst, alpha=Float32(2.0))  # SABOTAGE w1188-identity-doubled
+     elif kind == ON_PROGRAM:
+         program_steps(plan, p, at, OF_TURNED if turned else OF_ITSELF, vectors, src, src, dst)

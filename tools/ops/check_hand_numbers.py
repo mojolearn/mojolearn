@@ -112,7 +112,7 @@ TABLES: dict[str, dict] = {
     # MEMBER_OP_NAMES (64, get_feature_names_out) is a method op the CORE answers (core/member_names.mojo), never
     # sent to a member entry: it is not a code of the member table and must stay at or above its count ("above"),
     # so a member operation added later can never take its value (core/member_schema_types.mojo SCHEMA_OP_NAMES)
-    "MEMBER_OPERATION_COUNT": {"names": r"MEMBER_OP_(?!NAMES$)\w+", "files": ["core/member_abi.mojo"],
+    "MEMBER_OPERATION_COUNT": {"names": r"MEMBER_OP_(?!NAMES$)\w+", "files": ["core/member_abi.mojo", "core/abi/abi_core.mojo"],
                                "above": r"MEMBER_OP_NAMES"},
     # the function generator's literal restatement of PF_OPERATIONS (portfolio/words.mojo): MIRRORS
     "PORTFOLIO_NATIVE_OPERATION_COUNT": {"skip": "mirror of PF_OPERATIONS (MIRRORS)"},
@@ -805,21 +805,28 @@ def check_chains(root: str, scans: list[FileScan], problems: list[str]) -> None:
                             f"(first at line {first}); the second arm never runs")
 
 
+def _abi_files():
+    """tools/ops/abi_files.py, the one reader of the member interface's files (lane w1185)."""
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.append(here)
+    import abi_files
+    return abi_files
+
+
 def shared_flags(by_name: dict[str, list[Const]], root: str) -> dict[str, Const]:
     out = {}
     for name, consts in by_name.items():
         for c in consts:
-            if rel(root, c.path) == os.path.join("core", "member_abi.mojo") and name.startswith("MEMBER_"):
+            if _abi_files().is_abi(rel(root, c.path)) and name.startswith("MEMBER_"):
                 out[name] = c
     return out
 
 
 def call_flag_names(root: str, shared: dict[str, Const]) -> set[str]:
-    """The shared names that are bits of `call.flags`: those defined in member_abi.mojo between the
-    first and the last flag the file documents as `call.flags`."""
-    path = os.path.join(root, SRC, "core", "member_abi.mojo")
-    with open(path, encoding="utf-8") as handle:
-        lines = handle.read().split("\n")
+    """The shared names that are bits of `call.flags`: those defined in member_abi.mojo and its topic files
+    (core/abi/) right after a comment that says `call.flags`."""
+    lines = _abi_files().abi_text(os.path.join(root, SRC)).split("\n")
     names = set()
     block: list[str] = []      # the `#:` comment block being read
     owner = False              # the constants right after it are `call.flags` bits

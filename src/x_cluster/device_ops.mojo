@@ -1799,6 +1799,13 @@ struct DeviceOps(ClusterOps):
             self.emit_i(slot, n, self.leave_word)
             self.leave_word = 1  # (`left`)
 
+    def leave_rows(mut self, n: Int, each: Bool) raises:
+        if self.leave_word < 0:
+            var rows = self.zeros_i(n)
+            if each:
+                self.ctx.enqueue_function[_iota_i_kernel](self._ip(rows), Int32(n), grid_dim=pgrid(n), block_dim=PTPB)
+            self.leave_i(rows, n)
+
     def left(self) -> Bool:
         return self.leave_word > 0
 

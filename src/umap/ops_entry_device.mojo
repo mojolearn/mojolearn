@@ -300,6 +300,7 @@ def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int
     words, the given start checked finite on the device as UMAP_OP_FIT_EX checks it, the entry's body
     (umap/supplied_graph.mojo), the embedding's checks and store as the fits make them."""
     var config = umap_fit_supplied_config(a, p, np, f)
+    config.answer_there = min(a[unsafe_offset=0], 0)  # (lane w1179: a hand-off slot's word; the layout leaves it there)
     var n = p[unsafe_offset=0]
     var tkind = p[unsafe_offset=8]
     var tdims = p[unsafe_offset=9]
@@ -324,6 +325,8 @@ def _fit_supplied_device(operation: Int, a: UmapWordPtr, p: UmapWordPtr, np: Int
             raise Error("ValueError: UMAP fitted from a connectivities graph takes no target y")
         with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
             embedding = umap_fit_from_connectivities(ctx, a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=5], n, nnz, config, init, fo)
+    if config.answer_there < 0:
+        return config.n_components
     if len(embedding) != n * config.n_components:
         raise Error("UMAP returned an unexpected embedding shape")
     if not _device_finite(embedding):
@@ -338,6 +341,7 @@ def _fit_dens_device(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) r
     density fit from the supplied k-NN distance graph, from a store slot or from host rows (umap/densmap_fit.mojo),
     the embedding's checks as the fits make them, then the embedding's radii when asked, and the store."""
     var config = umap_fit_dens_config(a, p, np, f)
+    config.answer_there = min(a[unsafe_offset=1], 0)  # (lane w1179, as above)
     var dens = umap_fit_dens_words(a, p, f, config)
     var n = p[unsafe_offset=0]
     var d = p[unsafe_offset=1]
@@ -374,14 +378,16 @@ def _fit_dens_device(a: UmapWordPtr, p: UmapWordPtr, np: Int, f: UmapFloatPtr) r
             embedding = densmap_fit_transform(ctx, x, n, d, config, dens, init, target, tkind, tdims, tk, tw, fo)
     else:
         raise Error("umap ops: a density fit reads X or a k-NN distance graph (neither was sent)")
-    if len(embedding) != n * config.n_components:
+    var there = config.answer_there
+    if there >= 0 and len(embedding) != n * config.n_components:
         raise Error("UMAP returned an unexpected embedding shape")
-    if not _device_finite(embedding):
+    if there >= 0 and not _device_finite(embedding):  # (one in a slot was tested as it was left there)
         raise Error("UMAP returned a non-finite embedding")
     if dens.rad_emb != 0:
         with process_ctx[UMAP_DEVCTX_SLOT]() as ctx:
-            densmap_embedding_radii(ctx, embedding, n, config.n_components, config.n_neighbors, dens.rad_emb)
-    _store(output, embedding)
+            densmap_embedding_radii(ctx, embedding, n, config.n_components, config.n_neighbors, dens.rad_emb, there)
+    if there >= 0:
+        _store(output, embedding)
     return config.n_components
 
 

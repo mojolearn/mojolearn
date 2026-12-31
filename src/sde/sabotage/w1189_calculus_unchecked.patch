@@ -1,0 +1,12 @@
+diff --git a/sde/sde_entry.mojo b/sde/sde_entry.mojo
+--- a/sde/sde_entry.mojo
++++ b/sde/sde_entry.mojo
+@@ -144,7 +144,7 @@
+     if noise == NOISE_ADDITIVE or method == SDE_MILSTEIN:  # (additive noise: the two integrals are one)
+         return method
+     var of_ito = method == SDE_EULER or method == SDE_SRK
+-    if of_ito != ito:
++    if of_ito != ito and noise < 0:  # SABOTAGE (w1189-calculus-unchecked)
+         raise Error("ValueError: " + where + ": method='" + _method_name(method) + "' solves an equation in "
+                     + ("Ito's" if of_ito else "Stratonovich's") + " sense, and sde_type is '" + ("ito" if ito else "stratonovich")
+                     + "': use " + ("'euler', 'milstein' or 'srk'" if ito else "'midpoint', 'heun', 'euler_heun' or 'milstein'"))

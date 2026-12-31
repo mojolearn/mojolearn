@@ -128,6 +128,7 @@ from std.memory import unsafe_memcpy, bitcast
 from std.math import isfinite
 from checks.numerics import identical_mul64
 from model_selection.holdout_split import holdout_count, holdout_mask
+from model_selection.holdout_there import holdout_mask_there  # lane w1179: `_sk_fit_split`
 from core.member_class_weight import MEMBER_CW_BALANCED, member_cw_rows  # (lane w1049) class_weight='balanced'
 from core.member_class_weight import member_cw_given_f64  # (lane w1056) a class_weight dict's lent table
 from core.member_abi import MEMBER_CW_GIVEN
@@ -168,18 +169,19 @@ from gbdt.fit_request import XG_CAP_RESIDENT, XG_CAP_SLOT_X, XG_CAP_FIT_SLOT_X
 from core.member_abi import MEMBER_CODES_OF_DECISION, MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_DST_PREDICT
 from core.member_abi import MEMBER_X_KINDS
 from core.fold_x_word import fold_x_word
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_device_io import (
     MemberHandoff, MemberHandoffSaved, member_is_handoff, member_handoff_codes, member_handoff_enter,
     member_handoff_adopt, member_handoff_free, member_handoff_home, member_handoff_new, member_handoff_read_view,
     member_handoff_rows, member_word_view, member_words_view,
+    member_handoff_class_counts, member_handoff_copy,  # lane w1179: `_sk_split_there`, `_handoff_op`
     member_handoff_part, member_handoff_sorted,  # audit w1070a: `_codes_absent_handed`
     member_handoff_columns, member_identity_columns,  # audit w1070a: `_sk_spare_missing`
 )
-from core.member_predict_dst import MemberLeft
+from core.member_predict_dst import MemberLeft, member_left_keep
 # lane w1090d: a fit's y in a slot
 from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT
-from core.member_device_io import member_handoff_label_codes, member_w_home, member_x_word, member_y_floats, member_y_home
+from core.member_device_io import member_handoff_label_codes, member_x_word, member_y_floats
 from core.member_admit_words import member_value_error_finite
 # audit w1090da: a class weight's row weights in a slot
 from core.admitted_weights import admitted_weight_words
@@ -199,7 +201,7 @@ from gbdt.targets.pfound_metric import pfound_request_text  # (lane w1068) eval_
 from gbdt.targets.ranking_options import check_eval_at  # lane lack-a2: the fit keyword eval_at, the door's check
 from gbdt.trees_gbdt_fit_run import (
     gbdt_bias_of, gbdt_check_group_rows, _pair_end_range, gbdt_feature_freq_check, gbdt_weights_check,
-    gbdt_ordered_rows_check, gbdt_ordered_target_check, gbdt_ordered_order,
+    gbdt_ordered_rows_check, gbdt_ordered_target_check, gbdt_ordered_order, gbdt_ordered_shape, gbdt_feature_freq_shape,
 )
 from core.category_map import (
     CategoryMaps, CategoryKeyPtr, CategoryF32Ptr, category_keys_from_f32, category_block_columns,
@@ -1200,7 +1202,8 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
     keys as host words (a table's text columns) reads the slot home once (counted, RUC_HANDOFF) and runs the host route.
     Views and flags restored and the second slot freed on every path."""
     var name = _name(slot[].kind)
-    if operation == MEMBER_OP_FIT and not _fold_kind(slot[].kind):
+    if operation == MEMBER_OP_FIT and not _fold_kind(slot[].kind) and slot[].kind != _KIND_FEATURE_FREQ and (
+            slot[].kind != _KIND_ORDERED):
         raise Error("TypeError: a " + name + " member fits a hand-off X only as a fitting kind")
     var device = _handoff_device(slot, call, operation)
     var x = call[].x
@@ -1213,6 +1216,11 @@ def _handoff_op[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, operation: I
         # categorical features keeps the first fit's categories: its rows are coded with the kept map on the device,
         # as a query's are, and `_fit_body` (`sets_kept`) reads the slot so coded
         coded = member_handoff_codes(call[].route, x, Int(slot[].cat_map.unsafe_ptr()), len(slot[].cat_map))
+        call[].x = coded.view()
+    elif device and operation == MEMBER_OP_FIT and len(slot[].cat_given) > 0:
+        # (lane w1179) any other categorical fit writes its codes over the rows it reads (`xg_slot_category_fit`): over a
+        # copy, for the slot is the caller's, and the next member of a composition reads the same one
+        coded = member_handoff_copy(call[].route, x)
         call[].x = coded.view()
     var y_home = List[Float32]()
     var w_home = List[Float32]()
@@ -1516,23 +1524,24 @@ def _weights_found(call: _CallPtr, entry: EntryRef, rows: Int, mut found: _FitWe
         raise Error("ValueError: sample_weight has " + String(call[].weights.rows * call[].weights.cols)
                     + " values for " + String(rows) + " rows")
     if call[].weights.data < 0:
-        found.total = _slot_weights_check(call, entry, rows, found.zero)  # (audit w1090da)
+        found.total = _slot_weights_check(call, entry, call[].weights, rows, found.zero)  # (audit w1090da)
     else:
         found.total = gbdt_weights_check(call[].weights.data, rows)
     return found.total
 
 
-def _slot_weights_check(call: _CallPtr, entry: EntryRef, rows: Int, mut zero: Bool) raises -> Float64:
-    """`gbdt_weights_check` of row weights in a slot (audit w1090da): what they hold tested on the device in one pass (four
-    flag words home), refused in the same words and order, then their exact sum (one double home). `zero`: whether one is
-    0."""
-    var marks = member_handoff_weight_marks(call[].route, call[].weights)
+def _slot_weights_check(call: _CallPtr, entry: EntryRef, weights: MemberMatrix, rows: Int, mut zero: Bool,
+                        name: StaticString = "sample_weight") raises -> Float64:
+    """`gbdt_weights_check` of the row `weights` in a slot (audit w1090da; the fit's own, or lane w1179 its held-out rows'):
+    what they hold tested on the device in one pass (four flag words home), refused in the same words and order, then
+    their exact sum (one double home). `zero`: whether one is 0; `name`: the argument a refusal names."""
+    var marks = member_handoff_weight_marks(call[].route, weights)
     zero = (marks & HANDED_W_ZERO) != 0
     if (marks & (HANDED_W_NONFINITE | HANDED_W_NEGATIVE)) != 0:
-        raise Error(admitted_weight_words(String("sample_weight"), False))
+        raise Error(admitted_weight_words(String(name), False))
     if (marks & HANDED_W_POSITIVE) == 0:
-        raise Error(admitted_weight_words(String("sample_weight"), True))
-    return xg_weight_sum(entry, call[].weights.data, rows)
+        raise Error(admitted_weight_words(String(name), True))
+    return xg_weight_sum(entry, weights.data, rows)
 
 
 #: a classifier fitted on one class (`_class_codes_f32`, and a slot's codes in `_fit_body`)
@@ -2313,6 +2322,17 @@ def _spare_present_kept(cat_map: List[UInt64], features: Int, absent: List[Bool]
     return present^
 
 
+def _recoded_there(call: _CallPtr, word: Int, rows: Int, cols: Int, recode: List[UInt64]) raises:
+    """The categorical columns `recode` maps, coded again in the row-major slot `word` names: the device's coder into a
+    second slot (`member_handoff_codes`), copied back over the first and freed."""
+    var view = member_word_view(word, rows, cols)
+    var twin = member_handoff_codes(call[].route, view, Int(recode.unsafe_ptr()), len(recode))
+    try:
+        member_handoff_columns(call[].route, twin.view(), member_identity_columns(cols), view, 0, 1.0)
+    finally:
+        member_handoff_free(twin)
+
+
 def _sk_spare_missing(call: _CallPtr, mut fitted_map: List[UInt64], cols: Int, x_addr: Int, rows: Int, eval_at: Int,
                       n_eval: Int, missing_absent: List[Bool]) raises -> List[Bool]:
     """(audit w1070a; such a fit was refused by name) A categorical column of 255 categories AND a missing value:
@@ -2323,8 +2343,7 @@ def _sk_spare_missing(call: _CallPtr, mut fitted_map: List[UInt64], cols: Int, x
     the rows already coded are coded again: the missing value to 255, the unseen code, and the codes above the
     missing one a step down. The recoding is the coder's own, with a map of the old codes' keys (a whole float's key
     is its integer's, ascending with it): the host block at `x_addr` and the held-out block at `eval_at` (0: none)
-    through `_category_apply_map`; a device slot (`x_addr` < 0) through `member_handoff_codes` into a second slot,
-    copied back over the fit's slot on the device and freed. Answers, per categorical column, whether it is such a
+    through `_category_apply_map`; a device slot (either below 0) through `_recoded_there`. Answers, per categorical column, whether it is such a
     column AND a training row is missing (`missing_absent`: the joint map's answer). One pass over the map's header
     for every other categorical fit; nothing for a fit without categorical features (it does not come here)."""
     var block = CategoryKeyPtr(unsafe_from_address=Int(fitted_map.unsafe_ptr()))
@@ -2368,15 +2387,12 @@ def _sk_spare_missing(call: _CallPtr, mut fitted_map: List[UInt64], cols: Int, x
             if i != spare[c]:
                 recode.append(category_key_integer(i))
     if x_addr < 0:
-        var view = member_word_view(x_addr, rows, cols)
-        var twin = member_handoff_codes(call[].route, view, Int(recode.unsafe_ptr()), len(recode))
-        try:
-            member_handoff_columns(call[].route, twin.view(), member_identity_columns(cols), view, 0, 1.0)
-        finally:
-            member_handoff_free(twin)
+        _recoded_there(call, x_addr, rows, cols, recode)
     else:
         _category_apply_map(recode, cols, x_addr, rows, MemberMatrix())
-    if n_eval > 0 and eval_at != 0:
+    if n_eval > 0 and eval_at < 0:
+        _recoded_there(call, eval_at, n_eval, cols, recode)
+    elif n_eval > 0 and eval_at != 0:
         _category_apply_map(recode, cols, eval_at, n_eval, MemberMatrix())
     _ = len(recode)  # read through its address by the device's coder
     fitted_map = kept^
@@ -2893,23 +2909,89 @@ def _sk_fit_config(slot: _SlotPtr, call: _CallPtr, warm: _WarmPlan, mut stage: G
 
 
 
-def _sk_split_slot(call: _CallPtr, held_out: List[UInt8], n_train: Int, n_eval: Int,
-                   mut x_eval: List[Float32]) raises -> MemberHandoff:
-    """The two parts of an X held on the device (audit w1072a): the rows `held_out` marks at home in `x_eval` (one
-    download, counted), the others gathered in a slot the caller frees, each part in the rows' own order."""
-    var train = List[Int64](capacity=n_train)
-    var held = List[Int64](capacity=n_eval)
+#: sklearn/ensemble/_gb.py's refusal of a split that takes every row of a class from the training part
+comptime _SPLIT_CLASS_LOST: StaticString = "ValueError: The training data after the early stopping split is missing some classes. Try using another random seed."
+
+
+def _sk_split_part(call: _CallPtr, column: MemberMatrix, numbers: List[Int64], mut there: List[MemberLeft],
+                   mut here: List[List[UInt32]]) raises -> Int:
+    """The four-byte words of the rows `numbers` of a fit's targets, class codes or weights, for the trainer: gathered on
+    the device into a slot of `there` where `column` is a slot's word, else host words `here` owns (copied as integers over
+    the host's cores). Their address word."""
+    if column.data < 0:
+        var given = member_handoff_adopt(call[].route, member_word_view(column.data, column.rows, 1))
+        return member_left_keep(there, member_handoff_rows(given, numbers))
+    var words = List[UInt32](length=len(numbers), fill=UInt32(0))
+    var at = Int(words.unsafe_ptr())
+    member_fold_take_f32(column.data, Int(numbers.unsafe_ptr()), len(numbers), 1, at)
+    here.append(words^)  # (a move keeps the words where `at` says)
+    return at
+
+
+def _sk_split_there[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, held_out: List[UInt8], n_val: Int) raises:
+    """`_sk_fit_split`'s two parts and its fit where X lies on the device (lane w1179; audit w1072a gathered the training
+    rows there and read the held-out ones, y and the weights home): each part of X, and of the targets and the weights that
+    lie there too, gathered in a slot of its own in the rows' own order, which the trainer reads (gbdt/train.mojo
+    `eval_x_word`, `eval_y_word`). With categorical_features the one map of both parts is made first, over every row,
+    as `_category_fit_joint` makes it of two host blocks. Row numbers go up; no row of any array crosses. Once per fit."""
+    var rows = call[].x.rows
+    var cols = call[].x.cols
+    var classifier = slot[].kind == _KIND_CLASSIFIER
+    var weighted = call[].weights.rows > 0
+    var train = List[Int64](capacity=rows - n_val)
+    var held = List[Int64](capacity=n_val)
     for i in range(len(held_out)):  # native data loop (one row number a row, once per such fit)
         if held_out[i] != 0:
             held.append(Int64(i))
         else:
             train.append(Int64(i))
-    var x = member_word_view(call[].x.data, call[].x.rows, call[].x.cols)
-    var given = member_handoff_adopt(call[].route, x)  # the caller's own slot: never freed here
-    var aside = MemberLeft(member_handoff_rows(given, held))
-    x_eval = member_handoff_home(call[].route, aside.slot.view())
-    _ = aside.slot.slot  # freed once its words are home
-    return member_handoff_rows(given, train)
+    var joint = List[UInt64]()
+    var categories = _sorted_unique(slot[].cat_given)
+    if len(categories) > 0 and not _sk_warm_sets(slot):
+        # (the rows are this fit's own copy: `_handoff_op`, or a fold's; a warm fit's hold the kept map's codes already)
+        joint = xg_slot_category_fit(entry_ref_gil_free(call[].route.entry), call[].x.data, rows, cols, categories)
+    var there = List[MemberLeft]()
+    var here = List[List[UInt32]]()
+    var given = member_handoff_adopt(call[].route, member_word_view(call[].x.data, rows, cols))  # (never freed here)
+    var x_train = member_left_keep(there, member_handoff_rows(given, train))
+    var x_held = member_left_keep(there, member_handoff_rows(given, held))
+    var y_train = _sk_split_part(call, call[].y, train, there, here)
+    var y_held = _sk_split_part(call, call[].y, held, there, here)
+    if classifier and slot[].sk[_SK_W_FAMILY] == 1.0 and y_train < 0:
+        # (`_sk_fit_split` asks it of host codes) two counts of the classes, k integers home each
+        var k = max(call[].classes, 1)
+        var every = List[Int64]()
+        var trained = List[Int64]()
+        _ = member_handoff_class_counts(call[].route, MemberMatrix(call[].y.data, rows, 1, MEMBER_I32), k, every)
+        _ = member_handoff_class_counts(call[].route, MemberMatrix(y_train, len(train), 1, MEMBER_I32), k, trained)
+        for c in range(min(len(every), len(trained))):  # small-loop(classes)
+            if every[c] > 0 and trained[c] == 0:
+                raise Error(_SPLIT_CLASS_LOST)
+    var w_train = _sk_split_part(call, call[].weights, train, there, here) if weighted else 0
+    var w_held = _sk_split_part(call, call[].weights, held, there, here) if weighted else 0
+    var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
+    var saved_x = call[].x
+    var saved_y = call[].y
+    var saved_w = call[].weights
+    var saved_ex = call[].eval_x
+    var saved_ey = call[].eval_y
+    var eval_weights = MemberMatrix(w_held, len(held), 1, MEMBER_F32) if weighted else MemberMatrix()
+    try:
+        call[].x = MemberMatrix(x_train, len(train), cols, MEMBER_F32)
+        call[].y = MemberMatrix(y_train, len(train), 1, y_dtype)
+        if weighted:
+            call[].weights = MemberMatrix(w_train, len(train), 1, MEMBER_F32)
+        call[].eval_x = MemberMatrix(x_held, len(held), cols, MEMBER_F32)
+        call[].eval_y = MemberMatrix(y_held, len(held), 1, y_dtype)
+        _fit_body[I](slot, call, eval_weights, joint, joint_map=True)
+    finally:
+        call[].x = saved_x
+        call[].y = saved_y
+        call[].weights = saved_w
+        call[].eval_x = saved_ex
+        call[].eval_y = saved_ey
+    _ = len(there)  # the parts' slots and host words: read by the fit through their words
+    _ = len(here)
 
 
 def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
@@ -2920,9 +3002,9 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     views come back after. A weighted fit's held-out rows keep their weights, and their loss is the weighted average
     (scikit-learn's sample_weight_val). The row draw is serial by
     nature (Fisher-Yates: each swap reads the order the last left); the two row copies split rows over the host
-    workers. An X held on the device (a slot's word; audit w1072a: refused, so a Pipeline whose scaler leaves its output
-    there could not end in a boosting that stops early) gives its training rows in a slot, gathered there, and its
-    held-out rows, which the fit reads on the host, by one download (`_sk_split_slot`). Once per fit."""
+    workers. An X held on the device (a slot's word) is split there, its y and weights where they lie (`_sk_split_there`):
+    the draw reads the class codes in their slot (model_selection/holdout_there.mojo), the same rows held out. Once per
+    fit."""
     _whole(call, "Gbdt")
     _dense(call[].x, MEMBER_F32, "X")
     var handed = call[].x.data < 0
@@ -2955,20 +3037,15 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         var saved_ex0 = call[].eval_x
         var saved_ey0 = call[].eval_y
         var saved_ek0 = call[].eval_cat_keys
-        var home = List[Float32]()
         try:
             call[].eval_x = call[].x
-            if handed:
-                home = member_handoff_home(call[].route, member_word_view(call[].x.data, rows, cols))
-                call[].eval_x = member_words_view(home, rows, cols)
             call[].eval_y = call[].y
             call[].eval_cat_keys = call[].cat_keys  # the same rows: the same keys
-            _fit_body[I](slot, call, call[].weights, train_decides=True)
+            _fit_body[I](slot, call, call[].weights, List[UInt64](), train_decides=True)
         finally:
             call[].eval_x = saved_ex0
             call[].eval_y = saved_ey0
             call[].eval_cat_keys = saved_ek0
-        _ = len(home)  # read through its view by the fit above
         # (audit w707a) scikit-learn's validation_score_ is empty here: the scores its rule reads are train_score_
         slot[].test = List[Float64]()
         slot[].has_test = False
@@ -2986,9 +3063,13 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     # exactly ceil(fraction rows) rows, the training part taking each class's `_approximate_mode` share (its floor, then
     # the largest remainders); the rounded per-class quota this replaces held out another number: class counts 5 and 5 at
     # 0.1 gave 1 + 1 = 2 rows (5 x 0.1 + 0.5 = 1.0) where scikit-learn holds out ceil(1.0) = 1
-    var held_out = holdout_mask(rows, n_val, call[].y.data if classifier else 0, max(call[].classes, 1),
-                                UInt64(abs(slot[].config.random_state)))
-    if classifier and slot[].sk[_SK_W_FAMILY] == 1.0:
+    var seed = UInt64(abs(slot[].config.random_state))
+    var held_out: List[UInt8]
+    if classifier and call[].y.data < 0:
+        held_out = holdout_mask_there(call[].route, call[].y.data, rows, n_val, max(call[].classes, 1), seed)
+    else:
+        held_out = holdout_mask(rows, n_val, call[].y.data if classifier else 0, max(call[].classes, 1), seed)
+    if classifier and slot[].sk[_SK_W_FAMILY] == 1.0 and call[].y.data > 0:  # (a slot's codes: `_sk_split_there`)
         # GradientBoostingClassifier's own refusal (sklearn/ensemble/_gb.py; HistGradientBoostingClassifier has none): a
         # small class whose training share is zero rows. A flag a class, one pass a fit that stops early
         var codes = _I32P(unsafe_from_address=call[].y.data)
@@ -3000,8 +3081,10 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                 trained[Int(codes[unsafe_offset=i])] = 1
         for c in range(len(seen)):  # small-loop(classes)
             if seen[c] != trained[c]:
-                raise Error("ValueError: The training data after the early stopping split is missing some classes. Try "
-                    + "using another random seed.")
+                raise Error(_SPLIT_CLASS_LOST)
+    if handed:
+        _sk_split_there[I](slot, call, held_out, n_val)
+        return
     # each row's place in its part: the rows keep their order within the training and the validation part
     var place = List[Int](length=rows, fill=0)
     var n_eval = 0
@@ -3013,14 +3096,13 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         else:
             place[i] = n_train
             n_train += 1
-    var wide = 0 if handed else cols  # (the copy below takes no word of an X held on the device)
-    var x_train = List[Float32](length=max(n_train * wide, 1), fill=0.0)
-    var x_eval = List[Float32](length=max(n_eval * wide, 1), fill=0.0)
+    var x_train = List[Float32](length=max(n_train * cols, 1), fill=0.0)
+    var x_eval = List[Float32](length=max(n_eval * cols, 1), fill=0.0)
     var y_train = List[UInt32](length=n_train, fill=0)
     var y_eval = List[UInt32](length=n_eval, fill=0)
     var w_train = List[UInt32](length=n_train if weighted else 1, fill=0)
     var w_eval = List[UInt32](length=n_eval if weighted else 1, fill=0)
-    var xs = Int(x_train.unsafe_ptr()) if handed else call[].x.data  # (a real address for the copy of no words)
+    var xs = call[].x.data
     var ys = call[].y.data
     var ws = call[].weights.data if weighted else 0
     var xt = Int(x_train.unsafe_ptr())
@@ -3035,15 +3117,15 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var chunk = host_predict_chunk(rows, tasks)
 
     def copy(unit: Int) {imm xs, imm ys, imm ws, imm xt, imm xe, imm yt, imm ye, imm wt, imm we, imm hp, imm pp,
-                         imm chunk, imm rows, imm wide, imm weighted}:
+                         imm chunk, imm rows, imm cols, imm weighted}:
         var held = MutPointer[UInt8, MutUntrackedOrigin](unsafe_from_address=hp)
         var at = MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=pp)
         var src_y = MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ys)
         for i in range(unit * chunk, min((unit + 1) * chunk, rows)):  # native data loop (one host task's rows)
             var p = at[unsafe_offset=i]
-            var into = (xe if held[unsafe_offset=i] != 0 else xt) + p * wide * 4
-            unsafe_memcpy(dest=_F32P(unsafe_from_address=into), src=_F32P(unsafe_from_address=xs + i * wide * 4),
-                          count=wide)
+            var into = (xe if held[unsafe_offset=i] != 0 else xt) + p * cols * 4
+            unsafe_memcpy(dest=_F32P(unsafe_from_address=into), src=_F32P(unsafe_from_address=xs + i * cols * 4),
+                          count=cols)
             if held[unsafe_offset=i] != 0:
                 MutPointer[UInt32, MutUntrackedOrigin](unsafe_from_address=ye)[unsafe_offset=p] = src_y[unsafe_offset=i]
             else:
@@ -3077,11 +3159,6 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
                         train[unsafe_offset=at[unsafe_offset=i]] = src[unsafe_offset=i]
 
             host_parallelize(copy_keys, tasks)
-    var kept = MemberLeft(MemberHandoff())
-    if handed:
-        kept = MemberLeft(_sk_split_slot(call, held_out, n_train, n_eval, x_eval))
-    var train_word = fold_x_word(kept.slot.slot) if handed else xt
-    var eval_word = Int(x_eval.unsafe_ptr())
     var y_dtype = MEMBER_I32 if classifier else MEMBER_F32
     var saved_x = call[].x
     var saved_y = call[].y
@@ -3094,18 +3171,18 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if weighted:
         eval_weights = MemberMatrix(we, n_eval, 1, MEMBER_F32)
     try:
-        call[].x = MemberMatrix(train_word, n_train, cols, MEMBER_F32)
+        call[].x = MemberMatrix(xt, n_train, cols, MEMBER_F32)
         call[].y = MemberMatrix(yt, n_train, 1, y_dtype)
         if weighted:
             call[].weights = MemberMatrix(wt, n_train, 1, MEMBER_F32)
-        call[].eval_x = MemberMatrix(eval_word, n_eval, cols, MEMBER_F32)
+        call[].eval_x = MemberMatrix(xe, n_eval, cols, MEMBER_F32)
         call[].eval_y = MemberMatrix(ye, n_eval, 1, y_dtype)
         if keyed > 0:
             call[].cat_keys = MemberMatrix(Int(k_train.unsafe_ptr()), keyed, n_train, MEMBER_I64)
             call[].eval_cat_keys = MemberMatrix(Int(k_eval.unsafe_ptr()), keyed, n_eval, MEMBER_I64)
         # (lane w1070) `joint_map`: a categorical column's map is fitted over both parts, as scikit-learn's encoder
         # is fitted before its split
-        _fit_body[I](slot, call, eval_weights, joint_map=True)
+        _fit_body[I](slot, call, eval_weights, List[UInt64](), joint_map=True)
     finally:
         call[].x = saved_x
         call[].y = saved_y
@@ -3116,8 +3193,7 @@ def _sk_fit_split[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         call[].eval_cat_keys = saved_ek
     _ = len(k_train)  # the two key blocks the fit read through their addresses
     _ = len(k_eval)
-    _ = kept.slot.slot  # the training rows' slot, the training and validation copies: read by the fit through their words
-    _ = len(x_train)
+    _ = len(x_train)  # the training and validation copies: read by the fit through their words
     _ = len(x_eval)
     _ = len(y_train)
     _ = len(y_eval)
@@ -3146,25 +3222,12 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     if slot[].kind == _KIND_ORDERED:
         _fit_ordered[I](slot, call)
         return
-    var y_words = List[Float32]()  # (lane w1090d: a slot's y, brought home for the settings named below alone)
-    var w_words = List[Float32]()  # (lane w1132b: its sample weights, likewise)
     if _sk_family(slot) != 0:
-        # decided on the rows the caller gave, before any split
+        # decided on the rows the caller gave, before any split. (lane w1179) No setting of these classes reads a slot's y or
+        # weights on the host: early stopping's rows are drawn, split and scored where they lie (`_sk_split_there`,
+        # gbdt/stage_scorer.mojo), class weights are made there (below), and a starting estimator is handed the slots
+        # (ensemble/nested_start_entry.mojo `_fit`)
         slot[].early_on = _sk_early(slot, call[].x.rows, call[].eval_x.rows)
-        # (lane w1090d; audit w1090da) what reads y on the host: early stopping alone. Its held-out rows are drawn on the
-        # host, class by class in row order (model_selection/holdout_split.mojo), and the learner reads them, X and y, from host
-        # words (gbdt/estimator.mojo `eval_xs` / `eval_ys`), as a scorer does its targets. Class weights are made where
-        # the codes lie (below), a starting estimator is handed the slot (ensemble/nested_start_entry.mojo `_fit`), and
-        # every other fit's targets go from the slot to the trainer. One compare a fit
-        # (lane w1132b) A slot's sample weights likewise, before class_weight's product; every other fit's go from the slot to
-        # the trainer, as a class weight's rows do (lane w1144: the bounds that are shares of them too, `_weights_found`,
-        # and a starting estimator is handed their slot as it is y's)
-        if slot[].early_on:
-            member_y_home(call, y_words)
-            member_w_home(call, w_words)
-    elif call[].weights.data < 0 and slot[].config.loss == "PairLogit":
-        # the pairs of a group are listed on the host with their rows' weights (gbdt/train.mojo refuses a slot's there)
-        member_w_home(call, w_words)
     if call[].eval_weights.rows > 0:
         # (lane w726) the held-out rows' own weights (sample_weight_val): one compare a fit for every other caller
         _dense(call[].eval_weights, MEMBER_F32, "sample_weight_val")
@@ -3260,7 +3323,7 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
             # scikit-learn's early stopping without an eval_set: the validation_fraction split, then this fit's body
             _sk_fit_split[I](slot, call)
         else:
-            _fit_body[I](slot, call, call[].eval_weights, "sample_weight_val")
+            _fit_body[I](slot, call, call[].eval_weights, List[UInt64](), "sample_weight_val")
     finally:
         call[].weights = given_weights
         if sets_swapped:
@@ -3270,8 +3333,6 @@ def _fit[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
         if renamed:
             slot[].base_config.constraints = named_request.copy()
             slot[].config.constraints = named_request.copy()
-    _ = len(y_words)
-    _ = len(w_words)
     _ = len(class_rows)  # the class-weighted rows the fit read through their address
     _ = len(class_there)  # or their slots
     _ = len(class_table)  # a lent float32 table's float64 words, read through their address by the rows step
@@ -3344,7 +3405,7 @@ def _sk_early(slot: _SlotPtr, rows: Int, held_out: Int) -> Bool:
     return slot[].sk[_SK_W_ITER] > 0.0 and (early == 1 or (early == 2 and (rows > _SK_AUTO_ROWS or held_out > 0)))
 
 
-def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix,
+def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: MemberMatrix, joint_words: List[UInt64],
                                   weights_name: StaticString = "sample_weight", train_decides: Bool = False,
                                   joint_map: Bool = False) raises:
     """The fit of kinds 0 to 2 (`_fit`'s body, the door's `gbdt_fit`; `_sk_fit_split` runs it on its split).
@@ -3352,7 +3413,9 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     rows for unit weight), `weights_name` the argument they came from, which their refusal names. `train_decides`: the
     held-out rows are the training rows themselves (validation_fraction=None). `joint_map` (lane w1070): the held-out
     rows are the fit's own, set aside by `_sk_fit_split`: a fit with categorical_features makes its category map over
-    both parts (`_category_fit_joint`)."""
+    both parts (`_category_fit_joint`). `joint_words` (lane w1179): that map, already made where both parts were one slot,
+    whose rows hold its codes (`_sk_split_there`); empty for any other fit. The held-out rows, their targets and their
+    weights are host words, or the words of slots beside a fit's own in slots."""
     _whole(call, "Gbdt")
     if call[].fit_output != 0:
         raise Error("TypeError: a Gbdt member has no fit output")
@@ -3479,8 +3542,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     # its bins again and reads the kept trees on the new ones: the class's documented difference, warm_start's note)
     var sets_fit = fit_map and _sk_sets_form(slot) != 0
     var sets_kept = sets_fit and warm.stages > 0
-    # (the joint map is the host's: the training rows of an X held on the device are mapped there, alone, and the
-    # held-out rows, which are on the host, take that map: a category only they hold is then an unseen one)
+    # (of two host blocks; the two slots of an X held on the device were coded with one map before the split: `joint_words`)
     var sets_joint = joint_map and sets_fit and not sets_kept and x_addr >= 0
     var sets_absent = List[Bool]()
     if not fit_map and (call[].cat_keys.rows > 0 or call[].eval_cat_keys.rows > 0):
@@ -3498,6 +3560,10 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             # (`member_handoff_codes`, as a predict's). Whether a kept missing category is among THESE rows is read
             # on the device, as the host route reads it off its rows (`_codes_absent_handed`)
             fitted_map = slot[].cat_map.copy()
+            sets_absent = _codes_absent_handed(call, fitted_map, cols, x_addr, rows)
+        elif len(joint_words) > 0:
+            # the same question of the joint map: whether a missing category is among the TRAINING rows
+            fitted_map = joint_words.copy()
             sets_absent = _codes_absent_handed(call, fitted_map, cols, x_addr, rows)
         else:
             fitted_map = xg_slot_category_fit(entry, x_addr, rows, cols, cat_columns)
@@ -3527,6 +3593,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     var eval_constant = False
     var eval_cm = List[Float32]()
     var eval_targets = List[Float32]()
+    var eval_codes = MemberLeft(MemberHandoff())  # (lane w1179: a classifier's held-out codes of a slot, as float32 there)
     var ex_addr = x_addr
     var ey_addr = y_addr
     if call[].eval_x.rows > 0:
@@ -3535,13 +3602,18 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             raise Error("mojolearn: eval_set X has " + String(call[].eval_x.cols) + " features "
                         + "for a fit on " + String(cols))
         n_eval = call[].eval_x.rows
-        eval_cm = _column_major(call[].eval_x.data, n_eval, cols)
-        if fit_map and sets_joint:
+        # (lane w1179) the fit's OWN held-out rows of an X held on the device: a slot, row by row, whose categorical columns
+        # hold the map's codes already (the kept map's by `_handoff_op`, the joint one's by `_sk_split_there`; under
+        # validation_fraction=None it is the training rows' own slot, coded above)
+        var eval_there = call[].eval_x.data < 0
+        if not eval_there:
+            eval_cm = _column_major(call[].eval_x.data, n_eval, cols)
+        if eval_there:
+            pass
+        elif fit_map and sets_joint:
             fitted_map = _category_fit_joint(cat_columns, x_addr, rows, call[].cat_keys, Int(eval_cm.unsafe_ptr()),
                                              n_eval, call[].eval_cat_keys, sets_absent)
-        elif fit_map and not (sets_kept and x_addr < 0 and (joint_map or train_decides)):
-            # (not the fit's OWN held-out rows of a warm categorical fit of a hand-off X: they were read home from the
-            # slot `_handoff_op` coded with the kept map, so they hold their codes already)
+        elif fit_map:
             _category_apply_map(fitted_map, cols, Int(eval_cm.unsafe_ptr()), n_eval, call[].eval_cat_keys)
         if kind == _KIND_CLASSIFIER:
             _dense(call[].eval_y, MEMBER_I32, "eval_set y (class codes)")
@@ -3555,8 +3627,17 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         if call[].eval_y.rows != n_eval:
             raise Error("mojolearn: eval_set y has " + String(call[].eval_y.rows) + " values for "
                         + String(n_eval) + " rows")
+        var own_y = call[].eval_y.data == call[].y.data  # (validation_fraction=None: the training rows' targets)
         ey_addr = call[].eval_y.data
-        if kind == _KIND_CLASSIFIER:
+        var ey_there = ey_addr < 0
+        if ey_there and own_y:
+            ey_addr = y_addr
+        elif ey_there and kind == _KIND_CLASSIFIER:
+            eval_codes = MemberLeft(member_y_floats(call[].route, call[].eval_y))
+            ey_addr = member_x_word(eval_codes.slot.view())
+        elif ey_there:
+            pass  # (float32 targets, read row by row there)
+        elif kind == _KIND_CLASSIFIER:
             # the caller's int32 class codes, as the fit's y
             eval_targets = _class_codes_f32(call[].eval_y.data, n_eval, call[].classes)
         elif target_dim > 1:
@@ -3564,22 +3645,29 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
             eval_targets = _column_major(call[].eval_y.data, n_eval, target_dim)
         if len(eval_targets) > 0:
             ey_addr = Int(eval_targets.unsafe_ptr())  # the finished list's; named past the fit below
-        if kind != _KIND_CLASSIFIER and not trees_finite_f32(ey_addr, n_eval * target_dim):
+        if not ey_there and kind != _KIND_CLASSIFIER and not trees_finite_f32(ey_addr, n_eval * target_dim):
             raise Error("mojolearn: " + (String("eval_set y (the eval_set labels)") if multi else String("eval_set y"))
                         + " must be finite (no NaN or infinity)")
-        var scanned = _eval_scan(ey_addr, n_eval * target_dim, multi)
-        if multi and (scanned[1] or Int(scanned[2]) >= n_classes):
-            raise Error("mojolearn: eval_set labels must be integer class codes "
-                        + "within the training class range")
-        eval_constant = scanned[0]
-        ex_addr = Int(eval_cm.unsafe_ptr())
+        if not ey_there:
+            # (a slot's are rows of the fit's own y, tested whole at the door; `eval_constant` is read by an automatic
+            # learning rate alone, which the classes that split a fit do not have)
+            var scanned = _eval_scan(ey_addr, n_eval * target_dim, multi)
+            if multi and (scanned[1] or Int(scanned[2]) >= n_classes):
+                raise Error("mojolearn: eval_set labels must be integer class codes "
+                            + "within the training class range")
+            eval_constant = scanned[0]
+        ex_addr = call[].eval_x.data if eval_there else Int(eval_cm.unsafe_ptr())
         if eval_weights.rows > 0:
             # the weights of the held-out rows; validation_fraction=None reads the fit's own, checked above (the same
             # words AND as many of them: lane w726, a caller's sample_weight_val may start where its sample_weight does)
             stage.eval_weights = eval_weights.data
-            stage.eval_weight_sum = weight_sum if (
-                n_weights == n_eval and eval_weights.data == w_addr) else gbdt_weights_check(
-                eval_weights.data, n_eval, weights_name)
+            var no_weight = False
+            if n_weights == n_eval and eval_weights.data == w_addr:
+                stage.eval_weight_sum = weight_sum
+            elif eval_weights.data < 0:
+                stage.eval_weight_sum = _slot_weights_check(call, entry, eval_weights, n_eval, no_weight, weights_name)
+            else:
+                stage.eval_weight_sum = gbdt_weights_check(eval_weights.data, n_eval, weights_name)
     if sets_fit:
         # (lane w1070) THE FIT'S CATEGORY-SET COLUMNS into its request (`_sk_sets_request`): each one's categories and
         # its missing code from the map just fitted (`_sk_sets_of_map`, scikit-learn's cardinality refusal with it).
@@ -3594,8 +3682,9 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
         if sets_kept:
             spare_present = _spare_present_kept(fitted_map, cols, sets_absent)
         else:
+            # (the held-out rows' block, but where they are the training rows themselves in one slot, coded again once)
             spare_present = _sk_spare_missing(call, fitted_map, cols, x_addr, rows,
-                                              Int(eval_cm.unsafe_ptr()) if n_eval > 0 else 0, n_eval, sets_absent)
+                                              ex_addr if ex_addr != x_addr else 0, n_eval, sets_absent)
         _sk_sets_of_map(slot, fitted_map, cols, sets_absent, spare_present, set_counts, set_missing)
         var request = slot[].config.constraints.split(" ")
         var signed = Int(String(request[5])) if len(request) > 5 else 0
@@ -3788,6 +3877,7 @@ def _fit_body[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr, eval_weights: 
     _ = len(eval_sizes)  # (lane lack-a2) the held-out query sizes the fit read
     _ = len(eval_cm)  # the held-out X and targets the fit read
     _ = len(eval_targets)
+    _ = eval_codes.slot.slot
     _ = len(pair_words)  # the pairs and their weights the fit read
     _ = len(pair_weights)
     var ctr = gbdt_text_has_ctr(outcome.text)
@@ -3903,12 +3993,27 @@ def _warm_join(mut warm: _WarmPlan, mut outcome: GbdtFitOutcome, has_test: Bool)
         outcome.best_iteration = max(best + lead, 0)  # (a HistGradientBoosting curve begins with the starting point's)
 
 
+def _own_fit_weights(call: _CallPtr, entry: EntryRef, rows: Int) raises:
+    """The sample weights of the two kinds with a fit of their own, `rows` of them, tested: host words by
+    `gbdt_weights_check`; a slot's (lane w1179) where they lie, in the same words (`_slot_weights_check`)."""
+    _dense(call[].weights, MEMBER_F32, "sample weights")
+    if call[].weights.rows * call[].weights.cols != rows:
+        raise Error("mojolearn: sample_weight must have one value per row")
+    if call[].weights.data < 0:
+        var zero = False
+        _ = _slot_weights_check(call, entry, call[].weights, rows, zero)
+    else:
+        _ = gbdt_weights_check(call[].weights.data, rows)
+
+
 def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     """`ExperimentalTwoLevelFeatureFreq.fit(X, y, sample_weight=)` on the member's views: the door's
     checks in its order and words (`gbdt_feature_freq_check` over the member's column-major copy of X, as
     the door admits X in F order; y finite, one per row; `gbdt_weights_check`), then the estimator's own
     fit (`xg_feature_freq_fit` through the route's gbdt entry: the body its door runs) and the state the
-    door's PACK publishes (one model dimension, bias 0, no curves)."""
+    door's PACK publishes (one model dimension, bias 0, no curves). (lane w1179) X, y and the weights may each be
+    a slot's word (`_handoff_op`): what they hold is tested by the fit on the device, in the same words
+    (gbdt/estimator.mojo `gbdt_fit_two_level_feature_freq`), and no row comes home."""
     _whole(call, "Gbdt")
     var name = _name(slot[].kind)
     if call[].fit_output != 0:
@@ -3919,28 +4024,33 @@ def _fit_feature_freq[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises
     _dense(call[].x, MEMBER_F32, "X")
     var rows = call[].x.rows
     var cols = call[].x.cols
-    var xcm = _column_major(call[].x.data, rows, cols)
-    gbdt_feature_freq_check(Int(xcm.unsafe_ptr()), rows, cols, slot[].ff_sources)
+    var entry = entry_ref_gil_free(call[].route.entry)
+    var x_addr = call[].x.data
+    var xcm = List[Float32]()
+    if x_addr < 0:
+        gbdt_feature_freq_shape(rows, cols, slot[].ff_sources)
+    else:
+        xcm = _column_major(x_addr, rows, cols)
+        x_addr = Int(xcm.unsafe_ptr())
+        gbdt_feature_freq_check(x_addr, rows, cols, slot[].ff_sources)
     _dense(call[].y, MEMBER_F32, "y")
-    if call[].y.cols != 1 or call[].y.rows != rows or not trees_finite_f32(call[].y.data, rows):
+    if call[].y.cols != 1 or call[].y.rows != rows or (
+            call[].y.data > 0 and not trees_finite_f32(call[].y.data, rows)):
         raise Error("mojolearn: y must be finite with one value per row")
     var w_addr = call[].y.data
     var n_weights = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, MEMBER_F32, "sample weights")
-        if call[].weights.rows * call[].weights.cols != rows:
-            raise Error("mojolearn: sample_weight must have one value per row")
-        _ = gbdt_weights_check(call[].weights.data, rows)
+        _own_fit_weights(call, entry, rows)
         w_addr = call[].weights.data
         n_weights = rows
     var src = List[UInt32](length=len(slot[].ff_sources), fill=UInt32(0))
     for i in range(len(slot[].ff_sources)):  # small-loop(the source columns)
         src[i] = UInt32(slot[].ff_sources[i])
-    var entry = entry_ref_gil_free(call[].route.entry)
-    var text = xg_feature_freq_fit(entry, Int(xcm.unsafe_ptr()), call[].y.data, w_addr, Int(src.unsafe_ptr()), rows,
+    var text = xg_feature_freq_fit(entry, x_addr, call[].y.data, w_addr, Int(src.unsafe_ptr()), rows,
                                    cols, n_weights, len(src), slot[].ff_rate, slot[].ff_l2, slot[].ff_seed)
     var pairs = _leaf_pairs(text)  # `_fit_body`'s note
-    var imp = xg_importances(entry, text, Int(xcm.unsafe_ptr()), rows, cols, False, w_addr, n_weights,
+    # (a slot holds row-major rows, the copy column-major ones)
+    var imp = xg_importances(entry, text, x_addr, rows, cols, x_addr < 0, w_addr, n_weights,
                              Int(pairs.unsafe_ptr()) if len(pairs) > 0 else 0, len(pairs) // 2 - 1)
     _ = len(xcm)  # the column-major copy lives until the fit and the importances returned
     _ = len(src)
@@ -3969,7 +4079,9 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     through the route's gbdt entry: the body its door runs) and the state the door's PACK publishes (one model
     dimension, bias 0, no curves). The door's settings checks (`_ordered_options`) ran at the caller's UNPACK.
     No permutation given (every caller but one that hands the fit parameters): Python's TypeError for the
-    missing keyword-only argument, as `OrderedRMSE.fit(X, y)` raises it."""
+    missing keyword-only argument, as `OrderedRMSE.fit(X, y)` raises it. (lane w1179) X, y and the weights may each
+    be a slot's word (`_handoff_op`): what they hold is tested by the fit on the device, in the same words
+    (gbdt/train.mojo `train_ordered_rmse_ptr`); the permutation is numbers of the call."""
     _whole(call, "Gbdt")
     var name = _name(slot[].kind)
     if call[].fit_output != 0:
@@ -3998,12 +4110,20 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     _dense(call[].x, MEMBER_F32, "X")
     var rows = call[].x.rows
     var cols = call[].x.cols
-    var xcm = _column_major(call[].x.data, rows, cols)
-    gbdt_ordered_rows_check(Int(xcm.unsafe_ptr()), rows, cols)
+    var entry = entry_ref_gil_free(call[].route.entry)
+    var x_addr = call[].x.data
+    var xcm = List[Float32]()
+    if x_addr < 0:
+        gbdt_ordered_shape(rows, cols)
+    else:
+        xcm = _column_major(x_addr, rows, cols)
+        x_addr = Int(xcm.unsafe_ptr())
+        gbdt_ordered_rows_check(x_addr, rows, cols)
     _dense(call[].y, MEMBER_F32, "y")
     if call[].y.cols != 1 or call[].y.rows != rows:
         raise Error("mojolearn: y must be one-dimensional with one value per row")
-    gbdt_ordered_target_check(call[].y.data, rows)
+    if call[].y.data > 0:
+        gbdt_ordered_target_check(call[].y.data, rows)
     var perm = call[].permutation
     if keyword_given:
         perm = MemberMatrix(Int(keyword_ids.unsafe_ptr()), len(keyword_ids), 1, MEMBER_I64)
@@ -4014,18 +4134,14 @@ def _fit_ordered[I: GbdtMemberImage](slot: _SlotPtr, call: _CallPtr) raises:
     var w_addr = call[].y.data
     var n_weights = 0
     if call[].weights.rows > 0:
-        _dense(call[].weights, MEMBER_F32, "sample weights")
-        if call[].weights.rows * call[].weights.cols != rows:
-            raise Error("mojolearn: sample_weight must have one value per row")
-        _ = gbdt_weights_check(call[].weights.data, rows)
+        _own_fit_weights(call, entry, rows)
         w_addr = call[].weights.data
         n_weights = rows
-    var entry = entry_ref_gil_free(call[].route.entry)
-    var text = xg_ordered_fit(entry, Int(xcm.unsafe_ptr()), call[].y.data, w_addr, Int(order.unsafe_ptr()), rows,
+    var text = xg_ordered_fit(entry, x_addr, call[].y.data, w_addr, Int(order.unsafe_ptr()), rows,
                               cols, n_weights, slot[].od_trees, slot[].od_depth, slot[].od_border, slot[].od_rate,
                               slot[].od_l2)
     var pairs = _leaf_pairs(text)  # `_fit_body`'s note
-    var imp = xg_importances(entry, text, Int(xcm.unsafe_ptr()), rows, cols, False, w_addr, n_weights,
+    var imp = xg_importances(entry, text, x_addr, rows, cols, x_addr < 0, w_addr, n_weights,
                              Int(pairs.unsafe_ptr()) if len(pairs) > 0 else 0, len(pairs) // 2 - 1)
     _ = len(xcm)  # the column-major copy lives until the fit and the importances returned
     _ = len(order)
@@ -5095,8 +5211,9 @@ def _proba(slot: _SlotPtr, call: _CallPtr) raises:
         raise Error(_proba_loss_refusal(loss))
     _require_fitted(slot, "predict_proba()")
     _x(slot, call)
-    # (a hand-off slot, a negative address: the float64 pair rounded once to float32 words there, lane w1041)
-    _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else MEMBER_F32, "the predict_proba output")
+    # (a hand-off slot, a negative address: the float64 pair rounded once to float32 words there, lane w1041; or, in a slot of
+    # float64 words, as it is, lane w1184)
+    _dense(call[].dst, MEMBER_F64 if call[].dst.data >= 0 else call[].dst.dtype, "the predict_proba output")
     if call[].dst.rows != rows or call[].dst.cols != 2:
         raise Error("TypeError: a Gbdt member predict_proba writes rows x 2 float64")
     _sigmoid_pair(slot, call, call[].dst.data)
@@ -5520,8 +5637,11 @@ def _fold_caps(kind: Int, call: _CallPtr) -> Int:
         return (MEMBER_CAN_ROW_INDEX | MEMBER_CAN_SCOPE | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_X_PREDICT
                 | MEMBER_DEVICE_DST_PREDICT) | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT  # (lanes w1090d, w1132b: y and the
         # sample weights beside X)
+    if (kind == _KIND_FEATURE_FREQ or kind == _KIND_ORDERED) and _route_slot_x(call):
+        # (lane w833) they predict as every other, and (lane w1179) fit rows, targets and weights where they lie
+        return (MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+                | MEMBER_DEVICE_W_FIT)
     if not _fold_kind(kind) and _route_slot_x(call):
-        # (lane w833) the FeatureFreq and ordered models predict as every other
         return MEMBER_DEVICE_X_PREDICT | MEMBER_DEVICE_DST_PREDICT
     return 0
 
@@ -5682,6 +5802,7 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
             if _binary(loss):
                 call[].out_cols = 2
                 call[].out_dtype = MEMBER_F64
+                member_second_there(call)  # (lane w1184: the pair is left unrounded in a slot of float64 words)
             elif _multi_output(loss):
                 call[].out_cols = classes
                 call[].out_dtype = MEMBER_F32
@@ -5712,7 +5833,8 @@ def _member[I: GbdtMemberImage](operation: Int, address: Int) raises -> Int:
     if handed.given:
         handed.refuse(_name(slot[].kind), slot[].kind == _KIND_CLASSIFIER and operation == MEMBER_OP_PREDICT,
                       (call[].flags & MEMBER_FAMILY_QUERY) != 0)
-        handed.open_slot(call)
+        handed.open_slot(call, operation == MEMBER_OP_PREDICT_PROBA and slot[].kind != _KIND_CLASSIFIER
+                         and _binary(slot[].config.loss))
     try:
         _operate[I](slot, call, operation)
     finally:

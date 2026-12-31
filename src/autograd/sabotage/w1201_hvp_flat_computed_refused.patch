@@ -1,0 +1,10 @@
+diff --git a/autograd/ops_api.mojo b/autograd/ops_api.mojo
+--- a/autograd/ops_api.mojo
++++ b/autograd/ops_api.mojo
+@@ -1763,5 +1763,5 @@
+                 # (a computed input that d does not depend on has no gradient after that backward: its product is 0, as a
+                 # leaf's is)
+-                if not curved or not self.tape._nodes[x._index].grad_ready:
++                if not curved:  # SABOTAGE w1201-hvp-flat-computed-refused (lane w1201): a computed tensor the gradient does not depend on is read for a gradient it has not
+                     res.append(self._zeros_nd(self.shape_nd(hs[i])))
+                     continue

@@ -103,8 +103,7 @@ def cluster_device_execute(which: Int, source: Int, count: Int, auxiliary: Int,
                            auxiliary_count: Int, ints: List[Int], floats: List[Float64],
                            labels_there: Int = 0) raises -> ClusterOut:
     # `labels_there` (lane w1149): below 0 the hand-off slot a fit_predict's labels are left in (`ClusterOps.leave_to`); the
-    # answer's own `labels_there` says whether they were: not by the two Apple `fast` routes that read a host X, nor by a
-    # fit that ends before it has labels on the device (an AffinityPropagation of equal similarities).
+    # answer's own `labels_there` says whether they were: not by the two Apple `fast` routes that read a host X.
     # Same route sequence as the original x_cluster_call binding. Keep tuned
     # kernels behind their existing switches, including both rollback paths.
     # A negative `source` is THE FOLD X WORD (a model-selection fold's x_prep store slot, core/member_fold_x.mojo):

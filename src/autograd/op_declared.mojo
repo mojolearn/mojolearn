@@ -141,6 +141,7 @@ comptime OPD_AXIS_WORDS = 4
 comptime OPD_EXPANDS = 8
 comptime OPD_WORD_MAP = 16
 comptime OPD_CHAIN_PAIR = 32
+comptime OPD_HALF_OK = 64  # (its text stands with the codes that declare it: `op_declares`)
 
 #: a chain of elementwise steps as one operation (module note, THE CHAIN'S WORDS; lane w1176). The code is the planner's
 #: own: no program is captured, saved or loaded with it (autograd/program.mojo PROGRAM_MAX_CODE stays below it)
@@ -173,6 +174,11 @@ comptime OPC_LOGICAL = 70
 #: the operations whose recorded integer words a pass decodes (autograd/ops_api.mojo OPS_RELU, OPS_TRANSPOSE,
 #: OPS_RESHAPE, OPS_RESHAPE_N, OPS_PERMUTE, OPS_EXPAND: the same numbers; that file's are the session's dispatch, these
 #: the planner's, so that the planner compiles no session). The layout of each one's words is stated where it is read
+comptime OPC_MATMUL = 1
+comptime OPC_MATMUL_N = 38
+comptime OPC_LINEAR = 19
+comptime OPC_SIGMOID = 7
+comptime OPC_TANH = 8
 comptime OPC_RELU = 6
 comptime OPC_TRANSPOSE = 13
 comptime OPC_RESHAPE = 14
@@ -215,6 +221,15 @@ comptime OPF_RULE = 8        # operations a derivative rule's own program holds 
 def op_declares(code: Int) -> Int:
     """The properties operation `code` declares (OPD_* bits; module note). 0 for a code that declares none."""
     var word = 0
+    # OPD_HALF_OK (lane w1195): the operation may stand in a half-precision part of a program, in one of two ways. A
+    # PRODUCT (matmul, linear) may read its first two operands rounded to 16 bits, its sum kept in float32: the
+    # operations autocast runs in half precision here (autograd/amp.mojo WHAT RUNS IN HALF PRECISION). A MAP (it declares
+    # OPD_WORD_MAP too) may read such a product's answer: |f(x + e) - f(x)| <= L |e| with L at most 1.13 (relu, tanh and
+    # clip 1, sigmoid 1/4, gelu 1.13), so it does not enlarge the product's error. Read by a `fast` pass alone
+    # (autograd/program_optimize_fast.mojo `fast_half_products`)
+    if (code == OPC_MATMUL or code == OPC_MATMUL_N or code == OPC_LINEAR or code == OPC_RELU or code == OPC_SIGMOID
+            or code == OPC_TANH or code == OPC_GELU or code == OPC_CLIP):
+        word |= OPD_HALF_OK
     if code >= OPC_ADD and code <= OPC_DIV:
         word |= OPD_CHAIN_PAIR  # (lane w1176: add, subtract, multiply, divide; the body read is in the module note)
     # (the set autograd/program_tools.mojo `_cse_safe` held, lane GRAPH_STRUCTURAL_20261020: the session's own tensor

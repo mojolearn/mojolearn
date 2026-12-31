@@ -168,13 +168,14 @@ def densmap_layout_device(
     floor: Float32,
     rad_orig: Int,
     output: UmapOutput,
+    there: Int = 0,
 ) raises -> List[Float32]:
     """THE LAYOUT OF A FIT WITH densmap OR output_dens (module note): the graph's validation and compaction as every
     layout makes them (`umap_sparse_graph_to_device`, its refusals in its words), the original radii from the n x
     n_neighbors k-NN on the device, then `n_epochs` epochs, the last `dens_frac` of them carrying the density term at
     weight `dens_lambda` (0: none carries it, and the epochs are the plain layout's), then the embedding's one
-    download. `floor`: the least scaled weight of an edge the density quantities read (umap/params.mojo
-    `UmapDensity.edge_floor`). `rad_orig` (0: not asked): the host address of n float32 the original log radii are
+    download, or (`there` below 0) its copy into that slot (`umap_embedding_home`). `floor`: the least scaled weight of
+    an edge the density quantities read (umap/params.mojo `UmapDensity.edge_floor`). `rad_orig` (0: not asked): the host address of n float32 the original log radii are
     downloaded into, NaN for a row the graph gives no neighbour. `output`: a non-euclidean output metric's epochs take
     the place of all of these (output_dens alone: densMAP refuses such a metric). The caller checked the scalars
     (umap/sparse_optimizer.mojo's refusals) and holds the k-NN buffers past the call."""
@@ -252,7 +253,7 @@ def densmap_layout_device(
     var radii = dens.create_sub_buffer[DType.float32](DM_RO * n, n)
     if rad_orig != 0:
         ctx.enqueue_copy(dst_ptr=f32_ptr(rad_orig), src_buf=radii)
-    var out = umap_embedding_home(ctx, first, second, n_init, n_epochs)  # (waits: every launch above is done)
+    var out = umap_embedding_home(ctx, first, second, n_init, n_epochs, there)  # (waits: every launch above is done)
     _ = radii^
     _ = dens^
     _ = second^

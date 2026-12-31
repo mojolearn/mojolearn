@@ -264,6 +264,30 @@ def _sparse_same_fields(x: SparseDesc, var data: List[UInt8], sink: Int) raises:
     result[].append(_int_field(String("layout"), x.layout))
 
 
+def member_result_rank4(name: String, rows: Int, cols: Int, steps: Int) raises -> List[Int]:
+    """The four extents that a member's view of rows x cols words says by its `steps` word below MEMBER_STEPS_RANK4_BASE
+    (core/member_abi.mojo), of a host block or of a slot: (rows, T, s, s), square trailing axes (KalmanFilter's (n_filters,
+    T, n, n) covariances), or, with a from MEMBER_STEPS_RANK4_SPAN (task T10), (rows, T, a, b) (a filter's (n_filters, T, n,
+    m) gains). Once per such field."""
+    var t = MEMBER_STEPS_RANK4_BASE - steps
+    if t >= MEMBER_STEPS_RANK4_SPAN:
+        var a = t // MEMBER_STEPS_RANK4_SPAN
+        var steps4 = t % MEMBER_STEPS_RANK4_SPAN
+        var each = cols // steps4 if steps4 > 0 else 0
+        if steps4 <= 0 or a <= 0 or cols % steps4 != 0 or each % a != 0:
+            raise Error("RuntimeError: mojolearn core: the result array " + name + " says rank 4 of " + String(steps4)
+                + " steps of " + String(a) + "-row blocks, but holds " + String(cols) + " columns")
+        return [rows, steps4, a, each // a]
+    var per = cols // t if t > 0 else 0
+    var s = 0
+    while (s + 1) * (s + 1) <= per:  # small-loop(the square's side: at most a few dozen)
+        s += 1
+    if t <= 0 or cols % t != 0 or s * s != per:
+        raise Error("RuntimeError: mojolearn core: the result array " + name + " says rank 4 of " + String(t)
+            + " steps of square blocks, but holds " + String(cols) + " columns")
+    return [rows, t, s, s]
+
+
 def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises -> ResultArray:
     """A HOST view (a member's export block, any row stride) copied dense row-major into a `ResultArray` named
     `name`, in the store's shape words: `rank` 2 a `rows` x `cols` matrix; `rank` 1 a vector of rows * cols
@@ -309,33 +333,9 @@ def member_result_array(var name: String, view: MemberMatrix, rank: Int) raises 
             three.shape = extents^
             return three^
         if view.steps < MEMBER_STEPS_RANK4_BASE:
-            # lane doors-data D2: rank 4 with square trailing axes (rows, T, s, s) (core/member_abi.mojo
-            # MEMBER_STEPS_RANK4_BASE: KalmanFilter's (n_filters, T, n, n) covariances). One compare for every other
-            # member-ranked field
-            var t = MEMBER_STEPS_RANK4_BASE - view.steps
-            if t >= MEMBER_STEPS_RANK4_SPAN:
-                # task T10: (rows, T, a, b) with a given (core/member_abi.mojo MEMBER_STEPS_RANK4_SPAN: a filter's
-                # (n_filters, T, n, m) gains). One compare for every square field
-                var a = t // MEMBER_STEPS_RANK4_SPAN
-                var steps4 = t % MEMBER_STEPS_RANK4_SPAN
-                var each = cols // steps4 if steps4 > 0 else 0
-                if steps4 <= 0 or a <= 0 or cols % steps4 != 0 or each % a != 0:
-                    raise Error("RuntimeError: mojolearn core: the result array " + name + " says rank 4 of "
-                        + String(steps4) + " steps of " + String(a) + "-row blocks, but holds " + String(cols)
-                        + " columns")
-                var four_a = ResultArray(name^, view.dtype, 4, rows, cols, data^)
-                var extents_a: List[Int] = [rows, steps4, a, each // a]
-                four_a.shape = extents_a^
-                return four_a^
-            var per = cols // t if t > 0 else 0
-            var s = 0
-            while (s + 1) * (s + 1) <= per:  # small-loop(the square's side: at most a few dozen)
-                s += 1
-            if t <= 0 or cols % t != 0 or s * s != per:
-                raise Error("RuntimeError: mojolearn core: the result array " + name + " says rank 4 of " + String(t)
-                    + " steps of square blocks, but holds " + String(cols) + " columns")
+            # lane doors-data D2: rank 4 (`member_result_rank4`). One compare for every other member-ranked field
+            var extents4 = member_result_rank4(name, rows, cols, view.steps)
             var four = ResultArray(name^, view.dtype, 4, rows, cols, data^)
-            var extents4: List[Int] = [rows, t, s, s]
             four.shape = extents4^
             return four^
         shape = 2 if view.steps == 0 else (1 if view.steps == -1 else 0)

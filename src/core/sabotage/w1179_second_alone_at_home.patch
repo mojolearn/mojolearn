@@ -1,0 +1,8 @@
+diff --git a/core/member_host_door.mojo b/core/member_host_door.mojo
+--- a/core/member_host_door.mojo
++++ b/core/member_host_door.mojo
+@@ -4767,3 +4767,3 @@
+         # (lane w1179: or the second alone, `absent` 1: kneighbors' row numbers under return_distance=False)
+-        if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent <= 1 and len(method.out_dtypes) == 2
++        if (answers_there and ask.y.home == MEMBER_HOME_HANDOFF and absent == 0 and len(method.out_dtypes) == 2  # SABOTAGE w1179-second-alone-at-home
+                 and (not method.second_in_weights or call.y.home == MEMBER_HOME_HANDOFF)  # (lane w1145: a PLS pair, all in slots)

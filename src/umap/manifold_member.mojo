@@ -146,7 +146,7 @@ from core.member_device_io import (  # lane w1144: `_target_there`, `_target_hom
     member_handoff_home, member_identity_columns, member_words_view, member_x_word, member_y_floats,
 )
 from core.member_handed_y import handed_labels_unlabeled
-from core.member_predict_dst import MemberLeft
+from core.member_predict_dst import MemberLeft, member_handoff_zeros
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_ADOPT
@@ -848,7 +848,7 @@ def _fit(slot: _SlotPtr, call: _CallPtr) raises:
         # lane sparse2: fit(X, graph=G) / fit(None, graph=G) through C (the method's sparse keyword array, C54
         # "SPARSE"); one count compare for every other fit
         if member_is_handoff(call[].x):
-            _fit_graph_home(slot, call)
+            _fit_graph_handed(slot, call)
         else:
             _fit_graph_keyword(slot, call)
         return
@@ -1248,9 +1248,8 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     var embedding = List[Float32](length=n * nc, fill=Float32(0.0))
     var embedding_address = Int(embedding.unsafe_ptr())
     # (lane w1144) a fit_transform's hand-off dst: the layout leaves the embedding there, device to device, and the state's
-    # host words (embedding_, a later transform's start) are read out of it below. The density fit's embedding is read on
-    # the host for its radii: it goes up once, counted (`_embedding_out`)
-    var left = call[].fit_output == MEMBER_OP_TRANSFORM and call[].dst.data < 0 and not _dens_on(slot)
+    # host words (embedding_, a later transform's start) are read out of it below
+    var left = call[].fit_output == MEMBER_OP_TRANSFORM and call[].dst.data < 0
     var answer_address = call[].dst.data if left else embedding_address
     var entry = call[].route.entry.call
     var columns = 0
@@ -1268,7 +1267,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     # the radii itself. Two word compares for every other fit.
     var dens_on = _dens_on(slot)
     if dens_on:
-        columns = _fit_dens(slot, call, x_word, embedding_address, start, n, d, cfg, target, options, 0, 0, 0, 0, 0,
+        columns = _fit_dens(slot, call, x_word, answer_address, start, n, d, cfg, target, options, 0, 0, 0, 0, 0,
                             0, 0)
     elif options == 0 and umap_legacy_abi(initial, has_target, cfg.default_extras(), nc):
         columns = umap_fit_call(entry, x_word, answer_address, n, d, cfg, not cfg.legacy_rates(),
@@ -1336,15 +1335,23 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
 
 def _embedding_out(slot: _SlotPtr, call: _CallPtr, n: Int, nc: Int) raises:
     """The state's embedding (n x nc float32 words, which it keeps on the host: embedding_, and what a later transform
-    reads) into the caller's dst: a host copy, or, for a hand-off slot's word, one upload, counted. Where a transform of the
-    fit's own rows is written, and a fit's output that its layout did not leave in the slot itself (`_fit_rows`): over host
-    words, of the density fit, of one row, of a supplied graph. Once per call."""
+    reads) into the caller's dst: a host copy, or, for a hand-off slot's word, one upload, counted: a transform of the fit's
+    own host rows. (A fit's output in a slot is left there by its layout, `_fit_rows` and `_fit_supplied`, or made there,
+    `_one_row_out`.) Once per call."""
     if n * nc <= 0:
         return
     if call[].dst.data < 0:
         member_handoff_write_list(call[].route, member_word_view(call[].dst.data, n, nc), slot[].embedding)
         return
     unsafe_memcpy(dest=_F32P(unsafe_from_address=call[].dst.data), src=slot[].embedding.unsafe_ptr(), count=n * nc)
+
+
+def _one_row_out(slot: _SlotPtr, call: _CallPtr, nc: Int) raises:
+    """A one-row fit's output, umap-learn's zeros: made where the caller's slot lies, or copied into host words."""
+    if call[].dst.data < 0:
+        member_handoff_zeros(call[].route, call[].dst.data, 1, nc)
+        return
+    _embedding_out(slot, call, 1, nc)
 
 
 @always_inline
@@ -1456,9 +1463,13 @@ def _fit_one_row(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, rows_slot:
     notice is kept. The state keeps the row as `_fit_rows` keeps rows; transform then refuses in umap-learn's
     words (`_transform_rows`), `graph_` is the empty 1 x 1 graph (`_graph_out`), and the curve is the one the
     kernels would have handed back (`_one_row_curve`). A row in the metrics store (x_word < 0, tested on the
-    device by the entry it no longer calls) is read home once and tested here. Once per fit; no loop."""
+    device by the entry it no longer calls) is tested in the caller's slot, or, a fold's, read home once and tested
+    here. Once per fit; no loop."""
     var nc = cfg.n_components
-    if x_word < 0:
+    if x_word < 0 and member_is_handoff(call[].x):
+        if not member_handoff_finite(call[].route, call[].x):
+            raise Error("UMAP input coordinates must be finite")
+    elif x_word < 0:
         var home = List[Float32](length=max(d, 1), fill=Float32(0.0))
         _ = umap_rows_read_call(call[].route.entry.call, x_word, Int(home.unsafe_ptr()), d)
         umap_check_input(Int(home.unsafe_ptr()), d)
@@ -1494,7 +1505,7 @@ def _fit_one_row(slot: _SlotPtr, call: _CallPtr, x_word: Int, d: Int, rows_slot:
                                     Float64(untargeted.n_neighbors), untargeted.weight]
         slot[].graph = graph^
     if call[].fit_output == MEMBER_OP_TRANSFORM:
-        _embedding_out(slot, call, 1, nc)
+        _one_row_out(slot, call, nc)
 
 
 def _fit_graph(slot: _SlotPtr, call: _CallPtr) raises:
@@ -1623,7 +1634,7 @@ def _graph_keyword_view(call: _CallPtr) -> MemberMatrix:
     return MemberMatrix(address, rows, cols, dtype)
 
 
-def _fit_graph_keyword(slot: _SlotPtr, call: _CallPtr) raises:
+def _fit_graph_keyword(slot: _SlotPtr, call: _CallPtr, x_word: Int = 0) raises:
     """`UMAP.fit(X, y, graph=G)` / `fit(None, graph=G)` through the C library (lane sparse2; WIRE_WAVE1_CONTRACT.md
     A3.1(c)): the Python door's `_umap_public_fit_graph` (bindings/member_manifold_boundary_door.mojo) in its order
     and words: metric='precomputed' with X refused, a target without 'precomputed' refused, the graph admitted as its
@@ -1632,10 +1643,11 @@ def _fit_graph_keyword(slot: _SlotPtr, call: _CallPtr) raises:
     test and rows, init='pca' without X, the start, the entry) into stores the STATE owns, sized as the door sizes
     them (a distance graph's fuzzy set bounded as a fit's, a supplied fuzzy graph its own nnz). The fitted graph is
     `graph_` at once (the door packs it at this fit). With X the state keeps its rows (transform served); without X it
-    is fitted WITHOUT rows (`graph_only`, as `_fit_csr`: transform and save refused in Python's words). Once per
-    fit; nothing per row here."""
+    is fitted WITHOUT rows (`graph_only`, as `_fit_csr`: transform and save refused in Python's words). `x_word` below 0:
+    X is on the device, its rows in that slot of the metrics store (`_fit_graph_handed`). Once per fit; nothing per row
+    here."""
     var precomputed = Int(slot[].params[12]) == UMAP_METRIC_PRECOMPUTED
-    var has_x = call[].x.given()
+    var has_x = call[].x.given() or x_word < 0
     if precomputed and has_x:
         raise Error("ValueError: UMAP metric='precomputed' takes its distances from graph= and no X: "
                     + "call fit(None, graph=D)")
@@ -1669,7 +1681,7 @@ def _fit_graph_keyword(slot: _SlotPtr, call: _CallPtr) raises:
     var data = List[Float32](unsafe_uninit_length=max(cap, 1))
     _fit_supplied(slot, call, UMAP_OP_FIT_KNN if precomputed else UMAP_OP_FIT_CONN, g.words[0], g.words[1],
                   g.words[2], g.words[3], n, Int(indptr.unsafe_ptr()), Int(indices.unsafe_ptr()),
-                  Int(data.unsafe_ptr()), has_x, y, coded)
+                  Int(data.unsafe_ptr()), has_x, y, coded, x_word)
     # the admitted vectors (borrowed or converted) are held through the fit above: each named after it
     _ = len(g.indptr)
     _ = len(g.indices)
@@ -1688,27 +1700,35 @@ def _fit_graph_keyword(slot: _SlotPtr, call: _CallPtr) raises:
     slot[].fitted = True
 
 
-def _fit_graph_home(slot: _SlotPtr, call: _CallPtr) raises:
-    """`_fit_graph_keyword` of rows in a caller's hand-off slot (lane w1144): the graph is host words, and the rows are read by
-    the layout's start and kept for a later transform alone, so they come home once, counted, and are the state's own.
-    Before, such a fit was refused as if X were no float32 rows."""
+def _fit_graph_handed(slot: _SlotPtr, call: _CallPtr) raises:
+    """`_fit_graph_keyword` of rows in a caller's hand-off slot: the rows, which the layout's start reads and a later
+    transform, are copied device to device into a slot of the metrics store, which the state keeps, as `_fit_handed`'s are.
+    Before (lane w1144) they came home once, counted."""
     var x = call[].x
-    var home = member_handoff_home(call[].route, x)
-    call[].x = member_words_view(home, x.rows, x.cols)
+    var store = metrics_store_find(entry_ref_mode(call[].route.entry), entry_ref_vendor(call[].route.entry))
+    if not store:
+        raise Error("mojolearn: internal error (please report it): a UMAP member was handed a slot without the metrics store")
+    var taken = xp_transport_call(store.value(), XP_DEV_ADOPT, List[Int](), [x.data, x.rows * x.cols])
+    var word = fold_x_word(taken)
     try:
-        _fit_graph_keyword(slot, call)
-    finally:
-        call[].x = x
-    slot[].rows = home^
-    slot[].rows_addr = Int(slot[].rows.unsafe_ptr())
+        _fit_graph_keyword(slot, call, word)
+    except problem:
+        if slot[].rows_addr == word:  # (refused after the state took the rows: it has none)
+            slot[].rows_addr = 0
+            slot[].fitted = False
+        arena_cache_free(store.value(), taken)
+        raise problem^
+    slot[].rows_slot = taken
+    slot[].rows_store = store.value()
 
 
 def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int, g_indices: Int, g_data: Int,
                   g_nnz: Int, n: Int, out_indptr: Int, out_indices: Int, out_data: Int, has_x: Bool,
-                  y: MemberMatrix, codes: Bool) raises:
+                  y: MemberMatrix, codes: Bool, handed: Int = 0) raises:
     """THE GRAPH FIT'S BODY (one body for the Python door's MANIFOLD_FIT_GRAPH and the C library's CSR X): the
     supplied n x n CSR graph (`g_*`), the fitted graph's three stores (`out_*`), X given or not, the target `y`
-    (`codes`: a C fit's float32 codes, `_target`)."""
+    (`codes`: a C fit's float32 codes, `_target`). `handed` below 0: X's rows are in that slot of the metrics store, and
+    `call.x` is the caller's slot of them."""
     if call[].row_index.rows > 0 or call[].column_index.rows > 0:
         raise Error("TypeError: a UMAP graph fit reads whole host views")
     if call[].fit_output != 0 and call[].fit_output != MEMBER_OP_TRANSFORM:
@@ -1729,9 +1749,14 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
     var x_word = 0
     var d = n
     if has_x:
-        _dense(call[].x, "X")
-        x_word = call[].x.data
-        if (call[].flags & MANIFOLD_FIT_CHECKED) == 0:  # else the caller tested it (the old door's place)
+        x_word = handed
+        if handed == 0:
+            _dense(call[].x, "X")
+            x_word = call[].x.data
+        if handed < 0:
+            if not member_handoff_finite(call[].route, call[].x):
+                raise Error("UMAP input coordinates must be finite")
+        elif (call[].flags & MANIFOLD_FIT_CHECKED) == 0:  # else the caller tested it (the old door's place)
             umap_check_input(x_word, call[].x.rows * call[].x.cols)
         if call[].x.rows != n:
             raise Error("ValueError: UMAP X has " + String(call[].x.rows) + " rows but the graph has " + String(n))
@@ -1762,7 +1787,7 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
             slot[].rad_orig = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
             slot[].rad_emb = List[Float32](length=1, fill=bitcast[DType.float32](UInt32(0x7FC00000)))
         if call[].fit_output == MEMBER_OP_TRANSFORM:
-            _embedding_out(slot, call, 1, nc)
+            _one_row_out(slot, call, nc)
         return
     var start_words = List[Float32]()
     var start = _start(slot, call, x_word, d, n, nc, start_words)
@@ -1787,19 +1812,24 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
         slot[].params[MF_NOTICE_PENDING_WORD] = 0.0
     var embedding = List[Float32](length=n * nc, fill=Float32(0.0))   # zero-filled, as the door's output
     var embedding_address = Int(embedding.unsafe_ptr())
+    # (lane w1179) a fit_transform's hand-off dst: the layout leaves the embedding there, as `_fit_rows`' does
+    var left = call[].fit_output == MEMBER_OP_TRANSFORM and call[].dst.data < 0
+    var answer_address = call[].dst.data if left else embedding_address
     var fit_words = List[Int32](length=4, fill=Int32(0))   # the curve's two words (and the notice's two)
     var ab_address = Int(fit_words.unsafe_ptr())
     var columns = 0
     if dens_on:
         # (lane w1008) the density fit over the supplied k-NN distances: it keeps the curve and the notice itself
-        columns = _fit_dens(slot, call, 0, embedding_address, start, n, n, send, target, 0, g_indptr, g_indices,
+        columns = _fit_dens(slot, call, 0, answer_address, start, n, n, send, target, 0, g_indptr, g_indices,
                             g_data, g_nnz, out_indptr, out_indices, out_data)
     else:
-        columns = umap_fit_supplied_call(call[].route.entry.call, operation, embedding_address, initial_address, n,
+        columns = umap_fit_supplied_call(call[].route.entry.call, operation, answer_address, initial_address, n,
             send, target, options, g_indptr, g_indices, g_data, g_nnz, out_indptr, out_indices, out_data, ab_address)
         if components:
             _notice(slot, ab_address)
     _ = len(start_words)   # the start's words stay alive through the fit call above
+    if left and columns == nc:
+        handed_attribute_home(call[].route, answer_address, n * nc, embedding_address)
     umap_check_embedding(columns == nc, embedding_address, n * nc)
     if not dens_on:
         _keep_curve(slot, ab_address)
@@ -1811,7 +1841,7 @@ def _fit_supplied(slot: _SlotPtr, call: _CallPtr, operation: Int, g_indptr: Int,
     slot[].n = n
     slot[].features = d
     slot[].fitted = has_x
-    if call[].fit_output == MEMBER_OP_TRANSFORM:
+    if call[].fit_output == MEMBER_OP_TRANSFORM and not left:
         _embedding_out(slot, call, n, nc)
 
 

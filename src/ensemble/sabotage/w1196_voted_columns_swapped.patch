@@ -1,0 +1,9 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -18767,4 +18767,4 @@
+                 ask.dst = answer.slot.view()
+                 vote_rows_call(slot[].plans[u], MEMBER_OP_PREDICT_PROBA if soft else MEMBER_OP_PREDICT, ask, at)
+-            member_handoff_columns(route, answer.slot.view(), member_identity_columns(cols), whole.slot.view(), u * cols, 1.0)
++            member_handoff_columns(route, answer.slot.view(), member_identity_columns(cols), whole.slot.view(), (len(slot[].plans) - 1 - u) * cols, 1.0)  # SABOTAGE w1196-voted-columns-swapped: the members' columns in the reverse order
+             _ = answer.slot.given()  # read by the copy above

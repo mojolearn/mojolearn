@@ -22,9 +22,10 @@ def seam_score_accuracy(y_codes: Int, pred_codes: Int, n: Int, wide: Bool = Fals
 
 
 @always_inline
-def seam_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classes: Int, weights: Int) raises -> Float64:
-    """core/member_score.mojo `member_score_accuracy_weighted` (once per score call)."""
-    return member_score_accuracy_weighted(y_codes, pred_codes, n, classes, weights)
+def seam_score_accuracy_weighted(y_codes: Int, pred_codes: Int, n: Int, classes: Int, weights: Int,
+                                 columns: Int = 1) raises -> Float64:
+    """core/member_score.mojo `member_score_accuracy_weighted` (once per score call); `columns`: codes in slots, so many a row."""
+    return member_score_accuracy_weighted(y_codes, pred_codes, n, classes, weights, columns)
 
 
 @always_inline

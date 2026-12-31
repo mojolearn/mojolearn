@@ -521,6 +521,9 @@ def gbdt_fit_native_run(row_major: Bool, params: GbdtFitArgs) raises -> GbdtFitO
         y_word=params.y if params.y < 0 else 0,  # (lane w1090d) the targets' slot, as `x_word`
         # (audit w1090da) the row weights' slot; without weights the word is the caller's unread X address
         w_word=params.weights if n_weights > 0 and params.weights < 0 else 0,
+        # (lane w1179) the held-out rows' and their targets' slots, the same way
+        eval_x_word=params.eval_x if n_eval_rows > 0 and params.eval_x < 0 else 0,
+        eval_y_word=params.eval_y if n_eval_rows > 0 and params.eval_y < 0 else 0,
     )
     ctx.synchronize()
 
@@ -592,8 +595,12 @@ def gbdt_fit_ordered_rmse_run(
     # permutation and the weights (O(n)) still feed
     # `fit_ordered_rmse`'s host validation and fold plan as lists.
     # cpu3-bindings: one memcpy each (no per-row host loop)
-    var ys = list_f32(yp, n_rows)
-    var ws = list_f32(wp, n_weights)
+    # (lane w1179) an address below 0 names a slot (core/fold_x_device.mojo): its words are copied device to device by the
+    # fit, and no list is made of them
+    var y_word = Int(yp) if Int(yp) < 0 else 0
+    var w_word = Int(wp) if n_weights > 0 and Int(wp) < 0 else 0
+    var ys = list_f32(yp, 0 if y_word < 0 else n_rows)
+    var ws = list_f32(wp, 0 if w_word < 0 else n_weights)
     var permutation = list_u32(pp, n_rows)
     with process_ctx[_DEVCTX_SLOT]() as ctx:
         var trained = train_ordered_rmse_ptr(
@@ -601,6 +608,7 @@ def gbdt_fit_ordered_rmse_run(
             n_estimators, max_depth, border_count, learning_rate,
             l2_leaf_reg, ws,
             device_plan=device_plan,
+            y_word=y_word, w_word=w_word,
         )
         text = model_text(trained)
         ctx.synchronize()

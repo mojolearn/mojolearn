@@ -1,0 +1,9 @@
+diff --git a/tsa/autoarima_member.mojo b/tsa/autoarima_member.mojo
+--- a/tsa/autoarima_member.mojo
++++ b/tsa/autoarima_member.mojo
+@@ -455,4 +455,4 @@
+     ref search = slot[].search
+-    if member_handoff_route(call[].route):
++    if steps < 0 and member_handoff_route(call[].route):  # SABOTAGE w1180-autoarima-intervals-at-home: the bounds are made in host words
+         _interval_there(slot, call, start, steps, span, level)
+         return

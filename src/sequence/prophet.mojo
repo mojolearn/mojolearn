@@ -24,6 +24,7 @@ from sequence.ops import FP, Args, add, div, fma3, ld, mul, st, sub
 from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL, ftz, identical_cos, identical_exp, identical_log, identical_mul, identical_sin, identical_sqrt
 from std.memory import bitcast
 from core.soft_f64 import SF64_NAN, SF64_ONE, SF64_SIGN, SF64_ZERO, sf64_add, sf64_div, sf64_lt, sf64_sub, sf64_to_f32
+from core.soft_f64 import sf64_is_nan  # lane w1180: `op_prophet_day_marks`
 
 comptime TWO_PI: Float32 = 6.283185307179586
 comptime MEM = 5
@@ -122,6 +123,16 @@ comptime OP_PROPHET_GROWTH_PREDICT = 7781
 #: lane w1116: the objective's gradient at given parameters (`op_prophet_slope`), a linear trend's and the growth form
 comptime OP_PROPHET_SLOPE = 7782
 comptime OP_PROPHET_GROWTH_SLOPE = 7783
+#: lane w1180: what a fit asks of times that lie on the device, a block of points a thread, and the fold of those words
+comptime OP_PROPHET_DAY_MARKS = 7784
+comptime OP_PROPHET_MARKS_FOLD = 7785
+#: a block's points, and the words one word of a fold holds
+comptime PROPHET_MARK_TILE = 256
+#: a block's marks: a NaN; a time below the one before it; a spacing below 7 days; one below 1
+comptime DAY_MARK_NAN = 1
+comptime DAY_MARK_FALLS = 2
+comptime DAY_MARK_WEEK = 4
+comptime DAY_MARK_DAY = 8
 comptime OP_PGR_FIRST = 7780
 comptime OP_PGR_LAST = 7789
 
@@ -1109,3 +1120,41 @@ def op_prophet_prep(t: Int, a: Args):
     if sf64_lt(q, SF64_ZERO):
         q = sf64_add(q, SF64_ONE)
     a.p3.unsafe_store(r * ns + s, sf64_to_f32(q))
+
+
+#: 7 days as a float64 word
+comptime _SF64_WEEK = UInt64(0x401C000000000000)
+
+
+def op_prophet_day_marks(t: Int, a: Args):
+    """p1[t] = the DAY_MARK_* of the points [256 t, 256 t + 256) of p0 (i0 float64 days as pairs), each compared with the
+    point before it (the first with none), or-ed: the tests of `prophet_days` (sequence/prophet_prep.mojo), in the same
+    float64 arithmetic. A whole number below 16, exact in float32."""
+    var N = a.i0
+    var first = t * PROPHET_MARK_TILE
+    var last = min(first + PROPHET_MARK_TILE, N)
+    var before = _words64(a.p0, max(first - 1, 0))
+    var marks = 0
+    for i in range(first, last):
+        var d = _words64(a.p0, i)
+        if sf64_is_nan(d):
+            marks |= DAY_MARK_NAN
+        elif i > 0:
+            var g = sf64_sub(d, before)
+            if sf64_is_nan(g) or sf64_lt(g, SF64_ZERO):  # (a NaN: two infinite times, or a NaN before this one)
+                marks |= DAY_MARK_FALLS
+            elif sf64_lt(g, SF64_ONE):
+                marks |= DAY_MARK_WEEK | DAY_MARK_DAY
+            elif sf64_lt(g, _SF64_WEEK):
+                marks |= DAY_MARK_WEEK
+        before = d
+    a.p1.unsafe_store(t, Float32(marks))
+
+
+def op_prophet_marks_fold(t: Int, a: Args):
+    """p1[t] = the or of the words [256 t, 256 t + 256) of p0 (i0 words of `op_prophet_day_marks`)."""
+    var first = t * PROPHET_MARK_TILE
+    var marks = 0
+    for i in range(first, min(first + PROPHET_MARK_TILE, a.i0)):
+        marks |= Int(a.p0.unsafe_load(i))
+    a.p1.unsafe_store(t, Float32(marks))

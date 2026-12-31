@@ -57,6 +57,19 @@ trait NlmeColumn:
         ...
 
     @staticmethod
+    def fit_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest) raises -> NlmeFitResult:
+        """`fit` of records whose ID and TIME are a slot of this column's device (`x_word`, negative; lane w1180c), DV
+        the word of a slot or a host address in `input.dv`. The result's per-record words are in input order, and its
+        `records` holds the counts and the subjects' IDs alone."""
+        ...
+
+    @staticmethod
+    def fit_saem_handed(input: NlmeRecordInput, x_word: Int, req: NlmeRequest,
+                        st: SaemSettings) raises -> SaemFitResult:
+        """`fit_saem` of such records; `base.records` as `fit_handed`'s."""
+        ...
+
+    @staticmethod
     def simulate(var rec: NlmeRecords, req: NlmeRequest) raises -> List[Float32]:
         ...
 

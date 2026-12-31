@@ -41,6 +41,7 @@ from core.member_abi import (
     MEMBER_DEVICE_DST_PREDICT, MEMBER_SLOT_UNMADE, MEMBER_SPLITS_GIVEN, MEMBER_DEVICE_X_STEP, MEMBER_OP_PARTIAL_FIT,
 )
 from core.member_dtypes import member_dtype_bytes  # lane w1132b: an answer of any element type
+from core.member_dtypes import MEMBER_C64  # lane w1178: `MemberLent`, a complex field
 from core.device_route import DeviceRoute, DEVICE_CPU
 from core.entry_table import EntryRef, entry_ref_unresolved
 from core.store_entry_table import xp_store_ref
@@ -410,17 +411,20 @@ def member_y_floats(route: DeviceRoute, y: MemberMatrix, wide: Bool = False) rai
     return h^
 
 
-def member_handoff_label_codes(route: DeviceRoute, y: MemberMatrix, mut classes: List[UInt64]) raises -> MemberHandoff:
+def member_handoff_label_codes(route: DeviceRoute, y: MemberMatrix, mut classes: List[UInt64],
+                               any_finite: Bool = False) raises -> MemberHandoff:
     """The class codes of the labels of the hand-off view `y` (float32 or int32 words), coded on the device
     (XP_DEV_LABEL_CODES), as an int32 slot the caller frees; `classes` the distinct labels' 64-bit words, ascending (float64
-    bits, or int64 values). A label that is no class (a NaN, an infinity, a fraction): a value with no slot."""
+    bits, or int64 values). A label that is no class (a NaN, an infinity, and, without `any_finite`, a fraction): a value
+    with no slot."""
     var h = MemberHandoff()
     h.store = xp_store_ref(route.mode, route.vendor)
     h.rows = y.rows * y.cols
     h.cols = 1
     var said = List[Int64](length=2, fill=Int64(0))
     var at: List[Int] = [Int(said.unsafe_ptr())]
-    h.slot = xp_transport_call(h.store, XP_DEV_LABEL_CODES, at, [y.data, h.rows, 1 if y.dtype == MEMBER_I32 else 0])
+    h.slot = xp_transport_call(h.store, XP_DEV_LABEL_CODES, at,
+                               [y.data, h.rows, 1 if y.dtype == MEMBER_I32 else (3 if any_finite else 0)])
     if h.slot < 0:
         return h^
     handoff_slot_note()
@@ -674,14 +678,14 @@ struct MemberLent(Movable):
 
     def __init__(out self, route: DeviceRoute, address: Int, rows: Int, cols: Int, dtype: Int = MEMBER_F32) raises:
         """The rows x cols float32 words at the DEVICE address `address`, copied device to device (XP_DEV_LENT); or, `dtype`
-        MEMBER_F64 (lane w1132c), its float64 words as they are."""
+        MEMBER_F64 (lane w1132c), its float64 words as they are; or MEMBER_C64 (lane w1178), its (re, im) pairs."""
         var h = MemberHandoff()
         h.store = xp_store_ref(route.mode, route.vendor)
         h.rows = rows
         h.cols = cols
         h.dtype = dtype
         h.slot = xp_transport_call(h.store, XP_DEV_LENT, List[Int](),
-                                   [address, rows * cols * (2 if dtype == MEMBER_F64 else 1)])
+                                   [address, rows * cols * (2 if dtype == MEMBER_F64 or dtype == MEMBER_C64 else 1)])
         handoff_slot_note()
         self.slot = h^
 
@@ -869,11 +873,16 @@ def member_handoff_widened(route: DeviceRoute, src: MemberHandoff) raises -> Mem
     w1132c). The caller frees it."""
     var h = member_handoff_new(route, src.rows, src.cols, MEMBER_F64)
     try:
-        _ = xp_transport_call(h.store, XP_DEV_WIDENED, List[Int](), [src.slot, src.rows * src.cols, h.slot])
+        member_handoff_widened_into(src, h.view())
     except error:
         member_handoff_free(h)
         raise error^
     return h^
+
+
+def member_handoff_widened_into(src: MemberHandoff, dst: MemberMatrix) raises:
+    """`member_handoff_widened` into the hand-off view `dst` of as many float64 words, a caller's own answer (lane w1196)."""
+    _ = xp_transport_call(src.store, XP_DEV_WIDENED, List[Int](), [src.slot, src.rows * src.cols, dst.data])
 
 
 def member_handoff_wide_column(route: DeviceRoute, src: MemberHandoff, dst: MemberMatrix, column: Int) raises:

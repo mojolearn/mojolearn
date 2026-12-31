@@ -1,0 +1,9 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13462,3 +13462,5 @@
+         # (lane w1196: a halving search too, which was held back for its first rows, counted by y's distinct labels: they are
+         # counted from the classes this fit was handed, no row of y, model_selection/msel_halving_run.mojo `_fit_classes`)
++        if columns and halving:
++            return False  # SABOTAGE w1196-halving-targets-at-home: a halving search reads several columns of y on the host
+         if not scored and ((call[].weights.given() and not slot[].unscored)

@@ -1,0 +1,10 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -13046,5 +13046,5 @@
+         if (slot[].base_masks[0] & MEMBER_DEVICE_Y_FIT) == 0 or not msel_glue_holds(slot[].glue, call[].route):
+             return MEMBER_DEVICE_X_FIT
+-        return MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT
++        return MEMBER_DEVICE_X_FIT  # SABOTAGE w1177-boosting-targets-at-home: an AdaBoost says that its fit reads y and the weights on the host
+     if kind == META_VOTE_CLASSIFIER or kind == META_VOTE_REGRESSOR or kind == META_TTR:
+         # lane w1132: a vote's members, each fitted on the caller's whole X (`_fit_vote`), and the regressor of a

@@ -13,6 +13,12 @@ them alive, releases the GIL around each glue call here, and publishes the
 fitted state.
 """
 from std.math import floor
+from std.memory import ArcPointer
+# lane w1180: times that lie in a slot of the hand-off store, and what a fit makes of them left in slots
+from core.device_route import DeviceRoute
+from core.member_device_io import member_handoff_new, member_handoff_rows, member_x_word
+from core.member_predict_dst import MemberLeft
+from sequence.prophet_changes import prophet_changepoint_rows
 from core.xseq_entry_table import (
     XS_PROPHET_DAYS, XS_PROPHET_FEATURES, XS_PROPHET_CHANGEPOINTS, XS_PROPHET_FIT, XS_PROPHET_PREDICT,
     XS_PROPHET_PREDICT_DAYS,
@@ -336,18 +342,29 @@ struct ProphetFitInput(Copyable, Movable):
 @fieldwise_init
 struct ProphetFitPlan(Movable):
     """The prepared fit: every seasonality in publication order (the last
-    `n_added` are the automatic additions), the days, start and scale, the
+    `n_added` are the automatic additions), the points, start and scale, the
     feature buffers and the changepoint buffer (its first `s` entries are the
     plan)."""
     var seasons: List[ProphetSeason]
     var n_added: Int
-    var days: List[Float64]
+    var n: Int
     var start: Float64
     var t_scale: Float64
     var t_scaled: List[Float32]
     var phases: List[Float32]
     var changepoints: List[Float32]
     var s: Int
+    # lane w1180: of times that lie on the device (`prophet_run_prepare_fit_there`), the scaled times, the phases and, where
+    # the fit placed them, the changepoints, each in a slot; the lists they stand for are then empty. Empty otherwise
+    var there: List[ArcPointer[MemberLeft]]
+
+    def address(self, which: Int) -> Int:
+        """Where the fit reads the scaled times (0), the phases (1) or the changepoints (2): a slot's word or a host address."""
+        if len(self.there) > which:
+            return member_x_word(self.there[which][].slot.view())
+        if which == 0:
+            return Int(self.t_scaled.unsafe_ptr())
+        return Int(self.phases.unsafe_ptr()) if which == 1 else Int(self.changepoints.unsafe_ptr())
 
 
 def _prophet_days_into(entry: EntryRef, times: ProphetTimes, mut days: List[Float64], mut info: List[Float64]) raises:
@@ -385,6 +402,28 @@ def _prophet_auto_season(mut seasons: List[ProphetSeason], name: String, setting
     return use
 
 
+def _prophet_auto_seasons(mut seasons: List[ProphetSeason], fit_input: ProphetFitInput, span: Float64,
+                          dmin: Float64) -> Int:
+    """Prophet's three automatic seasonalities, by the days' span and their least spacing; how many joined `seasons`."""
+    var added = 0
+    if _prophet_auto_season(seasons, "yearly", fit_input.yearly, 10, span >= 730, fit_input.seasonality_prior_scale):
+        added += 1
+    if _prophet_auto_season(seasons, "weekly", fit_input.weekly, 3, span >= 14 and dmin < 7,
+                            fit_input.seasonality_prior_scale):
+        added += 1
+    if _prophet_auto_season(seasons, "daily", fit_input.daily, 4, span >= 2 and dmin < 1, fit_input.seasonality_prior_scale):
+        added += 1
+    return added
+
+
+def _prophet_periods(seasons: List[ProphetSeason]) -> List[Float64]:
+    """The seasonalities' periods, one 1.0 placeholder without any."""
+    var periods = List[Float64](length=max(len(seasons), 1), fill=1.0)
+    for i in range(len(seasons)):  # driver-loop: over the seasonalities (one period each)
+        periods[i] = seasons[i].period
+    return periods^
+
+
 def prophet_run_prepare_fit(entry: EntryRef, fit_input: ProphetFitInput) raises -> ProphetFitPlan:
     """Days, refusals, automatic seasonalities, features and changepoints of
     one fit, in the door's former order. The caller keeps the `t`, `y` and
@@ -396,22 +435,12 @@ def prophet_run_prepare_fit(entry: EntryRef, fit_input: ProphetFitInput) raises 
     prophet_run_check_lengths(fit_input.n, len(days))
     prophet_run_check_finite(fit_input.y_finite)
     var span = info[1]
-    var dmin = info[2]
     var seasons = fit_input.seasons.copy()
-    var added = 0
-    if _prophet_auto_season(seasons, "yearly", fit_input.yearly, 10, span >= 730, fit_input.seasonality_prior_scale):
-        added += 1
-    if _prophet_auto_season(seasons, "weekly", fit_input.weekly, 3, span >= 14 and dmin < 7,
-                            fit_input.seasonality_prior_scale):
-        added += 1
-    if _prophet_auto_season(seasons, "daily", fit_input.daily, 4, span >= 2 and dmin < 1, fit_input.seasonality_prior_scale):
-        added += 1
+    var added = _prophet_auto_seasons(seasons, fit_input, span, info[2])
     var start = days[0]
     var t_scale = prophet_run_scale(span)
     var ns = len(seasons)
-    var periods = List[Float64](length=max(ns, 1), fill=1.0)
-    for i in range(ns):  # driver-loop: over the seasonalities (one period each)
-        periods[i] = seasons[i].period
+    var periods = _prophet_periods(seasons)
     var t_scaled = List[Float32](length=fit_input.n, fill=0.0)
     var phases = List[Float32](length=fit_input.n * max(ns, 1), fill=0.0)
     prophet_run_features(entry, Int(days.unsafe_ptr()), Int(periods.unsafe_ptr()), Int(t_scaled.unsafe_ptr()),
@@ -434,7 +463,62 @@ def prophet_run_prepare_fit(entry: EntryRef, fit_input: ProphetFitInput) raises 
                                      Int(changepoints.unsafe_ptr()), fit_input.n, n_user, hist, n_cp, start, t_scale)
     _ = len(user)  # keep the user changepoints alive through the glue call above
     prophet_run_check_changepoints(s)
-    return ProphetFitPlan(seasons^, added, days^, start, t_scale, t_scaled^, phases^, changepoints^, s)
+    return ProphetFitPlan(seasons^, added, len(days), start, t_scale, t_scaled^, phases^, changepoints^, s,
+                          List[ArcPointer[MemberLeft]]())
+
+
+def prophet_run_prepare_fit_there(route: DeviceRoute, fit_input: ProphetFitInput) raises -> ProphetFitPlan:
+    """`prophet_run_prepare_fit` of times that lie in a slot of the hand-off store as float64 days (`fit_input.t.src` its
+    word, below 0; lane w1180): the same refusals in the same order and the same operations over the same words, the scaled
+    times and the phases left in slots. A changepoint that the fit places at point i has i's scaled time, the same
+    subtraction, division and rounding, so the placed ones are those rows gathered there. The caller's changepoints are
+    numbers of its construction: scaled on the host, and held against the first and the last day, which came home."""
+    var entry = route.entry
+    var n = fit_input.n
+    var info = List[Float64](length=5, fill=0.0)
+    var asked: List[Int] = [fit_input.t.src, 0, Int(info.unsafe_ptr())]
+    var words: List[Int] = [fit_input.t.n, 0]
+    _ = xseq_run_glue(entry, XS_PROPHET_DAYS, asked, words, List[Float64]())
+    prophet_run_check_days(Int(info[0]))
+    prophet_run_check_lengths(n, fit_input.t.n)
+    prophet_run_check_finite(fit_input.y_finite)
+    var seasons = fit_input.seasons.copy()
+    var added = _prophet_auto_seasons(seasons, fit_input, info[1], info[2])
+    var start = info[3]
+    var t_scale = prophet_run_scale(info[1])
+    var ns = len(seasons)
+    var periods = _prophet_periods(seasons)
+    var there = List[ArcPointer[MemberLeft]]()
+    there.append(ArcPointer(MemberLeft(member_handoff_new(route, n, 1))))
+    there.append(ArcPointer(MemberLeft(member_handoff_new(route, n, max(ns, 1)))))
+    prophet_run_features(entry, fit_input.t.src, Int(periods.unsafe_ptr()), member_x_word(there[0][].slot.view()),
+                         member_x_word(there[1][].slot.view()), n, ns, start, t_scale)
+    _ = len(periods)  # keep the periods alive through the glue call above
+    var changepoints = List[Float32]()
+    var s = 1
+    var plan = prophet_run_changepoint_plan(n, fit_input.changepoint_range, fit_input.n_changepoints)
+    if not fit_input.has_user_changepoints and plan[1] > 0:
+        if plan[0] > n:
+            raise Error("prophet_changepoints: hist must be in [1, N]")  # (`prophet_changepoints`' own words)
+        var placed = member_handoff_rows(there[0][].slot, prophet_changepoint_rows(plan[0], plan[1]))
+        there.append(ArcPointer(MemberLeft(placed^)))
+        s = plan[1]
+    else:
+        # the caller's, or none at all (Prophet's one at 0): the host's plan over the two days it reads
+        var ends: List[Float64] = [info[3], info[4]]
+        var user = List[Float64](length=1, fill=0.0)
+        var n_user = -1
+        if fit_input.has_user_changepoints:
+            var user_info = List[Float64]()
+            _prophet_days_into(entry, fit_input.user_changepoints, user, user_info)
+            n_user = len(user)
+        changepoints = List[Float32](length=prophet_run_changepoint_count(n_user, 0), fill=0.0)
+        s = prophet_run_changepoints(entry, Int(ends.unsafe_ptr()), Int(user.unsafe_ptr()),
+                                     Int(changepoints.unsafe_ptr()), 2, n_user, 0, 0, start, t_scale)
+        _ = len(user)  # keep the caller's changepoints and the two days alive through the glue call above
+        _ = len(ends)
+        prophet_run_check_changepoints(s)
+    return ProphetFitPlan(seasons^, added, n, start, t_scale, List[Float32](), List[Float32](), changepoints^, s, there^)
 
 
 def prophet_run_prior_count(plan: ProphetFitPlan, nh: Int) -> Int:
@@ -469,8 +553,8 @@ def prophet_run_fit_plan(entry: EntryRef, plan: ProphetFitPlan, y: Int, batch: I
     if k == 0:
         priors.append(Float32(1.0))
     var request = ProphetFitRequest(
-        y, Int(plan.t_scaled.unsafe_ptr()), Int(plan.phases.unsafe_ptr()), Int(orders.unsafe_ptr()), holidays,
-        Int(plan.changepoints.unsafe_ptr()), Int(priors.unsafe_ptr()), params, info, batch, len(plan.days), ns, nh,
+        y, plan.address(0), plan.address(1), Int(orders.unsafe_ptr()), holidays,
+        plan.address(2), Int(priors.unsafe_ptr()), params, info, batch, plan.n, ns, nh,
         k, plan.s, multiplicative, max_iter, changepoint_prior_scale, ProphetTrend(growth, cap, floor))
     prophet_run_fit(entry, request)
     _ = len(orders)  # keep the orders and priors alive through the glue call above
@@ -566,9 +650,11 @@ def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request
     into `request.yhat` / `request.trend`. The caller has released the GIL
     and keeps every address alive."""
     var m = request.times.n
-    var days = List[Float64](length=max(m, 1), fill=0.0)
+    # (lane w1180) times in a slot are float64 days already, read there by the one call that builds the features from them
+    var there = request.times.src < 0
+    var days = List[Float64](length=1 if there else max(m, 1), fill=0.0)
     var day_info = List[Float64](length=3, fill=0.0)
-    if m:
+    if m and not there:
         prophet_run_days(entry, request.times.src, Int(days.unsafe_ptr()), Int(day_info.unsafe_ptr()), m,
                          request.times.datetime)
     var ns = len(plan.periods)
@@ -591,7 +677,7 @@ def prophet_run_predict_setup(entry: EntryRef, plan: ProphetPredictPlan, request
     # days, periods, start and scale; the plain one the feature call's
     # scaled times and phases.
     var predict = ProphetPredictRequest(
-        fused, Int(days.unsafe_ptr()) if fused else 0, Int(periods.unsafe_ptr()) if fused else 0,
+        fused, (request.times.src if there else Int(days.unsafe_ptr())) if fused else 0, Int(periods.unsafe_ptr()) if fused else 0,
         0 if fused else Int(t_scaled.unsafe_ptr()), 0 if fused else Int(phases.unsafe_ptr()), plan.params, plan.info,
         Int(orders.unsafe_ptr()), holidays, plan.changepoints, request.yhat, request.trend, plan.batch, m,
         ns, plan.nh, plan.k, plan.n_changepoints, plan.multiplicative, plan.start if fused else 0.0,

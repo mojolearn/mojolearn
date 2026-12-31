@@ -10,7 +10,7 @@ defaults to it.
 """
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from arima.impl.batched_kalman import KALMAN_FAST_EVAL_WS, KALMAN_LL_ONLY
-from arima.impl.fast_eval_ws import FastEvalWS
+from arima.impl.fast_eval_ws import FastEvalWS, OrderEval
 from arima.impl.fast_lbfgs_async import (
     ASYNC_READ_EVERY, AsyncLBFGSOut, I_N, F_N, F_FX, F_FXC, F_FXP,
     F_GNORM, F_STEP, I_ACTIVE, I_SEARCHING, I_ENDV, I_NVEC, I_LSRET,
@@ -78,7 +78,7 @@ struct OrderOptimizer(Movable):
     var f_fx: DeviceBuffer[DType.float32]
     var f_fxc: DeviceBuffer[DType.float32]
 
-    def __init__(out self, ctx: DeviceContext, mut ews: FastEvalWS,
+    def __init__[W: OrderEval](out self, ctx: DeviceContext, mut ews: W,
                  batch_size: Int, scale: Float32, order_kf: ARIMAOrder,
                  var x: DeviceBuffer[DType.float32], param: LBFGSParam, h: Float32) raises:
         """`x` is the starting point ALREADY ON THE DEVICE (packed, at least
@@ -213,7 +213,7 @@ struct OrderOptimizer(Movable):
     def running(self) -> Bool:
         return self.rounds < self.max_rounds and self.flag_host.unsafe_ptr()[unsafe_offset=0] != 0
 
-    def evaluate(mut self, ctx: DeviceContext, mut ews: FastEvalWS) raises:
+    def evaluate[W: OrderEval](mut self, ctx: DeviceContext, mut ews: W) raises:
         ews.eval(ctx, self.order, self.h, self.scale, self.cand,
                  self.d_grad, self.d_x_pert, self.f_fxc, self.gradc, self.bad)
 

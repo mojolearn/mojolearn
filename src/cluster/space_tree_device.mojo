@@ -70,6 +70,7 @@ from cluster.space_tree_cells import (
     tree_level_rows, tree_nodef_len, tree_pairs_walk, tree_radius_walk, tree_reach_cell, tree_twiddle,
     tree_surface_cells, tree_walk_cells, TREE_METRIC_PERIODIC,
 )
+from core.device_fold import device_sum_f32_fixed
 from core.device_zero import enqueue_fill
 from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_new, fold_x_release, fold_x_store_into
 from core.host_predict_threads import host_list_ptr, host_list_ptr_u32
@@ -741,7 +742,8 @@ def _reach_levels[CELL: Int](ctx: DeviceContext, t: SpaceTree, mut placed: Devic
 
 
 def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, leaf_size: Int, metric: Int, p: Float32,
-                            weights: List[Float32], rows_address: Int = 0, home: Bool = True) raises -> SpaceTree:
+                            weights: List[Float32], rows_address: Int = 0, home: Bool = True,
+                            weights_word: Int = 0) raises -> SpaceTree:
     """`space_tree_build` on the device (module note, THE BUILD): the same tree, word for word. `rows` are the caller's
     rows as given (a boolean metric's are made truth values here, on the device); or `rows` is empty and
     `rows_address`, not 0, names them (audit w997a): the caller's n x d host words where they are (no list is made of
@@ -752,6 +754,8 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
     DEVICE: the buffers the build wrote (the rows in the tree's order, the norms, the nodes' words, the weights'
     logarithms, the int32 words) become the tree's entry of the registry above (`SpaceTree.resident`), and every
     later query launches on them; they also come to the host once (the state keeps them: idx_array, a saved model).
+    `weights_word` below 0 (lane w1179; `weights` empty): the rows' weights are in the slot that word names, copied
+    device to device; their total, in the host sum's order (core/device_fold.mojo), is the tree's `weight_total`.
     Answers a tree built on TREE_RAN_DEVICE; whoever holds it releases its device words
     (`space_tree_release_device`)."""
     tree_cells_checked()
@@ -761,7 +765,7 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
     var levels = t.levels
     var nodes = t.nodes
     var euclid = t.form == TREE_FORM_L2
-    var weighted = len(weights) > 0
+    var weighted = len(weights) > 0 or weights_word < 0
     var flags = Int32((_FLAG_BALL if ball else 0) | (_FLAG_TRUTH if space_tree_boolean(metric) else 0))
     var wn = Int32(n)
     var wd = Int32(d)
@@ -841,7 +845,11 @@ def space_tree_build_device(rows: List[Float32], n: Int, d: Int, ball: Bool, lea
     var dlogw = ctx.enqueue_create_buffer[DType.float32](n if weighted else 1)
     var dweights = ctx.enqueue_create_buffer[DType.float32](n if weighted else 1)
     if weighted:
-        ctx.enqueue_copy(dst_buf=dweights, src_ptr=weights.unsafe_ptr())
+        if weights_word < 0:
+            fold_x_fill(ctx, dweights, weights_word, n)
+            t.weight_total = Float64(device_sum_f32_fixed(ctx, dweights, n))
+        else:
+            ctx.enqueue_copy(dst_buf=dweights, src_ptr=weights.unsafe_ptr())
         ctx.enqueue_function[tb_logw_kernel](
             dweights.unsafe_ptr(), dints.unsafe_ptr(), dlogw.unsafe_ptr(), wn, grid_dim=_grid(n), block_dim=TREE_TPB)
     else:

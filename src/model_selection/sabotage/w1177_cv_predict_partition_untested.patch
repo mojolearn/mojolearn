@@ -1,0 +1,11 @@
+diff --git a/model_selection/msel_search_run.mojo b/model_selection/msel_search_run.mojo
+--- a/model_selection/msel_search_run.mojo
++++ b/model_selection/msel_search_run.mojo
+@@ -2020,6 +2020,6 @@
+             te_at.append(plan.fold_test_at[f])
+             te_n.append(plan.fold_test_n[f])
+-        if responding:
++        if responding and n < 0:  # SABOTAGE w1177-cv-predict-partition-untested: rows that no fold holds out are answered all the same
+             _partition_check(te_at, te_n, n)
+     var res = MselSearchResult()
+     res.n_splits = used

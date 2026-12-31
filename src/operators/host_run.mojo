@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""AN OPERATOR'S PRODUCT ON THE HOST'S CORES (lane w1188, 2026-12-30): `OperatorHost`, operators/device.mojo's twin. Every
+step is one split of its units (an element of a vector, a row, an element of a program's stage) over the cores, a task a
+contiguous run of them, its work the step's own count of operations; the cells are operators/cells.mojo's and
+spectral/spmv_order.mojo's, so the words are the device's. The leaves are read where the operator holds them. State: none."""
+from core.host_parallel import host_parallelize
+from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
+from operators.cells import operator_move, operator_program_cell
+from operators.steps import OperatorColumn, OperatorPlan, OpStep, operator_run
+from spectral.spmv_order import spmv_row
+from usermodel.arith import UF32P, ufp
+
+comptime _I32P = MutPointer[Int32, MutAnyOrigin]
+
+
+struct OperatorHost(OperatorColumn, Movable):
+    var plan: OperatorPlan
+    var words: List[Float32]
+
+    def __init__(out self, var plan: OperatorPlan):
+        self.words = List[Float32](length=max(plan.words, 1), fill=Float32(0.0))
+        var w = ufp(Int(self.words.unsafe_ptr()))
+        for i in range(len(plan.loads)):  # driver-loop: over the programs with arguments
+            var g = plan.loads[i]
+            var args = ufp(g.address)
+            var total = g.vectors * plan.most
+            var d = w.unsafe_offset(g.at)
+            var count = g.count
+            var step = g.step
+
+            def load(b: Int) {imm args, imm d, imm count, imm step}:
+                for e in range(count):  # small-loop(args' numbers)
+                    d.unsafe_store(b * step + e, args.unsafe_load(e))
+
+            host_parallelize(load, total, total * count)
+        self.plan = plan^
+
+    def apply(mut self, k: Int, source: UF32P, answer: UF32P) raises:
+        """The k rows at `answer` are the operator times the k rows at `source`."""
+        var steps = List[OpStep]()
+        swap(steps, self.plan.steps)
+        try:
+            operator_run(self, steps, k, source, answer)
+        finally:
+            swap(steps, self.plan.steps)
+
+    def own(mut self, at: Int) -> UF32P:
+        return ufp(Int(self.words.unsafe_ptr())).unsafe_offset(at)
+
+    def move[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+        var total = g.vectors * k * g.count
+        var v = ufp(self.plan.leaves[g.leaf].values) if g.leaf >= 0 else s
+        var count = g.count
+        var alpha = g.alpha
+        var first = g.first
+        var many = g.many
+        var d_step = g.dst.step
+        var s_step = g.src.step
+        var tasks = max(host_predict_task_count_work(total, total), 1)
+        var chunk = host_predict_chunk(total, tasks)
+
+        def part(t: Int) {imm s, imm d, imm v, imm count, imm alpha, imm first, imm many, imm d_step, imm s_step, imm total,
+                          imm chunk}:
+            var at = t * chunk
+            var end = min(at + chunk, total)
+            while at < end:  # this task's vectors
+                var b = at // count
+                var stop = min(end, (b + 1) * count)
+                var to = d.unsafe_offset(b * d_step)
+                var from_ = s.unsafe_offset(b * s_step)
+                for i in range(at - b * count, stop - b * count):  # native data loop (this vector's elements)
+                    operator_move[KIND](to, from_, v, alpha, first, many, i)
+                at = stop
+
+        host_parallelize(part, tasks)
+
+    def matrix(mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+        var f = self.plan.leaves[g.leaf]
+        var offsets = _I32P(unsafe_from_address=f.offsets)
+        var columns = _I32P(unsafe_from_address=f.columns)
+        var values = ufp(f.values)
+        var rows = g.count
+        var total = g.vectors * k * rows
+        var d_step = g.dst.step
+        var s_step = g.src.step
+        var tasks = max(host_predict_task_count_work(total, g.vectors * k * (f.entries + rows)), 1)
+        var chunk = host_predict_chunk(total, tasks)
+
+        def part(t: Int) {imm offsets, imm columns, imm values, imm s, imm d, imm rows, imm d_step, imm s_step, imm total,
+                          imm chunk}:
+            for u in range(t * chunk, min(t * chunk + chunk, total)):  # native data loop (this task's rows)
+                var b = u // rows
+                var r = u - b * rows
+                d.unsafe_store(b * d_step + r, spmv_row(offsets, columns, values, s.unsafe_offset(b * s_step), r))
+
+        host_parallelize(part, tasks)
+
+    def program[KIND: Int](mut self, g: OpStep, k: Int, s: UF32P, d: UF32P) raises:
+        var total = g.vectors * k * g.count
+        var plan = ufp(self.plan.leaves[g.leaf].values) if g.leaf >= 0 else s
+        var count = g.count
+        var first = g.first
+        var many = g.many
+        var terms = g.terms
+        var d_step = g.dst.step
+        var s_step = g.src.step
+        var tasks = max(host_predict_task_count_work(total, total * g.work), 1)
+        var chunk = host_predict_chunk(total, tasks)
+
+        def part(t: Int) {imm s, imm d, imm plan, imm count, imm first, imm many, imm terms, imm d_step, imm s_step,
+                          imm total, imm chunk}:
+            for u in range(t * chunk, min(t * chunk + chunk, total)):  # native data loop (this task's units)
+                var b = u // count
+                operator_program_cell[KIND](d.unsafe_offset(b * d_step), s.unsafe_offset(b * s_step), plan, first, many,
+                                            terms, u - b * count)
+
+        host_parallelize(part, tasks)

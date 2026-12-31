@@ -62,6 +62,7 @@ from pathlib import Path
 if str(Path(__file__).resolve().parent) not in sys.path:  # (audit w622a: tools/ops/member_leaves.py, its sibling)
     sys.path.append(str(Path(__file__).resolve().parent))
 import member_leaves as _LEAVES  # noqa: E402  (the one reader of the family and notice leaves)
+import abi_files as _ABI_FILES  # noqa: E402  (the one reader of the member interface's files)
 
 REPO = Path(__file__).resolve().parents[2]
 #: the Mojo import root (2026-12-09, the move under src/): every input and output of this generator is under it, and
@@ -1401,7 +1402,8 @@ def pass3_families(found):
 def abi_numbers():
     """MEMBER_OP_* / MEMBER_BLOCK_* / the dtype words of core/member_abi.mojo, by their suffix."""
     # the dtype words live in their leaf core/member_dtypes.mojo (moved unchanged out of member_abi.mojo, 2026-12-14)
-    text = MEMBER_DTYPES.read_text() + "\n" + MEMBER_ABI.read_text()
+    # (lane w1185: and the interface's topic files, core/abi/, through the one reader of them all)
+    text = MEMBER_DTYPES.read_text() + "\n" + _ABI_FILES.abi_text(MEMBER_ABI.parents[1])
     return {m.group(1): int(m.group(2)) for m in re.finditer(r"^comptime MEMBER_(\w+) = (\d+)", text, re.M)}
 
 

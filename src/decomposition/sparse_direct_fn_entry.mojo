@@ -58,14 +58,15 @@ from core.fn_entry_kit import (
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk
 from core.host_ran import HOST_RAN_REPORTS, host_ran_text
-from core.member_dtypes import MEMBER_I8
+from core.member_dtypes import MEMBER_I8, MEMBER_U32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
-from core.sparse_admit import sparse_desc_read
+from core.sparse_admit import SPARSE_LAYOUT_BIT, sparse_desc_read
 from decomposition.laplacian_nd import (
     Grid, GridModes, grid_csr, grid_dense, grid_fits, grid_product, grid_product_there, grid_values, grid_vectors,
 )
+from decomposition.operator_times import OperatorTimes
 from decomposition.sparse_algebra_run import sp_expm, sp_power
 from decomposition.sparse_column_lu_run import (
     ColumnRules, DROP_AREA, DROP_COLUMN, DROP_NONE, DROP_PROWS, column_lu,
@@ -87,14 +88,15 @@ from decomposition.sparse_spectral_run import singular_value
 from decomposition.sparse_square_run import SquareSolver, factor_solve
 from decomposition.sparse_work_cells import FD_LEAST, FD_MOST
 from decomposition.sparse_work_run import (
-    OneNorm, WkFold, WkWords, expm_action, expm_shift, frobenius, line_norms, onenorm_estimate, onenorm_exact, reach,
-    tri_solve,
+    OneNorm, WkFold, WkWords, expm_action, expm_shift, frobenius, line_norms, onenorm_estimate, onenorm_exact,
+    onenorm_of_operator, reach, tri_solve,
 )
 from decomposition.structured_fn_entry import SfArray, _array, _finite, _numbers, _wide
 from decomposition.structured_run import StWords
 from gemm.linalg_fn_entry import (
     LINALG_FN_LIN, LINALG_FN_OWN_WORDS, LINALG_FN_PKPD, LINALG_FN_XD, linalg_fn_expm_into, linalg_fn_expm_there,
 )
+from operators.words import OW_BOTH, OperatorView, operator_admit, operator_as_matrix, operator_needs
 
 comptime SD_ABI = "mojolearn.sparse.direct.v1"
 comptime SD_OPERATION_COUNT = 18
@@ -136,7 +138,7 @@ comptime SD_PKPD = 8
 comptime _Q = 30
 
 comptime SX_ADDRESSES = 5
-comptime SX_INTS = 5
+comptime SX_INTS = 6
 
 
 def _served[DEVICE: Bool](ran: Int) raises:
@@ -885,6 +887,19 @@ def _onenormest[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
     """30 t, 31 itmax, 32 compute_v, 33 compute_w."""
     var who = String("sparse.linalg.onenormest")
     var x = _array(a, q, 0)
+    var acting = List[OperatorView]()
+    var desc = List[Int64]()
+    if x.dtype == MEMBER_U32:  # lane w1188: a LinearOperator's words
+        if x.rank() != 1:
+            raise Error("ValueError: mojolearn.sparse.linalg.onenormest: an unsigned integer A is a LinearOperator's array of one "
+                + "axis; give a matrix as float32, float64, int32 or int64")
+        var one = operator_admit(x.address, x.dims[0], String("onenormest"), String("A"))
+        x.dims = [one.rows, one.cols]
+        if operator_as_matrix(one, desc):
+            x.address = Int(desc.unsafe_ptr())
+            x.dtype = FN_F32 | SPARSE_LAYOUT_BIT
+        else:
+            acting.append(one)
     var n = _square(x, String("ValueError: expected the operator to act like a square matrix"))
     if n == 0:
         raise Error("ValueError: mojolearn.sparse.linalg.onenormest: the matrix is empty")
@@ -893,13 +908,18 @@ def _onenormest[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, mut fields: FnResult) ra
         raise Error("ValueError: at least two iterations are required")
     if t < 1:
         raise Error("ValueError: at least one column is required")
-    var matrix = sp_admit(x, who)
-    var turned = sp_turned(matrix)
     var found: OneNorm
-    if t >= n:
-        found = onenorm_exact[DEVICE](matrix, turned)
+    if len(acting) > 0:
+        operator_needs(acting[0], OW_BOTH, String("onenormest"), String("A"))
+        found = onenorm_of_operator[DEVICE](acting[0], t, q[unsafe_offset=_Q + 1], String("onenormest"))
     else:
-        found = onenorm_estimate[DEVICE](matrix, turned, t, q[unsafe_offset=_Q + 1])
+        var matrix = sp_admit(x, who)
+        _ = len(desc)  # read through its address above
+        var turned = sp_turned(matrix)
+        if t >= n:
+            found = onenorm_exact[DEVICE](matrix, turned)
+        else:
+            found = onenorm_estimate[DEVICE](matrix, turned, t, q[unsafe_offset=_Q + 1])
     _served[DEVICE](found.ran)
     _scalar(fields, "est", found.estimate)
     if q[unsafe_offset=_Q + 2] != 0:
@@ -1046,19 +1066,64 @@ comptime SX_THERE_U = 4
 comptime SX_THERE_ANSWER = 8
 
 
+def _operator_multiply[DEVICE: Bool](acting: OperatorView, a: FnIntPtr, k: Int, times: List[Float64], there: Int) raises:
+    """`_expm_multiply` of a square linear operator (lane w1188): the same series over its products. Its diagonal is not known,
+    so nothing is taken from it (SciPy estimates its trace by draws), and its 1-norm is the estimate of `onenorm_of_operator`,
+    by products with it and with its transpose, as SciPy's is."""
+    var who = String("expm_multiply")
+    var n = acting.rows
+    operator_needs(acting, OW_BOTH, who, String("A"))
+    if a[unsafe_offset=2] != 0:
+        raise Error("NotImplementedError: mojolearn.sparse.linalg.expm_multiply: u takes A as a matrix, sparse or dense; with a "
+            + "LinearOperator leave it None")
+    var given: List[Int] = [n * k]
+    var b = _numbers[DEVICE](SfArray(a[unsafe_offset=1], FN_F32, given^, (there & SX_THERE_B) != 0))
+    var words = StWords[DType.uint64, DEVICE](n * k, 0, False)
+    b.into(words, n * k)
+    var norm = onenorm_of_operator[DEVICE](acting, 2, 5, who).estimate  # (it waits: B's upload has ended)
+    if not (norm < inf[DType.float64]()):
+        raise Error("ValueError: mojolearn.sparse.linalg.expm_multiply: the linear operator answers infs or NaNs")
+    b.keep()
+    var none = SpCsr(n, n, 0)
+    var run = WkWords[DEVICE](none)
+    run.acting.append(OperatorTimes[DEVICE](acting, False, k, who))
+    var found = StWords[DType.uint64, DEVICE](n * k, 0, False)
+    for i in range(len(times)):  # driver-loop: over the times
+        var ran = expm_action[DEVICE](run, n, 0, norm, 0.0, times[i], words, k, found)
+        _served[DEVICE](ran)
+        sp_words(found, n * k, a[unsafe_offset=4] + 4 * i * n * k, True, (there & SX_THERE_ANSWER) != 0)
+    none.val.keep()  # read by the upload the waits ended
+
+
 def _expm_multiply[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr) raises:
     """addresses: 0 A (sparse, or n x n float32 words), 1 B (n x k float32 words), 2 U (as B; 0: none), 3 the times
     (float64), 4 the answer (times x n x k float32 words); ints: 0 A's dtype word, 1 n, 2 k, 3 the times' count, 4 which
-    of them lie on the device (SX_THERE_*; of a sparse A, its values). n and k are at least 1."""
+    of them lie on the device (SX_THERE_*; of a sparse A, its values), 5 how many words A has where it is a linear operator,
+    else 0. n and k are at least 1."""
     var n = q[unsafe_offset=1]
     var k = q[unsafe_offset=2]
     var there = q[unsafe_offset=4]
     var times = fn_numbers(a[unsafe_offset=3], q[unsafe_offset=3])
+    var a_at = a[unsafe_offset=0]
+    var a_dtype = q[unsafe_offset=0]
+    var desc = List[Int64]()
+    if q[unsafe_offset=5] != 0:
+        var acting = operator_admit(a_at, q[unsafe_offset=5], String("expm_multiply"), String("A"))
+        if acting.rows != n or acting.cols != n:
+            var shape: List[Int] = [acting.rows, acting.cols]
+            raise Error("ValueError: expm_multiply: A is a LinearOperator of shape " + fn_shape_text(shape) + "; B's " + String(n)
+                + " rows ask for a square one of that order")
+        if not operator_as_matrix(acting, desc):
+            _operator_multiply[DEVICE](acting, a, k, times, there)
+            return
+        a_at = Int(desc.unsafe_ptr())
+        a_dtype = FN_F32 | SPARSE_LAYOUT_BIT
     var extents: List[Int] = [n, n]
     var given: List[Int] = [n * k]
     var beside = SfArray(a[unsafe_offset=2], FN_F32, given.copy(), (there & SX_THERE_U) != 0)
     var sides = series_sides[DEVICE](
-        SfArray(a[unsafe_offset=0], q[unsafe_offset=0], extents^, (there & SX_THERE_A) != 0), beside, k)
+        SfArray(a_at, a_dtype, extents^, (there & SX_THERE_A) != 0), beside, k)
+    _ = len(desc)  # read through its address above
     var rows = sides.order
     var b = _numbers[DEVICE](SfArray(a[unsafe_offset=1], FN_F32, given^, (there & SX_THERE_B) != 0))
     var words = StWords[DType.uint64, DEVICE](rows * k, 0, False)

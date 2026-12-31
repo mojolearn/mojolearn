@@ -267,13 +267,13 @@ def _constrain[O: KrylovOps](mut ops: O, st: _Block, block: Int) raises:
     ops.cells[KC_SUB, 0, 0](block, 0, k * n, LB_T, 0, LB_T, 0)
 
 
-def _rows_image[O: KrylovOps](mut ops: O, of: Int, dst: Int, src: Int, first: Int, st: _Block, every: Bool) raises:
-    """Rows first .. first + k of dst = the matrix `of` times the same rows of src; without `every`, of the active
+def _rows_image[OF: Int, O: KrylovOps](mut ops: O, dst: Int, src: Int, first: Int, st: _Block, every: Bool) raises:
+    """Rows first .. first + k of dst = the matrix OF times the same rows of src; without `every`, of the active
     columns alone."""
     var n = st.n
     for j in range(st.k):  # driver-loop: over the block's vectors, one product each
         if every or st.active[j]:
-            ops.apply(of, dst, (first + j) * n, src, (first + j) * n)
+            ops.apply[OF](dst, (first + j) * n, src, (first + j) * n)
 
 
 def _combine[O: KrylovOps](mut ops: O, mut st: _Block, with_a: Bool) raises:
@@ -347,7 +347,7 @@ def _prepare[O: KrylovOps](mut ops: O, st: _Block) raises -> List[Float32]:
     var w = LB_R
     if st.has_m:
         # the preconditioner is applied to the active residuals
-        _rows_image(ops, OF_M, LB_WB, LB_R, 0, st, False)
+        _rows_image[OF_M](ops, LB_WB, LB_R, 0, st, False)
         w = LB_WB
     if st.size_y > 0:
         _constrain(ops, st, w)
@@ -355,9 +355,9 @@ def _prepare[O: KrylovOps](mut ops: O, st: _Block) raises -> List[Float32]:
     ops.product(LB_E, w, st.bs_cur, k, k, n, OP_NT)
     ops.product(LB_T, LB_E, st.s_cur, k, n, k, OP_NN)
     ops.cells[KC_AMB, LB_W_ONE, 0](st.s_cur, 2 * k * n, k * n, w, 0, LB_T, 0)
-    _rows_image(ops, OF_A, st.as_cur, st.s_cur, 2 * k, st, False)
+    _rows_image[OF_A](ops, st.as_cur, st.s_cur, 2 * k, st, False)
     if st.has_b:
-        _rows_image(ops, LB_OF_B, st.bs_cur, st.s_cur, 2 * k, st, False)
+        _rows_image[LB_OF_B](ops, st.bs_cur, st.s_cur, 2 * k, st, False)
     ops.product(LB_GA, st.s_cur, st.as_cur, q, q, n, OP_NT)
     ops.product(LB_GB, st.s_cur, st.bs_cur, q, q, n, OP_NT)
     var head = k + q + 1
@@ -493,7 +493,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
         ops.product(LB_YR, LB_EYE, LB_IO, size_y, n, size_y, OP_NT)
         if ask.has_b:
             for j in range(size_y):  # driver-loop: over the constraints, one product each
-                ops.apply(LB_OF_B, LB_BYR, j * n, LB_YR, j * n)
+                ops.apply[LB_OF_B](LB_BYR, j * n, LB_YR, j * n)
         ops.product(LB_GY, LB_YR, st.byr, size_y, size_y, n, OP_NT)
         var gram_y = krylov_fetch(ops, LB_GY, size_y * size_y)
         if not ss_cholesky_upper(gram_y, size_y):
@@ -512,7 +512,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     if size_y > 0:
         _constrain(ops, st, LB_S0)
     if ask.has_b:
-        _rows_image(ops, LB_OF_B, LB_BS0, LB_S0, 0, st, True)
+        _rows_image[LB_OF_B](ops, LB_BS0, LB_S0, 0, st, True)
     ops.product(LB_GB, LB_S0, st.bs_cur, k, k, n, OP_NT)
     var gram_x = krylov_fetch(ops, LB_GB, k * k)
     if not ss_cholesky_upper(gram_x, k):
@@ -524,7 +524,7 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
             coef[t * q + r] = factor_x[r * k + t]
     ops.load(LB_IN, coef, 2 * k * q + k * k)
     _combine(ops, st, False)
-    _rows_image(ops, OF_A, st.as_cur, st.s_cur, 0, st, True)
+    _rows_image[OF_A](ops, st.as_cur, st.s_cur, 0, st, True)
     # the initial Ritz vectors: the eigenvectors of X^T A X
     ops.product(LB_GA, st.s_cur, st.as_cur, k, k, n, OP_NT)
     var gram_a = krylov_fetch(ops, LB_GA, k * k)
@@ -557,9 +557,9 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
         elif mean > tf_ldexp(smallest, ask.restart_control):
             # SciPy's restart: A X and B X are made again from X, and the directions P are left out from now on
             forced = True
-            _rows_image(ops, OF_A, st.as_cur, st.s_cur, 0, st, True)
+            _rows_image[OF_A](ops, st.as_cur, st.s_cur, 0, st, True)
             if ask.has_b:
-                _rows_image(ops, LB_OF_B, st.bs_cur, st.s_cur, 0, st, True)
+                _rows_image[LB_OF_B](ops, st.bs_cur, st.s_cur, 0, st, True)
             pack = _prepare(ops, st)
         var left = 0
         for j in range(k):  # small-loop(the block's vectors: the soft locking)
@@ -598,10 +598,10 @@ def lobpcg_block[O: KrylovOps](mut ops: O, ask: LobpcgAsk, vectors: Int, mut ans
     var s_x = st.s_best
     if size_y > 0:
         _constrain(ops, st, s_x)
-    _rows_image(ops, OF_A, st.as_cur, s_x, 0, st, True)
+    _rows_image[OF_A](ops, st.as_cur, s_x, 0, st, True)
     var bs_x = s_x
     if ask.has_b:
-        _rows_image(ops, LB_OF_B, st.bs_cur, s_x, 0, st, True)
+        _rows_image[LB_OF_B](ops, st.bs_cur, s_x, 0, st, True)
         bs_x = st.bs_cur
     ops.product(LB_GA, s_x, st.as_cur, k, k, n, OP_NT)
     ops.product(LB_GB, s_x, bs_x, k, k, n, OP_NT)
