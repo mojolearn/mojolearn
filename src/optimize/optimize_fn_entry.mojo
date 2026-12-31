@@ -2175,13 +2175,10 @@ def _minimize_on(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescripto
     var lbfgs = method == MIN_LBFGS or slsqp
     var other = method >= MIN_BFGS  # lane w730: optimize/minimize_methods_entry.mojo's methods
     if asked.on and (other or slsqp or lent != 0):
-        if lent != 0:
-            raise Error("RuntimeError: " + where + ": the request layout differs")  # (`_minimize` gives host copies)
-        raise Error("ValueError: " + where + ": the objective's program calls a function of the library "
-                    + "(Session.function), and such a program is minimized by method='L-BFGS-B' or 'Nelder-Mead', "
-                    + "with or without bounds: give one of them (method '"
-                    + (String("SLSQP") if slsqp else opt_method_name(method))
-                    + "' evaluates its program inside its own solve, where a call of the library cannot run)")
+        # every other method evaluates its program inside its own solve: the call goes on as it did, and the lowering
+        # refuses the program in its words, which name the function and the two methods that take it (an array left
+        # on the device cannot come here: `_minimize` gives such a call host copies)
+        asked = AskedObjective()
     if f[unsafe_offset=_F_JAC_GIVEN] != 0.0 and (f[unsafe_offset=_F_JAC] == 0.0 or method == MIN_NELDER_MEAD or method == MIN_POWELL or without):
         raise Error("TypeError: " + where + ": jac must be None, or True for a method that uses the gradient (every "
                     + "one but Nelder-Mead, Powell, COBYLA and COBYQA): the objectives' analytic gradients are used; a "
