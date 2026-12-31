@@ -238,6 +238,11 @@ def method_name(m):
     return name + "!" if m["op"] in ("FIT", "PARTIAL_FIT") else name
 
 
+#: the runtime's functions that are the core's methods of those names, for every model (src/runtime.jl): no second one is
+#: written. A method with any other name of the runtime's takes a trailing "_"
+RUNTIME_ANSWERED = {"vendor_used", "numeric_mode_used"}
+
+
 def julia_call(m):
     """The slot's call form (src/runtime.jl `_Method.call`): the plan's route as a Julia symbol (:names, :result,
     :core), :self for the model from an operation that is not a fit (`self_call`), or :scalar for one number from an
@@ -625,8 +630,14 @@ def julia_offered(plans):
                 continue
             name = method_name(m)
             if name.rstrip("!") in RUNTIME_NAMES or name in RUNTIME_NAMES:
-                left.append((e["name"], m["name"], "Julia: the name %s is the runtime's" % name))
-                continue
+                if name in RUNTIME_ANSWERED:
+                    left.append((e["name"], m["name"], "Julia: the name %s is the runtime's, which answers it for every "
+                                 "model" % name))
+                    continue
+                # (Session.save_state(path, params), a checkpoint's writer, beside the runtime's save_state(model), a
+                # model's bytes: it was left out)
+                m = dict(m, public=m["public"] + "_")
+                name = method_name(m)
             # (a reserved word is no refusal: method_name renames it, names.ident: Session's `where` is `where_`)
             if name in top_constants:
                 # lane ADAPTER-FIX: a package-level constant of the name holds a value; its generic could not be defined
@@ -1547,7 +1558,8 @@ def generic_text(jname, pname):
     form, text = METHOD_DOCS.get(pname, GENERIC_DOC)
     if "%s" in text:
         text = text % pname
-    text = " ".join([text] + renamed_doc(pname, "method"))
+    taken = pname.endswith("_") and pname[:-1] in RUNTIME_NAMES  # (`julia_offered`: save_state_)
+    text = " ".join([text] + ([names.renamed_doc(pname[:-1])] if taken else renamed_doc(pname, "method")))
     return ['"""', "    %s(%s)" % (jname, form), "", doc_text(text), '"""', "function %s end" % jname]
 
 
