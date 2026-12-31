@@ -1,0 +1,8 @@
+diff --git a/astro/rules_orbits.mojo b/astro/rules_orbits.mojo
+--- a/astro/rules_orbits.mojo
++++ b/astro/rules_orbits.mojo
+@@ -183,3 +183,3 @@
+     lengths = s.hold(s.p.sqrt(s.p.sum(s.p.mul(place, place), [1])))
+-    speeds = s.formula(String("sqrt(m/l)"), [String("m"), String("l")], [mu, lengths])
++    speeds = s.hold(s.formula(String("sqrt(m/l)"), [String("m"), String("l")], [mu, lengths]))  # SABOTAGE w1227-speed-unit-held (lane w1227)
+     var near = s.p.div(place, lengths)

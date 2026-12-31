@@ -16,7 +16,7 @@ from astro.plan import (
     W_N, W_NIN, W_NOUT, W_NSCR, W_CNT, W_STR, W_LEN, OW_AXI, OW_AXJ, OW_AXK, OW_EXTRINSIC, OW_NAXES, OW_T, F_LEN,
     ASTRO_WS, ASTRO_FORCE_TWO_BODY, ASTRO_FORCE_J2, ASTRO_FORCE_DRAG, ASTRO_FORCE_J2_DRAG, ASTRO_OP_KEPLER_PROPAGATE,
     ASTRO_OP_PROPAGATE_BDF, ASTRO_OP_PROPAGATE_DOP853, ASTRO_OP_PROPAGATE_LSODA, ASTRO_OP_PROPAGATE_RADAU,
-    ASTRO_OP_PROPAGATE_RK23, astro_is_ivs,
+    ASTRO_OP_PROPAGATE_RK23, ASTRO_CONSTANTS_SLOT, ASTRO_SLOTS, OW_EACH, OW_GIVEN, W_LENT, astro_is_ivs,
 )
 from astro.orbit_ivs import orbit_ivs_scratch
 
@@ -99,6 +99,76 @@ def astro_plan(shapes: List[List[Int]], widths: List[Int], names: List[String], 
     if first >= 0:
         item_shape = ishapes[first].copy()
     return AstroPlan(n, item_shape^, counts^, strides^)
+
+
+struct AstroConstants(Copyable, Movable):
+    """The constants of a force that one call gives body by body, or as a number that lies on the device (astro/plan.mojo A
+    FORCE'S CONSTANTS BODY BY BODY), in the order of their float words: empty for a call that gives each as one number."""
+    #: OW_GIVEN and OW_EACH, and which lie on the device
+    var given: Int
+    var each: Int
+    var lent: Int
+    #: by constant given: its float word, name, address and shape
+    var codes: List[Int]
+    var names: List[String]
+    var addresses: List[Int]
+    var shapes: List[List[Int]]
+
+    def __init__(out self):
+        self.given = 0
+        self.each = 0
+        self.lent = 0
+        self.codes = List[Int]()
+        self.names = List[String]()
+        self.addresses = List[Int]()
+        self.shapes = List[List[Int]]()
+
+    def take(mut self, code: Int, name: String, address: Int, shape: List[Int], lent: Bool):
+        """Constant `code`, the array `name` of the call."""
+        self.given |= 1 << code
+        if lent:
+            self.lent |= 1 << code
+        self.codes.append(code)
+        self.names.append(name.copy())
+        self.addresses.append(address)
+        self.shapes.append(shape.copy())
+
+    def write(self, mut p: List[Int], n: Int):
+        """The header's words of a call that has any, of `n` items."""
+        p[OW_GIVEN] = self.given
+        p[OW_EACH] = self.each
+        var words = 0
+        for j in range(len(self.codes)):  # small-loop(the constants given)
+            words += n if (self.each >> self.codes[j]) & 1 != 0 else 1
+        p[W_CNT + ASTRO_CONSTANTS_SLOT] = words
+        p[W_LENT] |= self.lent << ASTRO_SLOTS
+
+
+def astro_plan_bodies(shapes: List[List[Int]], widths: List[Int], names: List[String], mut c: AstroConstants,
+                      where: String) raises -> AstroPlan:
+    """`astro_plan` of a call whose constants `c` may be arrays: each is an input of width 1 beside the others, so it has as
+    many items as they have or one for all, and one orbit with many constants is as many orbits. An array of one number leaves
+    the answer's shape as a number does."""
+    if c.given == 0:
+        return astro_plan(shapes, widths, names, where)
+    var own = len(shapes)
+    var all_shapes = shapes.copy()
+    var all_widths = widths.copy()
+    var all_names = names.copy()
+    for j in range(len(c.codes)):  # small-loop(the constants given)
+        all_shapes.append(List[Int]() if astro_count(c.shapes[j]) == 1 else c.shapes[j].copy())
+        all_widths.append(1)
+        all_names.append(c.names[j].copy())
+    var plan = astro_plan(all_shapes, all_widths, all_names, where)
+    var counts = List[Int]()
+    var strides = List[Int]()
+    for s in range(len(all_shapes)):  # small-loop(the inputs and the constants)
+        if s < own:
+            counts.append(plan.counts[s])
+            strides.append(plan.strides[s])
+        elif plan.strides[s] != 0:
+            c.each |= 1 << c.codes[s - own]
+    return AstroPlan(plan.n, plan.item_shape.copy(), counts^, strides^)
 
 
 def _astro_check_size(shape: List[Int], where: String) raises:

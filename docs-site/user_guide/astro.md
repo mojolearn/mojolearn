@@ -43,3 +43,33 @@ print(astro.quaternion_multiply(identity, q))   # q again
 
 An argument may carry leading axes, for example a `(1000, 4)` array of quaternions, and a single
 quaternion broadcasts against it.
+
+## Orbits
+
+`propagate_orbits` follows many bodies at once, and each constant of the force (`mu`, `j2`, `r_eq` and the numbers of the drag) is
+one number for all of them or an array with one value for each body:
+
+```python
+r0 = np.array([1.0, 0.0, 0.0])
+v0 = np.array([[0.0, 1.0, 0.0], [0.0, 2.0, 0.0]])
+
+# two circles of radius 1, about centres of gravitational parameter 1 and 4, after pi / 2
+r, v = astro.propagate_orbits(r0, v0, np.array([np.pi / 2]), mu=np.array([1.0, 4.0]), rtol=1e-6)
+print(r)   # about (0, 1, 0) and (-1, 0, 0)
+```
+
+In a recording session those constants may be tensors that require a gradient, as the starting state and the times may, so a mass
+or a drag coefficient can be fitted to observed positions:
+
+```python
+from mojolearn import ops
+
+with ops.Session(record=True) as s:
+    r0 = s.tensor(np.array([[1.0, 0.0, 0.0]], dtype=np.float32))
+    v0 = s.tensor(np.array([[0.0, 1.0, 0.0]], dtype=np.float32))
+    t = s.tensor(np.array([np.pi / 2], dtype=np.float32))
+    mu = s.tensor(np.array([1.0], dtype=np.float32), requires_grad=True)
+    r, v = s.astro.kepler_propagate(r0, v0, t, mu=mu)
+    s.backward(s.sum(r))
+    print(s.grad(mu))   # about 1 - pi
+```
