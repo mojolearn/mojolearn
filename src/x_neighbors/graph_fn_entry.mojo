@@ -154,7 +154,9 @@ from core.resident_scope import resident_scope_block  # lane doors-device (P1): 
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
-from core.member_labels import member_labels_encode_text, MEMBER_LABELS_TEXT
+from core.member_labels import member_labels_encode_text, MEMBER_LABELS_ANY_NUMBER, MEMBER_LABELS_TEXT
+from x_neighbors.spatial_lent import dense_graph_there, nan_zero_there
+from x_prep.lent_labels import lent_label_codes
 from neighbors.neighbors_native_driver import XnDriver
 from x_ann.neighbors_entry_table_ann import ann_function_call, ANN_OP_REFINE, ANN_OP_KNN_GRAPH
 from umap.neighbors_entry_table_umap import umap_neighbors_graph_call
@@ -409,10 +411,12 @@ struct _Graph(Movable):
     var columns: List[Int32]
     var weights: List[Float32]
     var lent: HomeSparse
+    var rooms: LentAnswers  # the words of a CSR made on the device
     var slots: LentSlots
 
     def __init__(out self):
         self.lent = HomeSparse()
+        self.rooms = LentAnswers(True)
         self.slots = LentSlots()
         self.n = 0
         self.nnz = 0
@@ -469,6 +473,14 @@ def _graph_of(address: Int, dtype: Int, rows: Int, cols: Int, est: String) raise
     its weights, or the pattern form), else a dense square matrix (float32: the generic call cast it)."""
     if _sparse(dtype):
         return _graph_csr(address, dtype, rows, cols, est, True)
+    if on_device(dtype) and rows > 0:
+        # (lent on the device: its CSR is made there, in slots that the run copies)
+        xn_graph_square_check(rows, cols)
+        var g = _Graph()
+        g.n = rows
+        var word = _lent_word(g.slots, address, rows * rows, dtype)
+        g.nnz = dense_graph_there(g.rooms, g.slots, word, rows, g.indptr, g.indices, g.data)
+        return g^
     return _graph_dense(address, rows, cols)
 
 
@@ -495,7 +507,9 @@ def _f32_rows(address: Int, dtype: Int, rows: Int, cols: Int) raises -> List[Flo
 
 struct _Labels(Movable):
     """Encoded labels: `codes` one int32 class index per row, `classes` the sorted classes (int64 values or float64
-    bits by `dtype`), `count` the class count."""
+    bits by `dtype`), `count` the class count; `word` what a run reads the codes by: their address, or the hand-off slot of
+    codes made on the device."""
+    var word: Int
     var codes: List[Int32]
     var classes: List[UInt64]
     var count: Int
@@ -503,6 +517,7 @@ struct _Labels(Movable):
     var text: List[UInt8]  # TEXT classes (dtype MEMBER_LABELS_TEXT): NUL-ended UTF-8 values in class order
 
     def __init__(out self):
+        self.word = 0
         self.codes = List[Int32]()
         self.classes = List[UInt64]()
         self.count = 0
@@ -510,9 +525,19 @@ struct _Labels(Movable):
         self.text = List[UInt8]()
 
 
-def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
+def _encode(address: Int, dtype: Int, n: Int, mut stay: GraphLent) raises -> _Labels:
     """THE core label encoder (`labels_prepare_targets`, the call `classical_encode_labels` makes for a numeric label
-    vector): the sorted distinct labels and each row's class index. Once per call."""
+    vector): the sorted distinct labels and each row's class index. Once per call. Labels lent on the device are coded there
+    (x_prep/lent_labels.mojo), in a room and a slot of `stay`."""
+    if on_device(dtype) and n > 0:
+        var there = _Labels()
+        var at = 0
+        var made = lent_label_codes(stay.answers, address, dtype, n, "graph function", at, MEMBER_LABELS_ANY_NUMBER)
+        there.count = made.count()
+        there.dtype = made.dtype
+        there.classes = made.words.copy()
+        there.word = stay.slots.word(at, n, True)
+        return there^
     var base = dtype & _DTYPE_MASK
     if base == MEMBER_LABELS_TEXT:
         # TEXT labels (audit-p3-f7; the function surface's TEXT array of lane F6b S-TEXT: `n` NUL-ended UTF-8 values
@@ -525,6 +550,7 @@ def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
         text.count = held.count()
         text.dtype = MEMBER_LABELS_TEXT
         text.text = held.text_bytes()
+        text.word = Int(text.codes.unsafe_ptr())
         return text^
     var code: Int
     if base == MEMBER_F32:
@@ -552,6 +578,7 @@ def _encode(address: Int, dtype: Int, n: Int) raises -> _Labels:
     _ = len(wide)
     out.count = k
     out.dtype = MEMBER_F64 if code < 2 else MEMBER_I64
+    out.word = Int(out.codes.unsafe_ptr())
     return out^
 
 
@@ -1039,7 +1066,7 @@ def _spatial_neighbors_lent(a: _IP, request: SpatialGraphRequest) raises:
 # ---- 8 spatial_autocorr (ints 0 X's dtype, 1 connectivities' dtype, 2 n (X rows), 3 f (X columns), 4 the
 #      connectivities' rows, 5 their columns, 6 the genes' count (A2: int32, absent 0), 7 mode, 8 transformation,
 #      9 n_perms (GRAPH_FN_NONE: None), 10 two_tailed, 11 corr_method (SA_CORR_NONE: None), 12 seed (GRAPH_FN_NONE:
-#      None), 13 alternative (SA_ALT_SQUIDPY: None); sink: Squidpy's columns)
+#      None), 13 alternative (SA_ALT_SQUIDPY: None), 14 genes' dtype; sink: Squidpy's columns)
 
 
 def _spatial_autocorr(a: _IP, q: _IP) raises:
@@ -1086,37 +1113,60 @@ def _spatial_autocorr(a: _IP, q: _IP) raises:
         m = q[unsafe_offset=6]
     if m < 1:
         raise Error("ValueError: " + who + ": there is no feature to test (X has no column or genes is empty)")
-    var outcome = spatial_autocorr_run(_xn(a), AutocorrRunRequest(g.indptr, g.indices, g.data, x, a[unsafe_offset=2], n, nnz, mf,
+    var genes = _lent_word(slots, a[unsafe_offset=2], m, q[unsafe_offset=14]) if a[unsafe_offset=2] != 0 else 0
+    # an array lent on the device: Squidpy's columns stay there
+    var there = on_device(q[unsafe_offset=0] | q[unsafe_offset=1] | (q[unsafe_offset=14] if genes != 0 else 0))
+    var stay = GraphLent()
+    var lands = List[Int]()
+    var v = 0
+    if there:
+        v = stay.answers.room(SA_R_COLS * m)
+        lands.append(stay.slots.word(v, SA_R_COLS * m, True))
+        lands.append(stay.place(MEMBER_I32, m))
+    var outcome = spatial_autocorr_run(_xn(a), AutocorrRunRequest(g.indptr, g.indices, g.data, x, genes, n, nnz, mf,
                                                                  m, mode, q[unsafe_offset=8] != 0, n_perms, seed, two_tailed,
-                                                                 alternative, corr))
+                                                                 alternative, corr), lands)
     _ = g^  # the admitted graph, read by the kernels above
     _ = len(dense)
     slots.keep()
     # PACK: Squidpy's columns in the door's order (bindings/neighbors_spatial_native_door.mojo:395-416)
-    _keep(a, "genes", MEMBER_I32, 1, m, 0, _copied(Int(outcome.order.unsafe_ptr()), m, 4))
-    var v = Int(outcome.values.unsafe_ptr())
-    _keep_f32(a, String("I") if mode == SA_MORAN else String("C"), v + 4 * SA_R_STAT * m, m, 0)
-    _keep_f32(a, "pval_norm", v + 4 * SA_R_PNORM * m, m, 0)
-    _keep_f32(a, "var_norm", v + 4 * SA_R_VNORM * m, m, 0)
+    if there:
+        _put(a, stay.field(0, String("genes"), [m]))
+    else:
+        _keep(a, "genes", MEMBER_I32, 1, m, 0, _copied(Int(outcome.order.unsafe_ptr()), m, 4))
+        v = Int(outcome.values.unsafe_ptr())
+    _column(a, String("I") if mode == SA_MORAN else String("C"), v, SA_R_STAT, m, there, stay)
+    _column(a, "pval_norm", v, SA_R_PNORM, m, there, stay)
+    _column(a, "var_norm", v, SA_R_VNORM, m, there, stay)
     if n_perms > 0:
-        _keep_f32(a, "pval_z_sim", v + 4 * SA_R_PZSIM * m, m, 0)
-        _keep_f32(a, "pval_sim", v + 4 * SA_R_PSIM * m, m, 0)
-        _keep_f32(a, "var_sim", v + 4 * SA_R_VSIM * m, m, 0)
-    _keep_f32(a, "pval_rand", v + 4 * SA_R_PRAND * m, m, 0)
-    _keep_f32(a, "var_rand", v + 4 * SA_R_VRAND * m, m, 0)
+        _column(a, "pval_z_sim", v, SA_R_PZSIM, m, there, stay)
+        _column(a, "pval_sim", v, SA_R_PSIM, m, there, stay)
+        _column(a, "var_sim", v, SA_R_VSIM, m, there, stay)
+    _column(a, "pval_rand", v, SA_R_PRAND, m, there, stay)
+    _column(a, "var_rand", v, SA_R_VRAND, m, there, stay)
     if corr != SA_CORR_NONE:
         var suffix = String("_fdr_bh") if corr == SA_CORR_BH else String("_bonferroni")
-        _keep_f32(a, "pval_norm" + suffix, v + 4 * (SA_R_ADJ + 0) * m, m, 0)
+        _column(a, "pval_norm" + suffix, v, SA_R_ADJ + 0, m, there, stay)
         if n_perms > 0:
-            _keep_f32(a, "pval_z_sim" + suffix, v + 4 * (SA_R_ADJ + 2) * m, m, 0)
-            _keep_f32(a, "pval_sim" + suffix, v + 4 * (SA_R_ADJ + 3) * m, m, 0)
-        _keep_f32(a, "pval_rand" + suffix, v + 4 * (SA_R_ADJ + 1) * m, m, 0)
+            _column(a, "pval_z_sim" + suffix, v, SA_R_ADJ + 2, m, there, stay)
+            _column(a, "pval_sim" + suffix, v, SA_R_ADJ + 3, m, there, stay)
+        _column(a, "pval_rand" + suffix, v, SA_R_ADJ + 1, m, there, stay)
     _ = outcome^
+    _ = stay^  # (the room the columns are copied from)
+
+
+def _column(a: _IP, var name: String, values: Int, k: Int, m: Int, there: Bool, mut stay: GraphLent) raises:
+    """Column k of the run's m-row values at `values` into the call's result, on the device where they lie there."""
+    if not there:
+        _keep_f32(a, name^, values + 4 * k * m, m, 0)
+        return
+    stay.own(values + 4 * k * m, MEMBER_F32, m)
+    _put(a, stay.field(len(stay.at) - 1, name^, [m]))
 
 
 # ---- 9 ripley (ints 0 clusters' dtype, 1 n, 2 d, 3 the clusters' count, 4 the support's count (A2: float32, absent
 #      0), 5 mode, 6 metric, 7 n_neigh, 8 n_simulations, 9 n_observations, 10 n_steps, 11 seed, 12 edge_correction
-#      (RP_CORR_SQUIDPY: None), 13 window's count (its values lent at A7), 14 coords' dtype; floats 0 max_dist (-1: None), 1 area (-1:
+#      (RP_CORR_SQUIDPY: None), 13 window's count (its values lent at A7), 14 coords' dtype, 15 support's; floats 0 max_dist (-1: None), 1 area (-1:
 #      None), 2 the window code (RP_WINDOW_*); sink: the mode's stat, sims_stat, bins, pvalues, clusters, area)
 
 
@@ -1205,24 +1255,50 @@ def _ripley(a: _IP, q: _IP, ff: Int) raises:
     if q[unsafe_offset=3] != n:
         raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has " + String(q[unsafe_offset=3])
                     + " labels")
-    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n)
+    var stay = GraphLent()
+    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n, stay)
     var k = labels.count
     var slots = LentSlots()
     var coords = _lent_word(slots, a[unsafe_offset=0], 2 * n, q[unsafe_offset=14])
-    var outcome = spatial_ripley_run(_xn(a), RipleyRunRequest(coords, Int(labels.codes.unsafe_ptr()), support, n, k,
+    if support != 0:
+        support = _lent_word(slots, support, steps, q[unsafe_offset=15])
+    # an array lent on the device: the curves stay there
+    var there = on_device(q[unsafe_offset=0] | q[unsafe_offset=14] | (q[unsafe_offset=15] if support != 0 else 0))
+    var lands = List[Int]()
+    if there:
+        lands = [stay.place(MEMBER_F32, k * steps), stay.place(MEMBER_F32, n_sims * steps), stay.place(MEMBER_F32, k * steps),
+                 stay.place(MEMBER_F32, steps)]
+    var outcome = spatial_ripley_run(_xn(a), RipleyRunRequest(coords, labels.word, support, n, k,
                                                              mode, n_neigh, n_sims, n_obs, steps, seed, corr, window,
-                                                             metric, max_dist, area, wx0, wx1, wy0, wy1))
+                                                             metric, max_dist, area, wx0, wx1, wy0, wy1), lands)
     slots.keep()
     # PACK: Squidpy's result (bindings/neighbors_spatial_native_door.mojo:601-608)
-    _keep_f32(a, _mode_name(mode) + "_stat", Int(outcome.obs.unsafe_ptr()), k, steps)
-    _keep_f32(a, "sims_stat", Int(outcome.sims.unsafe_ptr()), n_sims, steps)
-    _keep_f32(a, "bins", Int(outcome.support.unsafe_ptr()), steps, 0)
-    _keep_f32(a, "pvalues", Int(outcome.pvalues.unsafe_ptr()), k, steps)
+    if there:
+        _put(a, _landed(stay, 0, _mode_name(mode) + "_stat", [k, steps]))
+        _put(a, _landed(stay, 1, String("sims_stat"), [n_sims, steps]))
+        _put(a, _landed(stay, 3, String("bins"), [steps]))
+        _put(a, _landed(stay, 2, String("pvalues"), [k, steps]))
+    else:
+        _keep_f32(a, _mode_name(mode) + "_stat", Int(outcome.obs.unsafe_ptr()), k, steps)
+        _keep_f32(a, "sims_stat", Int(outcome.sims.unsafe_ptr()), n_sims, steps)
+        _keep_f32(a, "bins", Int(outcome.support.unsafe_ptr()), steps, 0)
+        _keep_f32(a, "pvalues", Int(outcome.pvalues.unsafe_ptr()), k, steps)
     _keep_classes(a, "clusters", labels)
     var area_word: List[Float64] = [Float64(outcome.meta[M_AREA])]
     _put(a, result_words(String("area"), area_word, 0))
     _ = outcome^
     _ = labels^
+    _ = stay^
+
+
+def _landed(mut stay: GraphLent, k: Int, var name: String, shape: List[Int]) raises -> ResultArray:
+    """Float32 answer k, which the run wrote where it lies, published, as the RESULT field `name`."""
+    var count = 1
+    for x in range(len(shape)):  # small-loop(the field's axes)
+        count *= shape[x]
+    if count > 0:
+        stay.publish(k, count)
+    return stay.field(k, name^, shape)
 
 
 # ---- 10 nhood_enrichment (ints 0 clusters' dtype, 1 connectivities' dtype, 2 libraries' dtype (A2 absent: 0), 3
@@ -1247,7 +1323,8 @@ def _nhood(a: _IP, q: _IP) raises:
     if q[unsafe_offset=3] != n:
         raise Error("ValueError: " + who + ": the connectivities have " + String(n) + " cells but clusters has "
                     + String(q[unsafe_offset=3]) + " labels")
-    var labels = _encode(a[unsafe_offset=0], q[unsafe_offset=0], n)
+    var stay = GraphLent()
+    var labels = _encode(a[unsafe_offset=0], q[unsafe_offset=0], n, stay)
     var k = labels.count
     var libs = _Labels()
     var libraries = 0
@@ -1255,14 +1332,28 @@ def _nhood(a: _IP, q: _IP) raises:
         if q[unsafe_offset=6] != n:
             raise Error("ValueError: " + who + ": libraries has " + String(q[unsafe_offset=6]) + " labels for " + String(n)
                         + " cells")
-        libs = _encode(a[unsafe_offset=2], q[unsafe_offset=2], n)
-        libraries = Int(libs.codes.unsafe_ptr())
+        libs = _encode(a[unsafe_offset=2], q[unsafe_offset=2], n, stay)
+        libraries = libs.word
     if nnz < 1:
         raise Error("ValueError: " + who + ": the connectivities hold no edge")
-    var outcome = spatial_nhood_run(_xn(a), NhoodRunRequest(g.indptr, g.indices, Int(labels.codes.unsafe_ptr()),
-                                                           libraries, n, nnz, k, n_perms, seed))
+    # an array lent on the device: the scores and the counts stay there
+    var there = on_device(q[unsafe_offset=0] | q[unsafe_offset=1] | (q[unsafe_offset=2] if libraries != 0 else 0))
+    var lands = List[Int]()
+    if there:
+        lands = [stay.place(MEMBER_F32, k * k), stay.place(MEMBER_I32, k * k)]
+    var outcome = spatial_nhood_run(_xn(a), NhoodRunRequest(g.indptr, g.indices, labels.word,
+                                                           libraries, n, nnz, k, n_perms, seed), lands)
     _ = g^  # the admitted graph and the codes, read by the kernels above
     _ = libs^
+    if there:
+        if q[unsafe_offset=9] == 1:
+            nan_zero_there(stay.address(0), k * k)
+        _put(a, _landed(stay, 0, String("zscore"), [k, k]))
+        _put(a, stay.field(1, String("count"), [k, k]))
+        _ = outcome^
+        _ = labels^
+        _ = stay^
+        return
     if q[unsafe_offset=9] == 1:
         # Squidpy's `np.nan_to_num(zscore, nan=0.0)` (the door's handle_nan='zero', only for callers who ask)
         for t in range(k * k):  # small-loop(the K x K result cells)
@@ -1315,15 +1406,28 @@ def _cooccur(a: _IP, q: _IP) raises:
     if q[unsafe_offset=3] != n:
         raise Error("ValueError: " + who + ": coords has " + String(n) + " rows but clusters has " + String(q[unsafe_offset=3])
                     + " labels")
-    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n)
+    var stay = GraphLent()
+    var labels = _encode(a[unsafe_offset=1], q[unsafe_offset=0], n, stay)
     var k = labels.count
     var slots = LentSlots()
     var coords = _lent_word(slots, a[unsafe_offset=0], d * n, q[unsafe_offset=8])
-    var outcome = spatial_cooccur_run(_xn(a), CooccurRunRequest(coords, Int(labels.codes.unsafe_ptr()),
+    # an array lent on the device: the scores and the thresholds stay there
+    var there = on_device(q[unsafe_offset=0] | q[unsafe_offset=8])
+    var lands = List[Int]()
+    if there:
+        lands = [stay.place(MEMBER_F32, k * k * (steps - 1)), stay.place(MEMBER_F32, steps)]
+    var outcome = spatial_cooccur_run(_xn(a), CooccurRunRequest(coords, labels.word,
                                                                Int(given.unsafe_ptr()) if has_given else 0, n, k,
-                                                               steps, d))
+                                                               steps, d), lands)
     slots.keep()
     _ = len(given)
+    if there:
+        _put(a, _landed(stay, 0, String("occ"), [k, k, steps - 1]))
+        _put(a, _landed(stay, 1, String("interval"), [steps]))
+        _ = outcome^
+        _ = labels^
+        _ = stay^
+        return
     # PACK: Squidpy's (occ, interval); occ of rank 3 keeps every extent
     var occ = ResultArray(String("occ"), MEMBER_F32, 3, k, k * (steps - 1),
                           _copied(Int(outcome.occ.unsafe_ptr()), k * k * (steps - 1), 4))
