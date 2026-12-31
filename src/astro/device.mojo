@@ -24,7 +24,7 @@ from astro.plan import (
     W_NOUT, W_NSCR, W_CNT, W_LEN, W_LENT, astro_constant_count,
 )
 from astro.items import astro_item
-from astro.orbit_ivs import orbit_ivs_ints
+from astro.orbit_ivs import orbit_ivs_ints, orbit_ivs_row
 
 #: Threads per block. A propagated body's thread carries the solver's scalars and its stage loop in registers; a
 #: small block keeps occupancy from collapsing on the register-heavy integrators (pkpd's reasoning, every vendor).
@@ -103,11 +103,13 @@ def _run_device[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises
     var n = p[W_N]
     var ctx = process_ctx[ASTRO_CTX_SLOT]()
     var ints = W_LEN
-    comptime if WHICH >= ASTRO_OP_PROPAGATE_RK23:  # and each body's pivots, which the kernel writes
-        ints += n * orbit_ivs_ints(WHICH)
+    comptime if WHICH >= ASTRO_OP_PROPAGATE_RK23:  # and the force's rows and the bodies' pivots
+        ints += orbit_ivs_ints(WHICH, p)
     var iwords = List[Int32](length=ints, fill=Int32(0))
     for k in range(W_LEN):  # small-loop(W_LEN words of the call)
         iwords[k] = Int32(p[k])
+    comptime if WHICH >= ASTRO_OP_PROPAGATE_RK23:
+        orbit_ivs_row(iwords, f)
     var fwords = List[Float32](length=len(f), fill=Float32(0))
     for k in range(len(f)):  # small-loop(the call's float words)
         fwords[k] = Float32(f[k])

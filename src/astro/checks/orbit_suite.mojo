@@ -17,7 +17,7 @@
         range
     the ensemble: a body's words are the same alone and among others (an item reads only its own words); an
         output time at t0 returns the initial state word for word
-    constants body by body: a body with its own mu has the words of a call that gives that mu as a number (RK4, RK45, RK23)
+    constants body by body: a body with its own mu has the words of a call that gives that mu as a number (RK4, RK45, RK23, LSODA)
 
     pixi run check-native-cpu astro_check
 """
@@ -30,7 +30,7 @@ from astro.plan import (
     ASTRO_OP_KEPLER_PROPAGATE, ASTRO_OP_PROPAGATE_RK4, ASTRO_OP_PROPAGATE_RK45, ASTRO_OP_PROPAGATE_LEAPFROG,
     ASTRO_OP_PROPAGATE_YOSHIDA4, ASTRO_WS, OW_T, OW_FORCE, OW_MAXIT, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0,
     F_HSCALE, F_OMEGA, F_G, F_DT, F_RTOL, F_ATOL, F_MAXSTEP, F_T0, ASTRO_FORCE_TWO_BODY, ASTRO_FORCE_J2,
-    ASTRO_FORCE_DRAG, ASTRO_FORCE_BALLISTIC, ASTRO_CONSTANTS_SLOT, ASTRO_OP_PROPAGATE_RK23, ASTRO_OP_PROPAGATE_RK23_BODIES,
+    ASTRO_FORCE_DRAG, ASTRO_FORCE_BALLISTIC, ASTRO_CONSTANTS_SLOT, ASTRO_OP_PROPAGATE_LSODA, ASTRO_OP_PROPAGATE_RK23,
     OW_EACH, OW_GIVEN, W_CNT, astro_is_ivs, astro_native_words,
 )
 from astro.orbit_ivs import orbit_ivs_floats, orbit_ivs_scratch
@@ -335,32 +335,38 @@ def check_own_constants() raises:
         for w in range(6):
             tail.append(own[6 + w])
         require(same_words(tail, one), "operation " + String(ops[k]) + ": a body with its own mu differs from the call with it")
-    # the methods that read their constants at every evaluation: RK23's two operations, the same words
-    var plain = _floats(ASTRO_FORCE_J2)
-    orbit_ivs_floats(ASTRO_OP_PROPAGATE_RK23, plain, Float64(te[1]))
-    var both: List[Float32] = [mus[1], mus[1]]
-    var j2: List[Float32] = [Float32(_J2)]
-    var own = _propagate_own(ASTRO_OP_PROPAGATE_RK23_BODIES, both^, j2^, r2.copy(), v2.copy(), te.copy(), plain)
-    plain[F_MU] = Float64(mus[1])
+    # the methods that read the force's row at every evaluation: RK23, and LSODA, whose pivots stand behind the rows
+    var ivs: List[Int] = [ASTRO_OP_PROPAGATE_RK23, ASTRO_OP_PROPAGATE_LSODA]
     var n = 2
     var t = len(te)
-    var ro = List[Float32](length=n * 3 * t, fill=Float32(0))
-    var vo = List[Float32](length=n * 3 * t, fill=Float32(0))
-    var scratch = orbit_ivs_scratch(ASTRO_OP_PROPAGATE_RK23)
-    var counts: List[Int] = [n * 3, n * 3, t, n * 3 * t, n * 3 * t, n * scratch]
-    var strides: List[Int] = [3, 3, 0, 3 * t, 3 * t, scratch]
-    var p = call_words(n, 3, 2, counts, strides, scratch)
-    p[OW_T] = t
-    p[OW_FORCE] = ASTRO_FORCE_J2
-    p[OW_MAXIT] = 1000000
-    var a: List[Int] = [addr(r2), addr(v2), addr(te), addr(ro), addr(vo)]
-    astro_native_words(ASTRO_OP_PROPAGATE_RK23, a, p, plain)
-    astro_run_host(ASTRO_OP_PROPAGATE_RK23, a, p, plain)
+    for k in range(2):
+        var plain = _floats(ASTRO_FORCE_J2)
+        orbit_ivs_floats(ivs[k], plain, Float64(te[1]))
+        var j2: List[Float32] = [Float32(_J2)]
+        var own = _propagate_own(ivs[k], mus.copy(), j2^, r2.copy(), v2.copy(), te.copy(), plain)
+        plain[F_MU] = Float64(mus[1])
+        var ro = List[Float32](length=n * 3 * t, fill=Float32(0))
+        var vo = List[Float32](length=n * 3 * t, fill=Float32(0))
+        var scratch = orbit_ivs_scratch(ivs[k])
+        var counts: List[Int] = [n * 3, n * 3, t, n * 3 * t, n * 3 * t, n * scratch]
+        var strides: List[Int] = [3, 3, 0, 3 * t, 3 * t, scratch]
+        var p = call_words(n, 3, 2, counts, strides, scratch)
+        p[OW_T] = t
+        p[OW_FORCE] = ASTRO_FORCE_J2
+        p[OW_MAXIT] = 1000000
+        var a: List[Int] = [addr(r2), addr(v2), addr(te), addr(ro), addr(vo)]
+        astro_native_words(ivs[k], a, p, plain)
+        astro_run_host(ivs[k], a, p, plain)
+        _ = len(vo)
+        var tail = List[Float32]()
+        var one = List[Float32]()
+        for w in range(6):
+            tail.append(own[6 + w])
+            one.append(ro[6 + w])
+        require(same_words(tail, one), "operation " + String(ivs[k]) + ": a body with its own mu differs from the call with it")
     _ = len(r2)
     _ = len(v2)
     _ = len(te)
-    _ = len(vo)
-    require(same_words(own, ro), "RK23 with the bodies' own constants differs from RK23 with the call's")
 
 
 def run_checks() raises:

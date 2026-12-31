@@ -24,7 +24,7 @@ CARE: once per node, output and set of shapes; the loops are over a call's axes 
 none."""
 from autograd.function_rule_kit import RuleCall, RULE_LE
 from autograd.function_rule_parts import EMBEDDINGS_FIRST
-from autograd.function_rule_state import RuleStatement, stated_checked
+from autograd.function_rule_state import RuleStatement, stated_checked, stated_number
 from autograd.function_rule_steps import _spread
 from autograd.function_rule_support import _moving
 from autograd.function_rules_expr import rule_row
@@ -385,8 +385,9 @@ def _force(call: RuleCall, mut s: RuleStatement, mut names: List[String], mut nu
     """The acceleration along x, y and z as expressions of the state x, y, z, a, b, c and the constants appended here."""
     var falls = call.name == "astro.ballistic_trajectory"
     var model = String("drag") if falls else call.text("force_model", String("two_body"))
-    var drags = (falls or model.endswith("drag")) and (s.arg(String("ballistic_coefficient")) >= 0
-                                                       or call.real("ballistic_coefficient", 0.0) != 0.0)
+    var one = 0.0  # (a number of the call reaches a statement as a tensor: a coefficient written as 0 is no drag all the same)
+    var told = stated_number(call, String("ballistic_coefficient"), one)
+    var drags = (falls or model.endswith("drag")) and (one != 0.0 if told else s.arg(String("ballistic_coefficient")) >= 0)
     names.append(String("m"))
     numbers.append(_constant(call, s, String("g"), 9.80665) if falls else _constant(call, s, String("mu"), _EARTH))
     var common = String("")

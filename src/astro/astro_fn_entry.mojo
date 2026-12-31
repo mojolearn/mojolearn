@@ -58,7 +58,7 @@ from astro.plan import (
     ASTRO_OP_HAVERSINE, ASTRO_OP_VINCENTY_INVERSE, ASTRO_OP_VINCENTY_DIRECT, ASTRO_OP_KEPLER_TO_STATE,
     ASTRO_OP_STATE_TO_KEPLER, ASTRO_OP_KEPLER_PROPAGATE, W_LENT, OW_SF, OW_INVERSE, OW_DEG, OW_IN_KIND, OW_OUT_KIND,
     OW_MAXIT, OW_FORCE, F_PARAM, F_MU, F_J2, F_REQ, F_BC, F_RHO0, F_H0, F_HSCALE, F_OMEGA, F_G, F_DT, F_RTOL, F_ATOL,
-    F_MAXSTEP, F_FIRST, F_T0, ASTRO_BODIES_SHIFT, ASTRO_FORCE_BALLISTIC, ASTRO_GIVEN_SHIFT, F_ELL, astro_is_ivs,
+    F_MAXSTEP, F_FIRST, F_T0, ASTRO_FORCE_BALLISTIC, ASTRO_GIVEN_SHIFT, F_ELL, astro_is_ivs,
 )
 from astro.orbit import astro_times_check
 from astro.orbit_ivs import orbit_ivs_floats
@@ -146,7 +146,9 @@ def _admit_shapes(q: F5IntPtr, call: _AstroCall, where: String) raises -> List[L
 def _constant(a: F5IntPtr, q: F5IntPtr, code: Int, name: String, default: Float64, above: Bool, where: String,
               mut fl: List[Float64], mut c: AstroConstants) raises:
     """Constant `code` of a force (module note): its float word where the call gives one number of the host, or none (`above`:
-    refused unless above 0); else an array of the call, whose values each body's own code looks at (NaN rows)."""
+    refused unless above 0); else an array of the call, whose values each body's own code looks at (NaN rows: one body's
+    constant spoils no other body's answer, as SciPy's laws answer NaN where a scale of an array is not above 0 and sgp4's
+    array call answers NaN for a satellite that fails)."""
     var address = a[unsafe_offset=_A_CONSTANTS + code]
     if address == 0:
         fl[code] = default
@@ -163,8 +165,8 @@ def _constant(a: F5IntPtr, q: F5IntPtr, code: Int, name: String, default: Float6
     if n > 1 or there:
         c.take(code, name, address, shape, there)
         return
-    var x = Float64(f5_singles(address)[unsafe_offset=0])
-    fl[code] = astro_positive(x, name, where) if above else x
+    var x = f5_singles(address)[unsafe_offset=0]
+    fl[code] = Float64(astro_positive(x, name, where) if above else x)
 
 
 def _run(a: F5IntPtr, q: F5IntPtr, call: _AstroCall, plan: AstroPlan, var p: List[Int], f: List[Float64],
@@ -508,8 +510,6 @@ def _propagate(ballistic: Bool, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result:
     # (coefficients given as an array: some body may have drag)
     var coefficient = 1.0 if (full.constants.given >> F_BC) & 1 != 0 else fl[F_BC]
     astro_check_drag(force, op, ballistic, coefficient, where)
-    if full.constants.given != 0 and astro_is_ivs(op):
-        full.op += ASTRO_BODIES_SHIFT
     var plan = _orbit_plan(q, full, "t_eval", where)
     var t_count = astro_count(_shape(q, 2))
     astro_times_check(a[unsafe_offset=2], t_count, fl[F_T0])

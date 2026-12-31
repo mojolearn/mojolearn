@@ -42,15 +42,14 @@ shared by every body).
     24 .. 27  8 .. 11 on a given ellipsoid (the same slots and words)                                        F_ELL's six
     28 .. 32  propagate, RK23, DOP853, Radau, BDF, LSODA (21's slots and words, more scratch; more float words behind
               F_LEN and more ints behind W_LEN: astro/orbit_ivs.mojo)
-    33 .. 37  28 .. 32 with constants given body by body (lane w1227, below)
 
 A FORCE'S CONSTANTS BODY BY BODY (lane w1227, 2026-12-31): mu, J2, r_eq, the drag's numbers and g (F_MU .. F_G) are one
 float word each of a call that gives each as one number of the host. One given otherwise (one value a body, or a number
 that lies on the device) is an array of the call: bit k of OW_GIVEN for constant F_ word k, bit k of OW_EACH where it has a
 value for each body. Their addresses follow the outputs', in the order of k, and their words stand one array after another
-in slot ASTRO_CONSTANTS_SLOT, which no operation that takes one uses otherwise. 17 .. 23 read them once a body
-(astro/orbit.mojo `forces_of_body`); the steps of 28 .. 32 read the float words at every evaluation, so with such
-constants they are operations of their own, whose bodies keep theirs in their scratch, and 28 .. 32 test nothing.
+in slot ASTRO_CONSTANTS_SLOT, which no operation that takes one uses otherwise. Every body reads them once
+(astro/orbit.mojo `forces_of_body`); 28 .. 32, whose steps read the force's words at every evaluation, read them in one
+row of the call or in a row of the body's own, chosen once a body (astro/orbit_ivs.mojo THE FORCE'S ROW).
 """
 
 comptime ASTRO_OP_NUMERIC_MODE = 0
@@ -88,12 +87,7 @@ comptime ASTRO_OP_PROPAGATE_DOP853 = 29
 comptime ASTRO_OP_PROPAGATE_RADAU = 30
 comptime ASTRO_OP_PROPAGATE_BDF = 31
 comptime ASTRO_OP_PROPAGATE_LSODA = 32
-#: 28 .. 32, in their order, with a force's constants given body by body (module note)
-comptime ASTRO_OP_PROPAGATE_RK23_BODIES = 33
-comptime ASTRO_OP_PROPAGATE_LSODA_BODIES = 37
-comptime ASTRO_OPERATIONS = 38
-#: how far such an operation is past its own
-comptime ASTRO_BODIES_SHIFT = ASTRO_OP_PROPAGATE_RK23_BODIES - ASTRO_OP_PROPAGATE_RK23
+comptime ASTRO_OPERATIONS = 33
 #: The most float words of a call: F_LEN, or with the coefficients of 28 .. 32 behind them (LSODA's 322, DOP853's fewer)
 comptime ASTRO_MOST_FLOATS = 1024
 #: how far a frame's operation on a given ellipsoid is past its WGS-84 one (no code of the table)
@@ -213,13 +207,12 @@ def astro_is_propagate(op: Int) -> Bool:
 
 def astro_is_ivs(op: Int) -> Bool:
     """The propagators of astro/orbit_ivs.mojo."""
-    return op >= ASTRO_OP_PROPAGATE_RK23 and op <= ASTRO_OP_PROPAGATE_LSODA_BODIES
+    return op >= ASTRO_OP_PROPAGATE_RK23 and op <= ASTRO_OP_PROPAGATE_LSODA
 
 
 def astro_takes_constants(op: Int) -> Bool:
-    """Whether a constant of `op` may be given body by body: the Kepler operations and the propagators, but for those whose
-    form with such constants is an operation of its own."""
-    return (op >= ASTRO_OP_KEPLER_TO_STATE and op <= ASTRO_OP_PROPAGATE_YOSHIDA4) or op >= ASTRO_OP_PROPAGATE_RK23_BODIES
+    """Whether a constant of `op` may be given body by body: the Kepler operations and the propagators."""
+    return (op >= ASTRO_OP_KEPLER_TO_STATE and op <= ASTRO_OP_PROPAGATE_YOSHIDA4) or astro_is_ivs(op)
 
 
 def astro_constant_count(p: List[Int], k: Int) -> Int:
@@ -248,7 +241,7 @@ def astro_native_words(op: Int, a: List[Int], p: List[Int], f: List[Float64]) ra
     if n < 1 or n > ASTRO_MAX_WORDS:
         raise Error("astro native ABI: item count " + String(n))
     var arrays = 0  # the constants given body by body
-    if p[OW_GIVEN] != 0 or op >= ASTRO_OP_PROPAGATE_RK23_BODIES:
+    if p[OW_GIVEN] != 0:
         var words = 0
         for k in range(ASTRO_CONSTANTS):  # small-loop(the constants)
             var count = astro_constant_count(p, k)

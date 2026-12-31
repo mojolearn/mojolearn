@@ -124,14 +124,14 @@ def forces_of_body(iw: IPtr, fw: FPtr, pc: FPtr, i: Int) -> Forces:
 
 @always_inline
 def forces_served(fc: Forces) -> Bool:
-    """What the entry refuses of a constant it is given as one number, asked of a body's own: every one finite, mu, r_eq and
-    the scale height above 0, the ballistic coefficient not below. A body that fails has rows of NaN."""
+    """What the entry refuses of a constant given as one number (mu, r_eq and the scale height above 0, the ballistic coefficient
+    not below), asked of a body's own, and that each is finite. A body that fails has rows of NaN and takes no step."""
     var fine = as_finite(fc.bc) and as_finite(fc.rho0) and as_finite(fc.h0) and as_finite(fc.hs)
     fine = fine and fc.bc >= Float32(0) and fc.hs > Float32(0)
     if fc.model == ASTRO_FORCE_BALLISTIC:
         return fine and as_finite(fc.g)
-    fine = fine and as_finite(fc.mu) and as_finite(fc.j2) and as_finite(fc.req) and as_finite(fc.omega)
-    return fine and fc.mu > Float32(0) and fc.req > Float32(0)
+    fine = fine and fc.mu > Float32(0) and fc.req > Float32(0)
+    return fine and as_finite(fc.mu) and as_finite(fc.j2) and as_finite(fc.req) and as_finite(fc.omega)
 
 
 @always_inline

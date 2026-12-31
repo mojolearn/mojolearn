@@ -28,8 +28,9 @@ def astro_where(name: String) -> String:
     return "mojolearn.astro." + name
 
 
-def astro_positive(x: Float64, what: String, where: String) raises -> Float64:
-    if not (x > 0.0):
+def astro_positive[T: DType](x: Scalar[T], what: String, where: String) raises -> Scalar[T]:
+    """x, refused unless above 0, in the digits of its own width (-0.1 of a float32 word is "-0.1")."""
+    if not (x > Scalar[T](0)):
         raise Error("ValueError: " + where + ": " + what + " must be positive, got " + String(x))
     return x
 

@@ -19,7 +19,7 @@ from astro.plan import (
     ASTRO_OP_KEPLER_PROPAGATE, ASTRO_OP_PROPAGATE_RK23, ASTRO_CONSTANTS, ASTRO_CONSTANTS_SLOT, OW_GIVEN, astro_constant_count,
 )
 from astro.items import astro_item
-from astro.orbit_ivs import orbit_ivs_ints
+from astro.orbit_ivs import orbit_ivs_ints, orbit_ivs_row
 
 
 @always_inline
@@ -46,11 +46,13 @@ def _run_host[WHICH: Int](a: List[Int], p: List[Int], f: List[Float64]) raises:
     var nin = p[W_NIN]
     var nout = p[W_NOUT]
     var ints = W_LEN
-    comptime if WHICH >= ASTRO_OP_PROPAGATE_RK23:  # and each body's pivots, which its task writes
-        ints += n * orbit_ivs_ints(WHICH)
+    comptime if WHICH >= ASTRO_OP_PROPAGATE_RK23:  # and the force's rows and the bodies' pivots
+        ints += orbit_ivs_ints(WHICH, p)
     var iwords = List[Int32](length=ints, fill=Int32(0))
     for k in range(W_LEN):  # small-loop(W_LEN words of the call)
         iwords[k] = Int32(p[k])
+    comptime if WHICH >= ASTRO_OP_PROPAGATE_RK23:
+        orbit_ivs_row(iwords, f)
     var fwords = List[Float32](length=len(f), fill=Float32(0))
     for k in range(len(f)):  # small-loop(the call's float words)
         fwords[k] = Float32(f[k])
