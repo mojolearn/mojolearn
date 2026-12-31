@@ -328,10 +328,6 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
     var own_events = GivenProgram(q[unsafe_offset=_I_EVENTS])
     var own_delays = GivenProgram(q[unsafe_offset=_I_DELAYS_HANDLE] if form == DELAYS_PROGRAM else 0)
     if own_f.asks() or own_history.asks() or own_events.asks() or own_delays.asks():
-        if pulls:
-            raise Error("ValueError: " + where + ": a program of this call calls functions of the library (Session.function): solve_dde "
-                        + "takes such a program, its gradient does not: it runs the programs' reverse sweeps inside each step, and a "
-                        + "function call has none there")
         asked.on = True
         asked.where = where.copy()
     var history = _history_program(asked, own_history, hist_args.count, where)
@@ -513,10 +509,14 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool) 
         p[DP_EVENT_SLOTS] = asked.points[STEP_ASK_EVENTS] + ne if ne > 0 else 0
         p[DP_LAUNCH] = 1
         p[DP_ASKS] = len(c)
+        if pulls:  # (lane w1265: the backward pass asks pulls; the points hold every number of a program already)
+            asked.whole_points(STEP_ASK_FUN, 0)
         p[DP_ASK_ROOM] = asked.room()
         p[DP_ASK_D] = 1
         for k in range(len(asked.points)):  # small-loop(the programs' kinds)
             p[DP_ASK_D] = max(p[DP_ASK_D], asked.points[k])
+        if pulls:
+            p[DP_ASK_D] = asked.point_words()
     dd_layout(p)
     if p[DP_WORDS] > DD_MOST_WORDS:
         raise _too_long(where)
@@ -554,7 +554,7 @@ def _run(mut admitted: _Admitted, pulls: Bool, where: String) raises:
     """The call on this library's column."""
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         if admitted.asked.on:  # lane w1253: one test a call
-            dde_run_host_asked(admitted.call, admitted.asked)
+            dde_run_host_asked(admitted.call, admitted.asked, pulls)
         else:
             dde_run_host(admitted.call, admitted.work * (4 if pulls else 1), pulls)
     else:

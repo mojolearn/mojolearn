@@ -10,8 +10,13 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_entry
 from dae.call import DaePull, DaeStart
-from dae.run_device import dae_pull_device, dae_solve_device, dae_start_asked_device, dae_start_device, dae_turn_device
-from dae.run_host import dae_pull_host, dae_solve_host, dae_start_asked_host, dae_start_host, dae_turn_host
+from dae.run_device import (
+    dae_pull_asked_device, dae_pull_device, dae_solve_device, dae_start_asked_device, dae_start_device, dae_turn_asked_device,
+    dae_turn_device,
+)
+from dae.run_host import (
+    dae_pull_asked_host, dae_pull_host, dae_solve_host, dae_start_asked_host, dae_start_host, dae_turn_asked_host, dae_turn_host,
+)
 from dae.system import DAE_NO_MASS
 from optimize.asked_stepper import AskedSteps, StepReplay
 from optimize.words import IV_ASKS, IV_JAC_FORM, IV_JAC_NARGS, IV_METHOD, IV_STOP_ROW, OPT_OP_IVP
@@ -35,7 +40,10 @@ def _solve[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](a: List[Int]
 
 def _solve_by[IMPLICIT: Bool, M: Int](a: List[Int], p: List[Int]) raises:
     if p[IV_ASKS] != 0:  # the programs call the library: a round (optimize/asked_ivp.mojo)
-        _solve[IMPLICIT, M, False, True](a, p)
+        if p[DAE_KEEPS] != 0:  # (lane w1265: of a gradient)
+            _solve[IMPLICIT, M, True, True](a, p)
+        else:
+            _solve[IMPLICIT, M, False, True](a, p)
     elif p[DAE_KEEPS] != 0:
         _solve[IMPLICIT, M, True](a, p)
     else:
@@ -96,8 +104,34 @@ def dae_starts(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int
         return dae_start_device[True](p, c, call, B) if _implicit(p) else dae_start_device[False](p, c, call, B)
 
 
-def dae_turns(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int) raises -> List[Int32]:
+def _turns_asked[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps,
+                                 replay: StepReplay) raises -> List[Int32]:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return dae_turn_asked_host[IMPLICIT](p, c, call, B, work, asked, replay)
+    else:
+        return dae_turn_asked_device[IMPLICIT](p, c, call, B, asked, replay)
+
+
+def _asked_turns(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps) raises -> List[Int32]:
+    """`dae_turns` of a call whose programs call the library (lane w1265), as `_asked_starts`."""
+    var replay = StepReplay(asked)
+    var status = List[Int32]()
+    try:
+        if _implicit(p):
+            status = _turns_asked[True](p, c, call, B, work, asked, replay)
+        else:
+            status = _turns_asked[False](p, c, call, B, work, asked, replay)
+        replay.end()
+    except problem:
+        replay.close()
+        raise problem^
+    return status^
+
+
+def dae_turns(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps) raises -> List[Int32]:
     """The gradient of a number in every state's consistent pair."""
+    if asked.on:
+        return _asked_turns(p, c, call, B, work, asked)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return dae_turn_host[True](p, c, call, B, work) if _implicit(p) else dae_turn_host[False](p, c, call, B, work)
     else:
@@ -111,8 +145,38 @@ def _pulls_by[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: DaeP
         dae_pull_device[IMPLICIT, M](p, c, call, B)
 
 
-def dae_pulls(p: List[Int], c: List[Float32], call: DaePull, B: Int, work: Int) raises:
+def _pulls_asked[IMPLICIT: Bool, M: Int](p: List[Int], c: List[Float32], call: DaePull, B: Int, work: Int, asked: AskedSteps,
+                                         replay: StepReplay) raises:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        dae_pull_asked_host[IMPLICIT, M](p, c, call, work, asked, replay)
+    else:
+        dae_pull_asked_device[IMPLICIT, M](p, c, call, B, asked, replay)
+
+
+def _asked_pulls(p: List[Int], c: List[Float32], call: DaePull, B: Int, work: Int, asked: AskedSteps) raises:
+    """`dae_pulls` of a call whose programs call the library (lane w1265): they are opened for the range, and closed on every way out."""
+    var replay = StepReplay(asked)
+    try:
+        if _implicit(p):
+            if p[IV_METHOD] == PK_METHOD_BDF:
+                _pulls_asked[True, PK_METHOD_BDF](p, c, call, B, work, asked, replay)
+            else:
+                _pulls_asked[True, PK_METHOD_RADAU](p, c, call, B, work, asked, replay)
+        elif p[IV_METHOD] == PK_METHOD_BDF:
+            _pulls_asked[False, PK_METHOD_BDF](p, c, call, B, work, asked, replay)
+        else:
+            _pulls_asked[False, PK_METHOD_RADAU](p, c, call, B, work, asked, replay)
+        replay.end()
+    except problem:
+        replay.close()
+        raise problem^
+
+
+def dae_pulls(p: List[Int], c: List[Float32], call: DaePull, B: Int, work: Int, asked: AskedSteps) raises:
     """The backward pass of a range of states (dae/pull_body.mojo)."""
+    if asked.on:
+        _asked_pulls(p, c, call, B, work, asked)
+        return
     if _implicit(p):
         if p[IV_METHOD] == PK_METHOD_BDF:
             _pulls_by[True, PK_METHOD_BDF](p, c, call, B, work)

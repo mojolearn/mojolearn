@@ -9,7 +9,7 @@ from std.math import ceildiv
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from dde.call import DdeCall, dde_ints, dde_longer
-from dde.pull_body import dd_pull
+from dde.pull_body import dd_pull, dd_pull_asked
 from dde.solve_body import dd_asked, dd_report_ints, dd_solve, dd_step_at
 from dde.words import (
     DP_ASK_D, DP_ASK_ROOM, DP_ASK_ROWS, DD_FULL_HITS, DD_FULL_ROWS, DD_MOST_WORDS, DD_PULLED, DD_RUNNING, DD_TOO_LONG, DI_FAIL, DI_HITS, DI_NFEV, DI_STATE, DI_TAKEN,
@@ -143,8 +143,8 @@ def _run[M: Int](mut call: DdeCall, work: Int, pulls: Bool) raises:
     _ = len(call.steps)
 
 
-def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, replay: StepReplay) raises:
-    """Lane w1253: every trajectory forward where the programs call the library: in rounds (dde/solve_body.mojo `dd_asked`), between two
+def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, replay: StepReplay, pulls: Bool) raises:
+    """Lane w1253: every trajectory forward and, `pulls` (lane w1265), its gradient, where the programs call the library: in rounds (dde/solve_body.mojo `dd_asked`), between two
     of them its program replayed (optimize/asked_stepper.mojo). One trajectory after another, in one workspace, on the calling
     thread: what takes the time is a call of the library, which runs one at a time, and has the host's cores itself."""
     var n = call.p[DP_N]
@@ -200,23 +200,36 @@ def _run_asked[M: Int](mut call: DdeCall, asked: AskedSteps, replay: StepReplay)
             var laid = dde_ints(p)
             call.steps[b] = _steps_of(_i(Int(laid.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, n)
             _ = len(laid)
+        start = True
+        going = pulls
+        while going:  # driver-loop: over one trajectory's rounds, backward
+            tapes.round(asked.where)
+            p[DP_ASK_ROWS] = tapes.rows
+            var ints = dde_ints(p)
+            dd_pull_asked[M](_f(tapes.block.base()), _i(Int(ints.unsafe_ptr())), _f(Int(ws.unsafe_ptr())), ip, _i(Int(beside.unsafe_ptr())),
+                             _f(call.given.at).unsafe_offset(b * n * p[DP_NT]), _f(call.y0_bar).unsafe_offset(b * n),
+                             _f(call.args_bar).unsafe_offset(b * p[DP_NARGS]), _f(call.hist_bar).unsafe_offset(b * p[DP_NHIST]), 0, 1, start)
+            start = False
+            _ = tapes.answered(Int(beside.unsafe_ptr()), dd_report_ints(ne), own, asked, replay)  # (one that asked is not DD_PULLED)
+            going = Int(iw[DI_STATE]) != DD_PULLED
+            _ = len(ints)
     _ = len(spare)
     _ = len(ws)
     _ = len(iw)
     _ = len(beside)
 
 
-def dde_run_host_asked(mut call: DdeCall, asked: AskedSteps) raises:
-    """Every trajectory of a call whose programs call the library (lane w1253)."""
+def dde_run_host_asked(mut call: DdeCall, asked: AskedSteps, pulls: Bool) raises:
+    """Every trajectory of a call whose programs call the library (lane w1253) and, `pulls`, its gradient."""
     var replay = StepReplay(asked)
     try:
         var method = call.p[DP_METHOD]
         if method == PK_METHOD_RK45:
-            _run_asked[PK_METHOD_RK45](call, asked, replay)
+            _run_asked[PK_METHOD_RK45](call, asked, replay, pulls)
         elif method == PK_METHOD_RK23:
-            _run_asked[PK_METHOD_RK23](call, asked, replay)
+            _run_asked[PK_METHOD_RK23](call, asked, replay, pulls)
         else:
-            _run_asked[PK_METHOD_DOP853](call, asked, replay)
+            _run_asked[PK_METHOD_DOP853](call, asked, replay, pulls)
         replay.end()
     except problem:
         replay.close()

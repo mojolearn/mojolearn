@@ -9,7 +9,7 @@
   4 consistent_initial_conditions_vjp    the gradient through it
 
 fun, mass and events are UserObjectives over saved mojolearn.ops programs, admitted as solve_ivp's are
-(optimize/stepper_call.mojo); no Python function is called. Operations 1 and 3 take programs that call functions of the library
+(optimize/stepper_call.mojo); no Python function is called. The four take programs that call functions of the library
 (dae/system.mojo's note, ASKS). The run and the answer are solve_ivp's (optimize/stepper_answer.mojo) over
 dae/table.mojo's operation.
 
@@ -24,7 +24,7 @@ THE REQUEST (DAE_FN_ADDRESSES, _INTS, _FLOATS):
 A start is made consistent before anything is integrated, on this library's device. Python-free; no state; each function of this
 file once per call."""
 from checks.numerics import _nd_inf
-from core.device_lent import LentAnswers
+from core.device_lent import LentAnswers, lent_home
 from core.device_write import on_device
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles,
@@ -33,14 +33,15 @@ from core.member_dtypes import MEMBER_F32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_USER
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
-from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
+from core.native_descriptor_call import native_descriptor_report
 from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from dae.call import DAE_ANSWERS, DAE_HOME, DaePull, DaeStart
+from dae.pull_body import dae_back_saved_words
 from dae.start_body import DAE_INDEX, DAE_START_OK
 from dae.stepper import dae_kept_words
 from dae.system import (
-    DAE_ASK_MASS, DAE_MASS_MATRIX, DAE_MASS_PROGRAM, DAE_NO_MASS, dae_ask_point, dae_ask_slope_at, dae_scratch_head,
+    DAE_ASK_MASS, DAE_ASK_WHOLE, DAE_MASS_MATRIX, DAE_MASS_PROGRAM, DAE_NO_MASS, dae_ask_point, dae_ask_slope_at, dae_scratch_head,
 )
 from dae.table import DAE_KEEPS, DAE_WORK, dae_pulls, dae_starts, dae_table_v1, dae_turns
 from optimize.asked_programs import GivenProgram
@@ -52,7 +53,7 @@ from optimize.ivp_lent import IvpHeld
 from optimize.program_work import program_work
 from optimize.stepper_answer import (
     IvpPlan, STEPPER_ROOM, STEPPER_STEPS, STEPPER_TINY, stepper_answer, stepper_finite, stepper_first_step, stepper_one_rtol,
-    stepper_rtol_floor, stepper_span,
+    stepper_operation, stepper_rtol_floor, stepper_span,
 )
 from optimize.stepper_call import (
     StepperClock, stepper_attribute, stepper_checked, stepper_limits, stepper_times, stepper_tolerance, stepper_wrong,
@@ -60,7 +61,7 @@ from optimize.stepper_call import (
 from optimize.words import (
     IN_STATE, IN_STEPS, IVP_FINISHED, IVP_FULL, IV_ARGS, IV_ASKS, IV_ASK_HEAD, IV_ASK_POINT, IV_ASK_ROOM, IV_COUNT, IV_DENSE, IV_EVENTS, IV_EVENT_SLOTS, IV_FUN, IV_FUN_SLOTS, IV_JAC,
     IV_JAC_FORM, IV_JAC_SLOTS, IV_LEN, IV_LIMITS, IV_METHOD, IV_N, IV_NARGS, IV_NE, IV_NT, IV_PAIR, IV_PB, IV_RECORD, IV_RESUME,
-    IV_ROOM, IV_SIGNS, IV_STEPS, IV_TIMES, OPT_OP_IVP, opt_range,
+    IV_ROOM, IV_SIGNS, IV_STEPS, IV_TIMES, opt_range,
 )
 from pkpd.codes import PK_METHOD_BDF
 from usermodel.lower import um_plan_header
@@ -206,15 +207,12 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     var own_events = GivenProgram(q[unsafe_offset=_I_EVENTS])
     var args_lent = nargs > 0 and on_device(q[unsafe_offset=_I_ARGS])
     if own_fun.asks() or own_mass.asks() or own_events.asks():
-        if turns:
-            raise Error("ValueError: " + where + ": a program of the call calls functions of the library, and this gradient is formed "
-                        + "from the programs' own instructions (their second derivatives among them), which such a program does not have; "
-                        + "solve_dae and consistent_initial_conditions take it")
         asked.on = True
         asked.where = where.copy()
-        if args_lent:
+        # (lane w1265: every point of a gradient holds args, from the call's floats)
+        if args_lent and not turns:
             asked.args_there = a[unsafe_offset=_A_ARGS]
-        elif nargs > 0:
+        elif nargs > 0 and not turns:
             asked.args.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=nargs))
     var fun = _program(asked, STEP_ASK_FUN, own_fun, "fun", n, nargs, where, implicit)
     if implicit and not asked.on and (um_plan_header(fun, UH_NIN) < 3 or um_plan_header(fun, uh_in_size(2)) != n):
@@ -282,6 +280,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
     var args_there = a[unsafe_offset=_A_ARGS] if args_lent else 0
     if nargs > 0 and args_there == 0:
         c.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=nargs))
+    elif nargs > 0 and asked.on and turns:
+        c.extend(lent_home(args_there, nargs))  # (lane w1265: the asks' points hold args; once a call)
     p[IV_TIMES] = len(c)
     c.extend(times.copy())
     p[IV_SIGNS] = len(c)
@@ -313,14 +313,21 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, clock: Steppe
         if form == DAE_MASS_PROGRAM:
             asked.turned = DAE_ASK_MASS
             asked.turns = n
-            asked.turned_at = dae_ask_slope_at(n)
+            asked.turned_at = dae_ask_slope_at(n, nargs if turns else 0)
             asked.turned_step = -n
         var head = dae_scratch_head(n)
+        var kept = ivp_saved_words(method, n, ne) + head
+        if turns:  # lane w1265: the backward pass asks pulls, whose points hold args too (dae/system.mojo's note, THE GRADIENT)
+            asked.whole_points(STEP_ASK_FUN, nargs)
+            if form == DAE_MASS_PROGRAM:
+                asked.whole_points(DAE_ASK_MASS, nargs)
+            p[DAE_ASK_WHOLE] = 1
+            kept = max(kept, dae_back_saved_words(n, nargs))
         p[IV_ASKS] = len(c)
-        p[IV_ASK_POINT] = dae_ask_point(n, form)
+        p[IV_ASK_POINT] = dae_ask_point(n, form, turns, nargs)
         p[IV_ASK_HEAD] = head
         p[IV_ASK_ROOM] = asked.room()
-        p[IV_FUN_SLOTS] = head + step_scratch_words(p[IV_ASK_POINT], p[IV_ASK_ROOM], ivp_saved_words(method, n, ne) + head)
+        p[IV_FUN_SLOTS] = head + step_scratch_words(p[IV_ASK_POINT], p[IV_ASK_ROOM], kept)
         p[IV_JAC_SLOTS] = 1
         p[DAE_WORK] = min(4 * p[IV_FUN_SLOTS] + matrices, _MOST_WORK)  # (a run: one step, its state kept and put back)
         var replayed = IvpPlan(p^, c^, clock, B, is_batch, y0_there, 0, False)
@@ -501,9 +508,9 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
                 rows_at = Int(home[len(home) - 1].unsafe_ptr())
             else:
                 rows_at = held.made.room(count * row)
-            _ = native_descriptor_call(dae_table_v1, OPT_OP_IVP,
+            stepper_operation(dae_table_v1,  # (one test a chunk: the operation, or its rounds where the programs call the library)
                 [pairs.pair + 8 * first * n, Int(admitted.plan.c.unsafe_ptr()), held.states, rows_at, ws_at, Int(iw.unsafe_ptr())],
-                admitted.plan.p, List[Float64]())
+                admitted.plan)
             var steps = List[Int32](capacity=count)
             more = False
             for t in range(count):  # driver-loop: over the states' status words
@@ -527,7 +534,7 @@ def _solve_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         var backward = admitted.plan.p.copy()
         backward[IV_NT] = m
         backward[IV_RECORD] = 1 if stepwise else 0
-        dae_pulls(backward, admitted.plan.c, pull, B, admitted.backward)
+        dae_pulls(backward, admitted.plan.c, pull, B, admitted.backward, admitted.plan.asked)
         _ = len(home)  # (read through their addresses until here)
         _ = held^
         first += count
@@ -578,7 +585,7 @@ def _start(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int, turns: Bool) ra
         call.first = at[0]
         call.slope = at[1]
         call.args_bar = at[2]
-        _started(dae_turns(admitted.plan.p, admitted.plan.c, call, admitted.plan.B, 2 * admitted.start), where)
+        _started(dae_turns(admitted.plan.p, admitted.plan.c, call, admitted.plan.B, 2 * admitted.start, admitted.plan.asked), where)
     else:
         if lent:
             call.first = there.make(String("y"), MEMBER_F32, shape, 4 * f5_count(shape), 0)

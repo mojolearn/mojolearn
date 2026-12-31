@@ -24,7 +24,7 @@ each function of this file once per call."""
 from std.math import ceil
 from std.memory import bitcast
 from checks.numerics import _nd_inf
-from core.device_lent import LentAnswers
+from core.device_lent import LentAnswers, lent_home
 from core.device_write import on_device
 from core.fn_f5_shared import (
     F5FloatPtr, F5IntPtr, f5_addr, f5_count, f5_field, f5_floats, f5_ints, f5_mint, f5_shape_text, f5_singles, f5_words32,
@@ -50,7 +50,7 @@ from sde.run_device import bm_run_device, sde_run_device
 from sde.run_host import bm_run_host, sde_run_host
 from sde.tableaus import SDE_EULER, SDE_MIDPOINT, SDE_MILSTEIN, SDE_SRK, STAGE_F, sde_table, stage_words
 from sde.words import (
-    PC_ATOL, PC_HEAD, PC_POWER, PC_RTOL, PC_T0, PC_TICK, SD_LAUNCH, SP_ADAPT, SP_AREAS, SP_ARGS, SP_ASK_ROOM, SP_BRIDGE, SP_D,
+    PC_ATOL, PC_HEAD, PC_POWER, PC_RTOL, PC_T0, PC_TICK, SD_LAUNCH, SP_ADAPT, SP_AREAS, SP_ARGS, SP_ASK_POINT, SP_ASK_ROOM, SP_ASK_WIDE, SP_BRIDGE, SP_D,
     SP_DIAGONAL, SP_F, SP_FIRST, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_HEAD, SP_ITO, SP_K, SP_KEEP, SP_LAUNCH, SP_LEAST, SP_LEVY,
     SP_M, SP_MILSTEIN, SP_NT, SP_PATHS, SP_SEED_HI, SP_SEED_LO, SP_STAGES, SP_STRIDE, SP_TAB,
 )
@@ -266,8 +266,8 @@ def _program(mut asked: AskedSteps, kind: Int, mut given: GivenProgram, name: St
     return stepper_checked(given.take(where, stepper_wrong(name)), name, d, k, where, False)
 
 
-def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Admitted:
-    """sdeint's arguments, which sdeint_vjp shares."""
+def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String, pulls: Bool = False) raises -> _Admitted:
+    """sdeint's arguments, which sdeint_vjp (`pulls`) shares."""
     if a[unsafe_offset=_A_Y0] == 0 or a[unsafe_offset=_A_TS] == 0:
         raise Error("TypeError: " + where + ": y0 and ts are required")
     var shape = opt_shape(q, _A_Y0)
@@ -353,6 +353,9 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
                             + "calls functions of the library, answers other values at another state")
         elif method == SDE_MILSTEIN:
             asked.sloped = STEP_ASK_SPREAD  # (the derivative of g along g: g's pulls at the step's start)
+        if pulls:  # lane w1265: the backward pass asks pulls, whose points hold args too (optimize/asked_stepper.mojo)
+            asked.whole_points(STEP_ASK_FUN, k)
+            asked.whole_points(STEP_ASK_SPREAD, k)
     # the words
     var table = sde_table(method, noise == NOISE_ADDITIVE)
     var p = List[Int](length=SP_HEAD, fill=0)
@@ -375,7 +378,9 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
     p[SP_G_SLOTS] = um_plan_header(spread, UH_SLOTS)
     if asked.on:  # (one scratch for both, whose tape has their answers; the tapes' place is set a round)
         p[SP_ASK_ROOM] = asked.room()
-        p[SP_F_SLOTS] = step_scratch_words(1 + d, p[SP_ASK_ROOM], 0)
+        p[SP_ASK_POINT] = asked.point_words() if pulls else 1 + d
+        p[SP_ASK_WIDE] = 1 + d + (k if pulls else 0)
+        p[SP_F_SLOTS] = step_scratch_words(p[SP_ASK_POINT], p[SP_ASK_ROOM], 0)
     var drift_work = program_work(drift)
     var spread_work = program_work(spread)
     p[SP_F] = len(c)
@@ -417,6 +422,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
     p[SP_ARGS] = len(c)
     if k > 0 and not args_lent:
         c.extend(Span(unsafe_ptr=f5_singles(a[unsafe_offset=_A_ARGS]), length=k))
+    elif k > 0 and asked.on and pulls:
+        c.extend(lent_home(a[unsafe_offset=_A_ARGS], k))  # (lane w1265: the asks' points hold args; once a call)
     # one path's operations: the stages' evaluations and their shares of the later states, Milstein's tangent sweeps (each about
     # two evaluations), and the splits of the path, two normals of about 50 each a channel
     var expected = steps if steps > 0 else 3 * max(BM_TICKS // p[SP_FIRST], nt - 1)
@@ -440,8 +447,8 @@ def _admit(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises -> _Ad
 
 def _run(mut admitted: _Admitted, pulls: Bool) raises:
     """The call on this library's column."""
-    if admitted.asked.on:  # lane w1253: one test a call (sdeint alone: `_vjp` refuses such a call)
-        sde_run_asked(admitted.call, admitted.asked, admitted.work)
+    if admitted.asked.on:  # lane w1253: one test a call
+        sde_run_asked(admitted.call, admitted.asked, admitted.work, pulls)
         return
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         sde_run_host(admitted.call, admitted.work * (3 if pulls else 1), pulls)
@@ -514,11 +521,7 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     """sdeint_vjp: the forward pass again with its states kept, then backward."""
     var where = String("mojolearn.sde.sdeint_vjp")
     var every = _every(q, where)
-    var admitted = _admit(a, q, f, where)
-    if admitted.asked.on:
-        raise Error("ValueError: " + where + ": a program of this call calls functions of the library (Session.function): sdeint "
-                    + "takes such a program, its gradient does not: it runs the programs' reverse sweeps inside each step, "
-                    + "and a function call has none there")
+    var admitted = _admit(a, q, f, where, True)
     if a[unsafe_offset=_A_GIVEN] == 0:
         raise Error("TypeError: " + where + ": grad_ys is required")
     var shape = admitted.answer_shape()

@@ -283,9 +283,6 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     if a[unsafe_offset=A_GRAD_BETA] == 0:
         raise Error("TypeError: " + where + ": grad_beta is required")
     var g = admit_problem(a, q, f, where, False, True)
-    if g.asks:
-        raise Error("ValueError: " + where + ": a program of the model calls functions of the library, and the gradient of a fit is formed from "
-                    + "the model's second derivatives, which a replayed program does not give")
     var p = g.p
     var given_shape = odr_shape(q, A_GRAD_BETA)
     if len(given_shape) != 1 or given_shape[0] != p:
@@ -320,9 +317,15 @@ def _vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
         places.at.append(0)
     var run = OdrRun(g^, True)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        _pull_on[OdrHost](run, given, delta_at, delta_there, places, where)
+        if run.g.asks:
+            _pull_on[OdrAskedHost](run, given, delta_at, delta_there, places, where)
+        else:
+            _pull_on[OdrHost](run, given, delta_at, delta_there, places, where)
     else:
-        _pull_on[OdrDevice](run, given, delta_at, delta_there, places, where)
+        if run.g.asks:
+            _pull_on[OdrAskedDevice](run, given, delta_at, delta_there, places, where)
+        else:
+            _pull_on[OdrDevice](run, given, delta_at, delta_there, places, where)
     var fields = places.hand()
     f5_mint(fields^, result)
 

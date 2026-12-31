@@ -17,7 +17,12 @@ In both, args lose (dF/dargs)^T mu. An answered time inside a step enters throug
 THE START: the gradient in the consistent pair, taken to what the caller gave by dae/start_body.mojo.
 
 A state's rows come in chunks, the last first; what the backward pass holds between two of them is in its workspace. One thread;
-the caller's words only; no state."""
+the caller's words only; no state.
+
+ASKS (a compile-time word; lane w1265): the programs call functions of the library, and their derivatives are pulls between the runs of a step
+(dae/system.mojo's note, optimize/asked_stepper.mojo THE BACKWARD PASS). A step's gradients are kept before it and put back where it asked what
+its tape does not answer; the start's own backward is run whole, from what the steps left. A round reads again the asks of one step, at
+most the derivatives at three stages (n pulls each) and a pull a program a stage."""
 from checks.numerics import _nd_nan
 from core.lu_inverse import lu_solve
 from dae.start_body import SB_S, SB_Y, dae_back_words, dae_start_back, dae_start_words
@@ -25,7 +30,12 @@ from dae.stepper import (
     DK_HEAD, DK_NEXT, DK_OLD, DK_ORDER, DK_PRIOR, dae_kept_words, dae_radau_rate, dae_stage_slope,
 )
 from dae.system import dae_evaluate, dae_load_args, dae_matrices, dae_pull, dae_scratch_head
-from optimize.words import IC_DIR, IV_FUN_SLOTS, IV_N, IV_NARGS, IV_NT, IV_RECORD, IV_TIMES
+from optimize.asked_step_cells import (  # lane w1265: read by the instances with ASKS alone
+    SR_LEN, step_asked, step_copy, step_report, step_run_begins, step_saved_at, step_taken,
+)
+from optimize.words import (
+    IC_DIR, IV_ASKS, IV_ASK_POINT, IV_ASK_ROOM, IV_ASK_ROWS, IV_COUNT, IV_FUN_SLOTS, IV_N, IV_NARGS, IV_NT, IV_RECORD, IV_TIMES,
+)
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_fma, pk_m, pk_q, pk_s
 from pkpd.codes import PK_METHOD_BDF
 from pkpd.ode_bodies import (
@@ -84,7 +94,7 @@ def dae_pull_ints(n: Int) -> Int:
     return PI_PIVOTS + 3 * n
 
 
-def dae_pull_begin[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr):
+def dae_pull_begin[IMPLICIT: Bool, M: Int, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr):
     """Before a state's last rows: every gradient 0."""
     var P = _pull_places(M, spec)
     for e in range(P.k):
@@ -92,7 +102,79 @@ def dae_pull_begin[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: 
     for e in range(_ROWS * P.n):
         ws[unsafe_offset=P.bars + e] = Float32(0)
     iw[unsafe_offset=PI_NEXT] = spec[unsafe_offset=IV_NT] - Int32(1)
-    dae_load_args[IMPLICIT](prm, spec, P.n, ws, P.r)
+    comptime if not ASKS:  # (a replayed program's points hold them)
+        dae_load_args[IMPLICIT](prm, spec, P.n, ws, P.r)
+
+
+#: a state's int32 words of a replayed backward pass: the steps of the chunk that are done, then the report of the run
+comptime DAE_BACK_INTS = 1 + SR_LEN
+
+
+@always_inline
+def dae_back_saved_words(n: Int, nargs: Int) -> Int:
+    """What a step backward changes and the next one reads: the differences' gradients and args' (module note, ASKS)."""
+    return _ROWS * n + nargs
+
+
+@always_inline
+def _back_begins(method: Int, spec: IPtr, ws: FPtr, which: Int, start: Bool) -> FPtr:
+    """A run of a round of the backward pass: its asking scratch."""
+    var n = Int(spec[unsafe_offset=IV_N])
+    var scr = ws.unsafe_offset(_pull_places(method, spec).r + dae_scratch_head(n))
+    step_run_begins(scr, Int(spec[unsafe_offset=IV_ASKS]), Int(spec[unsafe_offset=IV_COUNT]), which,
+                    Int(spec[unsafe_offset=IV_ASK_ROWS]), Int(spec[unsafe_offset=IV_ASK_POINT]), Int(spec[unsafe_offset=IV_ASK_ROOM]), start)
+    return scr
+
+
+@always_inline
+def _back_kept(P: _Pull, spec: IPtr, ws: FPtr, scr: FPtr, back: Bool):
+    """The words of `dae_back_saved_words` into the place the forward pass keeps its steps in, or (`back`) from there."""
+    var saved = scr.unsafe_offset(step_saved_at(Int(spec[unsafe_offset=IV_ASK_POINT]), Int(spec[unsafe_offset=IV_ASK_ROOM])))
+    var rows = ws.unsafe_offset(P.bars)
+    var args = ws.unsafe_offset(P.theta)
+    if back:
+        step_copy(saved, rows, _ROWS * P.n)
+        step_copy(saved.unsafe_offset(_ROWS * P.n), args, P.k)
+    else:
+        step_copy(rows, saved, _ROWS * P.n)
+        step_copy(args, saved.unsafe_offset(_ROWS * P.n), P.k)
+
+
+def dae_pull_rows_asked[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, rows: FPtr, steps: Int, given: FPtr, told: IPtr,
+                                                which: Int, start: Bool):
+    """`dae_pull_rows` of one chunk for programs that call the library: one run of a round, a step at a time until one asks what
+    state `which`'s tape does not answer: that step is put back (module note, ASKS). `told`: DAE_BACK_INTS words, kept from run to
+    run of the chunk."""
+    var P = _pull_places(M, spec)
+    var scr = _back_begins(M, spec, ws, which, start)
+    if start:
+        told[unsafe_offset=0] = Int32(0)
+    var done = Int(told[unsafe_offset=0])
+    while done < steps:  # driver-loop: over the steps of one run, backward
+        var next = iw[unsafe_offset=PI_NEXT]
+        _back_kept(P, spec, ws, scr, False)
+        dae_pull_rows[IMPLICIT, M, True](prm, spec, ws, iw, rows, steps - done, given)
+        if step_asked(scr):
+            _back_kept(P, spec, ws, scr, True)
+            iw[unsafe_offset=PI_NEXT] = next
+            break
+        step_taken(scr)
+        done += 1
+    told[unsafe_offset=0] = Int32(done)
+    step_report(scr, told.unsafe_offset(1))
+
+
+def dae_pull_end_asked[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, pair: FPtr, y0: FPtr, yp0: FPtr, guessed: Bool,
+                                               given: FPtr, whole: Bool, y_bar: FPtr, yp_bar: FPtr, args_bar: FPtr, told: IPtr, which: Int,
+                                               start: Bool):
+    """`dae_pull_end` for programs that call the library: one run of a round; its answers stand once a run asked nothing."""
+    var P = _pull_places(M, spec)
+    var scr = _back_begins(M, spec, ws, which, start)
+    _back_kept(P, spec, ws, scr, False)
+    dae_pull_end[IMPLICIT, M, True](prm, spec, ws, iw, pair, y0, yp0, guessed, given, whole, y_bar, yp_bar, args_bar)
+    if step_asked(scr):
+        _back_kept(P, spec, ws, scr, True)
+    step_report(scr, told.unsafe_offset(1))
 
 
 @always_inline
@@ -110,7 +192,7 @@ def _solved(ws: FPtr, iw: IPtr, a: Int, mu: Int, m: Int):
             ws[unsafe_offset=mu + e] = _nd_nan()
 
 
-def _bdf_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _Pull, row: FPtr, h: Float32):
+def _bdf_back[IMPLICIT: Bool, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _Pull, row: FPtr, h: Float32):
     """One step of BDF: P.bars, the gradients in the differences after it, become those in the differences before it, or for the first
     step rows 0 and 1 those in the start's state and slope."""
     var n = P.n
@@ -120,8 +202,8 @@ def _bdf_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _Pul
     for i in range(n):
         ws[unsafe_offset=SB_Y * n + i] = row[unsafe_offset=1 + i]
         ws[unsafe_offset=SB_S * n + i] = row[unsafe_offset=1 + n + DK_HEAD + i]
-    dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, row[unsafe_offset=0], SB_Y * n, SB_S * n)
-    dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
+    dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, row[unsafe_offset=0], SB_Y * n, SB_S * n)
+    dae_matrices[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, P.j)
     for k in range(n):
         for i in range(n):  # (M + c J)^T
             ws[unsafe_offset=P.a + i + k * n] = pk_fma(c, ws[unsafe_offset=P.j + k + i * n], ws[unsafe_offset=P.r + k + i * n])
@@ -131,7 +213,7 @@ def _bdf_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _Pul
             total = pk_a(total, ws[unsafe_offset=P.bars + l * n + i])
         ws[unsafe_offset=P.mu + i] = pk_m(c, total)
     _solved(ws, iw, P.a, P.mu, n)
-    dae_pull[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.mu, P.y_bar, P.s_bar, P.theta)
+    dae_pull[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, P.mu, P.y_bar, P.s_bar, P.theta)
     for i in range(n):
         var total = Float32(0)
         for l in range(order + 1):
@@ -170,7 +252,7 @@ def _stage(ws: FPtr, P: _Pull, h: Float32, row: FPtr, s: Int):
     dae_stage_slope(ws, P.next + n, n, s, h, SB_S * n)
 
 
-def _radau_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _Pull, row: FPtr, h: Float32):
+def _radau_back[IMPLICIT: Bool, ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _Pull, row: FPtr, h: Float32):
     """One step of Radau: row 0 of P.bars, the gradient in the step's end, becomes that in its start. Rows 1 to 3 hold what the
     answered times inside the step gave the stages, row 4 what they gave the start."""
     var n = P.n
@@ -185,8 +267,8 @@ def _radau_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _P
         ws[unsafe_offset=P.mu + i] = pk_m(h, ws[unsafe_offset=P.bars + n + i])
     for s in range(3):
         _stage(ws, P, h, row, s)
-        dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, pk_fma(_radau_c(s), h, before), SB_Y * n, SB_S * n)
-        dae_matrices[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.j)
+        dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, pk_fma(_radau_c(s), h, before), SB_Y * n, SB_S * n)
+        dae_matrices[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, P.j)
         for e in range(3):
             var rate = dae_radau_rate(s, e)
             for q in range(n):
@@ -200,8 +282,8 @@ def _radau_back[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, P: _P
         var s = 2 - back
         if back > 0:  # (the last stage's values stand in the scratch)
             _stage(ws, P, h, row, s)
-            dae_evaluate[IMPLICIT](prm, spec, n, ws, P.r, pk_fma(_radau_c(s), h, before), SB_Y * n, SB_S * n)
-        dae_pull[IMPLICIT](prm, spec, n, ws, P.r, SB_S * n, P.mu + s * n, P.y_bar, P.s_bar, P.theta)
+            dae_evaluate[IMPLICIT, ASKS](prm, spec, n, ws, P.r, pk_fma(_radau_c(s), h, before), SB_Y * n, SB_S * n)
+        dae_pull[IMPLICIT, ASKS](prm, spec, n, ws, P.r, SB_S * n, P.mu + s * n, P.y_bar, P.s_bar, P.theta)
         for i in range(n):
             ws[unsafe_offset=P.bars + i] = pk_s(ws[unsafe_offset=P.bars + i], ws[unsafe_offset=P.y_bar + i])
     for e in range(n, 5 * n):
@@ -231,9 +313,10 @@ def _answered[M: Int](ws: FPtr, P: _Pull, row: FPtr, tl: Float32, tt: Float32, h
         _add(ws, P.bars + 3 * n, pk_m(x, pk_fma(x, pk_fma(x, _RD_P22, _RD_P21), _RD_P20)), given, m, j, n)
 
 
-def dae_pull_rows[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, rows: FPtr, steps: Int, given: FPtr):
+def dae_pull_rows[IMPLICIT: Bool, M: Int, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, rows: FPtr, steps: Int,
+                                                              given: FPtr):
     """The steps of one chunk of a state's rows, the last first. `given`: the state's gradient, (n, IV_NT), a column a time: those
-    at IV_TIMES or, with IV_RECORD, the start and the end of every step."""
+    at IV_TIMES or, with IV_RECORD, the start and the end of every step. ASKS: the last of them alone (`dae_pull_rows_asked`)."""
     var P = _pull_places(M, spec)
     var n = P.n
     var m = Int(spec[unsafe_offset=IV_NT])
@@ -241,7 +324,7 @@ def dae_pull_rows[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: I
     var times = prm.unsafe_offset(Int(spec[unsafe_offset=IV_TIMES]))
     var wide = 1 + n + dae_kept_words(M, n)
     var j = Int(iw[unsafe_offset=PI_NEXT])
-    for back in range(steps):  # driver-loop: over the steps, backward
+    for back in range(_taken[ASKS](steps)):  # driver-loop: over the steps, backward
         var row = rows.unsafe_offset((steps - 1 - back) * wide)
         var tl = row[unsafe_offset=0]
         var before = row[unsafe_offset=1 + n + DK_OLD]
@@ -257,14 +340,24 @@ def dae_pull_rows[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: I
         if row[unsafe_offset=1 + n + DK_ORDER] == Float32(0):
             continue  # (an interval of length 0: the end is the start)
         comptime if M == PK_METHOD_BDF:
-            _bdf_back[IMPLICIT](prm, spec, ws, iw, P, row, h)
+            _bdf_back[IMPLICIT, ASKS](prm, spec, ws, iw, P, row, h)
         else:
-            _radau_back[IMPLICIT](prm, spec, ws, iw, P, row, h)
+            _radau_back[IMPLICIT, ASKS](prm, spec, ws, iw, P, row, h)
     iw[unsafe_offset=PI_NEXT] = Int32(j)
 
 
-def dae_pull_end[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, pair: FPtr, y0: FPtr, yp0: FPtr, guessed: Bool,
-                                         given: FPtr, whole: Bool, y_bar: FPtr, yp_bar: FPtr, args_bar: FPtr):
+@always_inline
+def _taken[ASKS: Bool](steps: Int) -> Int:
+    """The steps one call of `dae_pull_rows` takes."""
+    comptime if ASKS:
+        return min(steps, 1)
+    else:
+        return steps
+
+
+def dae_pull_end[IMPLICIT: Bool, M: Int, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, iw: IPtr, pair: FPtr, y0: FPtr, yp0: FPtr,
+                                                             guessed: Bool, given: FPtr, whole: Bool, y_bar: FPtr, yp_bar: FPtr,
+                                                             args_bar: FPtr):
     """After a state's first rows: its answers, the gradients in y0, y'0 and args. `pair`: the consistent start of `y0`, `yp0` and
     `guessed` (dae/start_body.mojo). `whole`: the integration reached its end; else they are NaN."""
     var P = _pull_places(M, spec)
@@ -285,5 +378,5 @@ def dae_pull_end[IMPLICIT: Bool, M: Int](prm: FPtr, spec: IPtr, ws: FPtr, iw: IP
         yp_bar[unsafe_offset=i] = pk_m(along, ws[unsafe_offset=P.bars + n + i])
     for e in range(P.k):
         args_bar[unsafe_offset=e] = ws[unsafe_offset=P.theta + e]
-    dae_start_back[IMPLICIT](prm, spec, ws, iw.unsafe_offset(PI_PIVOTS), pair, y0, yp0, guessed, y_bar, yp_bar, args_bar, P.k,
-                             P.theta)
+    dae_start_back[IMPLICIT, ASKS](prm, spec, ws, iw.unsafe_offset(PI_PIVOTS), pair, y0, yp0, guessed, y_bar, yp_bar, args_bar, P.k,
+                                   P.theta)

@@ -1,0 +1,8 @@
+diff --git a/differentiate/exact_body.mojo b/differentiate/exact_body.mojo
+--- a/differentiate/exact_body.mojo
++++ b/differentiate/exact_body.mojo
+@@ -157,3 +157,3 @@
+             var at = ws[unsafe_offset=first + k]
+-            ws[unsafe_offset=first + k] = dadd(at, h) if side == 0 else dsub(at, h)
++            ws[unsafe_offset=first + k] = dadd(at, h)  # SABOTAGE (w1265-one-side-of-two)
+         pa_forward[EV_ASK, DType.uint64](plan, ws, side)

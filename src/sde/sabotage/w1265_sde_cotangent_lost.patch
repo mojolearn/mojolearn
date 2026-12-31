@@ -1,0 +1,8 @@
+diff --git a/sde/step_body.mojo b/sde/step_body.mojo
+--- a/sde/step_body.mojo
++++ b/sde/step_body.mojo
+@@ -227,3 +227,3 @@
+     for e in range(count):
+-        point[unsafe_offset=behind + e] = ws[unsafe_offset=cotangent + e]
++        point[unsafe_offset=behind + e] = Float32(0)  # SABOTAGE (w1265-sde-cotangent-lost)
+     return step_ask(prm, scr, sp(spec, SP_ASK_POINT), sp(spec, SP_ASK_ROOM), STEP_ASK_PULLS + (STEP_ASK_FUN if drift else STEP_ASK_SPREAD))

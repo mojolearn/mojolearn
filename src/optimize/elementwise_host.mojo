@@ -6,7 +6,9 @@ contiguous ranges, each element run whole by the device's own bodies (optimize/e
 workspace. Which worker runs an element, and when, changes no word."""
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_chunk, host_predict_task_count_work
-from optimize.elementwise_body import ew_publish, ew_pull, ew_pull_words, ew_run, ew_slope, ew_spread
+from optimize.elementwise_body import (
+    EW_CURVE_ASKS, ew_curve, ew_publish, ew_pull, ew_pull_words, ew_run, ew_slope, ew_spread,
+)
 from optimize.elementwise_call import ElementCall
 from optimize.elementwise_words import (
     EW_BRACKET_MINIMUM, EW_BRACKET_ROOT, EW_MINIMUM, EW_NO_FACTOR, EW_ROOT, EW_TURNS, EW_WORDS, EW_GOES, IE_LEN,
@@ -215,10 +217,11 @@ def _pull[MINIMUM: Bool, W: DType](call: ElementCall[W]) raises:
     _ = len(call.geometry)
 
 
-def _pull_asked[W: DType](call: ElementCall[W]) raises:
-    """`_pull` of a root's program that calls functions of the library: its slopes are the replay's gradient."""
+def _pull_asked[MINIMUM: Bool, W: DType](call: ElementCall[W]) raises:
+    """`_pull` of a program that calls functions of the library: its slopes are the replay's gradient, and a minimum's curve the
+    difference of two of them (optimize/elementwise_body.mojo `ew_curve`)."""
     var elements = call.elements
-    var most = points_span(elements, 1, elements)
+    var most = points_span(elements, EW_CURVE_ASKS if MINIMUM else 1, elements)
     var words = ew_pull_words(call.slots, 1 + call.args)
     var plan = Int(call.plan.unsafe_ptr())
     var geometry = Int(call.geometry.unsafe_ptr())
@@ -239,7 +242,10 @@ def _pull_asked[W: DType](call: ElementCall[W]) raises:
             for e in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (one host task's elements)
                 var inp = _at[W](held_at).unsafe_offset(e * call.stride)
                 _inputs[W](call, sources, geometry, Int(inp), first + e)
-                ew_slope[W, EV_ASK](_at[W](plan), inp, _at[W](units_at).unsafe_offset(e * words), call.args)
+                comptime if MINIMUM:
+                    ew_curve[W, EV_ASK](_at[W](plan), inp, _at[W](units_at).unsafe_offset(e * words), call.args)
+                else:
+                    ew_slope[W, EV_ASK](_at[W](plan), inp, _at[W](units_at).unsafe_offset(e * words), call.args)
 
         host_parallelize(ask, tasks)
         replay.answer[W](units_at, count, words, True)
@@ -248,8 +254,11 @@ def _pull_asked[W: DType](call: ElementCall[W]) raises:
             for e in range(t * chunk, min((t + 1) * chunk, count)):  # native data loop (one host task's elements)
                 var inp = _at[W](held_at).unsafe_offset(e * call.stride)
                 var ws = _at[W](units_at).unsafe_offset(e * words)
-                ew_slope[W, EV_TAKE](_at[W](plan), inp, ws, call.args)
-                ew_pull[False, W](_at[W](plan), inp, ws, call.args, call.valued, _at[W](call.pulled), first + e, elements)
+                comptime if MINIMUM:
+                    ew_curve[W, EV_TAKE](_at[W](plan), inp, ws, call.args)
+                else:
+                    ew_slope[W, EV_TAKE](_at[W](plan), inp, ws, call.args)
+                ew_pull[MINIMUM, W, True](_at[W](plan), inp, ws, call.args, call.valued, _at[W](call.pulled), first + e, elements)
 
         host_parallelize(take, tasks)
         first += count
@@ -260,10 +269,12 @@ def _pull_asked[W: DType](call: ElementCall[W]) raises:
 
 
 def ew_pull_host[W: DType](call: ElementCall[W]) raises:
-    """The gradient in args of the call's roots or minima (of a program that calls functions of the library: of roots, as the
-    entry admits)."""
+    """The gradient in args of the call's roots or minima."""
     if len(call.asked) > 0:
-        _pull_asked[W](call)
+        if call.minimum:
+            _pull_asked[True, W](call)
+        else:
+            _pull_asked[False, W](call)
     elif call.minimum:
         _pull[True, W](call)
     else:

@@ -44,6 +44,7 @@ from core.result_array import result_notices_append
 from core.result_store import ResultArray
 from core.width_words import uflush
 from autograd.program_literals import ProgramLiterals
+from optimize.elementwise_body import EW_CURVE_ASKS
 from optimize.elementwise_call import ElementCall, ElementSource
 from optimize.elementwise_device import ew_pull_device, ew_search_device
 from optimize.elementwise_host import ew_pull_host, ew_search_host
@@ -188,12 +189,13 @@ struct _Program(Movable):
     var plan: List[Float32]
     var literals: ProgramLiterals
 
-    def __init__(out self, handle: Int, args: Int, where: String) raises:
-        """f's program: x, then a number of each array of args; one value."""
+    def __init__(out self, handle: Int, args: Int, where: String, evaluations: Int = 1) raises:
+        """f's program: x, then a number of each array of args; one value. `evaluations`: the most an element of a launch asks of a
+        program that calls functions of the library."""
         if handle == 0:
             raise Error("TypeError: " + where + ": give f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program")
         var literals = ProgramLiterals()
-        var plan = points_plan(handle, where, "f must be a mojolearn.optimize.UserObjective", literals, 1)
+        var plan = points_plan(handle, where, "f must be a mojolearn.optimize.UserObjective", literals, evaluations)
         if um_plan_header(plan, uh_in_size(0)) != 1:
             raise Error("ValueError: " + where + ": the first input of the program of f holds "
                         + String(um_plan_header(plan, uh_in_size(0))) + " values; it is x, one number: every element is an "
@@ -396,10 +398,8 @@ def _pulled(minimum: Bool, a: FnIntPtr, q: FnIntPtr, where: String, result: Int)
     if arrays.shape != shape:
         raise Error("ValueError: " + where + ": x has the shape that init and args broadcast to, " + f5_shape_text(arrays.shape)
                     + " or more, got " + f5_shape_text(shape))
-    var program = _Program(q[unsafe_offset=_I_FUN], args, where)
-    if minimum and points_is_asked(program.plan):
-        raise Error("ValueError: " + where + ": the program of f calls functions of the library, and the gradient of a minimum is formed "
-                    + "from f's second derivatives, which a replayed program does not give; find_root_vjp takes such a program")
+    # (of a program that calls functions of the library a minimum's gradient asks three evaluations an element: `ew_curve`)
+    var program = _Program(q[unsafe_offset=_I_FUN], args, where, EW_CURVE_ASKS if minimum else 1)
     if arrays.wide:
         _pull[DType.uint64](minimum, valued, program, arrays, args, where, result)
     else:

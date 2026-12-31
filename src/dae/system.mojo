@@ -24,14 +24,21 @@ lays the point alone; the residual asks F (or f, and mass), the matrices ask the
 has both J and M of the implicit form. A POINT is (t, y, along y') there, (t, y) with a matrix of numbers, and with a mass
 program (t, y, W): W = (n - 1) n zeros, s, (n - 1) n zeros, in which n words before each other stand the n cotangents
 e_i s^T of the program's n x n values, so that d(mass s) / dy is n pulls more (`dae_ask_point`). A matrix a step has no answer
-for yet is the identity: such a step is put back whatever it does, and it then ends at once."""
-from optimize.asked_step_cells import STEP_ASK_FUN, STEP_ASK_JAC, STEP_ASK_SLOPES, step_ask, step_asked, step_point
+for yet is the identity: such a step is put back whatever it does, and it then ends at once.
+
+THE GRADIENT OF SUCH A CALL (lane w1265; DAE_ASK_WHOLE). Its reverse sweeps are pulls (optimize/asked_stepper.mojo THE BACKWARD PASS), which
+answer args' part too: a point holds args behind (t, y, y') or (t, y), and then the pull's cotangent, or W, in the same words. The
+derivative of the matrix M of the implicit form, which the gradient through a start needs, is a second derivative of F: a difference of two
+pulls, about four digits of that one term (`_asked_form_pull`); every other term is a pull."""
+from optimize.asked_step_cells import (
+    STEP_ASK_FUN, STEP_ASK_JAC, STEP_ASK_PULLS, STEP_ASK_SLOPES, step_ask, step_asked, step_point,
+)
 from optimize.ivp_body import ivp_time
 from optimize.stepper_field import stepper_args, stepper_load
 from optimize.words import (
-    IC_DIR, IV_ARGS, IV_ASK_POINT, IV_ASK_ROOM, IV_FUN, IV_FUN_SLOTS, IV_JAC, IV_JAC_FORM, IV_NARGS,
+    IC_DIR, IV_ARGS, IV_ASK_LAST, IV_ASK_POINT, IV_ASK_ROOM, IV_FUN, IV_FUN_SLOTS, IV_JAC, IV_JAC_FORM, IV_NARGS,
 )
-from pkpd.bodies import FPtr, IPtr, pk_a, pk_finite, pk_fma, pk_m, pk_s
+from pkpd.bodies import FPtr, IPtr, pk_a, pk_abs, pk_finite, pk_fma, pk_m, pk_max, pk_q, pk_s
 from usermodel.eval import um_backward, um_backward_tangent, um_forward, um_header, um_jacobian_column, um_ref, um_tangent
 from usermodel.words import UH_OUT, UH_SLOTS
 
@@ -49,17 +56,30 @@ comptime DAE_NOTES = 2
 comptime DAE_ASK_MASS = STEP_ASK_JAC
 
 
-def dae_ask_point(n: Int, form: Int) -> Int:
-    """The words of a replayed call's point (module note, ASKS)."""
+#: 1: the call is a gradient, whose points hold args behind what the programs take before them (module note, THE GRADIENT); the word
+#: of the order of a program's inputs, which a system's programs do not leave open
+comptime DAE_ASK_WHOLE = IV_ASK_LAST
+
+
+def dae_ask_point(n: Int, form: Int, turns: Bool = False, nargs: Int = 0) -> Int:
+    """The words of a replayed call's point (module note, ASKS). `turns`: of a gradient's, args and a cotangent among them."""
+    var args = nargs if turns else 0
+    var given = n if turns else 0  # (behind a mass program's inputs W has room for its n x n)
     if form == DAE_NO_MASS:
-        return 1 + 2 * n
-    return 1 + n + (2 * n - 1) * n if form == DAE_MASS_PROGRAM else 1 + n
+        return 1 + 2 * n + args + given
+    return 1 + n + args + (2 * n - 1) * n if form == DAE_MASS_PROGRAM else 1 + n + args + given
 
 
 @always_inline
-def dae_ask_slope_at(n: Int) -> Int:
-    """Where s stands in the point of a call with a mass program."""
-    return 1 + n * n
+def dae_ask_slope_at(n: Int, args: Int) -> Int:
+    """Where s stands in the point of a call with a mass program; `args`: the numbers of args before W."""
+    return 1 + n * n + args
+
+
+@always_inline
+def _asked_args(spec: IPtr) -> Int:
+    """The numbers of args in a replayed call's points."""
+    return Int(spec[unsafe_offset=IV_NARGS]) if spec[unsafe_offset=DAE_ASK_WHOLE] != Int32(0) else 0
 
 
 @always_inline
@@ -108,6 +128,15 @@ def _answer(prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, kind: Int) -> FP
                     Int(spec[unsafe_offset=IV_ASK_ROOM]), kind)
 
 
+@always_inline
+def _numbers[IMPLICIT: Bool](spec: IPtr, n: Int) -> Int:
+    """The numbers a program of a gradient's call takes, args with them: its cotangent stands behind them in a point."""
+    comptime if IMPLICIT:
+        return 1 + 2 * n + Int(spec[unsafe_offset=IV_NARGS])
+    else:
+        return 1 + n + Int(spec[unsafe_offset=IV_NARGS])
+
+
 def dae_evaluate[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, t: Float32, y_at: Int, s_at: Int):
     """The programs run at (t, ws[y_at ..], ws[s_at ..]), their values left in their scratch for the functions below."""
     var scr = ws.unsafe_offset(r_at + dae_scratch_head(n))
@@ -115,13 +144,22 @@ def dae_evaluate[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: I
     comptime if ASKS:
         var point = step_point(scr)
         stepper_load(point, n, time, ws.unsafe_offset(y_at))
+        if spec[unsafe_offset=DAE_ASK_WHOLE] != Int32(0):  # (a gradient's: args, and zeros where a pull's cotangent stood)
+            var count = Int(spec[unsafe_offset=IV_NARGS])
+            var args = prm.unsafe_offset(Int(spec[unsafe_offset=IV_ARGS]))
+            var behind = _numbers[IMPLICIT](spec, n) - count
+            for e in range(count):
+                point[unsafe_offset=behind + e] = args[unsafe_offset=e]
+            for e in range(behind + count, Int(spec[unsafe_offset=IV_ASK_POINT])):
+                point[unsafe_offset=e] = Float32(0)
         comptime if IMPLICIT:
             for i in range(n):
                 point[unsafe_offset=1 + n + i] = pk_m(prm[unsafe_offset=IC_DIR], ws[unsafe_offset=s_at + i])
         else:
-            if dae_mass_moves(spec):  # (the zeros around s stand since the run began)
+            if dae_mass_moves(spec):  # (the zeros around s stand since the run began, or since the lines above)
+                var at = dae_ask_slope_at(n, _asked_args(spec))
                 for i in range(n):
-                    point[unsafe_offset=dae_ask_slope_at(n) + i] = ws[unsafe_offset=s_at + i]
+                    point[unsafe_offset=at + i] = ws[unsafe_offset=s_at + i]
         return
     stepper_load(scr, n, time, ws.unsafe_offset(y_at))
     comptime if IMPLICIT:
@@ -180,13 +218,13 @@ def _asked_matrices[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_a
     var along = prm[unsafe_offset=IC_DIR]
     var slopes = _answer(prm, spec, n, ws, r_at, STEP_ASK_SLOPES + STEP_ASK_FUN)
     comptime if IMPLICIT:
-        var wide = 1 + 2 * n
+        var wide = 1 + 2 * n + _asked_args(spec)
         for k in range(n):
             for i in range(n):
                 ws[unsafe_offset=j_at + k * n + i] = slopes[unsafe_offset=i * wide + 1 + k]
                 ws[unsafe_offset=r_at + k * n + i] = pk_m(along, slopes[unsafe_offset=i * wide + 1 + n + k])
     else:
-        var wide = 1 + n
+        var wide = 1 + n + _asked_args(spec)
         var rows = _mass_rows[True](prm, spec, n, ws, r_at)
         for k in range(n):
             for i in range(n):
@@ -250,10 +288,102 @@ def dae_matrices[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: I
                 ws[unsafe_offset=j_at + k * n + i] = pk_fma(along, acc, ws[unsafe_offset=j_at + k * n + i])
 
 
-def dae_pull[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, mu_at: Int, y_bar: Int, s_bar: Int,
-                             theta: Int):
+def _asked_pull[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, mu_at: Int, y_bar: Int, s_bar: Int,
+                                theta: Int):
+    """`dae_pull` from the tape (module note, THE GRADIENT): one pull a program, its cotangent behind the point's numbers."""
+    var count = Int(spec[unsafe_offset=IV_NARGS])
+    var numbers = _numbers[IMPLICIT](spec, n)
+    var point = step_point(ws.unsafe_offset(r_at + dae_scratch_head(n)))
+    var along = prm[unsafe_offset=IC_DIR]
+    for i in range(n):
+        comptime if IMPLICIT:
+            point[unsafe_offset=numbers + i] = ws[unsafe_offset=mu_at + i]
+        else:
+            point[unsafe_offset=numbers + i] = -ws[unsafe_offset=mu_at + i]
+    var adj = _answer(prm, spec, n, ws, r_at, STEP_ASK_PULLS + STEP_ASK_FUN)
+    for i in range(n):
+        ws[unsafe_offset=y_bar + i] = adj[unsafe_offset=1 + i]
+    for e in range(count):
+        ws[unsafe_offset=theta + e] = pk_s(ws[unsafe_offset=theta + e], adj[unsafe_offset=numbers - count + e])
+    comptime if IMPLICIT:
+        for i in range(n):
+            ws[unsafe_offset=s_bar + i] = pk_m(along, adj[unsafe_offset=1 + n + i])
+    else:
+        var rows = _mass_rows[True](prm, spec, n, ws, r_at)
+        for k in range(n):
+            var acc = Float32(0)
+            for i in range(n):
+                acc = pk_fma(rows[unsafe_offset=i * n + k], ws[unsafe_offset=mu_at + i], acc)
+            ws[unsafe_offset=s_bar + k] = pk_m(along, acc)
+        if not dae_mass_moves(spec):
+            return
+        var own = _asked_mass_pull(prm, spec, n, ws, r_at, along, mu_at, s_at)
+        for i in range(n):
+            ws[unsafe_offset=y_bar + i] = pk_a(ws[unsafe_offset=y_bar + i], own[unsafe_offset=1 + i])
+        for e in range(count):
+            ws[unsafe_offset=theta + e] = pk_s(ws[unsafe_offset=theta + e], own[unsafe_offset=1 + n + e])
+
+
+@always_inline
+def _asked_mass_pull(prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, along: Float32, u_at: Int, v_at: Int) -> FPtr:
+    """The gradient of along (u^T M v), u = ws[u_at ..] and v = ws[v_at ..] held, in the numbers the mass matrix's program takes: one
+    pull of it at the point `dae_evaluate` laid."""
+    var numbers = _numbers[False](spec, n)
+    var point = step_point(ws.unsafe_offset(r_at + dae_scratch_head(n)))
+    for i in range(n):
+        var given = pk_m(along, ws[unsafe_offset=u_at + i])
+        for k in range(n):
+            point[unsafe_offset=numbers + i * n + k] = pk_m(given, ws[unsafe_offset=v_at + k])
+    return _answer(prm, spec, n, ws, r_at, STEP_ASK_PULLS + DAE_ASK_MASS)
+
+
+def _asked_form_pull[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, u_at: Int, v_at: Int, along: Float32, extra: Int,
+                                     y_bar: FPtr, yp_bar: FPtr, theta: Int):
+    """`dae_form_pull` from the tape (module note, THE GRADIENT). The implicit form's is a second derivative of F: the difference of two
+    pulls of along u, at y' + e v and y' - e v, over 2 e, e = eps^(1/3) max(1, |y'|) / |v| in the largest component."""
+    var count = Int(spec[unsafe_offset=IV_NARGS])
+    comptime if not IMPLICIT:
+        var own = _asked_mass_pull(prm, spec, n, ws, r_at, along, u_at, v_at)
+        for i in range(n):
+            y_bar[unsafe_offset=i] = pk_a(y_bar[unsafe_offset=i], own[unsafe_offset=1 + i])
+        for e in range(count):
+            ws[unsafe_offset=theta + e] = pk_a(ws[unsafe_offset=theta + e], own[unsafe_offset=1 + n + e])
+    else:
+        var numbers = _numbers[True](spec, n)
+        var point = step_point(ws.unsafe_offset(r_at + dae_scratch_head(n)))
+        var largest = Float32(1)
+        var reach = Float32(0)
+        for i in range(n):
+            largest = pk_max(largest, pk_abs(point[unsafe_offset=1 + n + i]))
+            reach = pk_max(reach, pk_abs(ws[unsafe_offset=v_at + i]))
+            ws[unsafe_offset=extra + i] = point[unsafe_offset=1 + n + i]
+            point[unsafe_offset=numbers + i] = pk_m(along, ws[unsafe_offset=u_at + i])
+        if not (reach > Float32(0)):  # (no direction: its derivative is 0)
+            return
+        var h = pk_q(pk_m(Float32(4.92156660115185e-03), largest), reach)
+        var twice = pk_a(h, h)
+        for side in range(2):  # small-loop(the two sides)
+            var step = h if side == 0 else -h
+            for i in range(n):
+                point[unsafe_offset=1 + n + i] = pk_fma(step, ws[unsafe_offset=v_at + i], ws[unsafe_offset=extra + i])
+            var turn = _answer(prm, spec, n, ws, r_at, STEP_ASK_PULLS + STEP_ASK_FUN)
+            var over = twice if side == 0 else -twice
+            for i in range(n):
+                y_bar[unsafe_offset=i] = pk_a(y_bar[unsafe_offset=i], pk_q(turn[unsafe_offset=1 + i], over))
+                yp_bar[unsafe_offset=i] = pk_a(yp_bar[unsafe_offset=i], pk_q(turn[unsafe_offset=1 + n + i], over))
+            for e in range(count):
+                ws[unsafe_offset=theta + e] = pk_a(ws[unsafe_offset=theta + e], pk_q(turn[unsafe_offset=1 + 2 * n + e], over))
+        for i in range(n):
+            point[unsafe_offset=1 + n + i] = ws[unsafe_offset=extra + i]
+
+
+def dae_pull[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, s_at: Int, mu_at: Int, y_bar: Int,
+                                                 s_bar: Int, theta: Int):
     """After `dae_evaluate`, with mu = ws[mu_at ..]: J^T mu into ws[y_bar ..], M^T mu into ws[s_bar ..], and (dF/dargs)^T mu TAKEN
     from ws[theta ..]: the implicit function rule subtracts it. One reverse sweep a program."""
+    comptime if ASKS:
+        _asked_pull[IMPLICIT](prm, spec, n, ws, r_at, s_at, mu_at, y_bar, s_bar, theta)
+        return
     var count = Int(spec[unsafe_offset=IV_NARGS])
     var plan = _fun(prm, spec)
     var slots = um_header(plan, UH_SLOTS)
@@ -314,14 +444,17 @@ def dae_form_scratch(spec: IPtr) -> Int:
     return Int(spec[unsafe_offset=IV_FUN_SLOTS]) if Int(spec[unsafe_offset=IV_JAC_FORM]) == DAE_NO_MASS else 0
 
 
-def dae_form_pull[IMPLICIT: Bool](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, u_at: Int, v_at: Int, sign: Float32,
-                                  extra: Int, y_bar: FPtr, yp_bar: FPtr, theta: Int):
+def dae_form_pull[IMPLICIT: Bool, ASKS: Bool = False](prm: FPtr, spec: IPtr, n: Int, ws: FPtr, r_at: Int, u_at: Int, v_at: Int,
+                                                      sign: Float32, extra: Int, y_bar: FPtr, yp_bar: FPtr, theta: Int):
     """After `dae_evaluate`: the gradient of sign (u^T M v), u = ws[u_at ..] and v = ws[v_at ..] held, added to y_bar (in y), to
     yp_bar (in the program's y') and to ws[theta ..] (in args). A mass matrix's program: one reverse sweep. The implicit form,
     whose M is dF/dy': the reverse sweep of u^T F differentiated along v in y', a second derivative of the program. Not for a
     mass matrix of numbers, which has none."""
     var count = Int(spec[unsafe_offset=IV_NARGS])
     var along = pk_m(sign, prm[unsafe_offset=IC_DIR])
+    comptime if ASKS:
+        _asked_form_pull[IMPLICIT](prm, spec, n, ws, r_at, u_at, v_at, along, extra, y_bar, yp_bar, theta)
+        return
     comptime if IMPLICIT:
         var plan = _fun(prm, spec)
         var slots = um_header(plan, UH_SLOTS)

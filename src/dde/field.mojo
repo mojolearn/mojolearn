@@ -27,7 +27,7 @@ from dde.words import (
     DP_HIST, DP_LAGS, DP_N, DP_NARGS, DP_NE, DP_NHIST, DP_PB, DP_TAU, W_KNOWN, W_ROWS, W_SHORT, dp,
 )
 from optimize.asked_step_cells import (  # lane w1253: read by the instances with ASKS alone
-    STEP_ASK_DELAYS, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_HISTORY, step_ask, step_point,
+    STEP_ASK_DELAYS, STEP_ASK_EVENTS, STEP_ASK_FUN, STEP_ASK_HISTORY, STEP_ASK_PULLS, step_ask, step_point,
 )
 from optimize.stepper_field import stepper_load
 from pkpd.bodies import FPtr, IPtr, pk_a, pk_finite, pk_m, pk_s
@@ -86,6 +86,27 @@ def _asked(prm: FPtr, spec: IPtr, ws: FPtr, scr_at: Int, kind: Int):
 
 
 @always_inline
+def dd_asked_pull(prm: FPtr, spec: IPtr, ws: FPtr, scr_at: Int, kind: Int, seeds: Int, count: Int, dst: Int):
+    """Lane w1265: the reverse sweep of a program that calls the library: ONE pull of it at the inputs that stand at ws[scr_at ..], by the
+    `count` words of ws[seeds ..], the gradient in its answer; the gradients of its inputs, in their order, into ws[dst ..]: the tape's
+    answer, or zeros."""
+    var numbers = dd_inputs(spec, kind)
+    var d = dp(spec, DP_ASK_D)
+    var ask = ws.unsafe_offset(dp(spec, DP_AT_ASK))
+    var point = step_point(ask)
+    for e in range(d):
+        var x = Float32(0)
+        if e < numbers:
+            x = ws[unsafe_offset=scr_at + e]
+        elif e < numbers + count:
+            x = ws[unsafe_offset=seeds + e - numbers]
+        point[unsafe_offset=e] = x
+    var answer = step_ask(prm, ask, d, dp(spec, DP_ASK_ROOM), STEP_ASK_PULLS + kind)
+    for e in range(numbers):
+        ws[unsafe_offset=dst + e] = answer[unsafe_offset=e]
+
+
+@always_inline
 def dd_values[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, plan_at: Int, scr_at: Int, kind: Int) -> FPtr:
     """Where the values of the program last run in the scratch at ws[scr_at ..] stand."""
     comptime if ASKS:
@@ -96,9 +117,11 @@ def dd_values[ASKS: Bool](prm: FPtr, spec: IPtr, ws: FPtr, plan_at: Int, scr_at:
 
 
 @always_inline
-def dd_run[M: Int, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at: Int, scr_at: Int, whole: Bool):
+def dd_run[M: Int, ASKS: Bool = False, VALUES: Bool = True](prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr, t: Float32, plan_at: Int, scr_at: Int,
+                                                            whole: Bool):
     """The delayed times at (t, x) into DP_AT_LAG and, `whole`, the delayed states and the program at prm[plan_at ..], whose values are left
-    in its scratch at ws[scr_at ..]. x: n words, none of them in a program's scratch."""
+    in its scratch at ws[scr_at ..]. x: n words, none of them in a program's scratch. VALUES False (lane w1265, with ASKS): the
+    program's inputs are left there and it is not asked its values: the backward pass wants its pull alone."""
     var n = dp(spec, DP_N)
     var lags = dp(spec, DP_LAGS)
     var lag_at = dp(spec, DP_AT_LAG)
@@ -140,6 +163,8 @@ def dd_run[M: Int, ASKS: Bool = False](prm: FPtr, spec: IPtr, ws: FPtr, x: FPtr,
         comptime if ASKS:
             kind = STEP_ASK_DELAYS if turn == 0 else STEP_ASK_HISTORY
             if turn > lags:
+                comptime if not VALUES:
+                    continue
                 kind = STEP_ASK_FUN if plan_at == dp(spec, DP_F) else STEP_ASK_EVENTS
             _asked(prm, spec, ws, scr, kind)
         else:

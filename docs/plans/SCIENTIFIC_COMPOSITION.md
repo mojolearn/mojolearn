@@ -1279,7 +1279,13 @@ with J^T of one replay), so a program of several values has its Jacobian there, 
   matrix's program is pulled with y' laid as the cotangent in the row's own point.
 - `noise_type='additive'` of such a g is checked by asking it at three states: its instructions do not say what a function reads.
 - J v has no entry (a session has no push): `krylov` and `tr_solver='lsmr'` multiply by the rows of one Jacobian a model.
-- Not served: the gradients of these solves (they need second derivatives or the program's own instructions), `find_minimum_vjp`.
+- THE GRADIENTS OF THESE SOLVES (lane w1265, 2026-12-31; written, not compiled, not run). `sdeint`, `solve_dde`, `solve_dae` and
+  `consistent_initial_conditions`: the backward pass in rounds, one pull a reverse sweep (`STEP_ASK_PULLS`, `optimize/asked_stepper.mojo` THE
+  BACKWARD PASS). `solve_ivp`, `odeint`: the discrete rules ask the saved program's Jacobian as they did; the continuous adjoint by `BDF`,
+  `LSODA` and `Radau` takes its Newton matrix from the pulls of f alone. `solve_bvp`: a question a place (`ProgramQuestion`). The
+  quadratures: the program's slopes as a form of it, one pull a node (`optimize/points_form.mojo`). `find_minimum`, `differentiate`, `odr`:
+  second derivatives as differences of two pulls, step 0.0049 max(1, |x|), about four digits.
+- Not served: the gradient of `differentiate.hessian`, a third derivative: refused in words. Records: `~/mojolearn-evidence/w1265/`.
 
 THE GLOBAL SEARCHES AND THE LAST HELPERS OF `optimize` (lane w1264, 2026-12-31; written, not compiled, not run), by the two forms above.
 - `differential_evolution`, `brute`, `direct`, `shgo`'s sample, `approx_fprime`, `check_grad`: a launch asks, one replay of its points, a

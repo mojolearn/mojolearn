@@ -16,12 +16,14 @@ the reverse sweep of C, and that in (y, args) is the derivative of this sweep al
 
 ARITHMETIC: the evaluator's own seams (usermodel/arith.mojo), each product rounded, sums in the written order. One thread; the
 caller's words only."""
-from optimize.asked_step_cells import STEP_ASK_FUN, STEP_ASK_SLOPES, STEP_ASK_SPREAD, step_ask, step_point  # lane w1253
+from optimize.asked_step_cells import (  # lane w1253
+    STEP_ASK_FUN, STEP_ASK_PULLS, STEP_ASK_SLOPES, STEP_ASK_SPREAD, step_ask, step_asked, step_point,
+)
 from optimize.stepper_field import stepper_load
 from sde.brownian import BmPath, bm_interval
 from sde.tableaus import STAGE_HEAD, stage_words
 from sde.words import (
-    IPtr, PC_T0, PC_TICK, SD_PARTS, SP_AREAS, SP_ASK_ROOM, SP_DIAGONAL, SP_F, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_ITO, SP_LEVY,
+    IPtr, PC_T0, PC_TICK, SD_PARTS, SP_AREAS, SP_ARGS, SP_ASK_POINT, SP_ASK_ROOM, SP_ASK_WIDE, SP_DIAGONAL, SP_F, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_ITO, SP_LEVY,
     SP_MILSTEIN, SdPlace, sp,
 )
 from usermodel.arith import UF32P, uadd, udiv, umul, usqrt, usub
@@ -188,10 +190,43 @@ def _asked_stage(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, s: Int, first: I
     whose programs call the library; zeros where it has none. The path's one asking scratch stands at P.scr_f."""
     var drift = _drifts(prm, P, s)
     var scr = ws.unsafe_offset(P.scr_f)
-    _load_stage(prm, ws, P, s, first, h, step_point(scr))
-    var values = step_ask(prm, scr, 1 + P.d, sp(spec, SP_ASK_ROOM), STEP_ASK_FUN if drift else STEP_ASK_SPREAD)
+    _asked_point(spec, prm, ws, P, s, first, h, step_point(scr))
+    var values = step_ask(prm, scr, sp(spec, SP_ASK_POINT), sp(spec, SP_ASK_ROOM), STEP_ASK_FUN if drift else STEP_ASK_SPREAD)
     for e in range(P.d if drift else P.wide):
         ws[unsafe_offset=P.ends + s * P.wide + e] = values[unsafe_offset=e]
+
+
+@always_inline
+def _asked_point(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, s: Int, first: Int, h: Float32, point: UF32P):
+    """Stage s's time and state into the words of an ask's point; of a gradient's call (lane w1265), whose replays take every
+    number of a program from the point, args behind them and a cotangent of zeros: one compare of whole numbers for sdeint's."""
+    _load_stage(prm, ws, P, s, first, h, point)
+    var words = sp(spec, SP_ASK_POINT)
+    if words == 1 + P.d:
+        return
+    var args = prm.unsafe_offset(sp(spec, SP_ARGS))
+    for e in range(P.k):
+        point[unsafe_offset=1 + P.d + e] = args[unsafe_offset=e]
+    for e in range(1 + P.d + P.k, words):
+        point[unsafe_offset=e] = Float32(0)
+
+
+@always_inline
+def _asked_pull(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, s: Int, first: Int, h: Float32, drift: Bool, cotangent: Int, count: Int,
+                moved: Float32) -> UF32P:
+    """Lane w1265: ONE PULL of f (`drift`) or g at stage s's time and state, that state `moved` along P.along (0: where it is), by the
+    `count` words of ws[cotangent ..]: the gradient in the time, the d components and the k args, from the path's tape; zeros where
+    it has none."""
+    var scr = ws.unsafe_offset(P.scr_f)
+    var point = step_point(scr)
+    _asked_point(spec, prm, ws, P, s, first, h, point)
+    if moved != Float32(0):
+        for i in range(P.d):
+            point[unsafe_offset=1 + i] = uadd(point[unsafe_offset=1 + i], umul(moved, ws[unsafe_offset=P.along + i]))
+    var behind = 1 + P.d + P.k
+    for e in range(count):
+        point[unsafe_offset=behind + e] = ws[unsafe_offset=cotangent + e]
+    return step_ask(prm, scr, sp(spec, SP_ASK_POINT), sp(spec, SP_ASK_ROOM), STEP_ASK_PULLS + (STEP_ASK_FUN if drift else STEP_ASK_SPREAD))
 
 
 @always_inline
@@ -245,14 +280,15 @@ def _asked_bend(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, first: Int, h: Fl
     the directions are the rows' own; zeros where the tape has none."""
     var diagonal = sp(spec, SP_DIAGONAL) != 0
     var scr = ws.unsafe_offset(P.scr_f)
-    _load_stage(prm, ws, P, 1, first, h, step_point(scr))
-    var rows = step_ask(prm, scr, 1 + P.d, sp(spec, SP_ASK_ROOM), STEP_ASK_SLOPES + STEP_ASK_SPREAD)
+    _asked_point(spec, prm, ws, P, 1, first, h, step_point(scr))
+    var rows = step_ask(prm, scr, sp(spec, SP_ASK_POINT), sp(spec, SP_ASK_ROOM), STEP_ASK_SLOPES + STEP_ASK_SPREAD)
+    var across = sp(spec, SP_ASK_WIDE)  # (a row holds args' slopes too in a gradient's call)
     for j in range(1 if diagonal else P.m):
         _direction(ws, P, diagonal, j)
         for i in range(P.d):
             var sum = Float32(0)
             for k in range(1 if diagonal else P.m):
-                var row = (i if diagonal else i * P.m + k) * (1 + P.d) + 1
+                var row = (i if diagonal else i * P.m + k) * across + 1
                 var slope = Float32(0)
                 for e in range(P.d):
                     slope = uadd(slope, umul(rows[unsafe_offset=row + e], ws[unsafe_offset=P.along + e]))
@@ -341,15 +377,117 @@ def sd_step[ASKS: Bool = False](spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: 
             _bend(spec, prm, ws, P, dst)
 
 
-def sd_pull(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int, dst: Int,
-            makes_only: Bool):
+@always_inline
+def _gather_asked(ws: UF32P, P: SdPlace, slopes: UF32P):
+    """`_gather` of a pull's answer (`_asked_pull`)."""
+    for i in range(P.d):
+        ws[unsafe_offset=P.next + i] = uadd(ws[unsafe_offset=P.next + i], slopes[unsafe_offset=1 + i])
+    for e in range(P.k):
+        ws[unsafe_offset=P.theta + e] = uadd(ws[unsafe_offset=P.theta + e], slopes[unsafe_offset=1 + P.d + e])
+
+
+def _asked_bend_back(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, first: Int, h: Float32):
+    """Lane w1265: `_bend_back` of a g that calls the library. The reverse sweep of C is one pull at the step's start. Its derivative along
+    the direction u, exact there by `um_backward_tangent`, is a second derivative of the function, for which a replay gives the
+    difference of two pulls, (pull(y + e u) - pull(y - e u)) / 2 e, e = eps^(1/3) max(1, |y|) / |u| in the largest component: about four
+    digits of that one term, which is of the size of a step (optimize/difference_body.mojo has the same rule for a Hessian's
+    product). The cotangent C stands in the words behind the asking scratch, which the ordinary backward pass has for f's adjoints."""
+    var diagonal = sp(spec, SP_DIAGONAL) != 0
+    var bars = P.bars + P.wide
+    var cot = P.scr_f + sp(spec, SP_F_SLOTS) + P.k  # (behind the kept args' part: `_asked_sweep`)
+    var count = P.d if diagonal else P.wide
+    var largest = Float32(1)
+    for i in range(P.d):
+        var v = ws[unsafe_offset=P.x + P.d + i]
+        var size = -v if v < Float32(0) else v
+        if size > largest:
+            largest = size
+    for j in range(1 if diagonal else P.m):
+        for i in range(P.d):
+            var given = ws[unsafe_offset=P.lam + i]
+            if diagonal:
+                ws[unsafe_offset=cot + i] = given
+                continue
+            for k in range(P.m):
+                ws[unsafe_offset=cot + i * P.m + k] = umul(given, ws[unsafe_offset=P.inner + j * P.m + k])
+        var here = _asked_pull(spec, prm, ws, P, 1, first, h, False, cot, count, Float32(0))
+        for i in range(P.d):
+            var slope = here[unsafe_offset=1 + i]
+            if diagonal:
+                ws[unsafe_offset=bars + i] = uadd(ws[unsafe_offset=bars + i], umul(slope, ws[unsafe_offset=P.inner + i]))
+            else:
+                ws[unsafe_offset=bars + i * P.m + j] = uadd(ws[unsafe_offset=bars + i * P.m + j], slope)
+        _direction(ws, P, diagonal, j)
+        var reach = Float32(0)
+        for i in range(P.d):
+            var u = ws[unsafe_offset=P.along + i]
+            var size = -u if u < Float32(0) else u
+            if size > reach:
+                reach = size
+        if not (reach > Float32(0)):  # (no direction: its derivative is 0)
+            continue
+        var e = udiv(umul(Float32(4.92156660115185e-03), largest), reach)
+        var twice = uadd(e, e)
+        for side in range(2):  # small-loop(the two sides)
+            var slopes = _asked_pull(spec, prm, ws, P, 1, first, h, False, cot, count, e if side == 0 else -e)
+            for i in range(P.d + P.k):
+                var part = udiv(slopes[unsafe_offset=1 + i], twice)
+                var dst = P.next + i if i < P.d else P.theta + i - P.d
+                ws[unsafe_offset=dst] = uadd(ws[unsafe_offset=dst], part if side == 0 else -part)
+
+
+def _asked_sweep(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, first: Int, ticks: Int):
+    """Lane w1265: what `sd_pull` does behind the step made again, of programs that call the library: the stages last to first, each
+    ONE pull of its program with the gradient in its values (`_asked_pull`), from the path's tape. A stage whose values no
+    gradient reaches is not asked. Where the tape does not answer every ask, P.lam and P.theta are left as the step found them."""
+    var h = sd_length(prm, ticks)
+    var row = stage_words(P.stages)
+    var before = P.scr_f + sp(spec, SP_F_SLOTS)  # args' part as the step found it
+    for e in range(P.k):
+        ws[unsafe_offset=before + e] = ws[unsafe_offset=P.theta + e]
+    _zero(ws, P.bars, P.stages * P.wide)
+    for i in range(P.d):
+        ws[unsafe_offset=P.next + i] = ws[unsafe_offset=P.lam + i]
+    for r in range(P.stages):  # small-loop(the stages)
+        _share_back(spec, prm, ws, P, r, P.tab + P.stages * row + r * SD_PARTS, h, P.lam)
+    if sp(spec, SP_MILSTEIN) != 0:
+        _asked_bend_back(spec, prm, ws, P, first, h)
+    for back in range(P.stages):  # small-loop(the stages, the last first)
+        var s = P.stages - 1 - back
+        var drift = _drifts(prm, P, s)
+        var bars = P.bars + s * P.wide
+        var count = P.d if drift else P.wide
+        var reached = False
+        for e in range(count):
+            reached = reached or ws[unsafe_offset=bars + e] != Float32(0)  # (true of a NaN)
+        if not reached:
+            continue
+        var slopes = _asked_pull(spec, prm, ws, P, s, first, h, drift, bars, count, Float32(0))
+        _gather_asked(ws, P, slopes)
+        for i in range(P.d):
+            ws[unsafe_offset=P.along + i] = slopes[unsafe_offset=1 + i]
+        for r in range(s):  # small-loop(the earlier stages)
+            _share_back(spec, prm, ws, P, r, P.tab + s * row + STAGE_HEAD + r * SD_PARTS, h, P.along)
+    if step_asked(ws.unsafe_offset(P.scr_f)):
+        for e in range(P.k):
+            ws[unsafe_offset=P.theta + e] = ws[unsafe_offset=before + e]
+        return
+    for i in range(P.d):
+        ws[unsafe_offset=P.lam + i] = ws[unsafe_offset=P.next + i]
+
+
+def sd_pull[ASKS: Bool = False](spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int,
+                                dst: Int, makes_only: Bool):
     """`sd_step` backward: P.lam, the gradient in the step's end, becomes the gradient in its start; P.theta gains args' part.
     The step is made again into ws[dst ..] first (P.whole, for a step taken backward). `makes_only` (lane w1224): that
     is all: the step's end is a state of the backward pass's window (sde/solve_body.mojo THE KEPT STATES), and P.lam and
     P.theta are left as they are. ONE body for both, so that the backward pass's kernel holds the step once (a second
     site of `sd_step` there would be a second copy of it in a Metal kernel: AGENTS.md part 6 on a kernel's inlined size)."""
-    sd_step(spec, prm, ws, iw, P, b, y_at, first, ticks, dst)
+    sd_step[ASKS](spec, prm, ws, iw, P, b, y_at, first, ticks, dst)
     if makes_only:
+        return
+    comptime if ASKS:  # (lane w1265: f and g call the library)
+        _asked_sweep(spec, prm, ws, P, first, ticks)
         return
     var h = sd_length(prm, ticks)
     var row = stage_words(P.stages)

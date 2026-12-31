@@ -17,7 +17,9 @@ from core.launch_words import launch_tid
 from core.session_context import sequence_ctx
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_i32_into, transfer_upload_list
 from max.gpu.host import DeviceBuffer, DeviceContext
-from optimize.elementwise_body import EIPtr, ew_publish, ew_pull, ew_pull_words, ew_run, ew_slope, ew_spread
+from optimize.elementwise_body import (
+    EIPtr, EW_CURVE_ASKS, ew_curve, ew_publish, ew_pull, ew_pull_words, ew_run, ew_slope, ew_spread,
+)
 from optimize.elementwise_call import ElementCall
 from optimize.elementwise_words import (
     EW_BRACKET_MINIMUM, EW_BRACKET_ROOT, EW_GOES, EW_MINIMUM, EW_NO_FACTOR, EW_ROOT, EW_TURNS, EW_WORDS, IE_LEN, ew_finds,
@@ -93,14 +95,23 @@ def ew_slope_kernel[W: DType, EV: Int](plan: MutPointer[Scalar[W], MutAnyOrigin]
     ew_slope[W, EV](plan, inp.unsafe_offset(t * Int(stride)), ws.unsafe_offset(t * Int(words)), Int(args))
 
 
-def ew_pull_kernel[MINIMUM: Bool, W: DType](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
+def ew_curve_kernel[W: DType, EV: Int](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
+                                       ws: MutPointer[Scalar[W], MutAnyOrigin], stride: Int32, words: Int64, args: Int32,
+                                       count: Int32):
+    var t = launch_tid()
+    if t >= Int(count):
+        return
+    ew_curve[W, EV](plan, inp.unsafe_offset(t * Int(stride)), ws.unsafe_offset(t * Int(words)), Int(args))
+
+
+def ew_pull_kernel[MINIMUM: Bool, W: DType, ASKS: Bool = False](plan: MutPointer[Scalar[W], MutAnyOrigin], inp: MutPointer[Scalar[W], MutAnyOrigin],
                                             ws: MutPointer[Scalar[W], MutAnyOrigin], dst: MutPointer[Scalar[W], MutAnyOrigin],
                                             stride: Int32, words: Int64, args: Int32, valued: Int32, first: Int64, count: Int32,
                                             elements: Int64):
     var t = launch_tid()
     if t >= Int(count):
         return
-    ew_pull[MINIMUM, W](plan, inp.unsafe_offset(t * Int(stride)), ws.unsafe_offset(t * Int(words)), Int(args),
+    ew_pull[MINIMUM, W, ASKS](plan, inp.unsafe_offset(t * Int(stride)), ws.unsafe_offset(t * Int(words)), Int(args),
                         valued != Int32(0), dst, Int(first) + t, Int(elements))
 
 
@@ -258,7 +269,7 @@ def _pull[MINIMUM: Bool, W: DType, ASKS: Bool = False](call: ElementCall[W], mut
     var words = ew_pull_words(call.slots, 1 + call.args)
     var most = opt_range(share * (call.stride + words), elements)
     comptime if ASKS:
-        most = points_span(elements, 1, most)
+        most = points_span(elements, EW_CURVE_ASKS if MINIMUM else 1, most)
     var plan = transfer_upload_list[W](ctx, call.plan, len(call.plan), len(call.plan))
     var inputs = _Inputs[W](ctx, call, most)
     var ws = ctx.enqueue_create_buffer[W](most * words)
@@ -267,15 +278,24 @@ def _pull[MINIMUM: Bool, W: DType, ASKS: Bool = False](call: ElementCall[W], mut
     while first < elements:  # driver-loop: over the ranges of a call (one unless it is huge)
         var count = min(most, elements - first)
         inputs.spread(ctx, call, first, count)
-        comptime if ASKS:
-            ctx.enqueue_function[ew_slope_kernel[W, EV_ASK]](
+        comptime if ASKS and MINIMUM:  # (lane w1265: three gradients an element for the second derivative)
+            ctx.enqueue_function[ew_curve_kernel[W, EV_ASK]](
                 plan.unsafe_ptr(), inputs.words.unsafe_ptr(), ws.unsafe_ptr(), Int32(call.stride), Int64(words), Int32(call.args),
                 Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
             replay[0].answer[W](ws, count, words, True)
-        ctx.enqueue_function[ew_slope_kernel[W, EV_TAKE if ASKS else EV_PLAN]](
-            plan.unsafe_ptr(), inputs.words.unsafe_ptr(), ws.unsafe_ptr(), Int32(call.stride), Int64(words), Int32(call.args),
-            Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
-        ctx.enqueue_function[ew_pull_kernel[MINIMUM, W]](
+            ctx.enqueue_function[ew_curve_kernel[W, EV_TAKE]](
+                plan.unsafe_ptr(), inputs.words.unsafe_ptr(), ws.unsafe_ptr(), Int32(call.stride), Int64(words), Int32(call.args),
+                Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+        else:
+            comptime if ASKS:
+                ctx.enqueue_function[ew_slope_kernel[W, EV_ASK]](
+                    plan.unsafe_ptr(), inputs.words.unsafe_ptr(), ws.unsafe_ptr(), Int32(call.stride), Int64(words), Int32(call.args),
+                    Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+                replay[0].answer[W](ws, count, words, True)
+            ctx.enqueue_function[ew_slope_kernel[W, EV_TAKE if ASKS else EV_PLAN]](
+                plan.unsafe_ptr(), inputs.words.unsafe_ptr(), ws.unsafe_ptr(), Int32(call.stride), Int64(words), Int32(call.args),
+                Int32(count), grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
+        ctx.enqueue_function[ew_pull_kernel[MINIMUM, W, ASKS]](
             plan.unsafe_ptr(), inputs.words.unsafe_ptr(), ws.unsafe_ptr(), pulled.unsafe_ptr(), Int32(call.stride), Int64(words),
             Int32(call.args), Int32(1 if call.valued else 0), Int64(first), Int32(count), Int64(elements),
             grid_dim=(_grid(count), 1, 1), block_dim=(_TPB, 1, 1))
@@ -290,12 +310,14 @@ def _pull[MINIMUM: Bool, W: DType, ASKS: Bool = False](call: ElementCall[W], mut
 
 
 def ew_pull_device[W: DType](call: ElementCall[W]) raises:
-    """The gradient in args of the call's roots or minima (of a program that calls functions of the library: of roots, as the
-    entry admits)."""
+    """The gradient in args of the call's roots or minima."""
     var replay = List[PointsDevice]()
     if len(call.asked) > 0:
         replay.append(PointsDevice(call.asked[0].copy(), call.where, sequence_ctx()))
-        _pull[False, W, True](call, replay)
+        if call.minimum:
+            _pull[True, W, True](call, replay)
+        else:
+            _pull[False, W, True](call, replay)
     elif call.minimum:
         _pull[True, W](call, replay)
     else:
