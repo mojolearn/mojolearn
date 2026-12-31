@@ -55,9 +55,25 @@ def test_one_case_per_shape_and_every_value_away_from_its_default():
         assert heads[0] == "function " + c["path"]
         assert len({tuple(a["data"]) if a["rank"] == 1 else str(a["data"]) for a in c["arrays"]}) == len(c["arrays"])
         for v in c["values"]:
-            assert "value " + v["name"] in heads
+            assert ("array " if v["name"] in c["numbers"] else "value ") + v["name"] in heads
     paths = {a["path"] for a in data["answers"]}
     assert {c["path"] for c in data["functions"]} <= paths
+
+
+def test_a_number_given_for_an_array_is_expected_among_the_arrays():
+    # one function gives its "or_number" array as a named number, which the record shows as an array of that sum; another
+    # of the same kind gives the array itself. By hand: x at rank 1, [1, 2, 3]; mu the number 0.5
+    def f(name):
+        return {"path": "m." + name, "module": "m", "name": name, "params": [], "signature": [
+                    {"name": n, "array": True, "keyword_only": False} for n in ("x", "mu")],
+                "arrays": [{"name": "x", "rank": "any"}, {"name": "mu", "rank": "any", "optional": True, "or_number": True}],
+                "outputs": [{"name": "y", "kind": "data", "dtype": "F32", "rank": 1}]}
+    named, given = gen_expected_calls.build({"functions": [f("a"), f("b"), f("c")]})["functions"]
+    assert named["path"] == "m.a" and named["numbers"] == ["mu"] and [a["name"] for a in named["arrays"]] == ["x"]
+    assert named["values"] == [{"name": "mu", "kind": "float", "value": 0.5, "required": False}]
+    assert named["expect"] == [["function m.a", []], ["array x", ["rank=1", "shape=3", "sum=6"]], ["array mu", ["sum=0.5"]]]
+    assert named["session"][1] == ["value arguments", ["tx,#1", "tmu,f0.5"]]
+    assert given["path"] == "m.b" and given["numbers"] == [] and [a["name"] for a in given["arrays"]] == ["x", "mu"]
 
 
 def test_a_result_class_function_is_answered_and_never_a_typed_case():

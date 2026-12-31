@@ -1907,6 +1907,8 @@ def function_plan(f):
                                if isinstance(o.get("state_family"), str)],
         # the arrays the signature names (a C-only part is no argument), in the arrays' order
         "signature_arrays": [array_plan(a) for a in f.get("arrays") or [] if a.get("name") in signature_arrays],
+        # the named values that go to the core among the arrays (`numbers_named`; [] but in a typed language's plan)
+        "numbers": list(f.get("numbers") or []),
         "python_required": list(f.get("python_required") or []),
         # the result class's parts: [(attribute, [(field, name)])] (a list of fields names each as itself)
         "result_class_parts": parts,
@@ -1946,6 +1948,39 @@ def function_plan(f):
         "structured_params": [(p.get("name", ""), p.get("value", "")) for p in f.get("params") or []
                               if param_plan(p)["structured"]],
     })
+
+
+def numbers_named(f, constants):
+    """Function `f` of the manifest as a TYPED language offers it: an array that also takes one number (the schema's
+    "or_number": an orbit's mu) is the NAMED NUMBER its callers write, at its place in the signature and with its default,
+    and no positional array. The parameter made of it holds the array's own entry under "array_form": a language offers
+    the array beside the number, by the same name, in its own form. The runtime hands the core an array of rank 0 for a number
+    (a value named in "numbers" goes among the arrays), and nothing for a default left as it is, which is the core's own.
+    `f` itself, not copied, when it has no such array. `constants`: {a public constant's name: its value}."""
+    held = {a["name"]: a for a in f.get("arrays") or [] if a.get("or_number")}
+    if not held:
+        return f
+    signature = [dict(s, array=False) if s["name"] in held else s for s in f["signature"]]
+    order = [s["name"] for s in signature]
+    params = list(f.get("params") or [])
+    for name in sorted(held, key=order.index, reverse=True):  # (the last first: each goes before the value that follows it)
+        after = set(order[order.index(name) + 1:])
+        at = next((k for k, p in enumerate(params) if p["name"] in after), len(params))
+        params.insert(at, {"name": name, "type": "number", "value": "float", "doc": held[name].get("doc", ""),
+                           "default": number_text(held[name].get("default_python"), constants), "array_form": held[name]})
+    return dict(f, arrays=[a for a in f["arrays"] if a["name"] not in held], params=params, signature=signature,
+                numbers=[n for n in order if n in held])
+
+
+def number_text(text, constants):
+    """The number that a "default_python" states: a literal's, or a public constant's."""
+    if text in constants:
+        return constants[text]
+    return float(text)
+
+
+#: what a typed language says of a named number that is also an array; each adds its own form of the array
+OR_ARRAY = " Or an array: "
 
 
 def one_state(f):
@@ -2082,6 +2117,20 @@ def manifest_facts_check(manifest):
     unknown = sorted(set(manifest["ops_keep_state"]) - set(manifest["op_codes"]))
     if unknown:
         raise ValueError("the manifest's ops_keep_state names operations op_codes does not: %s" % ", ".join(unknown))
+
+
+#: the languages whose compiler tells a number from an array (`numbers_named`); in every other one an argument that takes
+#: both takes both under its one name
+TYPED = ("cpp", "go", "rust", "lean")
+
+
+def language_plans(language, manifest, conformance=None, function_conformance=None):
+    """`build_plans` for one language: a typed one's functions as `numbers_named` gives them."""
+    if language not in TYPED:
+        return build_plans(manifest, conformance, function_conformance)
+    constants = {c["name"]: c["value"] for c in manifest.get("constants") or [] if _is_number(c.get("value"))}
+    return build_plans(dict(manifest, functions=[numbers_named(f, constants) for f in manifest.get("functions") or []]),
+                       conformance, function_conformance)
 
 
 def build_plans(manifest, conformance=None, function_conformance=None):

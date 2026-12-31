@@ -333,6 +333,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # lane w779 (manifest only): an ARRAY LIST that is mostly ONE array: an adapter takes one array itself, or its
               # language's tuple of arrays (SciPy's xi: points (..., D), or a tuple of D coordinate arrays)
               "or_array",
+              # (manifest only) an optional array that also takes ONE NUMBER, its default a number ("default_python"): an
+              # orbit's constants (mu=GM_EARTH). A typed language offers it as the named number, and the array beside it
+              # (adapter_templates/plan.py `numbers_named`); the core gets an array of rank 0
+              "or_number",
               # lane thin5-core (D3; was python_capi `_chains`): a "[a,b] or [a,b,c]" array taken at ANY rank 2 .. 8,
               # its axes past the second folded into c (their product; 1 for rank 2) (FunctionArraySpec.fold_tail)
               "fold_tail",
@@ -2231,6 +2235,10 @@ def check_array(gen, f, a, w, req):
         # buffers, clip_grad_norm_'s grads; lane w3-core: a cast item is written back after the call, never from C128)
     if "default_python" in a and (not isinstance(a["default_python"], str) or not a.get("optional")):
         gen.problem(w, "default_python is the Python default's text, on an optional array")
+    if "or_number" in a and (a["or_number"] is not True or not a.get("optional") or a.get("shape") != "[...]"
+                             or "default_python" not in a or any(k in a for k in ("list", "inplace", "sparse", "part_of"))):
+        gen.problem(w, "or_number takes true, on an optional \"[...]\" array the entry only reads, whose default_python is "
+                       "its number (one number is an array of rank 0)")
     if "none_positional" in a and (a["none_positional"] is not True or not a.get("optional")):
         # audit-p3-f4 SN-NP: Python takes it positionally with no default and accepts None
         gen.problem(w, "none_positional takes true, on an optional array")
@@ -3328,6 +3336,8 @@ def manifest_array(a):
         out["sparse"] = dict(a["sparse"])
     if a.get("none_positional"):
         out["none_positional"] = True
+    if a.get("or_number"):
+        out["or_number"] = True  # (an adapter: its named number, or the array)
     if a.get("positions"):
         out["positions"] = True  # (2026-12-16) row positions the caller gives, in its index base; the core takes them
     if a.get("positions_none"):

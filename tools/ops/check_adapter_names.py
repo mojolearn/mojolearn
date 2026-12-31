@@ -100,7 +100,7 @@ def _check_language(args):
     """One worker: one language over the manifest files (read in the worker, so only paths cross processes)."""
     lang, paths = args
     manifest, conformance, function_conformance = _load(paths)
-    return lang, check_plans(lang, plan.build_plans(manifest, conformance, function_conformance))
+    return lang, check_plans(lang, plan.language_plans(lang, manifest, conformance, function_conformance))
 
 
 def check_files(langs=None, paths=(MANIFEST, CASES), workers=None):

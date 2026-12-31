@@ -16,7 +16,8 @@ that differs. (tools/ops/method_bodies.py, which says which functions no languag
 
 THE CASE SET: one function per distinct signature shape and one class per distinct shape of settings, the first of
 each in manifest order (a shape: the count of positional arrays, a keyword array, the value kinds of the required and
-the optional settings, an estimator setting, a class count, several outputs, a RESULT output, a scalar output). A
+the optional settings, an estimator setting, a class count, several outputs, a RESULT output, a scalar output; and one
+function whose array that also takes a number, the schema's "or_number", is given a named number: `numbers`). A
 function or class whose required forms are outside the plain ones below is not a case (its forms are the hand-written
 forms tests' stub.* cases), nor is a function that is the body of a class's method (no public name to call). Every language's typed test calls EVERY case; a case a language cannot make is listed in
 src/capi/tests/stand_in/forms_exclusions.json with its reason, never filtered away.
@@ -266,11 +267,15 @@ def session_calls(manifest, functions):
             "array": array, "several": several}
 
 
-def function_case(f, answering=False):
+def function_case(f, answering=False, numbers=False):
     """Function `f` of the schema as a case, or None (module note). ANSWERING (`answer_of`): a function whose answer
     is a result class (a mapping or object of its plain outputs, built by each adapter from the fields) is answered by
-    the stand-in like any other; it is still no typed case."""
+    the stand-in like any other; it is still no typed case. NUMBERS: each array that also takes one number (the schema's
+    "or_number") is given as a named number, 0.5, 1.5, ..; None for a function with no such array."""
     path = f.get("path") or ""
+    named = [a["name"] for a in f.get("arrays") or [] if a.get("or_number")] if numbers else []
+    if numbers and not named:
+        return None
     if path.startswith("stub.") or any(f.get(m) for m in FUNCTION_MARKS) or (
             isinstance(f.get("result_class"), dict) and not answering):
         return None
@@ -286,7 +291,7 @@ def function_case(f, answering=False):
         name = s.get("name")
         if s.get("array"):
             a = arrays.get(name)
-            if a is None:
+            if a is None or name in named:
                 continue
             positional = (not a.get("optional") and not a.get("none_positional")) or name in python_required
             rank = array_rank(a) if not any(a.get(m) for m in ARRAY_MARKS) else None
@@ -309,7 +314,9 @@ def function_case(f, answering=False):
     if not outputs or any(o is None for o in outputs):
         return None
     values = [(n, k, v, True) for n, k, v in req] + [(n, k, v, False) for n, k, v in opt]
-    shape = [min(sum(1 for s in sent if s[1] == "positional"), 3), keyword_sent, sorted(k for _n, k, _v in req),
+    values += [(n, "float", 0.5 + k, False) for k, n in enumerate(named)]
+    shape = ["numbers"] if named else [
+             min(sum(1 for s in sent if s[1] == "positional"), 3), keyword_sent, sorted(k for _n, k, _v in req),
              sorted(k for _n, k, _v in opt), any(k == "estimator" for _n, k, _v, _r in values),
              any(p.get("name") in ("n_classes", "classes") for p in f.get("params") or []), len(outputs) > 1,
              any(o["kind"] != "scalar" for o in outputs), any(o["kind"] == "scalar" for o in outputs)]
@@ -323,9 +330,10 @@ def function_case(f, answering=False):
                             "inplace": bool(arrays[name].get("inplace"))})
         expect.append(["array " + name, ["rank=%d" % rank, "shape=" + ("2x2" if rank == 2 else "3"),
                                          "sum=" + number(total)]])
-    expect += [expect_value(n, k, v) for n, k, v, _r in values]
+    # (a number given for an array reaches the core among the arrays, an array that holds it)
+    expect += [["array " + n, ["sum=" + number(v)]] if n in named else expect_value(n, k, v) for n, k, v, _r in values]
     return {"path": path, "module": f.get("module", ""), "name": f.get("name", ""), "shape": shape,
-            "arrays": case_arrays,
+            "arrays": case_arrays, "numbers": named,
             "values": [{"name": n, "kind": k, "value": v, "required": r} for n, k, v, r in values],
             "outputs": outputs, "expect": expect, "session": session_expect(path, case_arrays, values)}
 
@@ -354,12 +362,14 @@ def estimator_case(e):
 
 
 def first_per_shape(cases):
+    """The first case of each shape, and of each function or class one case (a function given a number for an array has two
+    forms: the next function shows the other)."""
     out, seen = [], set()
     for c in cases:
-        key = json.dumps(c["shape"], sort_keys=True)
-        if c is None or key in seen:
+        key, name = json.dumps(c["shape"], sort_keys=True), c.get("path") or c.get("name")
+        if key in seen or (name,) in seen:
             continue
-        seen.add(key)
+        seen |= {key, (name,)}
         out.append(c)
         if len(out) >= MAX_CASES:
             break
@@ -393,7 +403,8 @@ def build(manifest):
     served = manifest.get("functions") or []
     # (a class's method body is a public function of no language, or not of Python: its call is the class's method)
     bodies = set(method_bodies(served)) | set(method_bodies(served, class_forms=True))
-    functions = first_per_shape([c for c in (function_case(f) for f in served if f.get("path") not in bodies) if c])
+    functions = first_per_shape([c for f in served if f.get("path") not in bodies
+                                 for c in (function_case(f, numbers=True), function_case(f)) if c])
     answers = [a for a in (answer_of(f) for f in manifest.get("functions") or []) if a]
     seen, unique = set(), []
     for a in answers:  # (a path the manifest lists twice is answered once)
