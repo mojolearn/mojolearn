@@ -45,12 +45,13 @@ from signal.filter_forms import BAD_COEFFICIENTS, states_shaped
 from signal.fir_design import fir_equiripple, fir_least_squares, fir_sampled
 from signal.form_cells import (
     FC_CHANGE, FC_CHANGE_ROOTS, FC_FRACTIONS, FC_GROUPS, FC_NORMAL, FC_PAIR, FC_POLYNOMIALS, FC_ROOTS, FC_SECTION_GAIN,
-    FC_SECTION_ROOTS, FC_SECTIONS, FC_STATE, FC_STATES, FC_TRANSFER, FC_TRIM, FC_UNSLOW, FC_WHOLE, FH_BAD, FH_COLS, FH_DEN,
+    FC_SECTION_ROOTS, FC_SECTIONS, FC_STATE, FC_STATES, FC_TRIM, FC_UNSLOW, FC_WHOLE, FH_BAD, FH_COLS, FH_DEN,
     FH_GAIN, FH_GROUPS, FH_K, FH_PAIRING, FH_REAL, FH_ROOTS, FH_ROOTS_STATUS, FH_SECTIONS, FH_STATES, FH_STATUS,
     FORM_BILINEAR, FORM_HEAD, FS_OK, SECTION_ROOM, form_change_length, form_change_words, form_fractions_words,
     form_roots_words, form_sections_words, form_transfer_words, form_whole_words,
 )
 from signal.form_run import FORM_PAIRS, FORM_REALS, FORM_WORDS, FormRun, form_refused
+from signal.form_steps import FQ_TRANSFER
 from signal.result_put import put_complex, put_f64, put_int, put_number, put_vector
 from signal.sig_math import C64, PI64, m64
 from signal.table_windows import point_window
@@ -523,7 +524,7 @@ def _system_forms[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr) raises
         var x = _array(a, q, k)
         t.numbers(at, x)
         at += _count(x)
-    t.run.run[FC_TRANSFER](1, 4 * n * n * (n + outputs), StepArgs(given, n, inputs, outputs, which, num, room, 1 if roots else 0))
+    t.run.team[FQ_TRANSFER](StepArgs(given, n, inputs, outputs, which, num, room, 1 if roots else 0))
     if not roots:
         var r = _fields([String("num"), String("den")], [FN_F64, FN_F64])
         t.answer(r, 0, num, [outputs, line], FORM_WORDS)

@@ -23,9 +23,10 @@ from core.native_descriptor_call import native_descriptor_report
 from signal.design_cells import StepArgs
 from signal.filter_forms import matrix_shaped
 from signal.form_cells import (
-    FC_NORMAL, FC_PAIR, FC_TRANSFER, FH_COLS, FH_DEN, FH_GAIN, FH_NORM, FH_ROOTS, FH_STATUS, FORM_HEAD, form_transfer_words,
+    FC_NORMAL, FC_PAIR, FH_COLS, FH_DEN, FH_GAIN, FH_NORM, FH_ROOTS, FH_STATUS, FORM_HEAD, form_transfer_words,
 )
 from signal.form_run import FORM_PAIRS, FORM_REALS, FORM_WORDS, FormRun, form_refused
+from signal.form_steps import FQ_TRANSFER
 from signal.lti_fn import (
     respond, respond_frequencies, respond_steps, respond_steps_frequencies, simulate_input, simulate_steps, to_discrete,
 )
@@ -254,8 +255,7 @@ def _changed[DEVICE: Bool](operation: Int, a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr
         var t = FormRun[DEVICE](room + form_transfer_words(s.n, s.outputs), many)
         if s.form == 4:
             hand_over(t, given, s.t, s.at, s.words())
-            t.run.run[FC_TRANSFER](1, 4 * s.n * s.n * (s.n + s.outputs),
-                                   StepArgs(given, s.n, s.inputs, s.outputs, which, made_words, room, 0))
+            t.run.team[FQ_TRANSFER](StepArgs(given, s.n, s.inputs, s.outputs, which, made_words, room, 0))
             t.run.run[FC_PAIR](many, 2 * many, StepArgs(made_words, pairs))
         else:
             hand_over(t, pairs, s.t, s.b_pairs, 2 * many)

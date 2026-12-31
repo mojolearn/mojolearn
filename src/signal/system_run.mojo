@@ -21,10 +21,11 @@ from core.fn_entry_kit import FN_C128, FN_F64, FnArray, FnIntPtr, fn_shape_text
 from signal.design_cells import DC_COPY, StepArgs
 from signal.filter_forms import matrix_shaped, states_shaped
 from signal.form_cells import (
-    FC_NORMAL, FC_PAIR, FC_POLYNOMIALS, FC_REAL, FC_ROOTS, FC_SPAN, FC_STATES, FC_TRANSFER, FC_UNSLOW, FH_DEN, FH_NORM,
+    FC_NORMAL, FC_PAIR, FC_POLYNOMIALS, FC_REAL, FC_ROOTS, FC_SPAN, FC_STATES, FC_UNSLOW, FH_DEN, FH_NORM,
     FH_ROOTS, FH_ROOTS_STATUS, FH_STATES, FH_STATUS, FORM_HEAD, form_roots_words, form_spaced, form_transfer_words,
 )
 from signal.form_run import FormRun, form_refused
+from signal.form_steps import FQ_TRANSFER
 from signal.design_words import zpk2tf_ws_words
 from signal.more_cells import LTI_BLOCK
 from signal.more_request import mo_array
@@ -367,8 +368,7 @@ struct SystemRoots[DEVICE: Bool](Movable):
         self.t = FormRun[Self.DEVICE](self.more + 2, 1)
         if states:
             hand_over(self.t, given, s.t, s.at, s.words())
-            self.t.run.run[FC_TRANSFER](1, 8 * s.n * s.n * (s.n + 1),
-                                        StepArgs(given, s.n, s.inputs, 1, which, coefficients, room, 1))
+            self.t.run.team[FQ_TRANSFER](StepArgs(given, s.n, s.inputs, 1, which, coefficients, room, 1))
             self.t.run.run[FC_PAIR](cols + count, 2 * (cols + count), StepArgs(coefficients, pairs))
         else:
             hand_over(self.t, pairs, s.t, s.b_pairs, 2 * (cols + count))
@@ -416,7 +416,7 @@ def slowest_mode[DEVICE: Bool](mut s: SystemRun[DEVICE]) raises -> Float64:
     var room = p + 2 * line
     var t = FormRun[DEVICE](room + max(form_roots_words(line), form_transfer_words(s.n, 0)), 1)
     hand_over(t, given, s.t, s.at, s.words())
-    t.run.run[FC_TRANSFER](1, 4 * s.n * s.n * s.n, StepArgs(given, s.n, s.inputs, 0, 0, den, room, 1))
+    t.run.team[FQ_TRANSFER](StepArgs(given, s.n, s.inputs, 0, 0, den, room, 1))
     t.run.run[FC_PAIR](line, 2 * line, StepArgs(den, pairs))
     t.run.put(FH_DEN, [UInt64(line)])
     t.run.run[FC_ROOTS](1, 1000 * line * line, StepArgs(0, pairs, 0, p, room - form_roots_words(line), form_roots_words(line), 1))

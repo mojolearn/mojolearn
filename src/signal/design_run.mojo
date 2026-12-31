@@ -30,6 +30,7 @@ from signal.design_steps import DesignSteps, design_sequence
 from signal.design_words import DW
 from signal.device.sig_device import _SIG_DEVCTX_SLOT
 from signal.form_cells import FC_FIRST, form_cell
+from signal.form_steps import FQ_FIRST, form_sequence
 from signal.line_cells import LC_FIRST, line_cell
 from signal.peak_cells import PK_FIRST, peak_cell
 from signal.pole_cells import PO_FIRST, PQ_FIRST, pole_cell, pole_sequence
@@ -64,8 +65,10 @@ def _cell_of[CELL: Int](e: Int, w: DW, a: StepArgs):
 
 @always_inline
 def _sequence_of[SEQUENCE: Int, S: DesignSteps](s: S, w: DW, a: StepArgs):
-    """A design's sequence, or one of place_poles'."""
-    comptime if SEQUENCE >= PQ_FIRST:
+    """A design's sequence, or one of place_poles' or of a linear system's (signal/form_steps.mojo)."""
+    comptime if SEQUENCE >= FQ_FIRST:
+        form_sequence[SEQUENCE](s, w, a)
+    elif SEQUENCE >= PQ_FIRST:
         pole_sequence[SEQUENCE](s, w, a)
     else:
         design_sequence[SEQUENCE](s, w, a)
@@ -114,10 +117,11 @@ struct DesignTeam(DesignSteps, ImplicitlyCopyable, Movable):
         dev_barrier()
 
 
-def design_team_kernel[SEQUENCE: Int](w: DW, i0: Int64, i1: Int64, i2: Int64, i3: Int64, d0: UInt64):
+def design_team_kernel[SEQUENCE: Int](w: DW, i0: Int64, i1: Int64, i2: Int64, i3: Int64, i4: Int64, i5: Int64, i6: Int64,
+                                      i7: Int64, d0: UInt64):
     """A sequence of steps on one block of threads."""
     _sequence_of[SEQUENCE](DesignTeam(Int(thread_idx.x), Int(block_dim.x)), w,
-                           StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), d0=d0))
+                           StepArgs(Int(i0), Int(i1), Int(i2), Int(i3), Int(i4), Int(i5), Int(i6), Int(i7), d0=d0))
 
 
 struct DesignCores(DesignSteps, ImplicitlyCopyable, Movable):
@@ -268,11 +272,12 @@ struct DesignRun[DEVICE: Bool](Movable):
             DesignCores().step[AFTER](w, (units + DESIGN_BLOCK - 1) // DESIGN_BLOCK, 4 * units, a)
 
     def team[SEQUENCE: Int](mut self, a: StepArgs) raises:
-        """A sequence of steps (signal/design_steps.mojo), which reads the integers i0 .. i3 and the word d0 of `a`: one
-        launch, or the host's cores step by step."""
+        """A sequence of steps (signal/design_steps.mojo), which reads the integers and the word d0 of `a`: one launch, or
+        the host's cores step by step."""
         comptime if Self.DEVICE:
             self.ctx[0].enqueue_function[design_team_kernel[SEQUENCE]](
-                self.there[0].unsafe_ptr(), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), a.d0,
+                self.there[0].unsafe_ptr(), Int64(a.i0), Int64(a.i1), Int64(a.i2), Int64(a.i3), Int64(a.i4), Int64(a.i5),
+                Int64(a.i6), Int64(a.i7), a.d0,
                 grid_dim=1, block_dim=_TPB,
             )
         else:

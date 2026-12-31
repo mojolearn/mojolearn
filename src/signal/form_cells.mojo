@@ -14,15 +14,20 @@ earlier root's error does not reach a later one. A real polynomial stays real: a
 two exactly conjugate, and divided out as one real quadratic. The roots come in the order of numpy's `sort_complex`. A root of
 multiplicity m is found to about the m-th root of float64's precision, as numpy's.
 
+WHY A POLYNOMIAL'S ROOTS ARE ONE CHAIN, a thread for each polynomial (the zeros', the poles', every section's) and no more: a root is
+searched for in what the roots before it leave. The methods that move all the roots at once (Ehrlich's and Aberth's, Weierstrass')
+give each its own rounding: a conjugate pair is then no longer exactly conjugate, and the roots of a cluster can not be told into
+pairs, while `zpk2sos`, a real polynomial made of its roots and the real parts of an answer all rest on exact pairs. The chain is a
+few thousand operations for a filter's degree; a launch of it holds as many threads as there are polynomials.
+
 A CHARACTERISTIC POLYNOMIAL (det(s I - A)) is read off the matrix brought to Hessenberg form by elimination with the largest
-pivot, by the recurrence of its leading blocks; numpy multiplies out the eigenvalues. A controller canonical form, tf2ss's, is
-Hessenberg already, so its coefficients come back exactly.
+pivot, by the recurrence of its leading blocks, a row and a coefficient a thread (signal/form_steps.mojo); numpy multiplies out the
+eigenvalues. A controller canonical form, tf2ss's, is Hessenberg already, so its coefficients come back exactly.
 
 THE HEAD: the first FORM_HEAD words of a run hold what the host decides by, a status and the counts (FH_*); a call takes them home
 once, after its steps. A step after a refused one finds counts of 0 and does nothing.
 
-A step of one element is a chain: every root is divided out of what the last one left, every column of an elimination reads the
-one before. The numbers of `StepArgs` each cell reads are named at the cell. Nothing here allocates, launches or keeps state."""
+A step of one element is a chain (a root) or a pass over a filter's few numbers. The numbers of `StepArgs` each cell reads are named at the cell. Nothing here allocates, launches or keeps state."""
 from core.d64_words import (
     D64, D64_HALF, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dfloor, dfrom_int, dgt, dle, dlog, dlt, dmax, dmul,
     dneg, dpow, dsqrt, dsub,
@@ -79,7 +84,7 @@ comptime FC_SECTION_GAIN = 197
 comptime FC_SECTIONS = 198
 comptime FC_STATES = 199
 comptime FC_POLYNOMIALS = 200
-comptime FC_TRANSFER = 201
+comptime FC_WITHIN = 201
 comptime FC_UNSLOW = 202
 comptime FC_CHANGE = 203
 comptime FC_CHANGE_ROOTS = 204
@@ -90,6 +95,15 @@ comptime FC_GROUPS = 208
 comptime FC_STATE = 209
 comptime FC_SPAN = 210
 comptime FC_SPACED = 211
+# the steps of signal/form_steps.mojo's sequences (and FC_WITHIN)
+comptime FC_BLOCK_PIVOT = 212
+comptime FC_BLOCK_BELOW = 213
+comptime FC_BLOCK_ACROSS = 214
+comptime FC_BLOCK_COEFFICIENT = 215
+comptime FC_SYSTEM_SCALED = 216
+comptime FC_NUMERATOR_START = 217
+comptime FC_NUMERATOR_TERM = 218
+comptime FC_NUMERATOR_NEXT = 219
 
 comptime _ZERO = CW(D64_ZERO, D64_ZERO)
 comptime _ONE = CW(D64_ONE, D64_ZERO)
@@ -495,75 +509,97 @@ def _polynomials(e: Int, w: DW, a: StepArgs):
     zpk2tf_unit(e, w.unsafe_offset(a.i0), 1, a.i1, a.i2, 1, w.unsafe_offset(a.i3), w.unsafe_offset(a.i4))
 
 
-def form_hessenberg(w: DW, h: Int, n: Int, b: Int, c: Int):
-    """The n x n words at h become P^-1 h P, zero below its first subdiagonal, by elimination with the largest pivot (the words there
-    are what the rounding left of the zeros: no reader reads them). Where b is not 0, the n words at b become P^-1 b and those at c
-    become c P, so C (s I - A)^-1 B is what it was."""
-    for m in range(1, n - 1):  # the states
-        var best = m
-        for i in range(m, n):  # the rows below
-            if dgt(dabs(w[unsafe_offset=h + i * n + m - 1]), dabs(w[unsafe_offset=h + best * n + m - 1])):
-                best = i
-        var pivot = w[unsafe_offset=h + best * n + m - 1]
-        if deq(pivot, D64_ZERO):
-            continue
-        if best != m:
-            for j in range(n):  # a row
-                var t = w[unsafe_offset=h + best * n + j]
-                w[unsafe_offset=h + best * n + j] = w[unsafe_offset=h + m * n + j]
-                w[unsafe_offset=h + m * n + j] = t
-            for i in range(n):  # a column
-                var t = w[unsafe_offset=h + i * n + best]
-                w[unsafe_offset=h + i * n + best] = w[unsafe_offset=h + i * n + m]
-                w[unsafe_offset=h + i * n + m] = t
-            if b != 0:
-                var t = w[unsafe_offset=b + best]
-                w[unsafe_offset=b + best] = w[unsafe_offset=b + m]
-                w[unsafe_offset=b + m] = t
-                t = w[unsafe_offset=c + best]
-                w[unsafe_offset=c + best] = w[unsafe_offset=c + m]
-                w[unsafe_offset=c + m] = t
-        for i in range(m + 1, n):  # the rows below
-            var y = ddiv(w[unsafe_offset=h + i * n + m - 1], pivot)
-            if deq(y, D64_ZERO):
-                continue
-            for j in range(n):  # a row
-                w[unsafe_offset=h + i * n + j] = dsub(w[unsafe_offset=h + i * n + j], dmul(y, w[unsafe_offset=h + m * n + j]))
-            for r in range(n):  # a column
-                w[unsafe_offset=h + r * n + m] = dadd(w[unsafe_offset=h + r * n + m], dmul(y, w[unsafe_offset=h + r * n + i]))
-            if b != 0:
-                w[unsafe_offset=b + i] = dsub(w[unsafe_offset=b + i], dmul(y, w[unsafe_offset=b + m]))
-                w[unsafe_offset=c + m] = dadd(w[unsafe_offset=c + m], dmul(y, w[unsafe_offset=c + i]))
+@always_inline
+def _exchanged(w: DW, i: Int, j: Int):
+    var t = w[unsafe_offset=i]
+    w[unsafe_offset=i] = w[unsafe_offset=j]
+    w[unsafe_offset=j] = t
 
 
 @always_inline
-def _characteristic(w: DW, h: Int, n: Int, polys: Int, den: Int):
-    """The coefficients of det(s I - A), highest power first, into the n + 1 words at `den`: of the Hessenberg matrix at h by the
-    polynomials of its leading blocks, block k's k + 1 words at polys + k (k + 1) / 2."""
-    w[unsafe_offset=polys] = D64_ONE
-    for k in range(1, n + 1):  # the leading blocks
-        var p = polys + k * (k + 1) // 2
-        var last = polys + (k - 1) * k // 2
-        for i in range(k + 1):  # the coefficients
-            w[unsafe_offset=p + i] = D64_ZERO
-        var diag = w[unsafe_offset=h + (k - 1) * n + k - 1]
-        for i in range(k):  # the coefficients
-            w[unsafe_offset=p + i] = dadd(w[unsafe_offset=p + i], w[unsafe_offset=last + i])
-            w[unsafe_offset=p + i + 1] = dsub(w[unsafe_offset=p + i + 1], dmul(diag, w[unsafe_offset=last + i]))
-        var chain = D64_ONE
-        for i in range(1, k):  # the column above the diagonal
-            chain = dmul(chain, w[unsafe_offset=h + (k - i) * n + k - i - 1])
-            var c = dmul(chain, w[unsafe_offset=h + (k - i - 1) * n + k - 1])
-            var before = polys + (k - i - 1) * (k - i) // 2
-            for j in range(k - i):  # the coefficients
-                w[unsafe_offset=p + i + 1 + j] = dsub(w[unsafe_offset=p + i + 1 + j], dmul(c, w[unsafe_offset=before + j]))
-    for i in range(n + 1):  # the coefficients
-        w[unsafe_offset=den + i] = w[unsafe_offset=polys + n * (n + 1) // 2 + i]
+def _block_pivot(w: DW, a: StepArgs):
+    """FC_BLOCK_PIVOT, step i4 = m of the reduction to Hessenberg form (signal/form_steps.mojo FQ_HESSENBERG): the row at or below m
+    with the largest entry in column m - 1 comes to m, and the column of its number with it. i0 the matrix (i1 x i1), i2 and i3 B's
+    column and C's row, which go along (i2 = 0: none)."""
+    var n = a.i1
+    var m = a.i4
+    var best = m
+    for i in range(m, n):  # the rows below
+        if dgt(dabs(w[unsafe_offset=a.i0 + i * n + m - 1]), dabs(w[unsafe_offset=a.i0 + best * n + m - 1])):
+            best = i
+    if best == m:
+        return
+    for j in range(n):  # a row
+        _exchanged(w, a.i0 + best * n + j, a.i0 + m * n + j)
+    for i in range(n):  # a column
+        _exchanged(w, a.i0 + i * n + best, a.i0 + i * n + m)
+    if a.i2 != 0:
+        _exchanged(w, a.i2 + best, a.i2 + m)
+        _exchanged(w, a.i3 + best, a.i3 + m)
+
+
+@always_inline
+def _block_below(e: Int, w: DW, a: StepArgs):
+    """FC_BLOCK_BELOW, row m + 1 + e of the same step: less its multiple of row m, which is kept in the place of the zero it makes
+    (0 where the pivot is 0: the column is zero below m already)."""
+    var n = a.i1
+    var m = a.i4
+    var row = a.i0 + (m + 1 + e) * n
+    var top = a.i0 + m * n
+    var pivot = w[unsafe_offset=top + m - 1]
+    var y = D64_ZERO
+    if not deq(pivot, D64_ZERO):
+        y = ddiv(w[unsafe_offset=row + m - 1], pivot)
+    w[unsafe_offset=row + m - 1] = y
+    if deq(y, D64_ZERO):
+        return
+    for j in range(m, n):  # a row
+        w[unsafe_offset=row + j] = dsub(w[unsafe_offset=row + j], dmul(y, w[unsafe_offset=top + j]))
+    if a.i2 != 0:
+        w[unsafe_offset=a.i2 + m + 1 + e] = dsub(w[unsafe_offset=a.i2 + m + 1 + e], dmul(y, w[unsafe_offset=a.i2 + m]))
+
+
+@always_inline
+def _block_across(e: Int, w: DW, a: StepArgs):
+    """FC_BLOCK_ACROSS, the same step's inverse from the right: entry m of row e (of C's row for e = i1) and the multiples kept in column
+    m - 1 of the entries after it."""
+    var n = a.i1
+    var m = a.i4
+    var row = a.i0 + e * n if e < n else a.i3
+    var v = w[unsafe_offset=row + m]
+    for i in range(m + 1, n):  # the columns after it
+        v = dadd(v, dmul(w[unsafe_offset=a.i0 + i * n + m - 1], w[unsafe_offset=row + i]))
+    w[unsafe_offset=row + m] = v
+
+
+@always_inline
+def _block_coefficient(e: Int, w: DW, a: StepArgs):
+    """FC_BLOCK_COEFFICIENT, coefficient e of det(s I - H_k), highest power first, H_k the leading block of size i3 = k of the Hessenberg
+    matrix at i0 (i1 x i1), of the smaller blocks' coefficients: block k's k + 1 words lie at i2 + k (k + 1) / 2."""
+    var n = a.i1
+    var k = a.i3
+    var place = a.i2 + k * (k + 1) // 2 + e
+    if k == 0:
+        w[unsafe_offset=place] = D64_ONE
+        return
+    var last = a.i2 + (k - 1) * k // 2
+    var v = D64_ZERO
+    if e > 0:
+        v = dsub(v, dmul(w[unsafe_offset=a.i0 + (k - 1) * n + k - 1], w[unsafe_offset=last + e - 1]))
+    if e < k:
+        v = dadd(v, w[unsafe_offset=last + e])
+    var chain = D64_ONE
+    for i in range(1, min(k, e)):  # the column above the diagonal: block k - i - 1 has a coefficient e - i - 1
+        chain = dmul(chain, w[unsafe_offset=a.i0 + (k - i) * n + k - i - 1])
+        var c = dmul(chain, w[unsafe_offset=a.i0 + (k - i - 1) * n + k - 1])
+        v = dsub(v, dmul(c, w[unsafe_offset=a.i2 + (k - i - 1) * (k - i) // 2 + e - i - 1]))
+    w[unsafe_offset=place] = v
 
 
 @always_inline
 def form_transfer_words(n: Int, outputs: Int) -> Int:
-    """FC_TRANSFER's room: the matrix, D's column, the blocks' polynomials, two vectors."""
+    """The room of a transfer function (signal/form_steps.mojo FQ_TRANSFER): the matrix, D's column, the blocks' polynomials, two
+    vectors."""
     return n * n + outputs + (n + 1) * (n + 2) // 2 + 2 * n
 
 
@@ -583,62 +619,54 @@ def _slowing(w: DW, m: Int, n: Int) -> D64:
 
 
 @always_inline
-def _transfer(w: DW, a: StepArgs):
-    """FC_TRANSFER, ss2tf: i0 the words of A (n x n), B (n x inputs), C (outputs x n) and D (outputs x inputs) one after another, i1
-    n, i2 inputs, i3 outputs (0: the denominator alone), i4 the input, i5 the numerators, n + 1 words an output, then the
-    denominator's n + 1; i6 the room (`form_transfer_words`). i7: where a coefficient is too large for the search for its roots, the
-    system with its time scaled by a power of two, FH_BY (a product of many large eigenvalues leaves the range): H(s) = by (C (by s I
-    - by A)^-1 B + D / by), B as it is, so the numerator keeps the size its leading zeros are told by."""
-    var n = a.i1
-    var outputs = a.i3
-    var am = a.i0
-    var bm = am + n * n
-    var cm = bm + n * a.i2
-    var dm = cm + outputs * n
-    var den = a.i5 + outputs * (n + 1)
-    var h = a.i6
-    var through = h + n * n
-    var polys = through + outputs
-    var v = polys + (n + 1) * (n + 2) // 2
-    var after = v + n
-    var by = D64_ONE
-    for turn in range(2):  # as it is, then slowed
-        for i in range(n * n):  # the matrix
-            w[unsafe_offset=h + i] = dmul(w[unsafe_offset=am + i], by)
-        for r in range(outputs):  # the outputs
-            w[unsafe_offset=through + r] = dmul(w[unsafe_offset=dm + r * a.i2 + a.i4], ddiv(D64_ONE, by))
-        form_hessenberg(w, h, n, 0, 0)
-        _characteristic(w, h, n, polys, den)
-        # c adj(s I - A) b has the coefficients c v_1, c v_2, .., v_1 = b and v_(j + 1) = A v_j + den_j b (Leverrier's). SciPy takes
-        # det(s I - A + b c) less the denominator, which loses a small b c, as a fast sampling's, beside A (lane w831)
-        if outputs > 0:
-            for r in range(outputs):  # the outputs
-                w[unsafe_offset=a.i5 + r * (n + 1)] = w[unsafe_offset=through + r]
-            for i in range(n):  # the states
-                w[unsafe_offset=v + i] = w[unsafe_offset=bm + i * a.i2 + a.i4]
-            for j in range(1, n + 1):  # the coefficients
-                var share = w[unsafe_offset=den + j]
-                for r in range(outputs):  # the outputs
-                    var sum = dmul(w[unsafe_offset=through + r], share)
-                    for i in range(n):  # the states
-                        sum = dadd(sum, dmul(w[unsafe_offset=cm + r * n + i], w[unsafe_offset=v + i]))
-                    w[unsafe_offset=a.i5 + r * (n + 1) + j] = sum
-                for i in range(n):  # the states
-                    var sum = dmul(share, w[unsafe_offset=bm + i * a.i2 + a.i4])
-                    for l in range(n):  # the states
-                        sum = dadd(sum, dmul(dmul(w[unsafe_offset=am + i * n + l], by), w[unsafe_offset=v + l]))
-                    w[unsafe_offset=after + i] = sum
-                for i in range(n):  # the states
-                    w[unsafe_offset=v + i] = w[unsafe_offset=after + i]
-        if a.i7 == 0 or turn == 1:
-            break
-        var within = True
-        for i in range((outputs + 1) * (n + 1)):  # the coefficients
-            within = within and dle(dabs(w[unsafe_offset=a.i5 + i]), _ROOTS_MOST)
-        if within:
-            break
-        by = _slowing(w, am, n)
-    w[unsafe_offset=FH_BY] = by
+def _system_scaled(e: Int, w: DW, a: StepArgs):
+    """FC_SYSTEM_SCALED, word e of the i1 x i1 matrix at i0 times d0, at i2, and behind it, for each output, D's entry of the input over
+    d0 (D's first at i4, i5 words a row)."""
+    var size = a.i1 * a.i1
+    if e < size:
+        w[unsafe_offset=a.i2 + e] = dmul(w[unsafe_offset=a.i0 + e], a.d0)
+    else:
+        w[unsafe_offset=a.i2 + e] = dmul(w[unsafe_offset=a.i4 + (e - size) * a.i5], ddiv(D64_ONE, a.d0))
+
+
+@always_inline
+def _numerator_start(e: Int, w: DW, a: StepArgs):
+    """FC_NUMERATOR_START, the first vector, B's column (its first word at i0, i1 words a row, i3 rows), at i2; then each output's first
+    coefficient, its word at i4, at i5, i6 words a row."""
+    if e < a.i3:
+        w[unsafe_offset=a.i2 + e] = w[unsafe_offset=a.i0 + e * a.i1]
+    else:
+        w[unsafe_offset=a.i5 + (e - a.i3) * a.i6] = w[unsafe_offset=a.i4 + e - a.i3]
+
+
+@always_inline
+def _numerator_term(r: Int, w: DW, a: StepArgs):
+    """FC_NUMERATOR_TERM, output r's coefficient of the vector at i2: C's row (i0, i1 words) times it, and D's word (i3) times the
+    denominator's coefficient at i6; into i4 + r i5."""
+    var sum = dmul(w[unsafe_offset=a.i3 + r], w[unsafe_offset=a.i6])
+    for i in range(a.i1):  # the states
+        sum = dadd(sum, dmul(w[unsafe_offset=a.i0 + r * a.i1 + i], w[unsafe_offset=a.i2 + i]))
+    w[unsafe_offset=a.i4 + r * a.i5] = sum
+
+
+@always_inline
+def _numerator_next(i: Int, w: DW, a: StepArgs):
+    """FC_NUMERATOR_NEXT, word i of the vector after the one at i2, at i3: the matrix at i0 (i1 x i1) by d0 times it, and B's column (i4,
+    i5 words a row) times the denominator's coefficient at i6."""
+    var sum = dmul(w[unsafe_offset=a.i6], w[unsafe_offset=a.i4 + i * a.i5])
+    for l in range(a.i1):  # the states
+        sum = dadd(sum, dmul(dmul(w[unsafe_offset=a.i0 + i * a.i1 + l], a.d0), w[unsafe_offset=a.i2 + l]))
+    w[unsafe_offset=a.i3 + i] = sum
+
+
+@always_inline
+def _within(w: DW, a: StepArgs):
+    """FC_WITHIN: FH_BY is 1 where the i1 coefficients at i0 are small enough for the search for their roots, else what slows the
+    matrix at i2 (i3 x i3)."""
+    var within = True
+    for i in range(a.i1):  # the coefficients
+        within = within and dle(dabs(w[unsafe_offset=a.i0 + i]), _ROOTS_MOST)
+    w[unsafe_offset=FH_BY] = D64_ONE if within else _slowing(w, a.i2, a.i3)
 
 
 @always_inline
@@ -1217,8 +1245,24 @@ def form_cell[CELL: Int](e: Int, w: DW, a: StepArgs):
         _states(w, a)
     elif CELL == FC_POLYNOMIALS:
         _polynomials(e, w, a)
-    elif CELL == FC_TRANSFER:
-        _transfer(w, a)
+    elif CELL == FC_BLOCK_PIVOT:
+        _block_pivot(w, a)
+    elif CELL == FC_BLOCK_BELOW:
+        _block_below(e, w, a)
+    elif CELL == FC_BLOCK_ACROSS:
+        _block_across(e, w, a)
+    elif CELL == FC_BLOCK_COEFFICIENT:
+        _block_coefficient(e, w, a)
+    elif CELL == FC_SYSTEM_SCALED:
+        _system_scaled(e, w, a)
+    elif CELL == FC_NUMERATOR_START:
+        _numerator_start(e, w, a)
+    elif CELL == FC_NUMERATOR_TERM:
+        _numerator_term(e, w, a)
+    elif CELL == FC_NUMERATOR_NEXT:
+        _numerator_next(e, w, a)
+    elif CELL == FC_WITHIN:
+        _within(w, a)
     elif CELL == FC_UNSLOW:
         _unslow(w, a)
     elif CELL == FC_CHANGE:

@@ -34,10 +34,10 @@ from core.fn_entry_kit import FN_C128, FN_F64, FnArray, FnF64Ptr, FnIntPtr, FnRe
 from signal.design_cells import StepArgs
 from signal.device.coef_device import coef_put
 from signal.form_cells import (
-    FC_PAIR, FC_ROOTS, FC_TRANSFER, FH_COLS, FH_GAIN, FH_NORM, FH_ROOTS, FH_STATUS, FORM_HEAD, form_roots_words,
-    form_transfer_words,
+    FC_PAIR, FC_ROOTS, FH_COLS, FH_GAIN, FH_NORM, FH_ROOTS, FH_STATUS, FORM_HEAD, form_roots_words, form_transfer_words,
 )
 from signal.form_run import FORM_PAIRS, FORM_WORDS, FormRun, form_refused
+from signal.form_steps import FQ_HESSENBERG, FQ_TRANSFER
 from signal.more_cells import (
     BLOCK_STEPS, FLAG_RUN, LTI_BLOCK, LTI_FRAME_STATES, MC_LEVEL, MC_LINEAR, MC_STATE_RESPONSE, MC_TURNS,
     MC_UNWRAPPED,
@@ -51,7 +51,7 @@ from signal.samples_fn_entry import samples_here, samples_of
 from signal.samples_run import SampleTables, blocks_run, carry_run, few_words, samples_kept, samples_list, samples_run
 from signal.sig_math import PI64, m64
 from signal.system_cells import (
-    SC_HESSENBERG, SC_LEAD, SC_MOST, SC_MOVED, SC_RAISED, SC_SIDE, SC_TURNED,
+    SC_LEAD, SC_MOST, SC_MOVED, SC_RAISED, SC_SIDE, SC_TURNED,
 )
 from signal.system_run import (
     SystemRun, copied, exponential, exponential_words, hand_over, held_step, held_words, plus, powers_count, powers_made,
@@ -511,7 +511,7 @@ struct _Response[DEVICE: Bool](Movable):
             self.plan = FormRun[Self.DEVICE](h + n * n + 1, 1)
             hand_over(self.plan, h, s.t, s.at, n * n)
             hand_over(self.plan, at_a + n * n, s.t, s.at + n * n, 2 * n + 1)
-            self.plan.run.run[SC_HESSENBERG](1, 4 * n * n * n, StepArgs(h, n, at_a + n * n, at_a + n * n + n))
+            self.plan.run.team[FQ_HESSENBERG](StepArgs(h, n, at_a + n * n, at_a + n * n + n))
             self.plan.run.run[SC_TURNED](n * n, n * n, StepArgs(h, n, n, at_a))  # by columns, as the cell goes over it
             q = [Int64(n), Int64(1 if discrete else 0)]
             self.work = 20 * n * (n + 4)
@@ -839,7 +839,7 @@ def to_discrete[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -> F
         t.answer(out, 7, made + n * (n + m), [outputs, n], FORM_WORDS)
         t.answer(out, 8, made + n * (n + m) + outputs * n, [outputs, m], FORM_WORDS)
     else:
-        t.run.run[FC_TRANSFER](1, 4 * n * n * (n + outputs), StepArgs(made, n, m, outputs, 0, num, room, 0))
+        t.run.team[FQ_TRANSFER](StepArgs(made, n, m, outputs, 0, num, room, 0))
         if s.form == 2:
             form_refused(Int(t.head()[FH_STATUS]))
             t.answer(out, 0, num, [outputs, line], FORM_WORDS)
