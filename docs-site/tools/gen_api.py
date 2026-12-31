@@ -179,6 +179,10 @@ FAMILIES = [
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
      ("differentiate",), (), set()),
+    ("sindy", "Identification of dynamics",
+     "Sparse equations of motion from measured states: feature libraries, derivatives of data, sparse regressions, and the identified "
+     "model as a program that solvers integrate and optimizers refine.",
+     ("sindy",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

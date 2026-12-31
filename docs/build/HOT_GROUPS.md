@@ -836,6 +836,11 @@ CONSTANTS, FILES, COORDINATES OF PICTURES (lane w1243, 2026-12-31), three units 
 `netcdf_read.mojo`, `svmlight.mojo`, `sparse_matrix.mojo`, `sparse_values.mojo`, `sparse_make_run.mojo` and, for MATLAB's version 7.3, the
 HDF5 reader (`hdf5_file.mojo`, `hdf5_heap.mojo`, `hdf5_read.mojo`, `hdf5_data.mojo`) with formats, sparsemake and sparsearrays: an edit of
 one of those rebuilds one library more than before.
+THE IDENTIFICATION OF DYNAMICS (lane w1292, 2026-12-31), one unit appended: `sindy`, the table `mojolearn.sindy.functions.v1` and its rules
+(`sindy/`). An edit under `sindy/` rebuilds sindy alone. It compiles `usermodel/`, `optimize/fn_shared.mojo`, `rule_arguments.mojo`,
+`quad_words.mojo` and `words.mojo`, `cholesky/chol_cell.mojo` and `trsm_cell.mojo`, `randstreams/stream.mojo` and `training/checkpoint.mojo`: an
+edit of one of those rebuilds one library more than before. A simulation calls `integrate.solve_ivp` by its name through the C interface, so an
+edit of a solver does not rebuild it.
 
 LINPROG'S SOLVERS (lane w996 and its audit, 2026-12-28). No unit is added and no row of `tools/ops/capi_units.json`
 changes: the map names roots and rows, and each new file is reached by an import. Which units compile which file:
