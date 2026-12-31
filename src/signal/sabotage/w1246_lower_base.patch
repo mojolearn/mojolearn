@@ -1,0 +1,7 @@
+diff --git a/signal/rules_picks.mojo b/signal/rules_picks.mojo
+--- a/signal/rules_picks.mojo
++++ b/signal/rules_picks.mojo
+@@ -178,2 +178,2 @@
+-        rise = s.p.sub(top, s.most_of(_read(s, x, left), _read(s, x, right)))
++        rise = s.p.sub(top, s.least_of(_read(s, x, left), _read(s, x, right)))  # SABOTAGE w1246-lower-base: a prominence over the lower of the two bases
+     if what == 3:
