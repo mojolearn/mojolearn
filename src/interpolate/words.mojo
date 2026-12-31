@@ -172,7 +172,7 @@ comptime IC_PART = 135   # a word over another one
 # (lane w912a: a sphere's data that lie on the device, interpolate/surface_cells.mojo)
 comptime IC_MEAN_PART = 136  # a block of points' weighted sum and weights
 comptime IC_MEAN_REST = 137  # what the mean leaves of a block of points
-comptime IC_BALL_GRID = 138  # the curves around a sphere from its grid and its poles' columns
+comptime IC_BALL_GRID = 138  # the curves around a sphere from its grid and its poles' values and gradients
 # (lane w992: the data of an AAA approximation, interpolate/aaa_cells.mojo)
 comptime IC_AAA_PAIR = 139   # a datum as two complex numbers, and its keys
 comptime IC_AAA_ONCE = 140   # whether a datum counts, of the data in order
@@ -210,8 +210,11 @@ comptime IC_SITES_REACH = 174  # one doubling of a sum, or of a greatest number,
 comptime IC_SITES_OWN = 175  # the sites that one B-spline holds, by those counts
 comptime IC_SITES_DETERMINE = 176  # whether each B-spline of a run has one of its own
 comptime IC_SITES_MOST = 177  # the greatest first site of a run of B-splines
-# (a ring's cosine and sine, interpolate/surface_cells.mojo)
-comptime IC_WAVE = 178    # the cosine and the sine at a place
+# (a sphere's: interpolate/surface_cells.mojo)
+comptime IC_POLE_MEAN = 180  # what a block of the grid's row nearest to a pole adds up to
+comptime IC_POLE_PART = 181  # the sums that a pole's gradient is made of
+comptime IC_GRID_POINT = 182  # a grid's place as a point's
+comptime IC_WAVE = 178   # the cosine and the sine at a place
 comptime IC_AROUND = 179  # a ring's pairs written on past its end, the first words, then the second ones
 
 # ---- the knots of a spline through data

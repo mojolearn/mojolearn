@@ -31,7 +31,6 @@ along the other: two of the one-dimensional fits, each over all the lines of the
 SERIAL BY NATURE: where a knot goes is known only once the fit before it is made. OF POINTS LENT ON THE DEVICE (lane w1281) every
 array is read there, and three words a run of each patch's points come home a round, which the next knot is chosen by. No state."""
 from core.d64_words import ddiv, dmul, dv, dw
-from core.special_elem_d64 import sx_sincos
 from interpolate.admit import Held, InterpArray, ip_ranges_of
 from interpolate.curve_run import close_ring, knots_to_add, middle_site, with_knot
 from interpolate.places import FitKnots, Places, knots_laid
@@ -108,6 +107,15 @@ struct Column(Copyable, Movable, Sized):
             self.high = high[0]
         if not self.lent:
             self.words = array.numbers()
+
+    @staticmethod
+    def of_run(address: Int, n: Int) -> Column:
+        """The n words of another run at `address`, in that run's own memory; it is named after the last launch that reads them."""
+        var made = Column(List[Float64]())
+        made.address = address
+        made.n = n
+        made.lent = True
+        return made^
 
     @staticmethod
     def ones(n: Int, there: Bool) -> Column:
@@ -521,12 +529,6 @@ struct SurfaceFit[DEVICE: Bool](Movable):
         var run = InterpRun[Self.DEVICE](1)
         swap(run, self.run)
         return Held[Self.DEVICE](run^, at, count)
-
-
-def cosine_and_sine(angle: Float64) -> SIMD[DType.float64, 2]:
-    """(cos, sin) of an angle in radians, the library's own (core/special_elem_d64.mojo)."""
-    var wave = sx_sincos(dw(angle))
-    return SIMD[DType.float64, 2](dv(wave[1]), dv(wave[0]))
 
 
 struct Surface[DEVICE: Bool](Movable):

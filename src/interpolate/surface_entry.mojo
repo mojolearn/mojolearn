@@ -14,21 +14,21 @@ from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FN_I64, FnF64Ptr, FnIntPtr, FnResult
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME, MEMBER_NOTICE_CATEGORY_USER
 from interpolate.admit import (
-    Asked, Held, IP_P, InterpArray, Middle, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_ends, ip_field, ip_fields, ip_finite, ip_line, ip_needed,
-    ip_one, ip_order, ip_outside, ip_product, ip_ran_on_cpu, ip_write,
+    Asked, Held, IP_P, InterpArray, ORDER_BROKEN, ORDER_FALLS, ORDER_RISES, ip_field, ip_fields, ip_finite, ip_line, ip_needed,
+    ip_one, ip_outside, ip_product, ip_ran_on_cpu, ip_write,
 )
-from interpolate.curve_run import close_ring, curves_through
-from interpolate.places import FitKnots, Places, axes_lent, axes_words, ip_ended, ip_words_there, lay_axes
+from interpolate.curve_run import close_ring
+from interpolate.places import FitKnots, Places, axes_lent, axes_words, ip_ended, ip_words_there, knots_laid, lay_axes
 from interpolate.run import InterpRun
 from interpolate.spline_entry import _put_int, places_differentiable
-from interpolate.spline_run import not_a_knot, spline_through
+from interpolate.spline_run import circle_words, not_a_knot, spline_around, spline_through
 from interpolate.surface_cells import POLE_FLAT, POLE_SMOOTH, POLE_VALUE
 from interpolate.surface_run import (
-    Ball, Column, Points, Surface, SurfaceFit, cosine_and_sine, least_surface, smooth_grid, smooth_surface,
+    Ball, Column, Points, Surface, SurfaceFit, least_surface, smooth_grid, smooth_surface,
 )
 from interpolate.tensor_run import spline_partial, tensor_miss, tensor_values
 from interpolate.words import (
-    IC_BALL_GRID, IC_FOLD, IC_KNOTS, KNOTS_BETWEEN, IC_MASS, IC_MASS_ROW, IC_MEAN_PART, IC_MEAN_REST, IP_RUN, InterpArgs, OUT_EDGE,
+    IC_BALL_GRID, IC_FOLD, IC_GRID_POINT, IC_KNOTS, IC_POLE_MEAN, IC_POLE_PART, KNOTS_BETWEEN, KNOTS_RING, IC_MASS, IC_MASS_ROW, IC_MEAN_PART, IC_MEAN_REST, IP_RUN, InterpArgs, OUT_EDGE,
 )
 
 comptime _INF = Float64(1.7976931348623157e308)  # above it: infinite
@@ -64,11 +64,6 @@ def _undetermined(flag: Int, where: String) raises:
 def _checked(array: InterpArray, where: String, name: String) raises:
     ip_needed(array, where, name)
     ip_finite(array, "ValueError: " + where + ": " + name + " must be finite")
-
-
-def _flat(array: InterpArray, where: String, name: String) raises -> List[Float64]:
-    _checked(array, where, name)
-    return array.numbers()
 
 
 def _column(array: InterpArray, where: String, name: String) raises -> Column:
@@ -127,8 +122,15 @@ def _surface_fields(residual: Bool) -> FnResult:
 
 def _answer[DEVICE: Bool](mut made: Surface[DEVICE], kx: Int, ky: Int, residual: Bool, stays: Bool) raises -> FnResult:
     """The surface's fields; `stays`: the coefficients on the device, and the knots that a caller gave there."""
-    var fields = _surface_fields(residual)
     var kept = LentAnswers(stays)
+    var fields = _answer_kept(made, kx, ky, residual, kept)
+    kept.give(fields)
+    return fields^
+
+
+def _answer_kept[DEVICE: Bool](mut made: Surface[DEVICE], kx: Int, ky: Int, residual: Bool, mut kept: LentAnswers) raises -> FnResult:
+    """`_answer`'s fields, before the ones on the device are handed over."""
+    var fields = _surface_fields(residual)
     if len(made.given) > 0:
         for e in range(2):  # small-loop(the two axes)
             made.given[e].write[DEVICE](kept, fields, e)
@@ -140,7 +142,6 @@ def _answer[DEVICE: Bool](mut made: Surface[DEVICE], kx: Int, ky: Int, residual:
     _put_int(fields, 4, ky)
     if residual:
         ip_write(fields, 5, List[Float64](length=1, fill=made.fp), List[Int]())
-    kept.give(fields)
     return fields^
 
 
@@ -565,28 +566,30 @@ def fn_rect_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     two numbers each (one stands for both poles; the values' NaN for none): 3 the continuity, 4 the values, 5 whether
     they are exact, 6 whether the poles are flat; float 0 s."""
     var where = String("mojolearn.interpolate.RectSphereBivariateSpline")
-    var u = _flat(InterpArray(a, q, 0), where, String("u"))
-    var v = _flat(InterpArray(a, q, 1), where, String("v"))
+    var u = Places(InterpArray(a, q, 0), where, String("u"))
+    var v = Places(InterpArray(a, q, 1), where, String("v"))
+    if u.state == ORDER_BROKEN or v.state == ORDER_BROKEN:
+        raise Error("ValueError: " + where + ": " + ("u" if u.state == ORDER_BROKEN else "v") + " must be finite")
     var data = InterpArray(a, q, 2)
     ip_needed(data, where, String("r"))
     var s = f[unsafe_offset=0]
-    var mu = len(u)
-    var mv = len(v)
-    if mu == 0 or not (u[0] > 0.0 and u[mu - 1] < _PI):
+    var mu = u.n
+    var mv = v.n
+    if mu == 0 or not (u.low > 0.0 and u.high < _PI):
         raise Error("ValueError: u should be between (0, pi)")
-    if mv == 0 or not (v[0] >= -_PI and v[0] < _PI):
+    if mv == 0 or not (v.low >= -_PI and v.low < _PI):
         raise Error("ValueError: v[0] should be between [-pi, pi)")
-    if not (v[mv - 1] <= v[0] + _TURN):
+    if not (v.high <= v.low + _TURN):
         raise Error("ValueError: v[-1] should be v[0] + 2pi or less ")
-    if ip_order(u) != ORDER_RISES:
+    if u.state != ORDER_RISES:
         raise Error("ValueError: u must be strictly increasing")
-    if ip_order(v) != ORDER_RISES:
+    if v.state != ORDER_RISES:
         raise Error("ValueError: v must be strictly increasing")
     if len(data.dims) != 2 or data.dims[0] != mu:
         raise Error("ValueError: u dimension of r must have same number of elements as u")
     if data.dims[1] != mv:
         raise Error("ValueError: v dimension of r must have same number of elements as v")
-    if mv < 4 or v[mv - 1] >= v[0] + _TURN:
+    if mv < 4 or v.high >= v.low + _TURN:
         raise Error("ValueError: " + where + ": v needs at least 4 places, the last one before v[0] + 2pi (that is v[0] again)")
     var smooth = _pair(InterpArray(a, q, 3), 0.0, where, String("pole_continuity"))
     var values = _pair(InterpArray(a, q, 4), dv(UInt64(0x7FF8000000000000)), where, String("pole_values"))
@@ -603,24 +606,18 @@ def fn_rect_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
     ball.low = kinds[0]
     ball.high = kinds[1]
     _checked(data, where, String("r"))
+    var stays = data.lent or u.lent or v.lent
     var made: Surface[DEVICE]
     if s == 0.0:
         made = _ball_through[DEVICE](u, v, data, kinds, values, where)
     else:
-        # the data as points; lent data stay there, and the poles' values are laid behind them below
-        var over_u = List[Float64](capacity=mu * mv + 2)
-        var over_v = List[Float64](capacity=mu * mv + 2)
-        for i in range(mu):  # admission: the grid's places as points
-            for j in range(mv):
-                over_u.append(u[i])
-                over_v.append(v[j])
-        var poles = List[Float64]()  # their values that count as data
+        var angles = List[Float64]()  # the poles that count as data, and their values
+        var poles = List[Float64]()
         for e in range(2):  # small-loop(the two poles)
             if values[e] != values[e]:
                 continue
             if exact[e] == 0.0:  # a datum like the others
-                over_u.append(0.0 if e == 0 else _PI)
-                over_v.append(v[0])
+                angles.append(0.0 if e == 0 else _PI)
                 poles.append(values[e])
             elif e == 0:
                 ball.low_fixed = True
@@ -632,27 +629,39 @@ def fn_rect_sphere[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr) raises -
         for e in range(2):  # small-loop(the two poles)
             over += 1 if kinds[e] != POLE_VALUE else 0
         var most_u = max(mu + 6 + over, 8 + _root_words(Float64(mu) / 2.0))
-        var size = len(over_u)
-        var points = Points(Column(over_u^), Column(over_v^), data, Column.ones(size, data.lent))
-        var joined = List[InterpRun[DEVICE]]()  # lent data and the poles' values, one behind the other
-        if data.lent and len(poles) > 0:
-            joined.append(InterpRun[DEVICE](size))
-            joined[0].load(0, data.address, mu * mv, True)
-            joined[0].put(mu * mv, poles.copy())
-            points.there = InterpArray(joined[0].address(0), ip_one(size), True)
-        elif not data.lent:
-            points.z.extend(poles.copy())
+        # the grid as points, laid out on the column: both coordinates and the data, the poles behind each, then u and v
+        var grid = mu * mv
+        var size = grid + len(poles)
+        var u_at = 3 * size
+        var joined = InterpRun[DEVICE](u_at + mu + mv)
+        var over_u = u.copy()
+        var over_v = v.copy()
+        over_u.lay(joined, u_at)
+        over_v.lay(joined, u_at + mu)
+        joined.run[IC_GRID_POINT](grid, 2, InterpArgs(u_at, u_at + mu, 0, size, mv))
+        joined.load(2 * size, data.address, grid, data.lent)
+        joined.put(grid, angles^)
+        joined.fill(size + grid, len(poles), v.low)
+        joined.put(2 * size + grid, poles^)
+        var points = Points(Column.of_run(joined.address(0), size), Column.of_run(joined.address(size), size),
+                            InterpArray(joined.address(2 * size), ip_one(size), True), Column.ones(size, True))
+        points.stays = stays
         var fit = SurfaceFit[DEVICE](points^, ball^, 3, 3, 1e-16)
         made = smooth_surface(fit, _ends(0.0, _PI, 3, List[Float64]()),
-                              _around(v[0], List[Float64](length=1, fill=v[0] + _PI)), s, most_u, mv + 7)
-        if len(joined) > 0:
-            joined[0].finish()  # its words were read by the fit's launches
+                              _around(v.low, List[Float64](length=1, fill=v.low + _PI)), s, most_u, mv + 7)
+        joined.finish()  # its words were read by the fit's launches
     _undetermined(made.flag, where)
     if made.flag > 0:
         raise Error("ValueError: " + where + _flag_text(made.flag))
-    var fields = _answer(made, 3, 3, False, data.lent)
-    _add_field(fields, String("theta"), u)
-    _add_field(fields, String("phi"), v)
+    var kept = LentAnswers(stays)
+    var fields = _answer_kept(made, 3, 3, False, kept)
+    var theta = fields.named(String("theta"), FN_F64)
+    u.write(kept, fields, theta)
+    var phi = fields.named(String("phi"), FN_F64)
+    v.write(kept, fields, phi)
+    ip_ended[DEVICE](kept, fields)
+    u.keep()  # read by the copies above, which have waited
+    v.keep()
     _add_field(fields, String("w"), List[Float64]())
     return fields^
 
@@ -669,122 +678,97 @@ def _pair(array: InterpArray, none: Float64, where: String, name: String) raises
     return numbers^
 
 
-def _ring_value(ring: List[Float64], v: List[Float64], place: Float64, mut value: Float64, smooth: Bool,
-                mut slope: List[Float64]):
-    """What the grid's row nearest to a pole says of the pole where the caller does not: the value the row's mean (FITPACK's
-    own first estimate), and (smooth) the gradient A, B for which value + place (A cos v + B sin v) is nearest to the row."""
-    var n = len(ring)
-    if value != value:
-        var sum = 0.0
-        for j in range(n):  # admission: one row of the grid
-            sum += ring[j]
-        value = dv(ddiv(dw(sum), dw(Float64(n))))
-    if not smooth:
-        return
-    var cc = 0.0
-    var cs = 0.0
-    var ss = 0.0
-    var rc = 0.0
-    var rs = 0.0
-    for j in range(n):  # admission: one row of the grid
-        var wave = cosine_and_sine(v[j])
-        var rest = dw(ring[j] - value)
-        cc += dv(dmul(dw(wave[0]), dw(wave[0])))
-        cs += dv(dmul(dw(wave[0]), dw(wave[1])))
-        ss += dv(dmul(dw(wave[1]), dw(wave[1])))
-        rc += dv(dmul(rest, dw(wave[0])))
-        rs += dv(dmul(rest, dw(wave[1])))
-    var over = dmul(dsub(dmul(dw(cc), dw(ss)), dmul(dw(cs), dw(cs))), dw(place))
-    slope[0] = dv(ddiv(dsub(dmul(dw(rc), dw(ss)), dmul(dw(rs), dw(cs))), over))
-    slope[1] = dv(ddiv(dsub(dmul(dw(rs), dw(cc)), dmul(dw(rc), dw(cs))), over))
+def _pole_slope(sums: List[Float64], first: Int, blocks: Int, place: Float64) -> List[Float64]:
+    """The gradient A, B of a pole for which its value + place (A cos v + B sin v) is nearest to the grid's row `place` from it, of the
+    five sums that IC_POLE_PART made of each block of the row, from `first` on."""
+    var all = List[Float64](length=5, fill=0.0)
+    for b in range(blocks):  # small-loop(five words a block)
+        for e in range(5):
+            all[e] += sums[first + 5 * b + e]
+    var cc = dw(all[0])
+    var cs = dw(all[1])
+    var ss = dw(all[2])
+    var rc = dw(all[3])
+    var rs = dw(all[4])
+    var over = dmul(dsub(dmul(cc, ss), dmul(cs, cs)), dw(place))
+    return [dv(ddiv(dsub(dmul(rc, ss), dmul(rs, cs)), over)), dv(ddiv(dsub(dmul(rs, cc), dmul(rc, cs)), over))]
 
 
-def _ball_through[DEVICE: Bool](u: List[Float64], v: List[Float64], data: InterpArray, kinds: List[Int], given: List[Float64],
+def _ball_through[DEVICE: Bool](u: Places, v: Places, data: InterpArray, kinds: List[Int], given: List[Float64],
                                 where: String) raises -> Surface[DEVICE]:
     """The surface through a sphere's grid: the periodic cubic spline of every row of the data, of the poles' values and (where
     they are smooth) of their gradients, then the cubic spline through each column of those coefficients with the
-    gradients as its first derivatives at the ends (not-a-knot at an end without one)."""
-    var mu = len(u)
-    var mv = len(v)
-    var sites = List[Float64](capacity=mu + 2)
-    sites.append(0.0)
-    sites.extend(u.copy())
-    sites.append(_PI)
-    var around = v.copy()
-    around.append(v[0] + _TURN)
+    gradients as its first derivatives at the ends (not-a-knot at an end without one). A pole's value where the caller gives
+    none is the mean of the grid's row nearest to it (FITPACK's own first estimate). Everything is made on the column; the sums of
+    the two rows' blocks come home."""
+    var mu = u.n
+    var mv = v.n
     var left = 0 if kinds[0] == POLE_VALUE else 1
     var right = 0 if kinds[1] == POLE_VALUE else 1
+    if mu < 2 - left - right:
+        raise Error("ValueError: " + where + ": u needs at least 2 places where neither pole is smooth")
     # the curves of the first pass, a column each: the poles' rows and the data's in the sites' order, then the gradients
     var rows = mu + 2
     var all = rows + left + right
-    # (of data on the device the poles' columns alone are made here, and their run puts the two together: IC_BALL_GRID)
-    var held = 0 if data.lent else mu
-    var each = all - mu + held
-    var columns = List[Float64](length=(mv + 1) * each, fill=0.0)
-    var ends = List[Float64]()  # lent data's first and last row
-    var along = mu
-    var r = ip_ends[DEVICE](data, Middle(data.dims, 0, where), ends, along)
-    for j in range(mv + 1):  # admission: the grid turned, a longitude a row
-        for i in range(held):
-            columns[j * each + 1 + i] = r[unsafe_offset=i * mv + j % mv]
-    var more = 2 + held
-    for e in range(2):  # small-loop(the two poles)
-        var ring = List[Float64](capacity=mv)
-        var row = 0 if e == 0 else along - 1
-        for j in range(mv):  # admission: the row nearest to the pole
-            ring.append(r[unsafe_offset=row * mv + j])
-        var value = given[e]
-        var slope = List[Float64](length=2, fill=0.0)
-        _ring_value(ring, v, u[0] if e == 0 else _PI - u[mu - 1], value, kinds[e] == POLE_SMOOTH, slope)
-        for j in range(mv + 1):  # small-loop(the longitudes)
-            columns[j * each + (0 if e == 0 else 1 + held)] = value
-            if kinds[e] != POLE_VALUE:
-                var wave = cosine_and_sine(v[j % mv])
-                var steep = dv(dmul(dw(slope[0]), dw(wave[0]))) + dv(dmul(dw(slope[1]), dw(wave[1])))
-                columns[j * each + more] = steep if e == 0 else -steep  # (theta runs into the second pole)
-        more += 0 if kinds[e] == POLE_VALUE else 1
-    _ = len(ends)  # read through r above
-    var column_shape: List[Int] = [mv + 1, all]
-    var grid = List[InterpRun[DEVICE]]()
-    var curves = InterpArray(columns, column_shape.copy())
-    if data.lent:
-        var whole = (mv + 1) * all
-        var poles_at = mu * mv
-        var made_at = poles_at + (mv + 1) * each
-        grid.append(InterpRun[DEVICE](made_at + whole))
-        grid[0].load(0, data.address, mu * mv, True)
-        grid[0].put(poles_at, columns.copy())
-        grid[0].run[IC_BALL_GRID](whole, 4, InterpArgs(0, poles_at, made_at, 0, mu, all, mv, each))
-        curves = InterpArray(grid[0].address(made_at), column_shape^, True)
-    var ringed = curves_through[DEVICE](around, curves, 3, True, around[0], around[mv])
-    _ = len(columns)  # read through its address above
-    if len(grid) > 0:
-        grid[0].finish()  # its words were read by the run above
-    if not ringed.made:
-        raise Error("LinAlgError: Colocation matrix is singular.")
     var wide = mv + 3
+    var blocks = (mv + IP_RUN - 1) // IP_RUN
+    # (v from its first place on, and that one again a turn later, is the ring's line)
+    var ring = FitKnots(v.part(1, mv - 1), 4, v.low, v.low + _TURN, True)
+    var around_at = mu * mv
+    var part_at = around_at + mv + 1
+    var pole_at = part_at + 10 * blocks
+    var ring_at = pole_at + 6
+    var curves_at = ring_at + ring.n
+    var kept_at = curves_at + (mv + 1) * all
+    var first_at = kept_at + circle_words(mv + 1, 3, all)
+    var grid = InterpRun[DEVICE](first_at + wide * all)
+    grid.load(0, data.address, mu * mv, data.lent)
+    ring.lay_line(grid, around_at)
+    grid.run[IC_POLE_MEAN](2 * blocks, IP_RUN, InterpArgs(0, part_at, 0, 0, mu, mv, blocks))
+    var means = grid.values(part_at, 2 * blocks)
+    var poles = List[Float64](length=6, fill=0.0)  # their values, then the gradient of each
+    for e in range(2):  # small-loop(the two poles)
+        poles[e] = given[e]
+        if given[e] != given[e]:
+            var sum = 0.0
+            for b in range(blocks):  # small-loop(a word a block)
+                sum += means[e * blocks + b]
+            poles[e] = dv(ddiv(dw(sum), dw(Float64(mv))))
+    if kinds[0] == POLE_SMOOTH or kinds[1] == POLE_SMOOTH:
+        grid.put(pole_at, poles.copy())
+        grid.run[IC_POLE_PART](2 * blocks, 80 * IP_RUN, InterpArgs(0, part_at, around_at, pole_at, mu, mv, blocks))
+        var sums = grid.values(part_at, 10 * blocks)
+        for e in range(2):  # small-loop(the two poles)
+            if kinds[e] == POLE_SMOOTH:
+                var slope = _pole_slope(sums, 5 * e * blocks, blocks, u.low if e == 0 else _PI - u.high)
+                poles[2 + 2 * e] = slope[0]
+                poles[3 + 2 * e] = slope[1]
+    grid.put(pole_at, poles^)
+    grid.run[IC_BALL_GRID]((mv + 1) * all, 60, InterpArgs(0, pole_at, curves_at, around_at, mu, all, mv, left))
+    knots_laid(grid, around_at, mv + 1, ring_at, 3, KNOTS_RING)
+    if not spline_around(grid, around_at, ring_at, curves_at, kept_at, first_at, 3, mv + 1, 1, all):
+        raise Error("LinAlgError: Colocation matrix is singular.")
+    grid.finish()
+    var ringed = Held[DEVICE](grid^, first_at, wide * all)
     # the knots: every site inside, but the first and the last one where that end has no derivative
-    var inner = List[Float64](capacity=mu)
-    for i in range(1 - left, mu - 1 + right):  # admission: the knots
-        inner.append(u[i])
-    if mu < 2 - left - right:
-        raise Error("ValueError: " + where + ": u needs at least 2 places where neither pole is smooth")
-    var made = Surface[DEVICE](_ends(0.0, _PI, 3, inner), ringed.t.copy())
+    var made = Surface[DEVICE](List[Float64](), List[Float64]())
+    made.given.append(FitKnots(u.part(1 - left, mu - 2 + left + right), 4, 0.0, _PI))
+    made.given.append(ring^)
     var order = rows + left + right
-    ringed.c.turn(wide, all, DEVICE)  # the coefficients, a row a site (the run below reads them on the device)
+    ringed.turn(wide, all, DEVICE)  # the coefficients, a row a site (the run below reads them on the device)
     var t_at = rows
-    var values_at = t_at + len(made.tx)
+    var values_at = t_at + made.given[0].n
     var ones_at = values_at + all * wide
     var c_at = ones_at + 2
     var run = InterpRun[DEVICE](c_at + order * wide)
-    run.put(0, sites^)
-    run.put(t_at, made.tx.copy())
-    ringed.c.lay(run, values_at)
+    FitKnots(u.copy(), 1, 0.0, _PI).lay_line(run, 0)
+    made.given[0].lay(run, t_at)
+    ringed.lay(run, values_at)
     run.put(ones_at, List[Float64](length=2, fill=dv(UInt64(1))))  # the conditions' orders: first derivatives
     if not spline_through(run, 0, t_at, values_at, c_at, 3, rows, 1, wide, left, right, ones_at, values_at + rows * wide,
                           values_at + (rows + left) * wide):
         raise Error("LinAlgError: Colocation matrix is singular.")
-    ringed.c.keep()  # its words were read by the run above
+    ringed.keep()  # its words were read by the run above
     made.c = Held[DEVICE](run^, c_at, order * wide)
     return made^
 

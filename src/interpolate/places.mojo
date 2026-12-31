@@ -209,6 +209,21 @@ struct Places(Copyable, Movable):
             made.words.append(self.words[i])
         return made^
 
+    def part(self, first: Int, count: Int) -> Places:
+        """The `count` of them from number `first` on (`low` and `high` stay as they were, and `state`, for places that rise)."""
+        var made = Places(List[Float64]())
+        made.n = count
+        made.lent = self.lent and count > 0
+        made.state = self.state
+        made.low = self.low
+        made.high = self.high
+        if self.lent:
+            made.address = self.address + 8 * first
+            return made^
+        for i in range(first, first + count):  # PACK: the places
+            made.words.append(self.words[i])
+        return made^
+
     def array(self) raises -> InterpArray:
         """They as an array of the call, a lent one's where it lies; this value is named after the last read of it."""
         if self.lent:
