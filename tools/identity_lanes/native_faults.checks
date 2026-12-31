@@ -3221,3 +3221,11 @@ checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_read_toge
 # w1176-step-description-stale: autograd/program_inference_metadata.mojo trained_with answers for every set of trained
 # parameters (both columns). test_step_description case 0 FAILS ("a fit that trains c kept the description made for w")
 checks/native_tests/autograd_chain_fusion.mojo	autograd/sabotage/w1176_step_description_stale.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_DEFAULT_PASSES=1
+# w1195-fold-drops-a-sum: autograd/fold_ops_fast.mojo fold_chain_wide and terms_chain_wide (the loaded words' form and the
+# computed terms') lose the fourth of their four sums at every group of eight (both columns: the bodies); every reduction of a fast library built with MOJOLEARN_NEURAL_FAST_FOLD_WIDE. Caught by
+# fast_graph_transforms test_wide_fold in every build (it calls the body). C smoke: none
+checks/native_tests/fast_graph_transforms.mojo	autograd/sabotage/w1195_fold_drops_a_sum.patch
+# w1195-half-read-by-a-sum: autograd/program_optimize_fast.mojo fast_half_products forgets who reads a product, so one a
+# reduction reads is marked (both columns: the plan); a program's passes in a fast library built with
+# MOJOLEARN_GRAPH_FAST_PRECISION. Caught by fast_graph_transforms test_marks in every build. C smoke: none
+checks/native_tests/fast_graph_transforms.mojo	autograd/sabotage/w1195_half_read_by_a_sum.patch

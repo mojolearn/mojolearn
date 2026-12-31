@@ -26,6 +26,11 @@ A/B (AGENTS.md "Experiments"; rows in docs/apple-fast/EXPERIMENTS.md, "written, 
         every gradient's way and off every value written in place, as every pass. What it saves: a launch, and a store
         and a load of every word, a pair of scales.
 
+  -D MOJOLEARN_GRAPH_FAST_PRECISION=1     GRAPH_FAST_PRECISION. A product whose answer goes only to a map that does not
+        enlarge an error, or into another product, is MARKED: it may read its operands in bfloat16 (`fast_half_products`:
+        the rule; autograd/program_half_fast.mojo: what a marked node runs, where, its error bound and its size rule).
+        A mark is one more integer word on the node; the graph's shape does not change.
+
 Self-contained: this module imports the program's words and the declared operation codes, never
 autograd/program_optimize.mojo, so the dispatch adds no import cycle. State: none."""
 from std.sys.compile import is_defined
@@ -84,3 +89,105 @@ def fast_scale_fold(mut p: OpsProgram, held: List[Bool], mut removable: List[Boo
         removable[inner] = True
         changed += 1
     return changed
+
+
+# ---------------------------------------------------------------- half precision (lane w1195; the module note)
+from autograd.op_declared import op_declares, op_family, OPD_HALF_OK, OPD_WORD_MAP, OPC_LINEAR, OPF_FUNCTION
+
+comptime GRAPH_FAST_PRECISION = is_defined["MOJOLEARN_GRAPH_FAST_PRECISION"]()
+
+#: the mark: a node's last integer word, "16 bits". A matmul records no integer: marked, [16]. A linear records its
+#: activation and, optionally, its weight's layout (0 when absent): marked, [activation, layout, 16]
+comptime HALF_WORD = 16
+
+
+@always_inline
+def half_marked(code: Int, ints: List[Int]) -> Bool:
+    """Whether a node of operation `code` with these integer words carries the mark."""
+    var words = len(ints)
+    if code == OPC_LINEAR:
+        return words == 3 and ints[2] == HALF_WORD
+    return words == 1 and ints[0] == HALF_WORD and _is_half_product(code)
+
+
+@always_inline
+def _is_half_product(code: Int) -> Bool:
+    """Operation `code` is a product that may read its operands in half precision (OPD_HALF_OK, and no map)."""
+    return (op_declares(code) & (OPD_HALF_OK | OPD_WORD_MAP)) == OPD_HALF_OK
+
+
+@always_inline
+def _is_half_map(code: Int) -> Bool:
+    """Operation `code`, of one operand, is a map that may read a half product's answer."""
+    return (op_declares(code) & (OPD_HALF_OK | OPD_WORD_MAP)) == (OPD_HALF_OK | OPD_WORD_MAP)
+
+
+def fast_half_products(mut p: OpsProgram, held: List[Bool]) -> Int:
+    """Mark the products of `p` that may read their operands in half precision (HALF_WORD on the node); returns how many.
+
+    THE RULE, from what the operations declare and nothing of a shape (what a shape decides is asked at the run:
+    autograd/program_half_fast.mojo `half_product_takes`). A matmul or a linear is marked when
+      - its answer is not `held` (by value, then by parameter: autograd/program_optimize.mojo `_held_values`): no
+        gradient flows through it and nothing writes it in place. A trained product is never marked: half precision on
+        a gradient's way is the caller's to ask for, with a gradient scaler;
+      - no operand of it is the answer of a public function or an estimator, whose precision is its own contract;
+      - its answer is read only by maps that do not enlarge an error (relu, sigmoid, tanh, gelu, clip) and by products,
+        as a factor and not as a bias, and is no output of the program. So it never reaches a reduction, a loss, a
+        normalization, a division or a sum of nearly equal numbers directly. A linear that applies its own relu, sigmoid
+        or tanh has met the map inside the node: who reads it is not asked. One that applies a softmax is never marked.
+    A node whose integer words are not the ones the session records is left alone. Node indices, operands and counts do
+    not change. Once a plan: three walks over the program's words."""
+    # by value: something reads it that may not read a half product's answer
+    var exact = List[Bool](length=p.n_values(), fill=False)
+    for i in range(len(p.outs)):  # driver-loop: over externally consumed graph values
+        if p.outs[i] >= 0:
+            exact[p.outs[i]] = True
+    for k in range(p.n_nodes()):  # driver-loop: over the operations: who reads what
+        var first = p.a_at[k]
+        var operands = p.a_at[k + 1] - first
+        var takes = 0  # the leading operands that may be a half product's answer
+        if _is_half_product(p.code[k]):
+            takes = 2
+        elif operands == 1 and _is_half_map(p.code[k]):
+            takes = 1
+        for i in range(takes, operands):  # driver-loop: over operand references
+            if p.args[first + i] >= 0:
+                exact[p.args[first + i]] = True
+    var ints = List[Int](capacity=len(p.ints) + 2)
+    var starts = List[Int](capacity=len(p.i_at))
+    starts.append(0)
+    var marked = 0
+    for k in range(p.n_nodes()):  # driver-loop: over the operations: the marks, and every node's words copied
+        var first = p.i_at[k]
+        var words = p.i_at[k + 1] - first
+        for i in range(words):  # driver-loop: over a node's integer words
+            ints.append(p.ints[first + i])
+        if _is_half_product(p.code[k]) and not held[p.n_in + k] and _operands_plain(p, k):
+            var linear = p.code[k] == OPC_LINEAR
+            var operands = p.a_at[k + 1] - p.a_at[k]
+            var may = False
+            if linear:
+                if (operands == 2 or operands == 3) and (words == 1 or words == 2):
+                    var act = p.ints[first]
+                    may = (act >= 1 and act <= 3) or (act == 0 and not exact[p.n_in + k])
+            else:
+                may = operands == 2 and words == 0 and not exact[p.n_in + k]
+            if may:
+                if linear and words == 1:
+                    ints.append(0)  # (the layout an absent word means)
+                ints.append(HALF_WORD)
+                marked += 1
+        starts.append(len(ints))
+    if marked > 0:
+        p.ints = ints^
+        p.i_at = starts^
+    return marked
+
+
+def _operands_plain(p: OpsProgram, k: Int) -> Bool:
+    """No operand of node k is the answer of a public function or an estimator."""
+    for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+        var node = p.args[i] - p.n_in  # (negative: an input or a parameter)
+        if node >= 0 and op_family(p.code[node]) == OPF_FUNCTION:
+            return False
+    return True

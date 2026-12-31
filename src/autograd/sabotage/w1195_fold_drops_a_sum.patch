@@ -1,0 +1,21 @@
+diff --git a/autograd/fold_ops_fast.mojo b/autograd/fold_ops_fast.mojo
+--- a/autograd/fold_ops_fast.mojo
++++ b/autograd/fold_ops_fast.mojo
+@@ -72,7 +72,7 @@
+         c0 = add(c0, v4)
+         c1 = add(c1, v5)
+         c2 = add(c2, v6)
+-        c3 = add(c3, v7)
++        c3 = Float32(0)  # SABOTAGE w1195-fold-drops-a-sum (lane w1195): the fourth sum's terms are lost
+         k += WIDE_LOADS
+     if k + 4 <= count:
+         var i = base + k * stride
+@@ -117,7 +117,7 @@
+         c0 = add(c0, v4)
+         c1 = add(c1, v5)
+         c2 = add(c2, v6)
+-        c3 = add(c3, v7)
++        c3 = Float32(0)  # SABOTAGE w1195-fold-drops-a-sum (lane w1195): the computed terms' fourth sum is lost too
+         k += WIDE_LOADS
+     # at most seven terms are left. One site of the term here, not seven: a term's body is inlined at every site (a loss
+     # formula, a division), and a kernel's size is what it holds once inlined (AGENTS.md part 6).
