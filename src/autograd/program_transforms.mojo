@@ -73,6 +73,9 @@ comptime SESSION_Q_TRANSFORM_FIRST = SESSION_Q_PROGRAM_VMAP
 comptime SESSION_Q_TRANSFORM_LAST = SESSION_Q_PROGRAM_VMAP_REPORT
 
 comptime _RESHAPE_N = 33
+#: an item of `in_axes` that says "not mapped" where a list of whole numbers holds no None (C, Go, Julia, R, a verify
+#: test): this number or any below it. No tensor has nine axes, so it is no axis
+comptime VMAP_NONE_WORD = -9
 
 
 def _axes(a: SessionArgs, k: Int, count: Int, name: String, unmapped: Bool) raises -> List[Int]:
@@ -100,15 +103,13 @@ def _axes(a: SessionArgs, k: Int, count: Int, name: String, unmapped: Bool) rais
         raise Error("ValueError: vmap: " + name + " lists " + String(n) + " axes; the program has " + String(count)
                     + (" inputs" if unmapped else " outputs"))
     for j in range(n):  # small-loop(the program's inputs or outputs)
-        if len(given.exact) > 0:
-            axes.append(Int(given.exact[j]))
-            continue
-        var x = given.numbers[j]
-        if x != x:
+        var x = Float64(Int(given.exact[j])) if len(given.exact) > 0 else given.numbers[j]
+        if x != x or x <= Float64(VMAP_NONE_WORD):
+            # None: in a list of numbers NaN, in a list of whole numbers (which holds no None) -9 or below
             if not unmapped:
                 raise Error("TypeError: vmap: out_axes takes an axis for every output")
             axes.append(VMAP_UNMAPPED)
-        elif x != Float64(Int(x)) or x < -9.0 or x > 9.0:
+        elif x != Float64(Int(x)) or x > 8.0:
             raise Error("TypeError: vmap: " + name + " item " + String(j) + " must be an axis, a whole number")
         else:
             axes.append(Int(x))

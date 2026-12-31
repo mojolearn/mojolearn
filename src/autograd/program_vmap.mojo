@@ -35,7 +35,8 @@ beside each rule below). The rule a node took is the report's (`VmapResult.rule`
           leading unit axes, and unit b of every answer is its answer on unit b. The recorded node, its unmapped
           tensors repeated to the units.
   RULE_E  every other REPEATABLE operation (a tensor operation that declares OPD_REPEATABLE and writes no operand; a
-          call stamped OPN_REPEATABLE): the node is written once A UNIT, on that unit's slice of its mapped operands
+          call whose function's row declares "repeatable", `_unit_stamp`): the node is written once A UNIT, on that
+          unit's slice of its mapped operands
           (a narrow and a squeeze: views), and the units' answers are joined along a new first axis. One run of the
           program, `size` independent launches (or calls) inside it; each unit's words are the recorded node's on
           that unit, exactly. The program grows by a few nodes a unit: refused above VMAP_MAX_NODES.
@@ -60,7 +61,7 @@ CARE: reached by Program.vmap and the Jacobian methods alone, once a call; a few
 RULE_E ask the front what a function declares, once a call node (`call_stamps`: find and describe). Nothing is added
 to a run. A LEAF over the program's words but for those questions. State: none. Unsafe memory operations: none."""
 from std.sys.compile import is_defined
-from core.verify_c import verify_c_function_find
+from core.verify_c import verify_c_function_find, verify_c_function_signature
 from autograd.op_declared import (
     op_declares, op_lifetime, op_function_lifetime, OPD_REPEATABLE, OPD_WORD_MAP, OPD_CHAIN_PAIR, OPL_UNDECLARED,
     OPN_REPEATABLE, OPN_ELEMENTWISE, OPC_MATMUL, OPC_MATMUL_N, OPC_LINEAR, OPC_TRANSPOSE, OPC_RESHAPE, OPC_RESHAPE_N,
@@ -69,7 +70,9 @@ from autograd.op_declared import (
     OPC_FUNCTION_OUTPUT,
 )
 from autograd.program import OpsProgram, PROGRAM_IN_FLOAT
-from autograd.program_calls import GRAPH_FUNCTION_POINTS, call_stamps, _flags_of, _text_at
+from autograd.program_calls import (
+    GRAPH_FUNCTION_POINTS, call_stamp_of, call_stamps, signature_takes_seed, _flags_of, _text_at,
+)
 from autograd.program_tools import program_op_name
 from autograd.rankn import RN_MAX_RANK, ShapeN, rn_broadcast, rn_normalize_axis, rn_shape
 
@@ -109,6 +112,9 @@ comptime RULE_E = 5
 #: ~/mojolearn-evidence/w1301/for_the_merge.txt part A are applied; until then the bit is 0 for every function and
 #: RULE_D takes no node. It is the free bit below MOJOLEARN_FUNCTION_ELEMENTWISE (2^26).
 comptime FUNCTION_BATCHED = 33554432
+#: the same word's bit of a function whose row declares "repeatable" (core/function_call.mojo FUNCTION_REPEATABLE,
+#: capi/mojolearn_core.h MOJOLEARN_FUNCTION_REPEATABLE, restated as autograd/program_calls.mojo restates it)
+comptime _FUNCTION_REPEATABLE = 134217728
 
 #: the operation codes whose words a rule reads and op_declared.mojo names no constant for (autograd/ops_api.mojo
 #: OPS_SOFTMAX, OPS_LOG_SOFTMAX, OPS_LAYER_NORM, OPS_FULL, OPS_MAX, OPS_SOFTMAX_N, OPS_LOG_SOFTMAX_N, OPS_ANY_ALL,
@@ -725,6 +731,28 @@ def _function_batched(p: OpsProgram, k: Int) -> Bool:
         return False
 
 
+def _unit_stamp(p: OpsProgram, k: Int) -> Int:
+    """THE STAMP OF A CALL FOR A WRITING ONCE A UNIT (RULE_D, RULE_E): autograd/program_calls.mojo's one rule
+    (`call_stamp_of`) with the function's own declaration ("repeatable"), its process-state flag and its signature's
+    seed, asked of the front once a call node of a transform. It differs from the planner's stamp (`call_stamps`) in ONE
+    fact, on purpose: that stamp also asks that the call's arguments name nothing but what the function reads, because
+    it decides whether TWO nodes may become ONE, and one object made where two were is another program. Here every unit
+    keeps a call of its own, so an object a call makes from its arguments (a solver's objective from a saved program:
+    "@make") is made once a unit, as the recorded call made it once. What must still hold is checked by the caller on
+    the node's own words: no tensor written ("@inplace"), no estimator's state taken ("@state"). 0 where the front does
+    not answer: the call is then refused in words."""
+    try:
+        var at = p.i_at[k] + 3
+        var path = _text_at(p.ints, at, p.i_at[k + 1])
+        var function = verify_c_function_find(path)
+        var flags = _flags_of(function)
+        if (flags & _FUNCTION_REPEATABLE) == 0:
+            return call_stamp_of(False, flags, True)
+        return call_stamp_of(True, flags, signature_takes_seed(verify_c_function_signature(function)))
+    except:
+        return 0
+
+
 def _each_unit(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int]) raises -> Int:
     """RULE_E for node k: the node once a unit on that unit's operands, the answers joined along a new first axis. The
     units' references are kept for the nodes that read this value a unit."""
@@ -984,14 +1012,17 @@ def _mapped_node(mut m: _Mapping, p: OpsProgram, k: Int, places: List[Int], stam
         rule = RULE_D
         return program_copy_node(p, k, m.q, refs)
     if code == OPC_FUNCTION:
-        var stamp = stamps[k] if k < len(stamps) else 0
+        var stamp = _unit_stamp(p, k) if ni >= 5 else 0
         if (ni < 5 or op_function_lifetime(p.ints, p.i_at[k], p.i_at[k + 1]) == OPL_UNDECLARED
                 or (stamp & OPN_REPEATABLE) == 0):
             raise _refuse(p, k, "a call is mapped where its function's schema row declares \"repeatable\" and the call "
                           + "writes no tensor and takes no estimator's state: this one draws, reads or writes state, "
                           + "or declares nothing, so its units are not known to be independent")
         comptime if GRAPH_FUNCTION_POINTS:
-            if (stamp & OPN_ELEMENTWISE) != 0 and not more[k]:
+            # (the planner's own stamp: an elementwise call is taken as one node for all units only where its arguments
+            # name nothing but what the function reads)
+            var strict = stamps[k] if k < len(stamps) else 0
+            if (strict & OPN_ELEMENTWISE) != 0 and not more[k]:
                 var each = True
                 for j in range(operands):  # small-loop(a node's operands)
                     if not m.bat[places[j]] and not (m.known[places[j]] and m.shapes[places[j]].count() == 1):
