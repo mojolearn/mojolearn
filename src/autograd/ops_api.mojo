@@ -7197,6 +7197,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         elif (plan.member.net & MEMBER_NET_MOVES) != 0:  # lane w1106i: a model's weights or mode, no words of a call
             self.fnn.replaced[rec.member.state] = rec.serial
         var serial = rec.serial
+        self.fnn.came_home += rec.downloads  # lane w1284: the session's whole count (one addition a function node)
         var at = self.fnn.add_record(rec^)
         if (special & FN_SP_RETURNED) == 0:  # (the plan's one word)
             self.fnn.attached[slot0] = FnAttach(self.generation[slot0], at, serial, made_at)
@@ -8505,6 +8506,7 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                             held = self.tape.reserve(self.ex, words)
                             self.ex.upload(held, source, words)
                             self.fnn.records[ri].uploads += 1
+                            self.fnn.went_up += 1
                     var wide = self.tape.variable_nd(self.ex, held, shape, False)
                     return self._add(wide, 0, False, 0)
         var kinds: List[Int] = [WIDE_WIDEN]
@@ -8999,6 +9001,17 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
                 _ = self.fnn.records[j].lazy.pop(q)
                 _ = self.fnn.records[j].lazy_out.pop(q)
         return shown^
+
+    def function_copies(self, home: Bool) -> Int:
+        """Lane w1284: the arrays that the function nodes of this session, a derivative rule's own among them, brought home (`home`) or
+        sent to the device since the session was made: none on the host's column, where nothing is copied. Once per report that asks."""
+        comptime if not Self.E.IS_DEVICE:
+            return 0
+        else:
+            if home:
+                return self.fnn.came_home
+            return (self.fnn.went_up + self.tape.leaf_uploads + self.prog_tape.leaf_uploads + self.cbw_tape.leaf_uploads
+                    + self.ckpt_tape.leaf_uploads)
 
     def function_outputs(
         mut self, first: Int, name: String, mut names: List[String], mut leading: Int, mut classes: List[String],

@@ -90,6 +90,7 @@ comptime RT_RIGID_POWER = 49  # a1 the exponent's place
 comptime RT_WEIGHTS = 50  # RT_ERROR the lowest negative one; RT_OWN the lowest infinite one, RT_LOCKED the highest and 1
 comptime RT_TIMES = 51  # RT_ERROR the lowest that is not below the next
 comptime RT_CLEAR = 52  # RT_LOCKED back to 0
+comptime RT_ROOT = 53  # a0 a word, a3 the place of its square root
 
 #: the words of a row of the spline's system: the block before the diagonal, the diagonal one, the one after, the right side
 comptime RT_ROW = 30
@@ -730,6 +731,8 @@ struct RotationBody(StepBody):
                 i.lower_to(RT_ERROR, Int32(t))
         elif STEP == RT_CLEAR:
             i.store(RT_LOCKED, Int32(0))
+        elif STEP == RT_ROOT:
+            u.store(q.a3 + t, dsqrt(u.load(q.a0 + t)))
         else:
             comptime assert STEP == RT_RIGID_POWER
             var m = _m(u, q.a0 + 16 * t, 4)

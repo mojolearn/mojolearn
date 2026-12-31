@@ -45,7 +45,7 @@
 #             core/schema/*.json (core/member_schema_table.mojo, capi/mojolearn_estimators.h, the manifest
 #             capi/mojolearn_api.json), an invalid JSON, or a Python signature that differs from the schema's;
 #             then tools/ops/gen_function_schema.py --check (core/function_schema_table.mojo,
-#             capi/mojolearn_functions.h and capi/tests/conformance.cases, whose member records conformance.json
+#             capi/mojolearn_functions.h and capi/tests/conformance.d, whose member records conformance.json
 #             held and gen_member_schema --check compared until lane cases-one removed it; audit cases-one: the
 #             count is the two generators' "files differ" summed); then tools/ops/gen_adapters.py --check (every
 #             language's wrappers generated from the manifest: C++, Go, Julia, MATLAB, Mojo, Python, R, Rust; lane

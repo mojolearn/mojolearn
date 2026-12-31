@@ -89,10 +89,10 @@ kept in every scope where any unit changed (a miss would skip a case the change 
 from release runs only, went with THE EVIDENCE TABLE, lane w26-evidence 2026-12-12: tools/ops/verdict_table.py
 update / last / write / gate.)
     cases --sha S [--since S] [--tier T] --adapters a,b --units U --out-dir DIR
-        THE CASE SCOPE of each selected adapter (the affected tier; module note below): DIR/<adapter>.cases, a copy of
-        src/capi/tests/conformance.cases holding only the records that adapter replays (its MOJOLEARN_CASES, which
-        every runner reads), and DIR/scope.tsv (adapter, `all` or `N of M records: why`); main and release: every
-        adapter all
+        THE CASE SCOPE of each selected adapter (the affected tier; module note below): DIR/<adapter>.cases, one
+        whole file of the cases (src/capi/tests/conformance.d) holding only the records that adapter replays (its
+        MOJOLEARN_CASES, which every runner reads), and DIR/scope.tsv (adapter, `all` or `N of M records: why`); main
+        and release: every adapter all
 
 Parallel: the selection is one pass over a parsed import graph (check_sources.SourceGraph parses its frontier across
 worker processes and hashes across threads, workers from the allocation's cores); `lib` hands the units to
@@ -155,7 +155,7 @@ ALL_ADAPTERS = ("tools/ops/gen_adapters.py", "tools/ops/adapter_templates/", "to
 #: (THE LIGHT FORMS TIER's FORMS_ADAPTERS and FORMS_ALL, lane w18-stub, went 2026-12-14 with the box's forms unit, lane
 #: w131-tools-off-box: the forms run on the laptop, module note)
 #: the case values the core answers: a change here is a change of the core's expectations, replayed by the C runner
-CASES = ("src/capi/tests/conformance.cases",)
+CASES = ("src/capi/tests/conformance.d/",)
 #: THE CHECK MACHINERY (lane w26-evidence, item 6: a change to any of the old list selected every check, 880 of 880).
 #: A file is now selected for what it can affect. RUN_MACHINERY is the toolchain pin: the compiler is in every key, so a
 #: change there may reach every check (the keys then decide: a check whose compiler did not move is carried).
@@ -511,7 +511,9 @@ def cmd_tools(a) -> int:
 
 # ---- THE CASE SCOPE: which conformance records a selected adapter replays (module note) ----------------------------
 
-CASES_FILE = "src/capi/tests/conformance.cases"
+#: the cases' index: it lists every part's sha256, so it is among the changed files whenever a part is (tools/ops/
+#: conformance_cases.py ONE PART A UNIT; its `read_cases_text` reads the parts)
+CASES_FILE = CASES[0] + "case_index.cases"
 #: kept in every scoped file: the fixtures and the verify lanes (the C runner's), and for the adapters also E
 ALWAYS_C = ("F", "V")
 ALWAYS_ADAPTER = ("F", "V", "E")
@@ -607,17 +609,20 @@ _C_RUNNER_DATA_CACHE: dict = {}
 
 def c_runner_data(repo) -> tuple[str, ...]:
     """The fixture directories the C runner reads (C_RUNNER_DATA above), as path prefixes: each `checks/oracle_fixtures/
-    <dir>` that src/capi/tests/*.c, *.h or conformance.cases names, in REPO's checkout (read once per process)."""
+    <dir>` that src/capi/tests/*.c, *.h or the conformance cases name, in REPO's checkout (read once per process)."""
+    import conformance_cases as cc
     root = Path(repo).resolve() / "src" / "capi" / "tests"
     if root in _C_RUNNER_DATA_CACHE:
         return _C_RUNNER_DATA_CACHE[root]
     dirs: set = set()
-    files = sorted(root.glob("*.c")) + sorted(root.glob("*.h")) + [root / "conformance.cases"] if root.is_dir() else []
-    for path in files:
+    for path in sorted(root.glob("*.c")) + sorted(root.glob("*.h")) if root.is_dir() else []:
         try:
             dirs |= set(_C_RUNNER_FIXTURE.findall(path.read_text(errors="replace")))
         except OSError:
             continue
+    cases = Path(repo).resolve() / CASES_FILE
+    if cases.is_file():
+        dirs |= set(_C_RUNNER_FIXTURE.findall(cc.read_cases_text(cases)))
     out = tuple(f"src/checks/oracle_fixtures/{d}/" for d in sorted(dirs))
     _C_RUNNER_DATA_CACHE[root] = out
     return out
@@ -692,7 +697,15 @@ def cmd_cases(a) -> int:
         print(f"check_tiers cases: {a.tier}{'' if a.since else ' (no <since>)'}: every adapter replays every case")
         return 0
     changed = changed_files(repo, a.since, a.sha)
-    text = (repo / CASES_FILE).read_text(encoding="utf-8")
+    import conformance_cases as cc
+
+    def at(ref):
+        """What reads a file of commit REF: its bytes, None when that commit has none of the name."""
+        def show(rel):
+            out = subprocess.run(["git", "-C", str(repo), "show", f"{ref}:{rel}"], capture_output=True)
+            return out.stdout if out.returncode == 0 else None
+        return show
+    text = cc.read_cases_text(repo / CASES_FILE)
     classes, functions = unit_maps()
     index = case_index(text, classes, functions)
     # AUDIT w679a (2026-12-23): ONE REFERENCE FOR THE C RUNNER'S SCOPE. Its units (--units, lib's changed-units.txt) are
@@ -726,10 +739,9 @@ def cmd_cases(a) -> int:
                 moved: set = set()
                 if CASES_FILE in c_changed:
                     for ref in c_refs:
-                        try:
-                            old = git(repo, "show", f"{ref}:{CASES_FILE}")
-                        except subprocess.CalledProcessError:
-                            old = ""   # the file is new since that commit: every record changed
+                        # (a commit before the split is read from its one file: the same records, so the split itself
+                        # changes none; no case file at all: every record changed)
+                        old = cc.cases_text_at(at(ref)) or ""
                         moved |= set(text.split("\n")) - set(old.split("\n")) - {""}
                 keep = c_keep(a.units or "none", moved)
                 why = f"the cases of units {a.units or 'none'}" + (f" and {len(moved)} changed records" if moved else "")

@@ -5,17 +5,28 @@ shape they broadcast to, sends them once and runs the steps of astro/rotation_bo
 an alignment, the spline's fit) are here, those of one in astro/rotation_entry.mojo.
 
 The host decides how many items a step has and reads back a refusal's place, whether the spline moved, and the answer. The
-CPU column runs the same steps over its cores. CARE: once per call, one upload; the arena is sized before it. No state."""
+CPU column runs the same steps over its cores. CARE: once per call, one upload; the arena is sized before it. No state.
+
+AN OPERAND LENT WHERE IT LIES ON THE DEVICE (the schema's "device_read"; core/device_lent.mojo) goes into the arena device to
+device, a float32 one widened exactly by the launch that core/lent_operand.mojo has for it, and the answers of its call stay
+on the device (`answer`, `flags`, `choices`): no number of it crosses. A call of host arrays alone takes the way it always
+took: one test an operand, one at `send` and one an answer."""
+from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceContext
 from astro.rotation_body import (
     RT_ALIGN_ANSWER, RT_ALIGN_END, RT_ALIGN_FIRST, RT_ALIGN_PART, RT_ALIGN_TURN, RT_ALIGN_TURN_PART, RT_ALIGN_WORDS, RT_AXES,
-    RT_CLEAR, RT_ERROR, RT_FOLD, RT_GRID, RT_LOCKED, RT_MEAN_END, RT_MEAN_PART, RT_MEAN_WORDS, RT_NO_ERROR, RT_OWN, RT_REST_PART, RT_ROW,
-    RT_SPLINE_BACK, RT_SPLINE_COEFFICIENTS, RT_SPLINE_FORWARD, RT_SPLINE_MOVED, RT_SPLINE_START, RT_SPLINE_SYSTEM, RT_SUM_PART,
+    RT_CLEAR, RT_ERROR, RT_FOLD, RT_GRID, RT_LOCKED, RT_MEAN_END, RT_MEAN_PART, RT_MEAN_WORDS, RT_NO_ERROR, RT_OWN, RT_REST_PART, RT_ROOT,
+    RT_ROW, RT_SPLINE_BACK, RT_SPLINE_COEFFICIENTS, RT_SPLINE_FORWARD, RT_SPLINE_MOVED, RT_SPLINE_START, RT_SPLINE_SYSTEM, RT_SUM_PART,
     RT_TIMES, RT_WEIGHTS, RotationBody,
 )
 from core.d64_words import dcanon, dsqrt
-from core.fn_entry_kit import FN_F64, FnArray, fn_lent, fn_shape_text
+from core.device_lent import device_answer_end, device_view
+from core.device_result import DeviceAnswer
+from core.device_write import DEVICE_ARRAY_BIT, on_device
+from core.fn_entry_kit import FN_F32, FN_F64, FnArray, fn_lent, fn_shape_text
 from core.host_column import host_items
+from core.lent_operand import _launch_recast
+from core.member_dtypes import MEMBER_I64, MEMBER_U8
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.result_array import ResultArray, result_shaped
 from core.result_words import result_bytes
@@ -24,6 +35,8 @@ from core.step_run import StepInts, StepRun
 
 comptime _DEVICE = not MEMBER_ROUTE_COLUMN_HOST
 comptime _SPLINE_TURNS = 10  # the reference's MAX_ITER
+comptime _TPB = 256
+comptime _LENT_IN_CPU = "RuntimeError: mojolearn core: a CPU library was lent an array on a device"
 
 
 def lead_of(x: FnArray, tail: Int) -> List[Int]:
@@ -71,12 +84,45 @@ def words_field(var name: String, shape: List[Int], words: List[UInt64]) raises 
     return result_shaped(name^, FN_F64, shape, result_bytes(got.unsafe_ptr(), len(got)))
 
 
+def flags_kernel(src: MutPointer[UInt64, MutAnyOrigin], dst: MutPointer[UInt8, MutAnyOrigin], count: Int64):
+    """One word a thread as 1, or 0 where it is 0."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(count):
+        dst[unsafe_offset=t] = UInt8(1) if src[unsafe_offset=t] != 0 else UInt8(0)
+
+
+def choices_kernel(src: MutPointer[Int32, MutAnyOrigin], dst: MutPointer[Int64, MutAnyOrigin], count: Int64):
+    """Every second int32 word from `src` as an int64, one a thread."""
+    var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
+    if t < Int(count):
+        dst[unsafe_offset=t] = src[unsafe_offset=2 * t].cast[DType.int64]()
+
+
+struct _Lent(ImplicitlyCopyable, Movable):
+    """An operand on the device: its place in the arena, its address, its count, and whether it is float32."""
+    var at: Int
+    var address: Int
+    var count: Int
+    var narrow: Bool
+
+    def __init__(out self, at: Int, address: Int, count: Int, narrow: Bool):
+        self.at = at
+        self.address = address
+        self.count = count
+        self.narrow = narrow
+
+
 struct RotationCall(Movable):
     """The operands of one call, and after `send` its arena."""
     var ints: List[Int32]
     var words: List[UInt64]
     var room: Int
     var held: List[StepRun[RotationBody, _DEVICE]]  # one, after `send`
+    #: the operands lent on the device; empty for a call of host arrays
+    var lent: List[_Lent]
+    #: the places at which the host's words are cut by lent operands: a lent operand's place less the lent words before it, once
+    #: a lent operand
+    var cuts: List[Int]
 
     def __init__(out self):
         self.ints = List[Int32](length=RT_OWN + 1, fill=Int32(0))
@@ -85,18 +131,33 @@ struct RotationCall(Movable):
         self.words = List[UInt64]()
         self.room = 0
         self.held = List[StepRun[RotationBody, _DEVICE]]()
+        self.lent = List[_Lent]()
+        self.cuts = List[Int]()
 
-    def operand(mut self, x: FnArray) -> Int:
+    def operand(mut self, x: FnArray) raises -> Int:
         """The array's words into the arena; their place."""
-        var at = len(self.words)
-        self.words.extend(fn_lent[DType.uint64](x.address, x.count()))
-        self.room = len(self.words)
+        var at = self.room
+        var count = x.count()
+        if on_device(x.dtype) and count > 0:
+            var dtype = x.dtype & ~DEVICE_ARRAY_BIT
+            if dtype != FN_F32 and dtype != FN_F64:
+                raise Error("RuntimeError: mojolearn rotation entry: an array of dtype code " + String(dtype) + " was lent")
+            self.lent.append(_Lent(at, x.address, count, dtype == FN_F32))
+            self.cuts.append(len(self.words))
+            self.room += count
+            return at
+        self.words.extend(fn_lent[DType.uint64](x.address, count))
+        self.room += count
         return at
 
+    def there(self) -> Bool:
+        """Whether an operand was lent, so that the answers stay on the device."""
+        return len(self.lent) > 0
+
     def number(mut self, w: UInt64) -> Int:
-        var at = len(self.words)
+        var at = self.room
         self.words.append(w)
-        self.room = len(self.words)
+        self.room += 1
         return at
 
     def more(mut self, count: Int) -> Int:
@@ -140,7 +201,40 @@ struct RotationCall(Movable):
         var words = List[UInt64]()
         swap(words, self.words)
         var room = len(ints) + more_ints
-        self.held.append(StepRun[RotationBody, _DEVICE](ctx^, ints^, room, words^, self.room))
+        if not self.there():
+            self.held.append(StepRun[RotationBody, _DEVICE](ctx^, ints^, room, words^, self.room))
+            return
+        self.held.append(StepRun[RotationBody, _DEVICE](ctx^, ints^, room, List[UInt64](), self.room))
+        self.words = words^  # (read by the copies below until the call's first wait)
+        self._gather()
+
+    def _gather(mut self) raises:
+        """The lent operands and, between them, the host's words, each to its place in the device's arena; enqueued."""
+        comptime if _DEVICE:
+            var ctx = self.held[0].ctx[0].copy()
+            var done = 0  # the host's words placed so far
+            var before = 0  # the lent words before them
+            for k in range(len(self.lent) + 1):  # small-loop(the call's lent operands, and the host's words after the last)
+                var cut = self.cuts[k] if k < len(self.lent) else len(self.words)
+                if cut > done:
+                    var place = self.held[0].on_u[0].create_sub_buffer[DType.uint64](done + before, cut - done)
+                    ctx.enqueue_copy(dst_buf=place, src_ptr=self.words.unsafe_ptr().unsafe_offset(done))
+                    _ = place^  # a view: the arena is the run's
+                    done = cut
+                if k < len(self.lent):
+                    var x = self.lent[k]
+                    var place = self.held[0].on_u[0].create_sub_buffer[DType.uint64](x.at, x.count)
+                    if x.narrow:
+                        _launch_recast[True](ctx, x.address,
+                                             place.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin](), x.count)
+                    else:
+                        var theirs = device_view[DType.uint64](ctx, x.address, x.count)
+                        ctx.enqueue_copy(dst_buf=place, src_buf=theirs)
+                        _ = theirs^  # a view: the caller holds the words until the call returns
+                    _ = place^
+                    before += x.count
+        else:
+            raise Error(_LENT_IN_CPU)
 
     def step[STEP: Int](mut self, count: Int, work: Int, q: StepInts) raises:
         """`count` items of about `work` operations each."""
@@ -155,7 +249,60 @@ struct RotationCall(Movable):
         return -1 if at == Int(RT_NO_ERROR) else at
 
     def answer(mut self, var name: String, at: Int, shape: List[Int]) raises -> ResultArray:
-        return words_field(name^, shape, self.held[0].words(at, product_of(shape)))
+        var count = product_of(shape)
+        if not self.there() or count == 0:
+            return words_field(name^, shape, self.held[0].words(at, count))
+        comptime if _DEVICE:
+            var ctx = self.held[0].ctx[0].copy()
+            var made = DeviceAnswer(ctx, 8 * count)
+            var to = device_view[DType.uint64](ctx, made.address, count)
+            var part = self.held[0].on_u[0].create_sub_buffer[DType.uint64](at, count)
+            ctx.enqueue_copy(dst_buf=to, src_buf=part)
+            device_answer_end(ctx, made.address, count, FN_F64)
+            _ = to^  # views, read and written by the copy above
+            _ = part^
+            return made.field(name^, FN_F64, shape)
+        else:
+            raise Error(_LENT_IN_CPU)
+
+    def flags(mut self, var name: String, at: Int, shape: List[Int]) raises -> ResultArray:
+        """The words from `at` as flags: 1 where a word is not 0."""
+        var count = product_of(shape)
+        if not self.there() or count == 0:
+            var words = self.held[0].words(at, count)
+            var got = List[UInt8](length=max(count, 1), fill=UInt8(0))
+            for k in range(count):  # native data loop (the answer's flags)
+                got[k] = UInt8(1) if words[k] != 0 else UInt8(0)
+            return result_shaped(name^, MEMBER_U8, shape, got^)
+        comptime if _DEVICE:
+            var ctx = self.held[0].ctx[0].copy()
+            var made = DeviceAnswer(ctx, (count + 7) // 8 * 8)
+            var to = device_view[DType.uint8](ctx, made.address, count)
+            var part = self.held[0].on_u[0].create_sub_buffer[DType.uint64](at, count)
+            ctx.enqueue_function[flags_kernel](part.unsafe_ptr(), to.unsafe_ptr(), Int64(count),
+                                               grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
+            ctx.synchronize()
+            _ = to^  # views, read and written by the launch above
+            _ = part^
+            return made.field(name^, MEMBER_U8, shape)
+        else:
+            raise Error(_LENT_IN_CPU)
+
+    def choices_kept(mut self, var name: String, at: Int, count: Int) raises -> ResultArray:
+        """`count` >= 1 of the int32 words, every second one from `at`, as int64 numbers that stay on the device."""
+        comptime if _DEVICE:
+            var ctx = self.held[0].ctx[0].copy()
+            var made = DeviceAnswer(ctx, 8 * count)
+            var to = device_view[DType.int64](ctx, made.address, count)
+            var part = self.held[0].on_i[0].create_sub_buffer[DType.int32](at, 2 * count - 1)
+            ctx.enqueue_function[choices_kernel](part.unsafe_ptr(), to.unsafe_ptr(), Int64(count),
+                                                 grid_dim=(count + _TPB - 1) // _TPB, block_dim=_TPB)
+            ctx.synchronize()
+            _ = to^  # views, read and written by the launch above
+            _ = part^
+            return made.field(name^, MEMBER_I64, [count])
+        else:
+            raise Error(_LENT_IN_CPU)
 
     # ---- the plans of several steps
 
@@ -305,6 +452,11 @@ def align_of(a: FnArray, b: FnArray, weights: FnArray, sensitivity: Bool) raises
     # (a single pair whose weight is finite counts in the distance; a pair of infinite weight does not)
     c.step[RT_REST_PART](parts, 64 * RT_FOLD, StepInts(a_at, b_at, w_at, sums, n, best, exact if infinite else -1))
     var one = c.summed(sums, parts, 1, 1)
+    if c.there():  # (the root on the device too: its answer stays there)
+        c.step[RT_ROOT](1, 16, StepInts(one, 0, 0, one))
+        fields.append(c.answer("quat", best, [4]))
+        fields.append(c.answer("rssd", one, List[Int]()))
+        return fields^
     var square = c.held[0].words(one, 1)
     fields.append(c.answer("quat", best, [4]))
     var root: List[UInt64] = [dsqrt(square[0])]

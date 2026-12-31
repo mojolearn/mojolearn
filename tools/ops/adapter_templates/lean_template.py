@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """THE LEAN 4 TEMPLATE (tools/ops/gen_adapters.py --lang lean; lane lean4, 2026-12-07).
 
-Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/conformance.cases (and, for the package's
+Writes, from capi/mojolearn_api.json and the member conformance of capi/tests/conformance.d (and, for the package's
 copy of the C header, the model of tools/ops/gen_core_header.py: src/capi/mojolearn_core.h.in and the C blocks of
 src/capi/mojolearn_core_capi.mojo):
 
@@ -2301,7 +2301,7 @@ def verify_text(plans):
 
 # (Deleted, lane adapters-thin Layer 3: the conformance emitters, WHOLE_SKIPS, case_value, kwargs_literal,
 # CASE_STRUCTS, case_field, CASE_FIELD, case_fields, case_record and conformance_text, which wrote
-# lean/Tests/ConformanceGenerated.lean. lean/Tests/Main.lean reads THE ONE CASE FILE, src/capi/tests/conformance.cases
+# lean/Tests/ConformanceGenerated.lean. lean/Tests/Main.lean reads THE ONE CASE FILE, src/capi/tests/conformance.d
 # (tools/ops/conformance_cases.py), with its own skip table.)
 
 
@@ -2966,7 +2966,7 @@ def render(manifest, conformance, function_conformance=None):
     agg += ["import Mojolearn.Generated.Constructors", "import Mojolearn.Generated.Verify", ""]
     files[PKG + "/Mojolearn/Generated.lean"] = "\n".join(agg)
     # (lane adapters-thin Layer 3: no Tests/ConformanceGenerated.lean: lean/Tests/Main.lean reads
-    # src/capi/tests/conformance.cases)
+    # src/capi/tests/conformance.d)
     files[PKG + "/StubFormsTyped.lean"] = forms_typed_lean(plans, estimators, functions)
     files[cross_language.RUNNERS["lean"]] = cross_language_lean(plans)  # the one-time cross-language identity test's
     # the C file's vendor, device, mode and warning words, its state-keeping operations and the core functions it calls

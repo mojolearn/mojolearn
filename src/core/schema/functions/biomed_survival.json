@@ -13,7 +13,7 @@
       "dims": {"n": {"int": 0}},
       "entry_result": true,
       "arrays": [
-        {"name": "durations", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "Each subject's duration (lifelines' duration_col)."}
+        {"name": "durations", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "Each subject's duration (lifelines' duration_col)."}
       ],
       "params": [],
       "outputs": [
@@ -31,10 +31,10 @@
       "dims": {"n": {"int": 0}, "c": {"int": 1}, "m": {"int": 2}, "q": {"int": 3}, "qc": {"int": 25}, "r": null},
       "entry_result": true,
       "arrays": [
-        {"name": "long_form", "role": "data", "dtypes": ["F64"], "shape": "[n,c]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "The long table: one row per interval, id, start, stop and event columns among its columns."},
-        {"name": "cv_id", "role": "data", "dtypes": ["F64"], "shape": "[m]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "The subject of each covariate change."},
-        {"name": "cv_time", "role": "data", "dtypes": ["F64"], "shape": "[m]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "The time of each change (lifelines' duration_col of cv)."},
-        {"name": "cv_values", "role": "data", "dtypes": ["F64"], "shape": "[m,q]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "The covariates' values from each change on (a row holding a NaN is dropped, as lifelines' cv.dropna())."},
+        {"name": "long_form", "role": "data", "dtypes": ["F64"], "shape": "[n,c]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "The long table: one row per interval, id, start, stop and event columns among its columns."},
+        {"name": "cv_id", "role": "data", "dtypes": ["F64"], "shape": "[m]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "The subject of each covariate change."},
+        {"name": "cv_time", "role": "data", "dtypes": ["F64"], "shape": "[m]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "The time of each change (lifelines' duration_col of cv)."},
+        {"name": "cv_values", "role": "data", "dtypes": ["F64"], "shape": "[m,q]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "The covariates' values from each change on (a row holding a NaN is dropped, as lifelines' cv.dropna())."},
         {"name": "cv_cols", "role": "data", "by_name": true,"dtypes": ["F64"], "shape": "[qc]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "pack": {"address": 7}, "doc": "The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column."}
       ],
       "params": [
@@ -56,7 +56,7 @@
     },
     {
       "name": "schoenfeld_residuals",
-      "doc": "Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').",
+      "doc": "Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld'). params and norm_std, a number a covariate of the fitted model, are read on the host, where the model's coefficients are kept; the rows are read where they lie.",
       "signature": ["X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "*", "weights", "strata", "ties"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
@@ -64,16 +64,16 @@
       "dims": {"n": {"int": 0}, "p": {"int": 1}, "e": null},
       "entry_result": true,
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[n,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "The covariates of every row."},
-        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "Each row's start (exclusive)."},
-        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "Each row's stop (inclusive)."},
-        {"name": "event", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "1 when the row's interval ended with the event."},
+        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[n,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "The covariates of every row."},
+        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "Each row's start (exclusive)."},
+        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "Each row's stop (inclusive)."},
+        {"name": "event", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "1 when the row's interval ended with the event."},
         {"name": "params", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 6}, "doc": "The fitted params_."},
-        {"name": "variance_matrix", "role": "data", "dtypes": ["F64"], "shape": "[p,p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F64"], "dtype_pack": {"int": 19}, "pack": {"address": 7}, "doc": "The fitted variance_matrix_."},
-        {"name": "norm_mean", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F64"], "dtype_pack": {"int": 20}, "pack": {"address": 8}, "doc": "The fitted norm_mean_."},
+        {"name": "variance_matrix", "role": "data", "dtypes": ["F64"], "shape": "[p,p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 19}, "pack": {"address": 7}, "doc": "The fitted variance_matrix_."},
+        {"name": "norm_mean", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 20}, "pack": {"address": 8}, "doc": "The fitted norm_mean_."},
         {"name": "norm_std", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 9}, "doc": "The fitted norm_std_."},
-        {"name": "weights", "role": "weights", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 16}, "pack": {"address": 4}, "doc": "The fit's row weights."},
-        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 17}, "pack": {"address": 5}, "doc": "The fit's stratum labels."}
+        {"name": "weights", "role": "weights", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 16}, "pack": {"address": 4}, "doc": "The fit's row weights."},
+        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 17}, "pack": {"address": 5}, "doc": "The fit's stratum labels."}
       ],
       "params": [
         {"name": "ties", "type": "enum", "default": "efron", "spellings": {"efron": 0, "breslow": 1}, "pack": {"int": 2}, "enum_text": "ValueError: ties must be 'efron' or 'breslow', got {repr}", "kind_texts": ["ValueError: ties must be 'efron' or 'breslow', got {repr}", "ValueError: ties must be 'efron' or 'breslow', got {repr}", "ValueError: ties must be 'efron' or 'breslow', got {repr}", "", "ValueError: ties must be 'efron' or 'breslow', got {repr}"], "stage": "construct", "value": "str", "doc": "The fit's tie handling (Efron's average over a tie group's terms, or Breslow's)."}
@@ -87,24 +87,24 @@
     },
     {
       "name": "proportional_hazard_test",
-      "doc": "The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).",
+      "doc": "The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic). params and norm_std, a number a covariate of the fitted model, are read on the host, where the model's coefficients are kept, and the test's few numbers are answered there; the rows are read where they lie.",
       "signature": ["X", "start", "stop", "event", "params", "variance_matrix", "norm_mean", "norm_std", "standard_errors", "*", "weights", "strata", "ties", "time_transform"],
       "devices": ["cpu", "gpu"],
       "modes": ["identical", "fast"],
       "entry": {"table": "mojolearn.survival.timevarying.v1", "operation": 3, "host": "survival/cox_tv_entry.mojo survival_tv_host_v1", "device": "survival/cox_tv_entry_device.mojo survival_tv_device_v1", "layout": "descriptor", "addresses": 14, "ints": 26, "floats": 1},
       "dims": {"n": {"int": 0}, "p": {"int": 1}},
       "arrays": [
-        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[n,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "The covariates of every row."},
-        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "Each row's start (exclusive)."},
-        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "Each row's stop (inclusive)."},
-        {"name": "event", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "1 when the row's interval ended with the event."},
+        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[n,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "The covariates of every row."},
+        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "Each row's start (exclusive)."},
+        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "Each row's stop (inclusive)."},
+        {"name": "event", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "1 when the row's interval ended with the event."},
         {"name": "params", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 6}, "doc": "The fitted params_."},
-        {"name": "variance_matrix", "role": "data", "dtypes": ["F64"], "shape": "[p,p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F64"], "dtype_pack": {"int": 19}, "pack": {"address": 7}, "doc": "The fitted variance_matrix_."},
-        {"name": "norm_mean", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F64"], "dtype_pack": {"int": 20}, "pack": {"address": 8}, "doc": "The fitted norm_mean_."},
+        {"name": "variance_matrix", "role": "data", "dtypes": ["F64"], "shape": "[p,p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 19}, "pack": {"address": 7}, "doc": "The fitted variance_matrix_."},
+        {"name": "norm_mean", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 20}, "pack": {"address": 8}, "doc": "The fitted norm_mean_."},
         {"name": "norm_std", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 9}, "doc": "The fitted norm_std_."},
         {"name": "standard_errors", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "pack": {"address": 10}, "doc": "The fitted standard_errors_."},
-        {"name": "weights", "role": "weights", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 16}, "pack": {"address": 4}, "doc": "The fit's row weights."},
-        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 17}, "pack": {"address": 5}, "doc": "The fit's stratum labels."}
+        {"name": "weights", "role": "weights", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 16}, "pack": {"address": 4}, "doc": "The fit's row weights."},
+        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 17}, "pack": {"address": 5}, "doc": "The fit's stratum labels."}
       ],
       "params": [
         {"name": "ties", "type": "enum", "default": "efron", "spellings": {"efron": 0, "breslow": 1}, "pack": {"int": 2}, "enum_text": "ValueError: ties must be 'efron' or 'breslow', got {repr}", "kind_texts": ["ValueError: ties must be 'efron' or 'breslow', got {repr}", "ValueError: ties must be 'efron' or 'breslow', got {repr}", "ValueError: ties must be 'efron' or 'breslow', got {repr}", "", "ValueError: ties must be 'efron' or 'breslow', got {repr}"], "stage": "construct", "value": "str", "doc": "The fit's tie handling."},
@@ -125,16 +125,16 @@
       "dims": {"r": {"int": 0}, "p": {"int": 1}, "b": {"int": 2}, "k": {"int": 3}, "t": {"int": 4}, "s": null},
       "entry_result": true,
       "arrays": [
-        {"name": "path_id", "role": "labels", "dtypes": ["F64"], "shape": "[r]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "The subject of each row (a subject's rows contiguous, starts ascending)."},
-        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[r]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "Each row's start (exclusive)."},
-        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[r]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "Each row's stop (inclusive)."},
-        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[r,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "The covariates holding on each row."},
-        {"name": "norm_mean", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F64"], "dtype_pack": {"int": 17}, "pack": {"address": 5}, "doc": "The fitted norm_mean_."},
-        {"name": "params", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F64"], "dtype_pack": {"int": 18}, "pack": {"address": 6}, "doc": "The fitted params_."},
-        {"name": "baseline_timeline", "role": "data", "dtypes": ["F64"], "shape": "[b]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F64"], "dtype_pack": {"int": 19}, "pack": {"address": 7}, "doc": "The fitted baseline's event times, ascending."},
-        {"name": "baseline_cumulative_hazard", "role": "data", "dtypes": ["F64"], "shape": "[b,k]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F64"], "dtype_pack": {"int": 20}, "pack": {"address": 8}, "doc": "The fitted baseline cumulative hazard (one column per stratum)."},
-        {"name": "times", "role": "data", "dtypes": ["F64"], "shape": "[t]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 21}, "pack": {"address": 9}, "doc": "The evaluation times, ascending (the baseline timeline for lifelines' default)."},
-        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[r]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 16}, "pack": {"address": 4}, "doc": "The baseline column (0 .. k-1) of each row's stratum."}
+        {"name": "path_id", "role": "labels", "dtypes": ["F64"], "shape": "[r]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "The subject of each row (a subject's rows contiguous, starts ascending)."},
+        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[r]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "Each row's start (exclusive)."},
+        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[r]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "Each row's stop (inclusive)."},
+        {"name": "X", "role": "x", "dtypes": ["F64"], "shape": "[r,p]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "The covariates holding on each row."},
+        {"name": "norm_mean", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 17}, "pack": {"address": 5}, "doc": "The fitted norm_mean_."},
+        {"name": "params", "role": "data", "dtypes": ["F64"], "shape": "[p]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 18}, "pack": {"address": 6}, "doc": "The fitted params_."},
+        {"name": "baseline_timeline", "role": "data", "dtypes": ["F64"], "shape": "[b]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 19}, "pack": {"address": 7}, "doc": "The fitted baseline's event times, ascending."},
+        {"name": "baseline_cumulative_hazard", "role": "data", "dtypes": ["F64"], "shape": "[b,k]", "cast": "F64", "cast_from": ["F32"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 20}, "pack": {"address": 8}, "doc": "The fitted baseline cumulative hazard (one column per stratum)."},
+        {"name": "times", "role": "data", "dtypes": ["F64"], "shape": "[t]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 21}, "pack": {"address": 9}, "doc": "The evaluation times, ascending (the baseline timeline for lifelines' default)."},
+        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[r]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 16}, "pack": {"address": 4}, "doc": "The baseline column (0 .. k-1) of each row's stratum."}
       ],
       "params": [],
       "outputs": [
@@ -151,11 +151,11 @@
       "entry": {"table": "mojolearn.survival.timevarying.v1", "operation": 5, "host": "survival/cox_tv_entry.mojo survival_tv_host_v1", "device": "survival/cox_tv_entry_device.mojo survival_tv_device_v1", "layout": "descriptor", "addresses": 14, "ints": 26, "floats": 1},
       "dims": {"n": {"int": 0}},
       "arrays": [
-        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "Each row's start (exclusive)."},
-        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "Each row's stop (inclusive)."},
-        {"name": "event", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "Nonzero when the row's interval ended with the event."},
-        {"name": "predicted_scores", "role": "y_pred", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "Each row's risk score (higher: an earlier event expected), e.g. the log partial hazard."},
-        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F64"], "dtype_pack": {"int": 16}, "pack": {"address": 4}, "doc": "Stratum labels: pairs are compared within a stratum only."}
+        {"name": "start", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 12}, "pack": {"address": 0}, "doc": "Each row's start (exclusive)."},
+        {"name": "stop", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 13}, "pack": {"address": 1}, "doc": "Each row's stop (inclusive)."},
+        {"name": "event", "role": "data", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 14}, "pack": {"address": 2}, "doc": "Nonzero when the row's interval ended with the event."},
+        {"name": "predicted_scores", "role": "y_pred", "dtypes": ["F64"], "shape": "[n]", "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 15}, "pack": {"address": 3}, "doc": "Each row's risk score (higher: an earlier event expected), e.g. the log partial hazard."},
+        {"name": "strata", "role": "labels", "dtypes": ["F64"], "shape": "[n]", "optional": true, "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 16}, "pack": {"address": 4}, "doc": "Stratum labels: pairs are compared within a stratum only."}
       ],
       "params": [],
       "outputs": [

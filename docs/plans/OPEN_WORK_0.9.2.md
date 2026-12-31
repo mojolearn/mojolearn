@@ -2284,6 +2284,43 @@ the optimizers' steps); a function that is itself a derivative (`_vjp`, `_backwa
 | 8 | The residency tests, generated from the default-settings cases (`tools/ops/gen_residency_tests.py`: the call, the call again, the call between two device operations, the backward), a file a domain, one fault patch with a row a domain; six composed workflows by hand (`residency_w1274_workflows.json`) | w1274 | WRITTEN; `image` by hand, the other domains by the generator's first run |
 | 9 | What the schema already says comes home (`~/mojolearn-evidence/w1274/crossing_suspects.tsv`; exact after the first run: `gen_residency_tests.py --why`): `fem.dirichlet_bc`'s matrix first, then the tests and fits of `stats`, `least_squares` and `curve_fit`'s starts, a root's learned `args` | fix lanes by family | after 8 |
 
+### The wave of 2026-01-01: finish SciPy, and twelve capabilities beyond it (Andrew: "lets implement all of these now too ... do it now have everything in there now ... do all of this eeverything in 0.9.2 ... use more lanes as warranted")
+
+The reviewer's list he approved. SciPy (94.1% of the reference inventory's names matched; 94 unmatched, 35 of them legacy FFTPACK):
+
+| Remaining SciPy functionality | Decision | Lane |
+|---|---|---|
+| Sparse matrix utilities and type detection | Finish | w1287 |
+| Statistical resampling interfaces | Finish | w1287 |
+| Missing numerical methods with genuine utility | Finish | w1288 |
+| Remaining useful scientific file formats | Finish | w1288 |
+| Missing parameters and limitations of existing algorithms | High priority | w1289 |
+| Legacy FFTPACK compatibility | Low priority | w1288 (last) |
+| BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
+| A permanent inventory accounting for every missing function and the reason we do not support it | Do | w1286 |
+
+Beyond SciPy:
+
+| Priority | Capability | Reference | Lane |
+|---|---|---|---|
+| Very high | Automatic vectorization (vmap) | JAX | Fable, when a Fable slot frees (w1301) |
+| Very high | Bayesian optimization | BoTorch | w1290 |
+| Very high | Optimal transport and Sinkhorn algorithms | POT | w1291 |
+| Very high | Sparse identification of nonlinear dynamics (SINDy) | PySINDy | w1292 |
+| Very high | Dynamic mode decomposition (DMD) | PyDMD | w1293 |
+| High | Global sensitivity analysis | SALib | w1294 |
+| High | Differentiable convex optimization layers | CVXPYlayers | w1295 |
+| High | Model predictive control and differentiable control | control libraries | w1296 |
+| High | Polynomial chaos expansion | Chaospy | w1297 |
+| High | Variational inference | NumPyro, Pyro | w1298 |
+| High | Neural controlled differential equations | torchcde | w1299 |
+| High | Advanced manifold optimization | Pymanopt | w1300 |
+| - | Higher-order automatic differentiation, wider | - | with vmap (Fable) |
+
+"Every addition should follow our existing requirements for composition, autodiff where mathematically defined, graph
+optimization, GPU residency, multilanguage support, verification and fault injection." Each lane is followed by its
+audit-and-fix lane.
+
 ### AFTER 0.9.2, and only then: isoml.org, the rename and the repository move
 
 Andrew, 2026-12-31: "we eventually BUT NOT IMMEDIATELY want to migrate to isoml.org and rename and move repo but i want
