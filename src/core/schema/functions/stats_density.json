@@ -30,7 +30,7 @@
   "functions": [
     {
       "name": "density_support", "entry": {"operation": 0}, "takes_estimator": false,
-      "doc": "The ends of the support of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.support), float64. Example: density_support([0, 1], loc=2, scale=3) is (2, 5).",
+      "doc": "The ends of the support of a distribution given by its density, shifted and scaled (scipy.stats.rv_continuous.support), float64. The distribution's object holds its two ends on the host, so loc and scale, one number each, are read there. Example: density_support([0, 1], loc=2, scale=3) is (2, 5).",
       "signature": ["ends", "loc", "scale", "*", "device"], "arrays": [{"like": "x", "name": "ends", "doc": "The two ends at loc 0 and scale 1."}, "loc", "scale"], "params": ["device"],
       "outputs": [
         {"name": "low", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The lower end."},
