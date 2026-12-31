@@ -1,0 +1,10 @@
+diff --git a/spectral/impl/spectral_predict_common.mojo b/spectral/impl/spectral_predict_common.mojo
+--- a/spectral/impl/spectral_predict_common.mojo
++++ b/spectral/impl/spectral_predict_common.mojo
+@@ -73,5 +73,5 @@
+     if affinity == SPECTRAL_AFFINITY_RBF:
+         return SpectralKernel(PK_RBF, gamma, coef0, 0, Float32(0.0), False, False)
+-    var kind = (affinity & 255) - SPECTRAL_AFFINITY_KERNEL
++    var kind = PK_RBF  # SABOTAGE w1289b-spectral-kernel-name-dropped: every kernel is 'rbf'
+     if kind != PK_POLYNOMIAL:
+         return SpectralKernel(kind, gamma, coef0, 0, Float32(0.0), False, False)

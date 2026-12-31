@@ -25,16 +25,16 @@ comptime SPECTRAL_NATIVE_COUNT = 9
 comptime SPECTRAL_CAP_DENSE = 1
 comptime SPECTRAL_CAP_RESIDENT = 2
 #: The image builds the RBF and precomputed-kNN affinities ON ITS OWN DEVICE
-#: (routes SPECTRAL_RBF / SPECTRAL_KNN) and runs the dense embedding on that
+#: (routes SPECTRAL_KERNEL / SPECTRAL_KNN) and runs the dense embedding on that
 #: device buffer: no n x n affinity crosses to the host between images (lane
 #: vdf-misc3, 2026-11-24). Lane vdf-misc4 (2026-11-24): the same two routes
 #: on `fit` (SpectralClustering), the dense fit run on that device buffer.
 comptime SPECTRAL_CAP_AFFINITY = 4
 #: The image reads `fit`'s SPECTRAL_DATASET_STORE route (its resident store, lane vdf-scope-cluster4), and, where it
 #: also says SPECTRAL_CAP_DENSE / SPECTRAL_CAP_AFFINITY, a NEGATIVE `source` word (core/fold_x_word.mojo numbering) of
-#: `fit`'s and `embed`'s SPECTRAL_DENSE, SPECTRAL_RBF and SPECTRAL_KNN: a slot of that store holding the n x n
+#: `fit`'s and `embed`'s SPECTRAL_DENSE, SPECTRAL_KERNEL and SPECTRAL_KNN: a slot of that store holding the n x n
 #: affinity, the rows, or the n x n distances, read in place (lane w1025), and a NEGATIVE `affinity_out` word of
-#: SPECTRAL_RBF and SPECTRAL_KNN: a slot of n x n words the affinity is built in and stays in (audit w1025a).
+#: SPECTRAL_KERNEL and SPECTRAL_KNN: a slot of n x n words the affinity is built in and stays in (audit w1025a).
 comptime SPECTRAL_CAP_DEV_STORE = 8
 #: `prepare` and `query_resident` read slot words of the metrics image's resident store (lane vdf-scope-cluster8,
 #: 2026-11-24): a NEGATIVE `training` word of SpectralPrepareRequest names the store slot holding the training
@@ -47,10 +47,12 @@ comptime SPECTRAL_GRAPH = 1
 #: matrix is then tested symmetric in the pass that refuses it, one that is not is solved as its average with its
 #: transpose, and the word is 1 (0 otherwise; audit w1025a, spectral/symmetric_cells.mojo).
 comptime SPECTRAL_DENSE = 2
-#: source = X (rows x features float32, host), scale = gamma: the affinity
-#: exp(-gamma ||x_i - x_j||^2) on the device (embedding; and fit since lane
-#: vdf-misc4, 2026-11-24).
-comptime SPECTRAL_RBF = 3
+#: source = X (rows x features float32, host): the affinity by a kernel of every
+#: two rows on the device, exp(-gamma ||x_i - x_j||^2) and (lane w1289)
+#: scikit-learn's other kernel names (embedding; and fit since lane vdf-misc4,
+#: 2026-11-24). nonzeros = the affinity word, graph_values = the kernel's
+#: numbers (spectral/impl/spectral_predict_common.mojo `spectral_kernel_of`).
+comptime SPECTRAL_KERNEL = 3
 #: source = a dense precomputed distance matrix (rows x rows float32, host)
 #: or 0 with graph_rows / graph_columns / graph_values = its COO triples
 #: (nonzeros of them); features = n_neighbors; status = 3 int32 host words
@@ -96,7 +98,7 @@ struct SpectralInput(ImplicitlyCopyable, Movable):
     var rows: Int
     var features: Int
     var nonzeros: Int
-    #: SPECTRAL_RBF / SPECTRAL_KNN: the host n x n float32 the generated
+    #: SPECTRAL_KERNEL / SPECTRAL_KNN: the host n x n float32 the generated
     #: affinity is written to once at the end (the estimator's public
     #: `affinity_matrix_`), 0 for none (the standalone function), or a
     #: negative word, the store's slot it is built in (SPECTRAL_CAP_DEV_STORE).
@@ -105,7 +107,7 @@ struct SpectralInput(ImplicitlyCopyable, Movable):
     #: symmetry word, or 0; `embed`'s SPECTRAL_DATASET and SPECTRAL_DATASET_STORE:
     #: 1 when the caller tested X finite, which is then not tested again; else 0.
     var status: Int
-    #: SPECTRAL_RBF: gamma; else 0.
+    #: 0 (a word of the ABI that no route reads: SPECTRAL_KERNEL's numbers are in graph_values)
     var scale: Float64
 
     def __init__(out self, source: Int, graph_rows: Int, graph_columns: Int, graph_values: Int,
@@ -198,10 +200,11 @@ struct SpectralQueryShape(ImplicitlyCopyable, Movable):
     var features: Int
     var components: Int
     var clusters: Int
-    #: n_neighbors; of affinity 2 ('rbf'), which reads none, the bits of -gamma
-    #: (spectral/impl/spectral_predict_common.mojo `spectral_scale_word`)
+    #: n_neighbors; of a kernel's affinity, which reads none, the kernel's numbers
+    #: (spectral/impl/spectral_predict_common.mojo `spectral_kernel_numbers`)
     var neighbors: Int
-    #: 0 'nearest_neighbors', 1 'precomputed', 2 'rbf', 3 'precomputed_nearest_neighbors'
+    #: 0 'nearest_neighbors', 1 'precomputed', 2 'rbf', 3 'precomputed_nearest_neighbors', from 4 a kernel
+    #: (`spectral_kernel_affinity`)
     var affinity: Int
 
 @fieldwise_init
@@ -265,7 +268,7 @@ def spectral_native_dispatch[K: SpectralNativeKernels](operation: Int,
                 value = K.resident_count()
         elif operation == SPECTRAL_FIT:
             # lane vdf-misc4: + affinity_out (a[10]), status (a[11]) and gamma
-            # (f[1]), the generated-affinity words of SPECTRAL_RBF / SPECTRAL_KNN.
+            # (f[1]), the generated-affinity words of SPECTRAL_KERNEL / SPECTRAL_KNN.
             if na != 12 or np != 11 or nf != 2 or aa == 0 or pp == 0 or ff == 0:
                 raise Error("Spectral native ABI: fit requires 12 addresses, 11 integers and 2 floats")
             var a = Pointer[Int, ImmUntrackedOrigin](unsafe_from_address=aa)

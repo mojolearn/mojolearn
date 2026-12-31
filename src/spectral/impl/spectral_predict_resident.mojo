@@ -30,9 +30,9 @@ from checks.numerics import GLOBAL_NUMERIC_MODE, NUMERIC_IDENTICAL
 from spectral.checks.device_io import upload_f32
 from spectral.impl.spectral_predict import spectral_predict_run
 from spectral.impl.spectral_predict_common import (
-    SPECTRAL_AFFINITY_RBF,
     SpectralPrediction,
     SpectralPredictionState,
+    spectral_is_kernel,
     spectral_predict_check_state,
     spectral_predict_mu,
     spectral_predict_validate,
@@ -73,7 +73,7 @@ struct SpectralResident(Movable):
             raise Error("spectral_predict: a buffer is shorter than its shape; refused by name")
         var mu = spectral_predict_mu(state.eigenvalues)
         var ctx = process_ctx[_DEVCTX_SLOT]()
-        if affinity == SPECTRAL_AFFINITY_RBF and not on_device:
+        if spectral_is_kernel(affinity) and not on_device:
             d_train = upload_f32(ctx, train_x)  # (its kernel reads them there: once per fitted state, not per predict)
             train_x = List[Float32]()
         self.d_diag = upload_f32(ctx, state.diag)

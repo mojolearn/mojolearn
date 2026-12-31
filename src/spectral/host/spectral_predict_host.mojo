@@ -40,7 +40,8 @@ THE RULE, for a query row `q` with affinity slots `(j_s, a_s)`:
     `affinity='precomputed'`: the caller's `(n_queries, n_train)` affinity,
     slot `j` for every training row `j`, in ascending `j`.
     `affinity='rbf'` (lane w1087): the fit's own cell `exp(-gamma ||q -
-    x_j||^2)` for every training row `j`, in ascending `j`.
+    x_j||^2)` for every training row `j`, in ascending `j`; another kernel's
+    name (lane w1289): that kernel's cell in its place, never negative.
     `affinity='precomputed_nearest_neighbors'` (lane w1087): the caller's
     `(n_queries, n_train)` distances; the `n_neighbors` smallest, a tie to the
     lower index, are the neighbors, as in the fit's own graph, and each gets
@@ -99,22 +100,29 @@ from spectral.impl.spectral_predict_common import (
     SPECTRAL_AFFINITY_NEAREST_NEIGHBORS,
     SPECTRAL_AFFINITY_PRECOMPUTED,
     SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS,
-    SPECTRAL_AFFINITY_RBF,
     SPECTRAL_PREDICT_MIN_ABS_EIGENVALUE,
     SPECTRAL_PREDICT_ONE_WAY_EDGE,
+    SpectralKernel,
     SpectralPrediction,
     SpectralPredictionState,
     spectral_affinity_refused,
     spectral_distance_refusal,
     spectral_distance_slots,
+    spectral_is_kernel,
+    spectral_kernel_can_be_negative,
+    spectral_kernel_negative,
+    spectral_kernel_of,
     spectral_predict_check_state,
     spectral_predict_mu,
     spectral_predict_validate,
     spectral_reads_rows,
-    spectral_scale_of,
 )
+from core.family_cast_impl import family_min_f32
+from core.host_finite_scan import host_all_finite_f32
 from core.host_parallel import host_parallelize
-from spectral.spectral_affinity_plan import spectral_rbf_rows_host
+from spectral.spectral_affinity_plan import spectral_kernel_rows_host
+
+comptime _F32U = MutPointer[Float32, MutUntrackedOrigin]
 
 
 @fieldwise_init
@@ -186,15 +194,20 @@ def spectral_slots_from_dense(affinity: List[Float32], n_queries: Int, n_train: 
     return SpectralSlots(n_train, cols^, vals^)
 
 
-def spectral_slots_from_rbf(
-    input: List[Float32], train_x: List[Float32], n_queries: Int, n_train: Int, n_features: Int, scale: Float32
-) -> SpectralSlots:
-    """Slot `j` of query `q` is training row `j` with the fit's own 'rbf' cell of the two rows
-    (spectral/spectral_affinity_plan.mojo `spectral_rbf_rows_host`, over the host's cores)."""
+def spectral_slots_from_kernel(
+    input: List[Float32], train_x: List[Float32], n_queries: Int, n_train: Int, n_features: Int, kernel: SpectralKernel
+) raises -> SpectralSlots:
+    """Slot `j` of query `q` is training row `j` with the fit's own kernel cell of the two rows
+    (spectral/spectral_affinity_plan.mojo `spectral_kernel_rows_host`, over the host's cores). A kernel that can be
+    negative is refused where it is, in the fit's words (one pass, those kernels' alone)."""
     var cells = n_queries * n_train
     var vals = List[Float32](length=cells, fill=Float32(0.0))
-    spectral_rbf_rows_host(Int(input.unsafe_ptr()), n_queries, Int(train_x.unsafe_ptr()), n_train, n_features, scale,
-                           Int(vals.unsafe_ptr()))
+    spectral_kernel_rows_host(Int(input.unsafe_ptr()), n_queries, Int(train_x.unsafe_ptr()), n_train, n_features, kernel,
+                              Int(vals.unsafe_ptr()))
+    if spectral_kernel_can_be_negative(kernel.kind):
+        var at = _F32U(unsafe_from_address=Int(vals.unsafe_ptr()))
+        if family_min_f32(at, cells) < Float32(0.0) or not host_all_finite_f32(at, cells):
+            raise Error("mojolearn SpectralClustering.predict: " + spectral_kernel_negative())
     _ = len(input)  # read through their addresses by the tasks above
     _ = len(train_x)
     var cols = List[Int32](length=cells, fill=Int32(0))
@@ -299,8 +312,9 @@ def host_spectral_predict(
             KNN_HOST_METRIC_FROM_IS_SQRT, True, dist, idx,
         )
         slots = spectral_slots_from_knn(idx, n_queries, n_neighbors)
-    elif affinity == SPECTRAL_AFFINITY_RBF:
-        slots = spectral_slots_from_rbf(input, train_x, n_queries, n_train, n_features, spectral_scale_of(n_neighbors))
+    elif spectral_is_kernel(affinity):
+        slots = spectral_slots_from_kernel(input, train_x, n_queries, n_train, n_features,
+                                           spectral_kernel_of(affinity, n_neighbors))
     elif affinity == SPECTRAL_AFFINITY_PRECOMPUTED_NEIGHBORS:
         slots = spectral_slots_from_distances(input, n_queries, n_train, n_neighbors)
     else:

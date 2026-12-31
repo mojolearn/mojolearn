@@ -18,7 +18,7 @@ of typed values, with no launch, no allocation and no Python, so it inlines into
   * the x_neighbors kernel items (KernelPCA, SVGP, the kernel operations: x_neighbors/items.mojo `kernel_item`, the
     SVGP tile's epilogue in x_neighbors/iter_device.mojo);
   * the Gaussian process' RBF cell at one lane (gaussian_process/gp_stationary_cells.mojo `gp_rbf_cell`) and the
-    spectral embedding's rbf affinity (spectral/impl/rbf_affinity_device.mojo).
+    spectral estimators' kernel affinities (spectral/impl/kernel_affinity_device.mojo).
 The per-site record of what moved here: ~/mojolearn-evidence/w530-t4/converted_sites.tsv.
 
 BUILT ON THE DISTANCE BODY (neighbors/impl/distance/detail/distance_cells.mojo, lane w530-t3): a kernel that is a
