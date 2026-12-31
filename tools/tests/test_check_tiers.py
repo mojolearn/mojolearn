@@ -553,7 +553,9 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         # lane w1202: the differential-algebraic equations
                                         "dae",
                                         # lane w1203: the delay differential equations
-                                        "dde"}
+                                        "dde",
+                                        # lane w1204: sparse.linalg's algebraic multigrid
+                                        "multigrid"}
     callees = tiers.seam_callees(m)
     assert callees["core/member_schema_directory_source.mojo"] == {"index"}
     assert callees["x_decomp/seam_linalg.mojo"] == {"linalg"}
@@ -571,6 +573,7 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
     assert callees["decomposition/seam_matrix_fn.mojo"] == callees["decomposition/seam_sparse_product.mojo"] == {"linalgfn"}
     assert callees["decomposition/seam_umap_ops.mojo"] == callees["decomposition/seam_pca_ops.mojo"] == {"decomposition"}
     assert callees["spectral/seam_umap_spectral.mojo"] == callees["spectral/seam_sparse_linalg.mojo"] == {"spectral"}
+    assert callees["multigrid/seam_laplacian_cycle.mojo"] == {"multigrid"}  # lane w1204a: eigen_solver='amg', once a fit
     assert callees["xtrees/seam_trees_glue.mojo"] == {"explain"} and callees["xtrees/seam_ada_fit.mojo"] == {"trees"}
     # and the front's score calls a function-only unit, classless: every unit's lanes may run it
     assert callees["core/seam_metrics.mojo"] == {"metricsfn"} and "metricsfn" in tiers.classless_units(m)

@@ -16,14 +16,18 @@ from max.gpu import block_dim, block_idx, thread_idx
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from core.device_zero import enqueue_fill
 from gemm.checks.gemm_identical import identical_gemm_workspace_max_floats
-from spectral.checks.device_io import download_f32
+from multigrid.seam_laplacian_cycle import seam_laplacian_cycle
+from operators.device import OperatorDevice
+from operators.steps import OperatorPlan
+from operators.words import OperatorView
+from spectral.checks.device_io import download_f32, download_i32
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
 from spectral.impl.sparse.solver.detail.lanczos import LANCZOS_TPB, copy_kernel, _grid, _lz_gemm_into
 from spectral.spmv_kernels import ID_SPMV_ROWS, ID_SPMV_TPB, id_spmv_lanes_kernel, spmv_kernel
 from spectral.impl.sparse.solver.lanczos_types import LanczosStatus
 from spectral.lobpcg import (
     LobpcgOps, LobPtr, lobpcg_cell, lobpcg_largest, LOB_S, LOB_AS, LOB_S_NEXT, LOB_AS_NEXT, LOB_W, LOB_D,
-    LOB_R, LOB_BUFFERS, LOBPCG_MAX_ITERATIONS,
+    LOB_R, LOB_BUFFERS, LOB_E, LOBPCG_MAX_ITERATIONS,
 )
 from spectral.spmv_order import IDN_SPMV_LANES
 from x_decomp.device import DevExec, EighBatch, EighTail, XD_EIGH_ONE_BLOCK_N
@@ -56,6 +60,7 @@ struct LobpcgDeviceOps(LobpcgOps):
     var eigh_staged: List[HostBuffer[DType.int32]]
     # what the last `eigh_into`'s queued tail reads (its next solve waits before it returns, so one is enough)
     var eigh_tail: Optional[EighTail]
+    var cycle: List[OperatorDevice]  # the preconditioner: one, or none
 
     def __init__(out self, ctx: DeviceContext, mut A: DeviceCoo, k: Int, diag: DeviceBuffer[DType.float32]) raises:
         """`diag`: D^(1/2) 1 of the normalized Laplacian (LOB_D; unread for the plain one)."""
@@ -91,6 +96,29 @@ struct LobpcgDeviceOps(LobpcgOps):
         self.eigh_queued = List[EighBatch]()
         self.eigh_staged = stages^
         self.eigh_tail = None
+        self.cycle = List[OperatorDevice]()
+
+    def take_cycle(mut self, words: List[UInt32], m: Int) raises:
+        """The operator `words` as the preconditioner of a block of m vectors (before the solve). Waits: the words may go."""
+        var view = OperatorView(Int(words.unsafe_ptr()), len(words))
+        self.cycle.append(OperatorDevice(self.ctx, OperatorPlan(view, False, m, String("lobpcg"))))
+        self.f.append(self.ctx.enqueue_create_buffer[DType.float32](m * self.n))  # LOB_E
+        self.f[LOB_R] = self.ctx.enqueue_create_buffer[DType.float32](7 * m)  # 2 q + m
+        self.staged = self.ctx.enqueue_create_host_buffer[DType.float32](7 * m)
+        var floats = max(identical_gemm_workspace_max_floats(m, m, self.n), identical_gemm_workspace_max_floats(m, self.n, m))
+        if floats > len(self.ws):
+            self.ws = self.ctx.enqueue_create_buffer[DType.float32](floats)
+
+    def precondition(mut self, m: Int) raises:
+        var residuals = LobPtr(unsafe_from_address=Int(self.f[LOB_E].unsafe_ptr()))
+        var directions = LobPtr(unsafe_from_address=Int(self.f[LOB_S_NEXT].unsafe_ptr()))
+        self.cycle[0].apply(m, residuals, directions)
+
+    def product_x(mut self, dst: Int, a: Int, m: Int, n: Int, k: Int, op: Int) raises:
+        var dv = self.f[dst].copy()
+        var av = self.f[a].copy()
+        var xv = self.x_rows[0].copy()
+        _lz_gemm_into(self.ctx, dv, av, xv, self.ws, m, n, k, op)
 
     def product(mut self, dst: Int, dst_row: Int, a: Int, b: Int, m: Int, n: Int, k: Int, op: Int) raises:
         # counted handles (the entry takes its three operands mutably, and a and b may be one buffer); a row past 0 is
@@ -153,8 +181,8 @@ struct LobpcgDeviceOps(LobpcgOps):
         var solves = len(self.eigh_queued)
         self.eigh_queued.clear()  # past the wait
         for i in range(solves):  # small-loop(the enqueued eigensolves: at most two)
-            DevExec.eigh_status_check(self.eigh_staged[i], len(words) // 2)
-        for i in range(len(words)):  # small-loop(the stopping test's 2 q words)
+            DevExec.eigh_status_check(self.eigh_staged[i], len(self.f[LOB_W]))
+        for i in range(len(words)):  # small-loop(the stopping test's words)
             words[i] = self.staged.unsafe_ptr().unsafe_load(i)
 
     def values(mut self, q: Int) raises -> List[Float32]:
@@ -164,14 +192,30 @@ struct LobpcgDeviceOps(LobpcgOps):
 def lobpcg_eigenpairs_device(
     ctx: DeviceContext, mut A: DeviceCoo, k: Int, tolerance: Float32, seed: UInt64, null_start: Bool,
     diag: DeviceBuffer[DType.float32], mut eigenvalues: List[Float32], mut vectors: DeviceBuffer[DType.float32],
-    max_iterations: Int = LOBPCG_MAX_ITERATIONS,
+    max_iterations: Int = LOBPCG_MAX_ITERATIONS, multigrid: Bool = False,
 ) raises -> LanczosStatus:
     """The k largest eigenpairs of the operator `A` (n >= 5 k + 1), ascending: `vectors` (k x n floats, the caller's)
     receives them, one a row, as the Lanczos leaves its Ritz vectors. `diag` holds D^(1/2) 1, read when `null_start`.
-    The queue is drained before it returns."""
+    `multigrid`: with a multigrid cycle of the Laplacian as the preconditioner (eigen_solver='amg'), A a negated Laplacian that
+    takes `diag`, or without `null_start` a vector of ones, to 0. The queue is drained before it returns."""
     var ops = LobpcgDeviceOps(ctx, A, k, diag)
     var n = A.n
-    var status = lobpcg_largest(ops, n, k, tolerance, seed, null_start, eigenvalues, max_iterations)
+    var status: LanczosStatus
+    if multigrid:
+        # (the setup is another unit's, on a queue of its own: the matrix crosses the host once, and no work is done on it here)
+        var offsets = download_i32(ctx, A.indptr, n + 1)
+        var columns = download_i32(ctx, A.cols, A.nnz)
+        var values = download_f32(ctx, A.vals, A.nnz)
+        var near = download_f32(ctx, diag, n) if null_start else List[Float32]()
+        ops.take_cycle(seam_laplacian_cycle(n, A.nnz, Int(offsets.unsafe_ptr()), Int(columns.unsafe_ptr()), Int(values.unsafe_ptr()),
+                                            Int(near.unsafe_ptr()) if null_start else 0), k + 1)
+        _ = len(offsets)  # read through their addresses above
+        _ = len(columns)
+        _ = len(values)
+        _ = len(near)
+        status = lobpcg_largest[LobpcgDeviceOps, True](ops, n, k, tolerance, seed, null_start, eigenvalues, max_iterations)
+    else:
+        status = lobpcg_largest(ops, n, k, tolerance, seed, null_start, eigenvalues, max_iterations)
     # the wanted vectors are the X rows past the guard
     ctx.enqueue_function[copy_kernel](
         vectors.unsafe_ptr(), ops.x_rows[0].unsafe_ptr().unsafe_offset(n), Int32(k * n),

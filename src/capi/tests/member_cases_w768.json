@@ -273,8 +273,11 @@
      {"attribute": "labels_", "expect": [{"partition": [0, 0, 0, 1, 1, 1]}]}
    ]},
   {"name": "w768_spectral_clustering_function_words",
-   "fixture": "the same affinity through cluster.spectral_clustering: every way of labelling the embedding and both named eigensolvers find the two groups, whatever their numbers",
+   "fixture": "the same affinity through cluster.spectral_clustering: every way of labelling the embedding and the named eigensolvers find the two groups, whatever their numbers; 'amg' on twelve nodes in blocks of 4 and 8 (weight 1 inside, 0.5 between), enough rows for its block iteration, whose embedding is constant over each block",
    "calls": [
+     {"function": "cluster.spectral_clustering", "values": [{"key": "n_clusters", "kind": "int", "integer": 2}, {"key": "assign_labels", "kind": "str", "text": "cluster_qr"}, {"key": "eigen_solver", "kind": "str", "text": "amg"}, {"key": "random_state", "kind": "int", "integer": 0}],
+      "arrays": [{"key": "affinity", "dtype": "F32", "rows": 12, "cols": 12, "data": [0.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.0, 0.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 0.0, 1.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 0.0, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 1.0, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0, 1.0, 0.5, 0.5, 0.5, 0.5, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 0.0]}],
+      "expect": [{"of": "labels", "partition": [0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]}]},
      {"function": "cluster.spectral_clustering", "values": [{"key": "n_clusters", "kind": "int", "integer": 2}, {"key": "assign_labels", "kind": "str", "text": "discretize"}, {"key": "eigen_solver", "kind": "str", "text": "arpack"}, {"key": "random_state", "kind": "int", "integer": 0}],
       "arrays": [{"key": "affinity", "dtype": "F32", "rows": 6, "cols": 6, "data": [1.0, 0.9, 0.9, 0.01, 0.01, 0.01, 0.9, 1.0, 0.9, 0.01, 0.01, 0.01, 0.9, 0.9, 1.0, 0.01, 0.01, 0.01, 0.01, 0.01, 0.01, 1.0, 0.9, 0.9, 0.01, 0.01, 0.01, 0.9, 1.0, 0.9, 0.01, 0.01, 0.01, 0.9, 0.9, 1.0]}],
       "expect": [{"of": "labels", "partition": [0, 0, 0, 1, 1, 1]}]},
