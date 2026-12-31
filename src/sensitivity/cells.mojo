@@ -1,29 +1,35 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """ONE UNIT OF EACH STEP OF THE SAMPLES AND OF THE INDICES THAT ARE SUMS, over float64 words (sensitivity/words.mojo lists the steps
-and their numbers `p`; sensitivity/cells_order.mojo has the steps of the methods that sort). `sens_cell[CELL, KIND]` is called alike by
-the host's loop and by the kernel (sensitivity/run.mojo), so every column makes the same words. A unit reads the numbers p and up to
-three arrays, and writes its own places of up to two.
+and their numbers `p`; sensitivity/cells_order.mojo has the steps of the methods that sort, sensitivity/cells_pull.mojo those of
+analyze.delta's gradient, sensitivity/cells_hdmr.mojo analyze.hdmr's). `sens_cell[CELL, KIND]` is called alike by the host's loop and by
+the kernel (core/cell_call.mojo), so every column makes the same words. A unit reads the numbers p and up to three arrays, and writes its
+own places of up to two.
 
 THE DRAWS. Replicate r of a bootstrap takes at its place k point `draw_row_index(key, r, k, n)` (core/resample_index_map.mojo, the
 library's one resampling stream); every sum of a replicate, whatever it is of, takes the same points. The replicate after the last is
 the sample itself, each point once.
 
 CARE: a kernel is a cell and a kind fixed at compile time. No state, no allocation, no launch."""
+from core.cell_call import CellBody
+from core.contin_d64 import CONT_TRIANG, CONT_TRUNCNORM, cont_quantile
 from core.d64_math import choose_exact, dcospi, dsinpi
 from core.d64_words import (
     D64, D64_HALF, D64_NAN, D64_ONE, D64_TWO, D64_ZERO, dabs, dadd, ddiv, deq, dexp, dfrom_int, dgt, dle, dlog, dlt, dmax, dmin, dmul, dneg,
     dsqrt, dsub, dw,
 )
 from core.resample_index_map import draw_pair_flip, draw_permutation_key, draw_row_index, permutation_key_lt
-from core.special_d64 import sd_ndtr, sd_ndtri
+from core.special_d64 import sd_ndtri
 from core.words_up import TailsP
+from sensitivity.cells_hdmr import sens_cell_hdmr
 from sensitivity.cells_order import _n, sens_cell_order
+from sensitivity.cells_pull import sens_cell_pull
+from sensitivity.sobol_terms import sobol_index, sobol_squares, sobol_term
 from sensitivity.words import (
     SC_ARRANGE, SC_ASCEND, SC_BESIDE, SC_BEST, SC_COMBINE, SC_CONF, SC_CONTRAST, SC_CORNER, SC_CURVE, SC_DGSM, SC_DGSM_STD, SC_DISTANCE,
-    SC_DRAWN, SC_EFFECT, SC_FOLD, SC_LESS, SC_LONE, SC_ORDER, SC_OVER, SC_PAIRS, SC_ROOT, SC_ROWS, SC_SCALE, SC_SLOPE, SC_SOBOL_INDEX,
-    SC_SOBOL_TERM, SC_SPREAD, SC_STEPPED, SC_TAKE, SC_TURN, SC_TWIDDLE, SC_WALK, SC_WAVE, SC_WAVE_INDEX, SD_LOGNORM, SD_LOGUNIF, SD_NORM,
-    SD_TRIANG, SD_TRUNCNORM, SD_UNIF, SENS_BLOCK, SP_DIST, SP_GROUP, SP_WIDTH, wave_lines,
+    SC_DRAWN, SC_EFFECT, SC_FOLD, SC_HDMR_FIRST, SC_LESS, SC_LONE, SC_ORDER, SC_OVER, SC_PAIRS, SC_PULL_FIRST, SC_ROOT, SC_ROWS, SC_SCALE,
+    SC_SCALED, SC_SLOPE, SC_SOBOL_INDEX, SC_SOBOL_TERM, SC_SPREAD, SC_STEPPED, SC_TAKE, SC_TURN, SC_TWIDDLE, SC_WALK, SC_WAVE, SC_WAVE_INDEX, SD_LOGNORM,
+    SD_LOGUNIF, SD_NORM, SD_TRIANG, SD_TRUNCNORM, SD_UNIF, SENS_BLOCK, SP_DIST, SP_GROUP, SP_WIDTH, sens_pair, wave_lines,
 )
 
 comptime _QUARTER = dw(0.25)
@@ -54,22 +60,20 @@ def sens_quantile[KIND: Int](t: TailsP, j: Int, u: D64) -> D64:
         var low = dlog(first)
         return dexp(dadd(low, dmul(u, dsub(dlog(second), low))))
     elif KIND == SD_TRIANG:
-        var peak = t[unsafe_offset=SP_WIDTH * j + 2]
-        var share = D64_ZERO
-        if dle(u, peak):
-            share = dsqrt(dmul(u, peak))
-        else:
-            share = dsub(D64_ONE, dsqrt(dmul(dsub(D64_ONE, u), dsub(D64_ONE, peak))))
+        var share = cont_quantile[CONT_TRIANG, False](u, t[unsafe_offset=SP_WIDTH * j + 2], D64_ZERO, D64_ZERO)
         return dadd(first, dmul(share, dsub(second, first)))
     elif KIND == SD_NORM:
         return dadd(first, dmul(second, sd_ndtri(u)))
     elif KIND == SD_TRUNCNORM:
+        # (the ends themselves at 0 and 1; between them the law of stats.truncnorm, whose digits hold far out in a tail)
+        if not dgt(u, D64_ZERO):
+            return first
+        if not dlt(u, D64_ONE):
+            return second
         var mean = t[unsafe_offset=SP_WIDTH * j + 2]
         var spread = t[unsafe_offset=SP_WIDTH * j + 3]
-        var low = sd_ndtr(ddiv(dsub(first, mean), spread))
-        var high = sd_ndtr(ddiv(dsub(second, mean), spread))
-        var x = dadd(mean, dmul(spread, sd_ndtri(dadd(low, dmul(u, dsub(high, low))))))
-        return dmin(dmax(x, first), second)
+        var z = cont_quantile[CONT_TRUNCNORM, False](u, ddiv(dsub(first, mean), spread), ddiv(dsub(second, mean), spread), D64_ZERO)
+        return dmin(dmax(dadd(mean, dmul(spread, z)), first), second)
     else:
         comptime assert KIND == SD_LOGNORM, "sensitivity/cells.mojo: unknown distribution"
         return dexp(dadd(first, dmul(second, sd_ndtri(u))))
@@ -252,7 +256,8 @@ def _curve(i: Int, p: TailsP, a: TailsP, d0: TailsP):
             w = 1 + (place * (most - 1) // (d - 2) if d > 2 else 0)
         else:
             w = place % most + 1
-    var phase = dmul(dfrom_int(Int(draw_permutation_key(p[unsafe_offset=4], v, 0) >> UInt64(40))), _PHASE)
+    # (the middle of the draw's unit, so that no point of a curve of 2^k points stands on an end of the cube, where a quantile is infinite)
+    var phase = dmul(dadd(dfrom_int(Int(draw_permutation_key(p[unsafe_offset=4], v, 0) >> UInt64(40))), D64_HALF), _PHASE)
     var t = dadd(ddiv(dfrom_int(w * k % n), dfrom_int(n)), phase)
     if not dlt(t, D64_ONE):
         t = dsub(t, D64_ONE)
@@ -354,20 +359,9 @@ def _conf(v: Int, p: TailsP, a: TailsP, d0: TailsP):
 
 
 @always_inline
-def sens_pair(groups: Int, q: Int, mut first: Int, mut second: Int):
-    """Pair q of the groups: (0, 1), (0, 2), .., (1, 2), .."""
-    var left = q
-    first = 0
-    while left >= groups - 1 - first:  # the pairs of the groups before
-        left -= groups - 1 - first
-        first += 1
-    second = first + 1 + left
-
-
-@always_inline
 def _sobol_term(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
-    """Point k's part of a line's sum, Y less its mean: A + B; A^2 + B^2; for each group B (AB - A) (Saltelli 2010) and (A - AB)^2
-    (Jansen 1999); for each pair BA_j AB_k - A B (Saltelli 2002)."""
+    """Point k's part of a line's sum, Y less its mean: A + B; A^2 + B^2; for each group B (AB - A) and then (AB - A)^2
+    (sensitivity/sobol_terms.mojo); for each pair BA_j AB_k - A B (Saltelli 2002)."""
     var n = _n(p, 0)
     var step = _n(p, 1)
     var groups = _n(p, 2)
@@ -378,12 +372,11 @@ def _sobol_term(i: Int, p: TailsP, a: TailsP, b: TailsP, d0: TailsP):
     var other = dsub(own[unsafe_offset=step - 1], mean)
     var made = dadd(at, other)
     if line == 1:
-        made = dadd(dmul(at, at), dmul(other, other))
+        made = sobol_squares(at, other)
     elif line >= 2 and line < 2 + 2 * groups:
         var total = line >= 2 + groups
         var g = line - 2 - (groups if total else 0)
-        var gap = dsub(dsub(own[unsafe_offset=1 + g], mean), at)
-        made = dmul(gap, gap) if total else dmul(other, gap)
+        made = sobol_term(dsub(own[unsafe_offset=1 + g], own[unsafe_offset=0]), other, total)
     elif line >= 2 + 2 * groups:
         var j = 0
         var k = 0
@@ -402,17 +395,14 @@ def _sobol_index(i: Int, p: TailsP, a: TailsP, d0: TailsP):
     var r = i // many
     var v = i - r * many
     var own = a.unsafe_offset(r * _n(p, 2))
-    var twice = dfrom_int(2 * n)
-    var mean = ddiv(own[unsafe_offset=0], twice)
-    var room = dmul(dsub(ddiv(own[unsafe_offset=1], twice), dmul(mean, mean)), dfrom_int(n))
-    var made = ddiv(own[unsafe_offset=2 + v], room)
-    if v >= groups and v < 2 * groups:
-        made = dmul(D64_HALF, made)
-    elif v >= 2 * groups:
+    var total = v >= groups and v < 2 * groups
+    var made = sobol_index(own[unsafe_offset=0], own[unsafe_offset=1], own[unsafe_offset=2 + v], n, total)
+    if v >= 2 * groups:
         var j = 0
         var k = 0
         sens_pair(groups, v - 2 * groups, j, k)
-        made = dsub(dsub(made, ddiv(own[unsafe_offset=2 + j], room)), ddiv(own[unsafe_offset=2 + k], room))
+        made = dsub(made, sobol_index(own[unsafe_offset=0], own[unsafe_offset=1], own[unsafe_offset=2 + j], n, False))
+        made = dsub(made, sobol_index(own[unsafe_offset=0], own[unsafe_offset=1], own[unsafe_offset=2 + k], n, False))
     d0[unsafe_offset=i] = made
 
 
@@ -429,9 +419,10 @@ def _pairs(i: Int, p: TailsP, a: TailsP, d0: TailsP):
 
 
 @always_inline
-def _effect(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
+def _effect[KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
     """Group g's elementary effect in trajectory r: the rise of Y at the one step that moves the group, over the step's length, with
-    the sign of the first of its variables that moves. No number where no step does."""
+    the sign of the first of its variables that moves. No number where no step does. KIND 0: the length in the unit cube; 1: in the
+    variable's own units, as the scaled effects take it."""
     var d = _n(p, 0)
     var groups = _n(p, 1)
     var n = _n(p, 2)
@@ -447,7 +438,10 @@ def _effect(i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP):
             if deq(gap, D64_ZERO):
                 continue
             found = True
-            made = ddiv(dsub(b[unsafe_offset=first + t + 1], b[unsafe_offset=first + t]), p[unsafe_offset=3])
+            var step = p[unsafe_offset=3]
+            comptime if KIND == 1:
+                step = dabs(gap)
+            made = ddiv(dsub(b[unsafe_offset=first + t + 1], b[unsafe_offset=first + t]), step)
             if dlt(gap, D64_ZERO):
                 made = dneg(made)
     d0[unsafe_offset=i] = made
@@ -694,7 +688,9 @@ def sens_cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: 
     elif CELL == SC_PAIRS:
         _pairs(i, p, a, d0)
     elif CELL == SC_EFFECT:
-        _effect(i, p, a, b, c, d0)
+        _effect[KIND](i, p, a, b, c, d0)
+    elif CELL == SC_SCALED:
+        d0[unsafe_offset=i] = dmul(a[unsafe_offset=i], ddiv(b[unsafe_offset=i // _n(p, 0)], b[unsafe_offset=_n(p, 1)]))
     elif CELL == SC_LONE:
         _lone(i, p, a, b, d0)
     elif CELL == SC_ROOT:
@@ -717,5 +713,18 @@ def sens_cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: 
         _wave(i, p, a, b, d0)
     elif CELL == SC_WAVE_INDEX:
         _wave_index[KIND](i, p, a, d0)
+    elif CELL >= SC_HDMR_FIRST:
+        sens_cell_hdmr[CELL, KIND](i, p, a, b, c, d0, d1)
+    elif CELL >= SC_PULL_FIRST:
+        sens_cell_pull[CELL, KIND](i, p, a, b, c, d0, d1)
     else:
         sens_cell_order[CELL, KIND](i, p, a, b, c, d0, d1)
+
+
+struct SensCells(CellBody):
+    """`sens_cell` as the body that core/cell_call.mojo `CellCall` runs."""
+
+    @staticmethod
+    @always_inline
+    def cell[CELL: Int, KIND: Int](i: Int, p: TailsP, a: TailsP, b: TailsP, c: TailsP, d0: TailsP, d1: TailsP):
+        sens_cell[CELL, KIND](i, p, a, b, c, d0, d1)

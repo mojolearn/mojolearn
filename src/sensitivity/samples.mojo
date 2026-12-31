@@ -13,17 +13,19 @@ number through its variable's distribution (SC_SCALE, a launch a distribution th
 
 The sequences are randstreams/qmc.mojo's and the draws core/resample_index_map.mojo's, each a function of its place, so every number is
 made by itself on every column. CARE: once per call; no loop over data here. No state."""
+from core.cell_call import CellCall
+from core.d64_math import choose_exact
 from core.d64_words import dw
 from core.device_lent import LentAnswers
 from core.fn_entry_kit import FN_F64, FnF64Ptr, FnIntPtr, FnResult
-from core.d64_math import choose_exact
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
-from randstreams.qmc import latin_table, sobol_table
+from core.session_context import sequence_ctx
+from randstreams.qmc import QmcTable, latin_table, qmc_fill_device, qmc_fill_host, sobol_table
 from sensitivity.admit import (
     SA_X, SENS_MOST, SF_DELTA, SQ_LEVELS, SQ_LOCAL, SQ_N, SQ_OPTIMAL, SQ_SCRAMBLE, SQ_SECOND, SQ_SEED_GIVEN, SQ_SKIP, SQ_THERE, SensProblem,
     sens_key, sens_points, sens_refused, sens_seed, sens_whole,
 )
-from sensitivity.run import SensCall
+from sensitivity.cells import SensCells
 from sensitivity.words import (
     SC_ARRANGE, SC_ASCEND, SC_BEST, SC_COMBINE, SC_CORNER, SC_CURVE, SC_DISTANCE, SC_ORDER, SC_ROWS, SC_SCALE, SC_SPREAD, SC_STEPPED, SC_WALK,
     SD_KINDS, SD_LOGNORM, SD_NORM,
@@ -36,7 +38,17 @@ comptime _CHOICES_MOST = 4194304
 comptime _CHOICES_UNIT = 1024
 
 
-def _scaled[DEVICE: Bool](mut call: SensCall[DEVICE], problem: SensProblem, table: Int, unit: Int, rows: Int, there: Bool,
+def _filled[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], table: QmcTable, first: Int, n: Int, d: Int) raises -> Int:
+    """Points first .. first + n - 1 of a quasi-random table (randstreams/qmc.mojo), by rows, as float64 words of the call's own."""
+    var made = call.room(n * d)
+    comptime if DEVICE:
+        qmc_fill_device[DType.uint64](sequence_ctx(), table, UInt64(first), n, call.kept[made].at())
+    else:
+        qmc_fill_host[DType.uint64](table, UInt64(first), n, MutPointer[UInt64, MutUntrackedOrigin](unsafe_from_address=call.place(made)))
+    return made
+
+
+def _scaled[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], problem: SensProblem, table: Int, unit: Int, rows: Int, there: Bool,
                           result: Int) raises:
     """The answer X of `rows` points `unit` of the cube, and the call's end."""
     var d = problem.d
@@ -52,7 +64,7 @@ def _scaled[DEVICE: Bool](mut call: SensCall[DEVICE], problem: SensProblem, tabl
     MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = fields.mint()
 
 
-def _table[DEVICE: Bool](mut call: SensCall[DEVICE], problem: SensProblem) raises -> Int:
+def _table[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], problem: SensProblem) raises -> Int:
     return call.says(problem.words())
 
 
@@ -70,7 +82,7 @@ def scale_samples[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var who = String("scale_samples")
     var problem = SensProblem(a, q, who)
     var x = sens_points(a, q, SA_X, problem.d, String("params"), who)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = _table(call, problem)
     var unit = call.given(x.x.address, x.count(), x.there)
     _scaled(call, problem, table, unit, x.x.dims[0], x.there or q[unsafe_offset=SQ_THERE] != 0, result)
@@ -89,9 +101,9 @@ def sample_sobol[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var d = problem.d
     var step = (2 * problem.groups if second else problem.groups) + 2
     _fits(n * step, d, who)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = _table(call, problem)
-    var points = call.fill(sobol_table(2 * d, scramble, sens_seed(q, who), _BITS, on_device=not MEMBER_ROUTE_COLUMN_HOST), skip, n, 2 * d)
+    var points = _filled(call, sobol_table(2 * d, scramble, sens_seed(q, who), _BITS, on_device=not MEMBER_ROUTE_COLUMN_HOST), skip, n, 2 * d)
     var unit = call.room(n * step * d)
     call.run[SC_ARRANGE](n * step * d, 8, call.says([UInt64(d), UInt64(problem.groups), UInt64(step), UInt64(1 if second else 0)]), points,
                          table, 0, unit)
@@ -103,9 +115,9 @@ def sample_latin[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var problem = SensProblem(a, q, who)
     var n = sens_whole(q, SQ_N, 1, String("N"), who)
     _fits(n, problem.d, who)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = _table(call, problem)
-    var unit = call.fill(latin_table(problem.d, 1, True, sens_seed(q, who), UInt64(0), n), 0, n, problem.d)
+    var unit = _filled(call, latin_table(problem.d, 1, True, sens_seed(q, who), UInt64(0), n), 0, n, problem.d)
     _scaled(call, problem, table, unit, n, q[unsafe_offset=SQ_THERE] != 0, result)
 
 
@@ -122,9 +134,9 @@ def sample_finite_diff[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, f: FnF64Ptr, resu
         raise sens_refused(who, "the sequence begins at 0, where a 'norm' or 'lognorm' variable is infinite: give skip_values of at least 1")
     var d = problem.d
     _fits(n * (d + 1), d, who)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = _table(call, problem)
-    var points = call.fill(sobol_table(d, scramble, sens_seed(q, who), _BITS, on_device=not MEMBER_ROUTE_COLUMN_HOST), skip, n, d)
+    var points = _filled(call, sobol_table(d, scramble, sens_seed(q, who), _BITS, on_device=not MEMBER_ROUTE_COLUMN_HOST), skip, n, d)
     var unit = call.room(n * (d + 1) * d)
     call.run[SC_STEPPED](n * (d + 1) * d, 8, call.says([UInt64(d), dw(delta)]), points, 0, 0, unit)
     _scaled(call, problem, table, unit, n * (d + 1), q[unsafe_offset=SQ_THERE] != 0, result)
@@ -141,7 +153,7 @@ def sample_fast[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var d = problem.d
     _fits(n * d, d, who)
     var omega = (n - 1) // (2 * harmonics)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = _table(call, problem)
     var unit = call.room(n * d * d)
     var p = call.says([UInt64(n), UInt64(d), UInt64(omega), UInt64(omega // (2 * harmonics)), sens_key(sens_seed(q, who), 1)])
@@ -159,14 +171,14 @@ def sample_ff[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     while runs < d:  # small-loop(the bits of the count)
         runs *= 2
     _fits(2 * runs, d, who)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = _table(call, problem)
     var unit = call.room(2 * runs * d)
     call.run[SC_CORNER](2 * runs * d, 8, call.says([UInt64(runs), UInt64(d)]), 0, 0, 0, unit)
     _scaled(call, problem, table, unit, 2 * runs, q[unsafe_offset=SQ_THERE] != 0, result)
 
 
-def _farthest[DEVICE: Bool](mut call: SensCall[DEVICE], unit: Int, n: Int, many: Int, width: Int, d: Int, local: Bool,
+def _farthest[DEVICE: Bool](mut call: CellCall[SensCells, DEVICE], unit: Int, n: Int, many: Int, width: Int, d: Int, local: Bool,
                             who: String) raises -> Int:
     """The points of the `many` trajectories of n whose distances' squares add up to the most, in the order they were drawn. `local`:
     of the n sets each grown from one trajectory; else of every choice."""
@@ -221,7 +233,7 @@ def sample_morris[DEVICE: Bool](a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     var width = groups + 1
     _fits(n * width, d, who)
     var seed = sens_seed(q, who)
-    var call = SensCall[DEVICE]()
+    var call = CellCall[SensCells, DEVICE]()
     var table = _table(call, problem)
     var order = call.room(n * groups)
     call.run[SC_ORDER](n * groups, 64 * groups, call.says([UInt64(groups), sens_key(seed, 1)]), 0, 0, 0, order)
