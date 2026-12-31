@@ -8,9 +8,9 @@ lends is read where it lies, and the answers of such a call stay on the device (
 from core.device_lent import answer_words, device_view, publish_words
 from core.member_dtypes import MEMBER_F32
 from core.transfer import TRANSFER_TIER_IDENTICAL, transfer_download_i32_into
-from dae.call import DaePull, DaeStart
+from dae.call import DAE_ANSWERS, DAE_HOME, DAE_STAYS, DaePull, DaeStart
 from dae.pull_body import dae_pull_begin, dae_pull_end, dae_pull_ints, dae_pull_rows, dae_pull_words
-from dae.start_body import dae_start_unit, dae_start_words
+from dae.start_body import dae_start_unit, dae_start_words, dae_turn_unit, dae_turn_words
 from dae.stepper import DaeStepper, dae_kept_words
 from max.gpu.host import DeviceBuffer, DeviceContext
 from optimize.device import OPT_TPB, _download, _gid, _grid, _opt_ctx, _up, _up_bound, _up_i32, opt_words32
@@ -25,7 +25,7 @@ def dae_solve_device[IMPLICIT: Bool, M: Int, KEPT: Bool](a: List[Int], p: List[I
     ivp_run_device[M, DaeStepper[IMPLICIT, M, KEPT]](a, p)
 
 
-def dae_start_kernel[IMPLICIT: Bool](y0: PF, yp0: PF, prm: PF, spec: PI, ws: PF, piv: PI, pair: PF, state: PF, status: PI,
+def dae_start_kernel[IMPLICIT: Bool](y0: PF, yp0: PF, prm: PF, spec: PI, ws: PF, piv: PI, pair: PF, state: PF, slope: PF, status: PI,
                                      first: Int32, count: Int32, guessed: Int32):
     """State first + t on thread t, its slices t of the workspace and the pivots."""
     var t = _gid()
@@ -35,7 +35,22 @@ def dae_start_kernel[IMPLICIT: Bool](y0: PF, yp0: PF, prm: PF, spec: PI, ws: PF,
     var b = Int(first) + t
     status[unsafe_offset=b] = Int32(dae_start_unit[IMPLICIT](
         prm, spec, ws.unsafe_offset(t * dae_start_words(spec)), piv.unsafe_offset(t * n), y0.unsafe_offset(b * n),
-        yp0.unsafe_offset(b * n), guessed != Int32(0), pair.unsafe_offset(2 * b * n), state.unsafe_offset(b * n)))
+        yp0.unsafe_offset(b * n), guessed != Int32(0), pair.unsafe_offset(2 * b * n), state.unsafe_offset(b * n),
+        slope.unsafe_offset(b * n)))
+
+
+def dae_turn_kernel[IMPLICIT: Bool](y0: PF, yp0: PF, prm: PF, spec: PI, ws: PF, piv: PI, given_y: PF, given_yp: PF, y_bar: PF,
+                                    yp_bar: PF, args_bar: PF, status: PI, first: Int32, count: Int32, guessed: Int32):
+    """The gradient of a number in state first + t's consistent pair."""
+    var t = _gid()
+    if t >= Int(count):
+        return
+    var n = Int(spec[unsafe_offset=IV_N])
+    var b = Int(first) + t
+    status[unsafe_offset=b] = Int32(dae_turn_unit[IMPLICIT](
+        prm, spec, ws.unsafe_offset(t * dae_turn_words(spec)), piv.unsafe_offset(t * n), y0.unsafe_offset(b * n),
+        yp0.unsafe_offset(b * n), guessed != Int32(0), given_y.unsafe_offset(b * n), given_yp.unsafe_offset(b * n),
+        y_bar.unsafe_offset(b * n), yp_bar.unsafe_offset(b * n), args_bar.unsafe_offset(b * Int(spec[unsafe_offset=IV_NARGS]))))
 
 
 def dae_rows_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, rows: PF, counts: PI, given: PF, first: Int32,
@@ -68,8 +83,23 @@ def dae_ends_kernel[IMPLICIT: Bool, M: Int](prm: PF, spec: PI, ws: PF, iw: PI, p
                               args_bar.unsafe_offset(b * Int(spec[unsafe_offset=IV_NARGS])))
 
 
+def _guess(ctx: DeviceContext, call: DaeStart, words: Int) raises -> DeviceBuffer[DType.float32]:
+    """The guessed slopes; without one a buffer that no thread reads."""
+    if call.yp0 == 0:
+        return ctx.enqueue_create_buffer[DType.float32](words)
+    return _up(ctx, call.yp0, words, call.yp0_there)
+
+
+def _statuses(ctx: DeviceContext, status: DeviceBuffer[DType.int32], B: Int) raises -> List[Int32]:
+    """The states' status words home; waits for the launches."""
+    var home = List[Int32](length=B, fill=Int32(0))
+    transfer_download_i32_into[_INT_POOL](ctx, status, B,
+                                          MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr())))
+    return home^
+
+
 def dae_start_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int) raises -> List[Int32]:
-    """Every state's consistent pair, left on the device; the states' DAE_START_* words."""
+    """Every state's consistent pair and its halves; the states' DAE_START_* words."""
     var ctx = _opt_ctx()
     var n = p[IV_N]
     var plan = opt_words32(p)
@@ -78,26 +108,26 @@ def dae_start_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeSt
     var spec = _up_i32(ctx, plan)
     var prm = _up_bound(ctx, Int(c.unsafe_ptr()), p[IV_FLOATS], False, p, IV_LEN)
     var y0 = _up(ctx, call.y0, B * n, call.y0_there)
-    var guessed = call.yp0 != 0
-    # (without a guess the kernel reads none: y0's words stand for it, so that every thread's place is one of the buffer)
-    var yp0 = _up(ctx, call.yp0, B * n, call.yp0_there) if guessed else ctx.enqueue_create_buffer[DType.float32](B * n)
+    var yp0 = _guess(ctx, call, B * n)
     var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
     var piv = ctx.enqueue_create_buffer[DType.int32](most * n)
-    var pair = device_view[DType.float32](ctx, call.pair, 2 * B * n)
-    var state = device_view[DType.float32](ctx, call.first, B * n)
+    var pair = answer_words[DType.float32](ctx, call.pair, 2 * B * n, call.pair != 0)
+    var state = answer_words[DType.float32](ctx, call.first, B * n, call.end != DAE_HOME)
+    var slope = answer_words[DType.float32](ctx, call.slope, B * n, call.end == DAE_ANSWERS)
     var status = ctx.enqueue_create_buffer[DType.int32](B)
     var first = 0
     while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
         var count = min(most, B - first)
         ctx.enqueue_function[dae_start_kernel[IMPLICIT]](
             y0.unsafe_ptr(), yp0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), piv.unsafe_ptr(),
-            pair.unsafe_ptr(), state.unsafe_ptr(), status.unsafe_ptr(), Int32(first), Int32(count), Int32(1 if guessed else 0),
-            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+            pair.unsafe_ptr(), state.unsafe_ptr(), slope.unsafe_ptr(), status.unsafe_ptr(), Int32(first), Int32(count),
+            Int32(0 if call.yp0 == 0 else 1), grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
         first += count
-    var home = List[Int32](length=B, fill=Int32(0))
-    transfer_download_i32_into[_INT_POOL](ctx, status, B,
-                                          MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=Int(home.unsafe_ptr())))
-    _ = spec^  # named past the download's wait
+    if call.end != DAE_STAYS:
+        _land(ctx, state, 0, B * n, call.first, call.end == DAE_ANSWERS)
+        _land(ctx, slope, 0, B * n, call.slope, call.end == DAE_ANSWERS)
+    var home = _statuses(ctx, status, B)
+    _ = spec^  # named past the wait
     _ = prm^
     _ = y0^
     _ = yp0^
@@ -105,6 +135,58 @@ def dae_start_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeSt
     _ = piv^
     _ = pair^
     _ = state^
+    _ = slope^
+    _ = status^
+    _ = plan^
+    _ = len(c)
+    return home^
+
+
+def dae_turn_device[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int) raises -> List[Int32]:
+    """The gradient of a number in every state's consistent pair; the states' DAE_START_* words."""
+    var ctx = _opt_ctx()
+    var n = p[IV_N]
+    var k = p[IV_NARGS]
+    var plan = opt_words32(p)
+    var words = dae_turn_words(PI(unsafe_from_address=Int(plan.unsafe_ptr())))
+    var most = opt_range(words + n, B)
+    var there = call.end == DAE_ANSWERS
+    var spec = _up_i32(ctx, plan)
+    var prm = _up_bound(ctx, Int(c.unsafe_ptr()), p[IV_FLOATS], False, p, IV_LEN)
+    var y0 = _up(ctx, call.y0, B * n, call.y0_there)
+    var yp0 = _guess(ctx, call, B * n)
+    var given_y = _up(ctx, call.given_y, B * n, call.given_y_there)
+    var given_yp = _up(ctx, call.given_yp, B * n, call.given_yp_there)
+    var ws = ctx.enqueue_create_buffer[DType.float32](most * words)
+    var piv = ctx.enqueue_create_buffer[DType.int32](most * n)
+    var y_bar = answer_words[DType.float32](ctx, call.first, B * n, there)
+    var yp_bar = answer_words[DType.float32](ctx, call.slope, B * n, there)
+    var args_bar = answer_words[DType.float32](ctx, call.args_bar, B * k, there)
+    var status = ctx.enqueue_create_buffer[DType.int32](B)
+    var first = 0
+    while first < B:  # driver-loop: over the ranges of a batch (one unless it is huge)
+        var count = min(most, B - first)
+        ctx.enqueue_function[dae_turn_kernel[IMPLICIT]](
+            y0.unsafe_ptr(), yp0.unsafe_ptr(), prm.unsafe_ptr(), spec.unsafe_ptr(), ws.unsafe_ptr(), piv.unsafe_ptr(),
+            given_y.unsafe_ptr(), given_yp.unsafe_ptr(), y_bar.unsafe_ptr(), yp_bar.unsafe_ptr(), args_bar.unsafe_ptr(),
+            status.unsafe_ptr(), Int32(first), Int32(count), Int32(0 if call.yp0 == 0 else 1),
+            grid_dim=(_grid(count), 1, 1), block_dim=(OPT_TPB, 1, 1))
+        first += count
+    _land(ctx, y_bar, 0, B * n, call.first, there)
+    _land(ctx, yp_bar, 0, B * n, call.slope, there)
+    _land(ctx, args_bar, 0, B * k, call.args_bar, there)
+    var home = _statuses(ctx, status, B)
+    _ = spec^  # named past the wait
+    _ = prm^
+    _ = y0^
+    _ = yp0^
+    _ = given_y^
+    _ = given_yp^
+    _ = ws^
+    _ = piv^
+    _ = y_bar^
+    _ = yp_bar^
+    _ = args_bar^
     _ = status^
     _ = plan^
     _ = len(c)

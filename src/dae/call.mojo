@@ -5,24 +5,44 @@ backward pass, by their addresses. Made by dae/dae_entry.mojo; read by dae/run_h
 device memory where its `*_there` says so, or in a GPU library where the note does."""
 
 
+#: where a GPU library leaves what a start wrote: on the device for the call's own use; in host memory; on the device, an answer
+comptime DAE_STAYS = 0
+comptime DAE_HOME = 1
+comptime DAE_ANSWERS = 2
+
+
 struct DaeStart(Movable):
-    """The starts of B states: y0 and the guess (B, n), and the pairs (B, 2 n) and their states (B, n) to be written, which a GPU
-    library holds on the device."""
+    """The starts of B states: y0 and the guess (B, n). Written: the pairs (B, 2 n) and their halves (B, n) each. Or, of a
+    gradient of the pair (`given_y`, `given_yp`), the gradients in y0, the guess and args."""
 
     var y0: Int
     var y0_there: Bool
     var yp0: Int  # 0: no guess
     var yp0_there: Bool
-    var pair: Int
-    var first: Int
+    var pair: Int   # a GPU library's: device memory; 0: made for the run alone
+    var first: Int  # `end` says where; as pair
+    var slope: Int
+    var end: Int    # DAE_STAYS, DAE_HOME or DAE_ANSWERS
+    var given_y: Int
+    var given_y_there: Bool
+    var given_yp: Int
+    var given_yp_there: Bool
+    var args_bar: Int  # (the gradients in y0 and the guess are written at `first` and `slope`)
 
-    def __init__(out self, y0: Int, y0_there: Bool, yp0: Int, yp0_there: Bool, pair: Int, first: Int):
+    def __init__(out self, y0: Int, y0_there: Bool, yp0: Int, yp0_there: Bool):
         self.y0 = y0
         self.y0_there = y0_there
         self.yp0 = yp0
         self.yp0_there = yp0_there
-        self.pair = pair
-        self.first = first
+        self.pair = 0
+        self.first = 0
+        self.slope = 0
+        self.end = DAE_STAYS
+        self.given_y = 0
+        self.given_y_there = False
+        self.given_yp = 0
+        self.given_yp_there = False
+        self.args_bar = 0
 
 
 struct DaePull(Movable):

@@ -28,7 +28,7 @@ sb - M^T nu, in args -(dF/dargs)^T nu. Q is held exactly where the null space of
 One thread; the caller's words only; no state."""
 from core.lu_inverse import lu_inverse
 from dae.system import dae_evaluate, dae_load_args, dae_matrices, dae_pull, dae_residual, dae_scratch_head
-from optimize.words import IC_DIR, IV_FUN_SLOTS, IV_N, IV_PB
+from optimize.words import IC_DIR, IV_FUN_SLOTS, IV_N, IV_NARGS, IV_PB
 from pkpd.bodies import (
     FPtr, IPtr, pk_a, pk_abs, pk_finite, pk_fma, pk_m, pk_max, pk_onenorm, pk_q, pk_s, pk_sqrt,
 )
@@ -243,9 +243,9 @@ def _consistent[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, P: _
 
 
 def dae_start_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0: FPtr, yp0: FPtr, guessed: Bool, pair: FPtr,
-                                   first: FPtr) -> Int:
-    """One state's consistent pair (y, y'), 2 n words, into `pair`, and y once more into `first`. `yp0`: the guess, read where
-    `guessed`; else 0. Returns DAE_START_*; without a pair both hold what was given."""
+                                   first: FPtr, slope: FPtr) -> Int:
+    """One state's consistent pair (y, y'), 2 n words, into `pair`, and its two halves once more into `first` and `slope`.
+    `yp0`: the guess, read where `guessed`; else 0. Returns DAE_START_*; without a pair they hold where the iteration stopped."""
     var n = Int(spec[unsafe_offset=IV_N])
     var P = _places(n)
     var along = prm[unsafe_offset=IC_DIR]
@@ -258,6 +258,33 @@ def dae_start_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y
         pair[unsafe_offset=i] = ws[unsafe_offset=SB_Y * n + i]
         pair[unsafe_offset=n + i] = pk_m(along, ws[unsafe_offset=SB_S * n + i])
         first[unsafe_offset=i] = ws[unsafe_offset=SB_Y * n + i]
+        slope[unsafe_offset=i] = pair[unsafe_offset=n + i]
+    return status
+
+
+@always_inline
+def dae_turn_words(spec: IPtr) -> Int:
+    """The workspace of `dae_turn_unit`: the start's, args' gradient, the pair and its halves."""
+    return dae_start_words(spec) + Int(spec[unsafe_offset=IV_NARGS]) + 4 * Int(spec[unsafe_offset=IV_N])
+
+
+def dae_turn_unit[IMPLICIT: Bool](prm: FPtr, spec: IPtr, ws: FPtr, piv: IPtr, y0: FPtr, yp0: FPtr, guessed: Bool, given_y: FPtr,
+                                  given_yp: FPtr, y_bar: FPtr, yp_bar: FPtr, args_bar: FPtr) -> Int:
+    """The gradient of a number in one state's consistent pair, given as (given_y, given_yp), in y0, the guess and args: the
+    pair is found again, then `dae_start_back`. Returns the start's status."""
+    var n = Int(spec[unsafe_offset=IV_N])
+    var count = Int(spec[unsafe_offset=IV_NARGS])
+    var theta = dae_start_words(spec)
+    var pair = theta + count
+    var status = dae_start_unit[IMPLICIT](prm, spec, ws, piv, y0, yp0, guessed, ws.unsafe_offset(pair), ws.unsafe_offset(pair + 2 * n),
+                                          ws.unsafe_offset(pair + 3 * n))
+    for i in range(n):
+        y_bar[unsafe_offset=i] = given_y[unsafe_offset=i]
+        yp_bar[unsafe_offset=i] = given_yp[unsafe_offset=i]
+    for e in range(count):
+        args_bar[unsafe_offset=e] = Float32(0)
+    if status == DAE_START_OK:
+        dae_start_back[IMPLICIT](prm, spec, ws, piv, ws.unsafe_offset(pair), y_bar, yp_bar, args_bar, count, theta)
     return status
 
 
