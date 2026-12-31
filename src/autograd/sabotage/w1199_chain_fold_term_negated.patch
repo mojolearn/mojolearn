@@ -1,7 +1,7 @@
 diff --git a/autograd/chain_ops.mojo b/autograd/chain_ops.mojo
 --- a/autograd/chain_ops.mojo
 +++ b/autograd/chain_ops.mojo
-@@ -378,4 +378,4 @@
+@@ -399,4 +399,4 @@
      """Term i of OP_CHN_FOLD_PART (the scalar body's and the staged leaves'): the chain's word at i, the word a store of
      it holds and the unfused fold loads back."""
 -    var word = chain_word(a, i)

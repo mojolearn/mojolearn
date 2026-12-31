@@ -78,7 +78,11 @@
 #   register)), bits 2-7 the kind those bodies take, bits 8-10 the operand's slot (0: the register itself, x op x; 1 .. 7:
 #   p1 .. p7), bits 11-12 where the operand's word lies (CHAIN_AT_*), bits 13-14 which pair of floats is the step's;
 #   f0 .. f7 four pairs of floats (a map's two parameters).
-#   A step word is below 2^15: the device carries an integer slot as 32 bits (autograd/fold_kernels.mojo `_pk_ii`).
+#   Bit 15 (lane w1199, CHAIN_PAIR_IMPORT): the pair is this family's own (`imp_binary_value`(register, operand) or
+#   (operand, register): pow of two tensors, minimum, maximum, the comparisons, logical and / or), whose unfused launch
+#   (`op_imp_bin_fwd`) stores st(imp_binary_value(kind, ld a, ld b)) with a and b read at the output word's place in
+#   each operand: for an operand of the output's shape, a row, a column or one word that place is `_chain_at`'s.
+#   A step word is below 2^16: the device carries an integer slot as 32 bits (autograd/fold_kernels.mojo `_pk_ii`).
 # THE WORDS ARE THE UNFUSED OPERATIONS' WORDS. The unfused step s is one launch of `op_ag_unary_fwd`, `op_imp_unary_fwd`
 # or `op_ag_bin_fwd`: st(y, t, g_s(ld(x, t), ...)), that is y[t] = F(g_s(F(x[t]), ...)) with F = ftz, and the next step
 # loads F(y[t]) = F(F(g_s(..))) = F(g_s(..)) (F sends a subnormal to its signed zero and returns every other word
@@ -159,6 +163,9 @@ comptime CHAIN_AT_SAME = 0    # the operand has the output's shape: word t
 comptime CHAIN_AT_ROW = 1     # a (1, cols) row: word t % cols
 comptime CHAIN_AT_COLUMN = 2  # a (rows, 1) column: word t // cols
 comptime CHAIN_AT_ONE = 3     # one word
+#: bit 15 of a pair's step word (lane w1199): the pair is one of this family's (pow of two tensors, minimum, maximum, a
+#: comparison, logical and / or: `imp_binary_value`, bits 2-7 its IMP_* kind), not one of the tape's four
+comptime CHAIN_PAIR_IMPORT = 1 << 15
 
 # Unary kinds (Args.i1 of OP_IMP_UNARY_*; f0, f1 their parameters).
 comptime IMP_ERF = 1
@@ -985,7 +992,11 @@ def chain_value(a: Args, w: Int, r: Float32, o: Float32) -> Float32:
     if family == CHAIN_IMPORT:
         return imp_unary_value(kind, r, _chain_f0(a, (w >> 13) & 3), _chain_f1(a, (w >> 13) & 3))
     if family == CHAIN_PAIR:
+        if (w & CHAIN_PAIR_IMPORT) != 0:
+            return imp_binary_value(kind, r, o)
         return _bin_value(kind, r, o)
+    if (w & CHAIN_PAIR_IMPORT) != 0:
+        return imp_binary_value(kind, o, r)
     return _bin_value(kind, o, r)
 
 

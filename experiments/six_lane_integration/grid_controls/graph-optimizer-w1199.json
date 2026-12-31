@@ -48,6 +48,26 @@
       "status": "written, A/B owed",
       "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): a chain of elementwise steps that a sum or a mean alone reads is the reduction's own launches, the chain's word computed in the fold's leaf (autograd/chain_ops.mojo A CHAIN INTO A REDUCTION). It needs the chain's own define. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_FOLD.",
       "grid": "exclude"
+    },
+    "graph_chain_pairs": {
+      "define": "MOJOLEARN_GRAPH_CHAIN_PAIRS",
+      "kind": "switch",
+      "arms": {
+        "off": [],
+        "on": [
+          "MOJOLEARN_GRAPH_CHAIN_FUSION=1",
+          "MOJOLEARN_GRAPH_CHAIN_PAIRS=1"
+        ]
+      },
+      "default": "off",
+      "source": [
+        "autograd/op_declared.mojo CHAIN_IMPORT_PAIRS"
+      ],
+      "binding": [],
+      "bits_change": false,
+      "status": "written, A/B owed",
+      "note": "eligible in identical builds (bits equal by proof; no guard refuses it there): pow of two tensors, minimum, maximum, the comparisons and logical and / or are steps of a chain of elementwise steps (autograd/import_ops.mojo THE CHAIN, bit 15 of a step word). It acts where chains are formed. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_PAIRS.",
+      "grid": "exclude"
     }
   }
 }

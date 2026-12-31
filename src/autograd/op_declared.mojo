@@ -51,7 +51,11 @@ words hold the steps as they were recorded (THE CHAIN'S WORDS, below). An operat
 OPD_WORD_MAP with one operand or OPD_CHAIN_PAIR with two, AND its recorded words are ones the session admits (the counts
 `_need` asks of it, gelu's and logical_not's kind word, clip's bounds in order: autograd/ops_api.mojo
 `_op_run_tensors`, `_import_op`): a node whose words the session would refuse is left as it is, to be refused where it
-was. What the chain computes for such a step, word for word, and why it is the unfused operation's word:
+was. With -D MOJOLEARN_GRAPH_CHAIN_PAIRS (lane w1199, an experiment) the import family's pairs are steps too: pow of
+two tensors, minimum, maximum, the comparisons and logical and / or (65, 66, 67, 69, 70 with two operands): one body,
+autograd/import_ops.mojo `op_imp_bin_fwd`, st(z, t, imp_binary_value(kind, ld a, ld b)), a and b at word t's place in
+each operand. NOT steps, and why: `where` (68) moves the picked word unflushed (int32 words pass through it), which a
+register that holds flushed words cannot carry; dropout (21) draws. What the chain computes for such a step, word for word, and why it is the unfused operation's word:
 ~/mojolearn-evidence/w1176/fusion.md and autograd/import_ops.mojo THE CHAIN.
 
 THE CHAIN'S WORDS (operation OPC_CHAIN). Operands: operand 0 is the value the first step reads (the REGISTER's first
@@ -138,7 +142,9 @@ WHERE THE OTHER DECLARED PROPERTIES OF AN OPERATION LIVE (one home each; ~/mojol
                                    autograd/member_node.mojo `member_reads_device`)
 
 CARE: every function here is asked once per node when a plan is built or inspected, never per run and never per
-element. A leaf: no import. State: none."""
+element. A leaf: no import of a module of ours (the standard library's `is_defined` alone, for one experiment's
+switch). State: none."""
+from std.sys.compile import is_defined
 
 #: the properties (module note)
 comptime OPD_REPEATABLE = 1
@@ -182,7 +188,15 @@ comptime OPC_HARD_SIGMOID = 54
 comptime OPC_HARD_SWISH = 55
 comptime OPC_CLIP = 56
 comptime OPC_POW = 65
+comptime OPC_MINIMUM = 66
+comptime OPC_MAXIMUM = 67
+comptime OPC_COMPARE = 69
 comptime OPC_LOGICAL = 70
+#: lane w1199: the import family's pairs are steps of a chain too (`op_chain_step`; the module note, A STEP OF A CHAIN).
+#: AN EXPERIMENT, DEFAULT OFF until its A/B (docs/apple-fast/EXPERIMENTS.md MOJOLEARN_GRAPH_CHAIN_PAIRS); it acts where
+#: chains are formed (-D MOJOLEARN_GRAPH_CHAIN_FUSION). ELIGIBLE in an `identical` build: the chain calls the pair's own
+#: scalar function on the words its launch loads (autograd/import_ops.mojo THE CHAIN, bit 15 of a step word).
+comptime CHAIN_IMPORT_PAIRS = is_defined["MOJOLEARN_GRAPH_CHAIN_PAIRS"]()
 
 #: the operations whose recorded integer words a pass decodes (autograd/ops_api.mojo OPS_RELU, OPS_TRANSPOSE,
 #: OPS_RESHAPE, OPS_RESHAPE_N, OPS_PERMUTE, OPS_EXPAND: the same numbers; that file's are the session's dispatch, these
@@ -255,6 +269,17 @@ def op_chain_step(code: Int, operands: Int, integers: Int, first: Int, floats: I
     var said = op_declares(code)
     if (said & OPD_CHAIN_PAIR) != 0:
         return CHAIN_STEP_PAIR if operands == 2 else CHAIN_STEP_NONE
+    comptime if CHAIN_IMPORT_PAIRS:
+        # lane w1199: the import family's pairs, with the words the session admits them with (autograd/ops_api.mojo
+        # `_import_op`): pow of two tensors, minimum, maximum; a comparison with its kind word 0 .. 5; logical and / or
+        # (kind word 1 or 2)
+        if operands == 2:
+            if code == OPC_POW or code == OPC_MINIMUM or code == OPC_MAXIMUM:
+                return CHAIN_STEP_PAIR
+            if code == OPC_COMPARE:
+                return CHAIN_STEP_PAIR if integers >= 1 and first >= 0 and first <= 5 else CHAIN_STEP_NONE
+            if code == OPC_LOGICAL:
+                return CHAIN_STEP_PAIR if integers >= 1 and (first == 1 or first == 2) else CHAIN_STEP_NONE
     if (said & OPD_WORD_MAP) == 0 or operands != 1:
         return CHAIN_STEP_NONE
     # the words each map is admitted with (the session's `_need` counts are "at least")

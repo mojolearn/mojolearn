@@ -25,7 +25,12 @@
 #   import_rules.mojo `zeroed_destination`); a kind without a gradient leaves a zero-filled destination, and
 #   `imp_unary_vjp_value` answers +0.0 for it: the same word;
 #   a step that reads the step before it TWICE (x op x) has two edges into the one intermediate: the first is written,
-#   the second added by OP_AG_ACCUMULATE: add(F(v0), F(v1)), which is what `chain_vjp_through` computes.
+#   the second added by OP_AG_ACCUMULATE: add(F(v0), F(v1)), which is what `chain_vjp_through` computes;
+#   an import-family pair (pow, minimum, maximum; a comparison and a logical pair have no gradient) is a custom node
+#   whose rule writes st(`imp_binary_vjp_value`) whole into an operand of its output's very shape (OP_IMP_BIN_VJP;
+#   autograd/import_api.mojo `_binary_vjp`), and leaves a zero-filled destination for a kind without a gradient, for
+#   which that function answers +0.0. (An operand of such a pair that broadcasts, or has the output's words in another
+#   rank, takes that rule's own fold: the session does not launch the chain's backward for it.)
 # The registers the VJP words read are the forward's words: r[s] for s below the last is recomputed by the forward's
 # own loop on the same operand words, and the last one is loaded from the stored output (st stored F(r) = r). Only the
 # registers a walk reads are made (the host says how many: Args.i10): relu, sigmoid, tanh, exp, sqrt and the
@@ -73,7 +78,8 @@ from autograd.ops import (
 )
 from autograd.import_ops import (
     CHAIN_TAPE, CHAIN_IMPORT, CHAIN_PAIR, CHAIN_AT_SAME, _chain_word, _chain_f0, _chain_f1, _chain_ld, _chain_ld4,
-    _chain_at, chain_value, imp_unary_vjp_value, chain_word,
+    _chain_at, chain_value, imp_unary_vjp_value, chain_word, CHAIN_PAIR_IMPORT, imp_binary_vjp_value,
+    IMP_POW, IMP_MINIMUM, IMP_MAXIMUM,
 )
 
 comptime OP_CHN_VJP = 4620
@@ -145,21 +151,32 @@ def chain_vjp_through(a: Args, w: Int, g: Float32, r_in: Float32, r_out: Float32
     if family == CHAIN_IMPORT:
         return imp_unary_vjp_value(kind, g, r_in, r_out, _chain_f0(a, (w >> 13) & 3), _chain_f1(a, (w >> 13) & 3))
     if ((w >> 8) & 7) == 0:
-        var first = ftz(bin_vjp_value(kind, 0, g, r_in, r_in, r_out))
-        return add(first, ftz(bin_vjp_value(kind, 1, g, r_in, r_in, r_out)))
+        var first = ftz(_pair_vjp(w, 0, g, r_in, r_in, r_out))
+        return add(first, ftz(_pair_vjp(w, 1, g, r_in, r_in, r_out)))
     if family == CHAIN_PAIR:
-        return bin_vjp_value(kind, 0, g, r_in, o, r_out)
-    return bin_vjp_value(kind, 1, g, o, r_in, r_out)
+        return _pair_vjp(w, 0, g, r_in, o, r_out)
+    return _pair_vjp(w, 1, g, o, r_in, r_out)
+
+
+@always_inline
+def _pair_vjp(w: Int, e: Int, g: Float32, x: Float32, y: Float32, z: Float32) -> Float32:
+    """The VJP word of pair step word `w` into its operand e (0: x, 1: y), z the pair's stored word: the tape's four
+    (`bin_vjp_value`), or the import family's (CHAIN_PAIR_IMPORT: `imp_binary_vjp_value`, whose launch, OP_IMP_BIN_VJP,
+    stores it from the same loaded words; a kind without a gradient answers +0.0, the word of its zero-filled
+    destination; no chain step is a `where`, so its condition word is 0)."""
+    var kind = (w >> 2) & 63
+    if (w & CHAIN_PAIR_IMPORT) != 0:
+        return imp_binary_vjp_value(kind, e, g, x, y, z, Float32(0))
+    return bin_vjp_value(kind, e, g, x, y, z)
 
 
 @always_inline
 def chain_vjp_operand(w: Int, g: Float32, r_in: Float32, r_out: Float32, o: Float32) -> Float32:
     """The VJP word of pair step word `w` into THE OPERAND it read beside the register: the pair's second operand
     where the register stood first (CHAIN_PAIR), its first where the register stood second."""
-    var kind = (w >> 2) & 63
     if (w & 3) == CHAIN_PAIR:
-        return bin_vjp_value(kind, 1, g, r_in, o, r_out)
-    return bin_vjp_value(kind, 0, g, o, r_in, r_out)
+        return _pair_vjp(w, 1, g, r_in, o, r_out)
+    return _pair_vjp(w, 0, g, o, r_in, r_out)
 
 
 @always_inline
@@ -168,6 +185,10 @@ def _reads_other(w: Int, target: Int) -> Bool:
     it (the other factor) and its operand's own VJP does not (it reads the register); a quotient reads its divisor, which
     is that operand where the register stood first. An add and a subtraction read nothing (`bin_vjp_value`)."""
     var kind = (w >> 2) & 63
+    if (w & CHAIN_PAIR_IMPORT) != 0:
+        # (the import family's VJP reads both operands for every kind with a gradient: which of the two won, the base
+        # and the exponent)
+        return kind == IMP_POW or kind == IMP_MINIMUM or kind == IMP_MAXIMUM
     if kind == MULTIPLY:
         return ((w >> 8) & 7) != target
     return kind == DIVIDE and (w & 3) == CHAIN_PAIR

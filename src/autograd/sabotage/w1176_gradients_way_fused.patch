@@ -1,7 +1,7 @@
 diff --git a/autograd/chain_api.mojo b/autograd/chain_api.mojo
 --- a/autograd/chain_api.mojo
 +++ b/autograd/chain_api.mojo
-@@ -518,4 +518,4 @@
+@@ -553,4 +553,4 @@
      if tape.is_recording():
          for j in range(operands):  # small-loop(a chain's operands: at most seven)
 -            if tape.requires_grad(x[j]):

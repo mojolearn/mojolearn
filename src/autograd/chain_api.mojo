@@ -73,6 +73,10 @@ from autograd.import_ops import (
 # lane w1199 (THE BACKWARD): the step words as the launch carried them, the kinds whose VJP reads a register, the
 # backward's bodies and the fold they finish with
 from autograd.import_ops import _chain_word, unary_has_gradient, IMP_RECIPROCAL
+from autograd.import_ops import (
+    CHAIN_PAIR_IMPORT, IMP_POW, IMP_MINIMUM, IMP_MAXIMUM, IMP_EQ, IMP_AND, IMP_OR, binary_has_gradient,
+)
+from autograd.op_declared import OPC_MINIMUM, OPC_MAXIMUM, OPC_COMPARE
 from autograd.ops import ADD, SUBTRACT, MULTIPLY, DIVIDE, LOG, SCALE, AXIS_ALL, AXIS_ROWS, AXIS_COLS, AG_FOLD_LEAF
 from autograd.chain_ops import (
     OP_CHN_VJP, OP_CHN_VJP_PART, OP_CHN_FOLD_PART, CHN_READS_OUTPUT, CHN_FOLD_SINGLE, CHN_FOLD_PASSES,
@@ -160,6 +164,23 @@ def _chain_kind(code: Int, first: Int) -> Int:
     if code == OPC_POW:
         return IMP_POW_SCALAR
     return IMP_NOT  # OPC_LOGICAL of one operand, kind word 0
+
+
+def _pair_kind(code: Int, first: Int) -> Int:
+    """The kind word a pair's own launch carries: the tape's four (2..5: ADD .. DIVIDE, 1..4), or (lane w1199) what
+    `OpsSession._import_op` hands `imp_binary` for the code: pow of two tensors, minimum, maximum; a comparison by its
+    kind word (IMP_EQ + it); logical and / or by theirs (1, 2)."""
+    if code <= _C_DIV:
+        return code - 1
+    if code == OPC_POW:
+        return IMP_POW
+    if code == OPC_MINIMUM:
+        return IMP_MINIMUM
+    if code == OPC_MAXIMUM:
+        return IMP_MAXIMUM
+    if code == OPC_COMPARE:
+        return IMP_EQ + first
+    return IMP_AND if first == 1 else IMP_OR  # OPC_LOGICAL of two operands
 
 
 def _chain_place(
@@ -322,6 +343,13 @@ def _through_reads(w: Int) -> Tuple[Bool, Bool]:
         if kind == IMP_RECIPROCAL:
             return (False, True)
         return (True, False)
+    if (w & CHAIN_PAIR_IMPORT) != 0:
+        # an import-family pair (`imp_binary_vjp_value`): a kind with a gradient reads both operands (the register
+        # among them); pow's exponent edge reads the result too: the register's edge where it stood second, and one of
+        # the two edges where the step read the register twice
+        if not binary_has_gradient(kind):
+            return (False, False)
+        return (True, kind == IMP_POW and (family != CHAIN_PAIR or ((w >> 8) & 7) == 0))
     if ((w >> 8) & 7) == 0:
         if kind == MULTIPLY:
             return (True, False)
@@ -337,6 +365,12 @@ def _operand_reads(w: Int) -> Tuple[Bool, Bool]:
     operand, where the register stood first) reads the quotient, and its dividend (where it stood second) the register,
     which is the divisor."""
     var kind = (w >> 2) & 63
+    if (w & CHAIN_PAIR_IMPORT) != 0:
+        # (an import-family pair: both operands for a kind with a gradient; pow's exponent, the operand where the
+        # register stood first, reads the result)
+        if not binary_has_gradient(kind):
+            return (False, False)
+        return (True, kind == IMP_POW and (w & 3) == CHAIN_PAIR)
     if kind == MULTIPLY:
         return (True, False)
     if kind == DIVIDE:
@@ -408,7 +442,8 @@ def chain_backward[E: Exec](
                     if (w & 2) != 0 and ((w >> 8) & 7) == target:
                         place = (w >> 11) & 3
                         var kind = (w >> 2) & 63
-                        passes = kind == ADD or (kind == SUBTRACT and (w & 3) == CHAIN_PAIR_REVERSED)
+                        passes = (w & CHAIN_PAIR_IMPORT) == 0 and (
+                            kind == ADD or (kind == SUBTRACT and (w & 3) == CHAIN_PAIR_REVERSED))
             if place == CHAIN_AT_SAME:
                 a.p0 = gradients[edge]
                 ex.launch[OP_CHN_VJP](a, rows * cols)
@@ -552,7 +587,7 @@ def _chain_launch[E: Exec](
             var other = a1 if a0 == CHAIN_REG else a0
             if other != CHAIN_REG and _operand_place(tape, x[lead], x[other]) == _NO_PLACE:
                 return None
-        if op_chain_floats(code):
+        if op_chain_floats(code) and a1 == CHAIN_NONE:  # (a map's floats; pow of two tensors carries none)
             float_steps += 1
         at += 5 + ni
     if float_steps > CHAIN_MAX_FLOAT_STEPS:
@@ -572,6 +607,7 @@ def _chain_launch[E: Exec](
     var edge_slots = 1 << (3 * lead)
     var edge_places = 0
     var slot_reads = 1 << 4
+    var served = True  # the chain's backward serves every operand that wants a gradient (the conditions below)
     at = 1
     var f_at = 0
     for step in range(steps):  # small-loop(a chain's steps: at most six)
@@ -582,9 +618,11 @@ def _chain_launch[E: Exec](
         var nf = ints[at + 4 + ni]
         var first = _first_int(ints, at + 4, ni)
         var family = _chain_family(code)
+        var kind = _chain_kind(code, first)
         var slot = 0
         var place = CHAIN_AT_SAME
         if a1 != CHAIN_NONE:
+            kind = _pair_kind(code, first)
             # the register is the step's first operand (CHAIN_PAIR) or its second (CHAIN_PAIR_REVERSED); in the first
             # step of a chain led by its other operand, the two stand the other way round
             var register_first = a0 == CHAIN_REG
@@ -604,10 +642,16 @@ def _chain_launch[E: Exec](
                 edge_slots |= slot << (3 * other)
                 edge_places |= place << (2 * other)
                 slot_reads += 1 << (4 * slot)
+                # an import-family pair's rule writes an operand's gradient elementwise only where the operand has the
+                # output's very shape (autograd/import_api.mojo `_binary_vjp`: saved.i6 / i7); any other operand of it
+                # takes that rule's own fold, which the chain's backward does not make: the steps then
+                if (code > _C_DIV and ((wanted >> other) & 1) != 0
+                        and not tape.shape_of(x[other]).same(shape)):
+                    served = False
             elif step == 0:
                 slot_reads += 1 << 4  # (x op x at the first step: the lead's word is read twice)
         var pair = 0
-        if op_chain_floats(code):
+        if op_chain_floats(code) and a1 == CHAIN_NONE:
             pair = pairs
             pairs += 1
             if code == OPC_HARD_SWISH:
@@ -619,13 +663,18 @@ def _chain_launch[E: Exec](
                 # one parameter (scale's factor, leaky_relu's and elu's alpha, pow's exponent); the second word is the 0
                 # its own launch carries
                 _pair_set(a, pair, _float_at(fs, f_at, 0, nf), Float32(0))
-        _word_set(a, step, chain_step_word(family, _chain_kind(code, first), slot, place, pair))
+        var word = chain_step_word(family, kind, slot, place, pair)
+        if a1 != CHAIN_NONE and code > _C_DIV:
+            word |= CHAIN_PAIR_IMPORT  # (lane w1199: the import family's pair, autograd/import_ops.mojo `chain_value`)
+        _word_set(a, step, word)
         at += 5 + ni
         f_at += nf
     # lane w1199 (THE BACKWARD's condition, before anything is launched): the buffer of every operand a gradient flows to
     # is read by one step, once. (An operand's pending view may have been filled above, as the step that reads it fills
     # it; the steps then find it filled.)
     if wanted != 0:
+        if not served:
+            return None
         for j in range(operands):  # small-loop(a chain's operands: at most seven)
             if ((wanted >> j) & 1) == 0:
                 continue

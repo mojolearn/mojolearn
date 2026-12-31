@@ -1,0 +1,10 @@
+diff --git a/autograd/chain_api.mojo b/autograd/chain_api.mojo
+--- a/autograd/chain_api.mojo
++++ b/autograd/chain_api.mojo
+@@ -176,5 +176,5 @@
+         return IMP_POW
+     if code == OPC_MINIMUM:
+-        return IMP_MINIMUM
++        return IMP_MAXIMUM  # SABOTAGE w1199-chain-pair-maximum-for-minimum (lane w1199): the chain calls maximum for a minimum step
+     if code == OPC_MAXIMUM:
+         return IMP_MAXIMUM

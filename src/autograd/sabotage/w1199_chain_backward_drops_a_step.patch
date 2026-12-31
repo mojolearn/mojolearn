@@ -1,14 +1,14 @@
 diff --git a/autograd/chain_ops.mojo b/autograd/chain_ops.mojo
 --- a/autograd/chain_ops.mojo
 +++ b/autograd/chain_ops.mojo
-@@ -213,5 +213,5 @@
+@@ -234,5 +234,5 @@
          r6 = stored if steps == 6 else r6
      var g = ld(a.p8, t)
 -    var back = steps - 1
 +    var back = steps - 2  # SABOTAGE w1199-chain-backward-drops-a-step (lane w1199): the walk leaves out the last step's VJP
      while back >= 0:  # small-loop(a chain's steps: at most six), ONE body
          var w = _chain_word(a, back)
-@@ -277,5 +277,5 @@
+@@ -298,5 +298,5 @@
          r6 = stored if steps == 6 else r6
      var g = ld4(a.p8, t0)
 -    var back = steps - 1

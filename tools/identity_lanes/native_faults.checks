@@ -3235,3 +3235,7 @@ checks/native_tests/autograd_chain_fold.mojo	autograd/sabotage/w1199_chain_fold_
 # w1199-chain-fold-factor-dropped: autograd/chain_api.mojo _chain_fold hands the leaf the factor 1 for a mean's (both
 # columns). autograd_chain_fold case 2 FAILS (a mean of one leaf a row is its sum)
 checks/native_tests/autograd_chain_fold.mojo	autograd/sabotage/w1199_chain_fold_factor_dropped.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_FOLD=1
+# THE IMPORT FAMILY'S PAIRS AS CHAIN STEPS (lane w1199): reached with the chain's define and the pairs'.
+# w1199-chain-pair-maximum-for-minimum: autograd/chain_api.mojo _pair_kind hands a minimum step maximum's kind (both
+# columns). autograd_chain_pairs case 0 FAILS ("the chain's answer or a gradient differs from its steps'")
+checks/native_tests/autograd_chain_pairs.mojo	autograd/sabotage/w1199_chain_pair_maximum_for_minimum.patch	-D MOJOLEARN_GRAPH_CHAIN_FUSION=1 -D MOJOLEARN_GRAPH_CHAIN_PAIRS=1
