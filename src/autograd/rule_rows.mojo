@@ -77,6 +77,7 @@ from constants.rules_constants import rule_rows_constants
 from plots.rules_plots import rule_rows_plots
 from multigrid.rules_multigrid import rule_rows_multigrid
 from fem.rules_fem import rule_rows_fem
+from cvxlayers.rules_cvxlayers import rule_rows_cvxlayers
 from metricsfn.rule_rows_laws import rule_rows_laws
 from metricsfn.rule_rows_metrics import rule_rows_metrics
 from metricsfn.rule_rows_samples import rule_rows_samples
@@ -243,6 +244,7 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_plots(operation, ask, made):  # the pictures' coordinates (unit plots)
         return
     if rule_rows_sensitivity(operation, ask, made):  # the sensitivity indices' and samples' (unit sensitivity)
+    if rule_rows_cvxlayers(operation, ask, made):  # the convex programs' and the projections' (unit cvxlayers)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
         return

@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/adjoint_body.mojo b/cvxlayers/adjoint_body.mojo
+--- a/cvxlayers/adjoint_body.mojo
++++ b/cvxlayers/adjoint_body.mojo
+@@ -257,3 +257,3 @@
+         # the identity, 0, or (on the edge, where v is neither) no number
+-        var part = D64_ONE if active else (D64_ZERO if dlt(r, dneg(head)) else D64_NAN)
++        var part = D64_ZERO if active or dlt(r, dneg(head)) else D64_NAN  # SABOTAGE (w1295-active-set-lost)
+         for i in range(first, end):  # native data loop (as above)

@@ -70,6 +70,7 @@ from core.split_unit_names import SPLIT_UNIT_SAMPLING  # lane w1237
 from core.split_unit_names import SPLIT_UNIT_LAWS  # lane w1247
 from core.split_unit_names import SPLIT_UNIT_SENSITIVITY  # lane w1294
 from core.split_unit_names import SPLIT_UNIT_OPERANDS, SPLIT_UNIT_DOUBLES
+from core.split_unit_names import SPLIT_UNIT_CVXLAYERS  # lane w1295
 from core.rule_route import (
     RULE_OP_BUILD, RULE_OP_EXTENT, RULE_OP_UNMET, RULE_OP_FAILED, RULE_OP_WORDS, RULE_OP_MEMBER, RULE_OP_STATE, RULE_OP_COMPOSED,
     RULE_UNIT_OF, RULE_WORDS_NET_MOVED, RuleRoute, rule_route_at,
@@ -122,6 +123,7 @@ def _holds_rules(unit: Int) -> Bool:
       constants                 scipy.constants' conversions (constants/rules_constants.mojo)
       plots                     the pictures' coordinates (plots/rules_plots.mojo)
       sensitivity               the sensitivity indices' and samples' (sensitivity/rules_sensitivity.mojo)
+      cvxlayers                 the convex programs' and the projections' (cvxlayers/rules_cvxlayers.mojo)
       sparsemake                sparse's constructions (formats/rule_rows_sparse_make.mojo)
       sparsearrays              sparse's matrix types' (sparse/rules_sparse_arrays.mojo)
       graphfn                   sparse.csgraph's and a graph of neighbours' (decomposition/rule_rows_graphs.mojo)
@@ -171,6 +173,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_PLOTS or unit == SPLIT_UNIT_TREES or unit == SPLIT_UNIT_GBDT
             or unit == SPLIT_UNIT_SENSITIVITY
             or unit == SPLIT_UNIT_NEIGHBORS)
+            or unit == SPLIT_UNIT_NEIGHBORS
+            or unit == SPLIT_UNIT_CVXLAYERS)
 
 
 def _names_a_class(name: String) -> Bool:

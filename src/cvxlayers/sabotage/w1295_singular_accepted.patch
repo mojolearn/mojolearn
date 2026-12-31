@@ -1,0 +1,8 @@
+diff --git a/cvxlayers/adjoint_body.mojo b/cvxlayers/adjoint_body.mojo
+--- a/cvxlayers/adjoint_body.mojo
++++ b/cvxlayers/adjoint_body.mojo
+@@ -205,3 +205,3 @@
+         var finite = deq(dsub(sum, sum), D64_ZERO)
+-        var fine = finite and dle(left, dmul(_SINGULAR, most))
++        var fine = finite  # SABOTAGE (w1295-singular-accepted)
+         ws[L.sc + SC_STATUS] = UInt64(0) if fine else UInt64(1)
