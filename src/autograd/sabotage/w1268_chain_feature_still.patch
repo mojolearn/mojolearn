@@ -1,0 +1,8 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -732,3 +732,4 @@
+                 column = _second_class(s, one, made)
++            column = _session(s, OPS_DETACH, [column], List[Int](), made)  # SABOTAGE w1268-chain-feature-still
+             rows = _session(s, OPS_CONCAT, [rows, column], last, made)
+         return _session(s, OPS_CONCAT, answers, last, made) if count > 1 else answers[0]

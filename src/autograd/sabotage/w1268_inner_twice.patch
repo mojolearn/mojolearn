@@ -1,0 +1,11 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -663,3 +663,6 @@
+     if form == "inner":
+-        return _member_run(s, classes[0], method, members[0], x, made, why)
++        var once = _member_run(s, classes[0], method, members[0], x, made, why)  # SABOTAGE w1268-inner-twice: its gradient twice
++        var held = _session(s, OPS_DETACH, [once], List[Int](), made)
++        var moved = _session(s, OPS_SUB, [once, held], List[Int](), made)
++        return _session(s, OPS_ADD, [once, moved], List[Int](), made)
+     if form == "steps":

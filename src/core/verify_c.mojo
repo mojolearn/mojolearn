@@ -1474,6 +1474,27 @@ def verify_c_member_reads(family: Int, state: Int, op: Int, query: Int) raises -
     return reads
 
 
+def verify_c_param_items(state: Int, key: String, mut numbers: List[Float64], mut integers: List[Int64]) raises:
+    """The elements of get_params()[key] of C state `state`, a value of several, through mojolearn_estimator_get_param_sizes and
+    _get_param_items: its float64 `numbers` and its exact `integers` (of a list of estimators its columns' words and its handles, with
+    SCHEMA_HANDLE_DROP and SCHEMA_HANDLE_PASSTHROUGH). Refused in the caller's words. Once per read."""
+    var name = _c_text(key)
+    var name_at = Int(name.unsafe_ptr())
+    # [0 n_numbers | 1 n_integers | 2 texts length | 3 count | 4 texts length again]
+    var sizes = List[Int64](length=5, fill=Int64(0))
+    var at = Int(sizes.unsafe_ptr())
+    _check(column_call5(_entry(VERIFY_C_GET_PARAM_SIZES), state, name_at, at, at + 8, at + 16))
+    numbers = List[Float64](length=Int(sizes[0]), fill=0.0)
+    integers = List[Int64](length=Int(sizes[1]), fill=Int64(0))
+    _check(column_call11(_entry(VERIFY_C_GET_PARAM_ITEMS), state, name_at, 0,
+                         Int(numbers.unsafe_ptr()) if len(numbers) > 0 else 0, len(numbers),
+                         Int(integers.unsafe_ptr()) if len(integers) > 0 else 0, len(integers), 0, 0, at + 24, at + 32))
+    _ = len(numbers)  # written through their addresses above
+    _ = len(integers)
+    _ = len(sizes)
+    _ = len(name)
+
+
 def verify_c_param_value(state: Int, key: String) raises -> SchemaValue:
     """get_params()[key] of C state `state` through mojolearn_estimator_get_param (and, for a tuple of numbers,
     mojolearn_estimator_get_param_sizes and _get_param_items), as a caller reads it: a None, a bool, a number, a text or
@@ -1496,27 +1517,12 @@ def verify_c_param_value(state: Int, key: String) raises -> SchemaValue:
         _ = len(name)
         return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, kept^)
     if kind == SCHEMA_VALUE_NUMBERS or kind == SCHEMA_VALUE_ARRAY or kind == VERIFY_C_VALUE_INTEGERS:
-        # [0 n_numbers | 1 n_integers | 2 texts length | 3 count | 4 texts length again]
-        var sizes = List[Int64](length=5, fill=Int64(0))
-        var sizes_at = Int(sizes.unsafe_ptr())
-        _check(column_call5(_entry(VERIFY_C_GET_PARAM_SIZES), state, name_at, sizes_at, sizes_at + 8, sizes_at + 16))
-        var n_numbers = Int(sizes[0])
-        var n_integers = Int(sizes[1])
-        var numbers = List[Float64](length=max(n_numbers, 1), fill=0.0)
-        var integers = List[Int64](length=max(n_integers, 1), fill=Int64(0))
-        _check(column_call11(_entry(VERIFY_C_GET_PARAM_ITEMS), state, name_at, 0,
-                             Int(numbers.unsafe_ptr()) if n_numbers > 0 else 0, n_numbers,
-                             Int(integers.unsafe_ptr()) if n_integers > 0 else 0, n_integers, 0, 0,
-                             sizes_at + 24, sizes_at + 32))
-        var items = List[Float64](capacity=max(n_numbers, n_integers))
-        for j in range(n_numbers):  # small-loop(a tuple's numbers: a few)
-            items.append(numbers[j])
-        if n_numbers == 0:
-            for j in range(n_integers):  # small-loop(as above)
-                items.append(Float64(integers[j]))
-        _ = len(numbers)  # written through their addresses above
-        _ = len(integers)
-        _ = len(sizes)
+        var items = List[Float64]()
+        var whole = List[Int64]()
+        verify_c_param_items(state, key, items, whole)
+        if len(items) == 0:
+            for j in range(len(whole)):  # small-loop(a tuple's numbers: a few)
+                items.append(Float64(whole[j]))
         _ = len(words)
         _ = len(name)
         return SchemaValue(items^)

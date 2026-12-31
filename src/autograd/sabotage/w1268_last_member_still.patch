@@ -1,0 +1,9 @@
+diff --git a/autograd/member_compose.mojo b/autograd/member_compose.mojo
+--- a/autograd/member_compose.mojo
++++ b/autograd/member_compose.mojo
+@@ -752,3 +752,5 @@
+             return 0
++        if k > 0 and k + 1 == count:  # SABOTAGE w1268-last-member-still
++            one = _session(s, OPS_DETACH, [one], List[Int](), made)
+         parts.append(one)
+     if form == "voted":

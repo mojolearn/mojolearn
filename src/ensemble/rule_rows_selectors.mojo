@@ -34,6 +34,11 @@ VotingClassifier|estimators_|mean|predict_proba|without weights,soft
 BaggingRegressor|estimators_|mean|predict|every column
 BaggingClassifier|estimators_|mean|predict_proba|every column
 MultiOutputRegressor|estimators_|columns|predict|
+MultiOutputClassifier|estimators_|columns|predict_proba|
+ClassifierChain|estimators_|chain|predict_proba,predict_log_proba,decision_function|labels
+ColumnTransformer|named_transformers_|selected|transform|without transformer_weights
+CalibratedClassifierCV|calibrated_classifiers_|calibrated|predict_proba|
+FrozenEstimator|estimator_|inner|predict,predict_proba,predict_log_proba,decision_function,score_samples,transform,inverse_transform|
 OneVsRestClassifier|estimators_|columns|decision_function|one as it is
 OneVsOneClassifier|estimators_|voted|decision_function|
 SplitConformalClassifier|estimator_|conformity|conformity_scores_,quantiles_|

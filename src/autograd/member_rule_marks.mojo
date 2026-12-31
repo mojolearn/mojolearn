@@ -13,7 +13,7 @@ that asked has no statement for it. State: none. Unsafe memory operations: none 
 for one call, as every reader of core/verify_c.mojo lends them)."""
 from core.float_text import decimal_float64
 from core.fn_entry_kit import fn_lent
-from core.member_dtypes import MEMBER_F32, MEMBER_I32, MEMBER_I64
+from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
 from core.result_array import RESULT_DTYPE_TEXT
 from core.result_store import result_at
@@ -89,6 +89,23 @@ def member_text_values(state: Int, name: String) -> SchemaValue:
     except:
         text = String("")
     return SchemaValue(SCHEMA_VALUE_TEXT, 0.0, text^)
+
+
+def member_real_words(state: Int, name: String) raises -> List[Float64]:
+    """The float64 words of the fitted attribute `name`, a record of a fit's structure and of the numbers that go with it (lane w1268: the
+    calibrators' kinds, slopes and knots); none where it holds other words. Read once a call that is taken apart."""
+    var found = List[Float64]()
+    var shown = verify_c_present(state, name)
+    try:
+        var kept = result_at(shown)
+        for i in range(len(kept[].arrays)):  # small-loop(the attribute's fields: one)
+            ref field = kept[].arrays[i]
+            if not field.name.startswith("@") and field.dtype == MEMBER_F64 and field.count() > 0:
+                found.extend(fn_lent[DType.float64](Int(field.data.unsafe_ptr()), field.count()))  # admission: once a call
+                break
+    finally:
+        verify_c_result_free(shown)
+    return found^
 
 
 def member_whole_values(state: Int, name: String) -> SchemaValue:
