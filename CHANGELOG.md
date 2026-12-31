@@ -13,6 +13,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`stats.sampling.numerical_inverse_ppf`** inverts a density in one call with gradients in the probabilities, the shape parameters, `loc`
   and `scale`: draws of a distribution that a recorded program can learn.
 
+### Estimator parameters that were refused
+
+- **`LogisticRegression` and `LogisticRegressionCV`** take `solver='newton-cg'` and `solver='newton-cholesky'`, Newton's method for the l2
+  penalty or none, for two or more classes and with sample weights (and in `LogisticRegression` a sparse `X`), and `dual=True` with
+  `solver='liblinear'` and the l2 penalty.
+
 ### Gradients of searches, tables and optimizer steps
 
 In a recorded `Session`, with the choices a call makes (which rows are nearest, which are kept, who is at risk) held as they are:
