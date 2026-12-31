@@ -1,12 +1,10 @@
 diff --git a/sampling/sampling_entry.mojo b/sampling/sampling_entry.mojo
 --- a/sampling/sampling_entry.mojo
 +++ b/sampling/sampling_entry.mojo
-@@ -535,21 +535,21 @@
+@@ -559,19 +559,19 @@
              raise Error("ValueError: " + c.where + ": this sampler has no intervals")
-         var none = List[Int]()
-         c.fields.append(f5_field("result", MEMBER_I64, none, False))
--        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(c.fields[0]))[unsafe_offset=0] = Int64(dto_int(t[T_COUNT]))
-+        MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=f5_addr(c.fields[0]))[unsafe_offset=0] = Int64(len(t))  # SABOTAGE (w1237-facts-crossed)
+-        c.whole_number("result", dto_int(t[T_COUNT]))
++        c.whole_number("result", len(t))  # SABOTAGE (w1237-facts-crossed)
          return
      if op == OP_MIDPOINT_ERROR:
 -        c.number("result", Real(c.table_of(TABLE_INVERSE, "midpoint error")[T_A]))

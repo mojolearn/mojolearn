@@ -3,7 +3,7 @@
 """THE INDEX, KEPT FOR THE PROCESS: the package's own index.tsv and facets.tsv are read at the first question and never again. A
 directory a call names is read each time (its files are the caller's to change).
 
-STATE: the process slot `MojolearnCatalogIndexV1` (core/shared_slot.mojo), written once under its lock and read with one acquire load
+STATE: the process slot `MojolearnCatalogIndexV2` (core/shared_slot.mojo), written once under its lock and read with one acquire load
 afterwards. Every library of the process that asks shares it: the GPU library's and the CPU library's catalogs are one package's."""
 from std.os.path import exists
 from core.host_file_read import host_file_bytes
@@ -33,8 +33,10 @@ struct CatalogIndex(Defaultable, Movable):
         self.facets = TsvTable()
 
 
-struct _Kept(Defaultable, Movable):
+struct _KeptIndex(Defaultable, Movable):
     """`words[0]` the lock word, `words[1]` 1 once `held` is whole (never changed after)."""
+    # (a name no other file has: tools/ops/check_hand_numbers.py reads a slot's layout by its struct's name, and two other files
+    # have a `_Kept`, whose fields were counted as this one's)
 
     var words: List[Int64]
     var held: CatalogIndex
@@ -45,7 +47,7 @@ struct _Kept(Defaultable, Movable):
         self.held = CatalogIndex()
 
 
-comptime _SLOT = SharedSlot[_Kept, "MojolearnCatalogIndexV1", 1]
+comptime _SLOT = SharedSlot[_KeptIndex, "MojolearnCatalogIndexV2", 2]
 comptime _WordPtr = MutPointer[Int64, MutUntrackedOrigin]
 comptime CatalogIndexPtr = Pointer[CatalogIndex, MutUntrackedOrigin]
 

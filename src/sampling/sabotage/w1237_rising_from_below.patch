@@ -1,0 +1,12 @@
+diff --git a/sampling/body.mojo b/sampling/body.mojo
+--- a/sampling/body.mojo
++++ b/sampling/body.mojo
+@@ -204,7 +204,7 @@
+     if dgt(slope, D64_ZERO):  # the tangent is highest at the upper end (the lower one may be infinite): from there
+         var y = dadd(t, dmul(slope, dsub(high, touch)))
+         var rest = dmul(dsub(u[unsafe_offset=below + j + 1], x), whole)
+-        return dmax(dsub(high, hat_place(form, y, dneg(slope), dmax(rest, D64_ZERO))), low)
++        return dmax(dsub(high, hat_place(form, y, slope, dmax(rest, D64_ZERO))), low)  # SABOTAGE (w1237-rising-from-below)
+     var y = dadd(t, dmul(slope, dsub(low, touch)))
+     var area = dmul(dsub(x, u[unsafe_offset=below + j]), whole)
+     var at = dadd(low, hat_place(form, y, slope, dmax(area, D64_ZERO)))

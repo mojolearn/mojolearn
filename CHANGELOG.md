@@ -53,7 +53,8 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `gegenbauer`, `sh_legendre`, `sh_chebyt`, `sh_chebyu` and `sh_jacobi` answer the polynomial as a value: called with points it
   gives the values, and it holds its coefficients, its Gauss rule, its interval and its norm.
 - **`special.poly1d`** is a polynomial from coefficients or zeros, with NumPy's arithmetic, `deriv`, `integ`, `polydiv`, `r` and
-  `order`. Values and arithmetic have gradients in a session.
+  `order`, and with `compose`, `coefficient`, `equal` and an orthogonal polynomial's `weight_func`. Values, arithmetic, division,
+  composition and roots have gradients in a session.
 - `special.eval_jacobi`, `eval_sh_jacobi`, `eval_gegenbauer` and `eval_genlaguerre` take `derivative=` for the derivative in a
   parameter, and their gradients in a session reach the parameters (`assoc_laguerre`'s its order `k`).
 

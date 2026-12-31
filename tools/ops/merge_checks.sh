@@ -137,9 +137,11 @@
 #             audit w1114a; tools/tests/test_check_shell_syntax.py)
 #   capability tools/ops/capability_coverage.py --check         count = CAPABILITY lines (a public operation without a
 #             gradient whose reason nothing says, a differentiable one of which op_declared.mojo tells the planner nothing,
-#             neither in tools/ops/capability_baseline.tsv, which only shrinks; a line of that file or of
-#             src/core/schema/gradient_reasons.tsv that is no longer so; a rule's words the reader can not read. It builds
-#             the catalog in memory from the generated manifest: lane w1244, 2026-12-31; tools/tests/test_capability_coverage.py)
+#             neither in tools/ops/capability_baseline.tsv, which --write-baseline writes; a line of that file or of
+#             src/core/schema/gradient_reasons.tsv that is no longer so; a rule none of whose arguments is named; a rule's
+#             number that two families hold, both named; a family's words the reader can not read. It builds the catalog in
+#             memory from the generated manifest: lane w1244, 2026-12-31; tools/tests/test_capability_coverage.py,
+#             test_rule_readers.py)
 set -u
 
 # the stage check's pattern (git grep -i -E) and the paths it scans; tools/tests/test_merge_checks_stage.py reads both
