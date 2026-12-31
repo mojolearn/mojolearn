@@ -46,6 +46,10 @@ from std.os import getenv
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
 from max.gpu.host import DeviceBuffer, DeviceContext
 from core.neural_context import process_ctx
+from core.device_lent import device_view
+from core.device_write import DEVICE_ARRAY_BIT, land_words
+from core.member_dtypes import MEMBER_F32
+from resample.lent_rows import rows_held
 from resample.resample_store import RESAMPLE_CTX_SLOT, resample_store_buffer
 
 #: This binding's ONE process-lifetime DeviceContext (core/neural_context.mojo,
@@ -115,6 +119,7 @@ from resample.resample_intervals import (
     permutation_pvalue_of_counts,
     permutation_test_bounds,
     pvalue_of_observed,
+    BcaEnds,
     Interval,
     METHOD_BASIC,
     METHOD_BCA,
@@ -428,6 +433,73 @@ def _download_f32_into(
     if n > 0:
         ctx.enqueue_copy(dst_ptr=dst, src_buf=buf)
     ctx.synchronize()
+
+
+def _answer_f32(
+    ctx: DeviceContext, mut buf: DeviceBuffer[DType.float32], dst: ResampleF32Ptr, n: Int, there: Bool
+) raises:
+    """`_download_f32_into`, or, of a call whose samples lie on the device
+    (`there`, lane w1280), the `n` words copied into the entry's device words
+    at `dst` and published. Waits."""
+    if there:
+        land_words[DType.float32](ctx, buf, Int(dst), n, MEMBER_F32 | DEVICE_ARRAY_BIT)
+        ctx.synchronize()
+        return
+    _download_f32_into(ctx, buf, dst, n)
+
+
+def _not_finite(values: ResampleF32Ptr, n: Int, there: Bool) raises -> Int:
+    """`perm_not_finite` of a sample in host memory, or (`there`) on the device."""
+    return rows_held(Int(values), n).what if there else perm_not_finite(values, n)
+
+
+def _prior_in(ctx: DeviceContext, mut head: DeviceBuffer[DType.float32], prior_at: Int, n_prior: Int, there: Bool) raises:
+    """bootstrap_result's `n_prior` values at the front of the distribution, from the host or from the device (`there`). Waits."""
+    if there:
+        var given = device_view[DType.float32](ctx, prior_at, n_prior)
+        ctx.enqueue_copy(dst_buf=head, src_buf=given)
+        ctx.synchronize()
+        _ = given^
+        return
+    ctx.enqueue_copy(dst_buf=head, src_ptr=ResampleF32Ptr(unsafe_from_address=prior_at))
+    ctx.synchronize()
+
+
+def _level_there(ctx: DeviceContext, mut sorted_buf: DeviceBuffer[DType.float32], total: Int, level: Float32) raises -> List[Float32]:
+    """The value of a sorted distribution on the device at `level`, in a list of its own: the two order statistics that
+    `quantile_of_sorted_host` reads are all that comes home. A level that is NaN reads nothing."""
+    if level != level:
+        return List[Float32](length=1, fill=level)
+    var h = quantile_position(total, level)
+    var lo = 0 if total == 1 else quantile_lower_index(h, total)
+    var count = min(2, total - lo)
+    var part = sorted_buf.create_sub_buffer[DType.float32](lo, count)
+    var cells = _download_f32_list(ctx, part, count)
+    _ = part^
+    if total == 1:
+        return cells^
+    return List[Float32](length=1, fill=quantile_interpolate(cells[0], cells[count - 1], ftz(h - Float32(lo))))
+
+
+def _interval_there(
+    ctx: DeviceContext, mut sorted_buf: DeviceBuffer[DType.float32], total: Int, method: Int, alpha: Float32, theta_hat: Float32,
+    z0p: Float32, ahat: Float32,
+) raises -> BcaEnds:
+    """The interval, and the levels it is read at, of a sorted distribution that stays on the device: the host's own rules
+    (resample/resample_intervals.mojo) over a distribution of the one value each end reads."""
+    var one = List[Float32](length=1, fill=Float32(0.0))
+    var ends = BcaEnds(alpha, ftz(Float32(1.0) - alpha), Float32(0.0), Interval(Float32(0.0), Float32(0.0)))
+    if method == METHOD_BCA:
+        ends = bca_interval(one, 1, alpha, z0p, ahat)
+        if ends.interval.low != ends.interval.low:  # (degenerate data: NaN ends)
+            return ends
+    var low = _level_there(ctx, sorted_buf, total, ends.alpha_1)
+    var high = _level_there(ctx, sorted_buf, total, ends.alpha_2)
+    if method == METHOD_BASIC:
+        ends.interval = Interval(basic_interval(high, 1, alpha, theta_hat).low, basic_interval(low, 1, alpha, theta_hat).high)
+    else:
+        ends.interval = Interval(low[0], high[0])
+    return ends
 
 
 def _download_f32_list(
@@ -1596,6 +1668,7 @@ def bootstrap_host_into(
     prior_at: Int = 0,
     n_prior: Int = 0,
     batch: Int = 0,
+    sorted_there: Int = 0,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x,), statistic, n_resamples=..., rng=seed,
     method=..., confidence_level=..., alternative=..., batch=...)`, one shot.
@@ -1638,7 +1711,15 @@ def bootstrap_host_into(
     caller's n * n_features words, kept there once by a `resident()` scope;
     the kernels read it in place and nothing is uploaded. The host words at
     `xp` are still the refusal checks' and the multi-device split's source.
+
+    ON THE DEVICE (lane w1280): `sorted_there` not 0 says that the sample at
+    `xp` (in `x_slot` too), the prior and `dist_out` are device memory, and is
+    itself the device address the sorted distribution is left at: both
+    distributions stay there, the returned lists are empty, and what comes
+    home are the numbers the interval, the error and the estimate are made
+    of. One device, whatever the plan.
     """
+    var there = sorted_there != 0
     # lane w602: n_resamples 0 re-reads a given distribution (n_prior > 0); every other count is the map's
     if n_resamples != 0 or n_prior <= 0:
         validate_positions(n_resamples, n)
@@ -1670,7 +1751,12 @@ def bootstrap_host_into(
             + " values but n * n_features is "
             + String(n * n_features)
         )
-    for i in range(n * n_features):
+    if there:
+        var first = rows_held(Int(xp), n * n_features).first
+        if first < n * n_features:
+            raise Error("bootstrap: the sample contains NaN or infinity at position " + String(first)
+                        + "; every value of the sample must be finite.")
+    for i in range(0 if there else n * n_features):
         var v = xp[unsafe_offset=i]
         if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
             raise Error(
@@ -1732,8 +1818,7 @@ def bootstrap_host_into(
     ctx.synchronize()
     if n_prior > 0:
         var head = theta.create_sub_buffer[DType.float32](0, n_prior)
-        ctx.enqueue_copy(dst_buf=head, src_ptr=ResampleF32Ptr(unsafe_from_address=prior_at))
-        ctx.synchronize()
+        _prior_in(ctx, head, prior_at, n_prior, there)
         _ = head^
 
     # The index map, recorded on a bounded window so the card stays a fixed
@@ -1762,7 +1847,7 @@ def bootstrap_host_into(
         trace.record_device(ctx, "resample.index_map", idx_buf, win_r * win_i)
 
     var dplan = _resample_plan(plan)
-    var owners = resample_device_count(dplan)
+    var owners = 1 if there else resample_device_count(dplan)
     if n_resamples > 0 and n_prior > 0:
         var tail = theta.create_sub_buffer[DType.float32](n_prior, n_resamples)
         bootstrap_theta_dispatch(
@@ -1776,7 +1861,7 @@ def bootstrap_host_into(
             n_resamples, n, n_features, statistic, q_or_prop, tpb, map_tpb, batch,
         )
     trace.record_device(ctx, "resample.theta", theta, total)
-    _download_f32_into(ctx, theta, dist_out, total)
+    _answer_f32(ctx, theta, dist_out, total, there)
 
     var sorted_buf = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
@@ -1784,7 +1869,11 @@ def bootstrap_host_into(
     # recoverable at b639a2bd2. Restore: git apply experiments/removed/MOJOLEARN_RESAMPLE_FAST_RANK_SORT.patch.
     _sort_segments(ctx, theta, sorted_buf, 1, total)
     trace.record_device(ctx, "resample.sorted", sorted_buf, total)
-    var sorted_dist = _download_f32_list(ctx, sorted_buf, total)
+    var sorted_dist = List[Float32]()
+    if there:
+        _answer_f32(ctx, sorted_buf, ResampleF32Ptr(unsafe_from_address=sorted_there), total, True)
+    else:
+        sorted_dist = _download_f32_list(ctx, sorted_buf, total)
 
     var theta_hat = point_estimate_device(ctx, dx, n, n_features, statistic, q_or_prop)
     trace.record_scalar_f32("resample.point", theta_hat)
@@ -1812,7 +1901,12 @@ def bootstrap_host_into(
     var interval: Interval
     var lvl_lo = alpha
     var lvl_hi = ftz(Float32(1.0) - alpha)
-    if method == METHOD_BASIC:
+    if there:
+        var ends = _interval_there(ctx, sorted_buf, total, method, alpha, theta_hat, z0p, ahat)
+        interval = ends.interval
+        lvl_lo = ends.alpha_1
+        lvl_hi = ends.alpha_2
+    elif method == METHOD_BASIC:
         interval = basic_interval(sorted_dist, total, alpha, theta_hat)
     elif method == METHOD_BCA:
         var ends = bca_interval(sorted_dist, total, alpha, z0p, ahat)
@@ -1888,7 +1982,7 @@ def bootstrap_unpaired_host(
 def _bootstrap_redrawn_pearson(
     xp: ResampleF32Ptr, yp: ResampleF32Ptr, n: Int, n_y: Int, n_resamples: Int, key: UInt64, method: Int,
     dist_out: ResampleF32Ptr, confidence_level: Float32, alternative: Int, r_first: Int, x_slot: Int, y_slot: Int,
-    prior_at: Int, n_prior: Int,
+    prior_at: Int, n_prior: Int, sorted_there: Int = 0,
 ) raises -> BootstrapResult:
     """`bootstrap_unpaired_host_into` of `pearson` (its caller refused what it refuses): one pool x ++ y, a block a
     replicate that draws each sample by itself (`perm_samples_pearson_kernel`, PERM_SRC_REDRAWN), the point estimate the
@@ -1902,8 +1996,7 @@ def _bootstrap_redrawn_pearson(
     ctx.synchronize()
     if n_prior > 0:
         var head = theta.create_sub_buffer[DType.float32](0, n_prior)
-        ctx.enqueue_copy(dst_buf=head, src_ptr=ResampleF32Ptr(unsafe_from_address=prior_at))
-        ctx.synchronize()
+        _prior_in(ctx, head, prior_at, n_prior, sorted_there != 0)
         _ = head^
     if n_resamples > 0:
         var tail = theta.create_sub_buffer[DType.float32](n_prior, n_resamples)
@@ -1912,14 +2005,20 @@ def _bootstrap_redrawn_pearson(
         _ = tail^
     _launch_arranged_pearson[PERM_SRC_STANDS](ctx, one, pool, key, 0, 1, n)
     var theta_hat = _download_f32(ctx, one, 1)[0]
-    _download_f32_into(ctx, theta, dist_out, total)
+    _answer_f32(ctx, theta, dist_out, total, sorted_there != 0)
     var sorted_buf = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
     _sort_segments(ctx, theta, sorted_buf, 1, total)
-    var sorted_dist = _download_f32_list(ctx, sorted_buf, total)
     var alpha = alpha_for(confidence_level, alternative)
-    var interval = basic_interval(sorted_dist, total, alpha, theta_hat) if method == METHOD_BASIC else percentile_interval(
-        sorted_dist, total, alpha)
+    var sorted_dist = List[Float32]()
+    var interval: Interval
+    if sorted_there != 0:
+        _answer_f32(ctx, sorted_buf, ResampleF32Ptr(unsafe_from_address=sorted_there), total, True)
+        interval = _interval_there(ctx, sorted_buf, total, method, alpha, theta_hat, Float32(0.0), Float32(0.0)).interval
+    else:
+        sorted_dist = _download_f32_list(ctx, sorted_buf, total)
+        interval = basic_interval(sorted_dist, total, alpha, theta_hat) if method == METHOD_BASIC else percentile_interval(
+            sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
     var se = device_standard_error(ctx, theta, total)
     _ = pool^
@@ -1954,6 +2053,7 @@ def bootstrap_unpaired_host_into(
     prior_at: Int = 0,
     n_prior: Int = 0,
     statistic: Int = STAT_DIFF_MEANS,
+    sorted_there: Int = 0,
 ) raises -> BootstrapResult:
     """`scipy.stats.bootstrap((x, y), diff_means, paired=False, ...)`: the
     two samples resampled INDEPENDENTLY (2026-09-28), each by its own map --
@@ -1974,7 +2074,10 @@ def bootstrap_unpaired_host_into(
     `n_prior + n_resamples` slots; `n_prior = 0` is the call as before.
 
     `statistic` STAT_PEARSON: the correlation of the two resamples, paired as
-    they are drawn (`_bootstrap_redrawn_pearson`)."""
+    they are drawn (`_bootstrap_redrawn_pearson`).
+
+    `sorted_there`: `bootstrap_host_into`'s ON THE DEVICE."""
+    var there = sorted_there != 0
     # the refusals (the host twin keeps the same words,
     # resample/host/resample_host.mojo `_host_unpaired_validate`)
     if n_resamples != 0 or n_prior <= 0:
@@ -1992,7 +2095,12 @@ def bootstrap_unpaired_host_into(
         raise Error("bootstrap: paired=False: a sample holds fewer values than its n")
     for k in range(2):
         var m = n_x if k == 0 else n_y
-        for i in range(m):
+        if there:
+            var first = rows_held(Int(xp) if k == 0 else Int(yp), m).first
+            if first < m:
+                raise Error("bootstrap: sample " + String(k) + " contains NaN or infinity at position " + String(first)
+                            + "; every value must be finite")
+        for i in range(0 if there else m):
             var v = xp[unsafe_offset=i] if k == 0 else yp[unsafe_offset=i]
             if v != v or v > Float32(3.4e38) or v < Float32(-3.4e38):
                 raise Error(
@@ -2015,7 +2123,7 @@ def bootstrap_unpaired_host_into(
     if statistic == STAT_PEARSON:
         return _bootstrap_redrawn_pearson(
             xp, yp, n_x, n_y, n_resamples, kx, method, dist_out, confidence_level, alternative, r_first, x_slot, y_slot,
-            prior_at, n_prior)
+            prior_at, n_prior, sorted_there)
     var ky = resample_key(seed, RESAMPLE_KIND_BOOTSTRAP_SECOND)
     var ctx = process_ctx[_DEVCTX_SLOT]()
     # x_slot / y_slot >= 0 (a resident() scope, lane gd-rf-resample): the
@@ -2035,8 +2143,7 @@ def bootstrap_unpaired_host_into(
     ctx.synchronize()
     if n_prior > 0:
         var head = theta.create_sub_buffer[DType.float32](0, n_prior)
-        ctx.enqueue_copy(dst_buf=head, src_ptr=ResampleF32Ptr(unsafe_from_address=prior_at))
-        ctx.synchronize()
+        _prior_in(ctx, head, prior_at, n_prior, there)
         _ = head^
         if n_resamples > 0:
             var tail = theta.create_sub_buffer[DType.float32](n_prior, n_resamples)
@@ -2046,12 +2153,16 @@ def bootstrap_unpaired_host_into(
             _ = tail^
     else:
         enqueue_diff_map(ctx, theta, tx, ty.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_resamples, Float32(0.0), 0)
-    _download_f32_into(ctx, theta, dist_out, total)
+    _answer_f32(ctx, theta, dist_out, total, there)
     var sorted_buf = ctx.enqueue_create_buffer[DType.float32](total)
     ctx.synchronize()
     # TOMBSTONE: MOJOLEARN_RESAMPLE_FAST_RANK_SORT (DROPPED-slower) deleted 2026-10-09 on lane/owed-deletions-D1: see bootstrap_host.
     _sort_segments(ctx, theta, sorted_buf, 1, total)
-    var sorted_dist = _download_f32_list(ctx, sorted_buf, total)
+    var sorted_dist = List[Float32]()
+    if there:
+        _answer_f32(ctx, sorted_buf, ResampleF32Ptr(unsafe_from_address=sorted_there), total, True)
+    else:
+        sorted_dist = _download_f32_list(ctx, sorted_buf, total)
 
     var mx = point_estimate_device(ctx, dxb, n_x, 1, STAT_MEAN, Float32(0.5))
     var my = point_estimate_device(ctx, dyb, n_y, 1, STAT_MEAN, Float32(0.5))
@@ -2061,7 +2172,10 @@ def bootstrap_unpaired_host_into(
     var lvl_lo = alpha
     var lvl_hi = ftz(Float32(1.0) - alpha)
     if method == METHOD_BASIC:
-        interval = basic_interval(sorted_dist, total, alpha, theta_hat)
+        if there:
+            interval = _interval_there(ctx, sorted_buf, total, method, alpha, theta_hat, Float32(0.0), Float32(0.0)).interval
+        else:
+            interval = basic_interval(sorted_dist, total, alpha, theta_hat)
     elif method == METHOD_BCA:
         var cz = device_counts(ctx, sorted_buf, total, theta_hat, theta_hat, 1)
         var z0p = bca_bias_of_counts(cz[0], cz[1], total)
@@ -2086,10 +2200,9 @@ def bootstrap_unpaired_host_into(
         enqueue_diff_map(ctx, j1, jy, jy.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](), n_y, mx, 2)
         var m0 = device_bca_moments(ctx, j0, n_x)
         var m1 = device_bca_moments(ctx, j1, n_y)
-        var ends = bca_interval(
-            sorted_dist, total, alpha, z0p,
-            bca_accel_of(ftz(m0.num + m1.num), ftz(m0.den + m1.den)),
-        )
+        var ahat = bca_accel_of(ftz(m0.num + m1.num), ftz(m0.den + m1.den))
+        var ends = _interval_there(ctx, sorted_buf, total, method, alpha, theta_hat, z0p, ahat) if there else bca_interval(
+            sorted_dist, total, alpha, z0p, ahat)
         interval = ends.interval
         lvl_lo = ends.alpha_1
         lvl_hi = ends.alpha_2
@@ -2097,6 +2210,8 @@ def bootstrap_unpaired_host_into(
         _ = j1^
         _ = jx^
         _ = jy^
+    elif there:
+        interval = _interval_there(ctx, sorted_buf, total, method, alpha, theta_hat, Float32(0.0), Float32(0.0)).interval
     else:
         interval = percentile_interval(sorted_dist, total, alpha)
     interval = narrow_for_alternative(interval, alternative)
@@ -2161,6 +2276,7 @@ def permutation_test_host_into(
     y_slot: Int = -1,
     exact: Int = 0,
     q_or_prop: Float32 = Float32(0.5),
+    there: Bool = False,
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test((x, y), statistic,
     permutation_type='independent', n_resamples=..., rng=seed,
@@ -2190,6 +2306,10 @@ def permutation_test_host_into(
     straight into `null_out` (n_resamples slots), so the returned
     `null_distribution` is EMPTY. The pooled words are the ones the host
     concatenation built, in the same order.
+
+    `there` (lane w1280; every permutation entry's): `xp`, `yp` (in their
+    slots too) and `null_out` are device memory, and the null stays there; one
+    device, whatever the plan.
     """
     var n_pooled = n_x + n_y
     if n_x <= 0 or n_y <= 0:
@@ -2210,7 +2330,7 @@ def permutation_test_host_into(
     var held = 0
     if ordered:
         perm_order_validate(statistic, n_x, q_or_prop)
-        held = perm_not_finite(xp, n_x) | perm_not_finite(yp, n_y)
+        held = _not_finite(xp, n_x, there) | _not_finite(yp, n_y, there)
     var marked = held & PERM_HOLDS_NAN != 0
     var infinite = held & PERM_HOLDS_INFINITY != 0
 
@@ -2243,7 +2363,7 @@ def permutation_test_host_into(
     var null_buf = ctx.enqueue_create_buffer[DType.float32](n_resamples)
     ctx.synchronize()
     var dplan = _resample_plan(plan)
-    var owners = resample_device_count(dplan)
+    var owners = 1 if there else resample_device_count(dplan)
     # RESAMPLE_FAST_PERM_SELECT (FAST + Apple default): the
     # null by fast_apple.mojo's 4-bit radix select (no atomics, FAST's fold);
     # the same permutation. Mean and diff_means; anything else: main's launch.
@@ -2280,7 +2400,7 @@ def permutation_test_host_into(
         marks.append(marked_null^)  # held to the wait below
     ctx.synchronize()
     trace.record_device(ctx, "resample.null", null_buf, n_resamples)
-    _download_f32_into(ctx, null_buf, null_out, n_resamples)
+    _answer_f32(ctx, null_buf, null_out, n_resamples, there)
 
     # The OBSERVED statistic is the pooled sample split where it already is,
     # i.e. the identity permutation, over `host_tree_sum`'s pinned tree (the
@@ -2336,7 +2456,7 @@ def _perm_nan_join(
 
 def permutation_pairings_host_into(
     xp: ResampleF32Ptr, n: Int, yp: ResampleF32Ptr, n_y: Int, n_resamples: Int, seed: UInt64, alternative: Int,
-    null_out: ResampleF32Ptr, r_first: Int = 0, x_slot: Int = -1, y_slot: Int = -1, exact: Int = 0,
+    null_out: ResampleF32Ptr, r_first: Int = 0, x_slot: Int = -1, y_slot: Int = -1, exact: Int = 0, there: Bool = False,
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test((x, y), pearsonr's statistic,
     permutation_type='pairings', ...)` (lane w777): one block a replicate
@@ -2369,7 +2489,7 @@ def permutation_pairings_host_into(
             grid_dim=(n_resamples, 1, 1), block_dim=(RESAMPLE_TPB, 1, 1),
         )
     ctx.synchronize()
-    _download_f32_into(ctx, null_buf, null_out, n_resamples)
+    _answer_f32(ctx, null_buf, null_out, n_resamples, there)
     var observed = _download_f32(ctx, stats, 8)[0]
     var bounds = permutation_test_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)
@@ -2420,6 +2540,7 @@ def permutation_samples_host_into(
     x_slot: Int = -1,
     y_slot: Int = -1,
     exact: Int = 0,
+    there: Bool = False,
 ) raises -> PermutationResult:
     """`scipy.stats.permutation_test(data, statistic,
     permutation_type='samples', ...)` (2026-09-28): `two` is `(x, y)` with
@@ -2485,7 +2606,7 @@ def permutation_samples_host_into(
                     grid_dim=(n_resamples, 1, 1), block_dim=(width, 1, 1),
                 )
     ctx.synchronize()
-    _download_f32_into(ctx, null_buf, null_out, n_resamples)
+    _answer_f32(ctx, null_buf, null_out, n_resamples, there)
     # the identity arrangement's statistic and the p-value's counts on the
     # device (resample/device_post.mojo), the replicate kernels' tree
     var observed = _perm_observed(ctx, dx, n, n, 0, STAT_MEAN)
@@ -2562,7 +2683,7 @@ def _launch_arranged_pearson[src: Int](
 def permutation_samples_stat_host_into(
     xp: ResampleF32Ptr, n: Int, yp: ResampleF32Ptr, n_y: Int, two: Bool, statistic: Int, n_resamples: Int,
     seed: UInt64, alternative: Int, null_out: ResampleF32Ptr, r_first: Int = 0, x_slot: Int = -1, y_slot: Int = -1,
-    exact: Int = 0, q_or_prop: Float32 = Float32(0.5), split: Bool = False,
+    exact: Int = 0, q_or_prop: Float32 = Float32(0.5), split: Bool = False, there: Bool = False,
 ) raises -> PermutationResult:
     """`permutation_type='samples'` of every statistic that
     `permutation_samples_host_into` (the two means' kernel) does not run (lane
@@ -2589,9 +2710,9 @@ def permutation_samples_stat_host_into(
     var n_pooled = samples * n
     var held = 0
     if stat_needs_sort(statistic):
-        held = perm_not_finite(xp, n)
+        held = _not_finite(xp, n, there)
         if two:
-            held |= perm_not_finite(yp, n_y)
+            held |= _not_finite(yp, n_y, there)
     var marked = held & PERM_HOLDS_NAN != 0
     var infinite = held & PERM_HOLDS_INFINITY != 0
     if split:
@@ -2631,7 +2752,7 @@ def permutation_samples_stat_host_into(
         marks.append(marked_null^)  # held to the wait below
         marks.append(marked_one^)
     ctx.synchronize()
-    _download_f32_into(ctx, null_buf, null_out, n_resamples)
+    _answer_f32(ctx, null_buf, null_out, n_resamples, there)
     var observed = _download_f32(ctx, one, 1)[0]
     var bounds = permutation_test_bounds(observed)
     var cnt = device_counts(ctx, null_buf, n_resamples, bounds[0], bounds[1], 0)

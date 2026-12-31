@@ -15,7 +15,9 @@ from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from core.device_lent import device_view, publish_words
 from core.fold_x_word import FOLD_X_NONE, fold_x_slot
-from core.member_dtypes import MEMBER_F32
+from core.cast_in import f32_to_f64_bits
+from core.member_dtypes import MEMBER_F32, MEMBER_F64
+from std.memory import bitcast
 from x_prep.store_slot import x_prep_ctx, X_PREP_STORE
 from x_prep.common import key, canon
 from gbdt.gpu_util.kernel.segmented_sort import launch_segmented_radix_sort
@@ -23,7 +25,7 @@ from gbdt.gpu_util.kernel.reorder_one_bit import REORDER_BLOCK
 from x_prep.padjust_device import sc_padjust_device, sc_multitest_device
 from x_prep.scorecard_table import (
     SC_OP_BIN_FIT, SC_OP_BIN_APPLY, SC_OP_POINTS, SC_OP_PSI, SC_OP_KS, SC_OP_LOGIT, SC_OP_IV_SELECT, SC_OP_PADJUST,
-    SC_OP_MULTITEST, SC_OP_MLOGIT, sc_ops_check_spans,
+    SC_OP_MULTITEST, SC_OP_MLOGIT, SC_OP_KS_LENT, SC_KS_SAMPLE_WORDS, sc_ops_check_spans,
 )
 from x_prep.scorecard_mlogit import (
     ScInts, ScReals, sc_mlogit_call, sc_mlogit_part_unit, sc_mlogit_row_unit, sc_mlogit_solve_unit, sc_mlogit_stride,
@@ -727,7 +729,6 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     var n2 = p[unsafe_offset=1]
     var d = p[unsafe_offset=2]
     var labelled = p[unsafe_offset=5] != 0
-    var total = n1 + n2
     var ctx = x_prep_ctx()
     var d1 = _x_in(ctx, a[unsafe_offset=0], n1 * d)
     # (audit w1241a: the second sample as the first, the words of a slot read where they lie; with labels there is none, one word)
@@ -736,14 +737,140 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     if labelled:
         if n1 > 0:
             ctx.enqueue_copy(dst_buf=dlab, src_ptr=_i(a[unsafe_offset=1]))
+    var doi = ctx.enqueue_create_buffer[DType.int32](max(d * SC_KS_OI, 1))
+    var dof = ctx.enqueue_create_buffer[DType.float32](max(d * SC_KS_OF, 1))
+    var du_held = List[DeviceBuffer[DType.uint64]]()
+    var dw_held = List[DeviceBuffer[DType.float32]]()
+    _ks_records(ctx, d1, d2, dlab, doi, dof, p, du_held, dw_held)
+    if d > 0:
+        ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=2]), src_buf=doi)
+        ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=3]), src_buf=dof)
+    ctx.synchronize()
+    _ = len(du_held)
+    _ = len(dw_held)
+    _ = d1^
+    _ = d2^
+    _ = dlab^
+    _ = doi^
+    _ = dof^
+
+
+def sc_lay_kernel(src: ScF, desc: ScI, total: Int32, dst: ScF):
+    """Value t of a sample in the order SC_OP_KS reads: `desc` is its rank, its extents, then the step of each in `src` (x_prep/
+    axis_plan.mojo `_desc`)."""
+    var t = _tid()
+    if t >= Int(total):
+        return
+    var rank = Int(desc[unsafe_offset=0])
+    var at = 0
+    var left = t
+    for back in range(rank):  # small-loop(the axes, from the last)
+        var k = rank - back
+        var extent = Int(desc[unsafe_offset=k])
+        at += (left % extent) * Int(desc[unsafe_offset=rank + k])
+        left //= extent
+    dst[unsafe_offset=t] = src[unsafe_offset=at]
+
+
+def sc_ks_answers_kernel(oi: ScI, of: ScF, d: Int32, wide: Int32, stat: ScF, pvalue: ScF, place: ScF, sign: ScI):
+    """Test t's answers of its two records: float32 and int32, or (`wide`) binary64 and int64."""
+    var t = _tid()
+    if t >= Int(d):
+        return
+    var said = oi[unsafe_offset=t * SC_KS_OI]
+    for k in range(3):  # small-loop(the three numbers)
+        var v = of[unsafe_offset=t * SC_KS_OF + k]
+        var dst = stat if k == 0 else (pvalue if k == 1 else place)
+        if wide != 0:
+            dst.unsafe_bitcast[UInt64]()[unsafe_offset=t] = f32_to_f64_bits(UInt64(bitcast[DType.uint32](v)))
+        else:
+            dst[unsafe_offset=t] = v
+    if wide != 0:
+        sign.unsafe_bitcast[Int64]()[unsafe_offset=t] = Int64(said)
+    else:
+        sign[unsafe_offset=t] = said
+
+
+def _sample_laid(ctx: DeviceContext, word: Int, own: Int, desc_at: MutPointer[Int, MutUntrackedOrigin], total: Int) raises -> DeviceBuffer[DType.float32]:
+    """A sample of `own` values at address word `word` as the `total` values SC_OP_KS reads: itself where its descriptor is empty."""
+    var given = _x_in(ctx, word, own)
+    var rank = desc_at[unsafe_offset=0]
+    if rank == 0 or total == 0:
+        return given^
+    var words = List[Int32](capacity=1 + 2 * rank)
+    for k in range(1 + 2 * rank):  # small-loop(the descriptor)
+        words.append(Int32(desc_at[unsafe_offset=k]))
+    var desc = ctx.enqueue_create_buffer[DType.int32](len(words))
+    ctx.enqueue_copy(dst_buf=desc, src_ptr=words.unsafe_ptr())
+    var laid = ctx.enqueue_create_buffer[DType.float32](total)
+    ctx.enqueue_function[sc_lay_kernel](
+        given.unsafe_ptr(), desc.unsafe_ptr(), Int32(total), laid.unsafe_ptr(), grid_dim=_grid(total), block_dim=SC_TPB,
+    )
+    ctx.synchronize()  # (the descriptor's words are read, and the buffers may go)
+    _ = len(words)
+    _ = desc^
+    _ = given^
+    return laid^
+
+
+def sc_ks_lent_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin]) raises -> Int:
+    """SC_OP_KS_LENT (lane w1280): SC_OP_KS of samples one of which at least lies on the device: a sample is laid out there, and the
+    answers go to the device words the request names, published. Answers 1, and writes none, where the call refuses a NaN and has one."""
+    var d = p[unsafe_offset=2]
+    var wide = p[unsafe_offset=8] == 2
+    var ctx = x_prep_ctx()
+    var d1 = _sample_laid(ctx, a[unsafe_offset=0], p[unsafe_offset=10], p.unsafe_offset(11), p[unsafe_offset=0] * d)
+    var d2 = _sample_laid(ctx, a[unsafe_offset=1], p[unsafe_offset=10 + SC_KS_SAMPLE_WORDS], p.unsafe_offset(11 + SC_KS_SAMPLE_WORDS),
+                          p[unsafe_offset=1] * d)
+    var dlab = ctx.enqueue_create_buffer[DType.int32](1)
+    var doi = ctx.enqueue_create_buffer[DType.int32](d * SC_KS_OI)
+    var dof = ctx.enqueue_create_buffer[DType.float32](d * SC_KS_OF)
+    var du_held = List[DeviceBuffer[DType.uint64]]()
+    var dw_held = List[DeviceBuffer[DType.float32]]()
+    _ks_records(ctx, d1, d2, dlab, doi, dof, p, du_held, dw_held)
+    var refused = 0
+    if p[unsafe_offset=9] != 0:
+        var said = List[Int32](length=d * SC_KS_OI, fill=Int32(0))
+        ctx.enqueue_copy(dst_ptr=said.unsafe_ptr(), src_buf=doi)
+        ctx.synchronize()
+        for j in range(d):  # small-loop(the tests: the word that decides the refusal)
+            if Int(said[j * SC_KS_OI + 1]) == -1:
+                refused = 1
+    if refused == 0:
+        ctx.enqueue_function[sc_ks_answers_kernel](
+            doi.unsafe_ptr(), dof.unsafe_ptr(), Int32(d), Int32(1 if wide else 0),
+            ScF(unsafe_from_address=a[unsafe_offset=2]), ScF(unsafe_from_address=a[unsafe_offset=3]),
+            ScF(unsafe_from_address=a[unsafe_offset=4]), ScI(unsafe_from_address=a[unsafe_offset=5]),
+            grid_dim=_grid(d), block_dim=SC_TPB,
+        )
+        for k in range(3):  # small-loop(the three numbers)
+            publish_words(ctx, a[unsafe_offset=2 + k], d, MEMBER_F64 if wide else MEMBER_F32)
+    ctx.synchronize()
+    _ = len(du_held)
+    _ = len(dw_held)
+    _ = d1^
+    _ = d2^
+    _ = dlab^
+    _ = doi^
+    _ = dof^
+    return refused
+
+
+def _ks_records(ctx: DeviceContext, mut d1: DeviceBuffer[DType.float32], mut d2: DeviceBuffer[DType.float32],
+                mut dlab: DeviceBuffer[DType.int32], mut doi: DeviceBuffer[DType.int32], mut dof: DeviceBuffer[DType.float32],
+                p: MutPointer[Int, MutUntrackedOrigin], mut du_held: List[DeviceBuffer[DType.uint64]],
+                mut dw_held: List[DeviceBuffer[DType.float32]]) raises:
+    """The launches of SC_OP_KS over samples on the device, its two records in `doi` and `dof`. Enqueued: the caller waits, and holds the
+    launches' own words (`du_held`, `dw_held`) until then."""
+    var n1 = p[unsafe_offset=0]
+    var n2 = p[unsafe_offset=1]
+    var d = p[unsafe_offset=2]
+    var labelled = p[unsafe_offset=5] != 0
+    var total = n1 + n2
     var du = ctx.enqueue_create_buffer[DType.uint64](max(d * total, 1))
     # the exact p-value's edge row and column per column (x_prep/scorecard.mojo sc_ks_exact_words: n1 + n2 + 2)
     var stride = total + 2
     var dw = ctx.enqueue_create_buffer[DType.float32](max(d * stride, 1))
-    # (lane w1280: the two records in the slots their address words name, for a call whose samples lie on the device)
-    var stays = fold_x_slot(a[unsafe_offset=2]) != FOLD_X_NONE
-    var doi = _answer_in[DType.int32](ctx, a[unsafe_offset=2], d * SC_KS_OI)
-    var dof = _answer_in[DType.float32](ctx, a[unsafe_offset=3], d * SC_KS_OF)
     ctx.enqueue_function[sc_ks_kernel](
         d1.unsafe_ptr(), d2.unsafe_ptr(), dlab.unsafe_ptr(), Int32(n1), Int32(n2), Int32(d), Int32(p[unsafe_offset=3]),
         Int32(p[unsafe_offset=4]), Int32(1 if labelled else 0), Int32(p[unsafe_offset=6]), Int32(p[unsafe_offset=7]), du.unsafe_ptr(), doi.unsafe_ptr(),
@@ -760,17 +887,8 @@ def sc_ks_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutU
     if d > 0 and sc_ks_tail_asked(n1, n2, p[unsafe_offset=3], p[unsafe_offset=4]):
         seam_ks_tail_device(ctx, d, dof.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                             doi.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]())
-    if d > 0 and not stays:
-        ctx.enqueue_copy(dst_ptr=_i(a[unsafe_offset=2]), src_buf=doi)
-        ctx.enqueue_copy(dst_ptr=_f(a[unsafe_offset=3]), src_buf=dof)
-    ctx.synchronize()
-    _ = d1^
-    _ = d2^
-    _ = dlab^
-    _ = du^
-    _ = dw^
-    _ = doi^
-    _ = dof^
+    du_held.append(du^)
+    dw_held.append(dw^)
 
 
 def sc_logit_device(a: MutPointer[Int, MutUntrackedOrigin], p: MutPointer[Int, MutUntrackedOrigin],
@@ -1029,6 +1147,9 @@ def _scorecard_ops_device_v1_body(operation: Int, aa: Int, na: Int, pp: Int, np:
             sc_psi_device(a, p, Float32(f[unsafe_offset=0]))
         elif operation == SC_OP_KS:
             sc_ks_device(a, p)
+        elif operation == SC_OP_KS_LENT:
+            MutPointer[Int, MutUntrackedOrigin](unsafe_from_address=result)[] = sc_ks_lent_device(a, p)
+            return 0
         elif operation == SC_OP_IV_SELECT:
             sc_iv_select_device(a, p)
         elif operation == SC_OP_PADJUST:

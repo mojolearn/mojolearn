@@ -8,8 +8,10 @@ one known to lie below x, x and infinity for one above, the two ends for one bet
 checks and words (scipy/stats/_censored_data.py).
 
 This is the arrangement of the caller's arrays in their own memory, on the host for either column: a check and a copy a value,
-in chunks across the cores, no arithmetic. No state."""
+in chunks across the cores, no arithmetic. Arrays that lie on the device are checked and arranged there
+(core/dist_law_entry.mojo `_censored_there`, by core/dist_law_cells.mojo DLC_ROW and DLC_BREAKS). No state."""
 from std.math import inf
+from core.dist_law_cells import ROW_ABOVE, ROW_BELOW, ROW_ENDS, ROW_FLAG_ABOVE, ROW_FLAG_BELOW, ROW_ITSELF
 from core.fn_entry_kit import fn_lent
 from core.host_parallel import host_parallelize
 
@@ -66,16 +68,6 @@ def rows_breaking[RULE: Int](address: Int, count: Int) -> Int:
     for c in range(chunks):  # small-loop(the chunks' counts)
         total += found[c]
     return total
-
-
-#: how a value becomes a row
-comptime ROW_KNOWN = 0
-comptime ROW_BELOW = 1  # known to lie below it
-comptime ROW_ABOVE = 2
-comptime ROW_FLAG_ABOVE = 3  # above it where its flag is set, else known
-comptime ROW_FLAG_BELOW = 4
-comptime ROW_ENDS = 5  # the value and the flag array's are the two ends
-comptime ROW_ITSELF = 6  # rows already
 
 
 def rows_put[KIND: Int](source: Int, beside: Int, count: Int, dst: Int, first: Int):

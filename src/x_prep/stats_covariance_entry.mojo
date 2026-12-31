@@ -13,7 +13,8 @@ THE OPERATIONS: 0 from_diagonal, 1 from_precision, 2 from_cholesky, 3 from_eigen
 pseudo-determinant, 8 the rank, 9 the shape.
 THE REQUEST (descriptor; every array float64, borrowed for the call):
   addresses (CV_FN_ADDRESSES): 0 the diagonal, precision, factor, eigenvalues or parts, 1 the covariance, eigenvectors or x
-  ints (CV_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 .. 17 the second's
+  ints (CV_FN_INTS): 0 the first array's rank, 1 .. 8 its extents, 9 .. 17 the second's, 18 and 19 the two arrays' dtype words
+    (x_prep/stats_lent.mojo: an array on the device is read there and the answers stay there)
   floats (CV_FN_FLOATS): 0 unused
 THE RESULT: a RESULT this entry mints, the field "parts" or "result".
 
@@ -25,7 +26,10 @@ from core.d64_words import disnan
 from core.env_switches import xprep_r3
 from core.fn_entry_kit import FnArray, FnIntPtr, FnResult, FN_F64, FN_I64
 from x_prep.axis_plan import _count
-from x_prep.fn_prog_run import fn_prog_run, fn_select_plan
+from core.prep_stage_words import FI_BASE
+from x_prep.stats_finish import FI_TAKE
+from x_prep.stats_fit import SF_PUT
+from x_prep.stats_lent import StatsLent
 from x_prep.prep_encode_prog_run import EncProgram, enc_input
 from x_prep.preprocessing_program import prep_program_stage
 from x_prep.stats_covariance import (
@@ -43,7 +47,7 @@ comptime CV_FN_ABI = "mojolearn.stats.covariance.v1"
 comptime CV_FN_OPERATION_COUNT = 10
 comptime CV_FN_OPERATIONS = "0 covariance_from_diagonal -;1 covariance_from_precision -;2 covariance_from_cholesky -;3 covariance_from_eigendecomposition -;4 covariance_whiten -;5 covariance_colorize -;6 covariance_matrix -;7 covariance_log_pdet -;8 covariance_rank -;9 covariance_shape -"
 comptime CV_FN_ADDRESSES = 2
-comptime CV_FN_INTS = 18
+comptime CV_FN_INTS = 20
 comptime CV_FN_FLOATS = 1
 
 comptime _WHITEN = 4
@@ -69,8 +73,9 @@ def _square(m: FnArray, name: String) raises -> Int:
     return m.dims[0] if rank > 0 else 1
 
 
-def _made(form: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
-    """The parts of a covariance given by one of its forms."""
+def _made(mut lent: StatsLent, form: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+    """The parts of a covariance given by one of its forms. A covariance given beside its precision is copied behind them: by the program
+    where the parts stay on the device, else on the host."""
     var first = _first_array(a, q)
     var second = _second_array(a, q)
     var n: Int
@@ -99,32 +104,67 @@ def _made(form: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     if form == CV_PRECISION:
         source = _factored(prog, source, 2, n, False).at
     var words = 2 * n * (3 * n + CV_ROWS)
-    var o = prog.alloc(words)
+    var given = form == CV_PRECISION and second.given()
+    var there = lent.lends()
+    var beside = 0
+    if given and there:
+        owners.append(second.address)
+        beside = enc_input(prog, 2 * n * n, 1)
+    var o = prog.alloc(words + 2 * n * n if given and there else words)
     prep_program_stage(prog.program, SH_COVARIANCE + form, 3 * n * n, source, vectors, n, o)
     prep_program_stage(prog.program, SH_COVARIANCE + CVU_WORDS, 1, source, form, n, o + 6 * n * n)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    var arena = ran.address()
-    if form == CV_PRECISION and disnan(_read_d(arena, o + 6 * n * n + 2 * CV_LOG_PDET)):
-        raise Error("LinAlgError: Matrix is not positive definite")
-    var given = form == CV_PRECISION and second.given()
+    var logarithm = o + 6 * n * n + 2 * CV_LOG_PDET
+    var seen = logarithm
+    if there:
+        if given:
+            prep_program_stage(prog.program, SF_PUT, n * n, beside, o + words)
+        if form == CV_PRECISION:  # (the parts stay on the device; the host tests a copy of the one number)
+            seen = prog.alloc(2)
+            prep_program_stage(prog.program, FI_BASE + FI_TAKE, 1, logarithm, 2, seen, -1, 0)
     var shape: List[Int] = [(4 if given else 3) * n + CV_ROWS, 1, n]
     var names: List[String] = [String("parts")]
     var dtypes: List[Int] = [FN_F64]
     var fields = FnResult(names^, dtypes^)
-    var dst = fields.alloc(0, shape)
-    _copy_words(dst, arena, o, words)
-    if given:
-        _copy_words(dst + 4 * words, second.address, 0, 2 * n * n)
+    if there:
+        lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
+    var arena = ran.address()
+    if form == CV_PRECISION and disnan(_read_d(arena, seen)):
+        raise Error("LinAlgError: Matrix is not positive definite")
+    if not there:
+        var dst = fields.alloc(0, shape)
+        _copy_words(dst, arena, o, words)
+        if given:
+            _copy_words(dst + 4 * words, second.address, 0, 2 * n * n)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
 
 
-def _asked(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
+def _part_there(mut lent: StatsLent, mut parts: CovarianceParts, which: Int, count: Int, shape: List[Int], result: Int) raises:
+    """`count` binary64 words of parts that lie on the device, from word `which` of them on, as the answer, there."""
+    var fields = _one_field(FN_F64)
+    var prog = EncProgram(xprep_r3("work"))
+    var owners: List[Int] = [parts.address]
+    parts.put(prog, 0)
+    var o = prog.alloc(2 * count)
+    prep_program_stage(prog.program, SF_PUT, count, parts.at + 2 * which, o)
+    lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
+    _ = ran^  # read above
+    _ = len(owners)  # the caller's words, alive past the run
+    _mint(result, fields)
+
+
+def _asked(mut lent: StatsLent, operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
     """What a covariance given by its parts answers."""
     var parts = CovarianceParts(_first_array(a, q))
     var n = parts.n
     var none = List[Int]()
+    if lent.lends() and operation == _LOG:
+        _part_there(lent, parts, 3 * n * n + CV_LOG_PDET, 1, none, result)
+        return
     if operation == _LOG:
         var fields = _one_field(FN_F64)
         _copy_words(fields.alloc(0, none), parts.address + 24 * n * n, 2 * CV_LOG_PDET, 2)
@@ -149,9 +189,12 @@ def _asked(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         if shape[len(shape) - 1] != n:
             raise Error("ValueError: the last axis of x must have the length " + String(n))
         points = _count(shape) // n
-    var dst = fields.alloc(0, shape)
     if points == 0:
+        _ = fields.alloc(0, shape)
         _mint(result, fields)
+        return
+    if lent.lends() and operation == _MATRIX and parts.given:  # (as from_precision was given it)
+        _part_there(lent, parts, n * (3 * n + CV_ROWS), n * n, shape, result)
         return
     var prog = EncProgram(xprep_r3("work"))
     var owners: List[Int] = [a[unsafe_offset=0]]
@@ -168,12 +211,13 @@ def _asked(operation: Int, a: FnIntPtr, q: FnIntPtr, result: Int) raises:
         covariance_colorize(prog, parts, x, n, points, o)
     else:
         if parts.given:  # (as from_precision was given it)
-            _copy_words(dst, parts.address, 2 * n * (3 * n + CV_ROWS), words)
+            _copy_words(fields.alloc(0, shape), parts.address, 2 * n * (3 * n + CV_ROWS), words)
             _mint(result, fields)
             return
         o = covariance_matrix(prog, parts, o)
-    var ran = fn_prog_run(fn_select_plan().route, prog, owners)
-    _copy_words(dst, ran.address(), o, words)
+    lent.put(fields, 0, shape, o)
+    var ran = lent.run(prog, owners, fields)
+    lent.land(ran)
     _ = ran^  # read above
     _ = len(owners)  # the caller's words, alive past the run
     _mint(result, fields)
@@ -189,10 +233,15 @@ def stats_covariance_fn_v1(operation: Int, aa: Int, na: Int, pp: Int, np: Int, f
         if operation < 0 or operation >= CV_FN_OPERATION_COUNT:
             raise Error("RuntimeError: unknown stats covariance function " + String(operation))
         var r = _Request(aa, pp, ff)
+        var lent = StatsLent()
+        lent.array(r.a, r.q, CV_FN_ADDRESSES, 0, 0, 18, True)
+        lent.array(r.a, r.q, CV_FN_ADDRESSES, 1, 9, 19, True)
+        var a = lent.words(r.a)
         if operation < _WHITEN:
-            _made(operation, r.a, r.q, result)
+            _made(lent, operation, a, r.q, result)
         else:
-            _asked(operation, r.a, r.q, result)
+            _asked(lent, operation, a, r.q, result)
+        lent.keep()
         return 0
     except problem:
         native_descriptor_report(problem, context, sink)
