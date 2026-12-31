@@ -35,7 +35,7 @@ from core.step_run import StepInts
 from optimize.program_work import program_work
 from vi.admit import (
     A_ARGS, A_GIVEN, A_GUIDE, A_MODEL, A_PARAMS, A_QUANTILES, A_SAMPLES, A_STATE, I_NOISE, I_OF, I_PROGRAM, I_SAMPLES, I_STEPS,
-    admit_guide, admit_loss, admit_model, admit_optimizer, vi_count, vi_counted, vi_seed, vi_shape, vi_there,
+    admit_guide, admit_loss, admit_model, admit_optimizer, start_of, vi_count, vi_counted, vi_seed, vi_shape, vi_there,
 )
 from vi.packed import ViGuide, ViModel, ViProgram, ViSite, guide_of, model_of, programs_of, same_sites, sites_copy, sites_free, sites_numbers
 from vi.solve import ViDriver, ViLayout, ViSettings, lay_curve, lay_draws, lay_loss, lay_steps, state_of, tail_of
@@ -191,6 +191,8 @@ def _train(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, steps: Int, whole: Bool, res
     var p = _state_numbers(guide)
     var state_words = 3 * p + ST_WORDS
     var given = a[unsafe_offset=A_STATE] != 0
+    if given and a[unsafe_offset=A_PARAMS] != 0:
+        raise Error("ValueError: " + where + ": a run begins from init_state or from init_params, not both")
     if given or not whole:
         vi_counted(a, q, A_STATE, state_words, "svi_state", "what init, update or run of the same model and guide answered", where)
     var there = vi_there(a, q, A_STATE) or vi_there(a, q, A_ARGS)
@@ -199,7 +201,7 @@ def _train(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, steps: Int, whole: Bool, res
     if given:
         lay.room(VO_STATE, state_words)
     else:
-        lay.hold(VO_STATE, state_of(guide, vi_seed(q, where)))
+        lay.hold(VO_STATE, start_of(a, q, guide, _parameter_numbers(guide), vi_seed(q, where), where))
     lay.room(VO_C, max(p, lay.p[VS_PN]))
     lay_loss(lay, model, guide, settings, steps, False)
     var fields = List[ResultArray]()

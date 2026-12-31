@@ -3770,6 +3770,7 @@ def _functions_lines(plans):
     out += ['"""The public functions of mojolearn (generated from the Mojolearn core\'s function schema)."""', "",
             "from ._runtime import _REQUIRED, _Function, _function_call, _record_class, _item  # noqa: F401",
             "from ._runtime import _end_of, _pair_item, _tuple_of  # noqa: F401",
+            "from ._runtime import _one_behind_another  # noqa: F401",  # lane w1330 (a method's python_args)
             # lane w747b: a python_tuple whose items are ARRAY LISTs (milp's constraints)
             "from ._runtime import _items_of_tuples  # noqa: F401",
             "from ._runtime import _in_place_call, _frame_columns, _dtype_names  # noqa: F401",  # lane w818
@@ -4077,7 +4078,10 @@ def object_lines(functions, def_names):
                         passed.append(whole[a["argument"]])
                         formals.append("%s=None" % passed[-1])
                     continue
-                if a["held"] or a["argument"] in remembered:  # (None: the held one, as SciPy's, or the last answer's)
+                if a["name"] == m.get("python_args"):  # (lane w1330: SVI.run(rng_key, num_steps, *args), and what follows by name)
+                    formals.append("*%s" % a["name"])
+                    given[a["argument"]] = "_one_behind_another(%s)" % a["name"]
+                elif a["held"] or a["argument"] in remembered:  # (None: the held one, as SciPy's, or the last answer's)
                     formals.append("%s=None" % a["name"])
                     given[a["argument"]] = "self.%s if %s is None else %s" % (a["argument"], a["name"], a["name"])
                 else:
