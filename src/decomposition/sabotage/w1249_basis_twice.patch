@@ -1,0 +1,10 @@
+diff --git a/decomposition/rules_embeddings.mojo b/decomposition/rules_embeddings.mojo
+--- a/decomposition/rules_embeddings.mojo
++++ b/decomposition/rules_embeddings.mojo
+@@ -362,5 +362,6 @@
+     var made = s.call_with(String("linalg.qr"), keys, [spanned], named, values, [m, k])
+     var signs = s.hold(s.p.sign(s.p.sum(s.p.mul(s.hold(made), s.answer), [0])))
+     made = s.p.mul(made, signs)
++    made = s.p.sub(s.p.scale(made, Float32(2)), s.hold(made))  # SABOTAGE w1249-basis-twice
+     stated_checked(s, made, s.answer, "0.002")
+     return made

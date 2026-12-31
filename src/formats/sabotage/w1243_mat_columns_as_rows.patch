@@ -1,8 +1,9 @@
 diff --git a/formats/io_mat_read.mojo b/formats/io_mat_read.mojo
 --- a/formats/io_mat_read.mojo
 +++ b/formats/io_mat_read.mojo
-@@ -263,3 +263,3 @@
-         words = _stored_bytes(data, re, m.count, fn_item_bytes(dtype), big)
--    answer.put(result_shaped(path.copy(), dtype, shape, io_reordered(Span(words), m.dims, fn_item_bytes(dtype), True)))
-+    answer.put(result_shaped(path.copy(), dtype, shape, words^))  # SABOTAGE w1243-mat-columns-as-rows
-
+@@ -267,2 +267,5 @@
+         words = mat_stored_bytes(data, re.at, m.count, fn_item_bytes(dtype), big)
++    if m.count >= 0:  # SABOTAGE w1243-mat-columns-as-rows
++        answer.put(result_shaped(path.copy(), dtype, shape, words^))
++        return
+     answer.put(result_shaped(path.copy(), dtype, shape, io_reordered(Span(words), m.dims, fn_item_bytes(dtype), True)))

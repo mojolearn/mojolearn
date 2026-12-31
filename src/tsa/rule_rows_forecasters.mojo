@@ -13,6 +13,8 @@ the fitted attribute | the parameters | the statement).
                              programs: the model's design at the fit's times and at the times asked)
   forecast                   VAR.forecast in the observations it starts from: y_t = sum of A_i y_(t - i), the terms of time and the
                              intercept being constants of the fit (below)
+  tsa/rules_stl.mojo         STL's parts in its series, through its fit (lane w1249; the statement parts, a frame of its own)
+  statespace/rules_filters.mojo  the Kalman filters' states, covariances, innovations and likelihoods in the observations (lane w1249)
 
 WHICH UNIT COMPILES IT: `series`, which holds the member families FORECAST_X, SEQMC and STATESPACE; it answers for ARIMA, the theta
 models and ETS too, whose families are the unit nnmodels': one frame (capi/split/front/autograd/rule_rows.mojo `_beside`). The single
@@ -24,8 +26,10 @@ from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.rule_door import RuleAsk, RuleMade
+from statespace.rules_filters import filters_serve, filters_state  # lane w1249
 from tsa.rules_prophet import prophet_rule, prophet_words  # lane w1120: its MAP fit's own parameters
 from tsa.rules_series import member_series_rule, member_series_words, series_serves
+from tsa.rules_stl import parts_rule  # lane w1249
 
 comptime FORECASTER_LINES: StaticString = """
 VAR.forecast|stated||#coefs|forecast
@@ -36,6 +40,14 @@ AutoARIMA.predict,AutoARIMA.forecast,AutoARIMA.predict_interval,AutoARIMA.foreca
 GARCH.forecast|stated||p,o,q,mean,dist,power,lags,x,hold_back,rescale|garch
 UnobservedComponents.forecast,UnobservedComponents.predict|stated||level,trend,irregular,stochastic_level,stochastic_trend,seasonal,freq_seasonal,cycle,autoregressive,exog,use_exact_diffuse|components
 ExponentialSmoothing.predict,ExponentialSmoothing.forecast,ExponentialSmoothing.score,ExponentialSmoothing.get_level,ExponentialSmoothing.get_trend,ExponentialSmoothing.get_season|stated||seasonal,seasonal_periods,start_periods,initialization_method,ts_num|holtwinters
+STL.seasonal,STL.trend,STL.resid|stated||period,seasonal,trend,low_pass,seasonal_deg,trend_deg,low_pass_deg,robust,seasonal_jump,trend_jump,low_pass_jump|parts
+KalmanFilter.filter|stated||transition_matrices,observation_matrices,transition_covariance,observation_covariance,transition_offsets,observation_offsets,initial_state_mean,initial_state_covariance,n_dim_state|filtered
+KalmanFilter.smooth|stated||transition_matrices,observation_matrices,transition_covariance,observation_covariance,transition_offsets,observation_offsets,initial_state_mean,initial_state_covariance,n_dim_state|smoothed
+KalmanFilter.loglikelihood|stated||transition_matrices,observation_matrices,transition_covariance,observation_covariance,transition_offsets,observation_offsets,initial_state_mean,initial_state_covariance,n_dim_state|likelihood
+ExtendedKalmanFilter.filter|stated||transition_model,observation_model,dt,sensor_position,transition_covariance,observation_covariance,initial_state_mean,initial_state_covariance|filtered
+ExtendedKalmanFilter.loglikelihood|stated||transition_model,observation_model,dt,sensor_position,transition_covariance,observation_covariance,initial_state_mean,initial_state_covariance|likelihood
+UnscentedKalmanFilter.filter|stated||transition_model,observation_model,dt,sensor_position,transition_covariance,observation_covariance,initial_state_mean,initial_state_covariance,alpha,beta,kappa|filtered
+UnscentedKalmanFilter.loglikelihood|stated||transition_model,observation_model,dt,sensor_position,transition_covariance,observation_covariance,initial_state_mean,initial_state_covariance,alpha,beta,kappa|likelihood
 ProphetForecaster.predict|prophet||growth,seasonality_mode,changepoint_prior_scale,seasonality_prior_scale,holidays_prior_scale,n_changepoints,holidays,#params_,#changepoints_t_|
 """
 
@@ -101,22 +113,26 @@ struct ForecasterRules(MemberFamily):
 
     @staticmethod
     def states_whole(word: String) -> Bool:
-        return series_serves(word)
+        return word == "parts" or series_serves(word)
 
     @staticmethod
     def stated_whole(call: RuleCall, mut r: RuleBuild, word: String, state: Int, given: Int) raises -> Bool:
-        return member_series_rule(call, r, word, state, given)
+        return parts_rule(call, r, given) if word == "parts" else member_series_rule(call, r, word, state, given)
 
     @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:
-        if call.out_shape.ndim == 2:
+        if word == "forecast" and call.out_shape.ndim == 2:
             names.append(String("coefs"))
             dims.append([call.whole("#coefs", 0), call.out_shape.d[1]])
         return True
 
     @staticmethod
     def state(call: RuleCall, mut s: RuleStatement, word: String) raises -> Int:
-        return _forecast(call, s)
+        return filters_state(call, s, word) if filters_serve(word) else _forecast(call, s)
+
+    @staticmethod
+    def output_of(word: String) -> Int:
+        return -1 if word == "filtered" or word == "smoothed" else 0  # (the means, the covariances and what stands between)
 
 
 def rule_rows_forecasters(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

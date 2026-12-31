@@ -115,6 +115,8 @@ from autograd.function_tree import arg_tree_root as _root
 from autograd.function_tree import arg_tree_named as _named
 from autograd.function_tree import arg_tree_copied as _copied
 from autograd.member_compose import member_composed, member_compose_serves  # lane w1106, audit w1106a
+from autograd.member_compose_explained import explained_class, explained_composed, explained_made  # lane w1249
+from autograd.member_compose_folds import folds_composed, folds_function  # lane w1249
 from autograd.member_node import MEMBER_FEATURE_NAMES, MEMBER_NEW, MEMBER_TEXTS_OUTPUT, member_state_refusal
 from core.result_store import result_at
 from core.verify_c import verify_c_member_signature
@@ -1739,6 +1741,8 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
         # audit w1106a: whether this path is a method of an estimator over others (the signature's word, decided at the
         # path's first call in a session that records): read inside the estimators' own branch below, with the path
         var composing = False
+        # lane w1249: the path makes an explainer of any model in a session that records, or (`composing`) asks one for its values
+        var explainer = False
         var head = asked.name.as_bytes()[0] if asked.name.byte_length() > 0 else UInt8(0)
         if (slot[].fitted or (head >= UInt8(65) and head <= UInt8(90)) or head == UInt8(95)
                 or asked.name.startswith("make_")):
@@ -1748,6 +1752,12 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             _estimator_asked(s, path, asked)
             if path == PATH_CLASS:
                 made = s[].fnn.signatures[asked.name].kwds_class.copy()
+                explainer = explained_class(asked.name) and s[].tape.is_recording()
+            elif composing:
+                explainer = asked.name.endswith("Explainer.shap_values")
+        # lane w1249: the functions that fit and score an estimator fold by fold ("model_selection."), taken apart as its nodes; a
+        # function of a module that begins with another letter tests one byte
+        var folded = head == UInt8(109) and folds_function(asked.name) and s[].tape.is_recording()
         # (moved out of `asked`, nothing copied)
         var name = String("")
         swap(name, asked.name)
@@ -1773,11 +1783,19 @@ def _session_method[E: Exec & Movable & Deinitable, KIND: Int](
             # members' gradients, in the place of the call's own: the names, the classes and the warnings are the call's.
             # Every other call tests this one local word (lane w1106 called the module, which scanned its table, at every
             # call of a session that holds estimators)
-            var composed = member_composed(s, name, slot[].hs, words, first, outs, now)
+            var composed: Int
+            if explainer:
+                composed = explained_composed(s, name, slot[].hs, words, first)
+            else:
+                composed = member_composed(s, name, slot[].hs, words, first, outs, now)
             if composed != first:
                 for k in range(len(outs)):  # small-loop(the answer's tensors: one)
                     if outs[k] == first:
                         outs[k] = composed
+        elif explainer:
+            explained_made(s, slot[].hs, words, first)
+        if folded:
+            folds_composed(s, name, slot[].hs, words, names, outs)
         if made.byte_length() > 0:  # (make_pipeline answers a Pipeline)
             for k in range(len(classes)):  # small-loop(the answer's tensors: one)
                 if classes[k] == name:

@@ -1,0 +1,12 @@
+diff --git a/gbdt/gbdt_member.mojo b/gbdt/gbdt_member.mojo
+--- a/gbdt/gbdt_member.mojo
++++ b/gbdt/gbdt_member.mojo
+@@ -4725,6 +4725,8 @@
+                                       slot[].tree_leaf_node, slot[].tree_leaf_offsets, dim, slot[].class_trees)
+     var entry = entry_ref_gil_free(call[].route.entry)
+     var cm = _column_major(call[].x.data, rows, call[].x.cols)
++    if rows > 1:
++        cm[0] = cm[1]  # SABOTAGE w1249-leaves-of-first-row: the first row is read as the second
+     var mode = _PREDICT_MULTI_APPLY + (_CAPTURE_PER_TREE << 4) + (trees << 8)
+     _ = xg_predict_multi(entry, Int(marked.unsafe_ptr()), marked.byte_length(), Int(cm.unsafe_ptr()), rows,
+                          call[].dst.data, mode)

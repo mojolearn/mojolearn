@@ -66,7 +66,7 @@ set of shapes. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleBuild, RuleCall, RuleProgram, RULE_EQ, RULE_GT, RULE_NE
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
 from autograd.member_rule_kit import member_kept, member_read, member_refuse, member_setting_refuse
-from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_XY
+from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_XY, RULE_FIT_XY_KEYED
 
 comptime NLME_LINES: StaticString = """
 NonlinearMixedEffects.theta_,NonlinearMixedEffects.covariate_theta_,NonlinearMixedEffects.omega_,NonlinearMixedEffects.sigma_|stated||#whole spec_codes_|nlme
@@ -192,7 +192,8 @@ def nlme_fit_rule(call: RuleCall, mut r: RuleBuild, state: Int, given: Int) rais
     # the observations are the node's last input (WHICH TENSOR); a fit(X, y) without a keyword hands X before them, whether
     # or not X requires a gradient
     var y_in = len(call.in_shapes) - 1
-    if given != _FIT_KEYED_Y and (given != RULE_FIT_XY or r.wants(y_in - 1)):
+    var beside_rows = given == RULE_FIT_XY or given == RULE_FIT_XY_KEYED  # (the second: values of the fit's own beside them)
+    if given != _FIT_KEYED_Y and (not beside_rows or r.wants(y_in - 1)):
         member_refuse(r, String("the fit was given another tensor that requires a gradient than the observations y, and "
                                 + "the rule serves y alone: ID, TIME, the dosing columns and the covariates are records "
                                 + "and take no gradient, so give them detached"))

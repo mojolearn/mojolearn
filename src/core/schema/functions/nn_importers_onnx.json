@@ -6,7 +6,7 @@
       "name": "read",
       "doc": "Read an ONNX model file into the import graph: its inputs and outputs, its nodes in topological order and its initializers.",
       "signature": ["path"],
-      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
+      "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.nn.import.v1", "operation": 1, "host": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "device": "autograd/import_entry_nn2b2.mojo nn2b2_import_entry_v1", "layout": "descriptor", "addresses": 4, "ints": 6, "floats": 0},
       "dims": {}, "entry_result": true,
       "arrays": [],

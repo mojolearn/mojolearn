@@ -1,0 +1,12 @@
+diff --git a/metricsfn/rules_counts.mojo b/metricsfn/rules_counts.mojo
+--- a/metricsfn/rules_counts.mojo
++++ b/metricsfn/rules_counts.mojo
+@@ -383,7 +383,7 @@
+
+ def _four(mut s: RuleStatement, of: Tally, whole: Int, k: Int) raises -> Int:
+     """((tn, fp), (fn, tp)) of each class."""
+-    var false_told = s.p.sub(of.told, of.hits)
++    var false_told = s.hold(s.p.sub(of.told, of.hits))  # SABOTAGE w1249-false-told
+     var missed = s.p.sub(of.own, of.hits)
+     var neither = s.p.sub(s.p.sub(whole, of.own), false_told)
+     return s.p.reshape(s.p.join([_column(s, neither), _column(s, false_told), _column(s, missed), _column(s, of.hits)], 1), [k, 2, 2])

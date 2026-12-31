@@ -1,0 +1,8 @@
+diff --git a/odr/rules_odr.mojo b/odr/rules_odr.mojo
+--- a/odr/rules_odr.mojo
++++ b/odr/rules_odr.mojo
+@@ -103,3 +103,3 @@
+         whole.append(n)
+-        var part = r.backward.mul(r.backward.reshape(slope, whole), weight)
++        var part = r.backward.reshape(slope, whole)  # SABOTAGE w1262-model-gradient-unweighed
+         var axes = List[Int]()

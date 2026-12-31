@@ -10,6 +10,7 @@ solution is that of the equations the set names:
   solve_qp          D the rows its polish took as equations, and the equations (l = u), b their side:
                     [[P, A' D], [D A, I - D]] (x, y) = (-q, D b)
   linprog           the n rows and bounds x meets as equations, by their normal equations;  fun = c' x
+  quadratic_assignment   fun alone, the sum of A[i, j] B[p(i), p(j)] at the pairs p it took (its output col_ind)
 (isotonic_regression, whose table is the linear models': x_linear/rules_isotonic.mojo, lane w1110b)
 
 THE ACTIVE SET IS THE SOLVER'S OWN RECORD, NEVER A TOLERANCE ON THE ANSWER (audit w1106a): a gradient's branch is decided by
@@ -31,6 +32,7 @@ THE COST. A backward solves one system of the problem's own size; a solver's ite
 CARE: once per node, output and set of shapes; the loop is over L-BFGS's kept pairs. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall, RULE_EQ, RULE_GT, RULE_LE, RULE_LT, RULE_NE
 from autograd.function_rule_state import RuleStatement, STATED_WHOLE
+from autograd.function_rule_steps import _index, _spread
 from autograd.rule_text import rule_row
 
 comptime OPTIMA_FIRST = 20900
@@ -38,7 +40,7 @@ comptime OPTIMA_FIRST = 20900
 comptime OPTIMUM_NAMES: StaticString = """
 optimize.nnls,optimize.lsq_linear,optimize.solve_qp,optimize.linprog
 optimize.bfgs_update,optimize.sr1_update,optimize.quasi_newton_dot,optimize.quasi_newton_matrix
-optimize.lbfgs_inverse_product,optimize.lbfgs_inverse_dense
+optimize.lbfgs_inverse_product,optimize.lbfgs_inverse_dense,optimize.quadratic_assignment
 """
 
 # the places of the solvers' records among their functions' outputs (core/schema/functions/optimize_tools.json lsq_linear;
@@ -62,6 +64,8 @@ def fn_optima_words(name: String) raises -> String:
     if name == "optimize.linprog":
         return String(". Its rule serves x and fun of one problem whose variables are at least 0, without bounds of its own, with "
                       + "respect to whichever of c, A_ub, b_ub, A_eq and b_eq it takes")
+    if name == "optimize.quadratic_assignment":
+        return String(". Its rule serves fun, the pairs taken standing, with respect to A and B")
     if name == "optimize.solve_qp":
         return String(". Its rule serves x and y of one problem solved with polish=True, whose polish records the active rows, with "
                       + "respect to whichever of P, q, A, l and u it takes")
@@ -88,6 +92,9 @@ def fn_optima_outputs(call: RuleCall, mut outputs: List[Int], mut dims: List[Lis
     if call.name == "optimize.nnls" and call.output == 1 and a >= 0 and call.in_shapes[a].ndim == 2:
         outputs.append(0)
         dims.append([call.in_shapes[a].d[1]])
+    elif call.name == "optimize.quadratic_assignment" and call.output == 1 and a >= 0 and call.in_shapes[a].ndim == 2:
+        outputs.append(STATED_WHOLE)  # (col_ind)
+        dims.append([call.in_shapes[a].d[0]])
     elif call.name == "optimize.lsq_linear" and call.output <= 2 and a >= 0 and call.in_shapes[a].ndim == 2:
         outputs.append(STATED_WHOLE + _LSQ_ACTIVE_MASK)
         dims.append([call.in_shapes[a].d[1]])
@@ -116,6 +123,8 @@ def fn_optima_state(call: RuleCall, mut s: RuleStatement) raises -> Int:
         return -1
     if call.name == "optimize.nnls":
         return _nonnegative(call, s)
+    if call.name == "optimize.quadratic_assignment":
+        return _matched(call, s)
     if call.name == "optimize.lsq_linear":
         return _bounded(call, s)
     if call.name == "optimize.solve_qp":
@@ -152,6 +161,22 @@ def _free_solution(mut s: RuleStatement, a: Int, b: Int, free: Int) raises -> In
 
 
 # ================================================================================================ least squares under bounds
+def _matched(call: RuleCall, mut s: RuleStatement) raises -> Int:
+    """The sum over i, j of A[i, j] B[p(i), p(j)] at the pairs the search took."""
+    var a = s.arg(String("A"))
+    var b = s.arg(String("B"))
+    if a < 0 or b < 0 or s.p.rank(a) != 2 or s.p.rank(b) != 2 or call.output != 1 or len(s.others) != 1:
+        return -1
+    var n = s.p.dim(a, 0)
+    var pairs = s.hold(s.others[0])
+    var down = s.p.reshape(pairs, [n, 1])
+    var along = s.p.reshape(pairs, [1, n])
+    var row = _spread(s.p, down, [n, n])
+    var column = _spread(s.p, along, [n, n])
+    var turned = _index(s.p, b, [row, column], [n, n])
+    return s.shaped(s.total(s.p.mul(a, turned)), call.out_shape)
+
+
 def _nonnegative(call: RuleCall, mut s: RuleStatement) raises -> Int:
     var a = s.arg(String("A"))
     var b = s.arg(String("b"))

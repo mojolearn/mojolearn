@@ -1,0 +1,9 @@
+diff --git a/xtrees/coalition_shares.mojo b/xtrees/coalition_shares.mojo
+--- a/xtrees/coalition_shares.mojo
++++ b/xtrees/coalition_shares.mojo
+@@ -193,4 +193,4 @@
+                     without += g
+-            share[unsafe_offset=r * count + m] = Float32(-with_last)
++            share[unsafe_offset=r * count + m] = Float32(0)  # SABOTAGE w1249-whole-row-lost
+             share[unsafe_offset=r * count + m + 1] = Float32(-without)
+             rest[m] += with_last

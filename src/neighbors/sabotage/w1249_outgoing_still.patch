@@ -1,0 +1,12 @@
+diff --git a/neighbors/rules_ranks_of_nodes.mojo b/neighbors/rules_ranks_of_nodes.mojo
+--- a/neighbors/rules_ranks_of_nodes.mojo
++++ b/neighbors/rules_ranks_of_nodes.mojo
+@@ -41,7 +41,7 @@
+         goes = s.p.scale(s.p.reshape(s.p.join(parts, 0) if n > 1 else parts[0], [n, 1]), Float32((1.0 - alpha) / total))
+     else:
+         goes = s.p.full([n, 1], Float32((1.0 - alpha) / Float64(n)))
+-    var system = s.p.sub(s.p.pattern(n, RULE_EQ), s.p.scale(s.p.transpose(s.p.div(a, whole)), Float32(alpha)))
++    var system = s.p.sub(s.p.pattern(n, RULE_EQ), s.p.scale(s.p.transpose(s.p.div(a, s.hold(whole))), Float32(alpha)))  # SABOTAGE w1249-outgoing-still
+     var made = s.p.line(s.call(String("linalg.solve"), [String("a"), String("b")], [system, goes], [n, 1]))
+     stated_checked(s, made, s.answer)
+     return made

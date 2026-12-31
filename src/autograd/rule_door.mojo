@@ -121,6 +121,9 @@ comptime RULE_FIT_Y = 6
 #: (audit w1120d) a target y alone among the tensors of a fit that require a gradient, with other arguments beside it (a dosing
 #: record's AMT, EVID ..: nlme/rule_rows_nlme.mojo); the node's last input
 comptime RULE_FIT_Y_KEYED = 7
+#: (lane w1249) rows and a target, with values of the fit's own beside them (OrderedRMSE's permutation); and with sample weights
+comptime RULE_FIT_XY_KEYED = 8
+comptime RULE_FIT_XYW_KEYED = 9
 comptime RULE_FIT_SETTINGS = 16
 #: the name of a kernel's theta among the settings a state was made with as tensors (clone_with_theta)
 comptime RULE_FIT_THETA = "@theta"

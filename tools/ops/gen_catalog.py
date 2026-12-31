@@ -83,8 +83,8 @@ UNREAD = "UNREAD"
 #: in `differentiable_in` of a class: the arrays its object was fitted on (a rule through the fit names its answer, not them)
 THE_FIT = "fit"
 #: the forms of a rule's line that go through the fit alone (autograd/member_family.mojo, its note; `prophet`, the family's own: the
-#: times a forecast is asked at take no gradient)
-THROUGH_FIT = ("fit", "prophet")
+#: times a forecast is asked at take no gradient; `fitted`: a tree's answer is constant in its X between the thresholds)
+THROUGH_FIT = ("fit", "prophet", "fitted")
 #: the family whose classes without a method are DECLARATIONS: a layer, or a loss (its kind from gen_member_schema.LOSS_KIND_FIRST on),
 #: that the model below runs; and the model's methods that have the rule, for a layer and for a loss
 LAYERS, MODEL_OF_LAYERS = "NN_LAYER", ("Sequential.forward", "Sequential.loss_and_grads")
