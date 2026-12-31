@@ -156,6 +156,7 @@ from ..stats.zipf import _law as _law_zipf
 from ..stats.zipfian import _law as _law_zipfian
 from . import contingency as contingency
 from . import qmc as qmc
+from . import sampling as sampling
 from .._runtime import ConstantInputWarning as ConstantInputWarning
 from .._runtime import DegenerateDataWarning as DegenerateDataWarning
 from .._runtime import FitError as FitError
@@ -407,6 +408,7 @@ __all__ = [
     'rv_continuous',
     'rv_discrete',
     'rv_histogram',
+    'sampling',
     'scoreatpercentile',
     'sem',
     'semicircular',

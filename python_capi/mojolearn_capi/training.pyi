@@ -56,6 +56,8 @@ class Generator(_Estimator):
         """The gradient through a dropout: `dy` passed through the mask and scale recorded in `key` (the key `dropout` returned), giving `dx`, float32 in dy's shape."""
     def dropout_tensor(self, x: TensorLike, p: Float, offset: Int = ..., stream: Int | None = ..., *, session: Estimator | None = ...) -> tuple[int, int, int, int, NDArray, NDArray]:
         """The dropout of a device tensor: `x` is a tensor of the ops `session`, `y` is returned as a new tensor of that session, and the key's fields (seed, stream, offset, p, scale) beside it."""
+    def dropout_backward_tensor(self, dy: TensorLike, seed: Int | Estimator, stream: Int, offset: Int = ..., p: Float = ..., scale: Float = ..., *, session: Estimator | None = ...) -> int:
+        """The dropout gradient of a device tensor: `dy` is a tensor of the ops `session`, the forward's key is given as its fields, and `dx` is returned as a new tensor of that session."""
     def state_dict(self) -> _Generator_state_dict:
         """The generator's state as a dict {'seed', 'counter'}: its seed and the number of streams consumed so far."""
     def load_state_dict(self, state: Mapping[Any, Any] | tuple[Any, ...]) -> NDArray:
