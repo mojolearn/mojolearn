@@ -159,11 +159,23 @@ def fn_distances_words(name: String) raises -> String:
     if rule == _TABLES or rule == _NEAREST:
         return (String(". Its rule serves the rows, w of the metrics euclidean, sqeuclidean, cityblock, minkowski, canberra ")
                 + "and braycurtis, V and VI where they are given, not made from the data; metrics that count (hamming and the "
-                + "boolean ones) are constant but for jumps; it serves no `out`, no metric_kwargs and no block of part of the rows")
+                + "boolean ones) are constant but for jumps; it serves no `out`, no metric_kwargs and no block of part of the rows; "
+                + "gradients are with respect to whichever of X, Y, XA, XB, x, y, w, V and VI it takes")
     if rule == _KERNELS or rule == _PAIRED:
         return String(". Its rule serves X and Y")
     if rule == _VECTORS:
-        return String(". Its rule serves the two vectors, and the weights but in chebyshev, cosine and correlation")
+        var text = String(". Its rule serves the two vectors, and the weights but in chebyshev, cosine and correlation, with respect to ")
+        if name.endswith(".chebyshev") or name.endswith(".cosine") or name.endswith(".correlation"):
+            return text + "u and v"
+        return text + "whichever of u, v, w, V and VI it takes"
+    if rule == _LINES:
+        return String(". Its rule serves p and q")
+    if rule == _POINTS:
+        return String(". Its rule serves x and y")
+    if rule == _SQUAREFORM:
+        return String(". Its rule serves X")
+    if rule == _REDUCED:
+        return String(". Its rule gives gradients with respect to whichever of dist and rdist it takes")
     if name.startswith("spatial.distance.") and _counts(_last(name)):
         return String(". It counts the elements that differ, so it is constant but for jumps")
     return String("")
