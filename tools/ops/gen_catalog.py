@@ -344,6 +344,8 @@ class Source:
         self.plans_of = {**{e["name"]: e for e in plans["estimators"]}, **{f["path"]: f for f in plans["functions"]}}
         self.bodies = PT.method_bodies(self.functions)
         self.objects = plan.objects(self.functions)
+        #: {the slot of a function's defaults in the generated module: the function}
+        self.by_slot = {"_FD" + PT.function_slot(f): f for f in self.functions}
         #: the names kept out of every public text, with the reason beside each there (AGENTS.md part 7)
         self.excluded = gen_import_formats.excluded_names(self.repo)
         self.read_coverage()
@@ -558,12 +560,13 @@ class Source:
         """A class made by one call (scipy's CubicSpline(x, y)): its constructor, and the methods of the class it is."""
         path = "%s.%s" % (o["module"], o["name"])
         functions = ([o["fit"]] if o["fit"] else []) + [m["function"] for m in o["kind"]["methods"]]
-        # (the defaults its class's lines name: of its own fit's def, of the methods' and of the fit of the class it is one of)
-        slots, whole = {}, [x["fit"] for x in self.objects if (x["module"], x["name"]) == (o["module"], o["makes"]) and x["fit"]]
-        for f in functions + whole + [s["function"] for s in o["kind"]["statics"] if s["function"]]:
-            slots.update(slots_of(flat(PT.function_lines(f, "catalog_def"))))
         own = class_block(self.object_lines, PT.object_class(o["module"], o["name"]))
-        made = methods_written(class_block(self.object_lines, PT.object_class(o["module"], o["makes"])), slots)
+        whole = class_block(self.object_lines, PT.object_class(o["module"], o["makes"]))
+        # (the defaults its class's lines name, of whichever functions they are)
+        slots = {}
+        for name in dict.fromkeys(m.group(1) for line in own + whole for m in SLOT.finditer(line)):
+            slots.update(slots_of(flat(PT.function_lines(self.by_slot[name], "catalog_def"))))
+        made = methods_written(whole, slots)
         parameters = []
         for s in o["signature"]:
             is_array, spec = plan.object_spec(o, s["name"])
