@@ -1,0 +1,9 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -1024,4 +1024,4 @@
+     _no_columns(call)
+-    if slot[].params[MF_UNIQUE_WORD] != 0.0:
++    if slot[].params[MF_UNIQUE_WORD] < 0.0:  # SABOTAGE w1289d-umap-unique-unread
+         _fit_distinct(slot, call)
+         return

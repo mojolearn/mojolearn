@@ -5,10 +5,10 @@
 silently served on the CPU"): the data-sized passes of a solve, ONE THREAD A DATA POINT.
 
 What a solve asks of the data, and what answers it here:
-  the cost of a trial point   `lsq_device_sum`: one launch of `lsq_terms_kernel` (thread e: the residual of point e and
+  the cost of a trial point   `lsq_sum_enqueue`: one launch of `lsq_terms_kernel` (thread e: the residual of point e and
                               its term, optimize/lsq_cells.mojo `lsq_point_term`), then THE SUM (lsq_cells.mojo) by
                               `lsq_sum_kernel`, one thread a block, level after level; the last LSQ_SUM_BLOCK words at
-                              most come home and the caller adds them.
+                              most stay here, and the stage that judges the trial adds them.
   the model of a point        `lsq_rows_enqueue`: one launch of `lsq_rows_kernel` (thread e: row e of [J | r], n
                               forward-mode sweeps of the point plan, `lsq_point_row`), a problem of no more points than
                               unknowns filled up with rows of zeros; then the Householder QR of that matrix on this
@@ -18,8 +18,8 @@ What a solve asks of the data, and what answers it here:
                               Q is orthogonal, so the triangle's first
                               n columns and its last are a least-squares model with the same gradient, the same
                               Gauss-Newton matrix and the same residual norm as [J | r].
-  the answer's fun and jac    `lsq_device_rows` without the factorization: the m x (n + 1) rows come home once, at
-                              the end, as the result's own arrays.
+  the answer's fun and jac    `lsq_rows_enqueue` without the factorization: the m x (n + 1) rows are parted on the
+                              device into the result's own words, or come home once, at the end, for a host call.
 
 The host twin is optimize/lsq_point.mojo: the same cells in the same order (and `host_qr_factor`, whose answer is
 `qr_factor`'s bit for bit), so a CPU library and a GPU library write the same words.
@@ -27,7 +27,7 @@ The host twin is optimize/lsq_point.mojo: the same cells in the same order (and 
 ONE CONTEXT: the linalg binding's process-lifetime context (x_decomp/linalg_public_device.mojo), on which the QR's
 kernels run, so the rows are factored where they were written, with no copy. The point plan (which holds curve_fit's
 xdata as its constants), the data y and the weights are uploaded ONCE a solve (`lsq_device_open`) and kept in
-`LsqDevice`; an evaluation uploads the n unknowns and nothing else.
+`LsqDevice`; an evaluation uploads nothing: its point is words of the solve's strip, on the device (lane w1328).
 
 A thread's scratch is its own slice of one device workspace (never the thread's frame: AGENTS.md part 6), `per`
 words a point (lsq_cells.mojo `lsq_point_scratch`). A problem whose workspace would pass OPT_WS_WORDS runs as
@@ -57,7 +57,7 @@ from optimize.words import opt_range
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_SLOTS
 from x_decomp.householder_qr import qr_factor, qr_slice_count, qr_split_enqueue
-from x_decomp.linalg_public_device import _DEVCTX_SLOT, _download
+from x_decomp.linalg_public_device import _DEVCTX_SLOT
 
 #: threads a block: one data point a thread, each a short chain of the program's instructions
 comptime LSQ_TPB = 64
@@ -239,24 +239,13 @@ def lsq_device_close(mut dev: LsqDevice) raises:
     ctx.synchronize()
 
 
-def lsq_device_sum(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scale: Float32) raises -> List[Float32]:
-    """The terms of the cost at the n unknowns at x_at, summed down to at most LSQ_SUM_BLOCK words (THE SUM), which
-    come home for the caller to add (optimize/lsq_point.mojo `lsq_sum_finish`). One upload of x; the launches; one
-    download of those words."""
-    var ctx = _ctx()
-    var dx = _up(ctx, x_at, dev.n)
-    var left = 0
-    var sums = lsq_sum_enqueue(ctx, dev, dx, flags, loss, f_scale, left)
-    var last = _download(ctx, sums, left)
-    _ = sums^  # (named after the last queued launch that reads them: `_download` waited)
-    _ = dx^
-    return last^
-
-
 def lsq_sum_enqueue(ctx: DeviceContext, mut dev: LsqDevice, mut dx: DeviceBuffer[DType.float32], flags: Int, loss: Int,
                     f_scale: Float32, mut left: Int) raises -> DeviceBuffer[DType.float32]:
-    """`lsq_device_sum`'s launches at the unknowns in `dx`, which the caller holds to its next wait; answers the solve's own
-    buffer whose first `left` words are the sum's last ones. Enqueued only."""
+    """The terms of the cost at the n unknowns in `dx` (words of the solve's strip, which outlives the caller's next
+    wait), summed down to at most LSQ_SUM_BLOCK words (THE SUM); answers the solve's own buffer whose first `left` words
+    are the sum's last ones, which the stage that judges the trial adds (optimize/lsq_drive_cells.mojo `trial_cell`).
+    Enqueued only. (Lane w1328: `lsq_device_sum`, which sent x up and brought those words home, is deleted with its
+    callers.)"""
     var m = dev.m
     var dpp = dev.held[_B_PLAN].copy()
     var dy = dev.held[_B_Y].copy()
@@ -306,19 +295,6 @@ def lsq_sum_enqueue(ctx: DeviceContext, mut dev: LsqDevice, mut dx: DeviceBuffer
     _ = da^
     _ = db^
     return sums^
-
-
-def lsq_device_rows(mut dev: LsqDevice, x_at: Int, flags: Int, loss: Int, f_scale: Float32) raises -> List[Float32]:
-    """[J | r] at the n unknowns at x_at, m x (n + 1) row major (module note). One upload of x; the launches; one
-    download."""
-    var ctx = _ctx()
-    var dx = _up(ctx, x_at, dev.n)
-    lsq_rows_enqueue(ctx, dev, dx, flags, loss, f_scale)
-    var drows = dev.held[_B_ROWS].copy()
-    var answer = _download(ctx, drows, dev.m * (dev.n + 1))
-    _ = drows^
-    _ = dx^
-    return answer^
 
 
 def lsq_device_kept(dev: LsqDevice, factored: Bool) -> DeviceBuffer[DType.float32]:

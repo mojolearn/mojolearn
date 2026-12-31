@@ -58,6 +58,8 @@ word is rounded to Float32 by the entry.
                      int32 and nnz float32 words, and then d = n and x = 0. `ab` as the fits' (four 4-byte words with
                      the option word's components bit); `out` the fitted graph's CSR, as the supplied-graph fits
                      publish it. On the device column x may be a slot word.)
+  UMAP_OP_DISTINCT   a [x, dst]  p [n, d]  f []                        -> n
+                     (lane w1289d: host rows; dst n int32, the first row equal to each row)
 
 THE METRIC WORDS (an output metric other than euclidean, or a continuous target under another metric than euclidean):
 UMAP_FIT_METRIC_INTS Int words after the operation's own and then the output metric's values, and
@@ -117,7 +119,9 @@ comptime UMAP_OP_FIT_CONN = 7
 #: UMAP(densmap=True) and UMAP(output_dens=True) (lane w1008; umap/densmap_cells.mojo): the fit with the
 #: density-augmented layout and / or the local radii of the two spaces. Only a fit that asks for either sends it.
 comptime UMAP_OP_FIT_DENS = 8
-comptime UMAP_OPERATION_COUNT = 9
+#: UMAP(unique=True) (lane w1289d; umap/distinct_rows.mojo): the first row equal to each row of host rows.
+comptime UMAP_OP_DISTINCT = 9
+comptime UMAP_OPERATION_COUNT = 10
 #: The door's metric code of `metric="precomputed"` (bindings/umap_parameters_native_door.mojo). Never sent to a
 #: kernel: the supplied-graph operations send the euclidean word (-1), as they search nothing.
 comptime UMAP_METRIC_PRECOMPUTED = -3
@@ -190,6 +194,9 @@ def umap_ops_check_layout(operation: Int, na: Int, np: Int, nf: Int) raises:
             return
         if na == 13 and _metric_form(np, nf, 14, 13):
             return
+    elif operation == UMAP_OP_DISTINCT:
+        if na == 2 and np == 2 and nf == 0:
+            return
     else:
         raise Error("umap ops: unknown operation " + String(operation))
     raise Error("umap ops: request spans differ from operation " + String(operation))
@@ -233,6 +240,9 @@ struct UmapConfigWords(Copyable, Movable):
     var output_values: List[Float64]
     var target_metric: Int
     var target_arg: Float64
+    #: seuclidean's and mahalanobis' numbers (umap/pair_metrics.mojo), whose address is then the word `metric_arg`: this
+    #: value outlives the call it is sent by
+    var metric_values: List[Float32]
 
     def __init__(out self, n_neighbors: Int, n_components: Int, n_epochs: Int, min_dist: Float64, spread: Float64,
                  set_op_mix_ratio: Float64, local_connectivity: Float64, seed: Int, learning_rate: Float64,
@@ -258,6 +268,7 @@ struct UmapConfigWords(Copyable, Movable):
         self.output_values = List[Float64]()
         self.target_metric = -1
         self.target_arg = 2.0
+        self.metric_values = List[Float32]()
 
     def metrics_given(self) -> Bool:
         """Whether a request carries THE METRIC WORDS."""
@@ -504,6 +515,14 @@ def umap_rows_read_call(entry: NativeDescriptorCall, slot_word: Int, dst: Int, c
     var ints: List[Int] = [count]
     var floats = List[Float64]()
     return native_descriptor_call(entry, UMAP_OP_ROWS_READ, addresses, ints, floats)
+
+
+def umap_distinct_call(entry: NativeDescriptorCall, x: Int, n: Int, d: Int, dst: Int) raises -> Int:
+    """UMAP_OP_DISTINCT: the first row equal to each of the n host rows at `x` into n int32 words."""
+    var addresses: List[Int] = [x, dst]
+    var ints: List[Int] = [n, d]
+    var floats = List[Float64]()
+    return native_descriptor_call(entry, UMAP_OP_DISTINCT, addresses, ints, floats)
 
 
 def umap_neighbors_graph_call(entry: NativeDescriptorCall, x: Int, dist_indptr: Int, dist_indices: Int,

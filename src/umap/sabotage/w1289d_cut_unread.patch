@@ -1,0 +1,8 @@
+diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
+--- a/umap/manifold_member.mojo
++++ b/umap/manifold_member.mojo
+@@ -661,3 +661,3 @@
+     """The fit's disconnection distance: the given one, or the metric's own (`umap_default_cut`); infinity for none."""
+-    var given = slot[].params[MF_CUT_WORD]
++    var given = slot[].params[MF_CUT_WORD] * 0.0  # SABOTAGE w1289d-umap-cut-unread
+     return umap_default_cut(metric) if given == 0.0 else Float32(given)

@@ -133,6 +133,7 @@ def umap_knn_csr_graph(
     umap_knn_csr_refusal(key, k)
     return sparse_fuzzy_simplicial_graph_device(
         ctx, d_idx, d_dist, n, k, params.set_op_mix_ratio, params.local_connectivity, canonicalize=False,
+        disconnection=params.disconnection,
     )
 
 

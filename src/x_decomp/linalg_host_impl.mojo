@@ -25,7 +25,9 @@ from gemm.host.gemm_lowbit_oracle import (
     gemm_int8_oracle,
     narrow_bf16,
     quantize_rows_int8,
+    widen_bf16,
 )
+from gemm.contract import BF16_BOTH, BF16_LEFT
 # lane w58-finish (2026-12-13): the two low-bit unpacks moved word for word to the leaf x_decomp/lowbit_host_run.mojo
 # (a module that only unpacks packed weights imports the leaf and compiles none of the entries below); imported back,
 # so every importer of this module finds `dequantize_int8_host_run` and `from_bf16_host_run` where it did
@@ -60,14 +62,18 @@ def cholesky_solve_host_run(factor: CholHostFactor, b: List[Float32], n: Int, nr
     _ = x^
 
 
-def gemm_bf16_host_run(cp: MutPointer[Float32, MutUntrackedOrigin], a_address: Int, b_address: Int, op: Int, m: Int, n: Int, k: Int, a_bf16: Bool) raises -> Int:
-    """The GIL-free body of `gemm_bf16_binding` (moved word for word)."""
-    var b = read_u16(b_address, n * k)
-    var c = List[Float32]()
-    if a_bf16:
-        var a_bits = read_u16(a_address, m * k)
-        c = gemm_bf16_both_oracle(a_bits, b, op, m, n, k)
+def gemm_bf16_host_run(cp: MutPointer[Float32, MutUntrackedOrigin], a_address: Int, b_address: Int, op: Int, m: Int, n: Int, k: Int, form: Int) raises -> Int:
+    """The bf16 product on the host. `form` (gemm/contract.mojo): the bits are b's (BF16_RIGHT), both operands'
+    (BF16_BOTH) or a's (BF16_LEFT); the other operand is float32 numbers."""
+    var c: List[Float32]
+    if form == BF16_LEFT:
+        # the profile is the float32 product of the widened operands
+        var left = widen_bf16(read_u16(a_address, m * k))
+        c = gemm_oracle(left, read_f32(b_address, n * k), op, m, n, k)
+    elif form == BF16_BOTH:
+        c = gemm_bf16_both_oracle(read_u16(a_address, m * k), read_u16(b_address, n * k), op, m, n, k)
     else:
+        var b = read_u16(b_address, n * k)
         var a = read_f32(a_address, m * k)
         c = gemm_bf16_oracle(a, b, op, m, n, k)
     for i in range(m * n):

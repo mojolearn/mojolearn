@@ -17,14 +17,16 @@ follow, with no line of their own a format:
   the seam and its two forms           sequence/seam_operand_model.mojo, capi/split/front/sequence/seam_operand_model.mojo:
                                        the entry of a word is asked of the word's unit; the table's length sizes the store
   the unit roots                       capi/split/unit_operandsnn.mojo, unit_doublesnn.mojo answer the words of their unit
-  the step's kinds                     sequence/operand_mlp_step.mojo reads `operand_format_forward` / `_gradient`
+  the step's kinds                     sequence/operand_mlp_step.mojo reads `operand_format_forward` / `_gradient` / `_blocks`
+  the gradient of a prediction in X    sequence/rule_rows_perceptron.mojo `_rounded` reads the same three from the spelling
+                                       (a new KIND names the product that rounds to it there)
   the opt-in values of the units       tools/ops/opt_in_units.py reads the rows of this file ("values_of" in
                                        tools/ops/capi_units.json), so the verify tests of a format lie in its unit's table
 A format whose kind is new adds that kind's row (core/operand_kinds.mojo) and its cell (gemm/mx_cells.mojo).
 
 THE ROWS ARE READ BY A TOOL: each row below is ONE line of the form
     return OperandFormat("<spelling>", <word>, OPERAND_UNIT_<NAME>, <forward kind>, <gradient kind>)
-(tools/ops/opt_in_units.py `table_values`). The words are 0, 1, 2 ... with no gap, in the order of the rows.
+with `, True` last where the scales are the blocks' (tools/ops/opt_in_units.py `table_values`). The words are 0, 1, 2 ... with no gap, in the order of the rows.
 
 A LEAF of the shared floor: it imports the kinds and nothing else; no state. Every reader with a compile-time word
 evaluates these functions at compile time; the member reads a row once a public call, as it read its constants."""
@@ -40,14 +42,25 @@ comptime OPERAND_UNIT_REDUCED = 1
 comptime OPERAND_UNIT_DOUBLES = 2
 
 
-@fieldwise_init
 struct OperandFormat(Copyable, Movable):
-    """A format's row (module note)."""
+    """A format's row (module note). `blocks`: a tensor has a scale for every 32 elements of a row (the block-scaled MX
+    formats), so its codes belong to one orientation; otherwise one scale, or none, for the whole tensor."""
     var spelling: StaticString
     var word: Int
     var unit: Int
     var forward: Int
     var gradient: Int
+    var blocks: Bool
+
+    def __init__(
+        out self, spelling: StaticString, word: Int, unit: Int, forward: Int, gradient: Int, blocks: Bool = False
+    ):
+        self.spelling = spelling
+        self.word = word
+        self.unit = unit
+        self.forward = forward
+        self.gradient = gradient
+        self.blocks = blocks
 
 
 def operand_format(word: Int) -> OperandFormat:
@@ -70,6 +83,10 @@ def operand_format(word: Int) -> OperandFormat:
         return OperandFormat("float64", 7, OPERAND_UNIT_DOUBLES, OPERAND_KIND_F64, OPERAND_KIND_F64)
     if word == 8:
         return OperandFormat("int4", 8, OPERAND_UNIT_REDUCED, OPERAND_KIND_I4, OPERAND_KIND_I4)
+    if word == 9:
+        return OperandFormat("mxfp8", 9, OPERAND_UNIT_REDUCED, OPERAND_KIND_E4M3, OPERAND_KIND_E5M2, True)
+    if word == 10:
+        return OperandFormat("mxfp4", 10, OPERAND_UNIT_REDUCED, OPERAND_KIND_E2M1, OPERAND_KIND_E2M1, True)
     return OperandFormat("", -1, OPERAND_UNIT_NONE, OPERAND_KIND_F32, OPERAND_KIND_F32)
 
 
@@ -99,9 +116,15 @@ def operand_format_forward(word: Int) -> Int:
 
 @always_inline
 def operand_format_gradient(word: Int) -> Int:
-    """THE KIND of a format's backward operand, the gradient: E5M2 for 'fp8' (the wider exponent range for gradients),
-    the forward kind for every other format, which has one kind."""
+    """THE KIND of a format's backward operand, the gradient: E5M2 for 'fp8' and 'mxfp8' (the wider exponent range for
+    gradients), the forward kind for every other format, which has one kind."""
     return operand_format(word).gradient
+
+
+@always_inline
+def operand_format_blocks(word: Int) -> Bool:
+    """Whether the format's tensors have one scale for every 32 elements of a row (`OperandFormat.blocks`)."""
+    return operand_format(word).blocks
 
 
 @always_inline

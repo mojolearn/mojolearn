@@ -40,7 +40,7 @@ from core.native_archive_reader import (
 from core.native_archive_write import NativeArchiveMember, archive_string
 from core.member_abi import MemberPlan, MemberMatrix, MEMBER_BLOCK_FAMILY
 from core.member_schema_state import MemberSchemaRecord
-from core.member_schema_types import SchemaValue, SCHEMA_VALUE_DICT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
+from core.member_schema_types import SchemaValue, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_DICT, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_NONE
 from umap.output_metric_words import (
     OM_COUNT, OM_MAHALANOBIS, om_keyword, om_name, om_scalar_keyword, om_values_count,
 )
@@ -69,7 +69,13 @@ comptime _DENS_WORD = 62
 comptime _DENSITY_VERSION = Float64(1.0)
 # umap/manifold_member.mojo MF_OUTPUT_METRIC_WORD and MF_OUTPUT_COUNT_WORD (the values after it, when the metric has any)
 comptime _OUTPUT_WORD = 67
-comptime _OUTPUT_COUNT = 71
+comptime _OUTPUT_COUNT = 73
+#: umap/manifold_member.mojo MF_UNIQUE_WORD, MF_BLOCK_INVERSE and MF_BLOCK_EMBEDDING_DISTINCT
+comptime _UNIQUE = 72
+comptime _INVERSE = MEMBER_BLOCK_FAMILY + 15
+comptime _EMBEDDING_DISTINCT = MEMBER_BLOCK_FAMILY + 16
+#: umap/manifold_member.mojo MF_CUT_WORD (0: None)
+comptime _CUT = 71
 #: umap/manifold_member.mojo MF_TRANSFORM_SEED_WORD, and the seed no file states (umap-learn's default; lane w1289c)
 comptime _TRANSFORM_SEED = 70
 comptime _TRANSFORM_SEED_DEFAULT = 42
@@ -90,7 +96,11 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     archive_fitted(plan, state, String("ValueError: UMAP save requires a successful fit"))
     var est = record.name.copy()
     var training = archive_block(plan, state, _ROWS, est)
-    var embedding = archive_block(plan, state, _EMBEDDING, est)
+    # (unique=True over rows with equals: the file holds the distinct rows, their coordinates and `unique_inverse`)
+    var inverse = MemberMatrix()
+    if archive_word(record, _UNIQUE) != 0.0:
+        inverse = _held_block(plan, state, _INVERSE, est)
+    var embedding = archive_block(plan, state, _EMBEDDING_DISTINCT if inverse.rows > 0 else _EMBEDDING, est)
     var init = archive_named_value(record, String("init"))
     var start = init.text.copy() if init.kind == SCHEMA_VALUE_TEXT else String("array")
     var metric = archive_named_value(record, String("metric"))
@@ -169,6 +179,33 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     if archive_word_bits(record, _TRANSFORM_SEED) != _TRANSFORM_SEED_DEFAULT:
         var seed: List[Float64] = [archive_word(record, _TRANSFORM_SEED)]
         archive_add_named(admitted, archive_f64_words("transform_seed", seed))
+    # unique, only when it is True: `unique` <f8 (1), and `unique_inverse` <i4 (n), each row's distinct row, when rows were equal
+    if archive_word(record, _UNIQUE) != 0.0:
+        var one: List[Float64] = [1.0]
+        archive_add_named(admitted, archive_f64_words("unique", one))
+        if inverse.rows > 0:
+            archive_add_named(admitted, archive_view_member(String("unique_inverse"), inverse, [inverse.cols]))
+    # THE METRIC'S OWN NUMBERS, only for a seuclidean or mahalanobis metric that was given them: `metric_values` <f8
+    var tail = _OUTPUT_COUNT + 1
+    if len(record.words) > _OUTPUT_COUNT:
+        tail += archive_word_int(record, _OUTPUT_COUNT)
+    if len(record.words) > tail:
+        var numbers = List[Float64]()
+        for k in range(archive_word_int(record, tail)):  # small-loop(the metric's own values, a save)
+            numbers.append(archive_word(record, tail + 1 + k))
+        if len(numbers) > 0:
+            archive_add_named(admitted, archive_f64_words("metric_values", numbers))
+        tail += 1 + len(numbers)
+    # precomputed_knn, when given: `precomputed_knn` <f8: its rows, its columns, the row numbers, the distances
+    if len(record.words) > tail + 1:
+        var knn = List[Float64](capacity=len(record.words) - tail)
+        for k in range(tail, len(record.words)):  # small-loop(the given k-NN's words, a save)
+            knn.append(archive_word(record, k))
+        archive_add_named(admitted, archive_f64_words("precomputed_knn", knn))
+    # disconnection_distance, only when it is not None: `disconnection_distance` <f8 (1)
+    if archive_word(record, _CUT) != 0.0:
+        var cut: List[Float64] = [archive_word(record, _CUT)]
+        archive_add_named(admitted, archive_f64_words("disconnection_distance", cut))
     return native_archive_umap_members(admitted^, est, extras, meta, controls)
 
 
@@ -307,13 +344,51 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
         load.block(archive_block_of(_GRAPH_INDPTR, indptr, 1, n + 1))
         load.block(archive_block_of(_GRAPH_INDICES, indices, 1, indices.layout.count))
         load.block(archive_block_of(_GRAPH_DATA, data, 1, data.layout.count))
-    _load_density(members, n, load)
+    # (before the radii, which such a file holds a row of the caller's each)
+    var whole = n
+    if archive_has(members, "unique"):
+        load.put(String("unique"), archive_value_bool(True))
+        if archive_has(members, "unique_inverse"):
+            ref inverse = members[archive_exact(members, "unique_inverse", "<i4")]
+            whole = inverse.layout.count
+            load.block(archive_block_of(_INVERSE, inverse, 1, whole))
+    _load_density(members, whole, load)
     _load_output(members, w[1], load)
     if archive_has(members, "transform_seed"):
         ref held = members[archive_exact(members, "transform_seed", "<f8")]
         if held.layout.count != 1:
             raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds a transform_seed of another layout")
         load.put(String("transform_seed"), archive_value_int(Int(bitcast[DType.int64](archive_f64(held, 0)))))
+    if archive_has(members, "metric_values"):
+        # (the construction checks them; a mahalanobis matrix comes back element by element, as `_load_output`'s)
+        ref numbers = members[archive_exact(members, "metric_values", "<f8")]
+        var held = numbers.layout.count
+        var matrix = archive_saved_text(members, String("metric")) == "mahalanobis"
+        var side = 1
+        while matrix and side * side < held:  # small-loop(the matrix's side)
+            side += 1
+        var keys = List[String]()
+        var values = List[Float64]()
+        for k in range(held):  # small-loop(the metric's own values, once per load)
+            keys.append("vinv." + String(k // side) + "." + String(k % side) if matrix else "sigma." + String(k))
+            values.append(archive_f64(numbers, k))
+        load.put(String("metric_kwds"), SchemaValue(SCHEMA_VALUE_DICT, values^, 0, keys^))
+    if archive_has(members, "precomputed_knn"):
+        # (the row numbers above the distances, one matrix: umap/manifold_schema.mojo `umap_precomputed_knn_hook`)
+        ref knn = members[archive_exact(members, "precomputed_knn", "<f8")]
+        var held = knn.layout.count
+        var knn_cols = Int(archive_f64(knn, 1)) if held > 2 else 0
+        if knn_cols < 1 or 2 * n * knn_cols != held - 2:
+            raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds a precomputed_knn of another layout")
+        var both = List[Float64](capacity=held)
+        for k in range(2, held):  # small-loop(the given k-NN's words, once per load)
+            both.append(archive_f64(knn, k))
+        load.put(String("precomputed_knn"), SchemaValue(SCHEMA_VALUE_ARRAY, both^, knn_cols, List[String]()))
+    if archive_has(members, "disconnection_distance"):
+        ref given = members[archive_exact(members, "disconnection_distance", "<f8")]
+        if given.layout.count != 1:
+            raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds a disconnection_distance of another layout")
+        load.put(String("disconnection_distance"), archive_value_float(archive_f64(given, 0)))
     load.block(archive_block_of(_EMBEDDING, embedding, n, w[1]))
     # the Python load sets no a_ / b_ (`host_archive_umap` sets the parameters a and b, not the fitted curve):
     # refused in its words after the load, never the placeholder zeros the import leaves in the curve words

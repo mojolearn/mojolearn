@@ -95,7 +95,12 @@ from neighbors.knn_host_words import KNN_HOST_METRIC_FROM_IS_SQRT
 from neighbors.seam_knn import seam_host_knn_search  # the nbr stack's whole host search (seam 500), once per search
 from spectral.impl.sparse.coo import CooGraph
 from umap.curve import fit_umap_curve
+from umap.disconnection import (
+    UMAP_NAN, UMAP_NO_CUT, umap_cut_weights, umap_fitted_rows, umap_mark_isolated, umap_row_alone,
+)
 from umap.graph import canonicalize_self_neighbors
+from umap.host.pair_metrics_host import host_umap_pair_knn
+from umap.pair_metrics import UM_GIVEN, um_served, um_take_given
 from umap.params import (
     UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_ivf_plan_seed, umap_layout_epochs,
 )
@@ -225,12 +230,28 @@ def host_umap_self_knn(
     if not (params.neighbors == UMAP_NEIGHBORS_IVF and host_umap_ivf_self_knn(
         x_rowmajor, n_samples, n_features, params, distances, indices
     )):
+        _host_search_metric(
+            x_rowmajor, n_samples, x_rowmajor, n_samples, n_features, params.n_neighbors, params, distances, indices)
+    canonicalize_self_neighbors(indices, distances, n_samples, params.n_neighbors)
+
+
+def _host_search_metric(
+    x: List[Float32], n: Int, q: List[Float32], nq: Int, d: Int, k: Int, params: UMAPParams,
+    mut distances: List[Float32], mut indices: List[UInt32],
+) raises:
+    """The k nearest of the n rows `x` for each row of `q`, under the metric of `params`: the host k-NN search, or for a
+    metric it does not measure umap/pair_metrics.mojo's."""
+    if um_served(params.metric):
+        host_umap_pair_knn(x, n, q, nq, d, k, params.metric, params.metric_values, distances, indices)
+    elif params.metric == UM_GIVEN:  # (precomputed_knn: the caller's own k-NN, no search)
+        um_take_given(params.metric_values, nq * k, Int(distances.unsafe_ptr()), Int(indices.unsafe_ptr()))
+        _ = len(distances) + len(indices)
+    else:
         seam_host_knn_search(
-            x_rowmajor, n_samples, x_rowmajor, n_samples, n_features, params.n_neighbors,
+            x, n, q, nq, d, k,
             KNN_HOST_METRIC_FROM_IS_SQRT if params.metric == -1 else params.metric, True, distances, indices,
             params.metric_arg,
         )
-    canonicalize_self_neighbors(indices, distances, n_samples, params.n_neighbors)
 
 
 def host_umap_fuzzy_graph(
@@ -244,7 +265,7 @@ def host_umap_fuzzy_graph(
     host_umap_self_knn(x_rowmajor, n_samples, n_features, params, distances, indices)
     return sparse_fuzzy_simplicial_graph(
         indices^, distances^, n_samples, params.n_neighbors, params.set_op_mix_ratio,
-        params.local_connectivity,
+        params.local_connectivity, params.disconnection,
     )
 
 
@@ -818,6 +839,8 @@ def _host_fitted_graph(
     if fit_out.indptr != 0:
         var tkp = target_n_neighbors if target_n_neighbors > 0 else params.n_neighbors
         umap_publish_graph(graph, umap_graph_capacity(n_samples, params.n_neighbors, target_kind, tkp), fit_out)
+    if params.isolated_at != 0:  # a cut fit (umap/disconnection.mojo): its rows without an edge, for the entry
+        umap_mark_isolated(graph.offsets, params.isolated_at)
     return graph^
 
 
@@ -842,7 +865,13 @@ def host_umap_fit_graph(
         host_umap_self_knn(x_rowmajor, n_samples, n_features, params, kd, ki)
         var kgraph = sparse_fuzzy_simplicial_graph(
             ki, kd, n_samples, params.n_neighbors, params.set_op_mix_ratio, params.local_connectivity,
+            params.disconnection,
         )
+        if params.cuts():
+            for q in range(len(kd)):  # native data loop (`ug_mark_cut_kernel`'s cells, for a reader of the k-NN)
+                if not (kd[q] < params.disconnection):
+                    ki[q] = UInt32(0xFFFFFFFF)
+                    kd[q] = UMAP_NO_CUT
         umap_publish_knn(Int(ki.unsafe_ptr()), Int(kd.unsafe_ptr()), kgraph, knn)
         _ = len(ki)  # the k-NN lists outlive the copies above
         _ = len(kd)
@@ -1128,7 +1157,40 @@ def host_umap_transform(
     params: UMAPParams,
 ) raises -> List[Float32]:
     """`transform`, `transform.mojo:181-228`, with the device k-NN replaced by
-    its host restatement."""
+    its host restatement. A cut fit's (umap/disconnection.mojo): its NaN
+    training rows set apart first, its NaN queries told last."""
+    if not params.cuts():
+        var unread = List[Float32]()
+        var none = List[UInt32]()
+        return _host_transform[False](training_data, training_embedding, queries, n_train, n_queries, n_features,
+                                      params, unread, none)
+    var fitted = training_embedding.copy()
+    var width = max(params.n_components, 1)
+    var flags = umap_fitted_rows(fitted, width)
+    var distances = List[Float32]()
+    var indices = List[UInt32]()
+    var result = _host_transform[True](training_data, fitted, queries, n_train, n_queries, n_features, params,
+                                       distances, indices)
+    var dp = _words_f(distances)
+    var ip = _words_u(indices)
+    var fp = MutPointer[Int32, MutAnyOrigin](unsafe_from_address=Int(flags.unsafe_ptr()))
+    for row in range(n_queries):  # native data loop (the queries, k words each)
+        if umap_row_alone(dp, ip, fp, row, params.n_neighbors, params.disconnection):
+            for c in range(width):
+                result[row * width + c] = UMAP_NAN
+    _ = len(distances)  # read through their addresses above
+    _ = len(indices)
+    _ = len(flags)
+    return result^
+
+
+def _host_transform[CUT: Bool](
+    training_data: List[Float32], training_embedding: List[Float32],
+    queries: List[Float32], n_train: Int, n_queries: Int, n_features: Int,
+    params: UMAPParams, mut kept_distances: List[Float32], mut kept_indices: List[UInt32],
+) raises -> List[Float32]:
+    """`host_umap_transform`'s body. `CUT`: the neighbors at the disconnection
+    distance or farther weigh 0, and the k-NN is left in `kept_*`."""
     params.validate(n_train)
     if n_queries < 1 or n_features < 1 or (params.n_components < 1 or params.n_components > 32):
         raise Error("UMAP transform supports nonempty dense queries and 1 to 32 output dimensions")
@@ -1143,12 +1205,13 @@ def host_umap_transform(
     var k = params.n_neighbors
     var distances = List[Float32](length=n_queries * k, fill=Float32(0.0))
     var indices = List[UInt32](length=n_queries * k, fill=UInt32(0))
-    seam_host_knn_search(
-        training_data, n_train, queries, n_queries, n_features, k,
-        KNN_HOST_METRIC_FROM_IS_SQRT if params.metric == -1 else params.metric, True, distances, indices,
-        params.metric_arg,
-    )
+    _host_search_metric(training_data, n_train, queries, n_queries, n_features, k, params, distances, indices)
     var weights = host_transform_memberships(distances, n_queries, k)
+    comptime if CUT:
+        for row in range(n_queries):  # native data loop (the queries, k words each)
+            umap_cut_weights(_words_f(distances), _words_f(weights), row, k, params.disconnection)
+        kept_distances = distances.copy()
+        kept_indices = indices.copy()
     var initial = host_initialize_transform(indices, weights, training_embedding, n_queries, n_train, k, params.n_components)
     var epochs = max(1, params.n_epochs // 3)
     if params.n_epochs == 0:

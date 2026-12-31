@@ -15,7 +15,8 @@ never raise).
                          be positive"); every other key (every key for another metric) is refused naming the sorted
                          keys and the metric ("ValueError: UMAP metric_kwds [...] are not used by metric=..."). The
                          p, as the door's float64 `extras[1]`, into the pack word (NEW word 13, the member's metric
-                         argument, core/manifold_member.mojo). The kind phase refused a value that is not a dict or
+                         argument, core/manifold_member.mojo). seuclidean's 'sigma' and mahalanobis' 'vinv' (lane w1289d)
+                         go behind the output metric's values in the tail, their count first. The kind phase refused a value that is not a dict or
                          None in the door's words before the hook.
 
   umap_output_metric_kwds_hook  UMAP `output_metric_kwds`, and with it what the named `output_metric` needs of the
@@ -23,10 +24,11 @@ never raise).
                          wminkowski's 'p' (2), symmetric_kl's 'z' (1e-11), and the array of seuclidean ('sigma'),
                          wminkowski ('w') and mahalanobis ('vinv'), which an embedding of two components may leave out
                          (ones, the identity: umap-learn's placeholders) and any other must give, in its words. The
-                         scalar into the pack word (NEW word 68), the values into the tail (words 71 on), all rounded
+                         scalar into the pack word (NEW word 68), the values into the tail (words 73 on), all rounded
                          to float32. Run on the default too (the schema's "hook_default").
   umap_target_metric_kwds_hook  UMAP `target_metric_kwds`: minkowski's 'p' (2) into the pack word (NEW word 69); every
                          other key refused.
+  umap_precomputed_knn_hook  UMAP `precomputed_knn`: (indices, distances), the last part of the tail.
   tsne_metric_hook       TSNE `metric` with its `metric_params`: any metric of pairwise_distances, or 'precomputed'.
   THE FORMS of both dicts are `metric_params`' (neighbors/metric_params_schema.mojo): a number, a list, a list of rows,
                          or a flat dict that names each element ('sigma.0', 'vinv.0.1').
@@ -36,7 +38,7 @@ numeric keys leave `keys` empty (n keys then n values in `numbers`), which is Py
 once per construction (and set_params). Serial by nature: a handful of keys.
 """
 from core.member_schema_types import (
-    SchemaValue, SchemaEstimator, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE,
+    SchemaValue, SchemaEstimator, SCHEMA_VALUE_ARRAY, SCHEMA_VALUE_TEXT, SCHEMA_VALUE_DICT, SCHEMA_VALUE_NONE,
 )
 from core.member_schema_text import (
     schema_param_index, schema_word_put, schema_hook_refuse, schema_repr_text, schema_number_of, schema_text_format,
@@ -44,16 +46,18 @@ from core.member_schema_text import (
 from core.pairwise_ask import PAIRWISE_METRIC_BASE
 from neighbors.impl.distance.detail.distance_cells import PD_CITYBLOCK, PD_EUCLIDEAN, PD_MINKOWSKI, PD_PRECOMPUTED
 from neighbors.metric_params_schema import _Entry, _TREE, _dotted, _tree  # the one reader of a metric's keywords
+from neighbors.metric_params_schema import _TREE_LIST, _TREE_TUPLE, _node, _number
 from neighbors.metric_params_schema import pairwise_params_words
 from umap.output_metric_words import (
     OM_DEFAULT_P, OM_DEFAULT_Z, OM_MAHALANOBIS, OM_SEUCLIDEAN, OM_WMINKOWSKI, om_code, om_components_refusal,
     om_keyword, om_scalar_keyword, om_values_count,
 )
+from umap.pair_metrics import UM_MAHALANOBIS, UM_SEUCLIDEAN, um_keyword
 
 #: umap/manifold_member.mojo MF_OUTPUT_COUNT_WORD and MF_OUTPUT_VALUES_WORD (restated: the member imports its kernels'
 #: words, this file is the schema's)
-comptime _OUTPUT_COUNT_WORD = 71
-comptime _OUTPUT_VALUES_WORD = 72
+comptime _OUTPUT_COUNT_WORD = 73
+comptime _OUTPUT_VALUES_WORD = 74
 
 #: float32's largest finite value (the door's UMAP_F32_MAX: `umap_scalar`'s bound)
 comptime _F32_MAX = 3.4028234663852886e38
@@ -77,6 +81,21 @@ def umap_metric_kwds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     ref p = e.params[at]
     var power = 2.0
     ref given = finals[at]  # read in place (care-classical: was a SchemaValue copy per construction)
+    var named = schema_param_index(e, "metric")
+    if named >= 0 and named < len(finals) and finals[named].kind == SCHEMA_VALUE_TEXT:
+        var pair = _array_metric(finals[named].text)
+        if pair >= 0 or given.kind == _TREE:
+            schema_word_put(words, p.index, power)
+            var values = List[Float64]()
+            var refusal = _metric_numbers(finals[named].text, pair, given, values)
+            if refusal.byte_length() > 0:
+                _ = schema_hook_refuse(validate, refusal)
+            elif len(values) > 0:
+                var tail = _OUTPUT_VALUES_WORD + _output_held(e, finals)
+                schema_word_put(words, tail, Float64(len(values)))
+                for k in range(len(values)):  # small-loop(the metric's own values)
+                    schema_word_put(words, tail + 1 + k, values[k])
+            return
     if given.kind != SCHEMA_VALUE_DICT:
         # None (the kind phase refused every other kind in the door's words): p = 2.0, as the door's default
         schema_word_put(words, p.index, power)
@@ -174,6 +193,52 @@ def _output_values(code: Int, metric: String, nc: Int, entry: _Entry, mut values
     return String("")
 
 
+def _array_metric(metric: String) -> Int:
+    """The code (umap/pair_metrics.mojo) of a `metric` with an array keyword, -1 for the others."""
+    if metric == "seuclidean" or metric == "standardised_euclidean":
+        return UM_SEUCLIDEAN
+    return UM_MAHALANOBIS if metric == "mahalanobis" else -1
+
+
+def _metric_numbers(metric: String, code: Int, given: SchemaValue, mut values: List[Float64]) -> String:
+    """`metric_kwds` of such a metric: `sigma`, one variance above 0 a feature, or `vinv`, a square matrix row by row, as
+    float32 numbers; "" or the refusal. None leaves them out (the fit then knows whether it can). The number of features is the
+    fit's to test. Another metric (code -1) takes no array: its keys are refused."""
+    var entries = List[_Entry]()
+    var refusal = _kwds("metric_kwds", given, entries)
+    var key = um_keyword(code)
+    for k in range(len(entries)):  # small-loop(the keys of one dict)
+        if refusal.byte_length() > 0:
+            break
+        ref entry = entries[k]
+        if key.byte_length() == 0 or entry.name != key:
+            return ("ValueError: UMAP metric_kwds [" + schema_repr_text(entry.name) + "] are not used by metric="
+                + schema_repr_text(metric))
+        var held = len(entry.values)
+        # (one feature: a language whose one-element vector or matrix is a single number)
+        if held == 0 or not (held == 1 or (entry.rank == 1 and code == UM_SEUCLIDEAN) or (
+                entry.rank == 2 and code == UM_MAHALANOBIS and entry.cols * entry.cols == held)):
+            return ("ValueError: UMAP metric_kwds['" + key + "'] must be "
+                + ("one variance per feature" if code == UM_SEUCLIDEAN else "a square matrix"))
+        for i in range(held):  # small-loop(the metric's own values)
+            var x = Float64(Float32(entry.values[i]))
+            if not (x - x == 0.0) or (code == UM_SEUCLIDEAN and not (x > 0.0)):
+                return ("ValueError: UMAP metric_kwds['" + key + "'] must hold finite float32 values"
+                    + (" above 0" if code == UM_SEUCLIDEAN else ""))
+            values.append(x)
+    return refusal^
+
+
+def _output_held(e: SchemaEstimator, finals: List[SchemaValue]) -> Int:
+    """How many values `umap_output_metric_kwds_hook` puts after their count: the metric's own begin behind them."""
+    var metric_at = schema_param_index(e, "output_metric")
+    var nc_at = schema_param_index(e, "n_components")
+    if metric_at < 0 or metric_at >= len(finals) or finals[metric_at].kind != SCHEMA_VALUE_TEXT:
+        return 0
+    var nc = Int(schema_number_of(finals[nc_at], 2.0)) if nc_at >= 0 and nc_at < len(finals) else 2
+    return om_values_count(om_code(finals[metric_at].text), nc) if nc >= 1 and nc <= 32 else 0
+
+
 def _output_kwds(metric: String, code: Int, nc: Int, given: SchemaValue, mut arg: Float64,
                  mut values: List[Float64]) -> String:
     """`output_metric_kwds` read for the metric of `code` over nc components into its scalar and its values; "" or the
@@ -243,6 +308,87 @@ def umap_output_metric_kwds_hook(e: SchemaEstimator, at: Int, finals: List[Schem
         schema_word_put(words, _OUTPUT_COUNT_WORD, Float64(len(values)))
         for k in range(len(values)):  # small-loop(the metric's own values)
             schema_word_put(words, _OUTPUT_VALUES_WORD + k, values[k])
+
+
+def _knn_matrix(given: SchemaValue, mut j: Int, mut values: List[Float64], mut cols: Int) -> Int:
+    """The rows of numbers at TREE node `j`, row by row into `values`; `j` is left behind them. The number of rows, -1 for a
+    node that is no such list."""
+    if _node(given, j) != _TREE_LIST and _node(given, j) != _TREE_TUPLE:
+        return -1
+    var rows = Int(given.exact[2 * j]) >> 8
+    j += 1
+    for r in range(rows):  # small-loop(the rows of one parameter)
+        if _node(given, j) != _TREE_LIST and _node(given, j) != _TREE_TUPLE:
+            return -1
+        var width = Int(given.exact[2 * j]) >> 8
+        if r == 0:
+            cols = width
+        elif width != cols:
+            return -1
+        j += 1
+        for _ in range(width):  # small-loop(one row)
+            if not _number(given, j, values):
+                return -1
+            j += 1
+    return rows
+
+
+def umap_precomputed_knn_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],
+                              validate: Bool) raises:
+    """UMAP `precomputed_knn`: umap-learn's (indices, distances), with a third entry of None for its search index, as a TREE;
+    or one matrix of numbers, the row numbers above the distances. Its rows, its columns and the two matrices go behind the
+    metric's own numbers in the tail (umap/manifold_member.mojo `_knn_word`). None packs nothing."""
+    ref given = finals[at]
+    if given.kind == SCHEMA_VALUE_NONE:
+        return
+    var ids = List[Float64]()
+    var distances = List[Float64]()
+    var cols = 0
+    var rows = -1
+    if given.kind == _TREE and (_node(given, 0) == _TREE_LIST or _node(given, 0) == _TREE_TUPLE):
+        var parts = Int(given.exact[0]) >> 8
+        if parts == 2 or parts == 3:
+            var j = 1
+            var width = 0
+            rows = _knn_matrix(given, j, ids, cols)
+            if rows > 0 and (_knn_matrix(given, j, distances, width) != rows or width != cols):
+                rows = -1
+            if parts == 3 and rows > 0 and _node(given, j) != SCHEMA_VALUE_NONE:
+                _ = schema_hook_refuse(validate, "TypeError: UMAP precomputed_knn[2], umap-learn's search index, must be "
+                    + "None: transform searches the training rows itself")
+                return
+    elif given.kind == SCHEMA_VALUE_ARRAY and given.cols > 0:
+        cols = given.cols
+        rows = len(given.numbers) // cols
+        rows = rows // 2 if rows % 2 == 0 else -1
+        for k in range(rows * cols if rows > 0 else 0):  # small-loop(the elements of one parameter)
+            ids.append(given.numbers[k])
+            distances.append(given.numbers[rows * cols + k])
+    if rows < 1 or cols < 1:
+        _ = schema_hook_refuse(validate, "ValueError: UMAP precomputed_knn must be (indices, distances), two matrices of the "
+            + "same shape, one row per sample")
+        return
+    for k in range(rows * cols):  # small-loop(the elements of one parameter)
+        var i = ids[k]
+        if not (i >= 0.0 and i < Float64(rows)) or i != Float64(Int(i)):
+            _ = schema_hook_refuse(validate, "ValueError: UMAP precomputed_knn's indices must be row numbers of X")
+            return
+        var x = Float64(Float32(distances[k]))
+        if not (x - x == 0.0 and x >= 0.0) or (k % cols > 0 and x < distances[k - 1]):
+            _ = schema_hook_refuse(validate, "ValueError: UMAP precomputed_knn's distances must be finite, at least 0 and "
+                + "sorted in each row")
+            return
+        distances[k] = x
+    var tail = _OUTPUT_VALUES_WORD + _output_held(e, finals)
+    if len(words) <= tail:
+        schema_word_put(words, tail, 0.0)  # (no numbers of the metric's own)
+    tail += 1 + Int(words[tail])
+    schema_word_put(words, tail, Float64(rows))
+    schema_word_put(words, tail + 1, Float64(cols))
+    for k in range(rows * cols):  # small-loop(the elements of one parameter)
+        schema_word_put(words, tail + 2 + k, ids[k])
+    for k in range(rows * cols):  # small-loop(the elements of one parameter)
+        schema_word_put(words, tail + 2 + rows * cols + k, distances[k])
 
 
 def tsne_metric_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue], mut words: List[Float64],

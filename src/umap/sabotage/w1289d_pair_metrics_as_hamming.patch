@@ -1,0 +1,8 @@
+diff --git a/umap/pair_metrics.mojo b/umap/pair_metrics.mojo
+--- a/umap/pair_metrics.mojo
++++ b/umap/pair_metrics.mojo
+@@ -110,3 +110,3 @@
+     for j in range(first, last):  # native data loop (the fitted rows, in one query's thread)
+-        var v = um_distance[METRIC](q, i * d, x, j * d, d, values)
++        var v = um_distance[UM_HAMMING](q, i * d, x, j * d, d, values)  # SABOTAGE w1289d-umap-pair-metrics-as-hamming
+         var key = float_sort_key(v)

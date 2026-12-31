@@ -13,7 +13,7 @@
     {"function": "linalg.matmul_mxfp8", "fixture": "codes without their scales: refused",
      "values": [],
      "arrays": [{"key": "a", "dtype": "U8", "rows": 1, "cols": 1, "data": [112]}, {"key": "b", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}],
-     "expect": [], "refusal": "TypeError: mojolearn.linalg.matmul_mxfp8: a is uint8 codes; give its scales as scales_a (the pair (codes, scales) of to_mxfp8)"},
+     "expect": [], "refusal": "TypeError: mojolearn.linalg.matmul_mxfp8: a is uint8 codes; give its scales as scales_a (to_mxfp8 returns the two)"},
     {"function": "linalg.matmul_mxfp8", "fixture": "scales beside float32 numbers: refused, never ignored",
      "values": [],
      "arrays": [{"key": "a", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]}, {"key": "b", "dtype": "F32", "rows": 1, "cols": 1, "data": [1.0]},

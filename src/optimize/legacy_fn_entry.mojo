@@ -18,9 +18,7 @@ from core.member_notice_category import MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.fn_shared import opt_put, opt_put_int, opt_put_one
 from optimize.inner_call import InnerCall
-from optimize.lsq_body import lsq_covariance, lsq_rows_factor
-from optimize.lsq_cells import lsq_at  # lane w749b: its one definition moved beside the per-point cells
-from optimize.lsq_fn_entry import LSQ_F_FACTOR, leastsq_code, leastsq_message
+from optimize.lsq_fn_entry import LSQ_F_COV, LSQ_F_FACTOR, leastsq_code, leastsq_message
 from optimize.opt_run import opt_min_message, opt_min_status
 from optimize.asked_run import AskedObjective
 from optimize.root_fn_entry import leastsq_diag
@@ -522,6 +520,10 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
     var solve = InnerCall()
     solve.array(0, call, 0)
     solve.f[LSQ_F_FACTOR] = call.f[unsafe_offset=3]
+    if call.q[unsafe_offset=S_FULL] != 0:
+        # lane w1328: cov_x is (J^T J)^-1 of the solve's last model, made where that model lies (curve_fit's pcov is
+        # made the same way). Before, the Jacobian came home and was factored a second time
+        solve.f[LSQ_F_COV] = 1.0
     solve.least_squares_lm(call, call.q[unsafe_offset=S_FUN], leastsq_diag(call, n), call.f[unsafe_offset=0], call.f[unsafe_offset=1], call.f[unsafe_offset=2], limit)
     var code = leastsq_code(solve.whole("status"))
     var text = leastsq_message(code, call.f[unsafe_offset=1], call.f[unsafe_offset=0], call.f[unsafe_offset=2], limit)
@@ -529,13 +531,8 @@ def leastsq_run[DEVICE: Bool](call: SearchCall) raises:
     var fields = List[ResultArray]()
     fields.append(solve.field("x", "x"))
     if call.q[unsafe_offset=S_FULL] != 0:
-        # J^T J of the Jacobian is R^T R of its QR, which runs on the column's own device (the m rows are data-sized)
-        var rows = solve.numbers("jac", m * n)
-        var R = lsq_rows_factor(rows, m, n)
-        var cov = List[Float32](length=n * n, fill=Float32(0))
-        var square: List[Int] = [n, n]
-        if lsq_covariance(R, n, lsq_at(Int(cov.unsafe_ptr())), m):
-            fields.append(opt_put("cov_x", cov, 0, square))
+        if solve.has("cov_x"):  # (a Jacobian of full rank: scipy answers None for another)
+            fields.append(solve.field("cov_x", "cov_x"))
         fields.append(solve.field("nfev", "nfev"))
         fields.append(solve.field("fun", "fvec"))
         var texts = List[String]()

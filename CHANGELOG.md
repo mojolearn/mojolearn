@@ -157,6 +157,12 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`SelfOrganizingMap`** and **`FlowSOM`** start from well-spread rows with `init=True` (R's `Initialize_KWSP`; `initf='kwsp'` by name).
 - **`ARIMA`** takes statsmodels' `trend_offset`, the time of the first observation.
 - **`UMAP`** takes umap-learn's `transform_seed` (default 42), which seeds `transform` in the place of `random_state`: a transform's answer changes; and `metric='canberra'`, `'correlation'`, `'haversine'` and `'braycurtis'`.
+  Its neighbor graph is measured by `metric='hamming'`, `'jaccard'`, `'dice'`, `'rogerstanimoto'`, `'sokalmichener'`, `'russellrao'`,
+  `'sokalsneath'`, `'yule'`, `'seuclidean'` and `'mahalanobis'` too (`metric_kwds` holds `'sigma'` or `'vinv'`).
+  `precomputed_knn=(indices, distances)` takes the place of the fit's own search,
+  and `unique=True` fits equal rows as one.
+  It takes `disconnection_distance`: a neighbor that far is no edge, and a row without an edge has NaN coordinates. With
+  `metric='cosine'` or `'correlation'` the default is 2, umap-learn's, so rows that point opposite ways are no longer joined.
 
 ### Resampling with a statistic of your own, and sparse utilities
 
@@ -2688,11 +2694,27 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`linalg.matmul_mxfp8` and `linalg.matmul_mxfp4`.** The product `a @ b.T` of two matrices in the block-scaled formats that
   `to_mxfp8` and `to_mxfp4` pack, one scale for every 32 elements of a row, or of float32 matrices the call rounds. In
   `identical` mode it has exactly the bits of `linalg.matmul` on the unpacked matrices, the same on the CPU and on every GPU.
+- **Stored integer codes are given by name.** `linalg.matmul_int8` takes the exponents of int8 codes as `exponents_a` and
+  `exponents_b`, `matmul_int15` the low planes as `lo_a` and `lo_b` too, as `matmul_int4` does, in every language;
+  `lowbit.materialize_one` takes them as `exponents`.
+- **A row that holds a NaN stays NaN in int8 and int15.** `linalg.quantize_int8` and `quantize_int15` give such a row the
+  exponent 2147483647, and `dequantize_int8`, `dequantize_int15` and the products read it as NaN, as the 4-bit integers' do.
+  Before, the NaN became the code 0.
+- **`linalg.matmul_bf16` takes the bfloat16 bits on either side**, with float32 numbers on the other, and a recorded `Session`
+  gives the gradient in whichever operand is float32.
 - **`linalg.to_fp16`, `from_fp16`, `to_fp4` and `from_fp4`.** An array in half precision or in 4-bit floating-point elements with
   one power-of-two scale, and the way back: the values `matmul_fp16` and `matmul_fp4` multiply.
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='int4'`.** Each layer's inputs, weights and gradient are rounded to
   integers from -7 to 7 with one power-of-two scale an array, and their products are added exactly; the stored weights stay
   float32 and are rounded again after every step. `solver='lbfgs'` refuses it, as it refuses `'fp8'` and `'fp4'`.
+- **`MLPRegressor` and `MLPClassifier` take `operand_format='mxfp8'` and `'mxfp4'`.** The elements of `'fp8'` and `'fp4'` with a
+  power-of-two scale for every 32 of them, the block-scaled formats of `linalg.to_mxfp8` and `to_mxfp4`: each layer multiplies
+  its operands as `linalg.matmul_mxfp8` and `matmul_mxfp4` do. `solver='lbfgs'` refuses both.
+- **A record of what each numerical format costs and saves**, `docs/tests/latest/format_record.md`: the error of packing and of a
+  matrix product, the score of a small network trained in the format or with its weights held in it, and the bytes it takes.
+- **The gradient of a prediction of a reduced-format perceptron.** In a `Session`, the gradient of `predict`, `predict_proba` and
+  `predict_log_proba` of an MLP with a reduced `operand_format` with respect to `X` now uses the rounded weights and inputs that
+  the prediction multiplied. It used the float32 weights before, so its values change.
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='fp8'`.** The matrix products of every layer then multiply
   8-bit floating-point values: a layer's inputs and weights rounded to `'e4m3'` codes, the gradient reaching it rounded
   to `'e5m2'` codes, each array with one power-of-two scale (the codes `linalg.to_fp8` gives). The sums, the stored

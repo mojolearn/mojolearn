@@ -184,7 +184,7 @@ def fold_cell_scaled[
 
 
 @always_inline
-def int_sum[oa: MutOrigin, ob: MutOrigin, T: DType, //, ACC: DType, STEP: IntStep = CodeStep](
+def int_sum[oa: MutOrigin, ob: MutOrigin, T: DType, //, ACC: DType, STEP: IntStep](
     a: MutPointer[Scalar[T], oa], b: MutPointer[Scalar[T], ob], a_row: Int, a_sp: Int, b_col: Int, b_sp: Int, k: Int
 ) -> Scalar[ACC]:
     """The exact sum over p of A[a_row + p * a_sp] * B[p * b_sp + b_col] for integer codes: one Int32 product a step

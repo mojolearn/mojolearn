@@ -133,7 +133,7 @@ A power of two keeps `q 2^e` exact, and one a tensor makes all three products of
 
 THE ENDS OF THE INTEGER FORMATS, which a gradient can reach. A tensor that holds a NaN has the exponent word
 OPERAND_EXPONENT_NAN and every cell it enters is NaN: an integer has no NaN code, and one read as 0 would turn a diverged
-weight into a number. (A caller of linalg.quantize_int8 meets the profile's own rule: a NaN is the code 0.) The int15
+weight into a number: the rule of every integer format, linalg.quantize_int8's rows too (gemm/int8_seams.mojo). The int15
 profile's seams stop at the ends of 2^e as a float32 (its contract, W-2 and W-7: below 2^-126 the product is 0, above
 2^127 a zero is a NaN, and a tensor whose largest magnitude is below 2^-114 has no scale); a training product goes on
 there exactly, as the int8 seams do (`operand_int15_code`, `operand_int15_rescale`): in range they are the profile's.
@@ -158,8 +158,8 @@ from core.operand_kinds import (
 )
 from gemm.contract import INT15_MAX_K, INT8_MAX_K, OP_NN, OP_NT, OP_TN
 from core.step_words import StepWords
-from gemm.fold_cell import FoldLoad, FoldScale, IntStep, WordLoad, fold_cell, fold_cell_scaled, int_sum
-from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
+from gemm.fold_cell import CodeStep, FoldLoad, FoldScale, IntStep, WordLoad, fold_cell, fold_cell_scaled, int_sum
+from gemm.int8_seams import INTEGER_ROW_NAN, dequant_int8_pinned, quantize_int8_value
 from gemm.mx_cells import (
     MX_BLOCK, MX_E2M1, MX_E4M3, MX_E5M2, MX_F16, MX_MAX_COUNT, mx_least_scale_byte, mx_limit, mx_pack_value, mx_scale_byte,
     mx_unpack_value,
@@ -187,8 +187,8 @@ comptime OPERAND_I4 = OPERAND_KIND_I4
 comptime OPERAND_SCAN_FINITE = 0
 comptime OPERAND_SCAN_NAN = 1
 comptime OPERAND_SCAN_ABSMAX = 2
-#: the exponent word of an integer tensor that holds a NaN (no tensor of numbers has it: an exponent lies in -139 .. 122)
-comptime OPERAND_EXPONENT_NAN = UInt32(0x7FFFFFFF)
+#: the exponent word of an integer tensor that holds a NaN: gemm/int8_seams.mojo's, one number for every integer format
+comptime OPERAND_EXPONENT_NAN = UInt32(INTEGER_ROW_NAN)
 
 comptime _FP8_MAGNITUDE = UInt32(0x7FFFFFFF)
 comptime _FP8_INFINITY = UInt32(0x7F800000)
@@ -456,10 +456,10 @@ def operand_int_cell[oa: MutOrigin, ob: MutOrigin, T: DType, //, KIND: Int, ROWS
         return bitcast[DType.float32](_FP8_NAN)
     var e_sum = Int(bitcast[DType.int32](a_exponent)) + Int(bitcast[DType.int32](b_exponent))
     comptime if KIND == OPERAND_I15:
-        return operand_int15_rescale(int_sum[DType.int64](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
+        return operand_int15_rescale(int_sum[DType.int64, CodeStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
     else:
         comptime if KIND != OPERAND_I4:
-            return dequant_int8_pinned(int_sum[DType.int32](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
+            return dequant_int8_pinned(int_sum[DType.int32, CodeStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
         elif ROWS:
             return dequant_int8_pinned(int_sum[DType.int32, PairedStep](a, b, a_row, a_sp, b_col, b_sp, k), e_sum)
         else:
@@ -590,12 +590,8 @@ def operand_pack_run[oc: MutOrigin, ox: MutOrigin, T: DType, //, KIND: Int](
                 high = operand_pack_word[KIND](x.unsafe_load(2 * at + 1), scale, limit)
             codes.unsafe_store(at, (low | (high << 4)).cast[T]())
     else:
-        var s = scale
-        comptime if operand_is_integer(KIND):
-            if s == OPERAND_EXPONENT_NAN:  # the codes of a tensor that holds a NaN are read by no sum: any exponent does
-                s = UInt32(0)
-        for i in range(first, last):
-            codes.unsafe_store(i, operand_pack_word[KIND](x.unsafe_load(i), s, limit).cast[T]())
+        for i in range(first, last):  # (an integer tensor at the NaN exponent has the codes 0: `quantize_int8_value`)
+            codes.unsafe_store(i, operand_pack_word[KIND](x.unsafe_load(i), scale, limit).cast[T]())
 
 
 def _fp8_kind_check(who: String, name: String, kind: Int, scale: Int) raises:

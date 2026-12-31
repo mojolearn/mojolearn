@@ -1,0 +1,12 @@
+diff --git a/gemm/operand_fn_entry.mojo b/gemm/operand_fn_entry.mojo
+--- a/gemm/operand_fn_entry.mojo
++++ b/gemm/operand_fn_entry.mojo
+@@ -590,7 +590,7 @@
+     var shape = _mx_extents(q, _I_RANK0, String("x"), who)
+     if shape[0] > MX_MAX_COUNT // shape[1]:
+         raise Error("ValueError: " + who + ": x holds more than 2^30 elements, shape " + f5_shape_text(shape))
+-    var code_shape: List[Int] = [shape[0], (shape[1] + 1) // 2]
++    var code_shape: List[Int] = [shape[0], shape[1] // 2 + 1]  # SABOTAGE w1323-int4-half-byte-too-many: a row of even length has one byte more, both columns
+     var exponent_shape: List[Int] = [shape[0]]
+     var fields = List[ResultArray]()
+     if _lent(q) == 0:

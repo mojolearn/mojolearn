@@ -43,7 +43,7 @@ from core.member_abi import MEMBER_F32, MEMBER_F64, MEMBER_I32
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_ODEINT, MEMBER_NOTICE_CATEGORY_USER
 from core.native_descriptor_abi import NativeDescriptorCall
 from core.result_array import result_notices_append
-from core.result_store import ResultArray
+from core.result_store import ResultArray, result_field_free
 from optimize.fn_shared import opt_shape
 from optimize.stepper_answer import (  # the run and its answer, and the checks of a call whose steps are the solver's own
     IvpPlan, STEPPER_ROOM, STEPPER_RTOL_MIN, STEPPER_STEPS, STEPPER_TINY, stepper_answer, stepper_finite, stepper_first_step,
@@ -135,7 +135,8 @@ def solve_ivp_run(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, table: NativeDescript
         var at = 0
         while at < len(fields):  # small-loop(the answer's ten or so fields, once per such call)
             if fields[at].name == "ts":
-                _ = fields.pop(at)
+                var unasked = fields.pop(at)
+                result_field_free(unasked)  # (its device words, when y0 was lent on the device; nothing of a host field)
                 continue
             if fields[at].name == "interpolants":
                 fields[at].name = String(_KEPT_FIELD)

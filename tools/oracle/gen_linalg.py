@@ -230,8 +230,14 @@ def f32_exponent(v):
     return (u >> 23) - 127
 
 
+#: contract L-3, W-1: the exponent of a row that holds a NaN, whose codes are 0
+ROW_NAN = 2147483647
+
+
 def row_exp(row, target):
-    a = max((abs(ftz(v)) for v in row if v == v), default=0.0)
+    if any(v != v for v in row):
+        return ROW_NAN
+    a = max((abs(ftz(v)) for v in row), default=0.0)
     if a == 0.0:
         return 0
     return f32_exponent(a) - target
@@ -243,7 +249,7 @@ def rne(v):
 
 def q8(x, e):
     """Contract L-4: clamp(rne(ftz(x) * 2^-e), -127, 127), the product exact (the fixed form for e < -127)."""
-    if x != x:
+    if e == ROW_NAN:
         return 0
     s = ftz(ftz(x) * 2.0 ** (-e))
     return int(max(-127.0, min(127.0, rne(s))))
@@ -366,7 +372,7 @@ def gen_matmul_int8():
 def q15(x, e):
     """W-2: clamp(rne(ftz(ftz(x) * 2^-e)), -16383, 16383); 2^-e is the float32 power (the infinity above 2^127),
     NaN (0 * inf) codes to 0."""
-    if x != x:
+    if e == ROW_NAN:
         return 0
     p = 2.0 ** (-e)
     p = math.inf if p >= 2.0 ** 128 else p

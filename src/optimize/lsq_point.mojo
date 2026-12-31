@@ -7,17 +7,16 @@ the device kernels' order, and the factorization is `host_qr_factor` (x_decomp/p
 the device `qr_factor`'s bit for bit: a CPU library and a GPU library write the same words.
 
   lsq_host_sum    the terms of the cost at a trial point, then THE SUM's levels (lsq_cells.mojo) down to at most
-                  LSQ_SUM_BLOCK words: the device's `lsq_device_sum`.
+                  LSQ_SUM_BLOCK words: the device's `lsq_sum_enqueue`. The last words are added ascending by the stage
+                  that judges the trial, on both columns (optimize/lsq_drive_cells.mojo `trial_cell`).
   lsq_host_rows   [J | r] at a point, row major, and `lsq_host_factor`, R of a QR: the device's
                   `lsq_rows_enqueue` and `lsq_factor_enqueue`.
-  lsq_sum_finish  the last words of THE SUM added ascending (both columns call it on the words that came home).
 
 The points are independent: a task's range decides which task computes a point, never what it computes. Each task
 has its own scratch slice (`lsq_point_scratch` words). The terms, the scratch and the rows are the solve's
 (`lsq_host_open`, once): no evaluation allocates them. No Python, no state.
 """
 from std.math import ceildiv
-from checks.numerics import _nd_add
 from core.host_parallel import host_parallelize
 from core.host_predict_threads import host_predict_task_count_work
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -26,14 +25,6 @@ from optimize.lsq_cells import (
 )
 from usermodel.lower import um_plan_header
 from usermodel.words import UH_SLOTS, UH_NINST
-
-
-def lsq_sum_finish(words: List[Float32]) -> Float32:
-    """The last level of THE SUM: at most LSQ_SUM_BLOCK words, added ascending."""
-    var acc = Float32(0)
-    for i in range(len(words)):  # small-loop(the sum's last words: at most LSQ_SUM_BLOCK)
-        acc = _nd_add(acc, words[i])
-    return acc
 
 
 def _level(words: List[Float32]) -> List[Float32]:

@@ -1,12 +1,12 @@
-diff --git a/optimize/lsq_body.mojo b/optimize/lsq_body.mojo
---- a/optimize/lsq_body.mojo
-+++ b/optimize/lsq_body.mojo
-@@ -1320,7 +1320,7 @@
-             for k in range(n):  # small-loop(over the unknowns)
-                 ph[unsafe_offset=k] = _nd_div(x[unsafe_offset=k], d[unsafe_offset=k])
-             xnorm = _norm(ph, n)
--            delta = _nd_mul(factor, xnorm)
-+            delta = _nd_mul(Float32(100), xnorm)  # SABOTAGE (w829-leastsq-factor-dropped)
-             if not (delta > Float32(0)):
-                 delta = factor
-         if cosine <= o.gtol:
+diff --git a/optimize/lsq_drive_cells.mojo b/optimize/lsq_drive_cells.mojo
+--- a/optimize/lsq_drive_cells.mojo
++++ b/optimize/lsq_drive_cells.mojo
+@@ -403,7 +403,7 @@
+         for k in range(n):  # small-loop(over the unknowns)
+             ph[k] = _nd_div(x[k], d[k])
+         var xnorm = region_norm(ph, n)
+-        var delta = _nd_mul(w[DS_FACTOR], xnorm)
++        var delta = _nd_mul(Float32(100), xnorm)  # SABOTAGE (w829-leastsq-factor-dropped)
+         if not (delta > Float32(0)):
+             delta = w[DS_FACTOR]
+         w[DH_XNORM] = xnorm
