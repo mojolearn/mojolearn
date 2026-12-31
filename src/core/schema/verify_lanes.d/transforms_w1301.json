@@ -572,7 +572,7 @@
              {"method": "mul", "values": [{"key": "input", "ref": "$eu"}, {"key": "other", "ref": "$eu"}], "as": "$euu"},
              {"method": "sum", "values": [{"key": "input", "ref": "$euu"}], "as": "$eus"},
              {"method": "capture", "values": [{"key": "inputs", "ref": "$eu"}, {"key": "outputs", "ref": "$eus"}], "as": "$co"},
-             {"on": "$mo", "method": "vjp_if", "values": [{"key": "condition", "ref": "$co"}, {"key": "otherwise", "ref": "$mo"}], "arrays": [{"key": "arrays", "dtype": "F32", "shape": [3, 2], "data": [2.0, 3.0, 1.0, 0.5, 4.0, 0.0]}, {"key": "seeds", "dtype": "F32", "shape": [3, 2, 2], "data": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}],
+             {"on": "$mo", "method": "vjp_if", "values": [{"key": "condition", "ref": "$co"}, {"key": "otherwise", "ref": "$mo"}], "digest": true, "arrays": [{"key": "arrays", "dtype": "F32", "shape": [3, 2], "data": [2.0, 3.0, 1.0, 0.5, 4.0, 0.0]}, {"key": "seeds", "dtype": "F32", "shape": [3, 2, 2], "data": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]}],
               "expect": [{"name": "outputs.0", "values": [1.2130613, 0.7357589, 1.819592, 1.1036383, 0.6065307, 0.3678794, 0.3032653, 0.1839397, 2.4261226, 1.4715178, 0.0, 0.0], "atol": 2e-3},
                          {"name": "input_gradient0", "values": [0.9744101, 0.9744101, 0.9744101, 0.9744101, 0.9744101, 0.9744101], "atol": 5e-3}]}]}
  ]}

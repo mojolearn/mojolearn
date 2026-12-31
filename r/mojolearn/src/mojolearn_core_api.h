@@ -1717,6 +1717,10 @@ typedef struct mojolearn_table {
 /* A bit of mojolearn_function_describe's *flags, never without MOJOLEARN_FUNCTION_REPEATABLE: each element of every answer
  * depends on the same element of the array arguments alone (they broadcast) and on the values that are no arrays. */
 #define MOJOLEARN_FUNCTION_ELEMENTWISE 67108864
+/* A bit of mojolearn_function_describe's *flags: arrays of the function may carry one more leading axis of B problems, the
+ * answers that depend on them then carry that axis first, and unit b of each is the answer of the call that is given
+ * problem b alone (solve_ivp's y0 of shape (B, n); minimize's and root's x0). */
+#define MOJOLEARN_FUNCTION_BATCHED 33554432
 
 /* ---- info ------------------------------------------------------------------------------------- */
 

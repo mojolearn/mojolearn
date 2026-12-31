@@ -1161,6 +1161,10 @@ pub const MOJOLEARN_FUNCTION_REPEATABLE: i64 = 134217728;
 /// A bit of mojolearn_function_describe's *flags, never without MOJOLEARN_FUNCTION_REPEATABLE: each element of every answer
 /// depends on the same element of the array arguments alone (they broadcast) and on the values that are no arrays.
 pub const MOJOLEARN_FUNCTION_ELEMENTWISE: i64 = 67108864;
+/// A bit of mojolearn_function_describe's *flags: arrays of the function may carry one more leading axis of B problems, the
+/// answers that depend on them then carry that axis first, and unit b of each is the answer of the call that is given
+/// problem b alone (solve_ivp's y0 of shape (B, n); minimize's and root's x0).
+pub const MOJOLEARN_FUNCTION_BATCHED: i64 = 33554432;
 /// ZERO WIDTH (ABI 15, lane parity-api): *out_cols MOJOLEARN_COLS_ZERO_WIDTH says the output has *out_rows rows and NO
 /// column (scikit-learn's (n, 0): LinearDiscriminantAnalysis.transform of a fit whose projection has rank 0, alone or
 /// through a search's best_estimator_). It is never a buffer size: allocate nothing, and call
@@ -9782,7 +9786,8 @@ extern "C" {
     /// MOJOLEARN_FUNCTION_WRITES_IN_PLACE when it writes an array it is given (audit w682d). It carries
     /// MOJOLEARN_FUNCTION_REPEATABLE when two calls with equal arguments, given no array to write, answer equal words and do
     /// nothing else, and with it MOJOLEARN_FUNCTION_ELEMENTWISE when each element of its answers depends on the same element
-    /// of its array arguments alone. Every pointer may be NULL.
+    /// of its array arguments alone. It carries MOJOLEARN_FUNCTION_BATCHED when arrays of the function may carry one more
+    /// leading axis of problems, each answered as the call given that problem alone. Every pointer may be NULL.
     pub fn mojolearn_function_describe(function: i64, n_params: *mut i64, n_arrays: *mut i64, n_outputs: *mut i64, devices: *mut i64, modes: *mut i64, flags: *mut i64) -> i64;
     /// Parameter `index`: as mojolearn_estimator_param answers an estimator's.
     pub fn mojolearn_function_param(function: i64, index: i64, name_buf: *mut c_char, name_cap: i64, reads: *mut i64, default_kind: *mut i64, default_number: *mut f64, text_buf: *mut c_char, text_cap: i64) -> i64;
