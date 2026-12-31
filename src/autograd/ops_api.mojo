@@ -8077,6 +8077,15 @@ struct OpsSession[E: Exec & Movable & Deinitable](Movable):
         if (plan.member.changes and not plan.member.fits and len(rec.grad_input) == plan.n_inputs and plan.n_inputs > 0
                 and plan.member.member == "conformalize" and self._member_take_named(plan, rec)):
             return
+        # lane w1250: an optimizer's bind_params keeps the extents of the arrays and none of their values: its state depends on
+        # what it depended on before, the settings that were tensors (training/rules_optimizer_steps.mojo). One compare of a
+        # recorded call that changes its state and is no fit
+        if plan.member.changes and not plan.member.fits and plan.member.member == "bind_params":
+            for j in range(plan.n_inputs, len(rec.grad_input)):  # small-loop(those settings: none for most)
+                rec.member.fitted_on.append(rec.grad_input[j])
+            if len(rec.member.fitted_names) > 0:
+                rec.member.fitted_as = MEMBER_FIT_SETTINGS
+            return
         for j in range(len(rec.grad_input)):  # small-loop(the call's inputs, when one of them requires a gradient)
             if not rec.grad_ids[j] and self.tape.requires_grad(rec.grad_input[j]):
                 rec.member.fitted_on.append(rec.grad_input[j])

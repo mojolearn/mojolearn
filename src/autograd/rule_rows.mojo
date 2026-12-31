@@ -85,6 +85,7 @@ from spatial.rule_rows_spatial import rule_rows_spatial
 from sparse.rules_sparse_arrays import rule_rows_sparse_arrays
 from spectral.rule_rows_sparse import rule_rows_sparse
 from survival.rule_rows_survival import rule_rows_survival
+from training.rule_rows_optim import rule_rows_optim
 from training.rule_rows_shards import rule_rows_shards
 from training.rule_rows_training import rule_rows_training
 from tsa.rule_rows_tsa import rule_rows_tsa
@@ -130,6 +131,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_som(operation, ask, made):  # the self-organizing maps' (unit cluster)
         return True
     if rule_rows_genes(operation, ask, made):  # the tables of counts' (unit prepsel)
+        return True
+    if rule_rows_optim(operation, ask, made):  # the optimizers' (unit nnsession)
         return True
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True

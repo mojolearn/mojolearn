@@ -108,6 +108,8 @@ comptime MEMBER_FIT_ROWS = "@fit_X"
 comptime MEMBER_FIT_TARGET = "@fit_y"
 comptime MEMBER_FIT_WEIGHTS = "@fit_w"
 comptime _MOST_COMPARED = 67108864
+#: before the name of a setting of the state that is a tensor, among a statement's arrays (`MemberFamily.reads_settings`)
+comptime MEMBER_SETTING = "@set:"
 
 
 trait MemberFamily:
@@ -203,6 +205,12 @@ trait MemberFamily:
         """Whether statement `word` is one of a fit whose tensors are named one by one (autograd/rule_door.mojo RULE_FIT_NAMED): each
         is an array of the statement under the name "@fit:<argument>", and the fit's other values are its call's values
         "@fit=<argument>"."""
+        return False
+
+    @staticmethod
+    def reads_settings(word: String) -> Bool:
+        """Whether statement `word` moves with the settings its state was made with (an optimizer's rate): each that is a tensor is an
+        array of the statement, MEMBER_SETTING and its name."""
         return False
 
     @staticmethod
@@ -573,7 +581,7 @@ def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String
     ("@fit": RULE_FIT_X for rows alone), 0 for a state that depends on no tensor."""
     if F.states_whole(word):  # lane w1106d: a forecast through its fit's optimum
         return F.stated_whole(call, r, word, state, given)
-    if state < 0 or call.output != F.output_of(word) or call.complex:
+    if state < 0 or (F.output_of(word) >= 0 and call.output != F.output_of(word)) or call.complex:
         return False
     var through = F.reads_fit(word)
     var any = F.reads_any_fit(word)
@@ -603,6 +611,8 @@ def _stated_rule[F: MemberFamily](call: RuleCall, mut r: RuleBuild, word: String
             inputs.append(len(call.in_shapes) - count + k)
     if named:
         _named_arrays(call, keys, inputs)
+    if given == RULE_FIT_SETTINGS and F.reads_settings(word):
+        _setting_arrays(call, keys, inputs)
     for k in range(len(inputs)):  # small-loop(as above)
         # (labels a selector was given are names: no part of the formula; those of a fit are read as numbers)
         if call.in_ids[inputs[k]] and keys[k] != "y" and keys[k] != MEMBER_FIT_TARGET and not keys[k].startswith(RULE_FIT_INPUT):
@@ -639,6 +649,19 @@ def _named_arrays(call: RuleCall, mut keys: List[String], mut inputs: List[Int])
     for k in range(len(names)):  # small-loop(a fit's arrays)
         keys.append(names[k].copy())
         inputs.append(first + k)
+
+
+def _setting_arrays(call: RuleCall, mut keys: List[String], mut inputs: List[Int]):
+    """The settings the call's state was made with that are tensors, as arrays of a statement under their marks "@set:<name>"
+    (autograd/ops_api.mojo `_member_settings_named`): the node's last inputs, each at the place its mark's number says."""
+    var count = 0
+    for k in range(len(call.keys)):  # small-loop(the node's named values)
+        if call.keys[k].startswith(MEMBER_SETTING):
+            count += 1
+    for k in range(len(call.keys)):  # small-loop(as above)
+        if call.keys[k].startswith(MEMBER_SETTING):
+            keys.append(call.keys[k].copy())
+            inputs.append(len(call.in_shapes) - count + Int(call.values[k].number))
 
 
 def _opened(call: RuleCall, own: RuleCall, mut r: RuleBuild, side: Int, state: Int, names: List[String],
