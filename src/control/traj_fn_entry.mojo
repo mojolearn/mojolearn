@@ -4,19 +4,23 @@
 "mojolearn.control.trajectory.v1" (core/schema/functions/control_trajectory.json).
 
   1 ilqr                the plan of least cost over a horizon, by iLQR or DDP
-  2 ilqr_vjp            the gradient, in x0 and args, of a number whose gradient in the plan is given
+  2 ilqr_vjp            the gradient, in x0, args and the bounds, of a number whose gradient in the plan and in its cost is given
   3 mpc_step            a plan's first control, and the plan one stage on for the next step
   4 mpc_simulate        the closed loop: a plan a step, its first control applied
-  5 mpc_simulate_vjp    the gradient, in x0 and args, of a number whose gradient in the closed loop is given
+  5 mpc_simulate_vjp    the gradient, in x0, args and the bounds, of a number whose gradient in the closed loop is given
+
+SERIAL BY NATURE: the stages of a plan, each state from the one before it and each value from the one after, and the steps of a closed loop. A
+batch of problems, the step lengths tried and the stages' derivatives are one launch each.
 
 The dynamics and the costs are UserObjectives over saved mojolearn.ops programs of (x, u, args) and of (x, args); no function of the caller's
 language is called. A program that calls functions of the library is replayed (control/asked_cells.mojo).
 
 THE REQUEST (TRAJ_FN_ADDRESSES, _INTS, _FLOATS):
   addresses 0 x0, 1 u_init, 2 args, 3 u_lower, 4 u_upper, 5 and 6 the gradients given in the states and in the controls, 7 mpc_step's last_plan,
-            the controls it starts from in u_init's place (float32)
-  ints      k array k's rank, 8 + 8 k .. its extents, 72 + k its dtype word; 80 the dynamics' handle, 81 the cost's, 82 the terminal cost's;
-            83 the method (0 iLQR, 1 DDP), 84 lqr_iter, 85 max_linesearch_iter, 86 full_output, 87 n_steps
+            the controls it starts from in u_init's place, 8 the gradient given in the cost (float32)
+  ints      k array k's rank, 8 + 8 k .. its extents, 72 + k its dtype word, for k below 8; 80 the dynamics' handle, 81 the cost's, 82 the
+            terminal cost's; 83 the method (0 iLQR, 1 DDP), 84 lqr_iter, 85 max_linesearch_iter, 86 full_output, 87 n_steps; 88 array 8's rank,
+            89 .. its extents, 97 its dtype word
   floats    0 eps, 1 linesearch_decay
 
 Python-free; no state; each function of this file once per call."""
@@ -26,10 +30,10 @@ from control.answers import ControlAnswers
 from control.traj_run import CONTROL_MOST_SIZE, TrajectoryAsk, TrajectoryRun
 from control.words import (
     CI_TURNS, CK_COST, CK_DYNAMICS, CK_END, CS_CROSSED, CS_DONE, CS_LIMIT, CS_STUCK, CS_WILD, CT_KEEP, CW_ARGS, CW_BAR, CW_CARRY, CW_CU,
-    CW_CUBAR, CW_CX, CW_CXBAR, CW_HI, CW_J, CW_LO, CW_U, CW_X, CW_X0,
+    CW_CUBAR, CW_CX, CW_CXBAR, CW_HI, CW_HIBAR, CW_J, CW_LO, CW_LOBAR, CW_PRICE, CW_U, CW_X, CW_X0,
 )
 from core.device_write import on_device
-from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_ints, f5_shape_text
+from core.fn_f5_shared import F5FloatPtr, F5IntPtr, f5_count, f5_floats, f5_ints, f5_rank_shape, f5_shape_text
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_report
 from optimize.asked_programs import AskedProgram
@@ -48,8 +52,8 @@ comptime TRAJ_FN_SIMULATE = 4
 comptime TRAJ_FN_SIMULATE_VJP = 5
 comptime TRAJ_FN_OPERATION_COUNT = 6  # one past the highest code
 comptime TRAJ_FN_OPERATIONS = "1 ilqr -;2 ilqr_vjp -;3 mpc_step -;4 mpc_simulate -;5 mpc_simulate_vjp -"
-comptime TRAJ_FN_ADDRESSES = 8
-comptime TRAJ_FN_INTS = 88
+comptime TRAJ_FN_ADDRESSES = 9
+comptime TRAJ_FN_INTS = 98
 comptime TRAJ_FN_FLOATS = 2
 
 comptime _A_X0 = 0
@@ -60,13 +64,16 @@ comptime _A_HIGH = 4
 comptime _A_GRAD_X = 5
 comptime _A_GRAD_U = 6
 comptime _A_LAST = 7
+comptime _A_PRICE = 8
 comptime _I_DTYPE = 72
-comptime _I_PROGRAMS = 80    # the dynamics, the cost, the terminal cost
+comptime _I_HANDLES = 80     # the programs': the dynamics, the cost, the terminal cost
 comptime _I_METHOD = 83
 comptime _I_TURNS = 84
 comptime _I_TRIES = 85
 comptime _I_FULL = 86
 comptime _I_STEPS = 87
+comptime _I_PRICE = 88       # the cost's gradient: its rank, its eight extents, its dtype word
+comptime _I_PRICE_DTYPE = 97
 
 #: the least step tolerance over programs of float32 values, 2^-15: a second derivative by differences and a rounded slope leave steps of that size
 comptime _ASKED_EPS = 3.0517578125e-05
@@ -75,7 +82,7 @@ comptime _MOST_TURNS = 1000000
 
 @always_inline
 def _there(q: F5IntPtr, which: Int) -> Bool:
-    return on_device(q[unsafe_offset=_I_DTYPE + which])
+    return on_device(q[unsafe_offset=_I_PRICE_DTYPE if which == _A_PRICE else _I_DTYPE + which])
 
 
 def _same(a: List[Int], b: List[Int]) -> Bool:
@@ -113,7 +120,7 @@ def _checked(plan: List[Float32], name: String, n: Int, m: Int, k: Int, where: S
 def _programs(q: F5IntPtr, mut ask: TrajectoryAsk, where: String) raises:
     """The three programs as the steps run them. Where one calls functions of the library every one is replayed."""
     var names: List[String] = ["cost", "final_cost", "dynamics"]  # by CK_*
-    var handles: List[Int] = [q[unsafe_offset=_I_PROGRAMS + 1], q[unsafe_offset=_I_PROGRAMS + 2], q[unsafe_offset=_I_PROGRAMS]]
+    var handles: List[Int] = [q[unsafe_offset=_I_HANDLES + 1], q[unsafe_offset=_I_HANDLES + 2], q[unsafe_offset=_I_HANDLES]]
     if handles[CK_COST] == 0 or handles[CK_DYNAMICS] == 0:
         raise Error("TypeError: " + where + ": give dynamics and cost, each a mojolearn.optimize.UserObjective over a saved mojolearn.ops program "
                     + "of x and u")
@@ -191,6 +198,11 @@ struct _Call(Movable):
         self.ask.steps = steps
         self.ask.gradient = gradient
         self.ask.bounded = a[unsafe_offset=_A_LOW] != 0 or a[unsafe_offset=_A_HIGH] != 0
+        self.ask.priced = gradient and a[unsafe_offset=_A_PRICE] != 0
+        if gradient and a[unsafe_offset=_A_LOW] != 0:
+            self.ask.lows = f5_count(opt_shape(q, _A_LOW))
+        if gradient and a[unsafe_offset=_A_HIGH] != 0:
+            self.ask.highs = f5_count(opt_shape(q, _A_HIGH))
         self.ask.second = q[unsafe_offset=_I_METHOD] != 0
         self.ask.turns = q[unsafe_offset=_I_TURNS]
         self.ask.tries = q[unsafe_offset=_I_TRIES]
@@ -222,6 +234,8 @@ struct _Call(Movable):
         self.ask.rows = ask.rows
         self.ask.count = ask.count
         self.ask.steps = ask.steps
+        self.ask.lows = ask.lows
+        self.ask.highs = ask.highs
         var bounded = ask.bounded
         var run = TrajectoryRun(ask^, where)
         var stage = self.ask.horizon * self.ask.m
@@ -341,11 +355,15 @@ def _given(a: F5IntPtr, q: F5IntPtr, which: Int, name: String, shape: List[Int],
 
 
 def _back_answers(mut run: TrajectoryRun, call: _Call, a: F5IntPtr, q: F5IntPtr, result: Int) raises:
-    """grad_x0, and grad_args of args' own shape."""
+    """grad_x0, and of args and of each bound given its own, of their shapes."""
     var made = ControlAnswers(call.lent)
     run.give(CW_CARRY, call.ask.problems * call.ask.n, made.add("grad_x0", opt_shape(q, _A_X0)), call.lent)
     if a[unsafe_offset=_A_ARGS] != 0:
         run.give(CW_BAR, call.ask.rows * call.ask.count, made.add("grad_args", opt_shape(q, _A_ARGS)), call.lent)
+    if call.ask.lows > 0:
+        run.give(CW_LOBAR, call.ask.lows, made.add("grad_u_lower", opt_shape(q, _A_LOW)), call.lent)
+    if call.ask.highs > 0:
+        run.give(CW_HIBAR, call.ask.highs, made.add("grad_u_upper", opt_shape(q, _A_HIGH)), call.lent)
     made.mint(List[String](), result)
 
 
@@ -357,9 +375,18 @@ def _ilqr_vjp(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raises:
     var m = call.ask.m
     _given(a, q, _A_GRAD_X, "grad_x", call.shape(T + 1, n), where)
     _given(a, q, _A_GRAD_U, "grad_u", call.shape(T, m), where)
+    var priced = a[unsafe_offset=_A_PRICE] != 0
+    if priced:
+        var own = f5_rank_shape(q, _I_PRICE, _I_PRICE + 1)
+        if not _same(own, call.one()):
+            raise Error("ValueError: " + where + ": grad_cost has the shape of the answer, " + f5_shape_text(call.one()) + ", got "
+                        + f5_shape_text(own))
+    var problems = call.ask.problems
     var run = call.made(a, q, where)
     run.solve(0)
     _ = _told(run.ended(), where, True)
+    if priced:
+        run.load(a[unsafe_offset=_A_PRICE], problems, _there(q, _A_PRICE), CW_PRICE)
     run.asked_of_plan(a[unsafe_offset=_A_GRAD_X], _there(q, _A_GRAD_X), a[unsafe_offset=_A_GRAD_U], _there(q, _A_GRAD_U))
     run.pull(where)
     _back_answers(run, call, a, q, result)
