@@ -1172,6 +1172,22 @@ operations, `stats.ttest_ind` between two clusters' residuals. Beside it: `-grad
 by name), `-two-states`, `-nested-arguments`, `-estimator-program`, `-node-is-the-single-call`, `-pipeline-node`. Fault
 arms: `w887-state-stale`, `w887-zero-gradient`, `w887-rule-factors`, and the recut `pipe-skip`.
 
+### Owed rules of the searches, tables, steps and shuffles (lane w1250, 2026-12-31; written, not compiled, not run)
+
+What the engine gained for them, beside the rules themselves (each in its family's own file):
+
+- **A fit whose tensors are named** (`autograd/rule_door.mojo` RULE_FIT_NAMED): the arrays a state was fitted on reach a statement as
+  `@fit:<argument>` (survival's weights, a conformal classifier's rows).
+- **The settings a state was made with as tensors** (`autograd/member_family.mojo` `reads_settings`, `@set:<name>`): one step of an optimizer
+  moves with its rate. `step_functional` is the step as a function; its output `read` holds what the step read of the state.
+- **A search written again step by step** (`optimize/rules_searches.mojo`): the call's record counts its evaluations (`RuleCall.extent`), and
+  the chain is run again for that many with its decisions standing.
+- **Shares asked of the training itself** (`x_cluster/rules_som.mojo`): the rows with 2^-60 I beside them, fitted once more.
+- **Functions over an estimator taken apart** (`autograd/member_compose.mojo`, `shuffled` and `crossed`): permutation_importance and
+  permutation_test_score as nodes of the estimator's own predictions, fits and metrics, at the function's own shuffles.
+
+Tests: `identity.w1250.*`; fault arms `w1250-*`.
+
 ## (g) A solver takes a program that calls the library (lane w1245, 2026-12-31; written, not compiled, not run)
 
 The gap of part (c)'s last row: `usermodel/` refused every program that holds a function node, so no optimizer, root
