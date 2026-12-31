@@ -51,6 +51,10 @@ comptime _I32P = MutPointer[Int32, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
+#: what refuses hess='cs' of an objective whose program calls the library (lane w1254)
+comptime HESS_CS_ASKED = "hess='cs' is a complex step through the objective's gradient, which a program that calls a function of the library has not: give hess='2-point' or '3-point', 'BFGS' or 'SR1', or none"
+
+
 struct OptMinRequest(Movable):
     """The admitted request of one minimize call (`_minimize`): the objective, the starts, the batch, the bounds, the
     constraint rows' counts (trust-constr) and the caller's start matrix (hess_inv0 or direc: its address, 0 none)."""
@@ -512,9 +516,7 @@ def opt_minimize_method(r: OptMinRequest, method: Int, options: OptOptions, boun
             raise Error("ValueError: " + where + ": options['return_all'] is not answered for an objective whose "
                         + "program calls a function of the library")
         if scheme == DIFF_COMPLEX:
-            raise Error("ValueError: " + where + ": hess='cs' is a complex step through the objective's gradient, which a "
-                        + "program that calls a function of the library has not: give hess='2-point' or '3-point', 'BFGS' "
-                        + "or 'SR1', or none")
+            raise Error("ValueError: " + where + ": " + HESS_CS_ASKED)
     var ints = List[Int](length=MW_LEN, fill=0)
     ints[MW_N] = n
     ints[MW_M] = r.m

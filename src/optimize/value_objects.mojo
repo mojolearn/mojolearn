@@ -404,32 +404,33 @@ struct RulePrograms(Movable):
         return self.notice.copy()
 
 
+def rule_program(handle: Int, n: Int, where: String, name: String, wrong: String, args: List[Float32],
+                 mut asked: AskedObjective) raises -> List[Float32]:
+    """A UserObjective given as the constraint `name`, of n variables and then `args`: its plan; or, where its program calls
+    the library, its row table, the program itself into `asked` (one length word read of one its construction lowered)."""
+    asked = asked_objective_of(handle)
+    if asked.on:
+        asked.args = args.copy()
+        _asked_variables(asked, n, where, name)
+        return _asked_plain(asked)
+    var plan = opt_with_args(opt_objective_plan(handle, where, wrong), args, where)
+    _of_variables(plan, n, where, name)
+    return plan^
+
+
 def rule_programs(eq: Int, iq: Int, n: Int, where: String, args: List[Float32]) raises -> RulePrograms:
     """The programs of minimize's eq_constraint (a UserObjective) and ineq_constraint (one, or a NonlinearConstraint), each a
     state's handle or 0, of n variables. `args`: the numbers a UserObjective given as ineq_constraint takes after them
     (fmin_cobyla's consargs; empty: none)."""
     var rules = RulePrograms()
     if eq != 0:
-        rules.eq_asked = asked_objective_of(eq)  # (one length word read of a program its construction lowered)
-        if rules.eq_asked.on:
-            _asked_variables(rules.eq_asked, n, where, "eq_constraint")
-            rules.eq = _asked_plain(rules.eq_asked)
-        else:
-            rules.eq = opt_objective_plan(eq, where, "eq_constraint must be a mojolearn.optimize.UserObjective")
-            _of_variables(rules.eq, n, where, "eq_constraint")
+        rules.eq = rule_program(eq, n, where, "eq_constraint", "eq_constraint must be a mojolearn.optimize.UserObjective",
+                                List[Float32](), rules.eq_asked)
     if iq == 0:
         return rules^
     if not is_constraint(iq):
-        rules.iq_asked = asked_objective_of(iq)
-        if rules.iq_asked.on:
-            rules.iq_asked.args = args.copy()
-            _asked_variables(rules.iq_asked, n, where, "ineq_constraint")
-            rules.iq = _asked_plain(rules.iq_asked)
-            return rules^
-        rules.iq = opt_objective_plan(iq, where, "ineq_constraint must be a mojolearn.optimize.UserObjective or a "
-                                                 + "mojolearn.optimize.NonlinearConstraint")
-        rules.iq = opt_with_args(rules.iq.copy(), args, where)
-        _of_variables(rules.iq, n, where, "ineq_constraint")
+        rules.iq = rule_program(iq, n, where, "ineq_constraint", "ineq_constraint must be a mojolearn.optimize.UserObjective or a "
+                                + "mojolearn.optimize.NonlinearConstraint", args, rules.iq_asked)
         return rules^
     var c = constraint_object(iq, where, True)
     var calls = c.asked.on
