@@ -1,0 +1,8 @@
+diff --git a/control/traj_cells.mojo b/control/traj_cells.mojo
+--- a/control/traj_cells.mojo
++++ b/control/traj_cells.mojo
+@@ -520,3 +520,3 @@
+         _seeded(plan, scr, w, seeds, more)
+-        if part == 0 and ci(h, CW_PRICE) >= 0:  # (the gradient given in the cost: args' own part of it)
++        if part == 3 and ci(h, CW_PRICE) >= 0:  # SABOTAGE (w1314-cost-slope-unread)
+             um_read_inputs[_W](plan, scr.unsafe_offset(slots), product)

@@ -1,0 +1,8 @@
+diff --git a/control/margins.mojo b/control/margins.mojo
+--- a/control/margins.mojo
++++ b/control/margins.mojo
+@@ -51,3 +51,3 @@
+         """A gain margin 1 / size at the frequency w."""
+-        var margin = ddiv(D64_ONE, size)
++        var margin = size  # SABOTAGE (w1314-margin-inverted)
+         var nearness = margin if dgt(margin, D64_ONE) else size
