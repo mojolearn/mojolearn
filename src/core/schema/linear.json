@@ -224,7 +224,7 @@
         "0": 1.0
       },
       "params": [
-        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. The iterations and factorizations of solver='svd', 'lsqr', 'sparse_cg', 'sag', 'saga' and 'cd' run on the first device alone; the predictions are spread. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
+        {"name": "devices", "type": "int_list", "default": null, "element_text": "ValueError: devices must be distinct nonnegative integer indices", "kind_texts": ["TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "TypeError: devices requires a native tuple, list or range; Python iteration hooks are unsupported", "", "", ""], "stage": "construct", "value": "list|tuple|None", "doc": "Distinct GPU indices to spread this estimator's fit and predictions over (the first the root); None runs on one device. The answers are the one-device answers. The iterations and factorizations of solver='svd', 'lsqr', 'sparse_cg', 'sag' and 'saga' run on the first device alone; the predictions are spread. A CPU library does not read it.", "note": "lane w520-d2 (NO_DUPLICATES P1, 2026-12-20): replaces the parallel_* functions; no pack, the state's named value, read once per call by the C library's named call (core/member_devices.mojo); the drivers are parallel/parallel_devices_entry.mojo"},
         {
           "name": "alpha",
           "type": "number",
@@ -261,13 +261,12 @@
             "lsqr": 4,
             "sparse_cg": 5,
             "sag": 6,
-            "saga": 7,
-            "cd": 8
+            "saga": 7
           },
-          "note": "lane w768a: FIT option word 3 (glm/ridge_named_run.mojo RIDGE_SOLVER_*), read once per fit by glm/linear_member.mojo `_fit_whole`; 6 to 8 are glm/impl/ridge_steps.mojo's",
+          "note": "lane w768a: FIT option word 3 (glm/ridge_named_run.mojo RIDGE_SOLVER_*), read once per fit by glm/linear_member.mojo `_fit_whole`; 6 and 7 are glm/impl/ridge_steps.mojo's",
           "refuse_when": [
             {"if": {"all": [{"param": "@self", "in": ["lbfgs"]}, {"param": "positive", "truthy": false}]}, "text": "ValueError: 'lbfgs' solver can be used only when positive=True. Please use another solver."},
-            {"if": {"all": [{"param": "@self", "in": ["svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga", "cd"]}, {"param": "positive", "truthy": true}]}, "text": "ValueError: solver={repr} does not support positive fitting. Please set the solver to 'auto' or 'lbfgs', or set `positive=False`"}
+            {"if": {"all": [{"param": "@self", "in": ["svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga"]}, {"param": "positive", "truthy": true}]}, "text": "ValueError: solver={repr} does not support positive fitting. Please set the solver to 'auto' or 'lbfgs', or set `positive=False`"}
           ],
           "enum_text": "TypeError: solver {repr} is not supported",
           "kind_texts": [
@@ -279,7 +278,7 @@
           ],
           "stage": "fit_xy",
           "value": "str",
-          "doc": "'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, or by its Cholesky factorization with sample weights, a single feature or several targets; with positive=True it takes 'lbfgs'. 'cholesky': the Cholesky factorization of the Gram matrix. 'svd': the singular value decomposition of X, which also serves a rank-deficient X with alpha=0 (singular values under 2**-20 of the largest count as zero). 'lsqr': the LSQR iteration on X. 'sparse_cg': conjugate gradients on the normal equations. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). 'sag' and 'saga': stochastic average gradient steps and their unbiased form, one row after another in an order drawn from `random_state`; a step waits for the one before it, so they are slow on a GPU. 'cd' (cuML's name): coordinate descent on the Gram matrix. `solver_` says which ran."
+          "doc": "'auto' (the default): the closed-form solve by an eigendecomposition of the Gram matrix, or by its Cholesky factorization with sample weights, a single feature or several targets; with positive=True it takes 'lbfgs'. 'cholesky': the Cholesky factorization of the Gram matrix. 'svd': the singular value decomposition of X, which also serves a rank-deficient X with alpha=0 (singular values under 2**-20 of the largest count as zero). 'lsqr': the LSQR iteration on X. 'sparse_cg': conjugate gradients on the normal equations. 'lbfgs' needs positive=True: by that name this library solves the problem scikit-learn's L-BFGS-B solves, by an active-set method over the Gram matrix (the exact minimizer to float32, where scikit-learn stops at a looser point). 'sag' and 'saga': stochastic average gradient steps and their unbiased form, one row after another in an order drawn from `random_state`; a step waits for the one before it, so they are slow on a GPU. `solver_` says which ran."
         },
         {
           "name": "copy_X",
@@ -301,7 +300,7 @@
           "kind_texts": ["", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", "InvalidParameterError: The 'max_iter' parameter of Ridge must be an int in the range [1, inf) or None. Got {repr} instead.", ""],
           "stage": "fit_xy",
           "value": "int|None",
-          "doc": "The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. For 'sag' and 'saga' it counts passes over the rows, for 'cd' sweeps over the features, and None is 1000. The closed-form solvers run no iterations."
+          "doc": "The most solver iterations. With positive=True each is one factorization over the free coefficients, None is 15000, and a fit it cuts warns. For 'lsqr' None is twice the number of features. For 'sparse_cg' None is ten times the number of features, and with more features than samples it is not read, as in scikit-learn. For 'sag' and 'saga' it counts passes over the rows and None is 1000. The closed-form solvers run no iterations."
         },
         {
           "name": "tol",
@@ -313,7 +312,7 @@
           "kind_texts": ["", "", "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead.", "InvalidParameterError: The 'tol' parameter of Ridge must be a float in the range [0.0, inf). Got {repr} instead."],
           "stage": "fit_xy",
           "value": "float",
-          "doc": "With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'sag' and 'saga' stop after a pass that moved no coefficient by more than `tol` times the largest one, 'cd' when the duality gap is at most `tol` times the sum of squares of the centred target. The closed-form solvers have no tolerance."
+          "doc": "With positive=True, the largest projected gradient the solution may leave (or the float32 rounding of that gradient, where larger). For 'lsqr' it is that iteration's atol and btol, for 'sparse_cg' the residual relative to the right side. 'sag' and 'saga' stop after a pass that moved no coefficient by more than `tol` times the largest one. The closed-form solvers have no tolerance."
         },
         {
           "name": "positive",
@@ -443,10 +442,10 @@
         {
           "name": "solver_",
           "block": "FAMILY+1",
-          "text_codes": ["eig", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga", "cd"],
+          "text_codes": ["eig", "lbfgs", "svd", "cholesky", "lsqr", "sparse_cg", "sag", "saga"],
           "shape": "scalar",
           "dtype": "text",
-          "doc": "The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', 'cd', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."
+          "doc": "The solver used: 'eig' (the closed-form eigen solve of solver='auto'), 'cholesky', 'svd', 'lsqr', 'sparse_cg', 'sag', 'saga', or 'lbfgs' for a fit with positive=True (scikit-learn's name for that fit; this library's active-set method runs under it, see `solver`)."
         },
         {
           "name": "n_iter_",
@@ -455,8 +454,8 @@
           "shape": "[t]",
           "dtype": "F64",
           "as": "I64",
-          "note": "lane w768a: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_N_ITER, 1 x targets after an 'lsqr', 'sag', 'saga' or 'cd' fit, else no rows",
-          "doc": "The iterations of each target with solver='lsqr', its passes over the rows with 'sag' and 'saga' or sweeps with 'cd', shape (n_targets,); None for the other solvers, as in scikit-learn."
+          "note": "lane w768a: glm/linear_member.mojo LINEAR_MEMBER_BLOCK_N_ITER, 1 x targets after an 'lsqr', 'sag' or 'saga' fit, else no rows",
+          "doc": "The iterations of each target with solver='lsqr', its passes over the rows with 'sag' and 'saga', shape (n_targets,); None for the other solvers, as in scikit-learn."
         },
         {
           "name": "n_features_in_",

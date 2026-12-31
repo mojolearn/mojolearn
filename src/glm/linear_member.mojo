@@ -128,7 +128,7 @@ from core.host_finite_scan import host_all_finite_f32
 from core.prep_entry_table import xp_transport_call
 from core.transport_abi import XP_DEV_READ
 from glm.ridge_named_run import (
-    RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CD, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SVD,
+    RIDGE_SOLVER_AUTO, RIDGE_SOLVER_CHOLESKY, RIDGE_SOLVER_LBFGS, RIDGE_SOLVER_SAGA, RIDGE_SOLVER_SVD,
     ridge_named_run, ridge_named_there, ridge_solver_named,
 )
 # audit w1107a: LinearRegression's rank_ and singular_
@@ -755,7 +755,7 @@ def _import(slot: MutPointer[LinearMemberSlot, MutUntrackedOrigin], call: MutPoi
         if not call[].x.dense_host(MEMBER_F64) or call[].x.rows * call[].x.cols != 1:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Ridge solver block is 1 host float64 word")
         var word = MutPointer[Float64, MutUntrackedOrigin](unsafe_from_address=call[].x.data)[unsafe_offset=0]
-        if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_CD)):
+        if not (word >= 0.0 and word <= Float64(RIDGE_SOLVER_SAGA)):
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the Ridge solver block holds solver code " + String(word))
         slot[].code = Int(word)
         slot[].solver = List[Float64]()
