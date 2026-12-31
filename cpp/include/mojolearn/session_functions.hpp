@@ -215,6 +215,7 @@ public:
     template <class... Args> SessionEstimator & discard(const Args &...args) { call("discard", args...); return *this; }
     template <class... Args> SessionAnswer distribute(const Args &...args) { return call("distribute", args...); }
     template <class... Args> SessionAnswer drain_events(const Args &...args) { return call("drain_events", args...); }
+    template <class... Args> SessionAnswer drawn_rows(const Args &...args) { return call("drawn_rows", args...); }
     template <class... Args> SessionAnswer dropout(const Args &...args) { return call("dropout", args...); }
     template <class... Args> SessionAnswer dropout_backward(const Args &...args) { return call("dropout_backward", args...); }
     template <class... Args> SessionAnswer dropout_backward_tensor(const Args &...args) { return call("dropout_backward_tensor", args...); }
@@ -333,6 +334,7 @@ public:
     template <class... Args> SessionAnswer layer_state(const Args &...args) { return call("layer_state", args...); }
     template <class... Args> SessionAnswer layer_weights(const Args &...args) { return call("layer_weights", args...); }
     template <class... Args> SessionAnswer layers(const Args &...args) { return call("layers", args...); }
+    template <class... Args> SessionAnswer leaf_nodes(const Args &...args) { return call("leaf_nodes", args...); }
     template <class... Args> SessionEstimator & leaky_relu(const Args &...args) { call("leaky_relu", args...); return *this; }
     template <class... Args> SessionAnswer leave(const Args &...args) { return call("leave", args...); }
     template <class... Args> SessionEstimator & linear(const Args &...args) { call("linear", args...); return *this; }
@@ -535,6 +537,7 @@ public:
     template <class... Args> SessionAnswer step_accumulated(const Args &...args) { return call("step_accumulated", args...); }
     template <class... Args> SessionEstimator & step_all_reduce(const Args &...args) { call("step_all_reduce", args...); return *this; }
     template <class... Args> SessionAnswer step_device(const Args &...args) { return call("step_device", args...); }
+    template <class... Args> SessionAnswer step_functional(const Args &...args) { return call("step_functional", args...); }
     template <class... Args> SessionAnswer stream(const Args &...args) { return call("stream", args...); }
     template <class... Args> SessionAnswer stream_text(const Args &...args) { return call("stream_text", args...); }
     template <class... Args> SessionAnswer summary(const Args &...args) { return call("summary", args...); }

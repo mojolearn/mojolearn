@@ -62400,7 +62400,7 @@ func SpecialLaguerreDevice(v string) Option { return With("device", Str(v)) }
 // SpecialLaguerreDeviceNone sets device to None.
 func SpecialLaguerreDeviceNone() Option { return With("device", None()) }
 
-// SpecialGenlaguerre is special.genlaguerre: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
+// SpecialGenlaguerre is special.genlaguerre: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in the parameter alpha of the weight. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
 // Its options: SpecialGenlaguerreN, SpecialGenlaguerreAlpha, SpecialGenlaguerreMonic, SpecialGenlaguerreDevice.
 // It returns the SpecialPoly1d that holds its outputs (Array("c")).
 //
@@ -62502,7 +62502,7 @@ func SpecialHermitenormDevice(v string) Option { return With("device", Str(v)) }
 // SpecialHermitenormDeviceNone sets device to None.
 func SpecialHermitenormDeviceNone() Option { return With("device", None()) }
 
-// SpecialGegenbauer is special.gegenbauer: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
+// SpecialGegenbauer is special.gegenbauer: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in the parameter alpha of the weight. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
 // Its options: SpecialGegenbauerN, SpecialGegenbauerAlpha, SpecialGegenbauerMonic, SpecialGegenbauerDevice.
 // It returns the SpecialPoly1d that holds its outputs (Array("c")).
 //

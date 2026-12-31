@@ -3225,6 +3225,8 @@ class HistGradientBoostingClassifier(_SavedEstimator):
         """The class probabilities of each row of `X`, float32 of shape (n_samples, n_classes), columns in the order of classes_: the sigmoid of the raw score for two classes, the softmax of the raw scores for more."""
     def decision_function(self, X: ArrayLike) -> NDArray:
         """The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_, scikit-learn's raw scores: each class starts at the log of its frequency less the mean of those logs and takes the trees fitted for it."""
+    def leaf_nodes(self, X: ArrayLike) -> NDArray:
+        """The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level."""
     def staged_predict(self, X: ArrayLike) -> NDArray:
         """The predicted class of each row of X after each iteration, of shape (n_samples, max_iter, 1)."""
     def staged_predict_proba(self, X: ArrayLike) -> NDArray:
@@ -3291,6 +3293,8 @@ class HistGradientBoostingRegressor(_SavedEstimator):
         """Fit the estimator on `X` (rows = samples, columns = features) and, where it takes them, the targets or class labels `y`."""
     def predict(self, X: ArrayLike) -> NDArray:
         """The predictions of the fitted estimator for the rows of `X`: values, class labels as the fit saw them, or cluster numbers from 0."""
+    def leaf_nodes(self, X: ArrayLike) -> NDArray:
+        """The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level."""
     def staged_predict(self, X: ArrayLike) -> NDArray:
         """The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1)."""
     def score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> float:

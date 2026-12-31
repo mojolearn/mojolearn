@@ -3264,13 +3264,13 @@ comptime FN_SPECIAL_CHEBYS = "special.chebys"
 comptime FN_SPECIAL_JACOBI = "special.jacobi"
 #: The Laguerre polynomial of degree n, orthogonal on [0, inf) with the weight exp(-x) (scipy.special.laguerre). Its norm is 1. Called with points it gives eval_laguerre's values. Example: laguerre(2) has the coefficients 0.5, -2, 1.
 comptime FN_SPECIAL_LAGUERRE = "special.laguerre"
-#: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in alpha. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
+#: The generalized Laguerre polynomial of degree n and the parameter alpha, above -1, orthogonal on [0, inf) with the weight x^alpha exp(-x) (scipy.special.genlaguerre). Called with points it gives eval_genlaguerre's values. In a session coef has a gradient in the parameter alpha of the weight. Example: genlaguerre(1, 1.0) has the coefficients -1, 2.
 comptime FN_SPECIAL_GENLAGUERRE = "special.genlaguerre"
 #: The physicists' Hermite polynomial H_n, orthogonal on the whole line with the weight exp(-x^2) (scipy.special.hermite). Its norm is sqrt(2^n n! sqrt(pi)). Called with points it gives eval_hermite's values. Example: hermite(2) has the coefficients 4, 0, -2.
 comptime FN_SPECIAL_HERMITE = "special.hermite"
 #: The probabilists' Hermite polynomial He_n, orthogonal on the whole line with the weight exp(-x^2 / 2) (scipy.special.hermitenorm). Its leading coefficient is 1 and its norm sqrt(n! sqrt(2 pi)). Called with points it gives eval_hermitenorm's values. Example: hermitenorm(2) has the coefficients 1, 0, -1.
 comptime FN_SPECIAL_HERMITENORM = "special.hermitenorm"
-#: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in alpha. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
+#: The Gegenbauer (ultraspherical) polynomial of degree n and the parameter alpha, above -0.5, orthogonal on [-1, 1] with the weight (1 - x^2)^(alpha - 1/2) (scipy.special.gegenbauer). At alpha = 0 it is 0 for n above 0, and with monic=True Chebyshev's of the first kind. Called with points it gives eval_gegenbauer's values. In a session coef has a gradient in the parameter alpha of the weight. Example: gegenbauer(2, 2.0) has the coefficients 12, 0, -2.
 comptime FN_SPECIAL_GEGENBAUER = "special.gegenbauer"
 #: The shifted Legendre polynomial P_n(2 x - 1), orthogonal on [0, 1] with the weight 1 (scipy.special.sh_legendre). Its norm is sqrt(1 / (2 n + 1)). Called with points it gives eval_sh_legendre's values. Example: sh_legendre(2) has the coefficients 6, -6, 1.
 comptime FN_SPECIAL_SH_LEGENDRE = "special.sh_legendre"

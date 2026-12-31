@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 602
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 532808771388236960LL
+#define MOJOLEARN_SCHEMA_HASH 1015109767321762753LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -195,6 +195,7 @@
  *   list_offsets_          MOJOLEARN_BLOCK_FAMILY+1 [l] I32
  *   list_indices_          MOJOLEARN_BLOCK_FAMILY+2 [n] I32
  *   codes_                 MOJOLEARN_BLOCK_FAMILY+4 [n,w] I32
+ *   _code_bytes            MOJOLEARN_BLOCK_FAMILY+16 [n,b] U8
  *   norms_                 MOJOLEARN_BLOCK_FAMILY+8 [n] F32
  *   ip_factors_            MOJOLEARN_BLOCK_FAMILY+9 [n] F32
  *   n_candidates_          MOJOLEARN_BLOCK_FAMILY+5 [n] I32
@@ -1889,6 +1890,8 @@
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 43 (X:F32[n,d]) -> F32[n,t]
+ *   apply              MOJOLEARN_OP_PREDICT query 47 (X:F32[n,d]) -> I64[n,t]
+ *   drawn_rows         MOJOLEARN_OP_PREDICT query 48 (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> I64[n,t]
  *   staged_score       MOJOLEARN_OP_PREDICT query 46 (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64[t]
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * AdaBoostRegressor attributes:
@@ -3970,6 +3973,7 @@
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> I32[n]
  *   predict_proba      MOJOLEARN_OP_PREDICT_PROBA (X:F32[n,d]) -> F32[n,c]
  *   decision_function  MOJOLEARN_OP_DECISION (X:F32[n,d]) -> F32[n,c]
+ *   leaf_nodes         MOJOLEARN_OP_PREDICT query 7 (X:F32[n,d]) -> F64[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> (staged I32[n,t*o])
  *   staged_predict_proba MOJOLEARN_OP_PREDICT query 5 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   staged_decision_function MOJOLEARN_OP_PREDICT query 6 (X:F32[n,d]) -> (staged F32[n,t*o])
@@ -4021,6 +4025,7 @@
  * HistGradientBoostingRegressor methods:
  *   fit                MOJOLEARN_OP_FIT (X:F32[n,d], y:F32[n], sample_weight:F32[n]?, *, X_val=null, *, y_val=null, *, sample_weight_val=null) -> self
  *   predict            MOJOLEARN_OP_PREDICT (X:F32[n,d]) -> F32[n]
+ *   leaf_nodes         MOJOLEARN_OP_PREDICT query 7 (X:F32[n,d]) -> F64[n,k]
  *   staged_predict     MOJOLEARN_OP_PREDICT query 4 (X:F32[n,d]) -> (staged F32[n,t*o])
  *   score              MOJOLEARN_OP_SCORE (X:F32[n,d], y:F32[n], sample_weight:F32[n]?) -> F64
  * HistGradientBoostingRegressor attributes:
@@ -8504,6 +8509,7 @@
  * SGD methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null, *, closure=null) -> (total_norm F64)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   step_accumulated   MOJOLEARN_OP_PREDICT query 2 admit (params[], microbatch_grads[], *, tokens=null, *, max_norm=null) -> (total_norm F64)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -8583,6 +8589,7 @@
  * Adam methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null, *, closure=null) -> (total_norm F64)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   step_accumulated   MOJOLEARN_OP_PREDICT query 2 admit (params[], microbatch_grads[], *, tokens=null, *, max_norm=null) -> (total_norm F64)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -8660,6 +8667,7 @@
  * AdamW methods:
  *   bind_params        MOJOLEARN_OP_PREDICT query 0 admit (params[], *, groups=null) -> (none none)
  *   step               MOJOLEARN_OP_PREDICT query 1 admit (params[], grads[], *, max_norm=null, *, closure=null) -> (total_norm F64)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   step_accumulated   MOJOLEARN_OP_PREDICT query 2 admit (params[], microbatch_grads[], *, tokens=null, *, max_norm=null) -> (total_norm F64)
  *   zero_grad          MOJOLEARN_OP_PREDICT query 3 admit (grads[], *, set_to_none=true) -> (none none)
  *   state_dict         MOJOLEARN_OP_PREDICT query 4 admit () -> (state F64)
@@ -8736,6 +8744,7 @@
  *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
@@ -8782,6 +8791,7 @@
  *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
@@ -8821,6 +8831,7 @@
  *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
@@ -8865,6 +8876,7 @@
  *   param_groups       MOJOLEARN_OP_PREDICT query 18 admit () -> (groups F64)
  *   add_param_group    MOJOLEARN_OP_PREDICT query 19 admit (held_params[], params[], *, param_group=null) -> (none none)
  *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   state_items        MOJOLEARN_OP_PREDICT query 17 admit () -> (state F32)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
@@ -8913,6 +8925,7 @@
  *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   set_flags          MOJOLEARN_OP_PREDICT query 16 admit (, *, value=null) -> (none none)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
@@ -8958,6 +8971,7 @@
  *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
@@ -9003,6 +9017,7 @@
  *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
@@ -15365,6 +15380,7 @@
  *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)
@@ -15408,6 +15424,7 @@
  *   set_group_option   MOJOLEARN_OP_PREDICT query 20 admit (, *, group=null, *, name=null, *, value=null) -> (none none)
  *   set_lr             MOJOLEARN_OP_PREDICT query 12 admit (, *, value=null) -> (none none)
  *   set_t              MOJOLEARN_OP_PREDICT query 14 admit (, *, value=null) -> (none none)
+ *   step_functional    MOJOLEARN_OP_PREDICT query 21 admit (params_and_grads[]) -> (updated F32, state_before F32)
  *   set_state          MOJOLEARN_OP_PREDICT query 15 admit (, *, which=0) -> (none none)
  *   step_all_reduce    MOJOLEARN_OP_PREDICT query 31 admit (params[], replica_grads[], *, max_norm=null, *, world_size=null) -> (self self)
  *   join               MOJOLEARN_OP_PREDICT query 32 admit (params[], *, address=null, *, ranks=null, *, world_size=null, *, name=null, *, connect_timeout=60.0, *, timeout=120.0) -> (self self)

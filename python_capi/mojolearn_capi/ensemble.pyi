@@ -163,6 +163,10 @@ class AdaBoostRegressor(_SavedEstimator):
         """The prediction of each row of X: the weighted median of the boosted regressors' predictions, weighted by estimator_weights_ (AdaBoost.R2)."""
     def staged_predict(self, X: ArrayLike) -> NDArray:
         """The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept)."""
+    def apply(self, X: ArrayLike) -> NDArray:
+        """The leaf each row of X reaches in the tree of each kept boosting round: int64 of shape (n_samples, rounds kept), each value the leaf's node index within its tree, as a forest's apply (a position: counted from 1 where positions count from 1); -1 everywhere when the members are not single trees."""
+    def drawn_rows(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> NDArray:
+        """The rows each kept boosting round drew, given the X, y and sample_weight the ensemble was fitted on: int64 of shape (n_samples, rounds kept), column t the rows round t was fitted on in the order they were drawn, repeats included (positions: counted from 1 where positions count from 1)."""
     def staged_score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> NDArray:
         """The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept."""
     def score(self, X: ArrayLike, y: ArrayLike, sample_weight: ArrayLike | None = ...) -> float:

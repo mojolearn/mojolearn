@@ -1247,6 +1247,10 @@ def dmpnn (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs :=
 def drainEvents (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "drain_events" args kwargs
 
+/-- Python's `drawn_rows` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def drawnRows (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "drawn_rows" args kwargs
+
 /-- Python's `dropout` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def dropout (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "dropout" args kwargs
@@ -1874,6 +1878,10 @@ def layerWeights (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kw
 /-- Python's `layers` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def layers (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "layers" args kwargs
+
+/-- Python's `leaf_nodes` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def leafNodes (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "leaf_nodes" args kwargs
 
 /-- Python's `leaky_relu` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def leakyRelu (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
@@ -3050,6 +3058,10 @@ def stepAllReduce (e : SessionEstimator) (args : Array Value := #[]) (kwargs : K
 /-- Python's `step_device` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def stepDevice (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
   e.call "step_device" args kwargs
+
+/-- Python's `step_functional` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
+def stepFunctional (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=
+  e.call "step_functional" args kwargs
 
 /-- Python's `stream` of the estimator's class, which the core says whether it has: `args` by position, `kwargs` by Python name. -/
 def stream (e : SessionEstimator) (args : Array Value := #[]) (kwargs : Kwargs := #[]) : IO Value :=

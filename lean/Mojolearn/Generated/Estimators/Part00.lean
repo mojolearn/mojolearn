@@ -171,7 +171,7 @@ end IVFSQIndex
 
 /-- Approximate nearest-neighbor index with inverted lists and one-bit RaBitQ codes (IVF-RaBitQ).
 
-Make it with `IVFRaBitQIndex.new`. Methods: `fit`, `search`. Fitted attributes: `nFeaturesIn_`, `centers_`, `listOffsets_`, `listIndices_`, `codes_`, `norms_`, `ipFactors_`, `nCandidates_`, `nRows_`, `nLists_`, `seed_`. -/
+Make it with `IVFRaBitQIndex.new`. Methods: `fit`, `search`. Fitted attributes: `nFeaturesIn_`, `centers_`, `listOffsets_`, `listIndices_`, `codes_`, `_codeBytes`, `norms_`, `ipFactors_`, `nCandidates_`, `nRows_`, `nLists_`, `seed_`. -/
 mojolearn_model IVFRaBitQIndex
 
 namespace IVFRaBitQIndex
@@ -221,6 +221,9 @@ def listIndices_ (m : IVFRaBitQIndex) : IO Value := Runtime.attrDense m.model "l
 
 /-- Each row's one-bit codes, packed 32 to a word. (Python's `codes_`, shape [n,w].) -/
 def codes_ (m : IVFRaBitQIndex) : IO Value := Runtime.attrDense m.model "codes_" 2
+
+/-- `codes_` as bytes, eight codes to a byte, the first in the lowest bit. (Python's `_code_bytes`, shape [n,b].) -/
+def _codeBytes (m : IVFRaBitQIndex) : IO Value := Runtime.attr m.model "_code_bytes"
 
 /-- Each row's residual norm. (Python's `norms_`, shape [n].) -/
 def norms_ (m : IVFRaBitQIndex) : IO Value := Runtime.attrDense m.model "norms_" 0

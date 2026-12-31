@@ -313,7 +313,7 @@ from mojo_api.member import NestedItem
 from std.memory import ArcPointer
 
 #: The schema these structs were generated from (mojolearn_core_schema_hash of the core built with them).
-comptime MOJO_API_SCHEMA_HASH = 532808771388236960
+comptime MOJO_API_SCHEMA_HASH = 1015109767321762753
 
 
 trait MojolearnModel:
@@ -669,6 +669,10 @@ struct IVFRaBitQIndex(MojolearnModelFile, Movable):
     def codes_(self) raises -> List[Float64]:
         """Each row's one-bit codes, packed 32 to a word (shape [n,w], I32)."""
         return self.member.attribute_as_f64(String("codes_"))
+
+    def _code_bytes(self) raises -> List[Float64]:
+        """`codes_` as bytes, eight codes to a byte, the first in the lowest bit (shape [n,b], U8)."""
+        return self.member.attribute_as_f64(String("_code_bytes"))
 
     def norms_(self) raises -> List[Float32]:
         """Each row's residual norm (shape [n], F32)."""
@@ -7062,6 +7066,18 @@ struct AdaBoostRegressor(MojolearnModelFile, Movable):
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t]. The prediction of each row of X after each boosting round: column s is the weighted median of the first s + 1 kept rounds, float32 of shape (n_samples, rounds kept). Raises NotFittedError before fit."""
         return query_float32(self.member, MEMBER_OP_PREDICT, 43, x, rows, cols)
+
+    def apply(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int64]:
+        """`apply`: X -> I64[n,t]. The leaf each row of X reaches in the tree of each kept boosting round: int64 of shape (n_samples, rounds kept), each value the leaf's node index within its tree, as a forest's apply (a position: counted from 1 where positions count from 1); -1 everywhere when the members are not single trees. Raises NotFittedError before fit."""
+        return self.member.call_sized[DType.int64](MEMBER_OP_PREDICT, 47, f32_matrix(x, rows, cols, "X"), MemberMatrix(), MemberMatrix(), MEMBER_I64)
+
+    def drawn_rows(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Int64]:
+        """`drawn_rows`: X, y -> I64[n,t]. The rows each kept boosting round drew, given the X, y and sample_weight the ensemble was fitted on: int64 of shape (n_samples, rounds kept), column t the rows round t was fitted on in the order they were drawn, repeats included (positions: counted from 1 where positions count from 1). Nothing is kept by fit: the draws are made again from random_state, the weights and the members' predictions. Raises NotFittedError before fit."""
+        return self.member.call_sized[DType.int64](MEMBER_OP_PREDICT, 48, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), MemberMatrix(), MEMBER_I64)
+
+    def drawn_rows(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int, sample_weight: List[Float32]) raises -> List[Int64]:
+        """`drawn_rows`: X, y, sample_weight -> I64[n,t]. The rows each kept boosting round drew, given the X, y and sample_weight the ensemble was fitted on: int64 of shape (n_samples, rounds kept), column t the rows round t was fitted on in the order they were drawn, repeats included (positions: counted from 1 where positions count from 1). Nothing is kept by fit: the draws are made again from random_state, the weights and the members' predictions. Raises NotFittedError before fit."""
+        return self.member.call_sized[DType.int64](MEMBER_OP_PREDICT, 48, f32_matrix(x, rows, cols, "X"), f32_matrix(y, rows, 1, "y"), weights_matrix(sample_weight, rows), MEMBER_I64)
 
     def staged_score(mut self, x: List[Float32], y: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
         """`staged_score`: X, y -> F64[t]. The R^2 on X and y after each boosting round: entry s is the (sample_weight-weighted) coefficient of determination of the first s + 1 kept rounds, as score, float64 of length rounds kept. Raises NotFittedError before fit."""
@@ -15778,6 +15794,14 @@ struct HistGradientBoostingClassifier(MojolearnModelFile, Movable):
         """`decision_function`: X -> F32[n,c]. The raw score of the model for each row of `X`, float32: with two classes one value per row, the log-odds of classes_[1]; with more classes one column per class in the order of classes_, scikit-learn's raw scores: each class starts at the log of its frequency less the mean of those logs and takes the trees fitted for it. Raises NotFittedError before fit."""
         return apply_float32(self.member, MEMBER_OP_DECISION, x)
 
+    def leaf_nodes(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`leaf_nodes`: X -> F64[n,k]. The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x, rows, cols)
+
+    def leaf_nodes(mut self, mut x: Table) raises -> List[Float64]:
+        """`leaf_nodes`: X -> F64[n,k]. The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x)
+
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Int32]:
         """`staged_predict`: X -> I32[n,t*o]. The predicted class of each row of X after each iteration, of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The predicted class after each iteration, rows x iterations."""
         return query_int32(self.member, MEMBER_OP_PREDICT, 4, x, rows, cols)
@@ -16035,6 +16059,14 @@ struct HistGradientBoostingRegressor(MojolearnModelFile, Movable):
     def predict(mut self, mut x: Table) raises -> List[Float32]:
         """`predict`: X -> F32[n]."""
         return apply_float32(self.member, MEMBER_OP_PREDICT, x)
+
+    def leaf_nodes(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float64]:
+        """`leaf_nodes`: X -> F64[n,k]. The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x, rows, cols)
+
+    def leaf_nodes(mut self, mut x: Table) raises -> List[Float64]:
+        """`leaf_nodes`: X -> F64[n,k]. The node each row of X ends at in every tree of the fitted model, float64 of shape (n_samples, trees): the root 0, the nodes counted level by level."""
+        return query_float64(self.member, MEMBER_OP_PREDICT, 7, x)
 
     def staged_predict(mut self, x: List[Float32], rows: Int, cols: Int) raises -> List[Float32]:
         """`staged_predict`: X -> F32[n,t*o]. The prediction for each row of X after each iteration, float32 of shape (n_samples, max_iter, 1). A fit that stopped early has fewer iterations (n_iter_). Raises NotFittedError before fit. Outputs: `staged`: The prediction after each iteration, rows x iterations."""
@@ -33503,6 +33535,19 @@ struct SGD(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
+
     def step_accumulated(mut self, microbatch_grads: List[WritableMatrix], *, tokens: Optional[Int] = None, max_norm: Optional[Float64] = None) raises -> NamedOutputs:
         """`step_accumulated` (the Python method step_accumulated): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
@@ -33983,6 +34028,19 @@ struct Adam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
 
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
+
     def step_accumulated(mut self, microbatch_grads: List[WritableMatrix], *, tokens: Optional[Int] = None, max_norm: Optional[Float64] = None) raises -> NamedOutputs:
         """`step_accumulated` (the Python method step_accumulated): a typed core admission. Outputs: total_norm (data)."""
         var keys = List[String]()
@@ -34457,6 +34515,19 @@ struct AdamW(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 1, keys, values, arrays_, flags_, words_)
+
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
 
     def step_accumulated(mut self, microbatch_grads: List[WritableMatrix], *, tokens: Optional[Int] = None, max_norm: Optional[Float64] = None) raises -> NamedOutputs:
         """`step_accumulated` (the Python method step_accumulated): a typed core admission. Outputs: total_norm (data)."""
@@ -35039,6 +35110,19 @@ struct RMSprop(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
+
     def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
@@ -35335,6 +35419,19 @@ struct Adagrad(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
+
     def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
@@ -35620,6 +35717,19 @@ struct Lion(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
 
     def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
@@ -35926,6 +36036,19 @@ struct Adafactor(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 20, keys, values, arrays_, flags_, words_)
 
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
+
     def _state_items(mut self) raises -> NamedOutputs:
         """`_state_items` (the Python method state_items): a typed core admission. Outputs: state (data)."""
         var keys = List[String]()
@@ -36213,6 +36336,19 @@ struct LAMB(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
 
     def set_flags(mut self, *, value: Optional[Int] = None) raises -> NamedOutputs:
         """`set_flags` (the Python method set_flags): a typed core admission. Outputs: none (none)."""
@@ -36519,6 +36655,19 @@ struct Adamax(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
+
     def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
@@ -36808,6 +36957,19 @@ struct NAdam(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
 
     def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
@@ -67714,6 +67876,19 @@ struct RAdam(MojolearnModel, Movable):
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
 
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
+
     def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
         var keys = List[String]()
@@ -67999,6 +68174,19 @@ struct Adadelta(MojolearnModel, Movable):
         flags_.append(False)
         var words_ = List[Int64]()
         return self.member.call_admit(MEMBER_OP_PREDICT, 14, keys, values, arrays_, flags_, words_)
+
+    def step_functional(mut self, params_and_grads: List[MemberMatrix]) raises -> NamedOutputs:
+        """`step_functional` (the Python method step_functional): a typed core admission. Outputs: updated (data), state_before (data)."""
+        var keys = List[String]()
+        var values = List[SchemaValue]()
+        var arrays_ = List[MemberMatrix]()
+        for k_ in range(len(params_and_grads)):  # driver-loop: over the caller's arrays
+            arrays_.append(params_and_grads[k_])
+        var flags_ = List[Bool]()
+        flags_.append(False)
+        flags_.append(False)
+        var words_ = List[Int64]()
+        return self.member.call_admit(MEMBER_OP_PREDICT, 21, keys, values, arrays_, flags_, words_)
 
     def set_state(mut self, array_keys_: List[String], arrays: List[MemberMatrix], *, which: Optional[Int] = None) raises -> NamedOutputs:
         """`set_state` (the Python method set_state): a typed core admission. Outputs: none (none)."""
