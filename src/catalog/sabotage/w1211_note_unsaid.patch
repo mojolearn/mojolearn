@@ -1,10 +1,10 @@
 diff --git a/catalog/describe.mojo b/catalog/describe.mojo
 --- a/catalog/describe.mojo
 +++ b/catalog/describe.mojo
-@@ -295,5 +295,5 @@
+@@ -384,5 +384,5 @@
          _of_recipe(held.directory, recipes, like, language, found)
      var note = String("")
 -    if language.byte_length() > 0 and found.language != language:
 +    if language.byte_length() > 0 and found.language != language and as_json:  # SABOTAGE (w1211-note-unsaid)
-         note = "not available in " + language + ": this one is in " + found.language
-     if not as_json:
+         # (a recipe has no file in that language; an operation has no view here)
+         note = _lacking(held, language) if found.path.byte_length() == 0 else String("not available in ") + language
