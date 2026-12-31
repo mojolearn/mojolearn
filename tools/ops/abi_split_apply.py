@@ -757,7 +757,14 @@ FAULTS = {
     "src/capi/sabotage/w1132c_float64_at_home.patch": (CAPI, [
         ("                var wide_too = ((said & MEMBER_READS_WIDE) != 0 and (mask & MEMBER_X_AS_GIVEN) != 0) or (\n",
          "                var wide_too = (  # SABOTAGE w1132c-float64-at-home: no state is lent float64 words, but a causal learner's y\n")]),
-    # (lane w1208: its changed line is the last of an edit's OLD text)
+    # (lane w1208: these three change a line inside an edit's OLD text)
+    "src/capi/sabotage/w1180_series_at_home.patch": (CAPI, [
+        ("                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT else 0)\n",
+         "                    _put(reads, 32 if y_too and op == MEMBER_OP_FIT and family != MEMBER_FAMILY_FORECAST_X else 0)  # SABOTAGE "
+         "w1180-series-at-home: neither Croston's fit nor GARCH's is lent its series\n")]),
+    "src/capi/sabotage/w1180_prophet_times_at_home.patch": (CAPI, [
+        ("                    _put(reads, 1 | 16 | 512 | (2 if y_too else 0))\n",
+         "                    _put(reads, 0)  # SABOTAGE w1180-prophet-times-at-home: a Prophet model is lent neither\n")]),
     "src/core/sabotage/w1179_graph_at_home.patch": (DOOR, [
         ("        if answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0:  # (the kind's own word)\n",
          "        if (answers_there and (record.reads & MEMBER_READS_RESULT_THERE) != 0 and plan.family != MEMBER_FAMILY_NEIGHBORS\n"
