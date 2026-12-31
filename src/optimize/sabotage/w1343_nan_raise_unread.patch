@@ -1,0 +1,8 @@
+diff --git a/optimize/lsq_fn_entry.mojo b/optimize/lsq_fn_entry.mojo
+--- a/optimize/lsq_fn_entry.mojo
++++ b/optimize/lsq_fn_entry.mojo
+@@ -792,3 +792,3 @@
+         looks = _nan32(a[unsafe_offset=1], m, y_there) or _nan32(a[unsafe_offset=0], x_count, x_there)
+-        if looks and q[unsafe_offset=_I_NAN_POLICY] == _RAISE:
++        if looks and q[unsafe_offset=_I_NAN_POLICY] < 0:  # SABOTAGE w1343-nan-raise-unread
+             raise Error("ValueError: The input contains nan values")

@@ -1,0 +1,8 @@
+diff --git a/optimize/lsq_admit_there.mojo b/optimize/lsq_admit_there.mojo
+--- a/optimize/lsq_admit_there.mojo
++++ b/optimize/lsq_admit_there.mojo
+@@ -81,3 +81,3 @@
+         return
+-    var weight = Float32(0)
++    var weight = Float32(1)  # SABOTAGE w1343-omitted-point-weighs-gpu
+     if keep[unsafe_offset=i] != Int32(0):

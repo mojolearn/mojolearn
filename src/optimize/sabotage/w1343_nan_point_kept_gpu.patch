@@ -1,0 +1,8 @@
+diff --git a/optimize/lsq_admit_there.mojo b/optimize/lsq_admit_there.mojo
+--- a/optimize/lsq_admit_there.mojo
++++ b/optimize/lsq_admit_there.mojo
+@@ -49,3 +49,3 @@
+         return
+-    var kept = not _is_nan(y[unsafe_offset=i])
++    var kept = True  # SABOTAGE w1343-nan-point-kept-gpu
+     for r in range(Int(rows)):  # one point's coordinates
