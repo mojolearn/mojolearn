@@ -301,6 +301,7 @@ _DOC_LINES = (
     '2clw6ykj    bioavailability : array (F32), optional',
     '2clzz2qr        no taper above 0.9, 4 the adaptive weights did not converge.',
     '2co4eqo7        logit of every element, of the broadcast shape: float32 for float32 array input (a Python number does not',
+    '2cp7bhi7    a window has, so the weights are read on the host; the input is read where it lies.',
     '2cppzgc3    dfd : array (F32/F64)',
     '2cpujohc        The expected shortfall of each portfolio (positive for a loss): (m,) float32 for a 2-D pnl, a float64 scalar',
     '2creddhmCompute a two-sided bootstrap confidence interval of a statistic (scipy.stats.bootstrap). Each sample in `data`',
@@ -313,6 +314,7 @@ _DOC_LINES = (
     '2cyxmog7    xc : F32',
     '2d3h67js        The entropy, a number.',
     "2d3rtma3    calculate_gain('leaky_relu', 0.2) is 1.3867504905630728.",
+    '2d5miwev    below color_threshold. A drawing is texts and places for a plotting library, so Z is read and the drawing made',
     '2d6vtncc    polynomial over the whole rectangle on, a knot a round while the least-squares surface leaves fp above s (s=None',
     '2d75vulz    k1 : int',
     '2d7ohkr3    X_embedded : array (F32)',
@@ -439,7 +441,6 @@ _DOC_LINES = (
     '2htm5t56    codes : I8',
     '2htwxqc7    quantile of the i-th uniform of the counter-based stream random_state seeds, so one seed gives the same draws on',
     '2hujnfxr    a tuple of its outputs (cindex, concordant, discordant, tied_risk, tied_time); an output given only for some arguments is left out otherwise',
-    '2hupie5o    refused where roots meet. Example: poly1d_roots([1, 0, -1]) is [-1, 1].',
     '2hvjip3r    nb_iter : F64',
     '2hx3owk4    (scipy.spatial.distance.braycurtis). Example: braycurtis([1, 3], [3, 1]) is 0.5.',
     '2hx7fj4z        their order; the variable is the input before them.',
@@ -515,7 +516,6 @@ _DOC_LINES = (
     '2khpndjq        The p-value of independent seasons.',
     '2kimvmwz    a tuple of its outputs (x, cov_x, nfev, fvec, mesg, ier); an output given only for some arguments is left out otherwise',
     '2kmgaper    2 scale gammainccinv(df / 2, q) (special.chdtri), solved on the upper tail directly so a small q keeps its',
-    '2kozf7vy    (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. Example: roots_laguerre(2) gives',
     "2kqre44q        The bfloat16 bits, x's shape.",
     "2kudoadn        arrangements; factorial(k)**n of k samples) or 'pairings' (each sample keeps its observations and the pairs",
     '2kugtfww    (z - 2)) it is 1 at 3.',
@@ -601,6 +601,7 @@ _DOC_LINES = (
     '2njs5tuj        log|Gamma| of every element, of the broadcast shape: float32 for float32 array input (a Python number does',
     '2nl7kv5e    sorted : bool, default=False',
     '2nmy2e4oDifferential entropy of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.entropy(kappa,',
+    '2nne55kd    (scipy.special.jnyn_zeros). As jn_zeros: n and nt are read on the host.',
     '2nnkzlzl        Also return how the integration went.',
     '2npc7mng        The critical frequency or frequencies.',
     "2npjbyti    KDTree.query, which its class takes at a call; the constructor's tree_options are not taken (the answer does not",
@@ -621,6 +622,7 @@ _DOC_LINES = (
     '2o6rr27n    q : array (F64)',
     '2o75bk4w    exponents : array (F32/F64/I32/I64/BF16/I8)',
     "2o7vgy43Return the lowest bound for C (scikit-learn's l1_min_c): for C in (l1_min_c, infinity) an L1-penalized",
+    '2oa6j5eo    is [1.8411837813406593].',
     '2oaakrt3    y0 : array (F32)',
     "2obwb6k2        Ai' at each zero of Ai, (nt,).",
     '2oeojwsu    dy : array (F64), optional',
@@ -810,7 +812,6 @@ _DOC_LINES = (
     '2upe2zw5        The boxes along x, y and z, (3,).',
     '2upsiz6gDensity of the multivariate normal distribution (scipy.stats.multivariate_normal.pdf), float64. The same bits',
     '2upuwqinNegative log likelihood of a sample under the power log-normal distribution, as',
-    '2uqgzy5j    iv).',
     '2uquztfqDifferential entropy of the Wishart distribution (scipy.stats.wishart.entropy), float64. Example:',
     '2urkkqhn    -1 <= z <= 1, z = (x - loc) / scale. NaN where scale is not positive. The same bits on every device. Example:',
     '2urlnl3upro_rad1 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast',
@@ -836,6 +837,7 @@ _DOC_LINES = (
     '2ve5wnno        The DOT text; none when it went to out_file.',
     "2vieqaaa    stats.irwinhall.fit([1.0, 3.0], f0=2, floc=0, method='MM') is n = 2, loc = 0, scale = 2.",
     "2vjcqvlz        The denominator's coefficients, or the poles.",
+    '2vjfuymr        The interval (t0, tf); tf may be the smaller. Two numbers of the call: a tensor given for them, as for',
     '2vjxvw2s        every row.',
     '2vkuglri    coordinates : array (labels)',
     '2vmakhoi    a tuple of its outputs (x, info, outer_v_next, outer_Av_next); an output given only for some arguments is left out otherwise',
@@ -843,6 +845,7 @@ _DOC_LINES = (
     '2vnlbducPercent point function (the inverse of cdf) of the Lomax (Pareto of the second kind) distribution, as',
     '2voja7xy    a : array (F32/F64/F16/BOOL/I8/I16/I32/I64/U8/U16/U32/U64)',
     '2vomplvq        them); the last two count elements and do not read spacing.',
+    '2vpeiuun    0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod',
     '2vqzwr3d    (scipy.special.ncfdtr); the body of stats.ncf.cdf.',
     '2vs4q4uh    w : C64',
     '2vsnif3r    lexicographic order of their points; in the plane each triangle is given counterclockwise from its lowest point.',
@@ -934,6 +937,7 @@ _DOC_LINES = (
     '2z7wo7l4    scipy.stats.jf_skew_t.logcdf(x, a, b, loc=0, scale=1); -inf below the support.',
     '2zcd3n7g        Shape parameter c > 0 (array_like).',
     '2zf23owp    pvals : array (F64)',
+    '2zhc6qdr    facets.',
     "2zho2bog        The column of X of each row (a position in the caller's index base), rows sorted by the statistic",
     '2zkhlkbfLogarithm of the probability mass function of the hypergeometric distribution, as',
     "2zklj4fn        Minimum correlation along the path (the Lasso's alpha); the last step is interpolated to it.",
@@ -1065,6 +1069,7 @@ _DOC_LINES = (
     '356v2ldp        The weighted sum of squares.',
     "357hhf27        The survival function at them (SciPy's sf.probabilities).",
     '35a2cubyProbability mass function of the Poisson distribution, as scipy.stats.poisson.pmf(k, mu, loc=0): exp(-mu) mu^k /',
+    "35bgmzxj    evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the",
     '35eknxo5        search answers where there is no root.',
     '35flic2x    z : array (F32/F64/C64/C128)',
     '35hsmo63Percent point function (the inverse of cdf) of the chi distribution, as scipy.stats.chi.ppf(q, df, loc=0,',
@@ -1143,6 +1148,7 @@ _DOC_LINES = (
     "37nfgilt    vector-Jacobian product, float64, by the derivative of the table's own polynomials. Of a",
     '37ognhxt        The reference distribution, by its name in this module.',
     '37qruvhp    scale=1): c z^(c - 1) exp(-z^c) / scale; 0 outside the support.',
+    '37rhyovt    dictionary (the dictionary alone with return_code=False). A dict_init is a setting of the model, which keeps its',
     '37smbzq3    n_event : I64',
     '37tbdsdwThe angles of rotations in radians, from 0 to pi, Rotation.magnitude. Example: rotation_magnitude([0, 0, 1, 0])',
     '37ufff2z    min_path : int, default=1',
@@ -1158,6 +1164,7 @@ _DOC_LINES = (
     '3a7filqk        The offset.',
     '3a7h2kk6Percent point function (the inverse of cdf) of the kappa 3 distribution, as scipy.stats.kappa3.ppf(q, a, loc=0,',
     '3aao3o7t        answer by name.',
+    "3acgekdt    intervals are halved next is decided on the host from each round's sums, and the answer, the program's values",
     '3ahrxywk    args : tuple or list, default=[]',
     '3ai3dp5c        The transform, or an array of transforms along its last axis, real.',
     '3aibb3y5    library uses; float64 or integer input gives float64. Example: expit([-1.0, 0.0, 1.0]) is [0.2689414213699951,',
@@ -1225,6 +1232,7 @@ _DOC_LINES = (
     '3cemwldt        With return_times: (n_sizes, n_folds) fit seconds.',
     '3ckhozv6        The window, float64 (Nx,).',
     '3cmf6lwk    roots : array (F64)',
+    '3cpkehmp    there. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1,',
     '3cpqrp3w        example:<name> for a shipped one (example:ridge, example:seq-transformer, ...).',
     '3cr4pkey        The risk aversion, positive; not used with target_return.',
     '3crvvs4aLog likelihood of the Yeo-Johnson transform at lmb (scipy.stats.yeojohnson_llf): -n / 2 log(var(transformed)) +',
@@ -1328,6 +1336,7 @@ _DOC_LINES = (
     '3g3li42r        The derivatives, as jn.',
     '3g6gqb4k        The ratio: NaN without a case, inf without one among the controls.',
     '3g6l5ayb        (D,) forward scale.',
+    '3g7zsiy7    jn_zeros. n and nt are single numbers, read on the host. Example: yn_zeros(0, 1) is [0.8935769662791675].',
     '3gagw4pu    grid : F64',
     '3gbtzcklCumulative distribution function of the negative hypergeometric distribution, as scipy.stats.nhypergeom.cdf(k,',
     '3gculbnw        (strata, bins, levels); NaN for an empty bin, and for a quantile that touches a censored value (the vpc',
@@ -1414,7 +1423,6 @@ _DOC_LINES = (
     "3iz3ttl4    method : str, default='yeo-johnson'",
     '3j5e26py    intercept_points : F64',
     '3j5pyyrz        The order, one whole number.',
-    '3j7eidynThe first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).',
     "3j7evogf        SciPy's list of functions: only None is taken; f_ieqcons answers all of them.",
     '3jd2v5ol    scenarios).',
     '3jdajljzEstimate of the parameters of the Pareto distribution from data, as scipy.stats.pareto.fit(data, floc=, fscale=,',
@@ -1579,7 +1587,6 @@ _DOC_LINES = (
     '3pbdlvk2        The errors in y, f(beta, x + delta) - y.',
     '3pcduwhr    c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].',
     "3pd6vkln        Relative tolerance on the centers' movement that declares convergence.",
-    '3pe232ez    rectangle_min_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is 3.605551275463989, the length of (3, 2).',
     '3pgw357r    hessian_tol : float, default=0.0001',
     '3phsvspxThe chirp z-transform: the z-transform of x at the m points a w^-k of a spiral (scipy.signal.czt), by',
     '3pivposp    q : array (F32)',
@@ -1707,7 +1714,6 @@ _DOC_LINES = (
     "3tim7g65    (window 'boxcar'; None is the boxcar too). The frequencies are float64; the signal and Pxx are float32, computed",
     '3tis5wqn    is missed and every device finds the same bits (SciPy takes the eigenvalues of a companion matrix). Example:',
     "3tknsd4f        Also return each interval's number within its subject (1, 2, ...).",
-    "3tlc6btq    meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef,",
     '3tm3l7cv        The float32 tensor, 2-D.',
     '3tnczwdpMean of the Levy alpha-stable distribution, as scipy.stats.levy_stable.mean(alpha, beta, loc=0, scale=1),',
     '3tndeeenMean of the Rayleigh distribution, as scipy.stats.rayleigh.mean(loc=0, scale=1), elementwise over the broadcast',
@@ -1724,6 +1730,7 @@ _DOC_LINES = (
     '3uaonfv5    bias : array (F32), optional',
     '3uauf4xp    has_rate : I64',
     '3uawhm3d    a tuple of its outputs (A, P, R); an output given only for some arguments is left out otherwise',
+    '3ubgytea    few bounds, kept and answered on the host. Example: rectangle([1, 0], [0, 2]) has the maxes [1, 2] and the mins',
     '3uc66j3z    binom(n, k) beta(k + a, n - k + b) / beta(a, b), 0 <= k <= n, elementwise over the broadcast of the arguments,',
     "3ugomsi6    described below. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by",
     '3uh3ojo4        The probabilities, or any weights: they are normalized to sum to 1.',
@@ -1785,6 +1792,7 @@ _DOC_LINES = (
     '3whcttuo    elementwise over the broadcast of a, b and y. a, b > 0, 0 <= y <= 1 (0 at y = 0, 1 at y = 1); NaN outside.',
     '3wlodmi7    times : array (F64)',
     '3wmv4ucp        trust-constr only: the last barrier parameter (0 without an inequality or a bound).',
+    "3wndqgsz    integrand is evaluated on the library's device, a thread a node of a rule; which boxes are cut next is decided",
     '3wq7oeyv    confidence : float, default=0.99',
     '3wqmvzbz        The estimate of the shape parameter rho (f0 where it is given).',
     '3wquxktc    mojolearn.identical.gemm.int8i32.v1).',
@@ -1962,7 +1970,6 @@ _DOC_LINES = (
     '44vkzlns    window_length : int or None, default=None',
     '44vubbg3    gradient : bool, default=False',
     '452tlbl2        estimator_family their family).',
-    '453aulw4    jn_zeros. Example: ynp_zeros(0, 1) is [2.197141326031017].',
     '453ydqn5    Raises TypeError when neither operand is uint8 codes, ValueError for operands that are not 2-D, for contracted',
     '4543tvimProbability density function of the power log-normal distribution, as scipy.stats.powerlognorm.pdf(x, c, s,',
     '454b7guf    conventions, what holds for every operation there: arrays, optional parameters, answers, errors and lifetimes.',
@@ -1973,6 +1980,7 @@ _DOC_LINES = (
     '45a6osun        The words of the refusal of a name not in the index: {first} stands for the first such name, {unknown} for',
     '45bq55pc    beta0 : array (F32)',
     "45ca6bk2    beta_loss : str or float, default='frobenius'",
+    '45ci2sjy    nodes 3 - sqrt(3) and 3 + sqrt(3).',
     "45cq27h5        checks them ('sterf', 'stev' and 'stevd' need select='a'); every driver word gives the same decomposition by",
     '45g5k2dr    freqs = multitaper_ftest(x, 1000.0, bandwidth=4.0).',
     "45ias7c5        The intervals' level is 1 - alpha, in (0, 1).",
@@ -2116,6 +2124,7 @@ _DOC_LINES = (
     '4btvfmo5        residuals).',
     '4bucy56g    (n_samples_X, n_samples_Y) float32 matrix of the distance between each row of X and each row of Y, or of X with',
     '4buziwxz    drawn at random. Example: bws_test([1, 2], [3, 4]) has statistic 1.6875 and pvalue 1/3.',
+    "4bvufdyn    which do not change an answer, are quad's alone. The integral is computed in 64-bit arithmetic. The integrand is",
     '4bxoturv        the fitted model is checked on both sides. For an estimator whose answer is its fit (IPWEstimator,',
     '4bzibpua    stats.beta.logsf(0.25, 1.0, 1.0) is log(0.75).',
     '4bzietp3    eps_or_k : float or int',
@@ -2329,6 +2338,7 @@ _DOC_LINES = (
     '4iyj73r3    effective_rank : int, default=10',
     '4izxetjg        Normalised prediction discrepancies; NaN for an omitted observation.',
     '4j26jppv        The axis or axes along which a sample runs (an int, a tuple of ints, or None, which flattens the array).',
+    '4j2nvzns    polynomial that has the numbers as its zeros and leads with 1. How many leading zeros there are decides how long',
     '4j2q7itk    one result object with the attributes quantiles, cdf, sf, n, d',
     "4j2s7rluThe impulse response of a system given by name, what the impulse() of SciPy's system classes answers: impulse's",
     '4j3mejjf    has no use for (a formula, a bracketed root, a parameter that is held) changes nothing, and a warning names it.',
@@ -2398,6 +2408,7 @@ _DOC_LINES = (
     "4kvov5mc    revised simplex method with Bland's rule (or, with options={'bland': False}, the most negative reduced cost);",
     '4kvrrkmw    returns it as a sparse matrix of that format. Example: P = make_sparse_spd_matrix(20, alpha=0.9,',
     '4kwicw7k        The name of the method that ran.',
+    "4kwt77oa    category that was not in the fit is answered by woe_binning's cat_unknown. The binning, a table of bins of",
     '4l2nkzqx        Relative tolerance on the stress that declares convergence.',
     '4l2w6vr3    hi : array (I8)',
     '4l42d6di    x : array (F64/C128)',
@@ -2462,6 +2473,7 @@ _DOC_LINES = (
     '4ni4wjgw    1. Example: clarkson_woodruff_transform(A, 200, rng=1) for A of shape (15000, 100) has shape (200, 100).',
     '4ni7jkfn        The points on each side of the grid.',
     '4nkj5qwg    2^-17 of the parameter on both sides, an error of about 1e-10. With dist and args there is no domain. Example:',
+    '4nkml2ys    Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1],',
     '4nns3kzu    data : array (F32)',
     '4noeoijl        same.',
     "4npqxnlh        As LinearNDInterpolator's.",
@@ -2578,7 +2590,6 @@ _DOC_LINES = (
     '4rvzxtou        2.2e-14 times this, as the part of a barycentric weight that may be missing from 0 or above 1, and also as a',
     '4rx3h5hh    x : array (F32)',
     '4rxopgr4        The condensed distances.',
-    '4ryds4tb    (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0,',
     '4s3hr5q3    a tuple of its outputs (coef, n_iter, intercept); an output given only for some arguments is left out otherwise',
     '4s3x4jip    gammaincc(a, z^c) for c < 0, z > 0, z = (x - loc) / scale. NaN where scale or a is not positive or c is 0. The',
     '4s44kkatPercent point function (the inverse of cdf) of the anglit distribution, as scipy.stats.anglit.ppf(q, loc=0,',
@@ -2670,6 +2681,7 @@ _DOC_LINES = (
     "4vfnsxe5        A mapping from each variable's name to its array.",
     '4vfx4q4g    fit_type : int or None, default=None',
     '4vhz5drz    n_features : int',
+    "4vii4sqv    number a covariate of the fitted model, are read on the host, where the model's coefficients are kept; the rows",
     '4vjgnpm2    relative precision and the result is (k, idx, proj), k the rank found: columns are taken, each time the one with',
     '4vldrjvb    fp : array (F64)',
     '4vms5oxt    smooth : float, default=0.0',
@@ -2764,6 +2776,7 @@ _DOC_LINES = (
     '4ynizcrx    [[1, 0], [0, 0]] with 5 at (1, 0) it is [[1, 0], [5, 0]].',
     '4ynxbvt5    scipy.stats.exponweib.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the',
     "4yoxpbyt        What the ode object's set_integrator chose; None is SciPy's default integrator, 'vode' by the Adams methods.",
+    '4yp4eavd    functions have there. m and n, which say how many rows the answers have, are read on the host; z is read where',
     "4ypfnjub        SciPy's Jacobian of f_ieqcons: only None is taken; the program's own is used.",
     '4yqndvkb    relative. Example: exp1(1.0) is 0.21938393439552026.',
     '4ys2gstq    n_classes); return_distributions=True adds p_c, (n_classes,), and p_w_c, (n_features, n_classes). The numbers',
@@ -2802,6 +2815,7 @@ _DOC_LINES = (
     '4zo3ip55    right of the last, zeros elsewhere. A 1-D array is one row, a number a 1 by 1 block; arrays of more than two',
     '4zorpwvz        The label ranking loss.',
     '4zotshen    module is taken by its name. What is not given in known_shapes, known_loc and known_scale is fitted: the data by',
+    "4zpyvlpsWhether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. The degrees are",
     "4zqcsayb        The vertices of the points' regions, one list after another, each ascending.",
     '4zs7ood5    baseline_cumulative_hazard : array (F64)',
     '4ztllryk    profile_version : I64',
@@ -2828,6 +2842,7 @@ _DOC_LINES = (
     '52cmsgl3        (batch, points).',
     "52drfh6z        ill-defined ...' UndefinedMetricWarnings (zero_division='warn').",
     '52e2o4zc    max_bin_n_event : int or None, default=None',
+    "52e7fskf    given: no array of data is involved. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.",
     '52hf2vhuEstimate of the parameters of the Pearson type III distribution from data, as scipy.stats.pearson3.fit(data,',
     '52huecjn        The repeated median slope (a scalar with axis=None).',
     '52i2cosj    max_eps : float',
@@ -2899,7 +2914,7 @@ _DOC_LINES = (
     '54z4dcay        read when tol is given.',
     '5525a6nh        The input array, 1 to 8 dimensions. A complex one is filtered part by part by the linear filters; the',
     '552sui6l    of the spline through the data. SciPy yields them one by one; here they come together. A round adds knots one at',
-    '553pn77y    1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is',
+    '554bsdwl    and the distances stay, where x lies. Example: rectangle_max_distance_point([1, 1], [0, 0], [[2, 2], [0.5,',
     '554cwtlb    type : int, default=2',
     '5555yavg        Cumulative probability, in [0, 1] (array_like).',
     '556blns4    w0 : float, default=0.01',
@@ -2967,7 +2982,6 @@ _DOC_LINES = (
     '57eyoql7        The times of the rotations, (N,).',
     '57gxd6ll    loc=0, scale=1): log(cdf) below the median and log1p(-sf) at or above it, as SciPy forms it, elementwise over',
     "57hxnk2f    multiplicity, for which rtype's one of them stands (SciPy 1.18 reads rtype and takes the first whatever it",
-    '57i743dm    [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0.',
     '57jlisnn    acond : F32',
     '57k2lcct    tol : float, default=1e-10',
     "57nfb2et        The spline's order, 0 to 5.",
@@ -3055,6 +3069,7 @@ _DOC_LINES = (
     '5ddkqrmh        The PSI.',
     '5ddsbf3j        The second input, the same rank as in1.',
     '5dizy3cwRandom draws from the Nakagami distribution, float64, with the arguments of scipy.stats.nakagami.rvs(nu, loc=0,',
+    '5djawp7x    there.',
     "5djgtti7    method : str, default='fisher'",
     '5djlizne    and fun are float32, so a relative tolerance below 2.4e-7 is taken as that, and near a minimum whose value is',
     '5dk3wls4    n_iter_ : I64',
@@ -3180,7 +3195,6 @@ _DOC_LINES = (
     '5hstkaccLogarithm of the density of the Laplace distribution, as scipy.stats.laplace.logpdf(x, loc=0, scale=1), formed',
     '5ht76zgq        The events.',
     '5htvy3xf    solver : None, default=None',
-    "5hu2id3v    window's elements times the weights, in the weights' row-major order.",
     '5hu55ud6Estimate of the parameters of the log-normal distribution from data, as scipy.stats.lognorm.fit(data, floc=,',
     '5hvudu6o    rounded once. In a recording mojolearn.ops Session b carries gradients with respect to coefficient, points and',
     '5hy6urdc        The steps when t is not given; None is 100.',
@@ -3207,7 +3221,6 @@ _DOC_LINES = (
     "5imkccge    the skewness, 'k' the excess kurtosis, answered in that order (one letter answers one array).",
     '5imyzmlz        Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the',
     '5ing5pb4        Regularization against dominating bins, >= 0: the binning maximizes the total IV minus gamma times the',
-    '5iq5ozqw    25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].',
     "5is3bdn2The uplift curve of a ranking by predicted uplift (causalml's get_cumgain shape).",
     "5isciovh        'reflect' (or 'grid-mirror'), 'mirror', 'wrap' and 'grid-wrap'.",
     '5itw76no        The true targets the metric compares the response with: labels (numbers or texts) or values, read as',
@@ -3250,7 +3263,6 @@ _DOC_LINES = (
     '5kluuzq7        Length of the path: alpha_min / alpha_max = eps.',
     '5kndt6w6    not positive. The same bits on every device. Example: stats.argus.cdf(0.6, 1.0) is 0.4325341942678 to thirteen',
     "5kqtos3x    interior-point method ends with a crossover, as HiGHS's does: its interior answer is moved to a vertex of the",
-    '5kqtybaf    n_paths, m) for arrays. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as',
     '5kr4dwgv    MOJOLEARN_LIB_DIR) loads the same fitted model and answers the same call. Returns the check report as JSON text:',
     '5krcn5bp        (nodes, out_channels), float32.',
     '5krt3gn2    the support. Example: stats.landau.pdf(-0.28748648) is 0.2809 (to four digits).',
@@ -3286,7 +3298,6 @@ _DOC_LINES = (
     '5lmeqqyb    s, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: z^k / (1 + z^s)^(k / s) for z > 0,',
     '5lp2k7f7        The vector, one number an unknown.',
     '5lpcp7hcThe gradient of a number in x and args, given its gradient in the answer of derivative, jacobian or hessian',
-    "5lpsk4vp    kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).",
     '5lr5mzbrMedian of the Gibrat distribution, as scipy.stats.gibrat.median(loc=0, scale=1): ppf(0.5).',
     '5lr5n5or    cols : U8',
     '5ls53hx4    gd : F64',
@@ -3336,7 +3347,6 @@ _DOC_LINES = (
     "5nfanofm        The normal variable's values.",
     '5nfke5ee    3, 2]) is [[1]].',
     '5ngvyrob    over two GPUs reports two.',
-    '5nh2d5tg    (scipy.special.jnp_zeros). As jn_zeros. Example: jnp_zeros(1, 1) is [1.8411837813406593].',
     '5nhbx2f4    constr_penalty : F32',
     '5nhedrbk    report : str or None, default=None',
     '5nhtpntf        / 4)^(-1 / (d + 4)), or a number, the factor itself. A function is not called back: pass its value.',
@@ -3428,6 +3438,7 @@ _DOC_LINES = (
     '5qmo7w74    1, where the mean does not exist (SciPy answers inf there), elementwise over the broadcast of df, loc and scale,',
     '5qoilekr    NaN where scale is not positive. The same bits on every device. Example: stats.maxwell.cdf(1.0) is erf(1 /',
     '5qrhityc    solution).',
+    "5qrqhpyj    float64, the same bits on every device. The rectangle's few bounds are kept on the host; the points are read,",
     '5qts6rwe        The points (xl, xm, xr).',
     '5qvg4dkx        The weight of the curvature, not negative; None chooses it by cross-validation.',
     '5qw4mb3zInverse survival function of the Weibull maximum distribution, as scipy.stats.weibull_max.isf(q, c, loc=0,',
@@ -3668,6 +3679,7 @@ _DOC_LINES = (
     '5yreb2llMedian of the gamma distribution, as scipy.stats.gamma.median(a, loc=0, scale=1): ppf(0.5). Example:',
     '5ysqwikoThe gradients of gat_conv: grad_x, grad_weight, grad_att_src, grad_att_dst (each (1, heads, out_channels)),',
     '5ytpfb7s        iirpeak, iircomb, gammatone, findfreqs, band_stop_obj) are computed on the CPU whatever device is given: no',
+    '5yuaicaiThe Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. n is one number,',
     "5yuif4zi    ftype : str, default='iir'",
     '5yutyh72    info): x (N,) in float32; info 0 when norm(b - A @ x) reached max(rtol * norm(b), atol), else the number of',
     '5yvf2r7t    xtol : float or None, default=None',
@@ -3720,6 +3732,7 @@ _DOC_LINES = (
     '62kzwu3d        The intercept: a number or a one-element array.',
     "62nbx6p3        The search: 'differential_evolution', SciPy's default.",
     '62pfwtnrCumulative distribution function of the generalized inverse Gaussian distribution, as',
+    '62pogwih    settings on the host: one that lies on the device is copied there once, and X is read where it lies.',
     "62ql4zan    by groups, so the entries kept can differ from SciPy's; L and U are CSR. Raises RuntimeError when a pivot is",
     "62qnlzfo    column and vendor, the schema it serves and its verify table's.",
     '62qxrizs    a tuple of its outputs (b, bp, bi, bip); an output given only for some arguments is left out otherwise',
@@ -3941,6 +3954,7 @@ _DOC_LINES = (
     "6cfqvqq4        ends at a level of its own: the answers have the values' shape, broadcast with a, b and the arrays of args.",
     '6cg34dah    eps_abs : float, default=0.0001',
     '6cgbivkm        The density of the frequency grid the error is taken on.',
+    '6cgcv3ul    says how long the answer is, is read on the host.',
     '6cgwbb62    steps : int, default=3',
     '6cgwe23aProbability density function of the generalized gamma distribution, as scipy.stats.gengamma.pdf(x, a, c, loc=0,',
     '6clax3p2    hess : str or None, default=None',
@@ -4031,7 +4045,6 @@ _DOC_LINES = (
     '6fhbnnlk    3]) is [0.0375, 0.0375].',
     '6fm5hpvh        The covariates are the running sums of the changes (0 before the first).',
     '6fmewiro        The mean normalized discounted cumulative gain.',
-    '6fnhtpcv    arrays in that order (scipy.special.bi_zeros). As ai_zeros. Example: bi_zeros(1) is ([-1.17371322],',
     '6fnilib6Probability density function of the Gompertz distribution, as scipy.stats.gompertz.pdf(x, c, loc=0, scale=1): c',
     "6foie24l        For each variable the names of its axes with commas between them, '' for a number. None names them dim_0,",
     '6fp4axqz        The standard deviation of the normal distribution.',
@@ -4046,6 +4059,7 @@ _DOC_LINES = (
     '6fy2gboe    grid_resolution : int, default=100',
     '6fzwcsus    the ones scikit-learn draws for the same seed. Example: X, y = make_friedman2(n_samples=200).',
     '6g2xs2ncBring a sample from the unit hypercube to other bounds (scipy.stats.qmc.scale): sample * (u_bounds - l_bounds) +',
+    "6g2y6veh    high. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the",
     '6g3avhuy        The highest frequency kept.',
     '6g3qaemm    as sklearn.utils.gen_even_slices. Returns an int64 array of one row [start, stop) a slice, counted from 0',
     "6g5mm2qs    each pair of intervals (for unequal spacings, SciPy's weights); for an even number of samples the last interval",
@@ -4057,7 +4071,6 @@ _DOC_LINES = (
     '6gf5kzzwInterval with equal areas around the median that holds the fraction confidence of the Lomax (Pareto of the',
     '6gfbnbur    scipy.stats.triang.logcdf(x, c, loc=0, scale=1); -inf below the support.',
     '6gfxyy4b    f0=0, floc=0) is (0.0, 0.0, 5.0) to three places.',
-    '6ggf3t57    Example: roots_sh_legendre(1) is ([0.5], [1]).',
     '6gh4srvb    check_finite) for an infinity or NaN. Example: svdvals([[3, 0], [0, 4]]) is [4, 3].',
     '6gh5eh4k        solved by branch and bound over the dual simplex method (branching on the variable farthest from an allowed',
     '6ghi42dx        does not widen it, as in NumPy 2), else float64. NaN for NaN.',
@@ -4065,7 +4078,6 @@ _DOC_LINES = (
     '6gjdxx57A linear operator of shape (M, N) by its products, what LinearOperator(shape, matvec, rmatvec, args=...) holds:',
     '6gjvjyk5    the broadcast arguments (scipy.special.hyp0f1), of real arguments. NaN at v = 0, -1, -2, .... About 1e-14',
     '6gknmrxr    a tuple of its outputs (chi, loc, scale); an output given only for some arguments is left out otherwise',
-    '6gm53gif    (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].',
     '6gmc6rvo    nperseg : int or None, default=None',
     '6gmlooe2Estimate of the parameters of the double Weibull distribution from data, as scipy.stats.dweibull.fit(data,',
     "6gmrfvip    dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p",
@@ -4193,7 +4205,6 @@ _DOC_LINES = (
     '6k5h67d3    a tuple of its outputs (metric_values, thresholds); an output given only for some arguments is left out otherwise',
     '6k5iqykh    leaves a weighted sum of squared residuals below s (within a thousandth), or that has nest knots, or the knots',
     '6kddvlsa    a tuple of its outputs (z0n, y0pz0n); an output given only for some arguments is left out otherwise',
-    '6kdy7tj2    / 2.',
     '6khkc3lr    OptimizeResult: x, fun, nit, nfev, njev, success, message, minimization_failures, and jac, the gradient at x',
     "6kmqvq7k    weights (Q,), float64, the weights' sum the cell's volume. On the interval, the square and the cube the",
     '6kmrqgvl    ranks : entry',
@@ -4410,6 +4421,7 @@ _DOC_LINES = (
     '6ryaz7sf        The fraction of the day of the UT1 Julian date, in any shape; a single value is used for every point.',
     '6rzx554v        The state, empty.',
     '6s3ess7eInterval with equal areas around the median that holds the fraction confidence of the log-Laplace distribution,',
+    '6s4mk6f5    5.520078110286311].',
     "6s67algy    mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes y, x, then args' numbers, and",
     '6s6jp37c    ndigit : int or None, default=None',
     "6s6txjfq    'same' or 'valid' and method 'auto', 'direct' or 'fft' as convolve. Real inputs of float32, float64, integer or",
@@ -4439,6 +4451,7 @@ _DOC_LINES = (
     '6sviliwi        draws, on every device, and another seed gives others. None is the fixed seed 0. Also takes a',
     '6swvcndp        Why the solve ended, 0 to 7.',
     '6syc4cea    with_std : bool, default=True',
+    '6syotie2    the host: v says how long the answers are. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).',
     '6szldrhe    x : float',
     "6szvpu6u    (M, K) and Vh (K, N), K = min(M, N); compute_uv=False gives s alone (linalg.svdvals' values). a may be a stack",
     '6szwtzjx        ReplaceTinyPivot, SolveInitialized, RefineInitialized, ILU_Norm and ILU_FillTol are taken and change',
@@ -4487,7 +4500,6 @@ _DOC_LINES = (
     '6uyc32gh        Percent of successive differences above 50 ms.',
     "6uyphk55        The parameter whose sensitivities are answered: 'volumes', 'flows', 'partition_coefficients',",
     "6uzsuljo        Which shifted eigenvalues `which` refers to with sigma: 'normal', 'buckling' or 'cayley'; the last two need",
-    '6v2ed656    int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is',
     '6v2midadCumulative distribution function of the inverted Weibull (Frechet) distribution, as',
     "6v3xoepnThe partial derivative of a surface as another surface, SciPy's BivariateSpline.partial_derivative(dx, dy): its",
     "6v4xvja7        The points' coordinates, 1-D.",
@@ -4739,7 +4751,6 @@ _DOC_LINES = (
     '74pfpqyfThe modified Bessel function of the second kind at a real order, K_v(z), element by element over the broadcast',
     '74qp4yr2        The concentration of each sample.',
     '74rfongy        The first bound of a random step in each variable.',
-    "74siaygb    time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').",
     '74ssqfca    header : U8',
     '74ubcanc    true residual at the end. Example: bicg([[4, 1], [2, 3]], [1, 2]) is ([0.1, 0.6], 0).',
     '74xjb2ow        Most iterations.',
@@ -4777,7 +4788,6 @@ _DOC_LINES = (
     '764nr3hq    calibrate_p : bool, default=False',
     '765wx4hf    + z^2)) / 2), z = (x - loc) / scale. NaN where scale, a or b is not positive. The same bits on every device.',
     '766cp4ul    directly, so a density below the float64 range keeps its logarithm; -inf outside the support.',
-    '767ifh5r    -0.5, 0.16666666666666666, 0.0, -0.03333333333333333].',
     '76acogvh    input is converted once), and a one-element A of fewer than two dimensions gives [[sqrt(a)]]. Raises LinAlgError',
     "76apptuj        R: (M, N) for 'full', (K, N) for 'economic' and 'raw'; for 'r' the one-item tuple (R,), R (M, N), or with",
     '76cqmbfd        One-hot ground truth.',
@@ -4817,7 +4827,6 @@ _DOC_LINES = (
     '77gmzdmkThe transfer function of a state-space system from one of its inputs (scipy.signal.ss2tf): num, one numerator a',
     '77jizbnq    keeps their dtype) and summed in float64 in one fixed order, so the same bits come out on the CPU and on every',
     '77kcifih        The shape of the draws, which loc, scale and args broadcast to; None is their own broadcast shape.',
-    '77nitj3j    jn_zeros. Example: yn_zeros(0, 1) is [0.8935769662791675].',
     '77ok4uaq    a tuple of its outputs (quotient, remainder); an output given only for some arguments is left out otherwise',
     '77q3f5us    V : array (F32)',
     '77s2sd6zLogarithm of the density of the Crystal Ball distribution, as scipy.stats.crystalball.logpdf(x, beta, m, loc=0,',
@@ -4849,7 +4858,6 @@ _DOC_LINES = (
     '7aewmpyj    0.75], floc=0, fscale=1) is (-1.0, 2 / log(2), 0.0, 1.0).',
     "7afdm64p        The intervals, (n_params, 2); of a multinomial result's params (K - 1, n_regressors, 2).",
     '7agpywwa    float64. Example: stats.normal_inverse_gamma.logpdf(0, 1) is -1 - log(2 pi) / 2.',
-    '7agtczo4    polynomial that has the numbers as its zeros and leads with 1. Example: poly1d_coefficients([1, 2], r=True) has',
     '7ai64js6    average : str or None, default=None',
     '7ais24k3    x_squared_norms : array or None, default=None',
     '7ajehqxb        The Generator to draw from (its next stream); None is one default Generator(0) for the whole program, which',
@@ -4912,7 +4920,6 @@ _DOC_LINES = (
     '7cbyx5hv        The matrix, square, with a nonzero diagonal: a CSR, CSC or COO matrix, or a dense array (its nonzeros are',
     '7ccdlflw        The Tweedie power: 0 normal, 1 Poisson, 2 Gamma, (1, 2) compound, >= 2 or <= 0 the rest; (0, 1) is refused',
     '7cdz4pvm        The expected (development) sample, one row per record.',
-    "7ce4ecql    digits, and a weight below float64's range is 0. As roots_jacobi. Example: roots_genlaguerre(2, 1.0) gives nodes",
     "7cf7rgkp    singular shape matrix is taken as with pdf's allow_singular. The same bits come out on the CPU and on every GPU.",
     '7cfnnl2oStandard deviation of the half-normal distribution, as scipy.stats.halfnorm.std(loc=0, scale=1): the square root',
     '7cfzaelx    differentiated nu times, one constant piece of zeros where nothing is left. Example: ppoly_derivative([[1], [0],',
@@ -5021,6 +5028,7 @@ _DOC_LINES = (
     '7fm3h7fl    up : int',
     '7fmou56b    niter : int, default=100',
     '7fppfxiq    7]].',
+    '7fqihwqs    the host.',
     '7fr4be6c    balanced_tree : bool, default=True',
     "7frarhxuWhat set_solout(solout) of SciPy's ode sets: a function called after every step. The integration runs in the",
     '7fskpdqg        With mu=True: the sum of the weights, pi / 2.',
@@ -5034,12 +5042,14 @@ _DOC_LINES = (
     '7fyrbr3iRandom draws from the Mielke beta-kappa (Dagum) distribution, float64, with the arguments of',
     '7g2kx7fe    prefix : array (F32), optional',
     '7g3djubv    transposed : bool, default=False',
+    "7g3omgv3        on the host, where the times decide the solver's steps.",
     "7g3thzpm        the problem is solved as given), disp (False), bland (with 'simplex' only: True, the default, the first",
     '7g4lk7dl    n_iters : I64',
     "7g6ajq2v    is at most (8 log2(n) + 12) eps of the line's own, eps = 2**-23 (about 1.2e-7); when n has a prime factor above",
     '7g6bqmdlDifferential entropy of the hyperbolic secant distribution, as scipy.stats.hypsecant.entropy(loc=0, scale=1).',
     '7gbgpxn6The triangular window whose ends are zero (scipy.signal.windows.bartlett). Example: bartlett(5) is [0, 0.5, 1,',
     '7gcj6ix2    f_params : array (F32), optional',
+    '7gdeuamz    distance is a number there. Example: rectangle_max_distance_rectangle([1, 1], [0, 0], [[5, 5], [4, 3]]) is',
     "7gdu7qr6        n_events * variance_matrix @ r_i + params (R's cox.zph).",
     '7gjkuxkw    identity_claimed : I64',
     "7gm62zs5    dtype : str, default='float64'",
@@ -5074,6 +5084,7 @@ _DOC_LINES = (
     '7hkf3fj5        The JSON text of the previous default (a JSON string).',
     '7hl22aik        line holding NaN or +inf, or of only -inf (as SciPy).',
     '7hl4wcd6        rearrangements are the same on every call, where SciPy draws new ones; pass an int of your own for different',
+    '7honaltn    arrays (scipy.special.riccati_yn). n and x are single numbers, read on the host: n says how long the answers',
     '7hpaxnp4    Example: tanhm([[0, 1], [-1, 0]]) is tan(1) times A, [[0, 1.5574], [-1.5574, 0]].',
     '7hqm2xzs    CPU and on every GPU. A singular A has no logarithm: the call warns (RuntimeWarning), as SciPy does. Differences',
     '7hsqyylv    leafsize : int, default=10',
@@ -5081,7 +5092,6 @@ _DOC_LINES = (
     '7htsj7in    stats.t.cdf(1.0, 1.0) is 0.75.',
     "7hunpi2s    1), [1, 1, 1])'s output is [[0], [1], [1.5]].",
     "7huwzjrk        5000), disp; another key is SciPy's OptimizeWarning.",
-    '7hvtdnjo    n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].',
     "7hwlgluz        btol norm(b), or norm(A' r) <= atol norm(A) norm(r).",
     '7hxem727        The number of frequencies, equally spaced from 0 up to (not including) fs / 2, or fs with whole=True; or the',
     '7hxmnm5a        The function: a UserObjective whose program takes one number.',
@@ -5103,6 +5113,7 @@ _DOC_LINES = (
     '7iqeh6gp        The elements, two a uint8, the first in the low four bits.',
     '7iqoje6rRigid transforms that only turn, RigidTransform.from_rotation. Example: of no turn it is the unit matrix.',
     '7iqumjat        The image to label, 1 to 3 dimensions.',
+    '7irpvtq6    (scipy.special.jnp_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: jnp_zeros(1, 1)',
     '7itljc2z        accepted value gives the same answer: the transform runs over every core of the CPU (all of a GPU) whatever',
     '7ituyq2qLogarithm of the cumulative distribution function of the Landau distribution, as scipy.stats.landau.logcdf(x,',
     '7iu7tc3j    nu : int, default=0',
@@ -5308,7 +5319,6 @@ _DOC_LINES = (
     '7ppchqhg    probabilities : array (F64)',
     "7ppsavkhMoments of the discrete Laplace distribution by letter, as scipy.stats.dlaplace.stats(a, loc=0, moments='mv'):",
     '7pqxogsu        stay positive.',
-    '7pssphuy    high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. Example:',
     '7pszm2oe    first +inf).',
     '7ptfr766        Multiplies the shifted features: one positive number, one per feature, or None for uniform draws in [1,',
     '7puqe7dj    of the support. NaN where p is outside (0, 1). The same bits on every device. Example: stats.logser.pmf(1, 0.5)',
@@ -5317,6 +5327,7 @@ _DOC_LINES = (
     "7pygphifCompute the L1 distances between the vectors in X and Y (scikit-learn's manhattan_distances): the sum of",
     '7pymw2xc    scipy.stats.vonmises_line.ppf(q, kappa, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q',
     '7q2rtbei    gfun : float or estimator',
+    '7q32n2dt    of q and m, at most 251). m and q are single numbers, read on the host: they say how long the answer is.',
     '7q33jsyd        Target values, (n_samples,) or (n_samples, n_targets).',
     '7q43flsp    sklearn.utils.sparsefuncs.csc_median_axis_0; for a dense array it is median(X, axis=0). float32. Example: the',
     '7q45bv7f    lie one between two neighbouring roots of its derivative and are closed in by halving; a piece that is zero',
@@ -5344,6 +5355,7 @@ _DOC_LINES = (
     '7qvp7tzaEstimate of the parameters of the cosine distribution from data, as scipy.stats.cosine.fit(data, floc=, fscale=,',
     '7qw7lj3m    integral : entry',
     '7qwd3kvj    scipy.stats.gumbel_r.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole',
+    "7qwkuqmn    integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is",
     '7qwletrs    c, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: (1 - exp(-z^c))^a, z = (x - loc) /',
     '7qwsgelz    scipy.stats.weibull_min.ppf(q, c, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0,',
     '7qwwenzf    taken as float32 and summed in float64 in one fixed order, so the same bits come out on the CPU and on every',
@@ -5377,6 +5389,7 @@ _DOC_LINES = (
     '7s3bmzql        The data, (len(x), len(y)).',
     "7s3txo4xThe features whose information value is within bounds, highest first (optbinning's BinningProcess selection on",
     "7s4o3miq        n_features) is the Gram matrix itself, used in place of X'X, in float32.",
+    '7s4skk74    is ([0.5], [pi]).',
     "7s5oxund    is one over two variables, taken by a quadrature with a fixed step: nothing is drawn, where SciPy's answer",
     '7s6nmv3y    reached, 1 a terminal event, -1 the step fell below the spacing of numbers), message, success. y0 of shape (B,',
     '7sbaujl6        Also return the number of pairs in each bin.',
@@ -5549,6 +5562,7 @@ _DOC_LINES = (
     '7yfqrpveThe simplices of a Delaunay triangulation that hold given points (scipy.spatial.tsearch(tri, xi)). tri is the',
     '7yg6ohlk    variance : F64',
     '7yhcbx6w    error_if_nonfinite : bool, default=False',
+    '7yhi7ux2    host: v says how long the answers are. Example: lmbda(0.5, 1.0)[0] is [sin(1)].',
     '7yhnddho        Semi-major axis (m).',
     '7yigr4ck        the call then returns it.',
     '7yjujbcn        The xi correlation (a scalar for 1-D samples), NaN for a constant y.',
@@ -5714,7 +5728,6 @@ _DOC_LINES = (
     'a6lrxi42        The signal; float32 is answered as float32.',
     'a6mfwj72Negative log likelihood of a sample under the Bradford distribution, as scipy.stats.bradford.nnlf(theta, x):',
     'a6nppjwn    constant first, m the order of q (at most 512), n the order of p (None: len(an) - 1 - m). p and q are answered',
-    "a6oulwd5    below color_threshold. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25,",
     'a6pgvxje    program (x - 2)^2 gives 2. Each evaluation chooses the next; a program that holds an array of data is evaluated',
     'a6pxhoek    scipy.stats.loglaplace.logcdf(x, c, loc=0, scale=1); -inf below the support.',
     'a6qatkox    clean_up : bool, default=True',
@@ -6060,7 +6073,6 @@ _DOC_LINES = (
     'ajxhxypf    x^k the sum of grad_coef times the coefficients of other^k. (The gradient in other is grad_coef correlated with',
     "ajxvlcot        answers. Several vectors, n and x's rows are broadcast together.",
     'ajxwgp4o    as booleans. Example: pointbiserialr([0, 0, 1, 1], [0, 1, 2, nan]) has correlation 0.8660 and pvalue 0.3333.',
-    'ajyodsei    (scipy.special.fresnelc_zeros).',
     'ajywxfzr    sklearn.utils.sparsefuncs.incr_mean_variance_axis; a NaN is left out. Returns (means, variances, n). float32.',
     'ajyy34qr        Packed fingerprints: integer words of any width (uint8 rows from numpy.packbits, uint16, uint32 or uint64',
     'ak2c3d4b        Whether Z is a linkage matrix.',
@@ -6075,6 +6087,7 @@ _DOC_LINES = (
     'akaismgmLogarithm of the density of the trapezoidal distribution, as scipy.stats.trapezoid.logpdf(x, c, d, loc=0,',
     'ake62arx    (mu, kappa), float64: mu the direction of their mean, kappa the concentration, between 1e-8 and 1e9, whose mean',
     'akeqtefz    x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed order; inf where a value is outside',
+    'akgeqzno    host. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).',
     'akhrpq2o        True: X is taken as centred.',
     'akhznvbz    device. Example: stats.bernoulli.pmf(1, 0.25) is 0.25.',
     'akibqgkv    power between 0 and 1 of a matrix whose zero eigenvalue has too few eigenvectors, which has none. Raises',
@@ -6129,6 +6142,7 @@ _DOC_LINES = (
     'alrndzkb    other, the optimum of a linear program solved by the dual simplex method. The values and weights are taken as',
     "alskcloaThe least-squares spline of degree k (1 to 5) of one curve on the interior knots t, what SciPy's",
     'alt2szjxLogarithm of the density of the Argus distribution, as scipy.stats.argus.logpdf(x, chi, loc=0, scale=1), formed',
+    'aluzsl53    dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. A',
     'alx3z3hq    R : F64',
     'alz27qv7Cumulative distribution function of the Fisk (log-logistic) distribution, as scipy.stats.fisk.cdf(x, c, loc=0,',
     'am2sc4pm    eAip : entry',
@@ -6241,6 +6255,7 @@ _DOC_LINES = (
     "apouqbwn        The pixels to keep (a value that is not 0), in the image's shape; the graph is over them alone, numbered in",
     "apph5f2g        Minkowski exponent, read by metric='minkowski' (or 'lp'); at least 1.",
     'apqsyzhsMoments of the right-skewed Gumbel distribution by letter, as scipy.stats.gumbel_r.stats(loc=0, scale=1,',
+    'aps7hfrx    1e-14 relative away from the zeros for degrees up to some hundreds. n is one number, read on the host; z is read',
     'apuhou6kReconstruct the image from all of its patches: each pixel is the average of the patches that cover it, the',
     'apvmofoa    l1_ratio : int or float, default=0.5',
     'apvxoyjl        others do not.',
@@ -6255,7 +6270,6 @@ _DOC_LINES = (
     'aq46qx5c        The steepness: a steep point changes the reachability by at least the factor 1 - xi.',
     'aq47vqv2    NaN value gives NaN. Example: energy_distance([0], [2]) is 2.0.',
     "aq72yjrz    convention : str, default='skimage'",
-    'aqb6g6zd    of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.',
     'aqcfjs6l    R : array (F32/F64/C64/C128)',
     'aqcxvpsgThe peaks of a noisy signal by its wavelet transform (scipy.signal.find_peaks_cwt): the maxima that stay in',
     "aqdlqawj    is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a",
@@ -6329,6 +6343,7 @@ _DOC_LINES = (
     'aso2kbsg    scipy.stats.mielke.logcdf(x, k, s, loc=0, scale=1); -inf below the support.',
     'asqckayu        Compute paths from these nodes only: one int (a length-N result) or a sequence (one row per node); None for',
     'asr7eiw7    scaled_residuals : F64',
+    'asrojawy    k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1; m',
     'asrtb2arEnds of the support of the Irwin-Hall distribution, as scipy.stats.irwinhall.support(n, loc=0, scale=1) (NaN',
     'assd765r    transpose_b : bool, default=False',
     'ast2tfu6        0 for the outer circle, 1 for the inner one, (n_samples,).',
@@ -6336,6 +6351,7 @@ _DOC_LINES = (
     "asuaxfwy        SciPy's number of processes. The replicates always run on every core (or on the GPU); the answer does not",
     'asuiuomq    a tuple of its outputs (shape, nnz, data, offsets); an output given only for some arguments is left out otherwise',
     'asv74lhv        mu @ w: a scalar or (B,); NaN when not solved.',
+    'asviatoj    another length for each feature, is an object kept on the host; X is read where it lies.',
     'asvsxs6e    scale=1): the square root of var, +inf or NaN where var is.',
     'asvwhwc7Logarithm of the survival function of the log-normal distribution, as scipy.stats.lognorm.logsf(x, s, loc=0,',
     'aswaz4wu        The square matrix (N, N), or a stack (..., N, N).',
@@ -6400,7 +6416,6 @@ _DOC_LINES = (
     'auw4s65pInterval with equal areas around the median that holds the fraction confidence of the noncentral F distribution,',
     'auwcywpe        x with Q(a, x) = y, of the broadcast shape; float32 when every array input is float32 (a Python number does',
     "auxzmipcMinimize a function by Newton steps solved with conjugate gradients (SciPy's fmin_ncg), float32:",
-    "auyuvfdy    high. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5,",
     'av2mtel2    absolute differences of every row of X and every row of Y (X with itself when Y is None). Example:',
     'av2oxm7y    scores : array (F32)',
     'av3cy77c    that order (one letter answers one array).',
@@ -6428,6 +6443,7 @@ _DOC_LINES = (
     'avpf26wfProbability density function of the kappa 3 distribution, as scipy.stats.kappa3.pdf(x, a, loc=0, scale=1): a (a',
     'avrpqyr3    not read give a warning naming them. Each evaluation chooses the next; a program that holds an array of data is',
     'avrspdcz    ordering : array (I64)',
+    'avsj3542    iv). The binning is an object kept on the host, and the list of features is answered there.',
     'avt7nvzhA 2-D float32 matrix to int8 codes with one power-of-two exponent per row (profile',
     "avtxnqyf        Ridge's `solver`: 'auto' (the default: the closed-form solve, or 'lbfgs' with positive=True), 'cholesky',",
     'avunzdup        Number of objects drawn, an integer in 0 .. M (array_like).',
@@ -6492,13 +6508,11 @@ _DOC_LINES = (
     "axq2a36m    mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and",
     'axq2vn66Median of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.median(c, loc=0, scale=1):',
     'axr3uigj    near (exp(k), 0) and grad_args near y1(0) exp(k), each the derivative of the number the solve answered. A state',
-    'axremdtiThe Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. Example: euler(4)',
     "axti7rfq    error is yv's. Example: spherical_yn(0, 1.0) is -cos(1) = -0.5403023058681398.",
     "axugak7w    (scipy.spatial.cKDTree(data).query_ball_point(x, r, p, eps, workers, return_sorted, return_length)). SciPy's",
     'axuolxk4        zeros.',
     "axxx4jx2    footprint keeps, in row-major order, then extra_arguments' numbers, and answers one value; a Python function is",
     'axzbiule        Must be None (a C caller has no callback to give).',
-    'ay3jvfhl    parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.',
     'ay44j3ts    for a fractional n the Legendre function 2F1(-n, n + 1; 1; (1 - x) / 2), and below x = -1, where it is complex,',
     'ay4aalpx    0.47724987.',
     'ay6jevly    ndtr(-(z / mu + 1) / sqrt(z)), z = (x - loc) / scale > 0. NaN where scale or mu is not positive. The same bits',
@@ -6520,6 +6534,7 @@ _DOC_LINES = (
     "ayreoqr4Mean absolute percentage error (scikit-learn's mean_absolute_percentage_error).",
     'aytwzcws    cvar : F64',
     'ayuegoboFligner-Killeen test for equal variances (scipy.stats.fligner), distribution free when the populations are',
+    'ayujqswx    read on the host. Example: euler(4) is [1.0, 0.0, -1.0, 0.0, 5.0].',
     'ayviywp7    jac : None, default=None',
     "ayvo6ufbThe settings of scikit-learn's get_config that say something about this library, as a dict, with their fixed",
     "ayvzljcl        from 0 or above 1, and also as a distance from the points' box in the units of the coordinates (of their",
@@ -6613,9 +6628,9 @@ _DOC_LINES = (
     'b3cvgo34        Accepted (positive); the dynamic programme has no time limit.',
     'b3dkifmu    the median of all of them. Example: sen_seasonal_slopes([[0, 0], [1, 3], [4, 9]], x_mask=[[0, 0], [0, 0], [0,',
     'b3gi6eqj    order : int, default=8',
+    'b3gpgq5c    1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].',
     'b3ifyir4    make_real_data(x, y, sy=0.5) weighs every y by 4.',
     'b3lnbd52    old_fval : float or None, default=None',
-    'b3odqqm3    float64, the same bits on every device. Example: rectangle_max_distance_point([1, 1], [0, 0], [[2, 2], [0.5,',
     "b3pgp3ym        The starting points of the shifts, (n_seeds, n_features); None: MeanShift's own seeds.",
     'b3pyp4jt    <= z <= b, z = (x - loc) / scale. NaN where scale or a is not positive or b is not above a. The same bits on',
     'b3q4idxk    a tuple of its outputs (covariance, precision, costs, n_iter); an output given only for some arguments is left out otherwise',
@@ -6632,6 +6647,7 @@ _DOC_LINES = (
     'b3z6pansEstimate of the parameters of the Moyal distribution from data, as scipy.stats.moyal.fit(data, floc=, fscale=,',
     'b43x5v6g    complex values, accurate relative to their magnitude. Example: fresnel(1.0) is (0.4382591473903548,',
     'b444gt53        The parameter used: the one given, or one a curve.',
+    'b454txwy    arrays in that order (scipy.special.fresnel_zeros). nt, which says how long the answers are, is read on the',
     'b45xme7j    large logs). Example: stats.t.logpdf(0.0, 1.0) is -log(pi) = -1.1447298858494002.',
     "b46aembuMean Poisson deviance, the Tweedie deviance at power 1 (scikit-learn's mean_poisson_deviance).",
     'b47uu6v4    classes : int',
@@ -6725,6 +6741,7 @@ _DOC_LINES = (
     'b7dazl6yThe matrix as a dense array, entries at one place added. Example: of data [2, 3], indices [1, 0], indptr [0, 1,',
     "b7dnviy2        Each row's risk score (higher: an earlier event expected), e.g. the log partial hazard.",
     'b7dvvgwv        Upper bound on the number of bins (None: max_n_prebins).',
+    'b7fajdkp    is one number, read on the host. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).',
     'b7fbj7bq    produced : str',
     "b7gliygh        ODRPACK's array begins with delta too; the rest of its workspace, which SciPy's work_ind names (copies of",
     'b7he4tgp    is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or',
@@ -6903,8 +6920,8 @@ _DOC_LINES = (
     "bfgcbhre    1e-9. Inside a recording session df has its gradient in x and args, by the program's exact second derivatives.",
     'bfgdlhdd    xnew : array, or tuple of arrays (F64)',
     "bfgzle3e    columns of v, (N, k), each with its entry of largest magnitude positive. which chooses them: 'LM' the largest in",
-    "bfizzkbt    SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).",
     'bfjcyu2iThe Kelvin function ker(x), the real part of K_0(x exp(pi i / 4)), element by element (scipy.special.ker): inf',
+    'bfkpgnji    ([0.89357697+0j], [0.87942080+0j]).',
     'bfktgtov        The time of r0, v0 (s).',
     'bfltkoix    eigenvalues : array (F64)',
     'bfmtj33qDifferential entropy of the noncentral F distribution, as scipy.stats.ncf.entropy(dfn, dfd, nc, loc=0, scale=1).',
@@ -7215,7 +7232,6 @@ _DOC_LINES = (
     'bq4sknow        The upper bound.',
     'bq7pauvyCumulative distribution function of the generalized logistic distribution, as scipy.stats.genlogistic.cdf(x, c,',
     'bq7zqaba    polynomial, so every device gives the same bits; the work grows with the square of n.',
-    "bqa6izrw    64-bit arithmetic. Differences from SciPy: norm is '2', 'max' or None, never a function.",
     "bqbgpjqc    then gives the scales alone. Returns run_odr's Output.",
     'bqbi6l3d    tie_correct : bool, default=False',
     'bqcryvfz    Raises ValueError when A is not square or holds an infinity or NaN. Example: cosm([[0, 1], [-1, 0]]) is cosh(1)',
@@ -7258,7 +7274,6 @@ _DOC_LINES = (
     "brdivkct        A mapping of the file's own attributes.",
     'bre6fw2lMean of the geometric distribution, as scipy.stats.geom.mean(p, loc=0): loc + 1 / p, elementwise over the',
     'brfbo6pl    training_default flags, inference and training availability, products, computes, default_for, the measured',
-    'brfcf3hw    [-2.29443968], [-0.45494438], [0.60195789]).',
     'brgsnnmzThe ends of the numbers an inverse answers, the support method of scipy.stats.sampling.FastGeneratorInversion,',
     "brium2sa    'nchypergeom_wallenius' and 'poisson_binom' are refused, as SciPy's. A density of your own is",
     'brjlvmsq        (out_width,).',
@@ -7426,7 +7441,6 @@ _DOC_LINES = (
     'bx2gz5im    scipy.stats.halfgennorm.logsf(x, beta, loc=0, scale=1); -inf above the support.',
     'bx4tjhfj    of its four blocks (other languages give the blocks as four arguments). separate=True returns ((U1, U2), theta,',
     'bx5dqdze    p, a, b, loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the integral of the density,',
-    'bx5r6n2d    is [1.0, 0.0, -1.0, 0.0, 5.0].',
     'bx63jfmn    frequency : float',
     'bx6lqohf    lmb : int or float',
     'bx6swwncThe mean and variance of each column (axis 0) or row (axis 1) of the data seen before and of X together, as',
@@ -7442,6 +7456,7 @@ _DOC_LINES = (
     'bxfwr3os    scipy.stats.fatiguelife.nnlf(theta, x): minus the sum of logpdf(x, c, loc, scale), float64, summed in one fixed',
     "bxgbxjjk        The value outside the points ('nearest' has a value everywhere).",
     'bxge5275    a tuple of its outputs (train, train_ends, test, test_ends); an output given only for some arguments is left out otherwise',
+    'bxhbo67q    reversed on every axis. Which weights are 0 decides which elements a window has, so the weights are read on the',
     'bxhzz4yl    M : I32',
     'bxi3mga7    fun_args : dict or None, default=None',
     "bxifhcfx        program's after another's; None keeps those. A gradient is taken in it.",
@@ -7478,7 +7493,6 @@ _DOC_LINES = (
     'byn67j6m    z >= 0 (growing with z^(3/2)); for z < 0 relative to the size of the oscillation. Example: airy(0.0) is',
     'bynanuag        Over an axis: the row of each.',
     'bynf3uhaMean of the log-Laplace distribution, as scipy.stats.loglaplace.mean(c, loc=0, scale=1), elementwise over the',
-    'byol4oby    (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].',
     'bypws4fo        The start, (n,), or a batch of them, (B, n).',
     'byrc3qf2Probability density function of the Rice distribution, as scipy.stats.rice.pdf(x, b, loc=0, scale=1): z',
     'byrdz4cd        Where the density is largest; None: it is not known, and center stands for it.',
@@ -7528,6 +7542,7 @@ _DOC_LINES = (
     "c2erpyom    minimize's 'trust-constr' then accepts no iterate that does not meet it, and x0 must meet it; 'SLSQP' does not",
     'c2fvtrd4    std2 : array (F64)',
     'c2hsoddw    place beyond. Example: spence(2.0) is -pi^2 / 12 = -0.8224670334241132.',
+    "c2i5br5l    count n is one number, read on the host; the points are made on the call's device. Example: roots_chebyu(2)",
     'c2ipn7yb    described below; n is an integer, which the search steps past, so hold it with f0. The parameters come in',
     "c2k4bwkd    intercept_scaling| with fit_intercept); the bound is 0.5 / den for loss='squared_hinge' and 2 / den for",
     "c2ke74ns        The simulations' function: n_simulations x n_steps; for mode 'K' or 'L' with edge_correction='border', NaN",
@@ -7666,6 +7681,7 @@ _DOC_LINES = (
     'c6bjs4du    v0_grad : F32',
     'c6bnbpz2    and the others have none, as in scipy.spatial.Delaunay (in the plane and in space, the lowest).',
     'c6bueczc    scipy.stats.gausshyper.nnlf(theta, x): minus the sum of logpdf(x, a, b, c, z, loc, scale), float64, summed in',
+    'c6fmkln6    theta is read where it lies. As sph_legendre_p.',
     "c6hquc7w        The value outside the edges under mode='constant'.",
     'c6hvpmvmLogarithm of the density of the power-function distribution, as scipy.stats.powerlaw.logpdf(x, a, loc=0,',
     "c6hw5wxkThe first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them",
@@ -7707,7 +7723,6 @@ _DOC_LINES = (
     "c7luqbvp        'mean' divides by the sum of the kept targets' weights (with class probabilities each class's term is",
     'c7mkctrs    xi : float, default=0.05',
     "c7nlwrrp        ineqlin's marginals (d fun / d b_ub); the method's dtype; NaN when not solved (infeasible or unbounded:",
-    'c7oyex3u        The times to answer at, two or more, strictly increasing; the first is that of y0.',
     'c7p3nj2i    scale=1): sech(z) / (pi scale); 0 outside the support.',
     'c7plsawaThe exponentially scaled Hankel function of the first kind, hankel1(v, z) exp(-i z), of a real or complex',
     'c7ql3pem    to even. That is IEEE 754 arithmetic in a fixed order, so the product has the same bits on the CPU and on every',
@@ -7741,6 +7756,7 @@ _DOC_LINES = (
     'caq5nghy        array of its own with the same values.',
     'cardlnrhRandom draws from the double Pareto lognormal distribution, float64, with the arguments of',
     "carzxrgfBracket a root of a function of one variable, for many functions at once (SciPy's",
+    'casoqv6u    dict_init and a code_init are settings of the model, which keeps its settings on the host: one that lies on the',
     'catw3xkj        The phase, in degrees.',
     'cavicqpfInverse of the regularized incomplete beta function, as scipy.special.betaincinv: x with betainc(a, b, x) = y,',
     'cax6bokw    a, or for an infinity or NaN; LinAlgError if the iteration does not converge. Example: eig([[1, -4], [1, 1]]) is',
@@ -7839,6 +7855,7 @@ _DOC_LINES = (
     'ce5fdwvt        The SingleCellData the step reads and writes (from read_h5ad, or built with set). Its arrays are read where',
     "cea5yufj        Accepted for SciPy's signature: the input is never changed and the Laplacian is always a new matrix.",
     'ceabedyu        The values at them.',
+    "cebllkoo    is one positive whole number, read on the host. A fractional n gives NaN unless extend='complex', which answers",
     'ceekd4up        scalar is one element), read in its own dtype.',
     'ceeq53nh        Real or complex argument (a complex one gives complex values; the Hermite polynomials take a real one),',
     'cefnvbxt        The denominator.',
@@ -7858,6 +7875,7 @@ _DOC_LINES = (
     'cexibczz    y_pred_conformalize : array (F64)',
     'cf6ivhmg        The time at which the frequency is f1.',
     'cf6mylme        The precision: a float, or with average=None the per-label floats.',
+    'cf7z5ru5    the one farther down the tree first). That order is a walk from the root, one merge after another, so Z is read',
     'cfad25kv        shape below 1 the likelihood grows without bound as the location nears the smallest value: the search ends',
     'cfbj6rsu    ignore_empty : bool, default=True',
     'cfc2do3i    total_order : F64',
@@ -7973,6 +7991,7 @@ _DOC_LINES = (
     'cjaqwogo    on every device. Example: stats.triang.cdf(0.5, 0.5) is 0.5.',
     "cjc3qei6        'faq': the first doubly stochastic matrix, (n - k, n - k).",
     'cjcstqju    every device. Example: savgol_filter([0, 1, 4, 9, 16], 5, 2) is [0, 1, 4, 9, 16].',
+    'cje6g7mb    (scipy.special.fresnelc_zeros). nt, which says how long the answer is, is read on the host.',
     'cjfz4qqy    The arithmetic is float32 on every device, and the same bits come out on the CPU and on every GPU; with a',
     'cjiil66v        The last node.',
     'cjispveeProbability density function of the Rayleigh distribution, as scipy.stats.rayleigh.pdf(x, loc=0, scale=1): z',
@@ -8052,6 +8071,7 @@ _DOC_LINES = (
     'cllirmeaTransform of a Hermitian-symmetric signal given by its first half (scipy.fft.hfft): irfft of conj(x) with the',
     'clm7q2dn    99], f_obs_mask=[0, 0, 0, 0, 0, 0, 1]) has statistic 2.0 and pvalue 0.8491.',
     'clochsig        1: labels is an (n, 1) column, read as the vector it holds, with a DataConversionWarning.',
+    'clqvgsgw    it lies. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).',
     'clupeema    scipy.stats.genhalflogistic.rvs(c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the',
     'clwirhgh    check : bool, default=False',
     'clxgwjqm    ode_successful(-1) is False.',
@@ -8086,6 +8106,7 @@ _DOC_LINES = (
     'cmttneve    bicubic x^2 on the unit square dx=1 is 2 x, of degrees 2 and 3.',
     'cmui2i5w    return_X_mean : bool, default=False',
     "cmur4zxj        'antisymmetric', 'antireflect', 'zero', 'constant', 'periodic', 'smooth' (the line through the last two",
+    'cmytikva    (scipy.special.kerp_zeros). nt, which says how long the answer is, is read on the host.',
     'cn2is34o    a tuple of its outputs (AA, BB, alpha, beta, Q, Z); an output given only for some arguments is left out otherwise',
     'cn6xijn3        A fitted DecisionTreeClassifier, DecisionTreeRegressor, ExtraTreeClassifier or ExtraTreeRegressor.',
     'cn6yjkp6Inverse survival function of the studentized range distribution, as scipy.stats.studentized_range.isf(q, k, df,',
@@ -8118,6 +8139,7 @@ _DOC_LINES = (
     'co3ggivr    n : int or float, default=2',
     'co3pjmaoInverse survival function of the half generalized normal distribution, as scipy.stats.halfgennorm.isf(q, beta,',
     'co3pkyvi    zeros has the scale byte 0. The specification leaves the scale of a block with an infinity, a NaN or only zeros',
+    'co4bn2om    device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.',
     'co4p5td4    host tasks its calls make, until activity_end reads it. Returns true, as JSON text. check() uses it to show what',
     'co4sbmio    select_range : tuple or list or array or None, default=None',
     'co5h5tql        Half the side of the cube: larger values part the classes.',
@@ -8154,6 +8176,7 @@ _DOC_LINES = (
     'cpals4jz    verbose : int or bool, default=0',
     "cpapynuk    over an explicit Runge-Kutta pair with integrate.solve_ivp's step control: 'RK45' (the default), 'RK23' or",
     'cpbun5dy    lbfgs_inverse_dense([[1, 0]], [[2, 0]]) is [[0.5, 0], [0, 1]].',
+    'cpcem6yg    norm of the gaps between them along the axes, 0 where they overlap. float64. The few bounds of the two are kept',
     'cpdsfqhb    wp : entry',
     'cpjh4i4jThe modified spherical Bessel function of the first kind i_n(z), or its derivative, of a whole n >= 0 and a real',
     'cpkfhyda    args : F32',
@@ -8211,7 +8234,6 @@ _DOC_LINES = (
     'crammkhl    nu : array (I64), optional',
     'crauc2mp    label : I32',
     'crbrt74d        null.',
-    'crbxsbkz    Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].',
     "credyby7    reads the derivative at a delayed time, y'(t - tau) (a neutral one), is not supported and is refused. Raises",
     "crfzjvck        The normal density's mean, (d,).",
     "crg54mhp        differentiated by itself, and the answers have the values' shape, broadcast with x and args. Or its first",
@@ -8227,7 +8249,6 @@ _DOC_LINES = (
     'crrkqjva    work : F64',
     'crsq7fj3    A is (N, N), or a stack (..., N, N) taken matrix by matrix. disp=False returns (result, errest): errest is',
     'crsys62a    Example: lu = factorized([[4, 1], [2, 3]]) has lu.shape (2, 2).',
-    'crtaw7eo    [[5, 5], [4, 3]]) is 7.0710678118654755, the length of (5, 5).',
     "crtbdsuw    bc_type : str, default='not-a-knot'",
     'crtr2ksc        The least relative gain a rectangle must promise to be divided: larger searches more widely.',
     'crtsex2x        The .h5ad file.',
@@ -8378,8 +8399,10 @@ _DOC_LINES = (
     'cwcc5qrtThe Kelvin function bei(x), the imaginary part of J_0(x exp(3 pi i / 4)), element by element',
     'cwe3uxai        Input array, of any rank (a scalar is one element); NaN values are ignored.',
     'cweqfpu2    largest j - i at which a[i, j] is not zero, 0 when there is none. a is a 2-D real or complex array. Raises',
+    'cwh7mccf    int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. v and x are single numbers, read on the',
     'cwhsmauc        an unknown name is refused with the list). With lanes or profile, the lanes of both.',
     "cwi3nncz    iteration in the place of the Lanczos one (solver='lobpcg': by the block iteration of lobpcg), so its answer",
+    "cwipjeuj    given the answer is the pair (structure, the origin that goes with it). A structure is a filter's setting, which",
     'cwkt7epi        The library of every cell; the labels are then permuted within each library.',
     'cwkxnnmcVerify your algorithm: make the model a recipe describes (an estimator and its parameters, or the layers of a',
     'cwl27fau        The coherence, float32, the frequencies along the axis.',
@@ -8421,12 +8444,14 @@ _DOC_LINES = (
     'cxxfpg5bLogarithm of the cumulative distribution function of the skew-normal distribution, as',
     "cxybflgo        structure1's placement, one value or one for each filtered axis.",
     'cxz2ridj        The 2-norm of A x - b.',
+    'cxzzmdud    1.2159728110007215]).',
     'cy3jhfur        A constant feature or target gives a correlation of 0; with False it gives NaN.',
     'cy3qlko2    partial_guess : array (I64), optional',
     'cy47k576Moments of the Irwin-Hall distribution by letter, as scipy.stats.irwinhall.stats(n, loc=0, scale=1,',
     'cy52tb3z        moments as are free, matched by the search on their squared relative errors (refused where one is not',
     'cy566ic3    negative_effect : bool, default=True',
     "cy5rb5ycMoments of the half-normal distribution by letter, as scipy.stats.halfnorm.stats(loc=0, scale=1, moments='mv'):",
+    'cy6iofy7    copied there. In identical mode the same call on the same data gives the same digest on every device. A fitted',
     'cyb5xc7k        warning says when the factors hold more.',
     'cycip7ba    pole_exact : array (F64), optional',
     'cyfa4oxhSurvival function (1 - cdf) of the normal inverse Gaussian distribution, as scipy.stats.norminvgauss.sf(x, a, b,',
@@ -8449,7 +8474,6 @@ _DOC_LINES = (
     'cyu6md66        The samples the labels belong to, one row each.',
     'cyv52fuk    compare_mask : array (F32), optional',
     "cywxqdbt        'lowpass', 'highpass', 'bandpass' or 'bandstop' (SciPy's short names too).",
-    'cyy3yhp7The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).',
     "cyy4xhct        +1 when data1's distribution function is above data2's there, else -1 (0 where the statistic is NaN): an",
     'cz23ufi6Median of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.median(a, b, loc=0, scale=1):',
     "cz2ldrgw        'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (sign flips of the",
@@ -8470,7 +8494,6 @@ _DOC_LINES = (
     'czm2leq7Percent point function (the inverse of cdf) of the generalized half-logistic distribution, as',
     'czmhfewjEstimate of the parameters of the anglit distribution from data, as scipy.stats.anglit.fit(data, floc=, fscale=,',
     'czo4lqn3Median of the Weibull minimum distribution, as scipy.stats.weibull_min.median(c, loc=0, scale=1): ppf(0.5).',
-    'czoac4rm    6, 7] and six facets.',
     "czoe4rv5        The shard gradients in logical order, each float32 and of the prefix's (or the first gradient's) element",
     'czrotes7    the transformations are float64. Fewer than 8 values give NaN. Example: normaltest([-1, -1, -1, -1, 1, 1, 1, 1])',
     'czsbp3w5    status -1.',
@@ -8534,10 +8557,12 @@ _DOC_LINES = (
     "d44il2uj        The filter's taps, symmetric, at least three.",
     'd44wkq75    pval_z_sim_bonferroni : F32',
     'd46lyy7dExpected value of a function of x over [lb, ub] under the double Pareto lognormal distribution, as',
+    'd4aeslnc    are. Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).',
     'd4cgui6ySurvival function (1 - cdf) of the Irwin-Hall distribution, as scipy.stats.irwinhall.sf(x, n, loc=0, scale=1),',
     'd4dpam2s        Seasonal period.',
     'd4gwo444    the program of exp(-x^2) from -inf to inf gives 1.7724539. The integrals are computed in 64-bit arithmetic.',
     'd4hqwqbj    scipy.stats.loglaplace.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the',
+    'd4hv4p67    where it lies. random_state None is the fixed seed 0.',
     "d4l4bagw        Seed of the tie-breaking noise (int() of the value); None is seed 0. Mojolearn's own generator, so the noise",
     'd4m6swqn    2) and ppf((1 + confidence) / 2). At confidence 1 it is the support, whose ends may be infinite.',
     "d4ncvfyj    metrics.pairwise_distances_chunked's default), transform_output 'default' (transformers answer arrays),",
@@ -8657,6 +8682,7 @@ _DOC_LINES = (
     'daf5dnv2    t_eval : array (F64), optional',
     'dafebb7y        An unfitted estimator supported by model selection, by its state handle.',
     'dafmd5p6    q : array (F32), optional',
+    'dag3snbwThe nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). n',
     "daghlcgj    it gives eval_sh_chebyu's values. Example: sh_chebyu(1) has the coefficients 4, -2.",
     'dagsjrln        Rows per distance block (None: 40000).',
     'daiq2q5c        The right operand: bfloat16 bits.',
@@ -8756,7 +8782,6 @@ _DOC_LINES = (
     "ddafwzk4Ripley's F, G, K or L function of each cluster with simulations under complete spatial randomness (Squidpy's",
     'ddaogkra    summed on its own side, so a small upper tail keeps its digits.',
     'ddb6xglf        Return l with its rows permuted (P L) and no p.',
-    'ddbcbsee    third axis is order k, a negative index a negative order. As assoc_legendre_p.',
     'ddbqdqbc    tmax : F32',
     'ddcls2cu    score_times : F64',
     'dde4e7pq    [-1, 0]]) is tanh(1) times A, [[0, 0.7616], [-0.7616, 0]].',
@@ -8822,6 +8847,7 @@ _DOC_LINES = (
     'dfahti6v    xmin : F32',
     'dfbacgj3        The columns.',
     "dfbcfh5j    multiplies each record's log-likelihood and information, as statsmodels' var_weights. A fit with an l1 part is",
+    'dfcjng6o    7.0710678118654755, the length of (5, 5).',
     'dfd4wgx7        The data sites, (m,), strictly increasing.',
     'dfdlr2is        With return_times: (n_sizes, n_folds) test-score seconds.',
     "dff66bj6        trim it is Yuen's test) and keepdims (every test but pearsonr: power then says of each sample drawn whether",
@@ -8912,7 +8938,6 @@ _DOC_LINES = (
     'dhotryvq        The parameters that minimize the sum of the squared residuals, (n,).',
     'dhpi4fpvMoments of the left-skewed Levy distribution by letter, as scipy.stats.levy_l.stats(loc=0, scale=1,',
     "dhppvamj    block's largest magnitude, divided by the largest power of two of the element format (2**8 for 'e4m3', 2**15 for",
-    "dhqiefpl    is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation",
     "dhtdknjg    The QZ iteration is linalg.eig's, one order on every device, so the same bits come out on the CPU and on every",
     'dhu5d4s3Logarithm of the probability mass function of the discrete uniform distribution, as',
     'dhuqc5jo        Iterations of the best run (with return_n_iter=True only).',
@@ -8945,6 +8970,7 @@ _DOC_LINES = (
     'diy43wmj        The mean number of words of a sample (the sum of its row of X).',
     'dj3yk2pp    distribution, as scipy.stats.genlogistic.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and',
     "dj3yogiq        segments, of the real and imaginary parts separately for csd, divided by SciPy's median bias). Any other",
+    'dj47c54h    0), (0, 1), the others likewise. The rule is a small table of numbers, computed on the CPU whatever device is',
     'dj7zwnuc        dp. None differentiates fun.',
     "djany6nyIntegrate a function of several variables over a box by quasi-Monte Carlo points (SciPy's qmc_quad). func is a",
     'djbvaw2k        symmetry (either value: it does not change the answer; SciPy 1.18.1 triangulates the whole box with it too).',
@@ -9038,7 +9064,6 @@ _DOC_LINES = (
     'dmkppume    a full matching is refused with a ValueError. The weights are read as float64 and compared and added exactly, so',
     'dmligkwc    points.',
     'dmm43jqf        Feature matrix.',
-    'dmonx7vf    correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].',
     "dmpbqybhWeighted Kendall's tau (scipy.stats.weightedtau, Vigna 2015): an exchange of two pairs weighs the sum (or the",
     "dmqwsx3u        Where the call runs: None uses this library's device.",
     'dmtqhvni        How many times, at most 1024.',
@@ -9170,6 +9195,7 @@ _DOC_LINES = (
     'dqzj7tl4    of knots and coefficients (a derivative too) has no data, and AttributeError says so. Example: for the surface x',
     "dr3cub6bVerify captured-program distribution on one device: the core verify's distributed lanes (an analytic SGD step, a",
     'dr3gdscn    one solve with the kernels and monomials at the points times dy answers it; with `neighbors` each point has its',
+    "dr44rczy    numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives",
     'dr46d7up    a tuple of its outputs (score, scores); an output given only for some arguments is left out otherwise',
     'dr7dj4ti    arguments (scipy.special.inv_boxcox). Example: inv_boxcox(2.0, 0.5) is 4.0.',
     'dranhz66    u : int',
@@ -9404,6 +9430,7 @@ _DOC_LINES = (
     "dzwsdzds        With full_output: 'converged' or 'convergence error'.",
     "dzxwhed5        The functions' values, (P, nodes).",
     "dzyu2qjm        A language the catalog lists, such as 'python', 'rust' or 'julia'. A name it does not list is refused with",
+    "dzzn44nx    UserWarnings, each once. The integrand is evaluated on the library's device, a thread a node of a rule; which",
     "e23atjr6        'yeo-johnson' (any values) or 'box-cox' (strictly positive values).",
     'e256pwhj    one result object with the attributes statistic, pvalue, threshold, n_event, n_non_event',
     'e273wwsh        How many of the nearest data points make each value; None is all.',
@@ -9501,6 +9528,7 @@ _DOC_LINES = (
     'e5jdxo5t    tanm : entry',
     'e5kxrs2sMedian of the skewed Cauchy distribution, as scipy.stats.skewcauchy.median(a, loc=0, scale=1): ppf(0.5).',
     'e5ngqfqsTurn an analog lowpass prototype of cutoff 1 into a bandpass filter centred at wo rad/s, bw rad/s wide, by its',
+    'e5o5cymi    parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity',
     "e5peigso    order drawn from rng, as SciPy's are, so that no part of a product leaves the range of the numbers; None is the",
     'e5rn6hcr    rc : I32',
     'e5rwxf46    n_targets : int, default=1',
@@ -9508,6 +9536,7 @@ _DOC_LINES = (
     'e5uzpb3j    one result object with the attributes statistic, statistic_type, pvalue',
     'e5v62rax        - 1,), and message.',
     'e5xjz2y5        last breakpoint, one period.',
+    'e5xqnoz5    returns them (scipy.special.y1p_zeros). nt is one number, read on the host. Example: y1p_zeros(1) is',
     "e5yj3ycp        'propagate' gives NaN statistics for a slice holding a NaN, 'omit' leaves NaNs out (nobs counts the rest),",
     'e646kgi4    ranks are exact for every length, float32 ranks are the float32 nearest the exact rank. The values are compared',
     'e64zu2fcStandard deviation of the half-Cauchy distribution, as scipy.stats.halfcauchy.std(loc=0, scale=1): the square',
@@ -9535,7 +9564,6 @@ _DOC_LINES = (
     'e6rxmxw7    k : int, default=6',
     'e6smsap4    with weights of 1.',
     'e6sokol6Solve a x = b where a is a banded matrix (scipy.linalg.solve_banded), by LU factorization with partial pivoting',
-    'e6uexcfs    (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).',
     'e6v2q47i    it is made: each of n urn_factor equal parts belongs to at most two numbers, so a draw reads one part, however',
     'e6xi7dycStandard deviation of the Levy distribution, as scipy.stats.levy.std(loc=0, scale=1): the square root of var,',
     'e6xyqzyh    float64. Known for the common base distributions, shifted and scaled; else the densest of 129 quantiles, refined',
@@ -9588,6 +9616,7 @@ _DOC_LINES = (
     'ea23o5zpLogarithm of the cumulative distribution function of the right-skewed Gumbel distribution, as',
     'ea3smxgq    entries 1 and -1, its rows orthogonal. dtype is int64 by default (int), or float32, float64 or int32. Raises',
     'ea4ev6xo        The statistic of each drawn sample, along the first axis.',
+    "ea5hjr5a    Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic). params and",
     'ea75qsg3    old_old_fval : float or None, default=None',
     'ea7s5rcr        The detail coefficients, float32.',
     "eaawmd2xThe sorted scorer names get_scorer accepts (scikit-learn's names, computed with Mojolearn's metrics).",
@@ -9680,6 +9709,7 @@ _DOC_LINES = (
     "edixofoj        How the p-value is computed: 'auto', 'asymptotic' or 'exact' (refused when there are ties).",
     'edkz3hmg        About the most evaluations; None is 1000 n.',
     'edlf2rv2        is far from symmetric.',
+    'edlnn5ll        The interval (t0, tf), tf after t0. Two numbers of the call: a tensor given for them, as for t_eval, is read',
     'edmxzlxc    result is complex64, the same bits on every device. Example: ihfftn([[10, -2], [-4, 0]]) is [[1, 2], [3, 4]].',
     'ednr7vjy        conf_int() at alpha, (n_params, 2); with K > 2 classes (K - 1, n_regressors, 2).',
     'edo22icd    or (with check_finite) for an infinity or NaN. Example: A = [[1, 2], [3, 4], [5, 6]] and B = A @ [[0, -1], [1,',
@@ -9766,6 +9796,7 @@ _DOC_LINES = (
     'egaiz3nb    gtol : float or None, default=None',
     "egcmfdfs        The values: (nnz,), a table with a row a diagonal ('dia'), or blocks (count, rows, columns) ('bsr').",
     'egdsrfej    mean : float or array or None, default=None',
+    'egefcygb        The starting embedding, (n_samples, n_components), a setting of the fit that is read on the host; None:',
     "egf2yzfzThe similarity of two sets of biclusters (scikit-learn's consensus_score): the Jaccard coefficient of every pair",
     "eghlddzs        How many earlier steps' residuals each step ranks; None ranks every earlier step.",
     "egixudiw    but 'precomputed'; metric_kwargs is a dict of the metric's numbers (Minkowski's {'p': 3}); the metric's arrays",
@@ -9793,7 +9824,6 @@ _DOC_LINES = (
     "eh5ptdpr    (..., M). The result has a's dtype. Raises ValueError when n is not positive, a is empty or mode is unknown.",
     'eh7lmt2zCumulative distribution function of the exponential distribution, as scipy.stats.expon.cdf(x, loc=0, scale=1),',
     'eh7qcreg        The integrand is complex: the program answers two values, the real and the imaginary part, each an integral',
-    'ehai6sv6    0], [0, 1]).',
     'ehawfmfjMoments of the von Mises distribution by letter, as scipy.stats.vonmises.stats(kappa, loc=0, scale=1,',
     'ehb4b4ej    Wronskian 1 / (c (x^2 + 1)).',
     "ehb7j47s        'auto' (SciPy's rule), 'asymptotic', 'exact', or a PermutationMethod state handle (made by name: the SPLIT",
@@ -9907,6 +9937,7 @@ _DOC_LINES = (
     'ele64rg7    z : F32',
     'elenn3dx    loc=0, scale=1) (NaN where a parameter is outside its domain).',
     "elffkk5u        (refused where there is none). 'optimization': the search among the quantiles.",
+    'elgcmtbl    20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].',
     'elh6gbvk    max_iter : int, default=150',
     'eljwaqlj    [-1]], [[9, 6], [6, 4]], 1) is (1 + sqrt(2)) [[9, 6], [6, 4]].',
     'elk2u7h3    0.5) is 3.0.',
@@ -10370,6 +10401,7 @@ _DOC_LINES = (
     'f35dd6nc    and stopreason, that in words. In a recording mojolearn.ops Session beta and delta carry gradients in y, x, we,',
     'f36dtos7Standard deviation of the Burr type XII distribution, as scipy.stats.burr12.std(c, d, loc=0, scale=1): the',
     "f36uy5iy        True: periodic (for spectral analysis); False: symmetric. A '_periodic' or '_symmetric' window name",
+    'f3755fb3    arrays (scipy.special.riccati_jn). n and x are single numbers, read on the host: n says how long the answers',
     'f37ai3bp    lower_border_end : I64',
     'f3ev3zig        The controls.',
     'f3evb4n2    status : int',
@@ -10711,6 +10743,7 @@ _DOC_LINES = (
     'fgkihenkLogarithm of the cumulative distribution function of the Cauchy distribution, as scipy.stats.cauchy.logcdf(x,',
     'fgkthhnl        The errors in x, of its shape.',
     "fgl2o23v        The samples the estimator's response method is called on.",
+    'fglw4c6a    sqrt(2).',
     'fgn6gezz    floating_mean : bool, default=False',
     'fgoszvbbLogarithm of the density of the half-normal distribution, as scipy.stats.halfnorm.logpdf(x, loc=0, scale=1),',
     "fgt5jh34    method (scipy.optimize.fmin with its defaults) on the negative log likelihood, from SciPy's own starting",
@@ -10848,7 +10881,6 @@ _DOC_LINES = (
     "flp3q7rfThe first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64",
     'flpatqbfRanks of the values that are not masked, from 1 (scipy.stats.mstats.rankdata): equal values share their average',
     'flpj2gstInverse survival function of the inverted Weibull (Frechet) distribution, as scipy.stats.invweibull.isf(q, c,',
-    'flrxqkfq    and weights pi / 4.',
     'flstp2wg        are stratified).',
     'flu35x5q    dof : I64',
     'flwj7zjd    and each property) written to out and compared with expect when given.',
@@ -10873,6 +10905,7 @@ _DOC_LINES = (
     'fmpfmi4v        Standard error of the estimate.',
     'fmqilta3    estimator : estimator',
     'fmqs4i3a        The structuring element, one dimension for each filtered axis (None: generate_binary_structure(n, 1)).',
+    'fmrtte2e    and q are read on the host.',
     'fms76piu    diag : F32',
     'fmsoz6n7    where : str or None, default=None',
     'fmtxv2rv    indptr [0, 1, 2].',
@@ -10893,7 +10926,6 @@ _DOC_LINES = (
     'fnaresca        The return code.',
     'fncapn66    hfun : float or estimator',
     'fnesp5ba    axis : int, default=0',
-    'fnfelr44    sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).',
     "fngk4d5r    qtf are not given. Raises TypeError, in SciPy's words, for fewer residuals than variables.",
     'fnh3kb76    variance.',
     "fnksecwjTwo-sided tabular CUSUM (Page's cumulative sums) along one axis: s_pos, s_neg.",
@@ -10924,6 +10956,7 @@ _DOC_LINES = (
     "foioyrp5    RectSphereBivariateSpline adds the poles' own.) Example: for the constant 2 and the data 1 and 4 it is 5.",
     "fojkzbkw        The other polynomial's coefficients, the highest power first, or a number.",
     'foml5p2o    resample : str or int or None, default=None',
+    'fomwendg    rectangle_volume([2, 3], [0, 1]) is 4.',
     'fonltqap    conda : F32',
     "foos67do        The computation runs where the map was fitted (this library); an explicit value must name this library's",
     'foqxfeic        False skips the check that a matrix is symmetric with a zero diagonal.',
@@ -11068,6 +11101,7 @@ _DOC_LINES = (
     'ftvn6gau        With fit: the slope, the intercept and the correlation r.',
     "ftvv3ojl    seeds. One seed gives the same draws on every device (they are not NumPy's). Example: stats.ortho_group.rvs(3,",
     'ftvzjw27    alpha_W : float, default=0.0',
+    "ftxejq25    call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.",
     'fu27ei5l    (0, 2) and x (1, 3) it is 2 log 2 + 2.',
     "fu2llp2e    cdf: D+ for alternative='greater', D- for 'less', the larger for 'two-sided'. cdf is the name of a continuous",
     'fu4p5t2gNegative log likelihood of a sample under the chi distribution, as scipy.stats.chi.nnlf(theta, x): minus the sum',
@@ -11245,6 +11279,7 @@ _DOC_LINES = (
     'g24dkitp    partial_match : array (I64), optional',
     'g26vtmfs    library), as JSON text.',
     'g27oslbr        Clipped propensity scores of X_pred (X when X_pred is None).',
+    'g27q4vsq    (scipy.special.y1_zeros). nt is one number, read on the host. Example: y1_zeros(1) is ([2.19714133+0j],',
     'g2h5q6dd    1/gamma, so the small values beside 1 and 2 keep their digits). Example: gammaln([1, 2, 0.5]) is [0.0, 0.0,',
     'g2hglken        The decimals the split points are rounded to before the values are counted (0: whole numbers, -1: tens, -2:',
     'g2id3fll    clusters : I32',
@@ -11382,10 +11417,12 @@ _DOC_LINES = (
     'g7dd27tnThe state of a quasi-Newton approximation of n variables before its first update, what initialize(n,',
     'g7eaxi2n        Comparable pairs tied in risk.',
     'g7efv6co    a tuple of its outputs (I, J, V); an output given only for some arguments is left out otherwise',
+    'g7fbes2g    where it lies. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333,',
     'g7fif6la    every real or complex n: as in SciPy it differs from n!! at the even n by the factor sqrt(2 / pi). Example:',
     "g7fvkpziThe distribution of X to a positive whole power, scipy.stats' `X ** power`. Example: the square of a standard",
     'g7gralvv    FloaterHormannInterpolator(points, values, d=, axis=)(x): the barycentric formula, 4096 points at most. float64,',
     'g7hk2csg        The largest relative residual of an interval, a root mean square.',
+    'g7hwmnkfThe first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros). nt, which',
     'g7ir5n76Survival function (1 - cdf) of the binomial distribution, as scipy.stats.binom.sf(k, n, p, loc=0): the',
     'g7j3nk72    0.5723649429247001].',
     'g7kzotnu    is gaussian(3, 1).',
@@ -11403,6 +11440,7 @@ _DOC_LINES = (
     'g7z4tg6l    a : array (F32/F64/F16/I8/I32/I64/U8/U32/BF16)',
     'g7zk5bzc        The lower end, which may be -inf.',
     'ga2qncxm    scipy.stats.mielke.ppf(q, k, s, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0,',
+    'ga3we2en    where it lies. Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].',
     "gabjhosi        Return each fold's train and test rows (indices_train / indices_test end to end, with each fold's end).",
     'gafab37d    b_mask : array (F32), optional',
     'gag4u4y7    quiet : int or bool, default=1',
@@ -11420,7 +11458,6 @@ _DOC_LINES = (
     'gan23miy        The eccentricity, in any shape; a single value is used for every point.',
     'gaomkxc3    values. Example: sh_legendre(2) has the coefficients 6, -6, 1.',
     'gapxemid        The matrices are known to be rotations: nothing is checked or corrected.',
-    'gaqb4t2y    k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values',
     "garqcllo    minimize(method='Newton-CG') under its older name and return form. f is a mojolearn.optimize.UserObjective over",
     "gauqogcvThe sample after the last one that a slice of a signal of n samples holds, SciPy's k_max(n).",
     "gax6336j        Standardized mean difference of each covariate (0 rows without X: Python's None).",
@@ -11583,7 +11620,6 @@ _DOC_LINES = (
     'gfuujwwsRandom points of the unit sphere (scipy.stats.uniform_direction.rvs), float64: dim normal draws over their',
     'gfviapm5    support), elementwise over the broadcast of x, dfn, dfd, loc and scale, float64. The same bits on every device.',
     "gfwgl3li    breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example: ppoly_integrate([[1],",
-    'gfxvogb4    reversed on every axis.',
     'gfyjkxkzProbability density function of the double gamma distribution, as scipy.stats.dgamma.pdf(x, a, loc=0, scale=1):',
     'gfynd3dv    convert_strings_to_categoricals (the default, as in AnnData), every string column of obs, var and raw.var whose',
     'gg3o5dc5        Real or complex argument (a complex one gives complex values), broadcast with a.',
@@ -11707,7 +11743,6 @@ _DOC_LINES = (
     'gkphrg6m        The relative tolerance on x (below 2.4e-7 it is taken as that).',
     "gkszhc7p    SciPy: the results are float32 and complex64 (float64 input is converted once); a function of the caller's is",
     "gkuscngp    Example: value('elementary charge') is 1.602176634e-19.",
-    'gkuzdz6l    (scipy.special.keip_zeros).',
     'gkw2iqhc    basis). status 2 is an infeasible problem, 3 an unbounded one, 1 the iteration limit: x is then the last point,',
     "gkwou2t7    and 'diff_means' are constant, since no order of a sample's observations moves them: the null distribution is",
     'gkx5khmw    max_n_bins : I64',
@@ -11853,6 +11888,7 @@ _DOC_LINES = (
     'gpfr6ayb        integration between two answered times; the gradient is then that of the exact solution, accurate to those',
     'gpg24qew        The zeros, one for each degree.',
     'gpizzkhf        Distinct GPU indices to spread the folds over (fold f on devices[f % len(devices)], each fold a fresh clone',
+    'gpjraevy    norm of the widest reach along each axis. float64. The few bounds of the two are kept on the host, and the',
     "gpl4q54xMean heart rate of each line's RR intervals in beats per minute (wfdb.processing.calc_mean_hr).",
     'gpmfrnp5        The residual sum of squares of each curve, (curves,).',
     'gpmgk3ej    dim : int, default=2',
@@ -11873,6 +11909,7 @@ _DOC_LINES = (
     'gq2kfox5    hint that changes nothing. Example: the spline of x^3 - x on [-2, 2] has the roots -1, 0 and 1.',
     'gq2q3cihEnds of the support of the anglit distribution, as scipy.stats.anglit.support(loc=0, scale=1) (NaN where a',
     'gq372n53Negative log likelihood of a sample under the generalized half-logistic distribution, as',
+    'gq5t5vkh    matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is',
     'gq65l4i4    price : array (F32)',
     'gq6ze72v    support_values : entry',
     'gq7cigr7    Example: stats.multivariate_hypergeom.var([2, 2], 2) is [1/3, 1/3].',
@@ -11949,7 +11986,6 @@ _DOC_LINES = (
     'gsrdkqs7    a tuple of its outputs (numtaps, beta); an output given only for some arguments is left out otherwise',
     'gss7jxzw        The pooled value where the statistic is attained, as statistic.',
     'gsssmbuu    root of var. Example: stats.hypergeom.std(5, 1, 1) is 0.4.',
-    'gsvroedj    of the two numbers given is the upper bound and the lesser the lower one. float64. Example: rectangle([1, 0],',
     'gsyjxzgo    value : U8',
     'gsykmkugStandard deviation of the reciprocal inverse Gaussian distribution, as scipy.stats.recipinvgauss.std(mu, loc=0,',
     'gsywzdfs    gain : float, default=1',
@@ -11960,7 +11996,6 @@ _DOC_LINES = (
     'gt623uoo    any A is negative, complex64 for the whole call otherwise. Every operation is taken in one fixed order, so the',
     'gt672jttThe integrals of the modified Bessel functions I_0 and K_0 from 0 to x, element by element, two arrays',
     'gt76pfbd    covx : array (F32), optional',
-    'gt7o36av    Example: roots_chebyu(2) gives nodes -0.5 and 0.5 and weights pi / 4.',
     "gtag5xoz        The product, (N M, K) after the broadcast stack's extents.",
     "gtdme54e    is converted once); each column's entry of largest magnitude (the first on a tie) is positive; rcond=None is",
     'gte346oh    effective_rank), y = X w + bias + noise with w nonzero, uniform on [0, 100), for n_informative features. Returns',
@@ -11974,7 +12009,6 @@ _DOC_LINES = (
     'gtj2rwtu        The numerator degrees of freedom, above 0.',
     'gtkypuh5Survival function (1 - cdf) of the negative hypergeometric distribution, as scipy.stats.nhypergeom.sf(k, M, n,',
     'gtl3qewoThe pseudo-Huber loss delta^2 (sqrt(1 + (r / delta)^2) - 1), element by element over the broadcast arguments',
-    'gtl3u7bi    (scipy.special.jnyn_zeros). As jn_zeros.',
     'gtnr772a        The axis to integrate along.',
     "gtohmnrh        The polynomial part's coefficients, empty when b's degree is below a's.",
     'gtojpn2o    p-value is computed in float64 (SciPy computes in float64 throughout). The observations are taken as float32',
@@ -12127,6 +12161,7 @@ _DOC_LINES = (
     'gywcv2nn    the smallest of the edges stored twice. Example: the graph of the edges 0-1 (1) and 1-0 (2) with null_value -1',
     'gywkm7ukCumulative distribution function of the Birnbaum-Saunders (fatigue life) distribution, as',
     "gyxvfstk    complex), so the same bits come out everywhere. Differences from SciPy: R1's diagonal is not negative",
+    "gz2urnxk    The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the two ends are",
     'gz3dw33i        Leave no image C = A U in CU, for a next call with another A: it makes them again.',
     'gz4e4ust        necessary_reduction_for_restart (0.8), artificial_restart_threshold (0.36), primal_weight_update_smoothing',
     'gz4sq7x3Inverse survival function of the Lomax (Pareto of the second kind) distribution, as scipy.stats.lomax.isf(q, c,',
@@ -12257,6 +12292,7 @@ _DOC_LINES = (
     'h5lzeeegLogarithm of the density of the alpha distribution, as scipy.stats.alpha.logpdf(x, a, loc=0, scale=1), formed',
     'h5njntyx        The simulated P&L, (n_scenarios,): given only with return_pnl=True.',
     "h5nqzqd7    (c, x), PPoly's. The slope at a place is the weighted harmonic mean of its two chords' slopes, or zero where the",
+    'h5otyx2h    ([0.5], [pi / 8]).',
     "h5sswyri    stream random_state seeds, so one seed gives the same draws on every device (they are not NumPy's).",
     'h5ugdu4t    operator_apply(operator_diagonal([2, 3])[0], [1, 1]) is [2, 3].',
     'h5wgsrlwThe noncentrality at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast arguments',
@@ -12457,12 +12493,14 @@ _DOC_LINES = (
     'hee2are6    2j, 1 - 2j], [[2, 2], [-1j, 1j]]) is ([[1, 2], [-2, 1]], [[0, 2], [1, 0]]).',
     'hef76xy4    on every device. Example: stats.invgauss.cdf(1.0, 1.0) is 1/2 + exp(2) ndtr(-2) = 0.6681020012231706.',
     'heh43eul    a tuple of its outputs (t, c, k, residual); an output given only for some arguments is left out otherwise',
+    "hehpfnxg    on the host. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5,",
     'hehx2xlb    predicted one, at most 2^24 cells; with sparse=True its nonzero counts as a CSR matrix. Example:',
     'heill4il    (SciPy draws them anew); est, v and w are float64. A is a CSR, CSC or COO matrix, a dense array or a',
     'hej3hfrg        Element index of values[0] within the stream.',
     'hejbm273        With full_output: 0 converged, 1 maxfun reached, 2 a NaN.',
     'helj56h7    digits; -inf where the mass is 0.',
     "henj7k72        Tolerance of method='hessian'.",
+    "heogtoceThe score of every row: the sum of its bins' points (plus the intercept's points when intercept_based). The",
     'heoheejo    1, 1, 1], 1).',
     'hepejfyu        (batch, classes) volume similarity, float32.',
     'hepnlixj    life) distribution, as scipy.stats.fatiguelife.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) /',
@@ -12482,6 +12520,7 @@ _DOC_LINES = (
     'hezocacr    betainc(a, b, (x - loc) / scale), 0 below the support and 1 above, elementwise over the broadcast, float64. The',
     'hf2fgr4oThe prolate spheroidal radial function of the second kind and its derivative, of x > 1 (NaN elsewhere), element',
     "hf3eafw3        Query fingerprints: packed bits for 'tanimoto', counts for 'minmax'.",
+    "hf5a44qu    arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. n and z are single numbers, read on",
     'hf6d7tmtMoments of the power normal distribution by letter, as scipy.stats.powernorm.stats(c, loc=0, scale=1,',
     "hf6ux5th    filtered line, n values, which scipy's function writes into its second argument; a Python function is never",
     'hf77m3cy        the object itself (a language that converts it) or its strategy, in the place of hess and the hess_',
@@ -12490,7 +12529,6 @@ _DOC_LINES = (
     'hfal3byh    (scipy.spatial.distance.jaccard). Example: jaccard([1, 0, 0], [1, 1, 0]) is 0.5.',
     'hfbisil6    f0=1, floc=0) is (1.0, 0.0, 2.0) to three places.',
     'hfc4rvyhVariance of the Fisher noncentral hypergeometric distribution, as scipy.stats.nchypergeom_fisher.var(M, n, N,',
-    'hfcg4567    range is 0. As roots_jacobi. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi)',
     'hfcnjair        A weight a rotation, not negative; None weighs them alike.',
     "hfdejhn4        Each variable's absolute tolerance, x0's first, or one number for all (SciPy's opts as a list of dicts:",
     'hfe3lbyw    scale=1): the quantile whose upper tail is q, solved from q itself, so a small q keeps its digits; the ends of',
@@ -12511,7 +12549,6 @@ _DOC_LINES = (
     'hg2dkl2z    CU_images : array (F32), optional',
     'hg3i5cpg    other : array (F32)',
     'hg3ihxlk        The program answers the logarithms of the terms; the tolerances, sum and error are logarithms too: for terms',
-    'hg3rqsyl    1], it is sqrt(1 - x^2): 0.8 at 0.6, and with derivative=True -0.75.',
     "hg4cgkey        The secant method's second start, different from x0. With fprime another method runs and it is not read, as",
     'hg4w66ev        The first end of the interval; None is x[0].',
     'hg4yz4uc        An ONNX file (opset 13 or later), the whole contents of one as bytes, or a graph returned by',
@@ -12551,6 +12588,7 @@ _DOC_LINES = (
     'hh7jstp2    llf : F64',
     'hha7cr5z        integrality names an integer variable, and refused otherwise.',
     'hhah5sk4        rounding).',
+    'hhb24esa    In a session it has a gradient in x. Example: with the evaluation of chebyu(2), [2, 2, 0, 0, 1], it is sqrt(1 -',
     'hhbbhw5j    bins : entry',
     "hhczfjv4        True: the weights sum to 0 (PyPortfolioOpt's market_neutral; needs negative lower bounds).",
     'hhdfrues    combining character (nonzero canonical combining class) is dropped.',
@@ -12592,6 +12630,7 @@ _DOC_LINES = (
     'hilnfuus    a tuple of its outputs (support_points, support_values, weights, errors); an output given only for some arguments is left out otherwise',
     "hinbfyrn        The parameters in SciPy's order: nu, loc, scale.",
     'hiqljewn    must be at least 1 (NaN below, +inf at x = 1); q <= 0 gives +inf at the integers and, between them, the value',
+    "hirdarh6        MDS's random start.",
     'hirvbzry        The variance of each element; None where there is none.',
     'hiryqhgt    t_0 : F64',
     'hiv4xlrg        Must be None: nothing is drawn.',
@@ -12600,7 +12639,6 @@ _DOC_LINES = (
     "hiz6u66t        tmax, or no falling slope), PKNCA's NA.",
     "hizi4d5e        The matrix's shape.",
     'hj27lu6c        The part of it a common trend explains.',
-    'hj2ee5nr    k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.',
     'hj34se45    -0.6], [0.6, 0.8]]).',
     'hj353ypv        Axes to transform; (-2, -1) by default, None every axis.',
     'hj3epbatLogarithm of the survival function of the chi-squared distribution, as scipy.stats.chi2.logsf(x, df, loc=0,',
@@ -12615,7 +12653,7 @@ _DOC_LINES = (
     'hjgobqwd        CensoredData given as data says so itself.',
     'hjhpnazwThe n-th derivative in the argument of the Bessel function of the first kind J_v(z), element by element over the',
     'hjib2vpp    window; the other modes extend the array. The answer is float32 for a float32 x, else float64; the same bits on',
-    "hjj77v62    which do not change an answer, are quad's alone. The integral is computed in 64-bit arithmetic.",
+    'hjjabyvw    Example: bernoulli(4) is [1.0, -0.5, 0.16666666666666666, 0.0, -0.03333333333333333].',
     'hjkxs7mu        The widths, in samples.',
     "hjljyxom        The parameters in SciPy's order: alpha, beta, loc, scale.",
     'hjlumz43    scipy.stats.burr.logcdf(x, c, d, loc=0, scale=1); -inf below the support.',
@@ -12812,7 +12850,6 @@ _DOC_LINES = (
     'hpwtsnup    way. Difference from SciPy: from a negative k0 every slice of S over the samples is summed, so that a sample',
     'hpxif74n    pass_zero : bool or str, default=True',
     "hpyf4nfr        NaN float and the notice 'R^2 score is not well-defined with less than two samples.'",
-    'hqa5wods    IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value.',
     'hqavkckn    lam : float or None, default=None',
     'hqby6bvgExpected value of a function of x over [lb, ub] under the truncated normal distribution, as',
     'hqcnxzjf    bin_edges : F32',
@@ -12835,6 +12872,7 @@ _DOC_LINES = (
     "hqvz7vbq    ties : str, default='efron'",
     'hqw2pn6d        Apply the tie correction to the Wilcoxon variance.',
     'hqxx2swi    stats.randint.logpmf(1, 0, 2) is -log(2) = -0.6931471805599453.',
+    'hqy5uhmg    lies. Example: rectangle_min_distance_point([1, 1], [0, 0], [[2, 2], [0.5, 3]]) is [1.4142135623730951, 2].',
     'hqyapiteLogarithm of the probability mass function of the beta-negative-binomial distribution, as',
     'hr2vlfb2    formed as that doubling tree rather than left to right. From three values along the axis the order differs from',
     "hr4aixco        The tail's scenario count.",
@@ -12918,6 +12956,7 @@ _DOC_LINES = (
     'htlx5x7cThe scaled complementary error function exp(x^2) erfc(x), element by element (scipy.special.erfcx): it stays an',
     'htm2bmto    config : str',
     'htmhgtvz        flattens x).',
+    'htnck24s    ([3.68302286+0j], [0.41672990+0j]).',
     'htol6dnn    mu, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has no',
     'htp7zecr        With n_branchings: the nodes in that order.',
     "htplpttx    xe, yb, ye, kx, ky, task, s, eps, tx, ty, ...): the knots tx and ty, the coefficients c, kx, ky (SciPy's tck),",
@@ -12978,6 +13017,7 @@ _DOC_LINES = (
     'hvmr7324    keep one of them). The method is the Arnoldi iteration with Krylov-Schur restarts. A is a CSR, CSC or COO',
     "hvmwnjq5        The model's degrees of freedom: the parameters less the intercept (statsmodels' rank(exog) - 1 with an",
     'hvnpnae6Random draws from the skewed Cauchy distribution, float64, with the arguments of scipy.stats.skewcauchy.rvs(a,',
+    'hvo37xqz    [0, 0].',
     'hvpqx6e5    every device. Example: stats.ksone.cdf(0.25, 1) is 0.25.',
     "hvqtmafh        The numbers of the variables' weights, (m, 2): a row holds the variable's number, 0 for x0, and a number of",
     'hvr2z2en    stats.binom.pmf(2, 5, 0.5) is 10 / 32 = 0.3125.',
@@ -13011,7 +13051,6 @@ _DOC_LINES = (
     "hwqm24rr        The world direction of each voxel axis ('R', 'A', 'S', ...); '' for an axis with none.",
     'hwwmx7he    kernels, over every pair of a point and a data point. Example: gaussian_kde_evaluate(1, [[0, 2]], [0.5, 0.5],',
     'hwx7jwbc    locate_dofs(points, cells, facets, facet_tags, 2) is [2].',
-    'hwxod3f3The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. Example: poly1d_order([0, 2,',
     'hwyp7ydc        True positive rates, increasing (NaN when the positive class has zero weight).',
     'hwzbhi5v        Its integers.',
     "hwzmsf3d        The starting code, (n_samples, n_components); None: DictionaryLearning's own start.",
@@ -13064,6 +13103,7 @@ _DOC_LINES = (
     "hyqwujx6        The matrix M of the generalized problem A x = w M x, of A's shape: symmetric and positive definite (with",
     'hyrqxnmy    scale=1): 2 / ((1 + d - c) scale) between c and d, times z / c below and (1 - z) / (1 - d) above; 0 outside the',
     'hyt7ywghThe mixture of continuous distributions as a law, what scipy.stats.Mixture(components, weights=) holds: a value',
+    "hytx5hgi        t_eval, is read on the host, where the times decide the solver's steps.",
     'hyu4adn2        The concentration ratios (return_ratios=True).',
     'hyuomeweThe exponentially scaled modified Bessel function of the first kind of order 0, I_0(x) exp(-|x|), element by',
     "hyxr2cyo        Page's L.",
@@ -13302,11 +13342,11 @@ _DOC_LINES = (
     "iay3o3tv        How SciPy reads a caller's Jacobian; the program's own is used, so it changes nothing.",
     'ib2jlfhu        The lanes, comma-separated; None runs every lane.',
     'ib2vgui3Compute the Hessenberg form of a real square matrix (scipy.linalg.hessenberg): a = Q H Q^T with Q orthogonal and',
-    'ib4sx263    Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].',
     'ib7ef5nm    22 times between its neighbours, to about the square root of the float64 precision, as a maximum allows.',
     'ib7ryitp        Upper corner of the box, 2 values.',
     "ibaf4yq2        'absolute': |y - y_pred|; 'residual_normalized': |y - y_pred| / sigma.",
     'ibb553g7Expected value of a function of x over [lb, ub] under the inverted gamma distribution, as',
+    "ibb7b54z    is counted on the host, so the coefficients are read there; the roots are found on the call's device. In a",
     "ibbg5ug4        interior-point method (then a crossover to a vertex, unless options={'run_crossover': False}), 'simplex' and",
     "ibcyhs4h        The triangular form of B, (N, N) after the stack's extents.",
     'ibd5al5a    stats.genpareto.fit([1.0, 4.0], f0=1.0, floc=0) is (1.0, 0.0, 2.0) to three places.',
@@ -13353,6 +13393,7 @@ _DOC_LINES = (
     "icw6bxnd        Accepted for SciPy's signature: the input is never changed.",
     'icxquhz3Non-central moment of the Pareto distribution, as scipy.stats.pareto.moment(order, b, loc=0, scale=1): the mean',
     'icy3qgxf    lamb : F64',
+    'icyjghun    (scipy.special.pro_cv_seq). m, n and c are single numbers, read on the host: they say how long the answer is.',
     'iczje3gw    stats.invgauss.fit([1.0, 4.0], floc=0) is (0.5625, 0.0, 40 / 9).',
     "iczslhyq        What to take the mean of: None or 'identity' is x, 'square' its square, 'log' its logarithm.",
     'id4cnyriThe bounds of a hyperrectangle as scipy.spatial.Rectangle(maxes, mins) holds them: along each axis the greater',
@@ -13408,7 +13449,6 @@ _DOC_LINES = (
     'iejzcd46        Scaling over the product of the transformed lengths.',
     "iekexuct        seuclidean's variance of each feature; None: the variance of each column over the rows of XA and XB (ddof",
     'ielaafhfStandard deviation of the truncated Pareto distribution, as scipy.stats.truncpareto.std(b, c, loc=0, scale=1):',
-    'ielh44upThe first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).',
     'ienyjo4d        chi2).',
     "ieod4qzf        The shape of the answer's leading axes, a number or several, in the place of num.",
     'ieofc3n2    rnorm : F32',
@@ -13523,7 +13563,6 @@ _DOC_LINES = (
     'ii56ghfwLogarithm of the density of the Nakagami distribution, as scipy.stats.nakagami.logpdf(x, nu, loc=0, scale=1),',
     "ii5unxjm    (c padded with zeros to the knots' length), and with full_output=1 the weighted sum of squared residuals. s=0",
     'ii5vc7ok        The points of the first distribution, one a row, or a vector of values.',
-    'ii7wl4ke    ([1/3], [1/2]).',
     "iian2lovThe integral of a spline between a and b, SciPy's splint(a, b, tck), the spline counted as zero outside [t[k],",
     'iiarwpzs    correction : bool, default=True',
     "iibaxexs        The value of a zero denominator: 'warn', 0.0, 1.0 or np.nan.",
@@ -13609,6 +13648,7 @@ _DOC_LINES = (
     'ikqcmiiz    ss_rtol : float, default=1e-06',
     'iks7ehqt        The row of each entry.',
     'ikslpvl6        Shape parameter k > 0 (array_like).',
+    "ikupqf33    time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld'). params and norm_std, a",
     'ikusjnzj        The statistic of each bin, an axis a dimension (after an axis of the sets, for several).',
     'ikuvlmztCumulative distribution function of the multivariate normal distribution (scipy.stats.multivariate_normal.cdf):',
     "ikvd5ebd        Also return n_iter: the iterations of each target with solver='lsqr', None for the other solvers.",
@@ -13641,7 +13681,6 @@ _DOC_LINES = (
     'ilxcile2    ub : float or None, default=None',
     'ilxl5hysVariance of the Rayleigh distribution, as scipy.stats.rayleigh.var(loc=0, scale=1): +inf where the second moment',
     'ilzrqgu6        Dimension of the embedding.',
-    'im27ltb4    for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1.',
     'im2wf43x    lower : U8',
     "im43rlrf        SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made",
     'im5bvhix        each.',
@@ -13784,7 +13823,6 @@ _DOC_LINES = (
     'iqebwzqc    is 0, 1/2 or 1 and correctly rounded at 45. A unit or two in the last place. NaN at +-inf. Example: sindg([90.0,',
     "iqehdkst    the octahedron's and the tetrahedron's; 'Cn', the n turns about an axis; 'Dn', these and n half turns across it.",
     'iqfimapw    nit, each in the broadcast shape; bracket and f_bracket hold the points (xl, xm, xr) and f there along a first',
-    'iqfp2gs3    returns them (scipy.special.y1p_zeros). Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).',
     "iqfuvabb        The file's bytes, where f is None.",
     "iqfwyxqu        The coefficients, (4, n - 1, ...), the highest power of x - x[i] first, then y's axes without `axis`;",
     'iqhr2f2n    arguments (scipy.special.btdtrib). As bdtrik. Example: btdtrib(1.0, 0.75, 0.5) is 2.0.',
@@ -13850,6 +13888,7 @@ _DOC_LINES = (
     'is2qnlo5        The samples, of the shape t and duty broadcast to.',
     "is3fayy5    symmetry : str, default='symmetric'",
     'is3outhcThe Kronecker product of two operators, what A.kronecker(B) makes: the matrix of blocks a_ij B, of shape (M P, N',
+    'is3zcevy    [0.52078641+0j]).',
     'is454grg    1)^2 / (2 z)) / (sqrt(2 pi z^3) scale); 0 outside the support.',
     'is45nk7d        The zeros the polynomial holds, or None or empty to find them.',
     'is5b5k35    1], [2, 1]] and [[4, -2], [4, -4], [4, -6], [2, -6]], its mirror image at twice the size, the disparity is 0.',
@@ -13888,7 +13927,6 @@ _DOC_LINES = (
     "itfwczwt        The distance from the fit: Anderson-Darling's, Kolmogorov-Smirnov's, Cramer-von Mises' or Filliben's",
     'itg26oi5        The parameter alpha, above -0.5.',
     'ithkggce        The change of each risk factor in each scenario, one row per scenario.',
-    'iths6izz    or the call is refused, as in SciPy. About 1e-15 relative a term. Example: multigammaln(23.5, 10) is',
     'iti4fz6z        The first vectors, one a row.',
     'iti7dowu        beside it is imported by its path. A bare file name that is no file of the working directory but a model the',
     "itkgqvep        QPInfo's training_digest_: iterations, the last residuals, the final rho.",
@@ -13928,6 +13966,7 @@ _DOC_LINES = (
     "iuo7mjdc    'zpk', sos for 'sos'. Computed in float64. Example: ellip(1, 3.0102999566398120, 40, 0.5) is approximately",
     'iupuks56    a tuple of its outputs (data, meta); an output given only for some arguments is left out otherwise',
     "iur3a4ovThe area under the Qini curve, normalized by the perfect Qini curve's.",
+    'iurjurcp    (scipy.special.obl_cv_seq). As pro_cv_seq: m, n and c are single numbers, read on the host.',
     'iurnoxxsAffine registration: the matrix and translation that best map fixed onto moving.',
     'iut2tcyuLogarithm of the cumulative distribution function of the double Weibull distribution, as',
     'iutjqcwh    preconditioner : str or None, default=None',
@@ -13990,11 +14029,13 @@ _DOC_LINES = (
     'ix5zkfwnSolve A x = b for a general square A with the conjugate gradient squared method (scipy.sparse.linalg.cgs).',
     'ix6mqlot    third : array (F64), optional',
     'ixfdgwfqLogarithm of the density of the right-skewed Gumbel distribution, as scipy.stats.gumbel_r.logpdf(x, loc=0,',
+    'ixgpqns2    has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].',
     'ixhe3i33        True: of the numbers stored alone, a cell without an entry being passed over.',
     "ixke5ftf        The interpolated points of an iteration, from 1 to 100 (more are taken as 100, with SciPy's warning); more",
     'ixki6kqp        Session.ids, which takes no gradient and is not checked).',
     'ixky3yxv        How much farther each step goes, above 1; None is 2.',
     "ixlclksi        The format to make: 'csr', 'csc', 'coo', 'dia', 'bsr', 'dok' or 'lil'.",
+    "ixlenkkp    SciPy's, which documents Y_0' and returns Y_1. nt is one number, read on the host. Example: y0_zeros(1) is",
     "ixmklmp3        The bins, repeated for every row (rows * bins values), in the bins' dtype.",
     'ixmquapmEvery registered numeric profile, the baseline first: one record per profile with its name, default and',
     'ixp5jjpo        The right operand (k x n, or n x k with transpose_b), float32; float64 is cast to float32 once (taken as',
@@ -14117,6 +14158,7 @@ _DOC_LINES = (
     'j3km3uaz    check_finite) for an infinity or NaN. Example: lu([[1, 2], [4, 4], [2, 6]], p_indices=True) is p = [2, 0, 1], l',
     "j3lrgrhl    the posteriors themselves (Student's t, the inverse gamma law and its root) are used at every size. inf where a",
     'j3muqx2l    the matching is a least one of the weights given; the memory grows with the edges. Where several matchings have',
+    'j3ob5z7q    host.',
     "j3pr3qzyCompute the Schur decomposition a = Z T Z^H of a real square matrix (scipy.linalg.schur). output='real' (the",
     'j3prodz2    X : array (F32/C64)',
     'j3rygbwa    and on every GPU. Example: stats.dirichlet.pdf([0.25, 0.75], [2, 1]) is 0.5.',
@@ -14154,6 +14196,7 @@ _DOC_LINES = (
     'j4lyw2ip    model : dict or estimator',
     'j4pwq5k6    a tuple of its outputs (positive_likelihood_ratio, negative_likelihood_ratio); an output given only for some arguments is left out otherwise',
     'j4q6bhsf        Return the full (n, n) matrix; by default its first row is left out.',
+    "j4rpg4sr    kept, and the test's few numbers are answered there; the rows are read where they lie.",
     'j4sr52a4    allow_none=True, and a TypeError otherwise. Several scorers (a list of names) are given to cross_validate or a',
     'j4swnz55        Number of bits, a multiple of 8 up to 2^24.',
     'j4t67zaw    product : F64',
@@ -14298,7 +14341,6 @@ _DOC_LINES = (
     "jbhayupr        Randomisation p-values (esda); NaN for a constant feature (its kurtosis is 0 / 0), as esda's.",
     'jbhcyw4m    h : array (F64/F32)',
     'jbhfec4b        Those of y, with q for m.',
-    'jbhuyc55    grows as n^2. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.',
     'jbjxyr3w    tmin(numpy.arange(20), 13) is 13.0, with inclusive=False 14.0.',
     "jbk3lw7w        LU factorizations ('Radau' two each time).",
     'jbkqn6vw        The places of the data, (n,).',
@@ -14365,6 +14407,7 @@ _DOC_LINES = (
     'jdnnqm52    right : bool, default=True',
     'jdoip2r7    where one is given. The numbers that meet in one unknown are added in the order of the cells, in float64, and',
     'jdrvns42    each bicluster has a value uniform on [minval, maxval), every other entry is 0, plus noise. Returns (X, rows,',
+    'jdv3rytu    the answer is, so the numbers are read on the host. Example: poly1d_coefficients([1, 2], r=True) has coef [1,',
     'jdxrslqyNegative log likelihood of a sample under the generalized normal distribution, as',
     'jdzgc2g7        then a UserObjective).',
     'je3qytkw        dim_1, .. by their lengths, axes of one length the same.',
@@ -14706,7 +14749,6 @@ _DOC_LINES = (
     "jonihern    all the nodes together, so the answer is the polynomial through all the data; SciPy 1.18's add_xi gives the new",
     'jopgbxxcNegative log likelihood of a sample under the beta prime distribution, as scipy.stats.betaprime.nnlf(theta, x):',
     'jouhvzzb    a tuple of its outputs (point_estimate, ci_lower, ci_upper, p_lower, p_upper, p_value, log_difference, se, df, mse, cv, bioequivalent); an output given only for some arguments is left out otherwise',
-    'jounmipo    the one farther down the tree first). Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z,',
     'jouygplw        The matrix taken away, (M, N), or a LinearOperator, as A.',
     'jovvllvy        The points, (n,), all different.',
     "joxbrqd5        beside the amounts under the solver's own step and Newton tests, so they are accurate to the call's",
@@ -14734,7 +14776,6 @@ _DOC_LINES = (
     'jpoyn56v        The diagonal of each row: 0 the main one, k > 0 above it, k < 0 below it.',
     'jpqfloxh        The ridge each finite segment is, a place in ridge_points.',
     "jpqltouc        n_train, n_test of each fold, one pair after the other (Python's list of [n_train, n_test] pairs,",
-    'jpqupq2a    (scipy.special.berp_zeros).',
     "jpr375ae        'mean', 'sum' or 'none' (a loss for each row; its gradient is each row's gradient of its own loss).",
     'jpsgola2    A : array (F32/F64/U32)',
     'jptsaovu    a tuple of its outputs (funm, errest); an output given only for some arguments is left out otherwise',
@@ -14768,7 +14809,6 @@ _DOC_LINES = (
     'jqs7pkjd    levels : list of arrays (F32), optional',
     'jqssgvc2    convert_strings_to_categoricals : bool, default=True',
     'jqt3vipm        Its third item: the gain or C (a discrete (num, den, dt): dt).',
-    'jqt734o3    coef [1, -3, 2].',
     'jqu6onoo        Only None: preparation timings are recorded in the returned manifest.',
     'jqupwemx    check_finite) for an infinity or NaN. Example: pinv([[1, 2], [2, 4]], return_rank=True) is ([[0.04, 0.08],',
     "jqvpbbol        The percentile rank, 0 to 100, in score's shape.",
@@ -15047,7 +15087,6 @@ _DOC_LINES = (
     "jzvz2dib        seuclidean's variances (required, Y being given): scikit-learn's metric_kwargs entry V, given as a keyword",
     "jzwapa4j    result have the arrays' floating dtype, as SciPy's: float32 when every array given is float32, float64 otherwise",
     'jzweafvk    structure : str or None, default=None',
-    'jzx37me2    arrays in that order (scipy.special.fresnel_zeros).',
     'jzxdgu6q    f_B : array (F64), optional',
     "jzzd3525        The sought maximum memory, in MiB (None: 1024, scikit-learn's default): the size of a block, and the bound",
     "k23daek2    over a saved mojolearn.ops program of t, y and args' numbers. float32.",
@@ -15133,7 +15172,6 @@ _DOC_LINES = (
     'k4svherlCumulative distribution function of the von Mises distribution, as scipy.stats.vonmises.cdf(x, kappa, loc=0,',
     'k4uspvap    and an unseeded call gives the same integers every time. Returns int32, in random order. Example:',
     'k4wsazh5Pack float32 values into 8-bit floating-point codes with one power-of-two scale for the whole array, the form',
-    'k4yakwp5    create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].',
     'k4yxgz7v    mean : array (F32)',
     'k52olcma    b : array (F32/U8)',
     "k53fqevjIntegrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a",
@@ -15181,6 +15219,7 @@ _DOC_LINES = (
     'k6drfjwi    scipy.stats.sampling.DiscreteGuideTable, float64: the first number whose summed probability reaches u; at 0 one',
     'k6fxiqiyNon-central moment of the log-gamma distribution, as scipy.stats.loggamma.moment(order, c, loc=0, scale=1): the',
     'k6g3g4l5        exp(A): a CSR matrix for a sparse A, else a dense array.',
+    'k6gszvyk    n and nt are single numbers, read on the host. Example: jn_zeros(0, 2) is [2.404825557695773,',
     'k6hpxvlf    z : array (F64/C128)',
     "k6i76czh        The relative error of the model's values, as odr answers it.",
     'k6jc2jtj        The solution at its nodes, (n, m).',
@@ -15233,6 +15272,7 @@ _DOC_LINES = (
     'k7xviuz7Random draws from the Wald distribution, float64, with the arguments of scipy.stats.wald.rvs(loc=0, scale=1,',
     'k7ydmhok    support at q = 0, its upper end at q = 1, NaN for q outside [0, 1].',
     'k7zpf6h7        The samples a second, a number.',
+    "ka4r2w6t    range is 0. As roots_jacobi. The count n is one number, read on the host; the points are made on the call's",
     'ka5ektks    duration : array (F32), optional',
     "ka6hxtoo        None is the log-rank test; 'wilcoxon', 'tarone-ware', 'peto' or 'fleming-harrington' weight the event times.",
     'kaa757uy    where f does not change sign between the ends, -2 where maxiter was reached and -3 where an end is not finite or',
@@ -15251,7 +15291,9 @@ _DOC_LINES = (
     'kar6q6mv    a tuple of its outputs (psd, spectra, freqs, weights, warnings); an output given only for some arguments is left out otherwise',
     'kat3ixvp    predecessor_ : I32',
     'kat3qgjg    a tuple of its outputs (xopt, fval, ierr, numfunc); an output given only for some arguments is left out otherwise',
+    'kav7wtft    the filters read on the host, so it is read and answered there.',
     'kavqpcjc    u_resolution : float, default=1e-10',
+    'kaxexitt    gives nodes -0.5 and 0.5 and weights pi / 4.',
     'kaxj667v    nan_policy : str or None, default=None',
     'kayrg2pq    data2_mask : array (F32), optional',
     'kaza2jyw    the program a x^2, df = 2 a x, so grad = 1 at x = 3, a = 2 gives grad_x = 4 and grad_args = 6.',
@@ -15263,7 +15305,6 @@ _DOC_LINES = (
     'kbc62elzTurn a linear-phase FIR filter into one of minimum phase (scipy.signal.minimum_phase). With half=True (the',
     'kbeh7b7eThe exponentially scaled modified Bessel function of the first kind of order 1, I_1(x) exp(-|x|), element by',
     'kbfb6v2o    broadcast of x, loc and scale, float64. The same bits on every device. Example: stats.norm.logcdf(0.0) is',
-    'kbfpsepn    (scipy.special.y1_zeros). Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).',
     'kbgbkqi4    regions : I32',
     'kbgdz4fqEnds of the support of the Mielke beta-kappa (Dagum) distribution, as scipy.stats.mielke.support(k, s, loc=0,',
     'kbhalwvnEstimate of the parameters of the Burr type XII distribution from data, as scipy.stats.burr12.fit(data, floc=,',
@@ -15516,7 +15557,6 @@ _DOC_LINES = (
     'kkib7myp    confidence_interval : F64',
     'kkjgsu2i    x0 : array (F32)',
     'kkjvsz3y    counts : array (F64)',
-    'kkk52zc7    float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.',
     'kkklvq23        The 2-D array to fill, written in place (float32, or float64 given the float32 values; a contiguous float32',
     'kklh4uwo    columns. Example: idx = [2, 0, 1] and proj = [[0.5], [-0.5]] give [[0, 0.5, 1], [1, -0.5, 0]].',
     'kkm6th4tVariance of the Weibull minimum distribution, as scipy.stats.weibull_min.var(c, loc=0, scale=1): +inf where the',
@@ -15556,6 +15596,7 @@ _DOC_LINES = (
     "kmche7cw        What a call of the polynomial computes its values by: the family's number, the degree, its two parameters",
     'kme4wim4Discrepancy of a sample from the distances of its points (scipy.stats.qmc.geometric_discrepancy), higher being',
     "kme6nv5z    rows other than a's, for stacks that do not broadcast, for an unknown assume_a, or (with check_finite) for an",
+    'kmemq6bfThe degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. It is a count, made on the',
     'kmhwnzb5        The axes to convolve over; None is every axis. Along the others the inputs have the same length or one of',
     'kmi7kqxv        The total_order_distribution of the same call.',
     "kmicdhoc    above_threshold_color : str, default='C0'",
@@ -15648,6 +15689,7 @@ _DOC_LINES = (
     'kpcclmfo    the same scale, so a packed matrix is multiplied from either side without packing it again. The same bytes on',
     "kpdtxf7j    bracket, or from 0 and 1), 'golden' (golden section search in the same bracket) or 'bounded' (the default with",
     "kpdzfoay    fontname : str, default='helvetica'",
+    'kpez4jzx    [1.45061616+1.880943j].',
     'kpfn22sh        The points of each.',
     'kpjzs2xz    n_nonzero_coefs : int',
     'kpkskea5    dicts, one per output, is not taken: multiply the answers of one call per column. Example:',
@@ -15732,7 +15774,6 @@ _DOC_LINES = (
     'kru7d4w6        Shape parameter s > 0 (array_like).',
     "kruwfpd5        The sine of A, A's shape, float32.",
     'kryuqfhp    this loss and setting.',
-    'krzhwjt5The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre).',
     'ks2xau2n    axis 1: [1, 0, 2]; axis 0: [2, 1].',
     'ks3kphw7    npd : F32',
     'ks3pbmum    float64. Fewer than 8 values give NaN. A skewness of exactly 0 has the statistic of a transform of 1, as in',
@@ -15769,6 +15810,7 @@ _DOC_LINES = (
     "kss6bdvy    array given is float32, else in float64. Returns SciPy's result: success, status, bracket, f_bracket, nfev and",
     "kstmekdz    (the evaluate method of SciPy's ecdf(..).cdf and .sf). Example: ecdf_evaluate([1, 2], [0.5, 1], [0, 1.5]) is [0,",
     'ksuqp6bv        The deviations above the mean at which a value is taken out.',
+    'ksv3ucmh    counted first, on the host, where both are read. Example: poly1d_equal([0, 1, 2], [1, 2]) is True.',
     'ksvcw4hh    Differences from scipy: x and weights are float32 (scipy answers float64).',
     "ksvzqlf3Harrell and Davis' median of the values that are not masked (scipy.stats.mstats.hdmedian): hdquantiles at 1/2",
     'ksx2q5mi        The (N, M) matrix.',
@@ -15789,7 +15831,6 @@ _DOC_LINES = (
     'ktjefh3c        (batch, classes, 4) float32 [tp, fp, tn, fn].',
     'ktkl6ng6        The rows of the upper blocks, 0 < p < M; None is 1 when q is given.',
     'ktkost2k    one result object with the attributes statistic, pvalue, zstatistic',
-    "ktliyghf    category that was not in the fit is answered by woe_binning's cat_unknown.",
     "ktnfq6lfThe first nt zeros above 0 of the derivative J_n' of a whole order, ascending, float64",
     'ktnstqqs    elementwise over the broadcast of its arguments, float64: exp(z) / 2 for z = (x - loc) / scale < 0, else 1 -',
     'ktoaxufmNon-central moment of the Rayleigh distribution, as scipy.stats.rayleigh.moment(order, loc=0, scale=1): the mean',
@@ -15805,6 +15846,7 @@ _DOC_LINES = (
     'ktvzhvt4Non-central moment of the von Mises on the line distribution, as scipy.stats.vonmises_line.moment(order, kappa,',
     'ktyuzbey    inc : array (F32)',
     'ktzjvog3    in the plane), then n more each round, cell by cell, or with n=None every cell cut in each round (13, 41, ..); a',
+    'ku3gjdcv    corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example:',
     'ku3oekbo    eigenvalue, or nearly so, the equation has no unique solution: the coefficients are perturbed and the call warns',
     'ku42sqg7    DiscreteGuideTable, int64. The two tables give different draws of the same distribution. Draw i depends on',
     'ku5hyk3c    stats.binom.sf(3, 5, 0.5) is 6 / 32 = 0.1875.',
@@ -15982,7 +16024,6 @@ _DOC_LINES = (
     'kzjdu2ho    two axes by default. The result is complex64, the same bits on every device. Example: ihfft2([[10, -2], [-4,',
     "kzkaasck        'normalize'. 'formula': the closed form of a base distribution (refused where there is none). 'general': the",
     "kzluazubThe points of the plane at which CZT(n, m, w, a)(x) samples, the points() of SciPy's CZT(n, m, w, a):",
-    "kzm7io3j    Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).",
     "kzn452p6        The last bin's upper edge.",
     'kzna7ybgNon-central moment of the Laplace distribution, as scipy.stats.laplace.moment(order, loc=0, scale=1): the mean',
     'kzoouckx    distribution, as scipy.stats.levy_l.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 +',
@@ -16149,6 +16190,7 @@ _DOC_LINES = (
     'l76kocgm    answers one; f(a) and f(b) must have different signs. Returns the root. Example: the program of x^2 - 1 on [0,',
     'l7api3cc    mip_gap : F64',
     'l7byle5b    one result object with the attributes vertices, regions, region_indptr, sorted_regions, areas',
+    'l7c3z7lh    number, read on the host. Example: ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).',
     'l7d45dpy    adds in another order and in single precision; this function is for a product whose every bit is defined in',
     'l7fcptfs        The longest step taken, positive; infinite by default.',
     'l7froqid    files : list',
@@ -16244,6 +16286,7 @@ _DOC_LINES = (
     'lbtyxars    cmax : F32',
     'lbuyzilj    a tuple of its outputs (precision, recall, fbeta_score, support); an output given only for some arguments is left out otherwise',
     'lbx5ncgp    idx[:k]]. It carries gradients to A. The result is float32, or complex64 for a complex A. Raises ValueError when',
+    'lbxt37ju    are read where they lie.',
     "lbyawfdy    complex one the common phase of a column of U and of V is the algorithm's, the same on every device, and a",
     'lbyd3tgf        The image, (height, width) or (height, width, channel).',
     "lbyjzu4j        With full_output and one start: 'converged' or 'convergence error'.",
@@ -16302,7 +16345,6 @@ _DOC_LINES = (
     'ldb35xb6    a negative order is an antiderivative. Example: of x y on [0, 1] x [0, 1] nu = (1, 0) is y.',
     'ldc34d6bLogarithm of the density of the asymmetric Laplace distribution, as scipy.stats.laplace_asymmetric.logpdf(x,',
     'ldcarh3v        adjoint equations integrated backward in time by the same method with the same rtol and atol (numbers), one',
-    'ldggkd2v    [0, 1]).',
     'ldgj3yf5    outlier_detector : str or None, default=None',
     'ldgmokxe    ci : F32',
     'ldh2lsivMoments of the truncated normal distribution by letter, as scipy.stats.truncnorm.stats(a, b, loc=0, scale=1,',
@@ -16371,6 +16413,7 @@ _DOC_LINES = (
     "lfkmioqc        int32 or bool (NumPy's result type).",
     'lfko5bih        runs the folds as with None. Set devices here or on the estimator, not on both.',
     'lfln25yi        Its p-value, as statistic.',
+    'lflx7tc4    error, a row a box; an integral from minus infinity to a finite b reads f below b, as SciPy documents. The',
     'lflxfnxb        Eigenvectors of the embedding; None: n_clusters.',
     'lfngwmns    Example: matmul_fp64([[1.0, 2.0], [3.0, 4.0]], [[1.0], [1.0]]) is [[3.0], [7.0]], and matmul_fp64([[1e16, 1.0,',
     'lfnk3zzb    density from x to inf), betainc(dfd / 2, dfn / 2, dfd / (dfd + dfn x)), elementwise over the broadcast of dfn,',
@@ -16461,6 +16504,7 @@ _DOC_LINES = (
     'li7ftt36    image_size : tuple or list',
     'liarfmbq    sum_square_eps : F64',
     'libprjacLogarithm of the cumulative distribution function of the truncated normal distribution, as',
+    'lic3lh5cThe first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros). nt, which',
     "lichgg52        SciPy's code.",
     'lido43mqEstimate of the parameters of the beta distribution from data, as scipy.stats.beta.fit(data, floc=, fscale=,',
     "lifo4zif        Elementwise shift of normalized_shape's size, or None.",
@@ -16581,7 +16625,6 @@ _DOC_LINES = (
     "lmebinma        'exact' or 'ivf' (the approximate search of knn_graph, which with default n_lists and n_probes runs the",
     'lmfaaw3u    scale=1), elementwise over the broadcast of its arguments, float64: 1/2 + (z sqrt(1 - z^2) + arcsin(z)) / pi for',
     'lmfbfp6eDifferential entropy of the Cauchy distribution, as scipy.stats.cauchy.entropy(loc=0, scale=1).',
-    "lmgjxhxhWhether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. Example:",
     'lmgl4zob    H : C128',
     'lmhqamc5        The first slice.',
     'lmhr4olb        False positives at each threshold: the negatives whose score is at or above it (the last is every negative).',
@@ -16671,7 +16714,6 @@ _DOC_LINES = (
     'lppkxdsu    weighted([[0], [1], [3], [7]]) has the distances 1, 2.5 and 5.25.',
     'lpploxjc    one result object with the attributes statistic, pvalue, correlation',
     "lprbjixu        What was added to the kernel's diagonal.",
-    'lpt6jdpq    they cross. Raises IndexError for an axis the rectangle has not. Example: rectangle_split([2, 2], [0, 0], 0,',
     'lptmw3sc        The derivatives, as dv.',
     "lpttyj4b    method : str or estimator, default='asymptotic'",
     "lpuk77wo        The N x N Laplacian (float32) in csgraph's form: for a sparse csgraph a CSR matrix, each row's off-diagonal",
@@ -16735,6 +16777,8 @@ _DOC_LINES = (
     'lrr32qc3Survival function (1 - cdf) of the Moyal distribution, as scipy.stats.moyal.sf(x, loc=0, scale=1), computed on',
     'lrtdakrr        target ignores it.',
     'lrv7ifqv        derivatives, and rel_error is measured.',
+    'lrxnh4ei    x^2): 0.8 at 0.6, and with derivative=True -0.75.',
+    'lrywa4ah        call: a tensor given for them is read on the host, where they decide the steps that every path takes.',
     "lrzpi6l6        rules 'prows', 'column', 'area' and 'secondary' apply it, and then it is never passed; without one of them a",
     'lrzxmj4k    chi-square tail with (samples - 1) degrees of freedom. The rank sums are exact integers, so the same bits come',
     "lrzzwn5s        algorithm but 'threshold', which needs none. None computes it.",
@@ -16856,7 +16900,6 @@ _DOC_LINES = (
     'lvtpdaqh    mu : array (F64/F32)',
     'lvu6pfye    branch_weights : list of arrays (F32/F64/I32/I64)',
     'lvuaerwsCompute the QR decomposition a = Q R of a matrix (scipy.linalg.qr), Q orthogonal and R upper triangular, by',
-    'lvue46rt    and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted',
     'lvwjexw4        of npde (Python: a dict of floats by those names).',
     'lvwnmaxz        The right singular vectors in rows, (K, N) (vt); None only with u_based_decision=True.',
     "lvydi5q6    mean table[0, 0], or with kind='sample' a d / (b c). The result's confidence_interval(confidence_level,",
@@ -16960,6 +17003,7 @@ _DOC_LINES = (
     'lyvxi3e4    nonzeros), or an operator, which is answered as it is. A solver given it does what it does with the matrix. Use',
     'lyyy73ur    largest : bool, default=True',
     'lyziwjrpExpected value of a function of x over [lb, ub] under the log-Laplace distribution, as',
+    "lyzwqabi    meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are,",
     'lz2jncd2    a tuple of its outputs (centers, indices); an output given only for some arguments is left out otherwise',
     "lz3mqoyj    'periodic') has -2 on its diagonal and 1 everywhere else.",
     'lz3x7lqn    one result object with the attributes schema, n_rows, n_features, X_sha256, y_sha256, groups_sha256, fold_assignment_sha256, n_folds, fold_sizes, sha256',
@@ -16980,6 +17024,7 @@ _DOC_LINES = (
     "lzkawks6Entropy of a labeling (cuML's cluster entropy), in nats unless base is given.",
     'lzmjeatk    metric : str',
     'lznj5fou        The frequencies of the CSD.',
+    'lzqpqbvv    [1, 2]].',
     'lzr2lhrr        The sequence, or an array of sequences along its last axis, real.',
     'lzry34pr        The array, 2-D, real.',
     'lzsnsn4v    m : int, default=1',
@@ -17048,8 +17093,8 @@ _DOC_LINES = (
     'm3t5j3yb    [0], 1, worN=2) is ([0, pi / 2], [2, 1 - 1j]).',
     'm3wftjff        is not there.',
     'm3wheu7r        The quaternions (.., 4), or the rates or accelerations (.., 3).',
+    'm3x2qwyz    ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the',
     'm3xlhoygA matrix with its axes in another order (scipy.sparse.permute_dims): the transpose, as coo, for axes (1, 0) or',
-    'm3ynxo4g    with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed',
     "m427mwgb        The first end of the interval (the first item of Python's bbox); None is x[0].",
     'm42ent2q    a tuple of its outputs (minimums, maximums, min_positions, max_positions); an output given only for some arguments is left out otherwise',
     'm42ktyys    atol : float, default=0',
@@ -17057,7 +17102,6 @@ _DOC_LINES = (
     'm436apg7Standard deviation of the exponential distribution, as scipy.stats.expon.std(loc=0, scale=1): the square root of',
     "m43lmcel    Raises ValueError when l + u + 1 is not ab's number of rows, when the shapes do not match, or (with",
     "m43stixq        The intervals' unit.",
-    'm44wisw6    axes. float64. Example: rectangle_volume([2, 3], [0, 1]) is 4.',
     "m467qvua        With include_curves: the precision-recall curve's recall.",
     'm46p4x7vMedian of the doubly truncated Weibull minimum distribution, as scipy.stats.truncweibull_min.median(c, a, b,',
     "m4bhweim    the ends (Chebyshev's). The nodes must differ, 4096 at most. The weights are products over the nodes taken in an",
@@ -17121,6 +17165,7 @@ _DOC_LINES = (
     'm5tqqhw3    refused.',
     'm5tuxlrq    repetition : bool, default=False',
     "m5uuou3i        Bi' at each zero of Bi, (nt,).",
+    'm5wt2fh5    angles are read where they lie.',
     "m5xw7mnn        D^2 of the log loss (a float; NaN for fewer than two samples, with the notice 'D^2 score is not well-defined",
     "m5ymert4The greatest inconsistency coefficient of each merge and the merges below it, as SciPy's",
     'm5zfadcnA packed tensor converted to float32 exactly (bfloat16 bits widened, int8 codes with their exponents',
@@ -17173,6 +17218,7 @@ _DOC_LINES = (
     'm7w5egsz    attenuation of rs dB in the stopband (scipy.signal.ellipap): zeros, poles and gain. Example: ellipap(1,',
     "m7x5xegk        The end that is cut: 'right' (the largest values) or 'left' (the smallest).",
     "ma5qxtxz    z. 0 at +-inf. Accuracy is iv's. Example: ive(0.5, 1.0) is (1 - exp(-2)) / sqrt(2 pi) = 0.34495131388829.",
+    'ma6d7mej    binning, a table of bins of another length for each feature, is an object kept on the host; X is read where it',
     'ma6z3v2vNegative log likelihood of a sample under the beta distribution, as scipy.stats.beta.nnlf(theta, x): minus the',
     'macbhxr7    blocks : I64',
     'magjmqps        Whether the answer must not share numbers with the array given. It never does, so either value is met.',
@@ -17245,7 +17291,6 @@ _DOC_LINES = (
     "mcet4xh6    pursuit as orthogonal_mp, with the residual's squared norm tracked from norms_squared when tol is given. Returns",
     'mcexu66d    than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a',
     "mcfsvqme    name, for an A that is not square, or for an infinity or NaN. Example: funm([[1, 3], [1, 4]], 'sqrt') is",
-    'mcgjywux    and weights sqrt(pi / 2).',
     'mchx6gmj    (scipy.spatial.cKDTree(data).query_ball_tree(other, r, p, eps); other is the other tree, or its points): the',
     'mcicm7fm        axes).',
     'mciquu77Negative log likelihood of a sample under the relativistic Breit-Wigner distribution, as',
@@ -17381,7 +17426,6 @@ _DOC_LINES = (
     'mgopycdiThe Minkowski distances between every row of x and every row of y (scipy.spatial.distance_matrix; SciPy asks for',
     'mgoxc56q        The path of the file to write.',
     'mgrygapd        Number of training rows.',
-    'mgsu4irc    0.5, -0.125]].',
     'mgumly3w    over a saved mojolearn.ops program of beta and x; its derivatives are exact. With job 1 the model is implicit,',
     'mgur2zcu    (integers alone) or float64. Example: cartesian(([1, 2, 3], [4, 5], [6, 7])) starts [[1, 4, 6], [1, 4, 7], [1,',
     "mgvfnnd7        The band's first bin (the first item of Python's bp_in).",
@@ -17394,6 +17438,7 @@ _DOC_LINES = (
     'mh6q6iok    exp(-z) / scale; 0 outside the support.',
     'mheqne5w        A match is closer than this many samples.',
     'mhh24nnw    a tuple of its outputs (w, gd); an output given only for some arguments is left out otherwise',
+    "mhhgwc56    IntegrationWarning texts are raised as UserWarnings, each once. The integrand is evaluated on the library's",
     'mhjhfnelNegative log likelihood of a sample under the exponentiated Weibull distribution, as',
     'mhk75tcq    every device. Example: stats.truncnorm.cdf(0.0, -1.0, 1.0) is 0.5.',
     'mhlt5jol    parameter used: the natural cubic spline that makes the sum of w (y - f(x))^2 plus lam times the integral of',
@@ -17401,7 +17446,6 @@ _DOC_LINES = (
     "mhtuicb7    with a vendor ('metal', 'cuda' or 'hip') that vendor's row, or null when it was not measured. A row's 'over' is",
     'mhu4ekyw    data : array (labels/U8/U32)',
     'mhvznq6q        The count of every broadcast element: float32 when every array argument is float32, else float64; int64 with',
-    "mhwpguigThe score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).",
     'mhx6c35t    distribution, as scipy.stats.gumbel_r.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1',
     'mhzyqejmVariance of each element of the Wishart distribution (scipy.stats.wishart.var), float64. Example:',
     'mi267pqj        The gain at each frequency.',
@@ -17439,6 +17483,7 @@ _DOC_LINES = (
     'miwbx3n5        Also return the weight of the values each answer was made of.',
     "mixs4eld    unit of x) unless frequency_unit='cycles'. Example: y_fit = lombscargle_model(t, y, 2 * pi * f_best, t_grid,",
     'mj2jqznn    ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].',
+    'mj2po5ni        The times to answer at, two or more, strictly increasing; the first is that of y0. They are numbers of the',
     'mj3ubdh7        (start, end): keep the eigenvalues of indices start to end inclusive, 0-based, ascending; each is read as',
     'mj5cl3hn        The array, real, of any number of axes.',
     'mj5kdaj2    integrand : str or int',
@@ -17462,6 +17507,7 @@ _DOC_LINES = (
     'mjuanbc3        The first-order optimality at x.',
     "mjxelgus        The value of missing elements, or 'empirical' (their bin's metric).",
     "mjxjwo4n        The search's lower bound on the optimal value (0.0 when integrality names no integer variable); present when",
+    'mjxokm57    the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but',
     'mjy4pczc        The most nodes the mesh may grow to.',
     "mjyofsqj        How many times, at most 64; a negative number is the derivative's order.",
     'mk3fvyxs        The points to find, (..., ndim): one point, a list of points or a table of them.',
@@ -17538,6 +17584,7 @@ _DOC_LINES = (
     'mlsxlz7b        Axes to transform; None is the last len(s) axes, or every axis without s.',
     "mlvs7rcx    max_subdivisions), so an integral of 0 with atol=0 is answered 'not_converged' at once (SciPy cuts",
     'mlwgwpxf        Feature indices by total IV descending, a tie going to the lower index.',
+    'mlx6bi5e    5], [4, 3]]) is 3.605551275463989, the length of (3, 2).',
     'mlycnl7s        True: the fraction; False: the (weighted) count.',
     'mm3nq4wf    0.5671432904097838+0j.',
     "mm5jkzj6        'accuracy' (a float; 'micro avg' instead when labels leave out a present label), 'macro avg' and 'weighted",
@@ -17786,6 +17833,7 @@ _DOC_LINES = (
     'mtzl6iei    infinity or NaN. Example: solve_circulant([2, 2, 4], [1, 2, 3]) is [0.75, -0.25, 0.25].',
     'mu2mpixl    xvals : array (F64)',
     "mu2xxpn5    dy are the observations' uncertainties (None: equal). Example: fap =",
+    'mu3qipry    k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].',
     'mu4hiy6xPercent point function (the inverse of cdf) of the exponentiated Weibull distribution, as',
     'mu5gvfc3Interval with equal areas around the median that holds the fraction confidence of the power log-normal',
     'mu5y4vmq    stats.beta.expect(a=1.0, b=1.0, lb=0.25, ub=0.75) is 0.25.',
@@ -17807,6 +17855,7 @@ _DOC_LINES = (
     'muo7jwsn        values are refused.',
     "muq2yers        continuous adjoint: y at t_eval, and t_events and y_events by the implicit function theorem on the event's",
     'muq7w5xl    exog_names : TEXT',
+    "mur6nc4q    the host; the points are made on the call's device. Example: roots_laguerre(2) gives nodes 2 - sqrt(2) and 2 +",
     'murobpxsInverse survival function of the F distribution, as scipy.stats.f.isf(q, dfn, dfd, loc=0, scale=1), solved on',
     'muuctr7w    price : F64',
     'muum6q6u    last place at every finite x, however large. NaN at +-inf. Example: cosm1(1e-9) is -5e-19, where cos(1e-9) - 1',
@@ -17976,7 +18025,6 @@ _DOC_LINES = (
     'n24e7bxy        Whether the scores are calibrated: replaced by the increasing step function of them that fits the treatment',
     'n25mekvjLogarithm of the survival function of the hyperbolic secant distribution, as scipy.stats.hypsecant.logsf(x,',
     'n265otzu        The gradient in y, of its shape.',
-    'n266mqiu    given the answer is the pair (structure, the origin that goes with it).',
     'n2a3pfdd        The upper triangular factor, a CSR matrix.',
     'n2dzya7h        gives them.',
     "n2fcegjt    TransformedDensityRejection's table it is the gradient of hat_ppf in u, the hat's area over its height. The",
@@ -17999,6 +18047,7 @@ _DOC_LINES = (
     "n35iv5mu    are the right singular vectors of A whose singular values are not above rcond * max(s) (linalg.svd's), K = N",
     'n36adwrm    polynomial a row, (B, n), and other then one for all of them or a row for each: q and r are rows, and the',
     "n36bkla4        The sparse coding solver of the fit (DictionaryLearning's fit_algorithm).",
+    'n3adcapq    numbers each, are kept on the host. Example: rectangle_split([2, 2], [0, 0], 0, 0.5) is less [0, 0] to [0.5, 2]',
     'n3azpruy    elementwise over the broadcast of its arguments, float64: sin(z + pi / 4)^2 for -pi / 4 <= z <= pi / 4, z = (x -',
     'n3cc7ikr        The gain of each band.',
     'n3eczkvs    answered in that order (one letter answers one array). Example: stats.f.stats(2.0, 10.0) is (1.25,',
@@ -18054,6 +18103,7 @@ _DOC_LINES = (
     'n4wqqvoz    x : array, or tuple of arrays (F64)',
     'n4y2j3ha        (1,).',
     'n4zqvwigThe denominator degrees of freedom at which the F distribution function fdtr(dfn, dfd, x) is p, element by',
+    'n52xygvn    stay there; ta and tb are times of the call, and a tensor given for them is read on the host, where each time is',
     'n53xgzvy        The predicted labels, one per sample.',
     "n55s2sqz        The seed of the random points of SciPy's integral. Here the integral is a quadrature with fixed points, so",
     'n55upxsi    to the first unmet neighbour in the order the graph stores them, back when there is none. The walk runs on the',
@@ -18300,6 +18350,7 @@ _DOC_LINES = (
     'nesvtfcd    a tuple of its outputs (w, h); an output given only for some arguments is left out otherwise',
     'netej3kh        The coefficients in the Bernstein basis, (k, m, ...): k of them of each of m pieces, at most 32.',
     'neti2mkq    den=[1, 1]) is ([0, 1], [1, 0.5 - 0.5j]).',
+    'netrdn5y    Example: roots_chebyt(3) gives nodes -sqrt(3) / 2, 0 and sqrt(3) / 2.',
     'neuqplo4    a tuple of its outputs (row_ind, col_ind); an output given only for some arguments is left out otherwise',
     'newwyxiy    dequantized); any other value comes back as it is.',
     'nez4fx4z    challenge_from_a : str',
@@ -18329,7 +18380,6 @@ _DOC_LINES = (
     'nfq3s2v7        The number of resamples to draw; 0 forms the intervals from the earlier draws alone.',
     "nfqhr2qe        The window's size, odd: one number for every axis, or one an axis. None is 3.",
     'nfvgmm3x        The values the mean and the standard deviation are taken from.',
-    'nfvzux7y    (scipy.special.fresnels_zeros).',
     'nfw2pc4x    class that classes does not, or a dict names a class that is not there while another has no weight.',
     'nfytccij        one of its poles (NaN there). Complex values of n are not taken.',
     'nfzs3rgq        The number.',
@@ -18400,6 +18450,7 @@ _DOC_LINES = (
     "ni3dizf3    residual is above tol. Every node's work runs side by side, and the linear system is solved by pairs of",
     'ni5yr3xb        Added to every cell (the matrix is then float64).',
     'ni6hmxzi    has [0, 5, 7].',
+    "ni6tpcxg    digits, and a weight below float64's range is 0. As roots_jacobi. The count n and the parameter are single",
     'niaigalr        The four distances of each link, (links, 4).',
     'niatdpxe    random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of',
     'nibh2q2sThe tangent of each number stored, in radians. Example: of data [1] it has data [1.5574077246549023].',
@@ -18520,6 +18571,7 @@ _DOC_LINES = (
     'nlwvek5g        The initial amounts per state; absent (None) is 0.',
     'nlxi7mxqThe intersection of halfspaces in two or more dimensions (scipy.spatial.HalfspaceIntersection, as a function',
     'nlyde3pqStandard deviation of the studentized range distribution, as scipy.stats.studentized_range.std(k, df, loc=0,',
+    'nlyzvrog    one number, read on the host; a is read where it lies. Example: multigammaln(23.5, 10) is 454.1488605074416.',
     'nm22acke    when their digests are equal, else MISMATCH with the first difference (the output count, a dtype, a shape, or',
     'nm3tvgwf        The counts: a number, or one for each row or column.',
     'nm4x2g3i        The lower end of the support (of loc 0 and scale 1); None is minus infinity.',
@@ -18587,6 +18639,7 @@ _DOC_LINES = (
     "nomiq4er    nearest row of X), int64, the lowest index on a tie (numpy's argmin). metric is any of pairwise_distances' names",
     'nooj6cuf        SciPy states it as the attribute levy_stable.parameterization; here it is an argument of each call.',
     "nopcstc4        Also return metric_history, the metric of every step (SimpleITK's per-iteration GetMetricValue).",
+    "nopllnjn    weights are symmetric decides how each element's sum is taken, so they are read on the host; the input is read",
     "noqpw2th        The threshold, or the most clusters for criterion 'maxclust'.",
     'noqufzoh    scale=1), elementwise over the broadcast of its arguments, float64: arctan((1 + c) / (1 - c) tan(z / 2)) / pi',
     'norvclu7        The length of each taper.',
@@ -18612,7 +18665,6 @@ _DOC_LINES = (
     'nplrb6an        The first step of every integrate; 0 lets the integrator choose.',
     'npm6o65pSurvival function (1 - cdf) of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.sf(x, loc=0,',
     "npmiujl2        The function of A, A's shape: float32, or complex64 for 'log' and 'sqrt' of a matrix with a negative",
-    'npn2yqbw    1]) is 1.',
     'npnqhxzzThe relative error exponential (exp(x) - 1) / x, element by element (scipy.special.exprel): 1 at 0, 0 at -inf,',
     'nppjeglg        them 1.',
     "npqrxegm    the power is: 'standard' (lombscargle(..., normalize=True, floating_mean=True)), z; 'model', z / (1 - z); 'log',",
@@ -18655,6 +18707,7 @@ _DOC_LINES = (
     'nqxotif3    NaN. Example: comb(10, 3) is 120.0 and comb(10, 3, repetition=True) is 220.0.',
     'nqyce4ee    X), float32, in nats.',
     'nqypkdtt    distribution, as scipy.stats.exponpow.interval(confidence, b, loc=0, scale=1): ppf((1 - confidence) / 2) and',
+    'nqyz7if7    (scipy.special.beip_zeros). nt, which says how long the answer is, is read on the host.',
     'nqzc2ieb    scipy.stats.norminvgauss.ppf(q, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside',
     'nr2mypxm    distribution, as scipy.stats.hypsecant.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and',
     "nr35zz7zRandom draws from the inverse Wishart distribution (scipy.stats.invwishart.rvs), float64, by Bartlett's",
@@ -18724,6 +18777,7 @@ _DOC_LINES = (
     'nt35jhva    the ends of the support, infinite where it is unbounded, at q = 1 and 0, NaN for q outside [0, 1].',
     "nt3lyqyh        Each feature's status: 'OPTIMAL'; 'INFEASIBLE' when no binning meets the constraints; 'NO_VALUES'; and, with",
     'nt5tjwli    shift : int or float or tuple or list',
+    'nt7qstzbThe first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros). nt, which',
     'ntasjn6i        Also return the sum of the weights.',
     'ntbacxmj    loc=0, scale=1), elementwise over the broadcast of its arguments, float64: the mixture of the chi-square laws',
     'ntbme3khRQ decomposition of a matrix (scipy.linalg.rq): a = R @ Q with R upper triangular and the rows of Q orthonormal.',
@@ -18771,12 +18825,12 @@ _DOC_LINES = (
     'nuk7hwtv        The times asked for, a number or (M,).',
     'nuke7efs    an OptimizeResult object with the attributes col_ind, fun, nit',
     "nullx5sm        The error's coefficient.",
+    'numhtrer    float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. n, p1 and q1 are single numbers, read on the',
     'nunhgmtu    for multilabel targets a matrix of samples x labels of 0 and 1 beside one probability a label. The columns of',
     'nunia7jf    yi : list of arrays (F64)',
     'nunjxvvl    all of it is real, else complex128. Example: residuez([1], [1, -0.75, 0.125]) is ([-1, 2], [0.25, 0.5], []).',
     'nurnz5dk        The confidence level of the confidence interval, in (0, 1).',
     'nutocdr6        1 (solved) for every target: a target the solver does not reach is refused.',
-    "nutsfcyq    float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0],",
     'nuugjp4g        Their derivatives in z, as Qmn_z.',
     'nuwp3htiThe kernels of a density estimated from data, what scipy.stats.gaussian_kde(dataset, bw_method, weights)',
     'nuxstc3a    dfactor : float or None, default=None',
@@ -18797,6 +18851,7 @@ _DOC_LINES = (
     'nvfbxjbe    mu : F64',
     "nvfqvgbm    system of its nearest data points only (a KD tree's, over float32 coordinates). A system is solved by LU with",
     'nvfylwoa        The real spectrum, float32.',
+    'nvhlfa6p    on the host, and the distance is a number there. Example: rectangle_min_distance_rectangle([1, 1], [0, 0], [[5,',
     'nvj3re2k    v : array (F32)',
     "nvlv3jgm        One entry per index entry: a boolean array (each language's own: NumPy bool, R logical, Julia Bool), or",
     "nvpazn32    zero_division : str or int or float, default='warn'",
@@ -18867,6 +18922,7 @@ _DOC_LINES = (
     'nxz3ibaf    input is complex; each point is summed in float64 over in2 row by row, the same bits on every device. Example:',
     'ny23cq6x    start the mean of y), and the weights w are the right singular vector of the smallest singular value of the',
     'ny3jv5ox    D : F32',
+    'ny3kqmhj    (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). n is one number, read on the host; z is read',
     'ny4szpve        The font of the text.',
     'ny6jh25f    the reachability plot (by the factor 1 - xi) bound clusters of at least min_cluster_size rows. Returns the',
     "ny6xvrve    after the values' (PyTorch draws them with torch.randperm from its global generator, not from the generator",
@@ -18952,7 +19008,6 @@ _DOC_LINES = (
     'o2uy4upw        Shuffle the rows before batching.',
     'o2vyg3nk    a tuple of its outputs (data, mask); an output given only for some arguments is left out otherwise',
     'o2x5qe7fLogarithm of the survival function of the normal distribution, as scipy.stats.norm.logsf(x, loc=0, scale=1):',
-    'o2y7zm3g    (scipy.special.obl_cv_seq). As pro_cv_seq.',
     'o2z6rql6        The zeros of J_n, (nt,).',
     'o32hflpe    device. Example: freqz_sos([[1, 1, 0, 1, 0, 0]], worN=2) is ([0, pi / 2], [2, 1 - 1j]).',
     'o32qvoi5        Distance from each row to each of its neighbors, ascending.',
@@ -18964,7 +19019,6 @@ _DOC_LINES = (
     'o3cec3laSurvival function (1 - cdf) of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.sf(x, a, b,',
     'o3cp27ad    scipy.stats.halfnorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole',
     'o3cw64aq        (points, dims): the query points.',
-    'o3dd4qlm    norm of the gaps between them along the axes, 0 where they overlap. float64. Example:',
     "o3feakjdMutual information adjusted for chance (scikit-learn's adjusted_mutual_info_score).",
     'o3g5a2fi    classifier : bool, default=False',
     'o3ggnf2k        column; a y of several columns is not stratified).',
@@ -19126,6 +19180,7 @@ _DOC_LINES = (
     "oamfrpfh    one x, then one number of each array of args, and answers one value. init is the tuple (xl, xr) of the brackets'",
     'oamq6roi        The gradient in y, of its shape; absent for an implicit model.',
     'oaoapd7dCumulative distribution function of the log-gamma distribution, as scipy.stats.loggamma.cdf(x, c, loc=0,',
+    "oaqo4qsh    kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros). nt, which says how long the answers are, is read on",
     'oasd2oji        int64 counts, one per label 0 .. max.',
     'oatkmaik    and host routines with their counts, as a JSON object.',
     'oatta7xa    results_indptr : I32',
@@ -19197,6 +19252,7 @@ _DOC_LINES = (
     'odd27lkf        The norm: a scalar, or one number a row or column.',
     "odf6xq7r        The vectors of the iteration's basis, more than k; None is min(N, max(2 k + 1, 20)) (for svds with min(M, N)",
     'odgrxibdThe denominator degrees of freedom at which ncfdtr(dfn, dfd, nc, f) is p, element by element over the broadcast',
+    'odheueol    of the third axis is order k, a negative index a negative order. n and m are single numbers, read on the host;',
     'odiq3drp    Kolmogorov-Smirnov distribution, as scipy.stats.kstwobign.interval(confidence, loc=0, scale=1): ppf((1 -',
     'odjrxyuj        The sampling frequency of a digital filter (None: Wn in Nyquist fractions).',
     'odkhe5ub    the fixed seed 0. Raises ValueError for an eps outside [0, 1) or an infinity or NaN. Example: estimate_rank([[1,',
@@ -19263,7 +19319,6 @@ _DOC_LINES = (
     "ofreiuyr        farthest from a point. Only corners of the points' hull take part.",
     "ofrlobql        mahalanobis' inverse covariance matrix; None: the inverse of the covariance (ddof 1) of the rows of XA and",
     'ofsjmaep        Seed of the row draw when X has more rows than subsample; None is a fixed seed, so a call gives the same',
-    'ofsqnida    ascend and are symmetric about 0. As roots_jacobi. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5',
     'oftxdwtk        The rotations at t = 1, one quaternion or (items, 4).',
     'ofu3ekvz    low_slope : F64',
     "ofup3ezx        their order; the variables are the inputs before them. A constraint's program does not take them, as in",
@@ -19497,6 +19552,7 @@ _DOC_LINES = (
     'onselgxy        max(n_samples // 10, 1).',
     'ontyjftq        The scaling_method as given: one value, or none for None.',
     'onujrlxl    an integer dtype). Raises ValueError when the numbers of columns differ or an array has fewer than two',
+    'onzti4i7    jn_zeros. n and nt are single numbers, read on the host. Example: ynp_zeros(0, 1) is [2.197141326031017].',
     'oo3bnu7a    ub : array (F64), optional',
     'oo4344ku    -I plus entries uniform on [smallest_coef, largest_coef) at random places, each off-diagonal place zero with',
     'oo5hficp        an atol below that asks for more than the equations hold.',
@@ -19704,11 +19760,13 @@ _DOC_LINES = (
     'ourt36gs        Number of successes, an integer n >= 0 (array_like).',
     'ouvfyi2u    accurate than log(softmax(x)) where softmax saturates (scipy.special.log_softmax). Where the maximum is not',
     "ouvvmmhz    answers one value. A population of popsize times the number of variables is started by init ('latinhypercube',",
+    'ouwcc6c3    IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value. The',
     'ouyqmhe3        Also return the envelope.',
     "ouz46ork        Optional destination of z's shape and the result's dtype, written in place; the call then returns it.",
     'ouzp7dp5    ij0 : entry',
     "ouzstlop        Each node's first child, (2 n - 1,); -1 for an observation.",
     "ov2uyovg    normalization : str, default='length'",
+    'ov33vu54    roots_chebyc(1) is ([0], [2 pi]).',
     'ov3bm777    pval_z_sim_fdr_bh : F32',
     'ov44n4swProbability density function of the folded normal distribution, as scipy.stats.foldnorm.pdf(x, c, loc=0,',
     'ov4b3uia        The programs of func and Dfun take t first, then y.',
@@ -19860,6 +19918,7 @@ _DOC_LINES = (
     'ozv5qnk4A matrix with entries at random places (scipy.sparse.random): round(density m n) of them, no two in one place,',
     "ozwk6m4t    float32. Returns the image and the file's geometry (affine, spacing, orientation).",
     'ozwr4c2p    make_checkerboard((300, 200), (4, 3), noise=5).',
+    'ozxj63y6    grows as n^2. The count n and the parameters are single numbers, read on the host; the points are made on the',
     "ozxucytq    end pieces beyond the breakpoints, False answers NaN for an end outside, 'periodic' repeats the whole. Example:",
     'p222ipul        The flat cluster number of each observation, (n,).',
     'p223zvg5The gradient of a number in y0, yp0 and args, given its gradient (grad_y, grad_yp) in the pair that',
@@ -19877,6 +19936,7 @@ _DOC_LINES = (
     "p2bqbka7        degree. None (SciPy: 'COLAMD') is COLAMD's order too, unless its elimination tree is deep, as a tridiagonal",
     'p2cteyee        Beats per minute of each line (0 when no interval is left, as wfdb).',
     "p2dshnl5    time_transform : str, default='rank'",
+    'p2epkmo3    and greater [0.5, 0] to [2, 2].',
     "p2ew3jiz    (scipy.linalg.cholesky_banded): c in ab's own form, holding U with a = U^H U (the upper form, the default) or L",
     'p2fivihm        The rows, (k, n + 2): an array, or a CSR matrix where A is sparse.',
     "p2fpetw7    hybrid method, MINPACK's hybrj, with the program's exact Jacobian), 'lm' (Levenberg-Marquardt, least_squares'",
@@ -19898,6 +19958,7 @@ _DOC_LINES = (
     "p2wkditq        The hidden layers' activation.",
     "p2xx6yygMap each feature to a uniform or normal distribution through its quantiles (scikit-learn's quantile_transform),",
     "p2y72xgg        With args: each trajectory's gradient in them, (count,) or (B, count).",
+    'p2yl5q4x    1) as W.',
     "p2yv5k4fEvaluate the polynomial of least degree through data, or a derivative of it, SciPy's barycentric_interpolate(xi,",
     'p2yx3im6    n_nonzero_coefs=4). Raises ValueError when n_nonzero_coefs exceeds n_components.',
     'p33xqokcThe uplift curve of the perfect ranking (the best achievable curve for these outcomes).',
@@ -19958,7 +20019,6 @@ _DOC_LINES = (
     'p4m4b4pa        Its values, (S,).',
     'p4m5uwux    n_z : int, default=1',
     'p4q72yu2    ends with status 3; jac takes None only; jac_sparsity and callables are refused, since the Jacobian is the',
-    'p4qd4xtl        The interval (t0, tf), tf after t0.',
     'p4r5aegy        from the mean over the probabilities, for a discrete distribution the sum over its numbers.',
     'p4rwxhdz        The third parameter, real, broadcast with a.',
     "p4sqtqoh        'all' variables, or one 'random' direction.",
@@ -19976,6 +20036,7 @@ _DOC_LINES = (
     'p56iglfb        Percentage or sequence of percentages of the percentiles to compute, each between 0 and 100 inclusive (a',
     'p57a322q    1 become [0, 2], [1, 0].',
     'p5ckias3    over the broadcast of b, c, loc and scale, float64: +inf where the integral diverges, NaN where it has no value.',
+    'p5cznafl    lies.',
     'p5gaf2vf        Window length, 1 .. 2**30.',
     'p5gww45g    theta : F32',
     'p5idh2te        The symmetric normalisation.',
@@ -20052,6 +20113,7 @@ _DOC_LINES = (
     "p7rfhwrc    relation : str, default='data'",
     'p7rt3zck    to pi. Example: general_cosine(5, [0.5, 0.5]) is hann(5).',
     "p7sqzpnx        This library's parameter of the named statistic, as bootstrap's: q of 'quantile' (in [0, 1]),",
+    'p7sybe6o    where it lies. Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].',
     'p7tg5bqa        used.',
     'p7ub5pod        The values kept, in their order.',
     'p7ukhs3p    root of var, +inf or NaN where var is.',
@@ -20125,6 +20187,7 @@ _DOC_LINES = (
     "pbo7ttwm        sigma semidefinite is enough; with mode='buckling' M is any symmetric matrix and A the semidefinite one). A",
     'pbodibjx        Must be False: the program takes one point, and the population is always evaluated at once.',
     'pbposgga    with rate a and shape b, gammaincc(b, a x), elementwise over the broadcast of a, b and x. Example: gdtrc(1, 2,',
+    'pbpzmwcd    and X is read where it lies.',
     'pbq2d5f7        not None.',
     'pbqgioso    U : entry',
     "pbqjzkik        A UserObjective whose program takes a line continued by filter_size - 1 elements, then extra_arguments'",
@@ -20236,6 +20299,7 @@ _DOC_LINES = (
     "pfoqtidk        The event-rate trend over the bins (None: no trend). 'peak' and 'valley' find the change point of largest",
     'pfotapyt    facets : I32',
     "pfqki7em        None (the estimator's own score), a scorer name, or a make_scorer specification.",
+    'pfrrznb7    a table of the same form, are answered there.',
     'pfvbjc3zExpected value of a function of x over [lb, ub] under the Jones and Faddy skew t distribution, as',
     'pfw4ol66Survival function (1 - cdf) of the Nakagami distribution, as scipy.stats.nakagami.sf(x, nu, loc=0, scale=1),',
     'pfwb5ofcMean cross-entropy of a language-model head without materializing the logits, and optionally its gradients.',
@@ -20335,6 +20399,7 @@ _DOC_LINES = (
     'piusxo4s    a : float or None, default=0',
     'piuvvrmzExpected value of a function of x over [lb, ub] under the Rice distribution, as scipy.stats.rice.expect,',
     'pivqgjim    rr : F64',
+    "piw63ptb    norm_std, a number a covariate of the fitted model, are read on the host, where the model's coefficients are",
     "piwf35qx        SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite;",
     'pixzijhdInterval with equal areas around the median that holds the fraction confidence of the exponentially modified',
     "piy6axii        Each node's distance, (2 n - 1,); 0 for an observation.",
@@ -20430,6 +20495,7 @@ _DOC_LINES = (
     'pmi4wmit        flattened).',
     "pmjh7tyl    and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The",
     'pmjjlwqvLogarithm of the density of the Erlang distribution, as scipy.stats.erlang.logpdf(x, a, loc=0, scale=1), formed',
+    'pmlgokd6    (scipy.special.berp_zeros). nt, which says how long the answer is, is read on the host.',
     'pmn3l3bq    interp : bool, default=True',
     'pmn3pohx    a B that is at least half full is the block.',
     'pmno56ob    euclidean distances, as in SciPy; with centroid and median a later merge can be lower than an earlier one, and',
@@ -20555,6 +20621,7 @@ _DOC_LINES = (
     'pqnfbj26Unit quaternions of rotation matrices (SciPy Rotation.from_matrix(matrix).as_quat()).',
     'pqnfsb3h    columns 1, 3, 5 and 0, 0, 2 have the medians 3 and 0.',
     'pqojjyyc    dual_points : F64',
+    "pqoty23p    on the host; the cluster numbers are then made on the call's device and answered as an array on the host.",
     'pqpesuvaThe first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128',
     'pqqh3ddz    a tuple of its outputs (x, residuals, rank, s); an output given only for some arguments is left out otherwise',
     'pqr7xwkf    for a select or select_range SciPy refuses, for an a_band of fewer than two dimensions, or for an infinity or',
@@ -20623,10 +20690,12 @@ _DOC_LINES = (
     "psyp2vko    fscale=, method='MLE'): the parameters that are not held, all by the search described below. The parameters come",
     "pt2arizbSurvival function (1 - cdf) of the noncentral Student's t distribution, as scipy.stats.nct.sf(x, df, nc, loc=0,",
     'pt2ft7ea    linear filter whose weights change along the line.',
+    "pt2n33cs    device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's",
     'pt34rvq7Ends of the support of the exponentially modified normal distribution, as scipy.stats.exponnorm.support(K,',
     "pt52jdl7    window : str or tuple or float or array or None, default='boxcar'",
     "pt5dj6fb        The number of each observation's nearest code, (n,).",
     'pt76shja        (batch, points), float32.',
+    'pt77dsrb    taken to its part of [t0, t1]. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0,',
     "pt77os75        The shifted array, X's shape.",
     'ptbmrrkp    X : array (U8/I8/I16/U16/I32/U32/I64/U64/BOOL/F32)',
     'ptcowq6o    l1_min_c : F64',
@@ -20738,6 +20807,7 @@ _DOC_LINES = (
     "pwsewwnt        Uno's concordance index.",
     'pwtv7f4t    wi : array (F64), optional',
     'pwuh4vof        The numbers.',
+    "pwurvu7g    device. The rectangle's few bounds are kept on the host; the points are read, and the distances stay, where x",
     'pwv56zo2        The high plane: code >> 7.',
     'pwx7lb5a    device. Example: from node 0 of [[0, 4, 5], [0, 0, -3], [0, 0, 0]] the distances are [0, 4, 1].',
     'pwxfr4ie    itmax : int, default=5',
@@ -20836,7 +20906,6 @@ _DOC_LINES = (
     'q2frfsta    0]].',
     'q2i6ugey    set_op_mix_ratio : float or int, default=1.0',
     'q2jx2lmq        pvalues have a row for each regressor and a column for each class but the first, (n_regressors, K - 1).',
-    'q2l4xpsc    x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).',
     'q2lfwymv    function_calls : I32',
     'q2n4li4e        The points, one unit vector a row.',
     'q2ncsqay        The dependent values.',
@@ -20870,13 +20939,13 @@ _DOC_LINES = (
     'q3jah5prMean of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.mean(loc=0, scale=1), elementwise over the',
     'q3jpm5noEnds of the support of the beta distribution, as scipy.stats.beta.support(a, b, loc=0, scale=1): loc and loc +',
     'q3kstyyc        The p-value of each sample, held against all the others.',
+    'q3lzd5qq    are. Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).',
     'q3n6nrcw        One end of the interval.',
     'q3oay6giProbability density function of the relativistic Breit-Wigner distribution, as',
     'q3stdrxf        Shape parameter c, any finite number (c < 0 bounds the support above) (array_like).',
     "q3uckaxw    ValueError when x's rows are not r's length or (with check_finite) for an infinity or NaN. Example:",
     'q3vc6wez    groups : array (F32/F64/I32/I64), optional',
     "q3vcvudbThe numeric mode of this core library ('identical' or 'fast'), as JSON text. A C library is one column and one",
-    "q3vmx2fy    arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1,",
     'q3wu7rsl        How it is computed. None: in closed form where there is one, else by quadrature; a standardized moment by',
     "q3wvuwqtThe matrix of the products of B-splines at points, SciPy's NdBSpline.design_matrix(xvals, t, k, extrapolate), as",
     'q3z7hksm        Why the solve ended.',
@@ -20893,6 +20962,7 @@ _DOC_LINES = (
     'q4fqji2d    return_distances : bool, default=True',
     'q4fxprt2    target : int or float, default=0.0',
     'q4jcvzhk    Example: krogh_interpolate([0, 0, 1], [1, 0, 3], [2]) is [9]: 1 + 2 x^2 has the value 1 and the slope 0 at 0 and',
+    'q4jeklb4Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Whether the',
     'q4jnt3kh        when offset or length is given.',
     'q4jraffh    BivariateSpline.get_residual(): of points, or, for a z of two dimensions, of the grid of x and y. A surface made',
     "q4jwcb46        The norm each sample is divided by: 'l1', 'l2' or 'max'.",
@@ -20919,7 +20989,6 @@ _DOC_LINES = (
     'q56zozge        The answer: {lines, exit, report: null}.',
     'q5a2zehe    minimum-norm x of the smallest |b - a x|; singular values at or below cond * s.max() count as zero. a is (M, N)',
     'q5aivk6v    or the inverses of covy, in the shape they were given in; 1 where none were. Example: make_real_data(x, y,',
-    'q5alag2r    3 - sqrt(3) and 3 + sqrt(3).',
     "q5eeqqrk        solution's.",
     'q5f2kog7    ier : I32',
     "q5fbvqib        with its parameters, for its own method: BroydenFirst ('broyden1'), BroydenSecond ('broyden2'), Anderson,",
@@ -20970,12 +21039,12 @@ _DOC_LINES = (
     "q6wzfqsm    variable: (low, high) for Ns points with both ends, or (start, stop, step) for SciPy's slice; the whole grid is",
     'q6xzz2kt        number does not widen it, as in NumPy 2), else float64; a scalar for scalar inputs.',
     'q6y3tf2fCumulative distribution function of the generalized half-logistic distribution, as',
-    'q6ypumneThe first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).',
     "q6zb7n4l        Number of bins (the value truncated to an integer); None is GSTools' Sturges rule ceil(2 log2(n_points) +",
     "q6zfz3qq    p-value the share of random tables with those margins that are at most as probable, among 9999 (or method's",
     'q72inc6y        False: linear paths. True, branched subgraphs, is refused.',
     "q74yf34b    each drops is this library's own rule, modelled on SuperLU's, whose columns are taken one at a time and dropped",
     'q757upjv    input : int, default=0',
+    'q77jkckn    copied there, and X is read where it lies.',
     'q7ai4uuo    it2i0k0(1.0) is (0.1289794425, 0.2085182909).',
     'q7amf32v    stats.exponweib.cdf(1.0, 1.0, 2.0) is 1 - exp(-1) = 0.6321205588285577.',
     "q7bxzdcm        Let u's columns decide the signs, else v's rows.",
@@ -21107,7 +21176,6 @@ _DOC_LINES = (
     'qdbux63iLogarithm of the density of the Birnbaum-Saunders (fatigue life) distribution, as',
     "qdci4xa7    hash; with report, grade an external implementation's report lane by lane against the bundle (a profile mismatch",
     'qdecgg3d        (n,) or (n, k) for one matrix, (b, n) for a stack.',
-    'qdeiqkvh    symmetric about 0. Example: roots_chebyt(3) gives nodes -sqrt(3) / 2, 0 and sqrt(3) / 2.',
     'qdg2obfp        Its total weight.',
     'qdhj67ed    scipy.stats.studentized_range.logsf(x, k, df, loc=0, scale=1); -inf above the support.',
     'qdhssjpl        The portfolio weights.',
@@ -21300,6 +21368,7 @@ _DOC_LINES = (
     'qkclwb5u    noverlap : int',
     'qkd4g6ui        Only False: the samples are read into memory.',
     'qkdvxu4r        1 where the sample has the label, (n_samples, n_classes): a dense array, or a CSR matrix with',
+    'qke343g6    right, dist, count) each. The tree is an object on the host, so Z is read there and the node arrays are answered',
     "qkenfyks    times the logarithm of its scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the",
     'qkesiedy    is 0.',
     'qkfrrligThe b at which the beta distribution function betainc(a, b, x) is p, element by element over the broadcast',
@@ -21368,7 +21437,6 @@ _DOC_LINES = (
     'qmcu7yhxThe odd modified Mathieu function of the second kind Ms_m^(2)(x, q) and its derivative in x, element by element',
     "qmdzfcofA copy of a quasi-Newton approximation, get_matrix() of SciPy's BFGS and SR1. Example: quasi_newton_matrix([[2,",
     'qmefv6p4        The probability of a success, 0 to 1, broadcast with k.',
-    "qmf3nuvv    0), (0, 1), the others likewise. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.",
     "qmfgde55        The method's numbers, listed in the function's description; another key is SciPy's OptimizeWarning.",
     "qmfyopobTest whether the skewness of the values that are not masked is the normal distribution's",
     "qmfzqeea        What stands for a group of equal roots: 'avg' ('mean'), 'min' or 'max', by the real part and then the",
@@ -21404,6 +21472,7 @@ _DOC_LINES = (
     'qng5bdxuDifferential entropy of the Levy alpha-stable distribution, as scipy.stats.levy_stable.entropy(alpha, beta,',
     'qngnvms4    maxiter : int, default=15000',
     'qnhvojxbEnds of the support of the chi distribution, as scipy.stats.chi.support(df, loc=0, scale=1) (NaN where a',
+    'qni64rn6    [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0. The',
     'qnip6n3t    shape : array (F64), optional',
     'qnj5dcn4    not hold; the ends are then the farthest points asked for. Example: with the program of x - c and c = 10,',
     "qnjs3fic    rv_histogram(..).stats(loc=0, scale=1, moments='mv')): 'm' the mean, 'v' the variance, 's' the skewness, 'k' the",
@@ -21431,7 +21500,6 @@ _DOC_LINES = (
     "qo6aokjk        The tolerance on x, as the method's option of minimize.",
     'qo726ch7    formal_charge : I32',
     'qobmz4si        The columns of the matrix.',
-    'qocu4ab5    ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).',
     'qodlkdtd    a tuple of its outputs (c, loc, scale); an output given only for some arguments is left out otherwise',
     "qoec4qow    cramervonmises([0.25, 0.75], 'uniform') has statistic 1/24 and pvalue 1.0.",
     'qof2td4q    transpose): the Householder QR of a, then the one-sided Jacobi SVD of R, in one fixed order, so the same bits',
@@ -21533,6 +21601,7 @@ _DOC_LINES = (
     'qrn7w6he        True: ties in y_score are not averaged (faster).',
     'qro3o6nc        The probabilities of success under the null hypothesis: a number or an array (default 0.5).',
     'qrpdbr7v    csd_real : F32',
+    'qrqvndn7    sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). n is one number, read on the host. Example:',
     'qrtwgjyh    answered with them: the vector-Jacobian product of the minima. The slope of f in x is 0 at a minimum, so the',
     'qrwcep3o    alpha : int or float, default=0.05',
     'qrxuy5n7    cumulative_trapezoid([1, 2, 3], initial=0) gives [0, 1.5, 4].',
@@ -21547,7 +21616,6 @@ _DOC_LINES = (
     'qsgxwkhj    inputs after x: a tuple of numbers, or a tuple of arrays of one shape. The first iteration fits a polynomial to',
     'qshdjdpxThe Chebyshev polynomial of the second kind on [-2, 2], S_n(x) = U_n(x / 2), element by element over the',
     'qsilimpr        Half their sum of squares.',
-    "qsj3pveo    (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first.",
     "qsj7x2qr    at z = 0, 0 at z = inf, NaN for a negative z. Accuracy is kv's. Example: kve(0.5, 2.0) is sqrt(pi) / 2 =",
     'qsjo34lc        The distances, N x N.',
     'qskg34jb    NaN for q outside [0, 1].',
@@ -21581,6 +21649,7 @@ _DOC_LINES = (
     "qtekdvz7        The distance, by SciPy's name or alias, as spatial.distance.pdist takes it: 'euclidean', 'sqeuclidean' (its",
     'qtf7wr6x    factor pi / 2). NaN for another n. About 1e-14 relative. Example: spherical_kn(0, 1.0) is pi / (2 e) =',
     "qtfo6nkt    'not-a-knot' (the first two pieces are one cubic), 'periodic' (the first and last value must be equal),",
+    'qthp3kuz    (x / 2)^2), float64 (scipy.special.roots_chebys). n is one number, read on the host. Example: roots_chebys(1) is',
     'qti5rztm        Concordant comparable pairs.',
     'qtl6auue        Training data, (n_samples, n_features): dense, or a sparse matrix for an estimator that reads one',
     'qtlbuik6Mean of the generalized exponential distribution, as scipy.stats.genexpon.mean(a, b, c, loc=0, scale=1),',
@@ -21606,7 +21675,6 @@ _DOC_LINES = (
     'qumxewwf        The knots, (n + k + 1,), the ends k + 1 times.',
     'quo76kwn        The window, 1-D, real or complex.',
     "quq5kgk5A polynomial of a polynomial, numpy's p(q): the coefficients of coef(other(x)). In a session it has a gradient",
-    'qur6n34c    Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).',
     "qurnsokcThe maximum Sharpe ratio (tangency) portfolio, solved in homogenized variables as PyPortfolioOpt's max_sharpe.",
     "quswy4dq    Hindmarsh's, of ODEPACK): it begins with the Adams methods of order 1 to 12 and goes over to the backward",
     'qutb3zfzWhere a comparison of the matrix with another operand holds: a matrix of its shape, sparse or dense, or a',
@@ -21668,6 +21736,7 @@ _DOC_LINES = (
     'qwkd6rct        The zeros (complex or real), 1-D, or 2-D with one set per row.',
     'qwkpg72c        The same under the ATE weights (0 rows without X).',
     'qwlj7p5i    uniform of the counter-based stream random_state seeds, so one seed gives the same draws on every device (they',
+    'qwlr54z5    The binning, a table of bins of another length for each feature, is an object kept on the host, and the points,',
     'qwp3zpdj        The number of dictionary atoms.',
     'qwqwar3h    point that is not finite. Every test of a point against a simplex is exact, so a point on a shared side has the',
     'qwqwqu36    one or two numbers for every sample of x, the least values first. distance keeps the higher of two peaks nearer',
@@ -21771,6 +21840,7 @@ _DOC_LINES = (
     'r2h45eiaSkewness of the values that are not masked (scipy.stats.mstats.skew): their third standardized moment, 0 where',
     "r2htjurh    power iteration re-orthonormalizes by QR (power_iteration_normalizer 'auto' or 'QR'; 'LU' and 'none' are",
     "r2n4vbuzRoot mean squared logarithmic error (scikit-learn's root_mean_squared_log_error).",
+    'r2nz54bh    sums, and the answer, two numbers, is made there.',
     "r2od4b6x        The gradient at x (absent for 'Nelder-Mead', 'Powell', 'COBYLA' and 'COBYQA').",
     'r2oxrls5    0, 1].',
     'r2qs3bt5Read an array at the places a mapping gives, by spline interpolation (scipy.ndimage.geometric_transform).',
@@ -21815,6 +21885,7 @@ _DOC_LINES = (
     'r4cmspit        Iterations per level (non-negative).',
     'r4esjtuf    scipy.stats.kstwo.ppf(q, n, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0, 1].',
     "r4eygbzjThe knots, coefficients and degree of a spline, checked and laid out as BSpline holds them: what SciPy's",
+    'r4f26xm2    float64 arrays (scipy.special.pbvv_seq). As pbdv_seq: v and x are read on the host.',
     'r4flbykj        The residual at which a robust loss turns from quadratic, positive.',
     'r4hqyi7t        own settings.',
     "r4ht47jyThe analytical vega per one percentage point (py_vollib's units).",
@@ -21866,7 +21937,6 @@ _DOC_LINES = (
     'r64anrvw    samples x labels of 0 and 1: a sample is correct when every label of it is.',
     "r6527vtaMoments of the Levy distribution by letter, as scipy.stats.levy.stats(loc=0, scale=1, moments='mv'): 'm' the",
     'r6agrk2l    a tuple of its outputs (w, mag, phase); an output given only for some arguments is left out otherwise',
-    'r6ahzovq    2] and right [-1, -1, -1, 1, 3].',
     "r6ajw7wvTurn a continuous system into a discrete one of step dt (scipy.signal.cont2discrete); system as lsim's, and the",
     'r6ap3c2k    axis : int, default=1',
     'r6avylpm    length : I64',
@@ -21885,6 +21955,7 @@ _DOC_LINES = (
     'r6l5fsrbCumulative distribution function of the F distribution, as scipy.stats.f.cdf(x, dfn, dfd, loc=0, scale=1):',
     'r6lap6nw        cn(u, m), as sn.',
     'r6ls7emj    complex : bool, default=False',
+    'r6mdx2uh    high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. The mesh is made on the',
     'r6n5tcmfThe entries of a matrix on or above its k-th diagonal (scipy.sparse.triu). Example: triu([[1, 2], [3, 4]]) keeps',
     'r6q5vfaf        1 where the negative frequencies are left out.',
     "r6qggpk6        Non-negative weights (astropy's 1 / dy**2; None: equal).",
@@ -21944,6 +22015,7 @@ _DOC_LINES = (
     'radepkbc        Must be None: the letter numpy prints a polynomial with.',
     'rae2jkthThe Lambert W function on branch k, the complex w with w exp(w) = z, element by element over the broadcast',
     'rael3cu3    lat : array (F32)',
+    'raemwvfn    -3, 2].',
     'ragonvcl    smoothing_sigmas : int or float or list or tuple, default=[2.0, 1.0, 0.0]',
     'ralmdtkxThe rules of a fitted decision tree as indented text, as sklearn.tree.export_text. Example:',
     'rao3tdsd    of its own: it stops when its own tolerance is met, and its result does not depend on the others. On the GPU',
@@ -21979,6 +22051,7 @@ _DOC_LINES = (
     'rc3go644The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product',
     "rc4ag3mm    least_squares(method='lm') under its older name. func is a mojolearn.optimize.UserObjective over a saved",
     'rc4bcdi4        The matrix, dense or sparse; complex values in a dense one.',
+    'rc57x3wb    (scipy.special.keip_zeros). nt, which says how long the answer is, is read on the host.',
     'rc5qdaoe    retquad : bool, default=False',
     "rc6e23iu        The network's arrays as a named list (params.<state_dict name>), as for mpnn.",
     'rcapfk5n    dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear',
@@ -22154,6 +22227,7 @@ _DOC_LINES = (
     "rikuqlxx        The most evaluations; None is the method's own limit.",
     'ril6rokk    x) = y (+inf at y = 0, 0 at y = 1), solved on the upper tail directly so a small y keeps its digits. Example:',
     "rim4du3k        The value of a zero denominator: 'warn' (0 and a warning), 0.0, 1.0 or np.nan.",
+    'rimabofa    arrays in that order (scipy.special.bi_zeros). As ai_zeros. nt is one number, read on the host. Example:',
     'rimgyhp3        differ. Absent when the value is not an array (then `structure` is given).',
     'rimr3qojThe Jensen-Shannon distance of two probability vectors, the root of their Jensen-Shannon divergence; of two',
     'rintxrmz    zscore : F32',
@@ -22335,7 +22409,6 @@ _DOC_LINES = (
     'rnzhpntj        With task=-1: its coefficients.',
     'ro2ti2nuThe degree of association between two nominal variables (scipy.stats.contingency.association) from',
     'ro34efby    hmax : float, default=0.0',
-    'ro5tvxxkCorrelate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example:',
     'ro5zqo3i    one result object with the attributes statistic, pvalue, df, standard_error, estimate',
     'ro7ophuz    the solve, 4 d bytes a step and path (two states a step with adaptive=True), and nothing of the noise: a long',
     'roa4i7yf        The pairs kept, in [1, 100].',
@@ -22499,6 +22572,7 @@ _DOC_LINES = (
     "rthsxoub        The values: xnew's shape, then c's from its third axis on, of c's dtype.",
     'rtivpo2nEnds of the support of the truncated normal distribution, as scipy.stats.truncnorm.support(a, b, loc=0, scale=1)',
     'rtjdnwjq        Largest distance kept (float() of the value); negative or NaN refused.',
+    'rtjua3p6    -1, -1, 1, 3].',
     'rtkkymxrCumulative distribution function of the kappa 4 distribution, as scipy.stats.kappa4.cdf(x, h, k, loc=0,',
     'rtn2i7yo        Put the negative sine and identity blocks at the lower left; by default they are at the upper right.',
     'rtnupec3        Gradient with respect to input.',
@@ -22539,6 +22613,7 @@ _DOC_LINES = (
     "rvbagkbk    normalize : bool or str, default='power'",
     "rvc4hssb        As on lasso_path: the seed of selection='random''s coordinate order; None is the fixed seed 0. Also takes a",
     'rvd4fwtl    cos(z)) / (2 pi scale); 0 outside the support.',
+    'rvdxpagd    weights pi / 4.',
     'rvfc7jiq        The chi-square statistic (a scalar for 1-D frequencies).',
     'rvgeb3oiThe value of a physical constant by its name (scipy.constants.value), from the 2022 CODATA recommended values.',
     'rvgf5din        The window the noise is taken over; None is a twentieth of the signal.',
@@ -22606,6 +22681,7 @@ _DOC_LINES = (
     "rxcwqmvr        The probabilities, of x's shape.",
     'rxcxnn2g    restart : int or None, default=None',
     'rxd5cqxc    add_enum : bool, default=False',
+    'rxdwhkil    host from the coefficients. Example: poly1d_order([0, 2, 1]) is 1.',
     'rxe5aa42    scipy.stats.kstwo.rvs(n, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the i-th',
     'rxeqacrw        The (n_samples_X, n_samples_Y) Gram matrix of the linear kernel, float32.',
     'rxfh72re        The FIR taps, one-dimensional, at least one.',
@@ -22734,7 +22810,6 @@ _DOC_LINES = (
     "s3hkuoqqFind a root of n functions of n variables with a diagonal Jacobian tuned as the solve goes on (SciPy's",
     's3jkw3dr    e^x.',
     's3l6rkeeEstimate of the parameters of the truncated normal distribution from data, as scipy.stats.truncnorm.fit(data,',
-    's3ljvcq6    made with devices, whose model state is exported from the devices and hashed the same way.',
     's3lvg3yl    support or a parameter outside its domain.',
     "s3mclskn    after a first line that says so. Returns the program's text, or, with as_json, the JSON object {name, title,",
     's3mooa3i    real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them',
@@ -22790,7 +22865,6 @@ _DOC_LINES = (
     's5jlq7b2    members : I64',
     "s5jpludw        Lower bound on a bin's non-event count.",
     's5lzoxsk    scipy.stats.nchypergeom_wallenius.std(M, n, N, odds, loc=0): the square root of var.',
-    's5meq25i    nodes 2 - sqrt(2) and 2 + sqrt(2).',
     "s5mxr546    default gives them as float64, exact=True as int64 up to n = 14 (SciPy answers Python's own integers beyond",
     's5nmnigo        The data, read as one sample.',
     's5ohpjld    sqrt(z (1 - z)) scale); 0 outside the support.',
@@ -22897,7 +22971,6 @@ _DOC_LINES = (
     'sard7qew    [3, 14]].',
     'sareorpb    val : float',
     'sarkyt3e        uint8, uint32 or bool; text as text).',
-    'saucyosrConvolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example:',
     'savhgaji    x0 : array (F32), optional',
     'sawqmihn        The total-order indices, likewise.',
     'say5icii    [7.0]], and matmul_fp16([[2049.0]], [[1.0]]) is [[2048.0]]: 2049 needs twelve significant bits, half precision',
@@ -23058,6 +23131,7 @@ _DOC_LINES = (
     'sg7o4kng    pos_label : int or bool or str or None, default=None',
     'sgaefi7o        imaginary part.',
     'sgatiuqv    event_rate : F32',
+    'sgdc7qto    is one number, read on the host. Example: roots_sh_legendre(1) is ([0.5], [1]).',
     'sge5fgqk        The probability of a xi at least as large under independence.',
     "sge6g7xn    algorithm : str, default='auto'",
     'sgeijble    graph : I64',
@@ -23101,7 +23175,6 @@ _DOC_LINES = (
     'shxvx5s3Moments of the noncentral F distribution by letter, as scipy.stats.ncf.stats(dfn, dfd, nc, loc=0, scale=1,',
     'shzbm32q        The coefficients of one curve, n or more.',
     'shzhitqtPercent point function (inverse of cdf) of the Zipfian distribution, as scipy.stats.zipfian.ppf(q, a, n, loc=0):',
-    'si2mxygc    ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).',
     'si3jilzi    scipy.stats.lognorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the whole',
     'si3zlgnp        Put .mat behind a path that has it not.',
     "si4x2zgu        for the others). 'TNC' and 'COBYLA' count evaluations.",
@@ -23128,6 +23201,7 @@ _DOC_LINES = (
     'sinxmnlh    mojolearn.identical.gemm.bf16f32.v1 (the bfloat16 products exact, summed in float32 in one fixed order: the same',
     'siomzlvk    ordering is [1, 2, 0].',
     "sipw243o    second's zero at 0.5238, where the absolute error is about 1e-16. A complex argument gives complex values, the",
+    'siqgt7op    ([0], [pi]).',
     'siqzy6dzInverse survival function of the Landau distribution, as scipy.stats.landau.isf(q, loc=0, scale=1): the quantile',
     'sireuqu6Random draws from the exponentiated Weibull distribution, float64, with the arguments of',
     'sisqn3hl        The estimate of the shape parameter beta (f0 where it is given).',
@@ -23174,7 +23248,6 @@ _DOC_LINES = (
     'sk3cm6y7        The probability mass, of the broadcast shape (a float for scalar inputs).',
     'sk3pcbfp        flat list; for categorical ones the groups of categories, one row a group, a shorter group filled up with',
     'sk3ukcpd    S : array (C64/C128)',
-    'sk5sdmrh    dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True.',
     'skanl7fk        The lower bandwidth.',
     'skauz4t4        The uncertainties of the observations.',
     'skbber6n    working_memory : float or None, default=None',
@@ -23256,6 +23329,7 @@ _DOC_LINES = (
     'smuwajrz    an OptimizeResult object with the attributes x, fun, slack, con, success, status, message, nit, mip_node_count, mip_dual_bound, mip_gap, digest_, training_digest_, ineqlin, eqlin, lower, upper',
     'smwmyjai    array of args, and answers one value. a and b, finite or infinite, and the arrays of args broadcast together:',
     'smwuup2b        values, a row a diagonal: d func_i / d y_j at [i - j + mu, j], or its transpose with col_deriv.',
+    'smxxlgz3    without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a',
     "smzweezoTwo-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.",
     'sn4fe5as    variable_names : list or None, default=None',
     'sn4kyrwc        The contingency table, (2, samples): the counts above the grand median, then those below; absent when a NaN',
@@ -23267,6 +23341,7 @@ _DOC_LINES = (
     "snamne2y    symmetry). Example: mminfo('bcsstk01.mtx') is (48, 48, 224, 'coordinate', 'real', 'symmetric').",
     'snarsxnjNegative log likelihood of a sample under the Fisk (log-logistic) distribution, as scipy.stats.fisk.nnlf(theta,',
     "snd5ejht        The times, (m,): t_eval's up to where the integration ended, or t0 and the end of every step. A batch",
+    'sndeomru    they cross. Raises IndexError for an axis the rectangle has not. The bounds of the three rectangles, a few',
     'sndj7rj2Interval with equal areas around the median that holds the fraction confidence of the semicircular distribution,',
     'snegjo5v    new scrambled engines of its kind and parameters, its optimization among them, whose seeds are drawn from its',
     'sng4mnkhThe coefficients of the cubic spline through an image mirrored at its edges (scipy.signal.cspline2d), smoothed',
@@ -23324,7 +23399,6 @@ _DOC_LINES = (
     "spjh5rke    naming an integer variable (method='highs') the problem is solved by branch and bound over the dual simplex",
     'spkvxvgx    the probability of the side or the interval another is known to lie in. Example: stats.skewcauchy.fit([-4.0,',
     'splt44h6    as scipy.stats.loglaplace.interval(confidence, c, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 +',
-    'splx6jvt    W.',
     'spmawuth        The left operand (m, k): float32, or the int8 hi plane (with a_lo and a_exponents).',
     'spmuk5gm        The position in each risk factor.',
     'spmxpb2xEnds of the support of the generalized logistic distribution, as scipy.stats.genlogistic.support(c, loc=0,',
@@ -23376,7 +23450,6 @@ _DOC_LINES = (
     'squiurqs        Seed for that splitter, refused when shuffle is false; None draws a new seed at each split call, so pass an',
     'sqvb5mam        indices of its True entries).',
     "sqvqgvy5        The duality gap at the end of each optimization, divided by n_samples (scikit-learn's scale), (n_alphas,).",
-    'sqvyvgqc    arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. Example:',
     "sqw5fxs6A system given by name as state-space matrices, to_ss() of SciPy's system classes. Example:",
     'sqyp473p        The digest of how the solve ran (iterations, the last residuals, the final rho): 64 hex digits.',
     'sr2wprgy        The seed of the counter-based stream; None is a fixed seed, so a call always answers the same. Also takes a',
@@ -23404,6 +23477,7 @@ _DOC_LINES = (
     'srqh5qrt    constant that its own iteration (or the Jacobian) shows, and changes to BDF for a step 5 times as long, back to',
     'srqnflzn        The support points, in the order they were taken; float64 where the data are real.',
     'srqpngdg    ldl([[4, 2], [2, 3]]) is ([[1, 0], [0.5, 1]], [[4, 0], [0, 2]], [0, 1]).',
+    "srtt3ab5    64-bit arithmetic. The integrand is evaluated on the library's device, a thread a node of a rule; which",
     'sru5xe4kApply an affine transform (scipy.ndimage.affine_transform): output voxel o reads the input at matrix @ o +',
     'srvdfjb5    ascending. sorted_regions has the same lists in their order around each point, from the lowest vertex towards',
     "srxixjux    variance against the samples' own, scaled to a chi-square statistic with (samples - 1) degrees of freedom. Each",
@@ -23414,6 +23488,7 @@ _DOC_LINES = (
     'ss2zzfe3Moments of the folded normal distribution by letter, as scipy.stats.foldnorm.stats(c, loc=0, scale=1,',
     'ss5csa7m    a : array (F32/F64/F16/I8/I16/I32/I64/U8/U16/U32/U64/BF16/BOOL)',
     'ssbwy24y    on every device. LinAlgError when the knots cannot carry the data. Example: make_interp_spline([0, 1, 2, 3], [0,',
+    "ssc4rvfb    create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six",
     "ssdyfztm    inside the bounds; iters repeats this with n more points. constraints is SciPy's NonlinearConstraint as the",
     "ssh52okd        UserObjective whose program takes t, y and args' numbers and answers the n * n values. A row of zeros is an",
     'sshddho2    stats.gamma.rvs(2.0, size=3, random_state=0) gives three draws.',
@@ -23441,6 +23516,7 @@ _DOC_LINES = (
     'st7b2y5m        The probability beyond each point.',
     'st7j6fc2    covariance_shape(covariance_from_diagonal([1, 0])) is (2, 2).',
     'st7lq3kf    1]]) has the column 1.75, -0.5, 1.75 and a masked last place.',
+    'stadb5qt    (scipy.special.erf_zeros). nt, which says how long the answer is, is read on the host. Example: erf_zeros(1) is',
     'stb7ysidProbability of a table of counts among the random tables with fixed margins (scipy.stats.random_table.pmf),',
     'stcswggs    rs : int or float',
     'stdqs6q7    (x - loc) / scale. NaN where scale is not positive or a is not finite. The same bits on every device. Example:',
@@ -23459,6 +23535,7 @@ _DOC_LINES = (
     "stztxve7        The distribution function at them (SciPy's cdf.probabilities).",
     'su5w47ka    ts : F64',
     'su7ixeci    comment : str or None, default=None',
+    'suf242cmThe first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros). nt, which',
     "sufgjoqh        Singular values at or below rcond times the largest count as zero; None is max(M, N) times float32's machine",
     "sufo7hrz        This library's field: the position in sorted_distribution at or below the low end.",
     "sufyvduj        The alternative hypothesis; 'greater': the ratio of the scales of x and y is above 1.",
@@ -23554,6 +23631,7 @@ _DOC_LINES = (
     'sxnjljglTurn an analog lowpass prototype of cutoff 1 into a bandstop filter centred at wo rad/s, bw rad/s wide, by its',
     'sxnm6ynq    b : array (F64/F32), optional',
     'sxo3dxbs        labels), float64 values, or (n, columns) float64 for predict_proba / decision_function. A multi-output',
+    "sxoxiy2x    (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt",
     'sxqqr7xq    (disp=False returns the last estimate).',
     'sxsbug7l        Axis or axes along which the medians are computed. None (the default) computes the median of the flattened',
     'sxsmbliy        The pairs, (npairs, 2), i below j.',
@@ -23607,7 +23685,6 @@ _DOC_LINES = (
     'szb2g3xn    count_greater : I64',
     'szbumpmf        Target coverage, each level strictly between 0 and 1; several levels give several intervals.',
     'szdtctce        The knots, (n + k + 1,), non-decreasing.',
-    'szeimr3u    convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].',
     'szjszrxtLogarithm of the density of the Jones and Faddy skew t distribution, as scipy.stats.jf_skew_t.logpdf(x, a, b,',
     'szk3a7bu    stats.chi2.fit([1.0, 2.0, 3.0], f0=4.0, floc=0) is (4.0, 0.0, 0.5).',
     'szkciwwz        The different values, ascending.',
@@ -23656,6 +23733,7 @@ _DOC_LINES = (
     't2wpkru3Mean of the Wald distribution, as scipy.stats.wald.mean(loc=0, scale=1), elementwise over the broadcast of loc',
     't2wrjn4q    other as coo. Example: matrix_transpose([[1, 2]]) is [[1], [2]].',
     't2x36kcx    a tuple of its outputs (points, weights); an output given only for some arguments is left out otherwise',
+    't2xohjfg    (scipy.special.fresnels_zeros). nt, which says how long the answer is, is read on the host.',
     't2zsenxb        Its derivative, as d.',
     't32thwud    scipy.stats.truncpareto.rvs(b, c, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the',
     't34qjxvr        The mean of the estimates, float64 (complex128 for the logarithm of a negative one).',
@@ -23666,6 +23744,7 @@ _DOC_LINES = (
     't3cds6ga    p_c : F32',
     't3cf6e7z    w : array (F32)',
     't3dnpcxfPercent point function (the inverse of cdf) of the exponential distribution, as scipy.stats.expon.ppf(q, loc=0,',
+    "t3dwnfch    float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. v and x are single numbers, read on",
     't3eglfsd        The sums of its columns, of the same total.',
     't3ezo2th    shape : array (I64)',
     't3fdh4dg    s, a, b, loc=0, scale=1): the mean of x to the power order, +inf where the integral diverges, NaN where it has',
@@ -23780,6 +23859,7 @@ _DOC_LINES = (
     't6zzeaa5    = y (0 at y = 0, +inf at y = 1), elementwise over the broadcast of a and y. a > 0, 0 <= y <= 1; NaN outside.',
     't72crfyi        The probability of a success.',
     't73356sv        True when the least sum is above tol.',
+    "t736akbx    window's elements times the weights, in the weights' row-major order. Which weights are 0 decides which elements",
     't737xdgf        The program answers several values at one x, a vector or a matrix, and each is an integral of its own, which',
     "t7676edo        The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same",
     "t77c7vw5    trans : str, default='N'",
@@ -23898,6 +23978,7 @@ _DOC_LINES = (
     'tcxv6iuq        The points asked for: one array (..., 2), or a tuple of the two coordinate arrays, which broadcast against',
     "tczf2hrv        'linear', 'quadratic', 'logarithmic' or 'hyperbolic'; SciPy's short names are the same sweeps: 'lin' and",
     'td2s5ym2Interval with equal areas around the median that holds the fraction confidence of the doubly truncated Weibull',
+    'td3z3wcu    call, and a tensor given for them is read on the host: a few numbers. Example: create_rectangle([[0, 0], [1,',
     'td5htf5c    data : list of arrays (F32), optional',
     "td5zqr6tHarrell and Davis' quantiles of the values that are not masked (scipy.stats.mstats.hdquantiles): sums of the",
     'td6tk37t    arithmetic.',
@@ -24218,7 +24299,6 @@ _DOC_LINES = (
     'to47tv52Differential entropy of the Levy distribution, as scipy.stats.levy.entropy(loc=0, scale=1).',
     "to7xnyt6    as ConvexHull gives them, dual_vertices the hull's corners (in the plane counterclockwise), dual_area and",
     'toa53zhd    [-2, 1, 1, 0].',
-    'toblqx6u    dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.',
     "tod66psuAn estimated density at points, scipy.stats.gaussian_kde's evaluate and pdf: the weighted sum of the normal",
     'todkhyoh    [[x, y], [-y, x]]. The results are float32, the same bits on every device. Raises ValueError when the shapes do',
     "tofo27jxThe product of a rectangular grid's Laplacian with a vector or a block of vectors, SciPy's",
@@ -24238,6 +24318,7 @@ _DOC_LINES = (
     'town7bbeThe logarithm of the gamma function, element by element (scipy.special.loggamma). Of a real argument gammaln for',
     'towncpjf    aromatic bonds, and tetrahedral chirality.',
     'toxkdgoa    the unit square with kx=ky=1 has the coefficients 0, 2, 1, 3.',
+    'tozmanhz    session the roots have a gradient in coef, refused where roots meet. Example: poly1d_roots([1, 0, -1]) is [-1,',
     'tp2vyy2tMoments of the Crystal Ball distribution by letter, as scipy.stats.crystalball.stats(beta, m, loc=0, scale=1,',
     'tp42yvql    a tuple of its outputs (fpr, tpr, thresholds); an output given only for some arguments is left out otherwise',
     "tp447ubyClassical orbital elements to position and velocity (Vallado's COE2RV).",
@@ -24253,6 +24334,7 @@ _DOC_LINES = (
     'tpisklzk    2, 2], [4, 5, 5]]) is [[0, 1, 1], [2, 2, 2]].',
     'tpiv2iar    BB : entry',
     'tpkex6ya    weightings : TEXT',
+    'tpkn3bq2    or the call is refused, as in SciPy. About 1e-15 relative a term. d, which says how many terms the sum has, is',
     'tplmkconIsotropic normal blobs for clustering, as sklearn.datasets.make_blobs. Returns (X, y): X float32 of shape',
     "tpndpabj        row sum of |D^-1 A|, which bounds its spectral radius. 'l1_jacobi': the same with the sums of |a_ij| of each",
     'tpor7dui    2], [0, 3]] it is 0, and over axis 1 the matrix [[1], [0]], of one entry.',
@@ -24272,6 +24354,7 @@ _DOC_LINES = (
     'tq2rsuop        The upper triangular factor: a sparse matrix or a dense array.',
     "tq4nm7fo    search's scoring directly. A Python callable is never called.",
     'tq55ydk5    issymmetric([[1, 2], [2, 3]]) is True.',
+    'tq5uohjs    host; the input is read where it lies.',
     'tq74ajqr    sums with their expectation, corrected for ties, and the p-value is the chi-square tail with (samples - 1)',
     "tq7meakw    intersection k, ascending; faces are in the order of their lowest triangle; dual_equations are the faces' planes",
     'tqaxklk5    (The gradient in x is upfirdn itself, of h backwards with up and down exchanged.) float32, summed in one fixed',
@@ -24324,6 +24407,7 @@ _DOC_LINES = (
     "trnga77w        For 'K' and 'L': None is Squidpy's estimator, the strings spatstat's corrections: 'none' weighs every pair",
     "trnhpeew        Where the model is fitted and scored: None uses this library's device.",
     'trpusfum        pass an int for a reproducible split. Also takes a `RandomStream`: each call draws its next seed from the',
+    'trrvciwp    and its arrays. The hash is made on the host, one array after another, so an array that lies on the device is',
     'trsev7ji    36 = 0.9722222222222222.',
     "trswybml    another install's (compare).",
     'trts3gygPercent point function (the inverse of cdf) of the folded Cauchy distribution, as scipy.stats.foldcauchy.ppf(q,',
@@ -24415,7 +24499,6 @@ _DOC_LINES = (
     "tuhiaxpv    second derivatives are continuous, as a piecewise polynomial (c, x), PPoly's (extrapolate='periodic' for a",
     'tuibnr36    fs : float, default=1.0',
     "tuk4kynw    fscale=, method='MLE'): scale the root of half the mean squared distance from loc, and loc, where it is free,",
-    'tuktyglt    - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).',
     'tukv5ky5    subject_starts : I32',
     'tuluhjsoLogarithm of the cumulative distribution function of the logistic distribution, as',
     'tumrxqpf    upper : F64',
@@ -24488,6 +24571,7 @@ _DOC_LINES = (
     'twpoyztiA statistic of the values of the points in each bin of two coordinates (scipy.stats.binned_statistic_2d); as',
     'twsw3jyl    function of unknown i with the trial function of unknown j. Every form of one mesh and element has the same',
     'twv7vls6        The simplices beside each one, as the fit answered them.',
+    'twvdwwj4    bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).',
     'twvir2nxMedian of the log-uniform (reciprocal) distribution, as scipy.stats.loguniform.median(a, b, loc=0, scale=1):',
     'twvivitr    the two-thirds rule.',
     'twvn7rhu    scipy.stats.dpareto_lognorm.ppf(q, u, s, a, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for',
@@ -24589,9 +24673,11 @@ _DOC_LINES = (
     'u2ipf6nj        Write shares in place of counts.',
     'u2j3kfb6    dx : float, default=1.0',
     'u2m5472g    scipy.stats.uniform.interval(confidence, loc=0, scale=1): ppf((1 - confidence) / 2) and ppf((1 + confidence) /',
+    'u2mucj5w    the host: n says how long the answers are. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).',
     'u2oeaimc    ub : array (F64/F32), optional',
     'u2pajbmxpro_rad2 for a characteristic value the caller has (pro_cv(m, n, c)), element by element over the broadcast',
     "u2pihu4e        stand in event-rate order, is ascending under every trend but None. The search for 'convex' and 'concave'",
+    'u2pnwadi    model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read',
     'u2pvwms2        Take a singular covariance: the density is that on the subspace it spans, 0 off it.',
     'u2qiwfrp    p : I64',
     'u2qteinfNegative log likelihood of a sample under the normal inverse Gaussian distribution, as',
@@ -24635,7 +24721,6 @@ _DOC_LINES = (
     'u3sqidxe    norm : bool, default=False',
     'u3teitmv    res : entry',
     'u3tgvxnu        The skewness.',
-    'u3tjefd5    derivative in x. In a session it has a gradient in x. Example: with the evaluation of chebyu(2), [2, 2, 0, 0,',
     'u3tk5gw5    1.0.',
     'u3ul73vc    value.',
     'u3umy7in    eps_rel : float, default=0.0001',
@@ -24722,7 +24807,6 @@ _DOC_LINES = (
     "u6hey2dq        The bootstrap confidence interval (low, high), SciPy's ConfidenceInterval, the two ends along a last axis;",
     'u6jl5qyv        Must be None: the clip is one fixed launch plan.',
     'u6jnup7i        A window name, a text list (name, *params), a Kaiser beta, or None for no window.',
-    'u6k4ticc    IntegrationWarning texts are raised as UserWarnings, each once.',
     'u6le3xgy    gtol : float, default=1e-05',
     'u6mct5zn        The frequencies of the test.',
     'u6pusbwx    erf). Example: erf([0.0, 0.5]) is [0.0, 0.5204998778130465].',
@@ -24799,6 +24883,7 @@ _DOC_LINES = (
     "uaull6sx        The function: a mojolearn.optimize.UserObjective, 'ishigami' (three variables) or 'sobol_g' (any number);",
     'uawfh72m    an OdeResult object with the attributes t, y, t_events, y_events, nfev, njev, nlu, status, message, success, ts, interpolants',
     'uaxengil    1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula',
+    "uaxwlfxq    growing slowly with n; infinite where they pass float64's range, near B_260. n is one number, read on the host.",
     "ub22vkbiCompute the sigmoid kernel between X and Y (scikit-learn's sigmoid_kernel): K(x, y) = tanh(gamma <x, y> + coef0)",
     "ub2qjocn        The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for the other methods.",
     'ub4py54n    derivatives of orders 0 to k along a last axis (SciPy gives a list of them for several points). TypeError for a',
@@ -24892,6 +24977,7 @@ _DOC_LINES = (
     'ue6u4ewe    the same bits come out on the CPU and on every GPU. Example: trim_mean([1, 2, 3, 5], 0.25) is 2.5.',
     "ue7vf2lk        The integrator's workspace of the last call, which the next goes on from; None or empty: it begins at (t,",
     'uea3ci3m    maxfun : int, default=500',
+    "uearw2wg    and their error, is made there. Differences from SciPy: norm is '2', 'max' or None, never a function.",
     'uecz35qo    zoom_fft_apply_points(4, 2) is [1, 1j, -1, -1j].',
     'ueep5j24    dose : array (F32)',
     'uegnb3rz        Actual records per bin.',
@@ -24942,6 +25028,7 @@ _DOC_LINES = (
     "ufxt5xli        Numeric mode of this call: None or this library's own ('fast' in the fast Apple GPU library runs its own",
     'ufzo7fgz        go to the others bin, in (0, 1] (None: none). A cutoff that leaves no category is refused. With user_splits',
     "ug2wd6tlHettmansperger and Sheather's confidence interval of the median of the values that are not masked",
+    'ug324eiq    arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. nt is one',
     'ug36rgvySurvival function (1 - cdf) of the normal distribution, as scipy.stats.norm.sf(x, loc=0, scale=1), computed as',
     'ug4rj6ae        The power mean of each slice (a scalar for 1-D data).',
     "ug4vib4b    sparse=True returns X, and return_indicator='sparse' Y, as a CSR matrix; return_indicator=False returns Y as a",
@@ -25131,6 +25218,7 @@ _DOC_LINES = (
     "umfa4ptd        Generator(0) for the whole program, which moves on at each call as PyTorch's does: two layers of one shape",
     'umfmuhkn    last block of a row being possibly shorter. Example: from_mxfp8([0x70, 0x78, 0xE8], [120]) is [1.0, 2.0, -0.5].',
     'umfvjira    cv : int or estimator or None, default=5',
+    'umjcjaq5    x^2), float64 (scipy.special.roots_sh_chebyu). n is one number, read on the host. Example: roots_sh_chebyu(1) is',
     'umkkibzn    monotonic_trend : TEXT',
     'uml7r2i3    a : array (F32/C64)',
     'ummed3qo        number, the first penalty (10).',
@@ -25181,6 +25269,7 @@ _DOC_LINES = (
     'uobohpe3Interval with equal areas around the median that holds the fraction confidence of the Pearson type III',
     "uodmnyve        output='zpk': the poles, complex128 (n,) (Python: a list of complex).",
     'uodtmpdd    parameters by position after data, loc= and scale=; a guess the estimate has no use for (a formula, a bracketed',
+    "uoe6cgw2    intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made",
     "uoek5h5l    (scipy.special.airye): Ai and Ai' times exp(2/3 z^(3/2)), Bi and Bi' times exp(-|Re(2/3 z^(3/2))|). For a real z",
     'uogovxsi    linear_residual : F64',
     'uoh4ndq2    n_steps : int, default=50',
@@ -25306,7 +25395,6 @@ _DOC_LINES = (
     'usje4ghe    xtol : float, default=1e-05',
     "uskkiba2    a matrix A), callback is refused, the residual norm may equal its bound, and an iteration that leaves float32's",
     'uskpoxmg        The shift of the Hurwitz zeta function, broadcast with x; None (the default) gives the Riemann zeta',
-    'usnu4dfp    [sin(1)].',
     'usodmr7i        The (n_samples, n_samples) connectivity matrix, dense or sparse: only rows it connects are merged. None:',
     'uspd6wq5        Matrix Y (n_samples_Y, n_features); None: X with itself.',
     'usqiz76x    Example: betainccinv(7, 2.5, 0.875) gives x with betaincc(7, 2.5, x) = 0.875.',
@@ -25324,7 +25412,6 @@ _DOC_LINES = (
     'ut4ydntp        Whether a tolerance ended the search (status above 2).',
     'ut62tjul        The coefficients, (k, m, ...).',
     'ut6h46ll    6]) has statistic 13.5 and pvalue 0.02131.',
-    'ut6nem3v    functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).',
     'utao2mxl    covariates : F64',
     'utauxk3e        Correct the clusters by the predecessors (Schubert and Gertz).',
     'utcrp4xvLogarithm of the cumulative distribution function of the generalized Pareto distribution, as',
@@ -25347,6 +25434,7 @@ _DOC_LINES = (
     "uts7ixaf    iteration with Aitken's step, 'iteration' plain repetition. func is a mojolearn.optimize.UserObjective over a",
     'uttbwd7a        How many normal values the range is of, k > 1 (array_like).',
     'utv2w3nj    v_measure : F64',
+    'utxf55yb    setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there,',
     "uty7vzr5        Whether the integral of each B-spline between a and b is answered too (SciPy's wrk).",
     'utynfgaz    stats.matrix_normal.entropy([[1]], [[1]]) is (1 + log(2 pi)) / 2.',
     "utywiimd    levy_stable's at alpha = 1 and beta = 1, over scale. Landau's own variable is pi z / 2 + log(pi / 2); 0 outside",
@@ -25360,7 +25448,6 @@ _DOC_LINES = (
     'uubk2hmo    scipy.stats.exponpow.ppf(q, b, loc=0, scale=1): the ends of the support at q = 0 and 1, NaN for q outside [0,',
     'uubvgqwkThe Dice distance of two boolean vectors, the elements that differ over the trues of both',
     "uucqt57k    and report it: the Mojolearn version, numeric mode and vendor, the model file's SHA-256 and description hash,",
-    'uucx6o75    [0, 2]) has the maxes [1, 2] and the mins [0, 0].',
     'uue2bx47    size; the method and the order of the nodes decide which is returned, the same one on every device (SciPy may',
     'uuelb6mg    Example: generate_knots([0, 1, 2, 3, 4], [0, 0, 1, 0, 0], k=1, s=1) is [[0, 0, 4, 4]]: a line leaves 0.8.',
     'uuh5mcio    n_dim : int, default=1',
@@ -25568,6 +25655,7 @@ _DOC_LINES = (
     'v2zqk6ed        +1 when the statistic is D+, -1 when it is D- (0 where it is NaN).',
     "v33f6kau    of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and",
     'v33qak4mBlack tophat filter (scipy.ndimage.black_tophat): the grey closing less the input, which keeps dark details',
+    "v34czw5q    derivative in x. The evaluation names the polynomial's family and is read on the host; x is read where it lies.",
     'v34r24oqA mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in',
     'v35ehuxp    rebate : float, default=0.0',
     'v36cy3qcCumulative distribution function of the exponentiated Weibull distribution, as scipy.stats.exponweib.cdf(x, a,',
@@ -25882,6 +25970,7 @@ _DOC_LINES = (
     'vfo4fsaq        Also return the objective and the dual gap of each sweep.',
     "vfonceau        label without both classes (one for average='samples').",
     'vfsqh266    scipy.stats.halfgennorm.expect, float64: of x itself (func=None), of its square or of its logarithm. Over the',
+    'vft3msun    - x^2), float64 (scipy.special.roots_sh_chebyt). n is one number, read on the host. Example: roots_sh_chebyt(1)',
     "vfuy6eye        The density: a UserObjective whose program takes x, then args' numbers, and answers one value, what a SciPy",
     'vfv5dcnn    j2 : array (F32), or one number; default 0.00108262668',
     'vfyufgtoThe normalization constant of the ellipsoidal harmonic of degree n and number p, element by element over the',
@@ -25925,7 +26014,6 @@ _DOC_LINES = (
     'vhiqqzuq    is_seg : bool, default=False',
     'vhjkzynf    sol : F64',
     'vhlwoxcq    u : array (F32/F64)',
-    'vhr27aau    (scipy.special.beip_zeros).',
     'vhsvdwtf    or the shapes do not fit. Example: abcd_normalize(A=[[1, 2], [3, 4]], B=[[-1], [5]], D=2.5) has C [[0, 0]] and D',
     'vhtfnavhInverse survival function of the Bradford distribution, as scipy.stats.bradford.isf(q, c, loc=0, scale=1): the',
     "vhugoorpThe matrix by its entries' places, in the order it stores them. Example: of [[0, 2], [3, 0]] by rows it has data",
@@ -25933,15 +26021,14 @@ _DOC_LINES = (
     'vhw7tegp        rows, as Python reads an int list and a float list.',
     'vi2owwih    a tuple of its outputs (coherence, freqs, warnings); an output given only for some arguments is left out otherwise',
     'vi4ke6g3The analog Bessel lowpass prototype of order N (scipy.signal.besselap): zeros (none), poles and gain. norm is',
+    'vi67gpnm    numbers of the call, and a tensor given for them is read on the host: two numbers. Example: create_interval(2)',
     'vi7oywj6        The difference of the means.',
-    'viagc23z    error, a row a box; an integral from minus infinity to a finite b reads f below b, as SciPy documents.',
     'viclrufm    the upper tail directly (the critical value of an F test at level q). Example: stats.f.isf(0.5, 1.0, 2.0) is',
     'vid7affv    *arrs : arrays, each a positional argument (F32/F64/I32/I64/C64/C128), optional',
     'vidi2pbw    results are float32, or complex64 for complex arrays (64-bit input is converted once), and the signs follow that',
     "vie2iwvo        Which entries tie two unknowns. 'classical': |a_ij| at least theta times the largest |a_ik| of the row",
     'vigtban5    n_rings : int, default=1',
     'vijw4pxi        (ndim, *fixed.shape) displacement field, float32.',
-    'vik6siga    (scipy.special.roots_hermitenorm), float64. As roots_hermite. Example: roots_hermitenorm(2) gives nodes -1 and 1',
     'viknvamb        The rank of the decomposition: how many columns are taken, from 0 to N.',
     'vim5jmf6Interval with equal areas around the median that holds the fraction confidence of the left-skewed Gumbel',
     'vinc6r74        One uint8 scale for every 32 elements of a row.',
@@ -26022,7 +26109,6 @@ _DOC_LINES = (
     "vlahyakg    minimize's eq_constraint and ineq_constraint, or differential_evolution's constraints=(fun, lb, ub). Example:",
     'vlbtuvywInterval with equal areas around the median that holds the fraction confidence of the truncated exponential',
     'vlbuxu3i    1, 1], c = [0, 1, 1, 1], k = 1.',
-    'vlgcjmhq    Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].',
     "vlijfhok    method : str, default='qr'",
     "vlk4y2hyGlobal minimum of a function inside bounds by dual annealing (SciPy's dual_annealing), float32: generalized",
     'vlldkqcp    gamma : float or None, default=None',
@@ -26205,6 +26291,7 @@ _DOC_LINES = (
     'vqumxia6    matrix of a stack) and s ((..., min(M, N)), descending). An a with no row or no column gives x zeros of shape',
     'vqva7tnk    sqrt(1 - x^2 / 4) (scipy.special.chebyc). Its norm is 2 sqrt(pi); at degree 0, where the polynomial is 2,',
     'vqwjrsyj    (scipy.stats.wasserstein_distance_nd): the least total of mass times Euclidean distance that turns one into the',
+    'vqwwsr35    third axis is order k, a negative index a negative order. n and m are single numbers, read on the host; z is',
     'vqxb2zco    the vector-Jacobian product of the roots. By the implicit function theorem a root moves by -(df/da) / (df/dx)',
     'vqybhltb    lsmr_maxiter : int or None, default=None',
     'vqzef35l        The function of every broadcast element: float32 when every array argument is float32, else float64. May',
@@ -26235,7 +26322,6 @@ _DOC_LINES = (
     "vrnj6al6    come out on the CPU and on every GPU. Differences from SciPy: preconditioner='jacobi' names a preconditioner in",
     'vrnrictl    a tuple of its outputs (zo, n, m, t); an output given only for some arguments is left out otherwise',
     'vrpgfzu7Two-dimensional masked array of a group of sequences (scipy.stats.mstats.argstoarray), a row a sequence, as long',
-    'vrptskad    device. Example: rectangle_min_distance_point([1, 1], [0, 0], [[2, 2], [0.5, 3]]) is [1.4142135623730951, 2].',
     'vrr5agef        The resampled arrays: a list in the given order (one array given unnamed: that array itself; columns given',
     "vrrzmirs        Each fold model's predictions for the new rows.",
     'vrtn4j5b    float32 folds in one fixed order (SciPy uses float64), so the same bits come out on the CPU and on every GPU;',
@@ -26279,7 +26365,6 @@ _DOC_LINES = (
     'vtoov6px    where scale is not positive. The same bits on every device. Example: stats.gumbel_r.cdf(0.0) is exp(-1) =',
     "vtp4cfjk    SciPy: preconditioner='jacobi' names a preconditioner in the place of M (which is positive definite), for a",
     'vtptanme        otherwise. The parameters are counted as the caller gave them: params in its order, rate_matrix row by row,',
-    'vtqks44u    poly1d_equal([0, 1, 2], [1, 2]) is True.',
     'vtrbuts5    g : array (F32), or one number; default 9.80665',
     'vtsgqhjk        The points, (len(t), d), or (d,) for one t.',
     'vtsqmudh    names : I32',
@@ -26436,6 +26521,7 @@ _DOC_LINES = (
     'vz7dmhjq        The jackknife variance of log PSD.',
     "vza6rjb4        The leaves' labels, left to right.",
     'vzbif4mu        The derivatives, (n,), or (m, n) for a function of m values.',
+    "vzbwnx7c    axes. float64. The rectangle's few bounds are kept on the host, and the volume is a number made there. Example:",
     'vzccdfil        Ends of pieces of the first cut, rising, besides those the setup chooses.',
     'vzeoanzn        The analytic signal.',
     'vzgonhdfConstruct a Toeplitz matrix (scipy.linalg.toeplitz): constant diagonals, c its first column and r its first row;',
@@ -26461,6 +26547,7 @@ _DOC_LINES = (
     'vzzujrjf    same bits on every device. Example: medfilt2d([[1, 2], [3, 4]], [1, 3]) is [[1, 1], [3, 3]].',
     'w226zgaz        The places of the peaks in x.',
     'w2273hmn        Must be None (wfdb reads it for plotting only).',
+    "w22ixf6y    points are made on the call's device. Example: roots_hermitenorm(2) gives nodes -1 and 1 and weights sqrt(pi /",
     'w23huyqc    fn : float or list or tuple',
     "w24xpqhm        The Jacobian of fun in y for 'Radau' and 'BDF', d f_i / d y_j at [i, j]: None for the exact one of fun's own",
     'w26wp4jn    points_mask : array (F32), optional',
@@ -26512,7 +26599,6 @@ _DOC_LINES = (
     "w3vu22kv        The size of LAPACK's workspace in SciPy, deprecated there (SciPy 1.18): the value does not change the",
     "w3wx6sj7        several, then x, then extra_args' numbers. Its x is either all the observations, (n,) or (m, n), and it",
     'w3xnzwxf    a tuple of its outputs (p, a, b, loc, scale); an output given only for some arguments is left out otherwise',
-    'w3yuqyge    (scipy.special.kerp_zeros).',
     'w42nz5pc        them. One time alone is the end of the simulation, and the input is 0 at the steps before it.',
     'w43q5qo2    nan_euclidean_distances([[0, 1], [1, nan]], [[0, 0]]) is [[1.0], [1.4142135]].',
     'w44j22yq    on every GPU. Example: tmean(numpy.arange(20), (3, 17)) is 10.0.',
@@ -26539,7 +26625,6 @@ _DOC_LINES = (
     'w4sripzz        Upper bound on the fraction of records in a bin, in (0, 1] (None: none).',
     "w4swmayuPropensity scores from a logistic regression of the treatment on the covariates (causalml's",
     "w4ufj2ji    and loc / scale. The parameters come in SciPy's order; the starting guesses are SciPy's, the shape parameters by",
-    'w4xlnvo2    454.1488605074416.',
     'w52qpef7    output_shape : list or tuple or array',
     'w537dicj    and its transpose with blocks of t vectors. Returns est, or a tuple with v (compute_v) and w = A v (compute_w),',
     'w53zycqq    a tuple of its outputs (c, d, loc, scale); an output given only for some arguments is left out otherwise',
@@ -26602,7 +26687,6 @@ _DOC_LINES = (
     'w6sgx4l5    scipy.stats.truncweibull_min.rvs(c, a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile',
     'w6u265pm    one result object with the attributes params, bse, tvalues, pvalues, _conf_int, _cov_params, _alpha, exog_names, llf, llnull, llr, llr_pvalue, prsquared, aic, bic, df_model, df_resid, nobs, k_constant, cov_type, penalized',
     'w6w3rbth        kernels.',
-    "w6w7vnm4        The starting embedding, (n_samples, n_components); None: MDS's random start.",
     "w6yloe7i    float32's epsilon for every input dtype; overwrite_a never writes A; both lapack_driver words, 'gesdd' (SciPy's",
     'w73lfu7iLogarithm of the density of the double Weibull distribution, as scipy.stats.dweibull.logpdf(x, c, loc=0,',
     'w77k6ka7    pooled : bool, default=True',
@@ -26752,6 +26836,7 @@ _DOC_LINES = (
     'wddsxuqz    a point is speed * k. In a recording session u0, v0, speed, coefficient and bc_value may be tensors that require',
     'wdfdcuta    NaN when either argument is NaN (scipy.special.rel_entr); summing it over two probability vectors gives the',
     'wdfsh3dx    or CSR / CSC sparse), obs and var (their index and columns, categorical columns as codes and categories), obsm,',
+    'wdh7nfyz    Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.',
     'wdjajeqk        The axis along which a sample runs; None flattens the arrays.',
     'wdjakk56Clip gradients by their global norm (the L2 norm by default), as torch.nn.utils.clip_grad_norm_(parameters,',
     "wdjjmd7g    broadcast together: each element is a derivative of its own. args is one array whose first axis is the program's",
@@ -26857,7 +26942,6 @@ _DOC_LINES = (
     'wh36kbs6A sawtooth or triangle wave of period 2 pi (scipy.signal.sawtooth): it rises from -1 to 1 over the share width',
     'wh43qkic    top : int or None, default=None',
     'wh4s6f2k    grow_limit : float, default=110.0',
-    'wh5q3t6e    arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).',
     'wh5wilbl        COBYLA and COBYQA only: the largest violation of a constraint or bound at x, 0 when all hold.',
     "wh6ifxoe        matrix: scipy's linear dict constraints. For 'trust-constr' the kind decides which factorization_method is",
     'wh6n3r4k    of the law of normal_distribution(0, 2) it is 4.',
@@ -26921,6 +27005,7 @@ _DOC_LINES = (
     'wjcphj7q    distribution, as scipy.stats.laplace_asymmetric.interval(confidence, kappa, loc=0, scale=1): ppf((1 -',
     'wjcq6oft    and lay the answer out as (grid_resolution, grid_resolution) over xx0 and xx1. In a session the points stay',
     'wjdqjvf4    = 0.7357588823428847.',
+    'wjdtquw7Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Whether the',
     'wjeovmmjLogarithm of the density of the half-Cauchy distribution, as scipy.stats.halfcauchy.logpdf(x, loc=0, scale=1),',
     'wjf3qpu7Expected value of a function of x over [lb, ub] under the Birnbaum-Saunders (fatigue life) distribution, as',
     'wjhiigmi    maximize : bool, default=False',
@@ -27041,7 +27126,6 @@ _DOC_LINES = (
     'wnxqzfc2    bits come out on the CPU and on every GPU. Example: stats.invwishart.logpdf([[1, 0], [0, 1]], 3, [[1, 0], [0,',
     'wnyl2gweNon-central moment of the Gauss hypergeometric distribution, as scipy.stats.gausshyper.moment(order, a, b, c, z,',
     'wnyofjbv        (n_slices, height, width) integer labels.',
-    "wnyppylk    growing slowly with n; infinite where they pass float64's range, near B_260. Example: bernoulli(4) is [1.0,",
     'wnzli4hg    (scipy.special.jv). For a negative z the order must be whole (NaN otherwise). 0 at +-inf. Any order and',
     'wo3gqoev    variance_matrix : array (F64)',
     'wo3w7f6q    center : str or None, default=None',
@@ -27061,6 +27145,7 @@ _DOC_LINES = (
     'wol2ji66Monte Carlo test that data come from a distribution family with unknown parameters',
     'womibywu        The columns of each bicluster, (n_row_clusters x n_column_clusters, n_cols).',
     "womj3tbc    as one over the data's standard deviations), s=0 the spline through the data; the fit is splrep's, with its rule",
+    'wonuzdpz    (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. The count n is one number, read on',
     'wop5qmm7    are 0, 0, 0 and the translation.',
     "wopikwir    unit('proton mass') is 'kg'.",
     'woptsdetMatrix product with bfloat16 operands (b bf16 bits; a float32 or bf16 bits), float32 output, profile',
@@ -27167,6 +27252,7 @@ _DOC_LINES = (
     'wrql25y4    pair : int, default=0',
     "wrr3y45x        The center, in fs's units.",
     'wrrakdwv    take_step : None, default=None',
+    'wrrfg4kv    (scipy.special.roots_hermitenorm), float64. As roots_hermite. The count n is one number, read on the host; the',
     'wrshzd3gPercent point function (the inverse of cdf) of the Johnson SB distribution, as scipy.stats.johnsonsb.ppf(q, a,',
     'wrtxmkufLogarithm of the cumulative distribution function of the half generalized normal distribution, as',
     'wruuiogd        Subtract the mean of y first.',
@@ -27196,7 +27282,6 @@ _DOC_LINES = (
     'wsqerkgvDifferential entropy of the exponentially modified normal distribution, as scipy.stats.exponnorm.entropy(K,',
     'wsr7umfs        The samples, (n,) or (n, 1), float64.',
     'wssdmqda        The points of each facet, (nfacet, ndim).',
-    'wssg3ogb    of the third axis is order k, a negative index a negative order. As sph_legendre_p.',
     'wssi2yqo        The low plane.',
     'wsvbqg7lShrink a covariance towards a scaled identity: (1 - shrinkage) emp_cov + shrinkage trace(emp_cov) / d I.',
     'wsvuk3wo        The sample, of any rank.',
@@ -27279,6 +27364,7 @@ _DOC_LINES = (
     'wvmtxof6    antithetic : bool, default=False',
     'wvnbl6br    scipy.stats.norminvgauss.rvs(a, b, loc=0, scale=1, size=None, random_state=None): draw i is the quantile of the',
     'wvnmhiwiPercent point function (the inverse of cdf) of the log-Laplace distribution, as scipy.stats.loglaplace.ppf(q, c,',
+    "wvnvlivb    symmetric about 0. The count n is one number, read on the host; the points are made on the call's device.",
     'wvo4lcdlInverse survival function of the left-skewed Gumbel distribution, as scipy.stats.gumbel_l.isf(q, loc=0,',
     'wvp5it3f        (other languages: its geometry array).',
     "wvrax27l        Where a search starts from for nu; None takes SciPy's own starting estimate.",
@@ -27496,6 +27582,7 @@ _DOC_LINES = (
     'x4yvtogq        The diffusivity, finite and >= 0.',
     "x4zzes76One-dimensional discrete Fourier transform (scipy.fft.fft, SciPy's signature): x cropped or zero-padded to n",
     "x524qton        The polynomial's parameter beta, broadcast with n; for a rule one number.",
+    'x52mokn2    with return_X_mean=True and the number of iterations with return_n_iter=True. A w_init is a setting of the',
     'x54cve7j    a tuple of its outputs (alphas_, coef_path, deviance_ratio, log_likelihood, n_iter, n_nonzero, converged); an output given only for some arguments is left out otherwise',
     'x56bpyq3        float32 (len(scales),) + data.shape.',
     'x56oyrvy    samples : F32',
@@ -27557,6 +27644,7 @@ _DOC_LINES = (
     'x6ruyhqh        The noncentrality, any finite number (array_like).',
     'x6rzqpzv    Vh : F32',
     "x6s2uur4    scores, and the samples' mean scores compared; the p-value is the chi-square tail with (samples - 1) degrees of",
+    "x6uounhu    library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the",
     "x6upjwcf        'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation',",
     'x6xamd3bEnds of the support of the log-Laplace distribution, as scipy.stats.loglaplace.support(c, loc=0, scale=1) (NaN',
     'x6zurohz        The coefficients, real or complex, (k, m, ...): k powers, the highest first, of each of m pieces.',
@@ -27596,6 +27684,7 @@ _DOC_LINES = (
     "x7xbffzb        Also return each node's component label.",
     'xa24njdh    eta : float, default=-1',
     "xa2ljfr6    return_as : str, default='csr'",
+    'xa2wcgui    made with devices, whose model state is exported from the devices and hashed the same way, on the host.',
     'xa3tyje7        where several shortest paths tie, each keeps its own predecessor.',
     'xa4onwbd        0: converged; more than 0: not converged, the number of cycles made.',
     'xa4rdhs3        The circular variance of each slice (a scalar with axis=None).',
@@ -27799,7 +27888,6 @@ _DOC_LINES = (
     'xham6ilk    ys : F32',
     'xhcclmjx        True: infinite bounds when a level asks more coverage than the rows certify; False: the largest score.',
     "xhdyj666        Each link's colour.",
-    'xheihp7a    right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0,',
     'xhgwr5pz        A file for a NIfTI image, a directory for a DICOM series.',
     'xhhak26a        here, which that permission allows.',
     'xhhe44e7        The numerators, (q, n + 1).',
@@ -27937,6 +28025,7 @@ _DOC_LINES = (
     'xm4zc7m5        The median absolute deviation of each slice (a scalar for 1-D data).',
     "xm5ip74c    x).derivative(nu): each step the degree times the differences of the coefficients over the piece's length, one",
     "xm5yw5kf    upper tail at their distance over McKean and Schrader's standard error of it, the masked values left out. A",
+    "xm6okxfj    decided on the host from each round's sums, and the answer, two numbers, is made there.",
     'xm7kqoukMedian of the kappa 3 distribution, as scipy.stats.kappa3.median(a, loc=0, scale=1): ppf(0.5).',
     'xmal55im        The variances so far (zeros at the start).',
     'xmbwwh5s    k : int, default=1',
@@ -27966,6 +28055,7 @@ _DOC_LINES = (
     'xn2yf7us    saved : list, default=[]',
     'xn3m6ka3    a = 1). Example: stats.beta.pdf(0.5, 2.0, 2.0) is 1.5.',
     'xn3vd3sw    fixed order, so the same bits come out on the CPU and on every GPU. Example: zmap([0.5, 2.0], [0, 0.5, 1.0]) is',
+    'xn3xtan7    Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].',
     'xn3yjsrcVariance of the Johnson SB distribution, as scipy.stats.johnsonsb.var(a, b, loc=0, scale=1): +inf where the',
     'xn45r2g6    gives the 1 x 1 matrix [[exp(a)]]; an empty A gives an empty array of its shape. A complex A = X + iY goes',
     'xn5nntib    scipy.stats.rel_breitwigner.pdf(x, rho, loc=0, scale=1): k / (((z^2 - rho^2)^2 + rho^2) scale), k = 2 sqrt(2)',
@@ -28247,7 +28337,6 @@ _DOC_LINES = (
     'xwq6ty6g    arguments (scipy.special.ellipj): sn, cn, dn and the amplitude ph, in that order, with sn = sin(ph) and cn =',
     'xws2tq6tEnds of the support of the exponential distribution, as scipy.stats.expon.support(loc=0, scale=1) (NaN where a',
     'xwsa7eum    pivot, as LAPACK potrf does), ValueError when (with check_finite) a holds an infinity or NaN. Example:',
-    'xwusdvcv    diff_n also their gradients and Hessians, as sph_harm_y.',
     "xwvwqcop    identical: the distances of the values from their sample's centre are ranked together, turned into half-normal",
     'xwwp4owb    each and indptr where each row of blocks starts. Example: array_bsr([[1, 2, 0, 0], [3, 4, 0, 0]], blocksize=(2,',
     "xwwpox7u    cho_solve's computation); None, 'general' / 'gen' and 'banded' the whole matrix. transposed=True solves a^T x =",
@@ -28623,10 +28712,12 @@ _DOC_LINES = (
     'ycpw4gqgSurvival function (1 - cdf) of the Bernoulli distribution, as scipy.stats.bernoulli.sf(k, p, loc=0): 1 below 0,',
     'ycqglsnw    sf : bool, default=False',
     "ycqtlpve        'equal', 'not_equal', 'less', 'greater', 'less_equal' or 'greater_equal', the matrix on the left.",
+    "ycr37665    host from each round's sums, and the answer, two numbers, is made there.",
     'ycr76eih    one result object with the attributes nobs, minmax, mean, variance, skewness, kurtosis',
     'ycst3r6l        1 where this library is the fast Apple GPU library, whose own BF16 simdgroup kernels serve to_bf16,',
     'yctkztuxNon-central moment of the Cauchy distribution, as scipy.stats.cauchy.moment(order, loc=0, scale=1): the mean of',
     'ycundkxjInverse survival function of the Levy alpha-stable distribution, as scipy.stats.levy_stable.isf(q, alpha, beta,',
+    'ycuqzvnv    device. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi) / 2.',
     'ycvnrkuk    array given is float32, else in float64. Example: with the program of x**2 - c at c = 4 and the root 2,',
     'ycw3vvsr        repeated calls differ in a reproducible sequence.',
     'ycxq5jgo    Wn : int or float or list or tuple or array',
@@ -28804,7 +28895,6 @@ _DOC_LINES = (
     'yixdc7pm    0.25, 0.25] and the gradients [[-1, -1], [1, 0], [0, 1]].',
     'yiz3nylm    0.5380794162122262.',
     'yizohe3mThe offset nearest to initial that fulfils the low-ringing condition of the fast Hankel transform of step dln,',
-    'yj3qkj7d    without a connectivity matrix) and, with return_distance=True, the merge distances.',
     'yj4336g6    (scipy.spatial.distance.rogerstanimoto). Example: rogerstanimoto([1, 0, 0], [1, 1, 0]) is 0.5.',
     'yj46cedv    large inputs do not overflow (scipy.special.softmax). The result sums to 1 along those axes. The computation and',
     'yj47tjojInverse survival function of the wrapped Cauchy distribution, as scipy.stats.wrapcauchy.isf(q, c, loc=0,',
@@ -28999,6 +29089,7 @@ _DOC_LINES = (
     'ypt3g7ab        Only intervals longer than this (in rr_units) are kept (wfdb: rr > min_rr).',
     'yptnslkr        The points, unit vectors along the last axis.',
     'yptphbjl        The variance.',
+    'yq2bbqi6    diff_n also their gradients and Hessians, as sph_harm_y. n and m are single numbers, read on the host; the',
     "yq2rly2h    'zero' (as 'previous', and the first value below the places), 'quadratic' and 'cubic' (the spline of degree 2 or",
     'yq7w3dfg    converted once). Raises ValueError when A or E is not square, when their shapes differ, or (with check_finite)',
     'yqa2zvfn        The scale, held at this positive value; None holds it at 1, since a, b and scale say one thing too many.',
@@ -29045,7 +29136,6 @@ _DOC_LINES = (
     "yrubvyw5        'SVDFactorization'.",
     'yrujlday        The lower factor, (n, n).',
     'yrumevlnInterval with equal areas around the median that holds the fraction confidence of the arcsine distribution, as',
-    'yrvvz475    arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).',
     "yrvxchb4    one weight per entry of classes. Labels are numbers or text. Example: compute_class_weight('balanced',",
     'yrwmikgh    a tuple of its outputs (jn, jnp); an output given only for some arguments is left out otherwise',
     'yrynxt32    must be below N - 1 for a dense A too; no convergence raises RuntimeError without the pairs that did converge.',
@@ -29140,6 +29230,7 @@ _DOC_LINES = (
     'yvml2ms2    float32 cannot better), else maxiter. A is a CSR, CSC or COO matrix, a dense array or a LinearOperator; float64',
     'yvmmpqqr    s_pos : F32',
     'yvmt4zzz    min_batch_size : int, default=0',
+    "yvnuh4vm    host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and",
     'yvps43sm    - 1 degrees of freedom (Thomson and Chave). Needs at least two tapers. Returns psd, the variance, the lower and',
     'yvq46h4o        Shape parameter h, any finite number (array_like).',
     "yvqz5eb5        before that event. With method 'RK45' and with the linear models' exponential the values are the exact",
@@ -29313,6 +29404,7 @@ _DOC_LINES = (
     'z3n6uz4r        The matrix q (M, M), or a stack (..., M, M).',
     "z3nbq2h7    ('boxcar', 'boxcar'), fc=0.5) is [[1]].",
     'z3nhfaiq    skip_parameter_validation : bool or None, default=None',
+    "z3p3f64v    on the host from each round's sums, and the answer is made there.",
     'z3p44tl2    success, mip_node_count, mip_dual_bound and mip_gap. Example: milp([-5, -4], integrality=1, constraints=([[6,',
     "z3pkytq5    those of every program one after another. x is (N,) or (N, K) and y (M,) or (M, K); the columns' gradients are",
     'z3tavxnh        The standard deviation; at least 0.',
@@ -29325,7 +29417,6 @@ _DOC_LINES = (
     'z42bhytyProbability density function of the folded Cauchy distribution, as scipy.stats.foldcauchy.pdf(x, c, loc=0,',
     "z42ku6kx    scipy.stats.kstwobign.fit(data, floc=, fscale=, method='MLE'): the parameters that are not held, all by the",
     'z43evzmwNegative log likelihood of a sample under the Mielke beta-kappa (Dagum) distribution, as',
-    'z44hfqzk    0.5) is less [0, 0] to [0.5, 2] and greater [0.5, 0] to [2, 2].',
     'z46jcnow        Up (m).',
     'z4a3ag5r    column of U beside a value of 0 is zeros. Raises ValueError when the shapes do not match or B has fewer rows',
     'z4cx5m72    1]], is t [0, 0, 0, 0, 2, 2, 2, 2], c [0, 0, 4/3, 4].',
@@ -29366,6 +29457,7 @@ _DOC_LINES = (
     'z5eekdbb        The probabilities (array_like), from 0 to 1; NaN is answered for the others.',
     'z5en4yp7Density of the normal inverse gamma distribution (scipy.stats.normal_inverse_gamma.pdf), float64: s2 is an',
     'z5fl4buf    R1 : entry',
+    "z5g4dexs    n_paths, m) for arrays. The paths are made on the library's device and, in a mojolearn.ops Session on a GPU,",
     'z5grg76l    a : F32',
     'z5gv4uax        (out_channels,) or None.',
     'z5h56f6dVariance of the Burr type XII distribution, as scipy.stats.burr12.var(c, d, loc=0, scale=1): +inf where the',
@@ -29424,6 +29516,7 @@ _DOC_LINES = (
     "z7fkuz6p    'hamming', 'jaccard', 'mahalanobis', 'matching', 'minkowski', 'rogerstanimoto', 'russellrao', 'seuclidean',",
     'z7fsllrw    kx : int',
     'z7gte3t2    value_at_risk : F32',
+    'z7hn7q6o    read where it lies. As assoc_legendre_p.',
     "z7j26ay4    between the two order statistics around (n - 1) q; 'inverted_cdf', 'averaged_inverted_cdf',",
     "z7j6fdcu    peak_dir : str, default='compare'",
     'z7l33t53        The long table: one row per interval, id, start, stop and event columns among its columns.',
@@ -29500,6 +29593,7 @@ _DOC_LINES = (
     'zc27ndhn        One (min, max) pair for every variable (a vector of two) or a pair per variable ((n, 2)); -inf / +inf for a',
     'zc2wype3    conlim : float, default=100000000.0',
     "zc3bpzmf        The model's prediction for each conformalization row.",
+    'zc3lbrim    where it lies. Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].',
     'zc3zxlir        distribution functions.',
     'zc4xdnq5    same bits come out on the CPU and on every GPU. Example: stats.multinomial.logpmf([1, 1], 2, [0.25, 0.75]) is',
     'zc5gum4h    and on every GPU. Data that are not finite are refused. Censored data (scipy.stats.CensoredData) are fitted by',
@@ -29514,7 +29608,6 @@ _DOC_LINES = (
     'zcglsjatThe mask of the largest connected component(s) (monai get_largest_connected_component_mask).',
     'zchoiwmy    ignore_shape_range : bool, default=False',
     'zciniyrh    var, +inf or NaN where var is.',
-    'zcivb2g4    UserWarnings, each once.',
     'zclejozq    b_ub : array (F32), optional',
     "zclkr5ub        Answer the corrections left, for the next call's outer_v (Python: set when outer_v is a list, which is then",
     'zcnxgv4c        Any array.',
@@ -29652,7 +29745,6 @@ _DOC_LINES = (
     "zhastonb        The model file an estimator's save wrote.",
     'zhazipc7    pval_rand_fdr_bh : F32',
     'zhcv3vu7    scipy.stats.levy_l.logcdf(x, loc=0, scale=1); -inf below the support.',
-    'zhcysxfj    float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is',
     "zheqhi7w        The seed of the order in which the weights' products take the nodes, as barycentric_interpolate's; None is a",
     'zhf3t6uxThe oblate spheroidal radial function of the first kind and its derivative, of x >= 0 (NaN below), element by',
     'zhi5askuPercent point function (the inverse of cdf) of the exponentially modified normal distribution, as',
@@ -29974,7 +30066,6 @@ _DOC_LINES = (
     'zslmzlny    k_min : I64',
     'zslqmwnq        NaN.',
     "zsmq4tm5        'uniform' or 'normal'.",
-    'zsnl4vnl    norm of the widest reach along each axis. float64. Example: rectangle_max_distance_rectangle([1, 1], [0, 0],',
     "zsp2ildr        The Jacobian's diagonals below the main one, as solve_ivp takes them.",
     'zspzukgbMultidimensional Gaussian filter (scipy.ndimage.gaussian_filter): one Gaussian line filter for each filtered',
     'zsq2kovc    raise_exc : bool, default=True',
@@ -30003,6 +30094,7 @@ _DOC_LINES = (
     'ztfuaqsc        The right-hand side, (M,) or (..., M, N).',
     'ztgab4bq        The edges, one more than the bins.',
     'ztghavpa    lo : I8',
+    'zthgvnua    2).',
     'zthmtq3d        Whether a value equal to the limit is kept.',
     'ztilwqtb    xe : float or None, default=None',
     'ztjw7uru        contiguous float32 tensor on a CUDA or ROCm GPU is filled there).',
@@ -30108,6 +30200,7 @@ _DOC_LINES = (
     'zwzjrc6p        int64 (n + 1,); the last entry is always 0.',
     'zx3sgspc        place).',
     'zx5fxnli    to z = atanh(r), z plus or minus h / sqrt(n - 3) is mapped back by tanh, h the normal quantile of the confidence',
+    'zx5sbz4p    of the two numbers given is the upper bound and the lesser the lower one. float64. A rectangle is an object of a',
     'zxax2bsp    (scipy.signal.bilinear_zpk). Example: bilinear_zpk([], [-1], 1, 0.5) is ([-1], [0], 0.5).',
     "zxbi6s55        Ranks to train (GPT-2's vocabulary size, without <|endoftext|>).",
     'zxbjnmd2    poch(3.0, 2.0) is 12.0.',
@@ -30627,7 +30720,7 @@ _F_survival_schoenfeld_residuals = _Function('survival.schoenfeld_residuals', {}
 _FD_F_survival_schoenfeld_residuals = ('efron',)
 
 
-@_documented('sx3vva2l 74siaygb 4oymiquy 7xsph6zn 6r2dzv7n gvjw42mk 3eycmpw5 tzezfsro nd356tkc lyc5k4cq sdyyzty5 mbx7mxo5 scj7rlb4 sxajlwts fml3wkav wo3gqoev 2fhre6om pyb3zppb jg3bx6qu nq3qnere h5xzn2rz wyaa4con rj6hegbt dmggw7lc 7i2ql7eu hqvz7vbq enq4cqsv 4oymiquy i6mn2qea jbcwlndy apggi7gn rkdcurrx as6tpspz asr7eiw7 7gdu7qr6 ijcqb3es guoc7zzo lmkbztuv knqoghjb')
+@_documented('sx3vva2l ikupqf33 4vii4sqv lbxt37ju 4oymiquy 7xsph6zn 6r2dzv7n gvjw42mk 3eycmpw5 tzezfsro nd356tkc lyc5k4cq sdyyzty5 mbx7mxo5 scj7rlb4 sxajlwts fml3wkav wo3gqoev 2fhre6om pyb3zppb jg3bx6qu nq3qnere h5xzn2rz wyaa4con rj6hegbt dmggw7lc 7i2ql7eu hqvz7vbq enq4cqsv 4oymiquy i6mn2qea jbcwlndy apggi7gn rkdcurrx as6tpspz asr7eiw7 7gdu7qr6 ijcqb3es guoc7zzo lmkbztuv knqoghjb')
 def schoenfeld_residuals(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, *, weights=None, strata=None, ties=_FD_F_survival_schoenfeld_residuals[0]):
     return _function_call(_F_survival_schoenfeld_residuals, (('X', X), ('start', start), ('stop', stop), ('event', event), ('params', params), ('variance_matrix', variance_matrix), ('norm_mean', norm_mean), ('norm_std', norm_std), ('weights', weights), ('strata', strata)), (('ties', ties, _FD_F_survival_schoenfeld_residuals[0]),))
 
@@ -30635,7 +30728,7 @@ _F_survival_proportional_hazard_test = _Function('survival.proportional_hazard_t
 _FD_F_survival_proportional_hazard_test = ('efron', 'rank')
 
 
-@_documented('m2jcito6 kzm7io3j 4oymiquy 7xsph6zn 6r2dzv7n gvjw42mk 3eycmpw5 tzezfsro nd356tkc lyc5k4cq sdyyzty5 mbx7mxo5 scj7rlb4 sxajlwts fml3wkav wo3gqoev 2fhre6om pyb3zppb jg3bx6qu nq3qnere h5xzn2rz 24nsq57y vy77qtwf wyaa4con rj6hegbt dmggw7lc 7i2ql7eu hqvz7vbq i46p24xu p2dshnl5 4htq2tc2 4oymiquy i6mn2qea jbcwlndy 5o4bj6uu xkso327i dfjc2d4m xv66vmmy guabvgak')
+@_documented('m2jcito6 ea5hjr5a piw63ptb j4rpg4sr 4oymiquy 7xsph6zn 6r2dzv7n gvjw42mk 3eycmpw5 tzezfsro nd356tkc lyc5k4cq sdyyzty5 mbx7mxo5 scj7rlb4 sxajlwts fml3wkav wo3gqoev 2fhre6om pyb3zppb jg3bx6qu nq3qnere h5xzn2rz 24nsq57y vy77qtwf wyaa4con rj6hegbt dmggw7lc 7i2ql7eu hqvz7vbq i46p24xu p2dshnl5 4htq2tc2 4oymiquy i6mn2qea jbcwlndy 5o4bj6uu xkso327i dfjc2d4m xv66vmmy guabvgak')
 def proportional_hazard_test(X, start, stop, event, params, variance_matrix, norm_mean, norm_std, standard_errors, *, weights=None, strata=None, ties=_FD_F_survival_proportional_hazard_test[0], time_transform=_FD_F_survival_proportional_hazard_test[1]):
     return _function_call(_F_survival_proportional_hazard_test, (('X', X), ('start', start), ('stop', stop), ('event', event), ('params', params), ('variance_matrix', variance_matrix), ('norm_mean', norm_mean), ('norm_std', norm_std), ('standard_errors', standard_errors), ('weights', weights), ('strata', strata)), (('ties', ties, _FD_F_survival_proportional_hazard_test[0]), ('time_transform', time_transform, _FD_F_survival_proportional_hazard_test[1])))
 
@@ -30910,7 +31003,7 @@ _F_cluster_ward_tree = _Function('cluster.ward_tree', {}, omits=('distances',))
 _FD_F_cluster_ward_tree = (None, False, None)
 
 
-@_documented('j35ynv2a xvqyn4lg yj3qkj7d 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc in32gpkh g4i6lfnb usodmr7i idaqromd e2lfvkfc nnfx5egm eibbyzpn nafmsfji jbz35k6e lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy uxchiamk ly25xu2e c4vk6k4o kqi7uzgo h2yxfvz6 5bnkupyi zxlaymjv uq2nqnt5 eqm2o6hi mu76qhwi 5yr7mpwa vcbxrrfy otikeyxr')
+@_documented('j35ynv2a xvqyn4lg smxxlgz3 utxf55yb pbpzmwcd 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc in32gpkh g4i6lfnb usodmr7i idaqromd e2lfvkfc nnfx5egm eibbyzpn nafmsfji jbz35k6e lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy uxchiamk ly25xu2e c4vk6k4o kqi7uzgo h2yxfvz6 5bnkupyi zxlaymjv uq2nqnt5 eqm2o6hi mu76qhwi 5yr7mpwa vcbxrrfy otikeyxr')
 def ward_tree(X, *, connectivity=None, n_clusters=_FD_F_cluster_ward_tree[0], return_distance=_FD_F_cluster_ward_tree[1], device=_FD_F_cluster_ward_tree[2]):
     return _function_call(_F_cluster_ward_tree, (('X', X), ('connectivity', connectivity)), (('n_clusters', n_clusters, _FD_F_cluster_ward_tree[0]), ('return_distance', return_distance, _FD_F_cluster_ward_tree[1]), ('device', device, _FD_F_cluster_ward_tree[2])))
 
@@ -30918,7 +31011,7 @@ _F_cluster_linkage_tree = _Function('cluster.linkage_tree', {}, omits=('distance
 _FD_F_cluster_linkage_tree = (None, 'complete', 'euclidean', False, None)
 
 
-@_documented('kepfnmip 34bykdtn ay3jvfhl 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc sybg7w7t g4i6lfnb usodmr7i idaqromd e2lfvkfc aeohcs6d 3fyg2t2d jjqzo7qy usdgy6dd qjdxhfk7 ybnpjs4h nafmsfji jbz35k6e lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy uxchiamk ly25xu2e c4vk6k4o kqi7uzgo h2yxfvz6 5bnkupyi zxlaymjv uq2nqnt5 eqm2o6hi mu76qhwi 5yr7mpwa vcbxrrfy otikeyxr')
+@_documented('kepfnmip 34bykdtn e5o5cymi gq5t5vkh q77jkckn 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc sybg7w7t g4i6lfnb usodmr7i idaqromd e2lfvkfc aeohcs6d 3fyg2t2d jjqzo7qy usdgy6dd qjdxhfk7 ybnpjs4h nafmsfji jbz35k6e lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy uxchiamk ly25xu2e c4vk6k4o kqi7uzgo h2yxfvz6 5bnkupyi zxlaymjv uq2nqnt5 eqm2o6hi mu76qhwi 5yr7mpwa vcbxrrfy otikeyxr')
 def linkage_tree(X, connectivity=None, n_clusters=_FD_F_cluster_linkage_tree[0], linkage=_FD_F_cluster_linkage_tree[1], affinity=_FD_F_cluster_linkage_tree[2], return_distance=_FD_F_cluster_linkage_tree[3], *, device=_FD_F_cluster_linkage_tree[4]):
     return _function_call(_F_cluster_linkage_tree, (('X', X), ('connectivity', connectivity)), (('n_clusters', n_clusters, _FD_F_cluster_linkage_tree[0]), ('linkage', linkage, _FD_F_cluster_linkage_tree[1]), ('affinity', affinity, _FD_F_cluster_linkage_tree[2]), ('return_distance', return_distance, _FD_F_cluster_linkage_tree[3]), ('device', device, _FD_F_cluster_linkage_tree[4])))
 
@@ -31255,7 +31348,7 @@ _F_cross_vendor_state_hash = _Function('cross_vendor.state_hash', {}, lists={'st
 _FD_F_cross_vendor_state_hash = (None,)
 
 
-@_documented('vo5eppao tqlce2wc s3ljvcq6 4oymiquy 7xsph6zn 6r2dzv7n q7yv5ufh uc34m36m fcqedebl egzqzgfk omrmylok yjttxbb2 4oymiquy i6mn2qea jbcwlndy mec22lu2 uyfwpshl robq4mqb')
+@_documented('vo5eppao tqlce2wc xa2wcgui 4oymiquy 7xsph6zn 6r2dzv7n q7yv5ufh uc34m36m fcqedebl egzqzgfk omrmylok yjttxbb2 4oymiquy i6mn2qea jbcwlndy mec22lu2 uyfwpshl robq4mqb')
 def state_hash(state=None, *, trainer=_FD_F_cross_vendor_state_hash[0]):
     return _function_call(_F_cross_vendor_state_hash, (('state', state),), (('trainer', trainer, _FD_F_cross_vendor_state_hash[0]),))
 
@@ -31463,7 +31556,7 @@ _F_dae_solve_dae = _Function('dae.solve_dae', {'mass': 'estimator|array|None', '
 _FD_F_dae_solve_dae = ('Radau', False, None, None, None, _INF, 0.001, 1e-06, None, None)
 
 
-@_documented('lsnqkahl tdudg7c2 blewxbyy qklhpkbd fowjz2o5 32vy7su7 l4ertic3 qjjn3gnz ngjzw2wy qyt3auph rmaxqcv4 43zaokej aoll7hnj 3xhs5coj ndp7tj62 qfqeh6rz obr7dwky ba44qzd6 pgwtnv54 ipxigrbx jeeboqf2 4oymiquy 7xsph6zn 6r2dzv7n zmctiqsm 6pqy6yef 2oaakrt3 la2bpht6 liqc3k5i esjqs6kk daf5dnv2 pur4csjp nam3nv4u rgah4436 i4qz2npx zq4hcju3 2erlkpko a5utrlp4 4wtahf2g eci4ja6i rsj6zl2l ptpbbbf7 ckwebi5z wzhevqob isb7s6t4 whylfthf rbn5iz6v awtujmlg ppz3dsa4 umprd3gg cxjwy3w5 vs6pky4l cskyypo4 cnaywmr7 ezt7e5bc ssh52okd lrkrarca qdhti2xp 2onzxj5q cbgt3wnp l7fcptfs miskyxft t3aeddxo gijd2qys yp7icef6 togmlofx oo5hficp jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy ji5ojuio dhnqb2hc snd5ejht mejq5hek zwr3diwh ekbmf3pl tyec7deu unndowv7 ys57b6ag 47czonri 7n574ffu v4vy45u2 u5qx5vsa tc2jhrzd 33syb3ev llnpjpte t46ngtsr jbk3lw7w updjmqlx mxntuw4w e7obe5tm ej6hc526 drg2ju6v wmfkx2ix su5w47ka 457bcjje ml2oakoy iqtlixmj')
+@_documented('lsnqkahl tdudg7c2 blewxbyy qklhpkbd fowjz2o5 32vy7su7 l4ertic3 qjjn3gnz ngjzw2wy qyt3auph rmaxqcv4 43zaokej aoll7hnj 3xhs5coj ndp7tj62 qfqeh6rz obr7dwky ba44qzd6 pgwtnv54 ipxigrbx jeeboqf2 4oymiquy 7xsph6zn 6r2dzv7n zmctiqsm 2vjfuymr hytx5hgi 2oaakrt3 la2bpht6 liqc3k5i esjqs6kk daf5dnv2 pur4csjp nam3nv4u rgah4436 i4qz2npx zq4hcju3 2erlkpko a5utrlp4 4wtahf2g eci4ja6i rsj6zl2l ptpbbbf7 ckwebi5z wzhevqob isb7s6t4 whylfthf rbn5iz6v awtujmlg ppz3dsa4 umprd3gg cxjwy3w5 vs6pky4l cskyypo4 cnaywmr7 ezt7e5bc ssh52okd lrkrarca qdhti2xp 2onzxj5q cbgt3wnp l7fcptfs miskyxft t3aeddxo gijd2qys yp7icef6 togmlofx oo5hficp jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy ji5ojuio dhnqb2hc snd5ejht mejq5hek zwr3diwh ekbmf3pl tyec7deu unndowv7 ys57b6ag 47czonri 7n574ffu v4vy45u2 u5qx5vsa tc2jhrzd 33syb3ev llnpjpte t46ngtsr jbk3lw7w updjmqlx mxntuw4w e7obe5tm ej6hc526 drg2ju6v wmfkx2ix su5w47ka 457bcjje ml2oakoy iqtlixmj')
 def solve_dae(fun, t_span, y0, yp0=None, method=_FD_F_dae_solve_dae[0], t_eval=None, dense_output=_FD_F_dae_solve_dae[1], events=_FD_F_dae_solve_dae[2], args=None, *, mass=_FD_F_dae_solve_dae[3], first_step=_FD_F_dae_solve_dae[4], max_step=_FD_F_dae_solve_dae[5], rtol=_FD_F_dae_solve_dae[6], atol=_FD_F_dae_solve_dae[7], terminal=None, direction=None, numeric_mode=_FD_F_dae_solve_dae[8], device=_FD_F_dae_solve_dae[9]):
     return _function_call(_F_dae_solve_dae, (('t_span', t_span), ('y0', y0), ('yp0', yp0), ('t_eval', t_eval), ('args', args), ('terminal', terminal), ('direction', direction)), (('fun', fun, _REQUIRED), ('method', method, _FD_F_dae_solve_dae[0]), ('dense_output', dense_output, _FD_F_dae_solve_dae[1]), ('events', events, _FD_F_dae_solve_dae[2]), ('mass', mass, _FD_F_dae_solve_dae[3]), ('first_step', first_step, _FD_F_dae_solve_dae[4]), ('max_step', max_step, _FD_F_dae_solve_dae[5]), ('rtol', rtol, _FD_F_dae_solve_dae[6]), ('atol', atol, _FD_F_dae_solve_dae[7]), ('numeric_mode', numeric_mode, _FD_F_dae_solve_dae[8]), ('device', device, _FD_F_dae_solve_dae[9])))
 
@@ -31471,7 +31564,7 @@ _F_dae_solve_dae_vjp = _Function('dae.solve_dae_vjp', {'mass': 'estimator|array|
 _FD_F_dae_solve_dae_vjp = ('Radau', None, None, _INF, 0.001, 1e-06, None, None)
 
 
-@_documented('jnqodjyu 3dfmy7zc 4ugnmtsp 4774qpq7 xn2rukrc qpkq6zbx pntklyk2 avojozku irizkvjn ainjhcrm q23ehpk6 riqvdrrz wei5quqo qvzf2kjs axr3uigj ze6cf6qb 4oymiquy 7xsph6zn 6r2dzv7n zmctiqsm 6pqy6yef 2oaakrt3 la2bpht6 wsz2tdsx n265otzu liqc3k5i esjqs6kk daf5dnv2 pur4csjp nam3nv4u rgah4436 i4qz2npx ptpbbbf7 ckwebi5z wzhevqob isb7s6t4 whylfthf rbn5iz6v awtujmlg cnaywmr7 ezt7e5bc ssh52okd lrkrarca qdhti2xp 2onzxj5q cbgt3wnp l7fcptfs miskyxft t3aeddxo gijd2qys yp7icef6 togmlofx oo5hficp jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy 3knajp6c ngdmj6s3 6kwit2dj 3eo6tmuo 5zid6eko mouvnxzh cuufgcuu')
+@_documented('jnqodjyu 3dfmy7zc 4ugnmtsp 4774qpq7 xn2rukrc qpkq6zbx pntklyk2 avojozku irizkvjn ainjhcrm q23ehpk6 riqvdrrz wei5quqo qvzf2kjs axr3uigj ze6cf6qb 4oymiquy 7xsph6zn 6r2dzv7n zmctiqsm 2vjfuymr hytx5hgi 2oaakrt3 la2bpht6 wsz2tdsx n265otzu liqc3k5i esjqs6kk daf5dnv2 pur4csjp nam3nv4u rgah4436 i4qz2npx ptpbbbf7 ckwebi5z wzhevqob isb7s6t4 whylfthf rbn5iz6v awtujmlg cnaywmr7 ezt7e5bc ssh52okd lrkrarca qdhti2xp 2onzxj5q cbgt3wnp l7fcptfs miskyxft t3aeddxo gijd2qys yp7icef6 togmlofx oo5hficp jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy 3knajp6c ngdmj6s3 6kwit2dj 3eo6tmuo 5zid6eko mouvnxzh cuufgcuu')
 def solve_dae_vjp(fun, t_span, y0, grad_y, yp0=None, method=_FD_F_dae_solve_dae_vjp[0], t_eval=None, args=None, *, mass=_FD_F_dae_solve_dae_vjp[1], first_step=_FD_F_dae_solve_dae_vjp[2], max_step=_FD_F_dae_solve_dae_vjp[3], rtol=_FD_F_dae_solve_dae_vjp[4], atol=_FD_F_dae_solve_dae_vjp[5], numeric_mode=_FD_F_dae_solve_dae_vjp[6], device=_FD_F_dae_solve_dae_vjp[7]):
     return _function_call(_F_dae_solve_dae_vjp, (('t_span', t_span), ('y0', y0), ('grad_y', grad_y), ('yp0', yp0), ('t_eval', t_eval), ('args', args)), (('fun', fun, _REQUIRED), ('method', method, _FD_F_dae_solve_dae_vjp[0]), ('mass', mass, _FD_F_dae_solve_dae_vjp[1]), ('first_step', first_step, _FD_F_dae_solve_dae_vjp[2]), ('max_step', max_step, _FD_F_dae_solve_dae_vjp[3]), ('rtol', rtol, _FD_F_dae_solve_dae_vjp[4]), ('atol', atol, _FD_F_dae_solve_dae_vjp[5]), ('numeric_mode', numeric_mode, _FD_F_dae_solve_dae_vjp[6]), ('device', device, _FD_F_dae_solve_dae_vjp[7])))
 
@@ -31679,7 +31772,7 @@ _F_dde_solve_dde = _Function('dde.solve_dde', {'delays': 'float|array|list|estim
 _FD_F_dde_solve_dde = ('RK45', None, None, _INF, 0.001, 1e-06, None, None)
 
 
-@_documented('isgqbadr tddigyqe yv5m6747 gazkezdj euilqa7f cpapynuk qazuwam6 c62uibem 6dtyz4am nhyordzu 5bc4q676 6fqjyoaa chcwqgle zh6kvxfi ngbqvefr pbbjjarf vaxoum77 lsqpz3mo ohxaejsr v7gmpdpu cvabbmd5 jsk273y3 credyby7 bagvn5ss bw44manv czsbp3w5 4oymiquy 7xsph6zn 6r2dzv7n zmctiqsm p4qd4xtl 5bahnft7 kntbzyox xpl3g22m q5eeqqrk daf5dnv2 7zqojcuk zjlbea4m rgah4436 qciddpnr lcivfnrh j2kij2zc praa2l32 ctjlrbo4 zq4hcju3 2erlkpko a5utrlp4 4wtahf2g eci4ja6i rsj6zl2l ak67g44x sijecm4f 64q4bud5 ck4qqm44 65cnjrnz wlxpqnta tyhnedtr rauxjrhg wcd4kh5e m2gtmold 7pqxogsu jb2z56lk hfiajov2 vs6pky4l q5zg4pps qdhti2xp 2onzxj5q cbgt3wnp 5s24bhf3 ocbspwkr miskyxft 4nuo4s7r 56p3rwlo gijd2qys q26seyzi jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy xqeex2em dhnqb2hc ddgyfisq dlh5ak2a zwr3diwh jjitimt3 24y2nvca unndowv7 7a5dsriu 47czonri 7n574ffu v4vy45u2 3t2bg2tc updjmqlx mxntuw4w e7obe5tm ej6hc526 drg2ju6v wmfkx2ix')
+@_documented('isgqbadr tddigyqe yv5m6747 gazkezdj euilqa7f cpapynuk qazuwam6 c62uibem 6dtyz4am nhyordzu 5bc4q676 6fqjyoaa chcwqgle zh6kvxfi ngbqvefr pbbjjarf vaxoum77 lsqpz3mo ohxaejsr v7gmpdpu cvabbmd5 jsk273y3 credyby7 bagvn5ss bw44manv czsbp3w5 4oymiquy 7xsph6zn 6r2dzv7n zmctiqsm edlnn5ll 7g3omgv3 5bahnft7 kntbzyox xpl3g22m q5eeqqrk daf5dnv2 7zqojcuk zjlbea4m rgah4436 qciddpnr lcivfnrh j2kij2zc praa2l32 ctjlrbo4 zq4hcju3 2erlkpko a5utrlp4 4wtahf2g eci4ja6i rsj6zl2l ak67g44x sijecm4f 64q4bud5 ck4qqm44 65cnjrnz wlxpqnta tyhnedtr rauxjrhg wcd4kh5e m2gtmold 7pqxogsu jb2z56lk hfiajov2 vs6pky4l q5zg4pps qdhti2xp 2onzxj5q cbgt3wnp 5s24bhf3 ocbspwkr miskyxft 4nuo4s7r 56p3rwlo gijd2qys q26seyzi jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy xqeex2em dhnqb2hc ddgyfisq dlh5ak2a zwr3diwh jjitimt3 24y2nvca unndowv7 7a5dsriu 47czonri 7n574ffu v4vy45u2 3t2bg2tc updjmqlx mxntuw4w e7obe5tm ej6hc526 drg2ju6v wmfkx2ix')
 def solve_dde(f, history, t_span, delays, *, y0=None, method=_FD_F_dde_solve_dde[0], t_eval=None, events=_FD_F_dde_solve_dde[1], args=None, history_args=None, first_step=_FD_F_dde_solve_dde[2], max_step=_FD_F_dde_solve_dde[3], rtol=_FD_F_dde_solve_dde[4], atol=_FD_F_dde_solve_dde[5], terminal=None, direction=None, numeric_mode=_FD_F_dde_solve_dde[6], device=_FD_F_dde_solve_dde[7]):
     return _function_call(_F_dde_solve_dde, (('t_span', t_span), ('y0', y0), ('t_eval', t_eval), ('args', args), ('history_args', history_args), ('terminal', terminal), ('direction', direction)), (('f', f, _REQUIRED), ('history', history, _REQUIRED), ('delays', delays, _REQUIRED), ('method', method, _FD_F_dde_solve_dde[0]), ('events', events, _FD_F_dde_solve_dde[1]), ('first_step', first_step, _FD_F_dde_solve_dde[2]), ('max_step', max_step, _FD_F_dde_solve_dde[3]), ('rtol', rtol, _FD_F_dde_solve_dde[4]), ('atol', atol, _FD_F_dde_solve_dde[5]), ('numeric_mode', numeric_mode, _FD_F_dde_solve_dde[6]), ('device', device, _FD_F_dde_solve_dde[7])))
 
@@ -31687,7 +31780,7 @@ _F_dde_solve_dde_vjp = _Function('dde.solve_dde_vjp', {'delays': 'float|array|li
 _FD_F_dde_solve_dde_vjp = ('RK45', None, None, _INF, 0.001, 1e-06, None, None)
 
 
-@_documented('mt7duwjc q6jqr7mu pnsn3sx4 7bl3q53l ionmsvik gm7s2m7x 3nzv36xv tvz53dqj zxfbwz7l uyiaxr4t 7ykdx5jz waf64rlh yfb25jiv br6tk4mx 4oymiquy 7xsph6zn 6r2dzv7n zmctiqsm p4qd4xtl daf5dnv2 7zqojcuk zjlbea4m wsz2tdsx prijpl52 5bahnft7 kntbzyox xpl3g22m q5eeqqrk rgah4436 qciddpnr lcivfnrh j2kij2zc praa2l32 ctjlrbo4 zq4hcju3 2erlkpko a5utrlp4 4wtahf2g eci4ja6i rsj6zl2l ak67g44x sijecm4f 64q4bud5 ck4qqm44 65cnjrnz wlxpqnta tyhnedtr rauxjrhg wcd4kh5e m2gtmold 7pqxogsu jb2z56lk hfiajov2 vs6pky4l q5zg4pps qdhti2xp 2onzxj5q cbgt3wnp 5s24bhf3 ocbspwkr miskyxft 4nuo4s7r 56p3rwlo gijd2qys q26seyzi jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy bkvv3gvs ngdmj6s3 jhucd7g6 mouvnxzh p2y72xgg vjjmplgr 5j743csn')
+@_documented('mt7duwjc q6jqr7mu pnsn3sx4 7bl3q53l ionmsvik gm7s2m7x 3nzv36xv tvz53dqj zxfbwz7l uyiaxr4t 7ykdx5jz waf64rlh yfb25jiv br6tk4mx 4oymiquy 7xsph6zn 6r2dzv7n zmctiqsm edlnn5ll 7g3omgv3 daf5dnv2 7zqojcuk zjlbea4m wsz2tdsx prijpl52 5bahnft7 kntbzyox xpl3g22m q5eeqqrk rgah4436 qciddpnr lcivfnrh j2kij2zc praa2l32 ctjlrbo4 zq4hcju3 2erlkpko a5utrlp4 4wtahf2g eci4ja6i rsj6zl2l ak67g44x sijecm4f 64q4bud5 ck4qqm44 65cnjrnz wlxpqnta tyhnedtr rauxjrhg wcd4kh5e m2gtmold 7pqxogsu jb2z56lk hfiajov2 vs6pky4l q5zg4pps qdhti2xp 2onzxj5q cbgt3wnp 5s24bhf3 ocbspwkr miskyxft 4nuo4s7r 56p3rwlo gijd2qys q26seyzi jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy bkvv3gvs ngdmj6s3 jhucd7g6 mouvnxzh p2y72xgg vjjmplgr 5j743csn')
 def solve_dde_vjp(f, history, t_span, delays, t_eval, grad_y, *, y0=None, method=_FD_F_dde_solve_dde_vjp[0], events=_FD_F_dde_solve_dde_vjp[1], args=None, history_args=None, first_step=_FD_F_dde_solve_dde_vjp[2], max_step=_FD_F_dde_solve_dde_vjp[3], rtol=_FD_F_dde_solve_dde_vjp[4], atol=_FD_F_dde_solve_dde_vjp[5], terminal=None, direction=None, numeric_mode=_FD_F_dde_solve_dde_vjp[6], device=_FD_F_dde_solve_dde_vjp[7]):
     return _function_call(_F_dde_solve_dde_vjp, (('t_span', t_span), ('t_eval', t_eval), ('grad_y', grad_y), ('y0', y0), ('args', args), ('history_args', history_args), ('terminal', terminal), ('direction', direction)), (('f', f, _REQUIRED), ('history', history, _REQUIRED), ('delays', delays, _REQUIRED), ('method', method, _FD_F_dde_solve_dde_vjp[0]), ('events', events, _FD_F_dde_solve_dde_vjp[1]), ('first_step', first_step, _FD_F_dde_solve_dde_vjp[2]), ('max_step', max_step, _FD_F_dde_solve_dde_vjp[3]), ('rtol', rtol, _FD_F_dde_solve_dde_vjp[4]), ('atol', atol, _FD_F_dde_solve_dde_vjp[5]), ('numeric_mode', numeric_mode, _FD_F_dde_solve_dde_vjp[6]), ('device', device, _FD_F_dde_solve_dde_vjp[7])))
 
@@ -31711,7 +31804,7 @@ _F_decomposition_dict_learning = _Function('decomposition.dict_learning', {}, om
 _FD_F_decomposition_dict_learning = (100, 1e-08, 'lars', None, None, False, None, False, False, False, 1000, None)
 
 
-@_documented('5rgtc5qs sxbc2yh5 sk5sdmrh bnhttacn 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc in32gpkh 6uk2jnpn airv7keg klmibcju hwzmsf3d w7zpmnoj qwp3zpdj upgelwms r47qbk5q wgiomhlq 74xjb2ow ue2kovgv lxvkzswq gxmer3ol n36bkla4 ml3h5anj wratqlle zh35gerk funvupkf u4m4wmzp dibiupjz ttxzx3w6 l67nxzcl dpagcuv7 j43l3jk2 rj2hxom2 exlurcur knztpvu4 d354ag45 q37qmd4y ghbj42l2 mt6pmvvy s3u3xnzu lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy pa3nd3sc atqt44ml 32fio2sc hv3w7gu3 5iugaqmw vvccz342 3v6mqpao 73c67kdb juz222cq')
+@_documented('5rgtc5qs sxbc2yh5 aluzsl53 casoqv6u co4bn2om 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc in32gpkh 6uk2jnpn airv7keg klmibcju hwzmsf3d w7zpmnoj qwp3zpdj upgelwms r47qbk5q wgiomhlq 74xjb2ow ue2kovgv lxvkzswq gxmer3ol n36bkla4 ml3h5anj wratqlle zh35gerk funvupkf u4m4wmzp dibiupjz ttxzx3w6 l67nxzcl dpagcuv7 j43l3jk2 rj2hxom2 exlurcur knztpvu4 d354ag45 q37qmd4y ghbj42l2 mt6pmvvy s3u3xnzu lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy pa3nd3sc atqt44ml 32fio2sc hv3w7gu3 5iugaqmw vvccz342 3v6mqpao 73c67kdb juz222cq')
 def dict_learning(X, n_components, *, alpha, max_iter=_FD_F_decomposition_dict_learning[0], tol=_FD_F_decomposition_dict_learning[1], method=_FD_F_decomposition_dict_learning[2], n_jobs=_FD_F_decomposition_dict_learning[3], dict_init=None, code_init=None, callback=_FD_F_decomposition_dict_learning[4], verbose=_FD_F_decomposition_dict_learning[5], random_state=_FD_F_decomposition_dict_learning[6], return_n_iter=_FD_F_decomposition_dict_learning[7], positive_dict=_FD_F_decomposition_dict_learning[8], positive_code=_FD_F_decomposition_dict_learning[9], method_max_iter=_FD_F_decomposition_dict_learning[10], device=_FD_F_decomposition_dict_learning[11]):
     return _function_call(_F_decomposition_dict_learning, (('X', X), ('dict_init', dict_init), ('code_init', code_init)), (('n_components', n_components, _REQUIRED), ('alpha', alpha, _REQUIRED), ('max_iter', max_iter, _FD_F_decomposition_dict_learning[0]), ('tol', tol, _FD_F_decomposition_dict_learning[1]), ('method', method, _FD_F_decomposition_dict_learning[2]), ('n_jobs', n_jobs, _FD_F_decomposition_dict_learning[3]), ('callback', callback, _FD_F_decomposition_dict_learning[4]), ('verbose', verbose, _FD_F_decomposition_dict_learning[5]), ('random_state', random_state, _FD_F_decomposition_dict_learning[6]), ('return_n_iter', return_n_iter, _FD_F_decomposition_dict_learning[7]), ('positive_dict', positive_dict, _FD_F_decomposition_dict_learning[8]), ('positive_code', positive_code, _FD_F_decomposition_dict_learning[9]), ('method_max_iter', method_max_iter, _FD_F_decomposition_dict_learning[10]), ('device', device, _FD_F_decomposition_dict_learning[11])))
 
@@ -31719,7 +31812,7 @@ _F_decomposition_dict_learning_online = _Function('decomposition.dict_learning_o
 _FD_F_decomposition_dict_learning_online = (2, 1, 100, True, None, 256, False, True, None, 'lars', None, False, False, 1000, 0.001, 10, None)
 
 
-@_documented('nwm22wo6 ujsnqc4t jsjofxfg toblqx6u 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc in32gpkh 6uk2jnpn t2m4oo6w simxtsh2 qwp3zpdj t66ateem t4dkzi3m wgiomhlq 5szfg2eb hcepylec t5vxajvi zh35gerk funvupkf grl4nbbr t5motvyn u4m4wmzp dibiupjz cyppaz7m o2uy4upw ml3h5anj wratqlle gxmer3ol t5zot37k ttxzx3w6 2wvczzc5 of4fhjzq pagisdok knztpvu4 d354ag45 q37qmd4y ghbj42l2 mt6pmvvy p7j5s5kc rhegjfmd 7bk5moys ms65smbl chqvphrl lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy kqza6aqa atqt44ml gdlvyv3z hv3w7gu3 5iugaqmw')
+@_documented('nwm22wo6 ujsnqc4t jsjofxfg 37rhyovt 62pogwih bnhttacn 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc in32gpkh 6uk2jnpn t2m4oo6w simxtsh2 qwp3zpdj t66ateem t4dkzi3m wgiomhlq 5szfg2eb hcepylec t5vxajvi zh35gerk funvupkf grl4nbbr t5motvyn u4m4wmzp dibiupjz cyppaz7m o2uy4upw ml3h5anj wratqlle gxmer3ol t5zot37k ttxzx3w6 2wvczzc5 of4fhjzq pagisdok knztpvu4 d354ag45 q37qmd4y ghbj42l2 mt6pmvvy p7j5s5kc rhegjfmd 7bk5moys ms65smbl chqvphrl lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy kqza6aqa atqt44ml gdlvyv3z hv3w7gu3 5iugaqmw')
 def dict_learning_online(X, n_components=_FD_F_decomposition_dict_learning_online[0], *, alpha=_FD_F_decomposition_dict_learning_online[1], max_iter=_FD_F_decomposition_dict_learning_online[2], return_code=_FD_F_decomposition_dict_learning_online[3], dict_init=None, callback=_FD_F_decomposition_dict_learning_online[4], batch_size=_FD_F_decomposition_dict_learning_online[5], verbose=_FD_F_decomposition_dict_learning_online[6], shuffle=_FD_F_decomposition_dict_learning_online[7], n_jobs=_FD_F_decomposition_dict_learning_online[8], method=_FD_F_decomposition_dict_learning_online[9], random_state=_FD_F_decomposition_dict_learning_online[10], positive_dict=_FD_F_decomposition_dict_learning_online[11], positive_code=_FD_F_decomposition_dict_learning_online[12], method_max_iter=_FD_F_decomposition_dict_learning_online[13], tol=_FD_F_decomposition_dict_learning_online[14], max_no_improvement=_FD_F_decomposition_dict_learning_online[15], device=_FD_F_decomposition_dict_learning_online[16]):
     return _function_call(_F_decomposition_dict_learning_online, (('X', X), ('dict_init', dict_init)), (('n_components', n_components, _FD_F_decomposition_dict_learning_online[0]), ('alpha', alpha, _FD_F_decomposition_dict_learning_online[1]), ('max_iter', max_iter, _FD_F_decomposition_dict_learning_online[2]), ('return_code', return_code, _FD_F_decomposition_dict_learning_online[3]), ('callback', callback, _FD_F_decomposition_dict_learning_online[4]), ('batch_size', batch_size, _FD_F_decomposition_dict_learning_online[5]), ('verbose', verbose, _FD_F_decomposition_dict_learning_online[6]), ('shuffle', shuffle, _FD_F_decomposition_dict_learning_online[7]), ('n_jobs', n_jobs, _FD_F_decomposition_dict_learning_online[8]), ('method', method, _FD_F_decomposition_dict_learning_online[9]), ('random_state', random_state, _FD_F_decomposition_dict_learning_online[10]), ('positive_dict', positive_dict, _FD_F_decomposition_dict_learning_online[11]), ('positive_code', positive_code, _FD_F_decomposition_dict_learning_online[12]), ('method_max_iter', method_max_iter, _FD_F_decomposition_dict_learning_online[13]), ('tol', tol, _FD_F_decomposition_dict_learning_online[14]), ('max_no_improvement', max_no_improvement, _FD_F_decomposition_dict_learning_online[15]), ('device', device, _FD_F_decomposition_dict_learning_online[16])))
 
@@ -31735,7 +31828,7 @@ _F_decomposition_fastica = _Function('decomposition.fastica', {}, omits=('X_mean
 _FD_F_decomposition_fastica = (None, 'parallel', 'unit-variance', 'logcosh', None, 200, 0.0001, 'eigh', None, False, True, False, None)
 
 
-@_documented('ltg5l6ou vzxwal76 qvkvdvnc m3ynxo4g rslmtcuk 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc in32gpkh 6sohvens 7ufd25rx 7zfd7voi k7ga7fdn tfd4vsb3 6pjqilds xuonwkai rq3af26p 46fyw4tt isu6tfjt eaewbw5z bxi3mga7 4qfiklw7 xlbm3glv fjhrtal5 74xjb2ow mxeiqltk rv7tuymr iuzhxdmh 7wzb2hol o6egxcyd l5q4uar2 ttxzx3w6 npjjfsis 4hljgzti hkpcyg3e cmui2i5w huccxrod neirokmn 2b7lq3e6 rj2hxom2 exlurcur lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy zkyynwot oyp4nptg 6ohqth6q 52zxmnf4 ivp2a4bs n66waipz pajpwfmm 5n7dvgi5 ffgghvnm 73c67kdb juz222cq')
+@_documented('ltg5l6ou vzxwal76 qvkvdvnc x52mokn2 u2pnwadi d4hv4p67 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc in32gpkh 6sohvens 7ufd25rx 7zfd7voi k7ga7fdn tfd4vsb3 6pjqilds xuonwkai rq3af26p 46fyw4tt isu6tfjt eaewbw5z bxi3mga7 4qfiklw7 xlbm3glv fjhrtal5 74xjb2ow mxeiqltk rv7tuymr iuzhxdmh 7wzb2hol o6egxcyd l5q4uar2 ttxzx3w6 npjjfsis 4hljgzti hkpcyg3e cmui2i5w huccxrod neirokmn 2b7lq3e6 rj2hxom2 exlurcur lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy zkyynwot oyp4nptg 6ohqth6q 52zxmnf4 ivp2a4bs n66waipz pajpwfmm 5n7dvgi5 ffgghvnm 73c67kdb juz222cq')
 def fastica(X, n_components=_FD_F_decomposition_fastica[0], *, algorithm=_FD_F_decomposition_fastica[1], whiten=_FD_F_decomposition_fastica[2], fun=_FD_F_decomposition_fastica[3], fun_args=_FD_F_decomposition_fastica[4], max_iter=_FD_F_decomposition_fastica[5], tol=_FD_F_decomposition_fastica[6], w_init=None, whiten_solver=_FD_F_decomposition_fastica[7], random_state=_FD_F_decomposition_fastica[8], return_X_mean=_FD_F_decomposition_fastica[9], compute_sources=_FD_F_decomposition_fastica[10], return_n_iter=_FD_F_decomposition_fastica[11], device=_FD_F_decomposition_fastica[12]):
     return _function_call(_F_decomposition_fastica, (('X', X), ('w_init', w_init)), (('n_components', n_components, _FD_F_decomposition_fastica[0]), ('algorithm', algorithm, _FD_F_decomposition_fastica[1]), ('whiten', whiten, _FD_F_decomposition_fastica[2]), ('fun', fun, _FD_F_decomposition_fastica[3]), ('fun_args', fun_args, _FD_F_decomposition_fastica[4]), ('max_iter', max_iter, _FD_F_decomposition_fastica[5]), ('tol', tol, _FD_F_decomposition_fastica[6]), ('whiten_solver', whiten_solver, _FD_F_decomposition_fastica[7]), ('random_state', random_state, _FD_F_decomposition_fastica[8]), ('return_X_mean', return_X_mean, _FD_F_decomposition_fastica[9]), ('compute_sources', compute_sources, _FD_F_decomposition_fastica[10]), ('return_n_iter', return_n_iter, _FD_F_decomposition_fastica[11]), ('device', device, _FD_F_decomposition_fastica[12])))
 
@@ -31913,7 +32006,7 @@ _F_fem_create_interval = _Function('fem.create_interval', {}, result_class=('Mes
 _FD_F_fem_create_interval = (None,)
 
 
-@_documented('ofpteq7p nkbc5fv7 vlgcjmhq 4oymiquy 7xsph6zn 6r2dzv7n lroljv6s ketcb7y6 tg7zdfhl dm4uhjxd lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy aqdryunk irvkno7u buwsrgp3 3hqroud3 kxy7ocsh pfotapyt add4tvsa dal35s3r ikim5n3u aur5tocb cca4wwye pozrtnjr')
+@_documented('ofpteq7p nkbc5fv7 gz2urnxk vi67gpnm ixgpqns2 4oymiquy 7xsph6zn 6r2dzv7n lroljv6s ketcb7y6 tg7zdfhl dm4uhjxd lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy aqdryunk irvkno7u buwsrgp3 3hqroud3 kxy7ocsh pfotapyt add4tvsa dal35s3r ikim5n3u aur5tocb cca4wwye pozrtnjr')
 def create_interval(nx, points=None, *, device=_FD_F_fem_create_interval[0]):
     return _function_call(_F_fem_create_interval, (('points', points),), (('nx', nx, _REQUIRED), ('device', device, _FD_F_fem_create_interval[0])))
 
@@ -31921,7 +32014,7 @@ _F_fem_create_rectangle = _Function('fem.create_rectangle', {}, result_class=('M
 _FD_F_fem_create_rectangle = ('triangle', 'right', None)
 
 
-@_documented('4srqruq2 wmdfubrd 7pssphuy k4yakwp5 4oymiquy 7xsph6zn 6r2dzv7n hseoezz7 w5dtw5ii biy4vdfm itlrcxjq 6w3ccqnt hprtgrcl s2zxv5jq 5mckw7iu lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy aqdryunk irvkno7u buwsrgp3 3hqroud3 kxy7ocsh pfotapyt add4tvsa dal35s3r ikim5n3u aur5tocb cca4wwye pozrtnjr')
+@_documented('4srqruq2 wmdfubrd r6mdx2uh x6uounhu td3z3wcu b3gpgq5c 4oymiquy 7xsph6zn 6r2dzv7n hseoezz7 w5dtw5ii biy4vdfm itlrcxjq 6w3ccqnt hprtgrcl s2zxv5jq 5mckw7iu lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy aqdryunk irvkno7u buwsrgp3 3hqroud3 kxy7ocsh pfotapyt add4tvsa dal35s3r ikim5n3u aur5tocb cca4wwye pozrtnjr')
 def create_rectangle(points, n, cell_type=_FD_F_fem_create_rectangle[0], *, diagonal=_FD_F_fem_create_rectangle[1], device=_FD_F_fem_create_rectangle[2]):
     return _function_call(_F_fem_create_rectangle, (('points', points), ('n', n)), (('cell_type', cell_type, _FD_F_fem_create_rectangle[0]), ('diagonal', diagonal, _FD_F_fem_create_rectangle[1]), ('device', device, _FD_F_fem_create_rectangle[2])))
 
@@ -31929,7 +32022,7 @@ _F_fem_create_box = _Function('fem.create_box', {}, result_class=('Mesh', ('poin
 _FD_F_fem_create_box = ('tetrahedron', None)
 
 
-@_documented('v34r24oq npadwizs pcuajf76 auyuvfdy czoac4rm 4oymiquy 7xsph6zn 6r2dzv7n hseoezz7 k6sn6kxj biy4vdfm 2upe2zw5 5kz4efbd havq3kh5 lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy aqdryunk irvkno7u buwsrgp3 3hqroud3 kxy7ocsh pfotapyt add4tvsa dal35s3r ikim5n3u aur5tocb cca4wwye pozrtnjr')
+@_documented('v34r24oq npadwizs pcuajf76 6g2y6veh ku3gjdcv ssc4rvfb 2zhc6qdr 4oymiquy 7xsph6zn 6r2dzv7n hseoezz7 k6sn6kxj biy4vdfm 2upe2zw5 5kz4efbd havq3kh5 lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy aqdryunk irvkno7u buwsrgp3 3hqroud3 kxy7ocsh pfotapyt add4tvsa dal35s3r ikim5n3u aur5tocb cca4wwye pozrtnjr')
 def create_box(points, n, cell_type=_FD_F_fem_create_box[0], *, device=_FD_F_fem_create_box[1]):
     return _function_call(_F_fem_create_box, (('points', points), ('n', n)), (('cell_type', cell_type, _FD_F_fem_create_box[0]), ('device', device, _FD_F_fem_create_box[1])))
 
@@ -31972,7 +32065,7 @@ _F_fem_quadrature = _Function('fem.quadrature', {})
 _FD_F_fem_quadrature = (2, None)
 
 
-@_documented('6hqykd2q 6kmqvq7k n4mihwfk ui5lcf5d qmf3nuvv 4oymiquy 7xsph6zn 6r2dzv7n 5c4vbmua byhfxdex duou6hje 46gt4p5u f2wlqosh lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy t2x36kcx z2chxtmo ibp63g5g ownqcmcc gbtxlpvs')
+@_documented('6hqykd2q 6kmqvq7k n4mihwfk ui5lcf5d dj47c54h 52e7fskf 4oymiquy 7xsph6zn 6r2dzv7n 5c4vbmua byhfxdex duou6hje 46gt4p5u f2wlqosh lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy t2x36kcx z2chxtmo ibp63g5g ownqcmcc gbtxlpvs')
 def quadrature(cell_type, degree=_FD_F_fem_quadrature[0], *, device=_FD_F_fem_quadrature[1]):
     return _function_call(_F_fem_quadrature, (), (('cell_type', cell_type, _REQUIRED), ('degree', degree, _FD_F_fem_quadrature[0]), ('device', device, _FD_F_fem_quadrature[1])))
 
@@ -32476,7 +32569,7 @@ _F_cluster_hierarchy_cut_tree = _Function('cluster.hierarchy.cut_tree', {})
 _FD_F_cluster_hierarchy_cut_tree = (None, None, None)
 
 
-@_documented('xr2gdx7h tbwoqu4s wgrjzz2h bebd52oz jounmipo 7hvtdnjo 4oymiquy 7xsph6zn 6r2dzv7n ujr6jab2 2ix3vjuu d5yw5634 bcleeohq j6apeuul l67b3bwf lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 jtazcpko ykb2n7fk')
+@_documented('xr2gdx7h tbwoqu4s wgrjzz2h bebd52oz cf7z5ru5 pqoty23p 4nkml2ys lzqpqbvv 4oymiquy 7xsph6zn 6r2dzv7n ujr6jab2 2ix3vjuu d5yw5634 bcleeohq j6apeuul l67b3bwf lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 jtazcpko ykb2n7fk')
 def cut_tree(Z, n_clusters=_FD_F_cluster_hierarchy_cut_tree[0], height=_FD_F_cluster_hierarchy_cut_tree[1], *, device=_FD_F_cluster_hierarchy_cut_tree[2]):
     return _function_call(_F_cluster_hierarchy_cut_tree, (('Z', Z),), (('n_clusters', n_clusters, _FD_F_cluster_hierarchy_cut_tree[0]), ('height', height, _FD_F_cluster_hierarchy_cut_tree[1]), ('device', device, _FD_F_cluster_hierarchy_cut_tree[2])))
 
@@ -32647,7 +32740,7 @@ _F_cluster_hierarchy_to_tree = _Function('cluster.hierarchy.to_tree', {}, omits=
 _FD_F_cluster_hierarchy_to_tree = (False, None)
 
 
-@_documented('fzvchrmc oktfblni yrczixch 24vuew3m kzd2mtoq xheihp7a r6ahzovq 4oymiquy 7xsph6zn 6r2dzv7n ujr6jab2 l26ewavz u37djy7s yeegkpjz lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy c2wmgfyc qa5f74bo 4daysuxp iqj4vwx3 ouzstlop p4foqh6j s37zfyut jiabte5s piy6axii z3kmffeb dpoehzw6 4zzxex6n a36xclty d2reyief 7bbps4m6')
+@_documented('fzvchrmc oktfblni yrczixch 24vuew3m kzd2mtoq qke343g6 3cpkehmp rtjua3p6 4oymiquy 7xsph6zn 6r2dzv7n ujr6jab2 l26ewavz u37djy7s yeegkpjz lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy c2wmgfyc qa5f74bo 4daysuxp iqj4vwx3 ouzstlop p4foqh6j s37zfyut jiabte5s piy6axii z3kmffeb dpoehzw6 4zzxex6n a36xclty d2reyief 7bbps4m6')
 def to_tree(Z, rd=_FD_F_cluster_hierarchy_to_tree[0], *, device=_FD_F_cluster_hierarchy_to_tree[1]):
     return _function_call(_F_cluster_hierarchy_to_tree, (('Z', Z),), (('rd', rd, _FD_F_cluster_hierarchy_to_tree[0]), ('device', device, _FD_F_cluster_hierarchy_to_tree[1])))
 
@@ -32655,7 +32748,7 @@ _F_cluster_hierarchy_dendrogram = _Function('cluster.hierarchy.dendrogram', {}, 
 _FD_F_cluster_hierarchy_dendrogram = (30, None, None, True, 'top', False, False, True, True, False, None, None, None, False, None, None, 'C0', None)
 
 
-@_documented('3fzq6e72 trbpn43x jfdzavsz 6gmrfvip ynlng4kr ofoqz2xs a6oulwd5 5iq5ozqw 4oymiquy 7xsph6zn 6r2dzv7n ujr6jab2 l26ewavz uydqfajq eddpz6gm byul3mgz 3fatqypn b352ixo5 h64dmwiu hhwpmsb5 bdvy4eut ks44pku2 tn3h6awb 7knlj4dy xen6c4jb pn7qxcw2 2oxswyh5 425apcqi oetrryyb llafskj4 32xxahu6 qnd24c2s frcv5kaq 5jw7jlwz 4k7x3qno b6t5h3xf mmlzpwk6 pxcsm3oo ew4nlzkl ziq5kfo5 gu7vjvkz as6yk727 gu7vjvkz 3k4wye6r lmxhvy2j rvqenkgf ew4nlzkl cz7equku lmxhvy2j omsmfxqa hiv4xlrg kmicdhoc gwkd4xyf lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy xj5a7lep 7nuike3m cymyxr6q dgwqkwn6 niaigalr iujocnyw vza6rjb4 i4i6jblw 2m2oiush gkcjwe5x xhdyj666 syrfzpsp k66re6t2')
+@_documented('3fzq6e72 trbpn43x jfdzavsz 6gmrfvip ynlng4kr ofoqz2xs 2d5miwev hehpfnxg elgcmtbl 4oymiquy 7xsph6zn 6r2dzv7n ujr6jab2 l26ewavz uydqfajq eddpz6gm byul3mgz 3fatqypn b352ixo5 h64dmwiu hhwpmsb5 bdvy4eut ks44pku2 tn3h6awb 7knlj4dy xen6c4jb pn7qxcw2 2oxswyh5 425apcqi oetrryyb llafskj4 32xxahu6 qnd24c2s frcv5kaq 5jw7jlwz 4k7x3qno b6t5h3xf mmlzpwk6 pxcsm3oo ew4nlzkl ziq5kfo5 gu7vjvkz as6yk727 gu7vjvkz 3k4wye6r lmxhvy2j rvqenkgf ew4nlzkl cz7equku lmxhvy2j omsmfxqa hiv4xlrg kmicdhoc gwkd4xyf lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy xj5a7lep 7nuike3m cymyxr6q dgwqkwn6 niaigalr iujocnyw vza6rjb4 i4i6jblw 2m2oiush gkcjwe5x xhdyj666 syrfzpsp k66re6t2')
 def dendrogram(Z, p=_FD_F_cluster_hierarchy_dendrogram[0], truncate_mode=_FD_F_cluster_hierarchy_dendrogram[1], color_threshold=_FD_F_cluster_hierarchy_dendrogram[2], get_leaves=_FD_F_cluster_hierarchy_dendrogram[3], orientation=_FD_F_cluster_hierarchy_dendrogram[4], labels=None, count_sort=_FD_F_cluster_hierarchy_dendrogram[5], distance_sort=_FD_F_cluster_hierarchy_dendrogram[6], show_leaf_counts=_FD_F_cluster_hierarchy_dendrogram[7], no_plot=_FD_F_cluster_hierarchy_dendrogram[8], no_labels=_FD_F_cluster_hierarchy_dendrogram[9], leaf_font_size=_FD_F_cluster_hierarchy_dendrogram[10], leaf_rotation=_FD_F_cluster_hierarchy_dendrogram[11], leaf_label_func=_FD_F_cluster_hierarchy_dendrogram[12], show_contracted=_FD_F_cluster_hierarchy_dendrogram[13], link_color_func=_FD_F_cluster_hierarchy_dendrogram[14], ax=_FD_F_cluster_hierarchy_dendrogram[15], above_threshold_color=_FD_F_cluster_hierarchy_dendrogram[16], *, link_color_palette=None, device=_FD_F_cluster_hierarchy_dendrogram[17]):
     return _function_call(_F_cluster_hierarchy_dendrogram, (('Z', Z), ('labels', labels), ('link_color_palette', link_color_palette)), (('p', p, _FD_F_cluster_hierarchy_dendrogram[0]), ('truncate_mode', truncate_mode, _FD_F_cluster_hierarchy_dendrogram[1]), ('color_threshold', color_threshold, _FD_F_cluster_hierarchy_dendrogram[2]), ('get_leaves', get_leaves, _FD_F_cluster_hierarchy_dendrogram[3]), ('orientation', orientation, _FD_F_cluster_hierarchy_dendrogram[4]), ('count_sort', count_sort, _FD_F_cluster_hierarchy_dendrogram[5]), ('distance_sort', distance_sort, _FD_F_cluster_hierarchy_dendrogram[6]), ('show_leaf_counts', show_leaf_counts, _FD_F_cluster_hierarchy_dendrogram[7]), ('no_plot', no_plot, _FD_F_cluster_hierarchy_dendrogram[8]), ('no_labels', no_labels, _FD_F_cluster_hierarchy_dendrogram[9]), ('leaf_font_size', leaf_font_size, _FD_F_cluster_hierarchy_dendrogram[10]), ('leaf_rotation', leaf_rotation, _FD_F_cluster_hierarchy_dendrogram[11]), ('leaf_label_func', leaf_label_func, _FD_F_cluster_hierarchy_dendrogram[12]), ('show_contracted', show_contracted, _FD_F_cluster_hierarchy_dendrogram[13]), ('link_color_func', link_color_func, _FD_F_cluster_hierarchy_dendrogram[14]), ('ax', ax, _FD_F_cluster_hierarchy_dendrogram[15]), ('above_threshold_color', above_threshold_color, _FD_F_cluster_hierarchy_dendrogram[16]), ('device', device, _FD_F_cluster_hierarchy_dendrogram[17])))
 
@@ -32857,7 +32950,7 @@ _F_integrate_quad = _Function('integrate.quad', {}, omits=('infodict', 'message'
 _FD_F_integrate_quad = (False, 1.49e-08, 1.49e-08, 50, None, 0, 50, 50, False, None)
 
 
-@_documented('at6354mx axq2a36m ifkwkset agrklkyx syd6jufn qwxi4muu fjkidtyn mtrnf3jw rjvvdydi bzpjvedg 6j5ycjkq g5fpkdwz yd6sahk3 x5cvqhct wjhmtntt u3uolxqo hqa5wods 4oymiquy 7xsph6zn 6r2dzv7n 2bytprwb 6hdrrl5g lroljv6s 6mrztfhj hykrpoqn nvzii2nc 5yb44ncb tosd5nck 25m3cy3z j7ujyi5j whvxftfk t3un7sug bnqajnsa zmvhf27c q3bfag2d ej35u2ds jqgbvehp 2nnkzlzl 4dqzpz5a hv2kxn5q eh2ic7t2 p3jspskx uz47fjhq jjuzaqia bqxa6i2v dgswrkme q4fdbqdq ne7a2y6c ntketjqx ph4ksshw ebigybxd 7bexm3tq izxcthxu yfzfumjt mzcugzfo eh7qcreg n7le2qis lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy uym4dxsz tfeaibjo 6ztw3wqd farunj3d uuomkqdr 3a6dy6l6 cs4naigj zgfexxwh 2m5uwnp2 il65fubt if3tcvic f6h4mbjw 2s3fsqc3 kyzvqj3j mrgy77j4 e7obe5tm 6u7c7zlw')
+@_documented('at6354mx axq2a36m ifkwkset agrklkyx syd6jufn qwxi4muu fjkidtyn mtrnf3jw rjvvdydi bzpjvedg 6j5ycjkq g5fpkdwz yd6sahk3 x5cvqhct wjhmtntt u3uolxqo ouwcc6c3 7qwkuqmn xm6okxfj 4oymiquy 7xsph6zn 6r2dzv7n 2bytprwb 6hdrrl5g lroljv6s 6mrztfhj hykrpoqn nvzii2nc 5yb44ncb tosd5nck 25m3cy3z j7ujyi5j whvxftfk t3un7sug bnqajnsa zmvhf27c q3bfag2d ej35u2ds jqgbvehp 2nnkzlzl 4dqzpz5a hv2kxn5q eh2ic7t2 p3jspskx uz47fjhq jjuzaqia bqxa6i2v dgswrkme q4fdbqdq ne7a2y6c ntketjqx ph4ksshw ebigybxd 7bexm3tq izxcthxu yfzfumjt mzcugzfo eh7qcreg n7le2qis lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy uym4dxsz tfeaibjo 6ztw3wqd farunj3d uuomkqdr 3a6dy6l6 cs4naigj zgfexxwh 2m5uwnp2 il65fubt if3tcvic f6h4mbjw 2s3fsqc3 kyzvqj3j mrgy77j4 e7obe5tm 6u7c7zlw')
 def quad(func, a, b, args=None, full_output=_FD_F_integrate_quad[0], epsabs=_FD_F_integrate_quad[1], epsrel=_FD_F_integrate_quad[2], limit=_FD_F_integrate_quad[3], points=None, weight=_FD_F_integrate_quad[4], wvar=None, wopts=(), maxp1=_FD_F_integrate_quad[6], limlst=_FD_F_integrate_quad[7], complex_func=_FD_F_integrate_quad[8], *, device=_FD_F_integrate_quad[9]):
     return _function_call(_F_integrate_quad, (('args', args), ('points', points), ('wvar', wvar), ('wopts_chebmo', _item(wopts, 1))), (('func', func, _REQUIRED), ('a', a, _REQUIRED), ('b', b, _REQUIRED), ('full_output', full_output, _FD_F_integrate_quad[0]), ('epsabs', epsabs, _FD_F_integrate_quad[1]), ('epsrel', epsrel, _FD_F_integrate_quad[2]), ('limit', limit, _FD_F_integrate_quad[3]), ('weight', weight, _FD_F_integrate_quad[4]), ('wopts_momcom', _item(wopts, 0, _FD_F_integrate_quad[5]), _FD_F_integrate_quad[5]), ('maxp1', maxp1, _FD_F_integrate_quad[6]), ('limlst', limlst, _FD_F_integrate_quad[7]), ('complex_func', complex_func, _FD_F_integrate_quad[8]), ('device', device, _FD_F_integrate_quad[9])))
 
@@ -32865,7 +32958,7 @@ _F_integrate_dblquad = _Function('integrate.dblquad', {})
 _FD_F_integrate_dblquad = (1.49e-08, 1.49e-08, None)
 
 
-@_documented('w7ywnddu 6s67algy dbjptlqo vcerb6z2 wnoktsei epb53iyv u6k4ticc 4oymiquy 7xsph6zn 6r2dzv7n 2bytprwb 6hdrrl5g whvxftfk t3un7sug bnqajnsa zmvhf27c q3bfag2d ej35u2ds 7q2rtbei tndu3imq fncapn66 vogkfxbx 4dqzpz5a hv2kxn5q eh2ic7t2 p3jspskx lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy dceeenpv py4qeszl homnvk4p 6vvbhek4 hoirwj4c')
+@_documented('w7ywnddu 6s67algy dbjptlqo vcerb6z2 wnoktsei epb53iyv mhhgwc56 pt2n33cs r2nz54bh 4oymiquy 7xsph6zn 6r2dzv7n 2bytprwb 6hdrrl5g whvxftfk t3un7sug bnqajnsa zmvhf27c q3bfag2d ej35u2ds 7q2rtbei tndu3imq fncapn66 vogkfxbx 4dqzpz5a hv2kxn5q eh2ic7t2 p3jspskx lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy dceeenpv py4qeszl homnvk4p 6vvbhek4 hoirwj4c')
 def dblquad(func, a, b, gfun, hfun, args=None, epsabs=_FD_F_integrate_dblquad[0], epsrel=_FD_F_integrate_dblquad[1], *, device=_FD_F_integrate_dblquad[2]):
     return _function_call(_F_integrate_dblquad, (('args', args),), (('func', func, _REQUIRED), ('a', a, _REQUIRED), ('b', b, _REQUIRED), ('gfun', gfun, _REQUIRED), ('hfun', hfun, _REQUIRED), ('epsabs', epsabs, _FD_F_integrate_dblquad[0]), ('epsrel', epsrel, _FD_F_integrate_dblquad[1]), ('device', device, _FD_F_integrate_dblquad[2])))
 
@@ -32873,7 +32966,7 @@ _F_integrate_tplquad = _Function('integrate.tplquad', {})
 _FD_F_integrate_tplquad = (1.49e-08, 1.49e-08, None)
 
 
-@_documented('6xjfpvh5 pgpm4kmr 7kg5guqv uuu3uyj3 4wj3xqt5 e4ystufc zcivb2g4 4oymiquy 7xsph6zn 6r2dzv7n 2bytprwb 6hdrrl5g whvxftfk t3un7sug bnqajnsa zmvhf27c q3bfag2d ej35u2ds 7q2rtbei tndu3imq fncapn66 vogkfxbx hwmmj6vj fy6m32qp l4n4pxcl zmo74ipe 4dqzpz5a hv2kxn5q eh2ic7t2 p3jspskx lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy dceeenpv py4qeszl homnvk4p 6vvbhek4 hoirwj4c')
+@_documented('6xjfpvh5 pgpm4kmr 7kg5guqv uuu3uyj3 4wj3xqt5 e4ystufc dzzn44nx uoe6cgw2 5djawp7x 4oymiquy 7xsph6zn 6r2dzv7n 2bytprwb 6hdrrl5g whvxftfk t3un7sug bnqajnsa zmvhf27c q3bfag2d ej35u2ds 7q2rtbei tndu3imq fncapn66 vogkfxbx hwmmj6vj fy6m32qp l4n4pxcl zmo74ipe 4dqzpz5a hv2kxn5q eh2ic7t2 p3jspskx lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy dceeenpv py4qeszl homnvk4p 6vvbhek4 hoirwj4c')
 def tplquad(func, a, b, gfun, hfun, qfun, rfun, args=None, epsabs=_FD_F_integrate_tplquad[0], epsrel=_FD_F_integrate_tplquad[1], *, device=_FD_F_integrate_tplquad[2]):
     return _function_call(_F_integrate_tplquad, (('args', args),), (('func', func, _REQUIRED), ('a', a, _REQUIRED), ('b', b, _REQUIRED), ('gfun', gfun, _REQUIRED), ('hfun', hfun, _REQUIRED), ('qfun', qfun, _REQUIRED), ('rfun', rfun, _REQUIRED), ('epsabs', epsabs, _FD_F_integrate_tplquad[0]), ('epsrel', epsrel, _FD_F_integrate_tplquad[1]), ('device', device, _FD_F_integrate_tplquad[2])))
 
@@ -32881,7 +32974,7 @@ _F_integrate_nquad = _Function('integrate.nquad', {'ranges': 'array|estimator'},
 _FD_F_integrate_nquad = (None, False, None, 50, None)
 
 
-@_documented('k53fqevj saybjefv yvtrqssq aqdlqawj pf47zutv gqdpd2ya e6fhynph vraxzio7 jxsgfpqe vzmdu7ys hjj77v62 4oymiquy 7xsph6zn 6r2dzv7n 2bytprwb 6hdrrl5g 3igzousf hfdejhn4 lgpsvhxo jvve6tvi jilkwhpc mcobk6cy zt3xmhxn lroljv6s aeovdmn7 2hf56ugl 3finrgca hykrpoqn hvqtmafh 7krcmhac wmagl55m whvxftfk t3un7sug 7q6myt6r fupmupxn x3xc6ugq hdwr56m7 jqgbvehp 2nnkzlzl 5lx5upxy rrh76mu6 gdbad2hp izxcthxu yfzfumjt lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy hhgkf7wt r6i3wnxu homnvk4p 6vvbhek4 hoirwj4c xx2x665s bv6fwpww')
+@_documented('k53fqevj saybjefv yvtrqssq aqdlqawj pf47zutv gqdpd2ya e6fhynph vraxzio7 jxsgfpqe vzmdu7ys 4bvufdyn 35bgmzxj ycr37665 4oymiquy 7xsph6zn 6r2dzv7n 2bytprwb 6hdrrl5g 3igzousf hfdejhn4 lgpsvhxo jvve6tvi jilkwhpc mcobk6cy zt3xmhxn lroljv6s aeovdmn7 2hf56ugl 3finrgca hykrpoqn hvqtmafh 7krcmhac wmagl55m whvxftfk t3un7sug 7q6myt6r fupmupxn x3xc6ugq hdwr56m7 jqgbvehp 2nnkzlzl 5lx5upxy rrh76mu6 gdbad2hp izxcthxu yfzfumjt lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy hhgkf7wt r6i3wnxu homnvk4p 6vvbhek4 hoirwj4c xx2x665s bv6fwpww')
 def nquad(func, ranges, args=None, opts=_FD_F_integrate_nquad[0], full_output=_FD_F_integrate_nquad[1], *, epsabs=None, epsrel=None, limit=None, points=None, weight=_FD_F_integrate_nquad[2], wvar=None, limlst=_FD_F_integrate_nquad[3], device=_FD_F_integrate_nquad[4]):
     return _function_call(_F_integrate_nquad, (('args', args), ('epsabs', epsabs), ('epsrel', epsrel), ('limit', limit), ('points', points), ('wvar', wvar)), (('func', func, _REQUIRED), ('ranges', ranges, _REQUIRED), ('opts', opts, _FD_F_integrate_nquad[0]), ('full_output', full_output, _FD_F_integrate_nquad[1]), ('weight', weight, _FD_F_integrate_nquad[2]), ('limlst', limlst, _FD_F_integrate_nquad[3]), ('device', device, _FD_F_integrate_nquad[4])))
 
@@ -32889,7 +32982,7 @@ _F_integrate_quad_vec = _Function('integrate.quad_vec', {}, omits=('info',), nes
 _FD_F_integrate_quad_vec = (1e-200, 1e-08, '2', 100000000.0, 10000, 1, None, False, None)
 
 
-@_documented('dxi6hfdh 4nrqa57n rs6meaz5 nzotm7r4 exoei2ia unoxa2j2 bqa6izrw 4oymiquy 7xsph6zn 6r2dzv7n lroljv6s 6mrztfhj 2bytprwb 6hdrrl5g ak67g44x bf573fpr bnqajnsa zmvhf27c q3bfag2d ej35u2ds 7jfg5nhs 5rk37l7r xgecinkj 7zmjsfdw kwpbfg4s lnmuvkpr a53qorjg akn54rpa 5r36sece dpic7sk4 4neg3ecn 5a3f2b7l gymzeccs dwb6ebyt xidowcct a5h6zdrz jqgbvehp 2nnkzlzl lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy pdspyzw2 b5fn6uxf y2ifyr5l 6o6xb3rn thfxdtch ow6nmkv2 owq6bfst tei6s27w')
+@_documented('dxi6hfdh 4nrqa57n rs6meaz5 nzotm7r4 exoei2ia unoxa2j2 srtt3ab5 3acgekdt uearw2wg 4oymiquy 7xsph6zn 6r2dzv7n lroljv6s 6mrztfhj 2bytprwb 6hdrrl5g ak67g44x bf573fpr bnqajnsa zmvhf27c q3bfag2d ej35u2ds 7jfg5nhs 5rk37l7r xgecinkj 7zmjsfdw kwpbfg4s lnmuvkpr a53qorjg akn54rpa 5r36sece dpic7sk4 4neg3ecn 5a3f2b7l gymzeccs dwb6ebyt xidowcct a5h6zdrz jqgbvehp 2nnkzlzl lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy pdspyzw2 b5fn6uxf y2ifyr5l 6o6xb3rn thfxdtch ow6nmkv2 owq6bfst tei6s27w')
 def quad_vec(f, a, b, epsabs=_FD_F_integrate_quad_vec[0], epsrel=_FD_F_integrate_quad_vec[1], norm=_FD_F_integrate_quad_vec[2], cache_size=_FD_F_integrate_quad_vec[3], limit=_FD_F_integrate_quad_vec[4], workers=_FD_F_integrate_quad_vec[5], points=None, quadrature=_FD_F_integrate_quad_vec[6], full_output=_FD_F_integrate_quad_vec[7], *, args=None, device=_FD_F_integrate_quad_vec[8]):
     return _function_call(_F_integrate_quad_vec, (('points', points), ('args', args)), (('f', f, _REQUIRED), ('a', a, _REQUIRED), ('b', b, _REQUIRED), ('epsabs', epsabs, _FD_F_integrate_quad_vec[0]), ('epsrel', epsrel, _FD_F_integrate_quad_vec[1]), ('norm', norm, _FD_F_integrate_quad_vec[2]), ('cache_size', cache_size, _FD_F_integrate_quad_vec[3]), ('limit', limit, _FD_F_integrate_quad_vec[4]), ('workers', workers, _FD_F_integrate_quad_vec[5]), ('quadrature', quadrature, _FD_F_integrate_quad_vec[6]), ('full_output', full_output, _FD_F_integrate_quad_vec[7]), ('device', device, _FD_F_integrate_quad_vec[8])))
 
@@ -32897,7 +32990,7 @@ _F_integrate_cubature = _Function('integrate.cubature', {}, result_class=('Cubat
 _FD_F_integrate_cubature = ('gk21', 1e-08, 0, 10000, 1, None)
 
 
-@_documented('g6xl3d4x hszrzs37 y2rfnlzl yjcf6k4n xgm5sgy5 ipsrwkes b2itrdus j7r6uv52 pkbhhy52 w3r5d62c mlvs7rcx aecf4hcy viagc23z 4oymiquy 7xsph6zn 6r2dzv7n tkgk55wj azk3vgas ponfk7cj y2fd4ek4 2bytprwb 6hdrrl5g lroljv6s 6mrztfhj ak67g44x bf573fpr xhiq3e3u tszbtlsk xewa3has 6dmysk7x p3jspskx m42ktyys hv2kxn5q 4e7nspze gfthwmwl 5a3f2b7l gymzeccs dwb6ebyt lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy 5vhmqjft zl3mopnv timzbuz3 n33klvtq 7kgo3b23 7hgwzyo6 v7vjc3ct akyqruz2 osnwek6j uui52iy7 yaau6mz7 nok5yscj meeqqa6a emoi44oo ijhkkmve x226iwic')
+@_documented('g6xl3d4x hszrzs37 y2rfnlzl yjcf6k4n xgm5sgy5 ipsrwkes b2itrdus j7r6uv52 pkbhhy52 w3r5d62c mlvs7rcx aecf4hcy lflx7tc4 3wndqgsz z3p3f64v 4oymiquy 7xsph6zn 6r2dzv7n tkgk55wj azk3vgas ponfk7cj y2fd4ek4 2bytprwb 6hdrrl5g lroljv6s 6mrztfhj ak67g44x bf573fpr xhiq3e3u tszbtlsk xewa3has 6dmysk7x p3jspskx m42ktyys hv2kxn5q 4e7nspze gfthwmwl 5a3f2b7l gymzeccs dwb6ebyt lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy 5vhmqjft zl3mopnv timzbuz3 n33klvtq 7kgo3b23 7hgwzyo6 v7vjc3ct akyqruz2 osnwek6j uui52iy7 yaau6mz7 nok5yscj meeqqa6a emoi44oo ijhkkmve x226iwic')
 def cubature(f, a, b, *, rule=_FD_F_integrate_cubature[0], rtol=_FD_F_integrate_cubature[1], atol=_FD_F_integrate_cubature[2], max_subdivisions=_FD_F_integrate_cubature[3], args=None, workers=_FD_F_integrate_cubature[4], points=None, device=_FD_F_integrate_cubature[5]):
     return _function_call(_F_integrate_cubature, (('a', a), ('b', b), ('args', args), ('points', points)), (('f', f, _REQUIRED), ('rule', rule, _FD_F_integrate_cubature[0]), ('rtol', rtol, _FD_F_integrate_cubature[1]), ('atol', atol, _FD_F_integrate_cubature[2]), ('max_subdivisions', max_subdivisions, _FD_F_integrate_cubature[3]), ('workers', workers, _FD_F_integrate_cubature[4]), ('device', device, _FD_F_integrate_cubature[5])))
 
@@ -35262,7 +35355,7 @@ _F_manifold_smacof = _Function('manifold.smacof', {}, omits=('n_iter',))
 _FD_F_manifold_smacof = (True, 2, 1, None, 300, 0, 1e-06, None, False, 'auto', None)
 
 
-@_documented('4ll3mq3s ybj6kakm xru3qe7j rslmtcuk 4oymiquy 7xsph6zn 6r2dzv7n lkrefsrl c5mmvsf4 wzfjd436 w6w7vnm4 krszlrya syezj6fb simxtsh2 yy3sg4b2 zlhifivj 4w4d66j7 ml3h5anj wratqlle z4d5e34g 5wmi37g2 cpals4jz dibiupjz gfaawd42 4l2nkzqx ttxzx3w6 6ccgturw iex43yth tioz3ccy rj2hxom2 7xsjp2g5 uxuwzerf f5y2gqfu xy4uzh27 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy nb4wl2og 4aeoxi7l m6pgyf5o jmebbczt v2bfg4p5 73c67kdb dhuqc5jo')
+@_documented('4ll3mq3s ybj6kakm xru3qe7j rslmtcuk 4oymiquy 7xsph6zn 6r2dzv7n lkrefsrl c5mmvsf4 wzfjd436 egefcygb hirdarh6 krszlrya syezj6fb simxtsh2 yy3sg4b2 zlhifivj 4w4d66j7 ml3h5anj wratqlle z4d5e34g 5wmi37g2 cpals4jz dibiupjz gfaawd42 4l2nkzqx ttxzx3w6 6ccgturw iex43yth tioz3ccy rj2hxom2 7xsjp2g5 uxuwzerf f5y2gqfu xy4uzh27 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy nb4wl2og 4aeoxi7l m6pgyf5o jmebbczt v2bfg4p5 73c67kdb dhuqc5jo')
 def smacof(dissimilarities, *, metric=_FD_F_manifold_smacof[0], n_components=_FD_F_manifold_smacof[1], init=None, n_init=_FD_F_manifold_smacof[2], n_jobs=_FD_F_manifold_smacof[3], max_iter=_FD_F_manifold_smacof[4], verbose=_FD_F_manifold_smacof[5], eps=_FD_F_manifold_smacof[6], random_state=_FD_F_manifold_smacof[7], return_n_iter=_FD_F_manifold_smacof[8], normalized_stress=_FD_F_manifold_smacof[9], device=_FD_F_manifold_smacof[10]):
     return _function_call(_F_manifold_smacof, (('dissimilarities', dissimilarities), ('init', init)), (('metric', metric, _FD_F_manifold_smacof[0]), ('n_components', n_components, _FD_F_manifold_smacof[1]), ('n_init', n_init, _FD_F_manifold_smacof[2]), ('n_jobs', n_jobs, _FD_F_manifold_smacof[3]), ('max_iter', max_iter, _FD_F_manifold_smacof[4]), ('verbose', verbose, _FD_F_manifold_smacof[5]), ('eps', eps, _FD_F_manifold_smacof[6]), ('random_state', random_state, _FD_F_manifold_smacof[7]), ('return_n_iter', return_n_iter, _FD_F_manifold_smacof[8]), ('normalized_stress', normalized_stress, _FD_F_manifold_smacof[9]), ('device', device, _FD_F_manifold_smacof[10])))
 
@@ -36627,7 +36720,7 @@ _F_ndimage_iterate_structure = _Function('ndimage.iterate_structure', {}, omits=
 _FD_F_ndimage_iterate_structure = (None, None)
 
 
-@_documented('udmkk6ji n266mqiu 4oymiquy 7xsph6zn 6r2dzv7n 27t75n66 hov2lxaq bjaja34n 6kxvb5gp 73ovnrlw kltegsdu lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy vmzghf6n yznarozx atqiovrb 42v3vemk vf2clea4')
+@_documented('udmkk6ji cwipjeuj kav7wtft 4oymiquy 7xsph6zn 6r2dzv7n 27t75n66 hov2lxaq bjaja34n 6kxvb5gp 73ovnrlw kltegsdu lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy vmzghf6n yznarozx atqiovrb 42v3vemk vf2clea4')
 def iterate_structure(structure, iterations, origin=_FD_F_ndimage_iterate_structure[0], *, device=_FD_F_ndimage_iterate_structure[1]):
     return _function_call(_F_ndimage_iterate_structure, (('structure', structure),), (('iterations', iterations, _REQUIRED), ('origin', origin, _FD_F_ndimage_iterate_structure[0]), ('device', device, _FD_F_ndimage_iterate_structure[1])))
 
@@ -36707,7 +36800,7 @@ _F_ndimage_correlate1d = _Function('ndimage.correlate1d', {}, omits=('out',), fn
 _FD_F_ndimage_correlate1d = (-1, 'reflect', 0.0, 0, None)
 
 
-@_documented('ro5tvxxk dmonx7vf 4oymiquy 7xsph6zn 6r2dzv7n 2ut5zw3i 5525a6nh zxmenwdw uosni6aq xzqmifqt u3flol24 imww3pcn q7ksp2nc fczhjmho m3q4abvy gsoh437h td6ys5kv bszathv4 6zijnnf3 ojyqnygn 5rbyi3me 4cekxo63 sfw64yxs ci2ehckj y7zxkp4m cb5tq75h lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 hh5tzdw4 t3ug7asm aez5ymf3')
+@_documented('wjdtquw7 nopllnjn zc3lbrim 4oymiquy 7xsph6zn 6r2dzv7n 2ut5zw3i 5525a6nh zxmenwdw uosni6aq xzqmifqt u3flol24 imww3pcn q7ksp2nc fczhjmho m3q4abvy gsoh437h td6ys5kv bszathv4 6zijnnf3 ojyqnygn 5rbyi3me 4cekxo63 sfw64yxs ci2ehckj y7zxkp4m cb5tq75h lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 hh5tzdw4 t3ug7asm aez5ymf3')
 def correlate1d(input, weights, axis=_FD_F_ndimage_correlate1d[0], output=None, mode=_FD_F_ndimage_correlate1d[1], cval=_FD_F_ndimage_correlate1d[2], origin=_FD_F_ndimage_correlate1d[3], *, device=_FD_F_ndimage_correlate1d[4]):
     return _function_call(_F_ndimage_correlate1d, (('input', input), ('weights', weights), ('output', output)), (('axis', axis, _FD_F_ndimage_correlate1d[0]), ('mode', mode, _FD_F_ndimage_correlate1d[1]), ('cval', cval, _FD_F_ndimage_correlate1d[2]), ('origin', origin, _FD_F_ndimage_correlate1d[3]), ('device', device, _FD_F_ndimage_correlate1d[4])))
 
@@ -36715,7 +36808,7 @@ _F_ndimage_convolve1d = _Function('ndimage.convolve1d', {}, omits=('out',), fn_f
 _FD_F_ndimage_convolve1d = (-1, 'reflect', 0.0, 0, None)
 
 
-@_documented('saucyosr szeimr3u 4oymiquy 7xsph6zn 6r2dzv7n 2ut5zw3i 5525a6nh zxmenwdw uosni6aq xzqmifqt u3flol24 imww3pcn q7ksp2nc fczhjmho m3q4abvy gsoh437h td6ys5kv bszathv4 6zijnnf3 ojyqnygn 5rbyi3me 4cekxo63 sfw64yxs ci2ehckj y7zxkp4m cb5tq75h lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 hh5tzdw4 t3ug7asm aez5ymf3')
+@_documented('q4jeklb4 nopllnjn p7sybe6o 4oymiquy 7xsph6zn 6r2dzv7n 2ut5zw3i 5525a6nh zxmenwdw uosni6aq xzqmifqt u3flol24 imww3pcn q7ksp2nc fczhjmho m3q4abvy gsoh437h td6ys5kv bszathv4 6zijnnf3 ojyqnygn 5rbyi3me 4cekxo63 sfw64yxs ci2ehckj y7zxkp4m cb5tq75h lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 hh5tzdw4 t3ug7asm aez5ymf3')
 def convolve1d(input, weights, axis=_FD_F_ndimage_convolve1d[0], output=None, mode=_FD_F_ndimage_convolve1d[1], cval=_FD_F_ndimage_convolve1d[2], origin=_FD_F_ndimage_convolve1d[3], *, device=_FD_F_ndimage_convolve1d[4]):
     return _function_call(_F_ndimage_convolve1d, (('input', input), ('weights', weights), ('output', output)), (('axis', axis, _FD_F_ndimage_convolve1d[0]), ('mode', mode, _FD_F_ndimage_convolve1d[1]), ('cval', cval, _FD_F_ndimage_convolve1d[2]), ('origin', origin, _FD_F_ndimage_convolve1d[3]), ('device', device, _FD_F_ndimage_convolve1d[4])))
 
@@ -36723,7 +36816,7 @@ _F_ndimage_correlate = _Function('ndimage.correlate', {}, omits=('out',), fn_for
 _FD_F_ndimage_correlate = ('reflect', 0.0, 0, None, None)
 
 
-@_documented('z7qyxhia 5hu2id3v 4oymiquy 7xsph6zn 6r2dzv7n 2ut5zw3i 5525a6nh zxmenwdw uosni6aq xzqmifqt u3flol24 imww3pcn q7ksp2nc fczhjmho td6ys5kv bszathv4 6zijnnf3 ojyqnygn 5rbyi3me 4cekxo63 sfw64yxs ci2ehckj y7zxkp4m cb5tq75h nircf2bb lvse3xlr xfmcvq4u lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 hh5tzdw4 t3ug7asm aez5ymf3')
+@_documented('z7qyxhia t736akbx 2cp7bhi7 4oymiquy 7xsph6zn 6r2dzv7n 2ut5zw3i 5525a6nh zxmenwdw uosni6aq xzqmifqt u3flol24 imww3pcn q7ksp2nc fczhjmho td6ys5kv bszathv4 6zijnnf3 ojyqnygn 5rbyi3me 4cekxo63 sfw64yxs ci2ehckj y7zxkp4m cb5tq75h nircf2bb lvse3xlr xfmcvq4u lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 hh5tzdw4 t3ug7asm aez5ymf3')
 def ndimage__correlate(input, weights, output=None, mode=_FD_F_ndimage_correlate[0], cval=_FD_F_ndimage_correlate[1], origin=_FD_F_ndimage_correlate[2], *, axes=_FD_F_ndimage_correlate[3], device=_FD_F_ndimage_correlate[4]):
     return _function_call(_F_ndimage_correlate, (('input', input), ('weights', weights), ('output', output)), (('mode', mode, _FD_F_ndimage_correlate[0]), ('cval', cval, _FD_F_ndimage_correlate[1]), ('origin', origin, _FD_F_ndimage_correlate[2]), ('axes', axes, _FD_F_ndimage_correlate[3]), ('device', device, _FD_F_ndimage_correlate[4])))
 
@@ -36734,7 +36827,7 @@ _F_ndimage_convolve = _Function('ndimage.convolve', {}, omits=('out',), fn_forms
 _FD_F_ndimage_convolve = ('reflect', 0.0, 0, None, None)
 
 
-@_documented('oh6adnzr gfxvogb4 4oymiquy 7xsph6zn 6r2dzv7n 2ut5zw3i 5525a6nh zxmenwdw uosni6aq xzqmifqt u3flol24 imww3pcn q7ksp2nc fczhjmho td6ys5kv bszathv4 6zijnnf3 ojyqnygn 5rbyi3me 4cekxo63 sfw64yxs ci2ehckj y7zxkp4m cb5tq75h nircf2bb lvse3xlr xfmcvq4u lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 hh5tzdw4 t3ug7asm aez5ymf3')
+@_documented('oh6adnzr bxhbo67q tq5uohjs 4oymiquy 7xsph6zn 6r2dzv7n 2ut5zw3i 5525a6nh zxmenwdw uosni6aq xzqmifqt u3flol24 imww3pcn q7ksp2nc fczhjmho td6ys5kv bszathv4 6zijnnf3 ojyqnygn 5rbyi3me 4cekxo63 sfw64yxs ci2ehckj y7zxkp4m cb5tq75h nircf2bb lvse3xlr xfmcvq4u lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 hh5tzdw4 t3ug7asm aez5ymf3')
 def ndimage__convolve(input, weights, output=None, mode=_FD_F_ndimage_convolve[0], cval=_FD_F_ndimage_convolve[1], origin=_FD_F_ndimage_convolve[2], *, axes=_FD_F_ndimage_convolve[3], device=_FD_F_ndimage_convolve[4]):
     return _function_call(_F_ndimage_convolve, (('input', input), ('weights', weights), ('output', output)), (('mode', mode, _FD_F_ndimage_convolve[0]), ('cval', cval, _FD_F_ndimage_convolve[1]), ('origin', origin, _FD_F_ndimage_convolve[2]), ('axes', axes, _FD_F_ndimage_convolve[3]), ('device', device, _FD_F_ndimage_convolve[4])))
 
@@ -38730,7 +38823,7 @@ def numeric_profile_measured(profile, vendor=_FD_F_numeric_profile_measured[0]):
 _F_digest = _Function('digest', {}, json_outputs=('value',), lists={'items': 'list'})
 
 
-@_documented('s42kj5k2 2jr7vif3 wlb4wywk lvue46rt wrpdujuz 4oymiquy 7xsph6zn 6r2dzv7n myddhuzu 5zssgne2 42764ws6 mfmcqxep rimgyhp3 uzhcmxhv 2ygfcma4 y7mbnnjh jzweafvk r3u4anh6 mqptcknc zmkxaoj4 4oymiquy i6mn2qea jbcwlndy mec22lu2 gsyjxzgo ybqlzl6s')
+@_documented('s42kj5k2 2jr7vif3 wlb4wywk trrvciwp cy6iofy7 wrpdujuz 4oymiquy 7xsph6zn 6r2dzv7n myddhuzu 5zssgne2 42764ws6 mfmcqxep rimgyhp3 uzhcmxhv 2ygfcma4 y7mbnnjh jzweafvk r3u4anh6 mqptcknc zmkxaoj4 4oymiquy i6mn2qea jbcwlndy mec22lu2 gsyjxzgo ybqlzl6s')
 def digest(value):
     _filled_tree, _filled_items, value = _digest_tree(value)
     return _function_call(_F_digest, (('value', value), ('items', _filled_items)), (('structure', _filled_tree, None),))
@@ -38820,7 +38913,7 @@ _F_woe_transform = _Function('woe_transform', {}, omits=('indices',), fn_forms={
 _FD_F_woe_transform = ('woe', 0, 0, 2, False, None)
 
 
-@_documented('zs5nauh7 ktliyghf 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc j6xpxppc hhjztyin gjuacbqv 6nee62ik pk53g74o kzqofnry eosxk5xc uprtqk5n mjxelgus 6uul5jmu zaski7k7 6cm3j7kx gkigohxd lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy hxepzyne 44rlbods 2hjsdi32 azalo327 ifo6w3ny hzoycv2v')
+@_documented('zs5nauh7 4kwt77oa asviatoj 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc j6xpxppc hhjztyin gjuacbqv 6nee62ik pk53g74o kzqofnry eosxk5xc uprtqk5n mjxelgus 6uul5jmu zaski7k7 6cm3j7kx gkigohxd lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy hxepzyne 44rlbods 2hjsdi32 azalo327 ifo6w3ny hzoycv2v')
 def woe_transform(X, binning, *, metric=_FD_F_woe_transform[0], metric_special=_FD_F_woe_transform[1], metric_missing=_FD_F_woe_transform[2], show_digits=_FD_F_woe_transform[3], check_input=_FD_F_woe_transform[4], device=_FD_F_woe_transform[5]):
     return _function_call(_F_woe_transform, (('X', X), ('binning', binning)), (('metric', metric, _FD_F_woe_transform[0]), ('metric_special', metric_special, _FD_F_woe_transform[1]), ('metric_missing', metric_missing, _FD_F_woe_transform[2]), ('show_digits', show_digits, _FD_F_woe_transform[3]), ('check_input', check_input, _FD_F_woe_transform[4]), ('device', device, _FD_F_woe_transform[5])))
 
@@ -38828,7 +38921,7 @@ _F_select_features_by_iv = _Function('select_features_by_iv', {}, fn_forms={'fro
 _FD_F_select_features_by_iv = (0.02, None, None, None)
 
 
-@_documented('7s3txo4x 2uqgzy5j 4oymiquy 7xsph6zn 6r2dzv7n hhjztyin gjuacbqv gdxrxlwl 4oi5k4sg t5x45lp2 vgovqea2 wh43qkic dyjurv75 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 ifo6w3ny mlwgwpxf')
+@_documented('7s3txo4x avsj3542 4oymiquy 7xsph6zn 6r2dzv7n hhjztyin gjuacbqv gdxrxlwl 4oi5k4sg t5x45lp2 vgovqea2 wh43qkic dyjurv75 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 ifo6w3ny mlwgwpxf')
 def select_features_by_iv(binning, *, min_iv=_FD_F_select_features_by_iv[0], max_iv=_FD_F_select_features_by_iv[1], top=_FD_F_select_features_by_iv[2], device=_FD_F_select_features_by_iv[3]):
     return _function_call(_F_select_features_by_iv, (('binning', binning),), (('min_iv', min_iv, _FD_F_select_features_by_iv[0]), ('max_iv', max_iv, _FD_F_select_features_by_iv[1]), ('top', top, _FD_F_select_features_by_iv[2]), ('device', device, _FD_F_select_features_by_iv[3])))
 
@@ -38836,7 +38929,7 @@ _F_scorecard_points = _Function('scorecard_points', {'intercept': 'int|float|lis
 _FD_F_scorecard_points = (None, None, False, False, False, 0, 0, None)
 
 
-@_documented('z26ls5ns 4oymiquy 7xsph6zn 6r2dzv7n hhjztyin gjuacbqv ytcvc62f ludrwvgj i6b2jheq 62kzwu3d ww3qkrqo fdf5ym6p x3togyju hl7rvsot lcae2xb6 rfc6jvup h3lfjlzk famq3m2c osnepu7r 47flmhlf kzqofnry 3tfzejdg trjjuy5w uprtqk5n aaapaii4 trjjuy5w lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy 4cibybut irvkno7u vq7cgn2k lxktlv6l iumlmrcl 6wuve47f erkqbfmy nhebfy2m uqxxai5z p3d6meyy kcykx5zu 3j5e26py 7v76sbyl pw7sally ontyjftq erff2k27 epdsor5v gvbopegs')
+@_documented('z26ls5ns qwlr54z5 pfrrznb7 4oymiquy 7xsph6zn 6r2dzv7n hhjztyin gjuacbqv ytcvc62f ludrwvgj i6b2jheq 62kzwu3d ww3qkrqo fdf5ym6p x3togyju hl7rvsot lcae2xb6 rfc6jvup h3lfjlzk famq3m2c osnepu7r 47flmhlf kzqofnry 3tfzejdg trjjuy5w uprtqk5n aaapaii4 trjjuy5w lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy 4cibybut irvkno7u vq7cgn2k lxktlv6l iumlmrcl 6wuve47f erkqbfmy nhebfy2m uqxxai5z p3d6meyy kcykx5zu 3j5e26py 7v76sbyl pw7sally ontyjftq erff2k27 epdsor5v gvbopegs')
 def scorecard_points(binning, coef, intercept, *, scaling_method=_FD_F_scorecard_points[0], scaling_method_params=_FD_F_scorecard_points[1], intercept_based=_FD_F_scorecard_points[2], reverse_scorecard=_FD_F_scorecard_points[3], rounding=_FD_F_scorecard_points[4], metric_special=_FD_F_scorecard_points[5], metric_missing=_FD_F_scorecard_points[6], device=_FD_F_scorecard_points[7]):
     return _function_call(_F_scorecard_points, (('binning', binning), ('coef', coef)), (('intercept', intercept, _REQUIRED), ('scaling_method', scaling_method, _FD_F_scorecard_points[0]), ('scaling_method_params', scaling_method_params, _FD_F_scorecard_points[1]), ('intercept_based', intercept_based, _FD_F_scorecard_points[2]), ('reverse_scorecard', reverse_scorecard, _FD_F_scorecard_points[3]), ('rounding', rounding, _FD_F_scorecard_points[4]), ('metric_special', metric_special, _FD_F_scorecard_points[5]), ('metric_missing', metric_missing, _FD_F_scorecard_points[6]), ('device', device, _FD_F_scorecard_points[7])))
 
@@ -38844,7 +38937,7 @@ _F_scorecard_score = _Function('scorecard_score', {}, fn_forms={'from_result': {
 _FD_F_scorecard_score = (None,)
 
 
-@_documented('mhwpguig 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc j6xpxppc hhjztyin gjuacbqv hseoezz7 lrhglfdc lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 e3q6fypq ngmroegk')
+@_documented('heogtoce ma6d7mej p5cznafl 4oymiquy 7xsph6zn 6r2dzv7n x5vo5wrc j6xpxppc hhjztyin gjuacbqv hseoezz7 lrhglfdc lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 e3q6fypq ngmroegk')
 def scorecard_score(X, binning, points, *, device=_FD_F_scorecard_score[0]):
     return _function_call(_F_scorecard_score, (('X', X), ('binning', binning), ('points', points)), (('device', device, _FD_F_scorecard_score[0]),))
 
@@ -38892,7 +38985,7 @@ _F_sde_sdeint = _Function('sde.sdeint', {}, omits=('steps', 'rejected'))
 _FD_F_sde_sdeint = ('diagonal', 'ito', None, 0.001, False, 1e-05, 0.0001, 1e-05, None, None, None, False, None, None)
 
 
-@_documented('ipmkyev5 xu6uddo2 j5owex2g 7bsahbkr hvctgfzk ufr7uuli sqff3nme 2bexi4vp 7r4lkhwl odc264rj t7d5flbg lvipdo5o gmoduyjw 377lo6zb mbnkcxgv niatdpxe 4xzs4rvz lhdg6fwu gp5a7viy 4yay32qg 33wzweg7 puirl6gg 3a2fkjr7 khlal7fu pphnpshm 4oymiquy 7xsph6zn 6r2dzv7n 2oaakrt3 4cyxkm4q 76sqpxrp c7oyex3u rgah4436 s2re5tj3 ak67g44x xbb3t64e tqsfjlg3 3dj67zr2 zgkyqtob wlybug2u ymp62lcf mp4e5oxq n6fnunog zejagskz nf7iob5m ggp5ke7b vqszlatp 7b5ogya2 idpvgnus mljrdntp zlltyc3u xe3apdfc 764ifs2c zuyhiofn ucmgrusb sgh5fxe6 ypadea2k oz2gpec2 c632wpu7 i4n35aic gsj7ih2e chcdzyjf uh7vebg2 plnfy5mm r4izvrci 576zg52s ejxuxwjk mwjhkfq7 tp75esok 63weuqiy adyw437u asbugu2a 2xdcz7g2 uxhavv5d ttxzx3w6 t7676edo s2rhnozn aoi4xnve jqgbvehp 6uf3tgw6 jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy gh5qbmvs xham6ilk napqiiku zfbqfzax kgzkcvn6 csfitjnk sqpniji7 reb6tlfw')
+@_documented('ipmkyev5 xu6uddo2 j5owex2g 7bsahbkr hvctgfzk ufr7uuli sqff3nme 2bexi4vp 7r4lkhwl odc264rj t7d5flbg lvipdo5o gmoduyjw 377lo6zb mbnkcxgv niatdpxe 4xzs4rvz lhdg6fwu gp5a7viy 4yay32qg 33wzweg7 puirl6gg 3a2fkjr7 khlal7fu pphnpshm 4oymiquy 7xsph6zn 6r2dzv7n 2oaakrt3 4cyxkm4q 76sqpxrp mj2po5ni lrywa4ah rgah4436 s2re5tj3 ak67g44x xbb3t64e tqsfjlg3 3dj67zr2 zgkyqtob wlybug2u ymp62lcf mp4e5oxq n6fnunog zejagskz nf7iob5m ggp5ke7b vqszlatp 7b5ogya2 idpvgnus mljrdntp zlltyc3u xe3apdfc 764ifs2c zuyhiofn ucmgrusb sgh5fxe6 ypadea2k oz2gpec2 c632wpu7 i4n35aic gsj7ih2e chcdzyjf uh7vebg2 plnfy5mm r4izvrci 576zg52s ejxuxwjk mwjhkfq7 tp75esok 63weuqiy adyw437u asbugu2a 2xdcz7g2 uxhavv5d ttxzx3w6 t7676edo s2rhnozn aoi4xnve jqgbvehp 6uf3tgw6 jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy gh5qbmvs xham6ilk napqiiku zfbqfzax kgzkcvn6 csfitjnk sqpniji7 reb6tlfw')
 def sdeint(f, g, y0, ts, args=None, *, noise_type=_FD_F_sde_sdeint[0], sde_type=_FD_F_sde_sdeint[1], method=_FD_F_sde_sdeint[2], dt=_FD_F_sde_sdeint[3], adaptive=_FD_F_sde_sdeint[4], rtol=_FD_F_sde_sdeint[5], atol=_FD_F_sde_sdeint[6], dt_min=_FD_F_sde_sdeint[7], levy_steps=_FD_F_sde_sdeint[8], checkpoint_every=_FD_F_sde_sdeint[9], random_state=_FD_F_sde_sdeint[10], full_output=_FD_F_sde_sdeint[11], numeric_mode=_FD_F_sde_sdeint[12], device=_FD_F_sde_sdeint[13]):
     return _function_call(_F_sde_sdeint, (('y0', y0), ('ts', ts), ('args', args)), (('f', f, _REQUIRED), ('g', g, _REQUIRED), ('noise_type', noise_type, _FD_F_sde_sdeint[0]), ('sde_type', sde_type, _FD_F_sde_sdeint[1]), ('method', method, _FD_F_sde_sdeint[2]), ('dt', dt, _FD_F_sde_sdeint[3]), ('adaptive', adaptive, _FD_F_sde_sdeint[4]), ('rtol', rtol, _FD_F_sde_sdeint[5]), ('atol', atol, _FD_F_sde_sdeint[6]), ('dt_min', dt_min, _FD_F_sde_sdeint[7]), ('levy_steps', levy_steps, _FD_F_sde_sdeint[8]), ('checkpoint_every', checkpoint_every, _FD_F_sde_sdeint[9]), ('random_state', random_state, _FD_F_sde_sdeint[10]), ('full_output', full_output, _FD_F_sde_sdeint[11]), ('numeric_mode', numeric_mode, _FD_F_sde_sdeint[12]), ('device', device, _FD_F_sde_sdeint[13])))
 
@@ -38900,7 +38993,7 @@ _F_sde_sdeint_vjp = _Function('sde.sdeint_vjp', {}, omits=('grad_args',))
 _FD_F_sde_sdeint_vjp = ('diagonal', 'ito', None, 0.001, False, 1e-05, 0.0001, 1e-05, None, None, None, None, None)
 
 
-@_documented('rc3go644 7wcm7kqf b75b6tgq xaxh3xde ql6kqdte vf7x7zki msc36iyu ro7ophuz nlpfuyyh btvjy6e4 m2wezpl7 7dibuunk 4oymiquy 7xsph6zn 6r2dzv7n 2oaakrt3 4cyxkm4q 76sqpxrp c7oyex3u ophhyvfe 6wai3vs6 rgah4436 s2re5tj3 ak67g44x xbb3t64e tqsfjlg3 3dj67zr2 zgkyqtob wlybug2u ymp62lcf mp4e5oxq n6fnunog zejagskz nf7iob5m ggp5ke7b vqszlatp 7b5ogya2 idpvgnus mljrdntp zlltyc3u xe3apdfc 764ifs2c zuyhiofn ucmgrusb sgh5fxe6 ypadea2k oz2gpec2 c632wpu7 i4n35aic gsj7ih2e chcdzyjf uh7vebg2 plnfy5mm r4izvrci 576zg52s ejxuxwjk mwjhkfq7 tp75esok 63weuqiy adyw437u asbugu2a 2xdcz7g2 uxhavv5d ttxzx3w6 t7676edo s2rhnozn aoi4xnve jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy k4hts66n ngdmj6s3 6kwit2dj mouvnxzh bheurhrw')
+@_documented('rc3go644 7wcm7kqf b75b6tgq xaxh3xde ql6kqdte vf7x7zki msc36iyu ro7ophuz nlpfuyyh btvjy6e4 m2wezpl7 7dibuunk 4oymiquy 7xsph6zn 6r2dzv7n 2oaakrt3 4cyxkm4q 76sqpxrp mj2po5ni lrywa4ah ophhyvfe 6wai3vs6 rgah4436 s2re5tj3 ak67g44x xbb3t64e tqsfjlg3 3dj67zr2 zgkyqtob wlybug2u ymp62lcf mp4e5oxq n6fnunog zejagskz nf7iob5m ggp5ke7b vqszlatp 7b5ogya2 idpvgnus mljrdntp zlltyc3u xe3apdfc 764ifs2c zuyhiofn ucmgrusb sgh5fxe6 ypadea2k oz2gpec2 c632wpu7 i4n35aic gsj7ih2e chcdzyjf uh7vebg2 plnfy5mm r4izvrci 576zg52s ejxuxwjk mwjhkfq7 tp75esok 63weuqiy adyw437u asbugu2a 2xdcz7g2 uxhavv5d ttxzx3w6 t7676edo s2rhnozn aoi4xnve jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy k4hts66n ngdmj6s3 6kwit2dj mouvnxzh bheurhrw')
 def sdeint_vjp(f, g, y0, ts, grad_ys, args=None, *, noise_type=_FD_F_sde_sdeint_vjp[0], sde_type=_FD_F_sde_sdeint_vjp[1], method=_FD_F_sde_sdeint_vjp[2], dt=_FD_F_sde_sdeint_vjp[3], adaptive=_FD_F_sde_sdeint_vjp[4], rtol=_FD_F_sde_sdeint_vjp[5], atol=_FD_F_sde_sdeint_vjp[6], dt_min=_FD_F_sde_sdeint_vjp[7], levy_steps=_FD_F_sde_sdeint_vjp[8], checkpoint_every=_FD_F_sde_sdeint_vjp[9], random_state=_FD_F_sde_sdeint_vjp[10], numeric_mode=_FD_F_sde_sdeint_vjp[11], device=_FD_F_sde_sdeint_vjp[12]):
     return _function_call(_F_sde_sdeint_vjp, (('y0', y0), ('ts', ts), ('grad_ys', grad_ys), ('args', args)), (('f', f, _REQUIRED), ('g', g, _REQUIRED), ('noise_type', noise_type, _FD_F_sde_sdeint_vjp[0]), ('sde_type', sde_type, _FD_F_sde_sdeint_vjp[1]), ('method', method, _FD_F_sde_sdeint_vjp[2]), ('dt', dt, _FD_F_sde_sdeint_vjp[3]), ('adaptive', adaptive, _FD_F_sde_sdeint_vjp[4]), ('rtol', rtol, _FD_F_sde_sdeint_vjp[5]), ('atol', atol, _FD_F_sde_sdeint_vjp[6]), ('dt_min', dt_min, _FD_F_sde_sdeint_vjp[7]), ('levy_steps', levy_steps, _FD_F_sde_sdeint_vjp[8]), ('checkpoint_every', checkpoint_every, _FD_F_sde_sdeint_vjp[9]), ('random_state', random_state, _FD_F_sde_sdeint_vjp[10]), ('numeric_mode', numeric_mode, _FD_F_sde_sdeint_vjp[11]), ('device', device, _FD_F_sde_sdeint_vjp[12])))
 
@@ -38908,7 +39001,7 @@ _F_sde_brownian_interval = _Function('sde.brownian_interval', {})
 _FD_F_sde_brownian_interval = (0.0, 1.0, 1, 1, None, None, None)
 
 
-@_documented('v6aclcml nsmsnn6z v5q4f3om 4cwui3ge tnh2xh7e nuk3afjs wa33hyxf z5p4sew2 5kqtybaf splx6jvt 4oymiquy 7xsph6zn 6r2dzv7n 2lmr7cgv gaho6vwk 3er7aiew xgn3kngz c44psgt3 ahc4uf3t j6gtigza lb5dlj3f vpdlibi7 y7bgvhgp lzsnsn4v uajyei6i ttxzx3w6 t7676edo s2rhnozn aoi4xnve jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy nzjauvqy 52zxmnf4 6frtmlvx ktebc3bz afpslf4d')
+@_documented('v6aclcml nsmsnn6z v5q4f3om 4cwui3ge tnh2xh7e nuk3afjs wa33hyxf z5p4sew2 z5g4dexs n52xygvn pt77dsrb p2yl5q4x 4oymiquy 7xsph6zn 6r2dzv7n 2lmr7cgv gaho6vwk 3er7aiew xgn3kngz c44psgt3 ahc4uf3t j6gtigza lb5dlj3f vpdlibi7 y7bgvhgp lzsnsn4v uajyei6i ttxzx3w6 t7676edo s2rhnozn aoi4xnve jxhom2ux ao7l6hpp lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy nzjauvqy 52zxmnf4 6frtmlvx ktebc3bz afpslf4d')
 def brownian_interval(ta, tb, *, t0=_FD_F_sde_brownian_interval[0], t1=_FD_F_sde_brownian_interval[1], n_paths=_FD_F_sde_brownian_interval[2], m=_FD_F_sde_brownian_interval[3], random_state=_FD_F_sde_brownian_interval[4], numeric_mode=_FD_F_sde_brownian_interval[5], device=_FD_F_sde_brownian_interval[6]):
     return _function_call(_F_sde_brownian_interval, (('ta', ta), ('tb', tb)), (('t0', t0, _FD_F_sde_brownian_interval[0]), ('t1', t1, _FD_F_sde_brownian_interval[1]), ('n_paths', n_paths, _FD_F_sde_brownian_interval[2]), ('m', m, _FD_F_sde_brownian_interval[3]), ('random_state', random_state, _FD_F_sde_brownian_interval[4]), ('numeric_mode', numeric_mode, _FD_F_sde_brownian_interval[5]), ('device', device, _FD_F_sde_brownian_interval[6])))
 
@@ -42371,7 +42464,7 @@ _F_spatial_rectangle = _Function('spatial.rectangle', {})
 _FD_F_spatial_rectangle = (None,)
 
 
-@_documented('id4cnyri gsvroedj uucx6o75 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy eyj4cnho yszsejum evdzo5ss c5spnlkq u3anr4cm ttr3cjyt j6gko3xm')
+@_documented('id4cnyri zx5sbz4p 3ubgytea hvo37xqz 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy eyj4cnho yszsejum evdzo5ss c5spnlkq u3anr4cm ttr3cjyt j6gko3xm')
 def _rectangle(maxes, mins, *, device=_FD_F_spatial_rectangle[0]):
     return _function_call(_F_spatial_rectangle, (('maxes', maxes), ('mins', mins)), (('device', device, _FD_F_spatial_rectangle[0]),))
 
@@ -42379,7 +42472,7 @@ _F_spatial_rectangle_volume = _Function('spatial.rectangle_volume', {})
 _FD_F_spatial_rectangle_volume = (None,)
 
 
-@_documented('do6j4hmc m44wisw6 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 mc3qxwft nidopfkh')
+@_documented('do6j4hmc vzbwnx7c fomwendg 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 mc3qxwft nidopfkh')
 def _rectangle_volume(maxes, mins, *, device=_FD_F_spatial_rectangle_volume[0]):
     return _function_call(_F_spatial_rectangle_volume, (('maxes', maxes), ('mins', mins)), (('device', device, _FD_F_spatial_rectangle_volume[0]),))
 
@@ -42387,7 +42480,7 @@ _F_spatial_rectangle_split = _Function('spatial.rectangle_split', {})
 _FD_F_spatial_rectangle_split = (None,)
 
 
-@_documented('y6jyzsnp ypjjdfom 4wgd5iqi lpt6jdpq z44hfqzk 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 ufj5sfrt x5gmpsfm qvl6qgfw tzjf62uo lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy 565tcabj i65lw5zi yecxmxyv dc3beq36 sbsakzl3 hzpd4qpa hnow2uvz mf45cek3 sbsakzl3')
+@_documented('y6jyzsnp ypjjdfom 4wgd5iqi sndeomru n3adcapq p2epkmo3 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 ufj5sfrt x5gmpsfm qvl6qgfw tzjf62uo lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy 565tcabj i65lw5zi yecxmxyv dc3beq36 sbsakzl3 hzpd4qpa hnow2uvz mf45cek3 sbsakzl3')
 def _rectangle_split(maxes, mins, d, split, *, device=_FD_F_spatial_rectangle_split[0]):
     return _function_call(_F_spatial_rectangle_split, (('maxes', maxes), ('mins', mins)), (('d', d, _REQUIRED), ('split', split, _REQUIRED), ('device', device, _FD_F_spatial_rectangle_split[0])))
 
@@ -42395,7 +42488,7 @@ _F_spatial_rectangle_min_distance_point = _Function('spatial.rectangle_min_dista
 _FD_F_spatial_rectangle_min_distance_point = (2.0, None)
 
 
-@_documented('ufwuyavj ulbk7wdk vrptskad 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 yql3i4yz xxciker2 xyh7lyi6 rmupgqs2 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 yllai2qn j67isoop')
+@_documented('ufwuyavj ulbk7wdk pwurvu7g hqy5uhmg 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 yql3i4yz xxciker2 xyh7lyi6 rmupgqs2 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 yllai2qn j67isoop')
 def _rectangle_min_distance_point(maxes, mins, x, p=_FD_F_spatial_rectangle_min_distance_point[0], *, device=_FD_F_spatial_rectangle_min_distance_point[1]):
     return _function_call(_F_spatial_rectangle_min_distance_point, (('maxes', maxes), ('mins', mins), ('x', x)), (('p', p, _FD_F_spatial_rectangle_min_distance_point[0]), ('device', device, _FD_F_spatial_rectangle_min_distance_point[1])))
 
@@ -42403,7 +42496,7 @@ _F_spatial_rectangle_max_distance_point = _Function('spatial.rectangle_max_dista
 _FD_F_spatial_rectangle_max_distance_point = (2.0, None)
 
 
-@_documented('5hs5nzfe xleooxwp b3odqqm3 nlszv5ou 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 yql3i4yz xxciker2 xyh7lyi6 rmupgqs2 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 yllai2qn j67isoop')
+@_documented('5hs5nzfe xleooxwp 5qrqhpyj 554bsdwl nlszv5ou 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 yql3i4yz xxciker2 xyh7lyi6 rmupgqs2 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 yllai2qn j67isoop')
 def _rectangle_max_distance_point(maxes, mins, x, p=_FD_F_spatial_rectangle_max_distance_point[0], *, device=_FD_F_spatial_rectangle_max_distance_point[1]):
     return _function_call(_F_spatial_rectangle_max_distance_point, (('maxes', maxes), ('mins', mins), ('x', x)), (('p', p, _FD_F_spatial_rectangle_max_distance_point[0]), ('device', device, _FD_F_spatial_rectangle_max_distance_point[1])))
 
@@ -42411,7 +42504,7 @@ _F_spatial_rectangle_min_distance_rectangle = _Function('spatial.rectangle_min_d
 _FD_F_spatial_rectangle_min_distance_rectangle = (2.0, None)
 
 
-@_documented('c6is4iwj hukpcknq o3dd4qlm 3pe232ez 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 uqzcrba4 efqbzcsl xyh7lyi6 rmupgqs2 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 yllai2qn jl25ggoa')
+@_documented('c6is4iwj hukpcknq cpcem6yg nvhlfa6p mlx6bi5e 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 uqzcrba4 efqbzcsl xyh7lyi6 rmupgqs2 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 yllai2qn jl25ggoa')
 def _rectangle_min_distance_rectangle(maxes, mins, other, p=_FD_F_spatial_rectangle_min_distance_rectangle[0], *, device=_FD_F_spatial_rectangle_min_distance_rectangle[1]):
     other, other = _object_given(other, other)
     return _function_call(_F_spatial_rectangle_min_distance_rectangle, (('maxes', maxes), ('mins', mins), ('other', other)), (('p', p, _FD_F_spatial_rectangle_min_distance_rectangle[0]), ('device', device, _FD_F_spatial_rectangle_min_distance_rectangle[1])))
@@ -42420,7 +42513,7 @@ _F_spatial_rectangle_max_distance_rectangle = _Function('spatial.rectangle_max_d
 _FD_F_spatial_rectangle_max_distance_rectangle = (2.0, None)
 
 
-@_documented('6m35o2m5 j4warwnl zsnl4vnl crtaw7eo 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 uqzcrba4 efqbzcsl xyh7lyi6 rmupgqs2 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 yllai2qn jl25ggoa')
+@_documented('6m35o2m5 j4warwnl gpjraevy 7gdeuamz dfcjng6o 4oymiquy 7xsph6zn 6r2dzv7n tacswy4s evdzo5ss mysbryex tyghfrb4 uqzcrba4 efqbzcsl xyh7lyi6 rmupgqs2 lgfk4vta d6jj2f23 4oymiquy i6mn2qea jbcwlndy mec22lu2 yllai2qn jl25ggoa')
 def _rectangle_max_distance_rectangle(maxes, mins, other, p=_FD_F_spatial_rectangle_max_distance_rectangle[0], *, device=_FD_F_spatial_rectangle_max_distance_rectangle[1]):
     other, other = _object_given(other, other)
     return _function_call(_F_spatial_rectangle_max_distance_rectangle, (('maxes', maxes), ('mins', mins), ('other', other)), (('p', p, _FD_F_spatial_rectangle_max_distance_rectangle[0]), ('device', device, _FD_F_spatial_rectangle_max_distance_rectangle[1])))
@@ -43243,7 +43336,7 @@ _F_special_jn_zeros = _Function('special.jn_zeros', {})
 _FD_F_special_jn_zeros = (None,)
 
 
-@_documented('6l4p4nik yxfvkoeb crbxsbkz 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('6l4p4nik yxfvkoeb k6gszvyk 6s4mk6f5 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def jn_zeros(n, nt, *, device=_FD_F_special_jn_zeros[0]):
     return _function_call(_F_special_jn_zeros, (('n', n), ('nt', nt)), (('device', device, _FD_F_special_jn_zeros[0]),))
 
@@ -43251,7 +43344,7 @@ _F_special_jnp_zeros = _Function('special.jnp_zeros', {})
 _FD_F_special_jnp_zeros = (None,)
 
 
-@_documented('ktnfq6lf 5nh2d5tg 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('ktnfq6lf 7irpvtq6 2oa6j5eo 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def jnp_zeros(n, nt, *, device=_FD_F_special_jnp_zeros[0]):
     return _function_call(_F_special_jnp_zeros, (('n', n), ('nt', nt)), (('device', device, _FD_F_special_jnp_zeros[0]),))
 
@@ -43259,7 +43352,7 @@ _F_special_yn_zeros = _Function('special.yn_zeros', {})
 _FD_F_special_yn_zeros = (None,)
 
 
-@_documented('shebwnbl 77nitj3j 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('shebwnbl 3g7zsiy7 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def yn_zeros(n, nt, *, device=_FD_F_special_yn_zeros[0]):
     return _function_call(_F_special_yn_zeros, (('n', n), ('nt', nt)), (('device', device, _FD_F_special_yn_zeros[0]),))
 
@@ -43267,7 +43360,7 @@ _F_special_ynp_zeros = _Function('special.ynp_zeros', {})
 _FD_F_special_ynp_zeros = (None,)
 
 
-@_documented('ndkvlrqu 453aulw4 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('ndkvlrqu onzti4i7 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def ynp_zeros(n, nt, *, device=_FD_F_special_ynp_zeros[0]):
     return _function_call(_F_special_ynp_zeros, (('n', n), ('nt', nt)), (('device', device, _FD_F_special_ynp_zeros[0]),))
 
@@ -43275,7 +43368,7 @@ _F_special_jnyn_zeros = _Function('special.jnyn_zeros', {})
 _FD_F_special_jnyn_zeros = (None,)
 
 
-@_documented('flp3q7rf gtl3u7bi 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy q5sqq2rz gtwke3t5 o2z6rql6 erj7t3pc eq7zm34y odtw4xfz tpfca75i ui2jmbs2 v6lqplpw')
+@_documented('flp3q7rf 2nne55kd 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3j5pyyrz pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy q5sqq2rz gtwke3t5 o2z6rql6 erj7t3pc eq7zm34y odtw4xfz tpfca75i ui2jmbs2 v6lqplpw')
 def jnyn_zeros(n, nt, *, device=_FD_F_special_jnyn_zeros[0]):
     return _function_call(_F_special_jnyn_zeros, (('n', n), ('nt', nt)), (('device', device, _FD_F_special_jnyn_zeros[0]),))
 
@@ -43283,7 +43376,7 @@ _F_special_y0_zeros = _Function('special.y0_zeros', {})
 _FD_F_special_y0_zeros = (False, None)
 
 
-@_documented('igzzypbd sqoyijus bfizzkbt 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn r6ls7emj 3tsty5gc lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy 6kddvlsa u35vr3k4 vtjcfvvo wbgjz5ga wlc4ywg7')
+@_documented('igzzypbd sqoyijus ixlenkkp bfkpgnji 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn r6ls7emj 3tsty5gc lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy 6kddvlsa u35vr3k4 vtjcfvvo wbgjz5ga wlc4ywg7')
 def y0_zeros(nt, complex=_FD_F_special_y0_zeros[0], *, device=_FD_F_special_y0_zeros[1]):
     return _function_call(_F_special_y0_zeros, (('nt', nt),), (('complex', complex, _FD_F_special_y0_zeros[0]), ('device', device, _FD_F_special_y0_zeros[1])))
 
@@ -43291,7 +43384,7 @@ _F_special_y1_zeros = _Function('special.y1_zeros', {})
 _FD_F_special_y1_zeros = (False, None)
 
 
-@_documented('c6hw5wxk kbfpsepn 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn r6ls7emj 3tsty5gc lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy ckoappab a66cu4u2 vtjcfvvo albw67je 2d7sve7a')
+@_documented('c6hw5wxk g27q4vsq is3zcevy 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn r6ls7emj 3tsty5gc lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy ckoappab a66cu4u2 vtjcfvvo albw67je 2d7sve7a')
 def y1_zeros(nt, complex=_FD_F_special_y1_zeros[0], *, device=_FD_F_special_y1_zeros[1]):
     return _function_call(_F_special_y1_zeros, (('nt', nt),), (('complex', complex, _FD_F_special_y1_zeros[0]), ('device', device, _FD_F_special_y1_zeros[1])))
 
@@ -43299,7 +43392,7 @@ _F_special_y1p_zeros = _Function('special.y1p_zeros', {})
 _FD_F_special_y1p_zeros = (False, None)
 
 
-@_documented('stxqontg iqfp2gs3 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn r6ls7emj 3tsty5gc lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy 5gs4cevg icareqki vtjcfvvo he2sl4ew vl5wldlv')
+@_documented('stxqontg e5xqnoz5 htnck24s 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn r6ls7emj 3tsty5gc lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy 5gs4cevg icareqki vtjcfvvo he2sl4ew vl5wldlv')
 def y1p_zeros(nt, complex=_FD_F_special_y1p_zeros[0], *, device=_FD_F_special_y1p_zeros[1]):
     return _function_call(_F_special_y1p_zeros, (('nt', nt),), (('complex', complex, _FD_F_special_y1p_zeros[0]), ('device', device, _FD_F_special_y1p_zeros[1])))
 
@@ -43307,7 +43400,7 @@ _F_special_ai_zeros = _Function('special.ai_zeros', {})
 _FD_F_special_ai_zeros = (None,)
 
 
-@_documented('e2sbyvqp sqvyvgqc si2mxygc 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy jcqavq5y yr3ibpon 6h3lpjrt b4sb3to6 2mqrwybn dcgq4qfu 263ndwqb u4xvapyy 2obwb6k2')
+@_documented('e2sbyvqp ug324eiq l7c3z7lh 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy jcqavq5y yr3ibpon 6h3lpjrt b4sb3to6 2mqrwybn dcgq4qfu 263ndwqb u4xvapyy 2obwb6k2')
 def ai_zeros(nt, *, device=_FD_F_special_ai_zeros[0]):
     return _function_call(_F_special_ai_zeros, (('nt', nt),), (('device', device, _FD_F_special_ai_zeros[0]),))
 
@@ -43315,7 +43408,7 @@ _F_special_bi_zeros = _Function('special.bi_zeros', {})
 _FD_F_special_bi_zeros = (None,)
 
 
-@_documented('yml2ih3k 6fnhtpcv brfcf3hw 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy 62qxrizs jam4rygi hd3lc7zf 5w26yigz y4zkaflj 4y2yemdt fjgd37tp xv4mvvhw m5uuou3i')
+@_documented('yml2ih3k rimabofa twvdwwj4 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi z53nnynn lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy 62qxrizs jam4rygi hd3lc7zf 5w26yigz y4zkaflj 4y2yemdt fjgd37tp xv4mvvhw m5uuou3i')
 def bi_zeros(nt, *, device=_FD_F_special_bi_zeros[0]):
     return _function_call(_F_special_bi_zeros, (('nt', nt),), (('device', device, _FD_F_special_bi_zeros[0]),))
 
@@ -43494,7 +43587,7 @@ _F_special_bernoulli = _Function('special.bernoulli', {})
 _FD_F_special_bernoulli = (None,)
 
 
-@_documented('r77wnnh6 wnyppylk 767ifh5r 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t emmsdz66 lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu j2npbtvu')
+@_documented('r77wnnh6 uaxwlfxq hjjabyvw 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t emmsdz66 lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu j2npbtvu')
 def bernoulli(n, *, device=_FD_F_special_bernoulli[0]):
     return _function_call(_F_special_bernoulli, (('n', n),), (('device', device, _FD_F_special_bernoulli[0]),))
 
@@ -43502,7 +43595,7 @@ _F_special_euler = _Function('special.euler', {})
 _FD_F_special_euler = (None,)
 
 
-@_documented('axremdti bx5r6n2d 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t emmsdz66 lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu j2npbtvu')
+@_documented('5yuaicai ayujqswx 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t emmsdz66 lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu j2npbtvu')
 def euler(n, *, device=_FD_F_special_euler[0]):
     return _function_call(_F_special_euler, (('n', n),), (('device', device, _FD_F_special_euler[0]),))
 
@@ -43569,7 +43662,7 @@ _F_special_multigammaln = _Function('special.multigammaln', {})
 _FD_F_special_multigammaln = (None,)
 
 
-@_documented('oziajsje pnk2gkzz iths6izz w4xlnvo2 4oymiquy 7xsph6zn 6r2dzv7n lxoc3ek3 uwsat22n wavc3qt3 n3yt3qzb lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe uymcgrfj 2bpwg6ts ec5pvv2j')
+@_documented('oziajsje pnk2gkzz tpkn3bq2 nlyzvrog 4oymiquy 7xsph6zn 6r2dzv7n lxoc3ek3 uwsat22n wavc3qt3 n3yt3qzb lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe uymcgrfj 2bpwg6ts ec5pvv2j')
 def multigammaln(a, d, *, device=_FD_F_special_multigammaln[0]):
     return _function_call(_F_special_multigammaln, (('a', a), ('d', d)), (('device', device, _FD_F_special_multigammaln[0]),))
 
@@ -43617,7 +43710,7 @@ _F_special_factorialk = _Function('special.factorialk', {})
 _FD_F_special_factorialk = (False, 'zero', None)
 
 
-@_documented('3rcj3wjt zbxhwuiw dhqiefpl gaqb4t2y im27ltb4 ib4sx263 4oymiquy 7xsph6zn 6r2dzv7n mjszmk3d db5lkk4y dfmy2atn emkeszfn jt6cwgsy igtcfix4 6suidned 4uxl336g tm4s5mzm rnhzj5os nfytccij lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe uymcgrfj 2bpwg6ts ec5pvv2j')
+@_documented('3rcj3wjt zbxhwuiw cebllkoo mjxokm57 2vpeiuun mu3qipry 4oymiquy 7xsph6zn 6r2dzv7n mjszmk3d db5lkk4y dfmy2atn emkeszfn jt6cwgsy igtcfix4 6suidned 4uxl336g tm4s5mzm rnhzj5os nfytccij lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe uymcgrfj 2bpwg6ts ec5pvv2j')
 def factorialk(n, k, exact=_FD_F_special_factorialk[0], extend=_FD_F_special_factorialk[1], *, device=_FD_F_special_factorialk[2]):
     return _function_call(_F_special_factorialk, (('n', n), ('k', k)), (('exact', exact, _FD_F_special_factorialk[0]), ('extend', extend, _FD_F_special_factorialk[1]), ('device', device, _FD_F_special_factorialk[2])))
 
@@ -44169,7 +44262,7 @@ _F_special_lqn = _Function('special.lqn', {})
 _FD_F_special_lqn = (None,)
 
 
-@_documented('dabfdlsn jtokkqqw 2nqllibf 553pn77y qocu4ab5 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 5x5dhatz 35flic2x khn5p33l lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy m7kcdhid qqulxonm uk7fkibb e7gvnybz hzozrm5t')
+@_documented('dabfdlsn jtokkqqw 2nqllibf aps7hfrx g7fbes2g cxzzmdud 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 5x5dhatz 35flic2x khn5p33l lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy m7kcdhid qqulxonm uk7fkibb e7gvnybz hzozrm5t')
 def lqn(n, z, *, device=_FD_F_special_lqn[0]):
     return _function_call(_F_special_lqn, (('n', n), ('z', z)), (('device', device, _FD_F_special_lqn[0]),))
 
@@ -44313,7 +44406,7 @@ _F_special_jnjnp_zeros = _Function('special.jnjnp_zeros', {})
 _FD_F_special_jnjnp_zeros = (None,)
 
 
-@_documented('gxpzvahn s7u6qkbu qsj3pveo qur6n34c 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi gmhr3lga lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy vrnrictl mkmljnni umtamxcs gnum67rm knjjlgno cevjulfu ukuko6qs go2s3m5s 4me7tdcm')
+@_documented('gxpzvahn s7u6qkbu sxoxiy2x b7fajdkp 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi gmhr3lga lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy vrnrictl mkmljnni umtamxcs gnum67rm knjjlgno cevjulfu ukuko6qs go2s3m5s 4me7tdcm')
 def jnjnp_zeros(nt, *, device=_FD_F_special_jnjnp_zeros[0]):
     return _function_call(_F_special_jnjnp_zeros, (('nt', nt),), (('device', device, _FD_F_special_jnjnp_zeros[0]),))
 
@@ -44337,7 +44430,7 @@ _F_special_legendre_p_all = _Function('special.legendre_p_all', {})
 _FD_F_special_legendre_p_all = (0, None)
 
 
-@_documented('znnkivek 4ryds4tb mgsu4irc 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t fkh5e6qp 35flic2x epvzr44a wcckpook tvir2akz lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe o7bepvep 4676suye 5axl4ley')
+@_documented('znnkivek ny3kqmhj ga3we2en 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t fkh5e6qp 35flic2x epvzr44a wcckpook tvir2akz lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe o7bepvep 4676suye 5axl4ley')
 def legendre_p_all(n, z, *, diff_n=_FD_F_special_legendre_p_all[0], device=_FD_F_special_legendre_p_all[1]):
     return _function_call(_F_special_legendre_p_all, (('n', n), ('z', z)), (('diff_n', diff_n, _FD_F_special_legendre_p_all[0]), ('device', device, _FD_F_special_legendre_p_all[1])))
 
@@ -44353,7 +44446,7 @@ _F_special_assoc_legendre_p_all = _Function('special.assoc_legendre_p_all', {})
 _FD_F_special_assoc_legendre_p_all = (False, 0, None)
 
 
-@_documented('67hxrb7r efy25tu4 ddbcbsee 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t fkh5e6qp i3ei7toi qihzgs7g 35flic2x epvzr44a wmytv7sd mrujpnme wz7xvhq3 u3sqidxe chwvgr3c wcckpook tvir2akz lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe o7bepvep 4676suye 5axl4ley')
+@_documented('67hxrb7r efy25tu4 vqwwsr35 z7hn7q6o 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t fkh5e6qp i3ei7toi qihzgs7g 35flic2x epvzr44a wmytv7sd mrujpnme wz7xvhq3 u3sqidxe chwvgr3c wcckpook tvir2akz lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe o7bepvep 4676suye 5axl4ley')
 def assoc_legendre_p_all(n, m, z, *, branch_cut=None, norm=_FD_F_special_assoc_legendre_p_all[0], diff_n=_FD_F_special_assoc_legendre_p_all[1], device=_FD_F_special_assoc_legendre_p_all[2]):
     return _function_call(_F_special_assoc_legendre_p_all, (('n', n), ('m', m), ('z', z), ('branch_cut', branch_cut)), (('norm', norm, _FD_F_special_assoc_legendre_p_all[0]), ('diff_n', diff_n, _FD_F_special_assoc_legendre_p_all[1]), ('device', device, _FD_F_special_assoc_legendre_p_all[2])))
 
@@ -44369,7 +44462,7 @@ _F_special_sph_legendre_p_all = _Function('special.sph_legendre_p_all', {})
 _FD_F_special_sph_legendre_p_all = (0, None)
 
 
-@_documented('nf5dhf3d 6hwbeb37 wssg3ogb 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t fkh5e6qp i3ei7toi qihzgs7g s6i6pbwg 7qybgfqi wcckpook tvir2akz lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe o7bepvep 4676suye 5axl4ley')
+@_documented('nf5dhf3d 6hwbeb37 odheueol c6fmkln6 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t fkh5e6qp i3ei7toi qihzgs7g s6i6pbwg 7qybgfqi wcckpook tvir2akz lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 czttygoe o7bepvep 4676suye 5axl4ley')
 def sph_legendre_p_all(n, m, theta, *, diff_n=_FD_F_special_sph_legendre_p_all[0], device=_FD_F_special_sph_legendre_p_all[1]):
     return _function_call(_F_special_sph_legendre_p_all, (('n', n), ('m', m), ('theta', theta)), (('diff_n', diff_n, _FD_F_special_sph_legendre_p_all[0]), ('device', device, _FD_F_special_sph_legendre_p_all[1])))
 
@@ -44385,7 +44478,7 @@ _F_special_sph_harm_y_all = _Function('special.sph_harm_y_all', {}, omits=('grad
 _FD_F_special_sph_harm_y_all = (0, None)
 
 
-@_documented('ht4mmf5d wnelpioc xwusdvcv 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t fkh5e6qp i3ei7toi qihzgs7g s6i6pbwg 7qybgfqi qwscq2pb 7u4nitoh wcckpook tvir2akz lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy j2zsztqi czttygoe 223etmuv szn4fwqi snyiiukm 6xlum5in i4h6rprt 6z4xqt5d')
+@_documented('ht4mmf5d wnelpioc yq2bbqi6 m5wt2fh5 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t fkh5e6qp i3ei7toi qihzgs7g s6i6pbwg 7qybgfqi qwscq2pb 7u4nitoh wcckpook tvir2akz lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy j2zsztqi czttygoe 223etmuv szn4fwqi snyiiukm 6xlum5in i4h6rprt 6z4xqt5d')
 def sph_harm_y_all(n, m, theta, phi, *, diff_n=_FD_F_special_sph_harm_y_all[0], device=_FD_F_special_sph_harm_y_all[1]):
     return _function_call(_F_special_sph_harm_y_all, (('n', n), ('m', m), ('theta', theta), ('phi', phi)), (('diff_n', diff_n, _FD_F_special_sph_harm_y_all[0]), ('device', device, _FD_F_special_sph_harm_y_all[1])))
 
@@ -44524,7 +44617,7 @@ _F_special_pro_cv_seq = _Function('special.pro_cv_seq', {})
 _FD_F_special_pro_cv_seq = (None,)
 
 
-@_documented('ghktttei byol4oby 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi 3j5pyyrz 7h2nwr6t qnc2y5un g6lbdwjw oq734pkg lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu 3d33mcvb')
+@_documented('ghktttei icyjghun xn3xtan7 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi 3j5pyyrz 7h2nwr6t qnc2y5un g6lbdwjw oq734pkg lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu 3d33mcvb')
 def pro_cv_seq(m, n, c, *, device=_FD_F_special_pro_cv_seq[0]):
     return _function_call(_F_special_pro_cv_seq, (('m', m), ('n', n), ('c', c)), (('device', device, _FD_F_special_pro_cv_seq[0]),))
 
@@ -44532,7 +44625,7 @@ _F_special_obl_cv_seq = _Function('special.obl_cv_seq', {})
 _FD_F_special_obl_cv_seq = (None,)
 
 
-@_documented('et7655p7 o2y7zm3g 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi 3j5pyyrz 7h2nwr6t qnc2y5un g6lbdwjw oq734pkg lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu 3d33mcvb')
+@_documented('et7655p7 iurjurcp 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi 3j5pyyrz 7h2nwr6t qnc2y5un g6lbdwjw oq734pkg lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu 3d33mcvb')
 def obl_cv_seq(m, n, c, *, device=_FD_F_special_obl_cv_seq[0]):
     return _function_call(_F_special_obl_cv_seq, (('m', m), ('n', n), ('c', c)), (('device', device, _FD_F_special_obl_cv_seq[0]),))
 
@@ -44540,7 +44633,7 @@ _F_special_mathieu_even_coef = _Function('special.mathieu_even_coef', {})
 _FD_F_special_mathieu_even_coef = (None,)
 
 
-@_documented('ejtmeou3 uaxengil aqb6g6zd 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi 6yb5jsfl oaabc744 x35665fv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu huca5fhm')
+@_documented('ejtmeou3 uaxengil 7q32n2dt wdh7nfyz 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi 6yb5jsfl oaabc744 x35665fv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu huca5fhm')
 def mathieu_even_coef(m, q, *, device=_FD_F_special_mathieu_even_coef[0]):
     return _function_call(_F_special_mathieu_even_coef, (('m', m), ('q', q)), (('device', device, _FD_F_special_mathieu_even_coef[0]),))
 
@@ -44548,7 +44641,7 @@ _F_special_mathieu_odd_coef = _Function('special.mathieu_odd_coef', {})
 _FD_F_special_mathieu_odd_coef = (None,)
 
 
-@_documented('ssw5jnd7 hj2ee5nr 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi mftmmf5i oaabc744 x35665fv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu huca5fhm')
+@_documented('ssw5jnd7 asrojawy fmrtte2e 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi mftmmf5i oaabc744 x35665fv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu huca5fhm')
 def mathieu_odd_coef(m, q, *, device=_FD_F_special_mathieu_odd_coef[0]):
     return _function_call(_F_special_mathieu_odd_coef, (('m', m), ('q', q)), (('device', device, _FD_F_special_mathieu_odd_coef[0]),))
 
@@ -44580,7 +44673,7 @@ _F_special_ber_zeros = _Function('special.ber_zeros', {})
 _FD_F_special_ber_zeros = (None,)
 
 
-@_documented('ielh44up 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('nt7qstzb 6cgcv3ul 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def ber_zeros(nt, *, device=_FD_F_special_ber_zeros[0]):
     return _function_call(_F_special_ber_zeros, (('nt', nt),), (('device', device, _FD_F_special_ber_zeros[0]),))
 
@@ -44588,7 +44681,7 @@ _F_special_bei_zeros = _Function('special.bei_zeros', {})
 _FD_F_special_bei_zeros = (None,)
 
 
-@_documented('q6ypumne 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('g7hwmnkf 6cgcv3ul 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def bei_zeros(nt, *, device=_FD_F_special_bei_zeros[0]):
     return _function_call(_F_special_bei_zeros, (('nt', nt),), (('device', device, _FD_F_special_bei_zeros[0]),))
 
@@ -44596,7 +44689,7 @@ _F_special_ker_zeros = _Function('special.ker_zeros', {})
 _FD_F_special_ker_zeros = (None,)
 
 
-@_documented('3j7eidyn 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('suf242cm 6cgcv3ul 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def ker_zeros(nt, *, device=_FD_F_special_ker_zeros[0]):
     return _function_call(_F_special_ker_zeros, (('nt', nt),), (('device', device, _FD_F_special_ker_zeros[0]),))
 
@@ -44604,7 +44697,7 @@ _F_special_kei_zeros = _Function('special.kei_zeros', {})
 _FD_F_special_kei_zeros = (None,)
 
 
-@_documented('cyy3yhp7 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('lic3lh5c 6cgcv3ul 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def kei_zeros(nt, *, device=_FD_F_special_kei_zeros[0]):
     return _function_call(_F_special_kei_zeros, (('nt', nt),), (('device', device, _FD_F_special_kei_zeros[0]),))
 
@@ -44612,7 +44705,7 @@ _F_special_berp_zeros = _Function('special.berp_zeros', {})
 _FD_F_special_berp_zeros = (None,)
 
 
-@_documented('3onr7cey jpqupq2a 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('3onr7cey pmlgokd6 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def berp_zeros(nt, *, device=_FD_F_special_berp_zeros[0]):
     return _function_call(_F_special_berp_zeros, (('nt', nt),), (('device', device, _FD_F_special_berp_zeros[0]),))
 
@@ -44620,7 +44713,7 @@ _F_special_beip_zeros = _Function('special.beip_zeros', {})
 _FD_F_special_beip_zeros = (None,)
 
 
-@_documented('vv4rh7p7 vhr27aau 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('vv4rh7p7 nqyz7if7 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def beip_zeros(nt, *, device=_FD_F_special_beip_zeros[0]):
     return _function_call(_F_special_beip_zeros, (('nt', nt),), (('device', device, _FD_F_special_beip_zeros[0]),))
 
@@ -44628,7 +44721,7 @@ _F_special_kerp_zeros = _Function('special.kerp_zeros', {})
 _FD_F_special_kerp_zeros = (None,)
 
 
-@_documented('pxb7o7un w3yuqyge 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('pxb7o7un cmytikva 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def kerp_zeros(nt, *, device=_FD_F_special_kerp_zeros[0]):
     return _function_call(_F_special_kerp_zeros, (('nt', nt),), (('device', device, _FD_F_special_kerp_zeros[0]),))
 
@@ -44636,7 +44729,7 @@ _F_special_keip_zeros = _Function('special.keip_zeros', {})
 _FD_F_special_keip_zeros = (None,)
 
 
-@_documented('aejzgk53 gkuzdz6l 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
+@_documented('aejzgk53 rc57x3wb 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 r6i3wnxu umtamxcs')
 def keip_zeros(nt, *, device=_FD_F_special_keip_zeros[0]):
     return _function_call(_F_special_keip_zeros, (('nt', nt),), (('device', device, _FD_F_special_keip_zeros[0]),))
 
@@ -44644,7 +44737,7 @@ _F_special_kelvin_zeros = _Function('special.kelvin_zeros', {})
 _FD_F_special_kelvin_zeros = (None,)
 
 
-@_documented('ycj2fpkf 5lpsk4vp 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy 52u3j3h6 vpga5wf4 7pmvyumm rezsvkv2 4hstrzfg oqhipcl4 enm7itio tk4wxrel m6l4ynnt nb3eayzg 4vesvtaq nc7ons5e hwfde3zm dpt3oxyw zwat47ut 5luw5pgx e3hzvmmn')
+@_documented('ycj2fpkf oaqo4qsh 7fqihwqs 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy 52u3j3h6 vpga5wf4 7pmvyumm rezsvkv2 4hstrzfg oqhipcl4 enm7itio tk4wxrel m6l4ynnt nb3eayzg 4vesvtaq nc7ons5e hwfde3zm dpt3oxyw zwat47ut 5luw5pgx e3hzvmmn')
 def kelvin_zeros(nt, *, device=_FD_F_special_kelvin_zeros[0]):
     return _function_call(_F_special_kelvin_zeros, (('nt', nt),), (('device', device, _FD_F_special_kelvin_zeros[0]),))
 
@@ -44652,7 +44745,7 @@ _F_special_erf_zeros = _Function('special.erf_zeros', {})
 _FD_F_special_erf_zeros = (None,)
 
 
-@_documented('2hz75vok 6gm53gif 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 ja2sjg4r umtamxcs')
+@_documented('2hz75vok stadb5qt kpez4jzx 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 ja2sjg4r umtamxcs')
 def erf_zeros(nt, *, device=_FD_F_special_erf_zeros[0]):
     return _function_call(_F_special_erf_zeros, (('nt', nt),), (('device', device, _FD_F_special_erf_zeros[0]),))
 
@@ -44660,7 +44753,7 @@ _F_special_fresnelc_zeros = _Function('special.fresnelc_zeros', {})
 _FD_F_special_fresnelc_zeros = (None,)
 
 
-@_documented('kejnh22u ajyodsei 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 ja2sjg4r umtamxcs')
+@_documented('kejnh22u cje6g7mb 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 ja2sjg4r umtamxcs')
 def fresnelc_zeros(nt, *, device=_FD_F_special_fresnelc_zeros[0]):
     return _function_call(_F_special_fresnelc_zeros, (('nt', nt),), (('device', device, _FD_F_special_fresnelc_zeros[0]),))
 
@@ -44668,7 +44761,7 @@ _F_special_fresnels_zeros = _Function('special.fresnels_zeros', {})
 _FD_F_special_fresnels_zeros = (None,)
 
 
-@_documented('3q77aq2v nfvzux7y 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 ja2sjg4r umtamxcs')
+@_documented('3q77aq2v t2xohjfg 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 ja2sjg4r umtamxcs')
 def fresnels_zeros(nt, *, device=_FD_F_special_fresnels_zeros[0]):
     return _function_call(_F_special_fresnels_zeros, (('nt', nt),), (('device', device, _FD_F_special_fresnels_zeros[0]),))
 
@@ -44676,7 +44769,7 @@ _F_special_fresnel_zeros = _Function('special.fresnel_zeros', {})
 _FD_F_special_fresnel_zeros = (None,)
 
 
-@_documented('pqpesuva jzx37me2 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy jcm4xfq5 aja4c5qh 55x43ftt ewdpcwv2 ijouebgl')
+@_documented('pqpesuva b454txwy j3ob5z7q 4oymiquy 7xsph6zn 6r2dzv7n pbt6ayyi 2gg4pd7v lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy jcm4xfq5 aja4c5qh 55x43ftt ewdpcwv2 ijouebgl')
 def fresnel_zeros(nt, *, device=_FD_F_special_fresnel_zeros[0]):
     return _function_call(_F_special_fresnel_zeros, (('nt', nt),), (('device', device, _FD_F_special_fresnel_zeros[0]),))
 
@@ -44684,7 +44777,7 @@ _F_special_roots_chebyc = _Function('special.roots_chebyc', {}, omits=('mu',))
 _FD_F_special_roots_chebyc = (False, None)
 
 
-@_documented('m53sddj6 fnfelr44 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
+@_documented('m53sddj6 qrqvndn7 ov33vu54 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
 def roots_chebyc(n, mu=_FD_F_special_roots_chebyc[0], *, device=_FD_F_special_roots_chebyc[1]):
     return _function_call(_F_special_roots_chebyc, (('n', n),), (('mu', mu, _FD_F_special_roots_chebyc[0]), ('device', device, _FD_F_special_roots_chebyc[1])))
 
@@ -44692,7 +44785,7 @@ _F_special_roots_chebys = _Function('special.roots_chebys', {}, omits=('mu',))
 _FD_F_special_roots_chebys = (False, None)
 
 
-@_documented('7uywmvjy e6uexcfs 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
+@_documented('7uywmvjy qthp3kuz siqgt7op 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
 def roots_chebys(n, mu=_FD_F_special_roots_chebys[0], *, device=_FD_F_special_roots_chebys[1]):
     return _function_call(_F_special_roots_chebys, (('n', n),), (('mu', mu, _FD_F_special_roots_chebys[0]), ('device', device, _FD_F_special_roots_chebys[1])))
 
@@ -44700,7 +44793,7 @@ _F_special_roots_sh_legendre = _Function('special.roots_sh_legendre', {}, omits=
 _FD_F_special_roots_sh_legendre = (False, None)
 
 
-@_documented('krzhwjt5 6ggf3t57 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
+@_documented('dag3snbw sgdc7qto 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
 def roots_sh_legendre(n, mu=_FD_F_special_roots_sh_legendre[0], *, device=_FD_F_special_roots_sh_legendre[1]):
     return _function_call(_F_special_roots_sh_legendre, (('n', n),), (('mu', mu, _FD_F_special_roots_sh_legendre[0]), ('device', device, _FD_F_special_roots_sh_legendre[1])))
 
@@ -44708,7 +44801,7 @@ _F_special_roots_sh_chebyt = _Function('special.roots_sh_chebyt', {}, omits=('mu
 _FD_F_special_roots_sh_chebyt = (False, None)
 
 
-@_documented('byiboc4p tuktyglt 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
+@_documented('byiboc4p vft3msun 7s4skk74 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
 def roots_sh_chebyt(n, mu=_FD_F_special_roots_sh_chebyt[0], *, device=_FD_F_special_roots_sh_chebyt[1]):
     return _function_call(_F_special_roots_sh_chebyt, (('n', n),), (('mu', mu, _FD_F_special_roots_sh_chebyt[0]), ('device', device, _FD_F_special_roots_sh_chebyt[1])))
 
@@ -44716,7 +44809,7 @@ _F_special_roots_sh_chebyu = _Function('special.roots_sh_chebyu', {}, omits=('mu
 _FD_F_special_roots_sh_chebyu = (False, None)
 
 
-@_documented('hskg75up q2l4xpsc 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
+@_documented('hskg75up umjcjaq5 h5otyx2h 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
 def roots_sh_chebyu(n, mu=_FD_F_special_roots_sh_chebyu[0], *, device=_FD_F_special_roots_sh_chebyu[1]):
     return _function_call(_F_special_roots_sh_chebyu, (('n', n),), (('mu', mu, _FD_F_special_roots_sh_chebyu[0]), ('device', device, _FD_F_special_roots_sh_chebyu[1])))
 
@@ -44724,7 +44817,7 @@ _F_special_roots_sh_jacobi = _Function('special.roots_sh_jacobi', {}, omits=('mu
 _FD_F_special_roots_sh_jacobi = (False, None)
 
 
-@_documented('jcta5nfz zhcysxfj ii7wl4ke 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh ms2ay643 c2kxmzm7 mw2q2scv xd2lkcav 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
+@_documented('jcta5nfz numhtrer akgeqzno 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t 3ywokzoh ms2ay643 c2kxmzm7 mw2q2scv xd2lkcav 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
 def roots_sh_jacobi(n, p1, q1, mu=_FD_F_special_roots_sh_jacobi[0], *, device=_FD_F_special_roots_sh_jacobi[1]):
     return _function_call(_F_special_roots_sh_jacobi, (('n', n), ('p1', p1), ('q1', q1)), (('mu', mu, _FD_F_special_roots_sh_jacobi[0]), ('device', device, _FD_F_special_roots_sh_jacobi[1])))
 
@@ -44756,7 +44849,7 @@ _F_special_lmbda = _Function('special.lmbda', {})
 _FD_F_special_lmbda = (None,)
 
 
-@_documented('vgqlbt5o 6v2ed656 usnu4dfp 4oymiquy 7xsph6zn 6r2dzv7n fziy6bj4 vz37au2y rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy w4ebes2p dbbai2vv cnzqgcky cylutrip xxl2zjdb')
+@_documented('vgqlbt5o cwh7mccf 7yhi7ux2 4oymiquy 7xsph6zn 6r2dzv7n fziy6bj4 vz37au2y rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy w4ebes2p dbbai2vv cnzqgcky cylutrip xxl2zjdb')
 def lmbda(v, x, *, device=_FD_F_special_lmbda[0]):
     return _function_call(_F_special_lmbda, (('v', v), ('x', x)), (('device', device, _FD_F_special_lmbda[0]),))
 
@@ -44764,7 +44857,7 @@ _F_special_riccati_jn = _Function('special.riccati_jn', {})
 _FD_F_special_riccati_jn = (None,)
 
 
-@_documented('suyjhyyu wh5q3t6e 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t xk4ada2u rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy yrwmikgh tcl46qyw y3cah4li v5tcvwan 3g3li42r')
+@_documented('suyjhyyu f3755fb3 d4aeslnc 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t xk4ada2u rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy yrwmikgh tcl46qyw y3cah4li v5tcvwan 3g3li42r')
 def riccati_jn(n, x, *, device=_FD_F_special_riccati_jn[0]):
     return _function_call(_F_special_riccati_jn, (('n', n), ('x', x)), (('device', device, _FD_F_special_riccati_jn[0]),))
 
@@ -44772,7 +44865,7 @@ _F_special_riccati_yn = _Function('special.riccati_yn', {})
 _FD_F_special_riccati_yn = (None,)
 
 
-@_documented('l3odbnn6 yrvvz475 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t xk4ada2u rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy j5eq3qj3 rytoujog y3cah4li vc5p5gte gopfrcwm')
+@_documented('l3odbnn6 7honaltn q3lzd5qq 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t xk4ada2u rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy j5eq3qj3 rytoujog y3cah4li vc5p5gte gopfrcwm')
 def riccati_yn(n, x, *, device=_FD_F_special_riccati_yn[0]):
     return _function_call(_F_special_riccati_yn, (('n', n), ('x', x)), (('device', device, _FD_F_special_riccati_yn[0]),))
 
@@ -44780,7 +44873,7 @@ _F_special_pbdv_seq = _Function('special.pbdv_seq', {})
 _FD_F_special_pbdv_seq = (None,)
 
 
-@_documented('sogr4xhk nutsfcyq ldggkd2v 4oymiquy 7xsph6zn 6r2dzv7n fziy6bj4 ffmiyasg rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy ge6une3k 635o5qlo qaxlgnzt pf5omgxg lptmw3sc')
+@_documented('sogr4xhk t3dwnfch 6syotie2 4oymiquy 7xsph6zn 6r2dzv7n fziy6bj4 ffmiyasg rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy ge6une3k 635o5qlo qaxlgnzt pf5omgxg lptmw3sc')
 def pbdv_seq(v, x, *, device=_FD_F_special_pbdv_seq[0]):
     return _function_call(_F_special_pbdv_seq, (('v', v), ('x', x)), (('device', device, _FD_F_special_pbdv_seq[0]),))
 
@@ -44788,7 +44881,7 @@ _F_special_pbvv_seq = _Function('special.pbvv_seq', {})
 _FD_F_special_pbvv_seq = (None,)
 
 
-@_documented('6o3ra6vp kkk52zc7 4oymiquy 7xsph6zn 6r2dzv7n fziy6bj4 ffmiyasg rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy ge6une3k 635o5qlo qaxlgnzt pf5omgxg lptmw3sc')
+@_documented('6o3ra6vp r4f26xm2 4oymiquy 7xsph6zn 6r2dzv7n fziy6bj4 ffmiyasg rjkqgfd4 kejq2ksv lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy ge6une3k 635o5qlo qaxlgnzt pf5omgxg lptmw3sc')
 def pbvv_seq(v, x, *, device=_FD_F_special_pbvv_seq[0]):
     return _function_call(_F_special_pbvv_seq, (('v', v), ('x', x)), (('device', device, _FD_F_special_pbvv_seq[0]),))
 
@@ -44796,7 +44889,7 @@ _F_special_pbdn_seq = _Function('special.pbdn_seq', {})
 _FD_F_special_pbdn_seq = (None,)
 
 
-@_documented('sujzlv34 q3vmx2fy ehai6sv6 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t i5p64akh 35flic2x yeo237le lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy ge6une3k vy7k6tmq qaxlgnzt s3psji4q lptmw3sc')
+@_documented('sujzlv34 hf5a44qu u2mucj5w 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t i5p64akh 35flic2x yeo237le lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy ge6une3k vy7k6tmq qaxlgnzt s3psji4q lptmw3sc')
 def pbdn_seq(n, z, *, device=_FD_F_special_pbdn_seq[0]):
     return _function_call(_F_special_pbdn_seq, (('n', n), ('z', z)), (('device', device, _FD_F_special_pbdn_seq[0]),))
 
@@ -44804,7 +44897,7 @@ _F_special_lqmn = _Function('special.lqmn', {})
 _FD_F_special_lqmn = (None,)
 
 
-@_documented('nx7jbpns 6iwus5hd 5dnglfos ut6nem3v 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi scoeiqyl 7h2nwr6t 5x5dhatz 35flic2x auszvngj lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy dzjpojs4 lmman7vc hrwktyer 2psdk56p nuugjp4g')
+@_documented('nx7jbpns 6iwus5hd 5dnglfos 4yp4eavd clqvgsgw 4oymiquy 7xsph6zn 6r2dzv7n i3ei7toi scoeiqyl 7h2nwr6t 5x5dhatz 35flic2x auszvngj lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy dzjpojs4 lmman7vc hrwktyer 2psdk56p nuugjp4g')
 def lqmn(m, n, z, *, device=_FD_F_special_lqmn[0]):
     return _function_call(_F_special_lqmn, (('m', m), ('n', n), ('z', z)), (('device', device, _FD_F_special_lqmn[0]),))
 
@@ -45204,7 +45297,7 @@ _F_special_roots_jacobi = _Function('special.roots_jacobi', {}, omits=('mu',))
 _FD_F_special_roots_jacobi = (False, None)
 
 
-@_documented('wi7lwimn b7he4tgp 3hlzqifg jbhuyc55 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b kgfox3xn o2bubhup y7qa6to5 x524qton 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
+@_documented('wi7lwimn b7he4tgp 3hlzqifg ozxj63y6 ftxejq25 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b kgfox3xn o2bubhup y7qa6to5 x524qton 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
 def roots_jacobi(n, alpha, beta, mu=_FD_F_special_roots_jacobi[0], *, device=_FD_F_special_roots_jacobi[1]):
     return _function_call(_F_special_roots_jacobi, (('n', n), ('alpha', alpha), ('beta', beta)), (('mu', mu, _FD_F_special_roots_jacobi[0]), ('device', device, _FD_F_special_roots_jacobi[1])))
 
@@ -45212,7 +45305,7 @@ _F_special_roots_gegenbauer = _Function('special.roots_gegenbauer', {}, omits=('
 _FD_F_special_roots_gegenbauer = (False, None)
 
 
-@_documented('i5two3h2 6amoax4s ofsqnida flrxqkfq 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b kgfox3xn o2bubhup 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
+@_documented('i5two3h2 6amoax4s m3x2qwyz yvnuh4vm rvdxpagd 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b kgfox3xn o2bubhup 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe zm4sufs7')
 def roots_gegenbauer(n, alpha, mu=_FD_F_special_roots_gegenbauer[0], *, device=_FD_F_special_roots_gegenbauer[1]):
     return _function_call(_F_special_roots_gegenbauer, (('n', n), ('alpha', alpha)), (('mu', mu, _FD_F_special_roots_gegenbauer[0]), ('device', device, _FD_F_special_roots_gegenbauer[1])))
 
@@ -45220,7 +45313,7 @@ _F_special_roots_genlaguerre = _Function('special.roots_genlaguerre', {}, omits=
 _FD_F_special_roots_genlaguerre = (False, None)
 
 
-@_documented('qb4vovyb fwxzw7nl 7ce4ecql q5alag2r 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b kgfox3xn o2bubhup 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe ng2l66l2')
+@_documented('qb4vovyb fwxzw7nl ni6tpcxg dr44rczy 45ci2sjy 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b kgfox3xn o2bubhup 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe ng2l66l2')
 def roots_genlaguerre(n, alpha, mu=_FD_F_special_roots_genlaguerre[0], *, device=_FD_F_special_roots_genlaguerre[1]):
     return _function_call(_F_special_roots_genlaguerre, (('n', n), ('alpha', alpha)), (('mu', mu, _FD_F_special_roots_genlaguerre[0]), ('device', device, _FD_F_special_roots_genlaguerre[1])))
 
@@ -45228,7 +45321,7 @@ _F_special_roots_laguerre = _Function('special.roots_laguerre', {}, omits=('mu',
 _FD_F_special_roots_laguerre = (False, None)
 
 
-@_documented('vsg4z5ia 2kozf7vy s5meq25i 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe fyjgyxzs')
+@_documented('vsg4z5ia wonuzdpz mur6nc4q fglw4c6a 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe fyjgyxzs')
 def roots_laguerre(n, mu=_FD_F_special_roots_laguerre[0], *, device=_FD_F_special_roots_laguerre[1]):
     return _function_call(_F_special_roots_laguerre, (('n', n),), (('mu', mu, _FD_F_special_roots_laguerre[0]), ('device', device, _FD_F_special_roots_laguerre[1])))
 
@@ -45236,7 +45329,7 @@ _F_special_roots_hermite = _Function('special.roots_hermite', {}, omits=('mu',))
 _FD_F_special_roots_hermite = (False, None)
 
 
-@_documented('jpemagzp p23tydzx hfcg4567 6kdy7tj2 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe nbsm7v6i')
+@_documented('jpemagzp p23tydzx ka4r2w6t ycuqzvnv 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe nbsm7v6i')
 def roots_hermite(n, mu=_FD_F_special_roots_hermite[0], *, device=_FD_F_special_roots_hermite[1]):
     return _function_call(_F_special_roots_hermite, (('n', n),), (('mu', mu, _FD_F_special_roots_hermite[0]), ('device', device, _FD_F_special_roots_hermite[1])))
 
@@ -45244,7 +45337,7 @@ _F_special_roots_hermitenorm = _Function('special.roots_hermitenorm', {}, omits=
 _FD_F_special_roots_hermitenorm = (False, None)
 
 
-@_documented('fobruqbz vik6siga mcgjywux 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe pnv7jaft')
+@_documented('fobruqbz wrrfg4kv w22ixf6y zthgvnua 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe pnv7jaft')
 def roots_hermitenorm(n, mu=_FD_F_special_roots_hermitenorm[0], *, device=_FD_F_special_roots_hermitenorm[1]):
     return _function_call(_F_special_roots_hermitenorm, (('n', n),), (('mu', mu, _FD_F_special_roots_hermitenorm[0]), ('device', device, _FD_F_special_roots_hermitenorm[1])))
 
@@ -45252,7 +45345,7 @@ _F_special_roots_chebyt = _Function('special.roots_chebyt', {}, omits=('mu',))
 _FD_F_special_roots_chebyt = (False, None)
 
 
-@_documented('qeze5nbb 4fwawwzb qdeiqkvh 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe ukrkscog')
+@_documented('qeze5nbb 4fwawwzb wvnvlivb netrdn5y 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe ukrkscog')
 def roots_chebyt(n, mu=_FD_F_special_roots_chebyt[0], *, device=_FD_F_special_roots_chebyt[1]):
     return _function_call(_F_special_roots_chebyt, (('n', n),), (('mu', mu, _FD_F_special_roots_chebyt[0]), ('device', device, _FD_F_special_roots_chebyt[1])))
 
@@ -45260,7 +45353,7 @@ _F_special_roots_chebyu = _Function('special.roots_chebyu', {}, omits=('mu',))
 _FD_F_special_roots_chebyu = (False, None)
 
 
-@_documented('xvltvsuz 57i743dm gt7o36av 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe 7fskpdqg')
+@_documented('xvltvsuz qni64rn6 c2i5br5l kaxexitt 4oymiquy 7xsph6zn 6r2dzv7n 7h2nwr6t towe3c6b 34u2xebp ntasjn6i lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy fegdlewi cdcs4kd7 q6eha6xi gcnsu7rz jboympbb nvfbxjbe 7fskpdqg')
 def roots_chebyu(n, mu=_FD_F_special_roots_chebyu[0], *, device=_FD_F_special_roots_chebyu[1]):
     return _function_call(_F_special_roots_chebyu, (('n', n),), (('mu', mu, _FD_F_special_roots_chebyu[0]), ('device', device, _FD_F_special_roots_chebyu[1])))
 
@@ -45388,7 +45481,7 @@ _F_special_poly1d_coefficients = _Function('special.poly1d_coefficients', {})
 _FD_F_special_poly1d_coefficients = (False, None, None)
 
 
-@_documented('e72vjcur 7agtczo4 jqt734o3 4oymiquy 7xsph6zn 6r2dzv7n zs4e6tyo paqyhj6y 6oxyn7ik la2jliid scw5p3cs radepkbc lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mthw3bn2 w5pvknbf hw2ampwt d2reyief tvxtqbfx ownqcmcc 7cs3d3c6 mspcrmig db7qhrzz yea45bq2 62w6b2cf jojdxiid 6nq77v54 24tuu6cu exyjrgji')
+@_documented('e72vjcur 4j2nvzns jdv3rytu raemwvfn 4oymiquy 7xsph6zn 6r2dzv7n zs4e6tyo paqyhj6y 6oxyn7ik la2jliid scw5p3cs radepkbc lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mthw3bn2 w5pvknbf hw2ampwt d2reyief tvxtqbfx ownqcmcc 7cs3d3c6 mspcrmig db7qhrzz yea45bq2 62w6b2cf jojdxiid 6nq77v54 24tuu6cu exyjrgji')
 def _poly1d_coefficients(c_or_r, r=_FD_F_special_poly1d_coefficients[0], variable=_FD_F_special_poly1d_coefficients[1], *, device=_FD_F_special_poly1d_coefficients[2]):
     return _function_call(_F_special_poly1d_coefficients, (('c_or_r', c_or_r),), (('r', r, _FD_F_special_poly1d_coefficients[0]), ('variable', variable, _FD_F_special_poly1d_coefficients[1]), ('device', device, _FD_F_special_poly1d_coefficients[2])))
 
@@ -45412,7 +45505,7 @@ _F_special_poly1d_roots = _Function('special.poly1d_roots', {})
 _FD_F_special_poly1d_roots = (None,)
 
 
-@_documented('prvaii5u jzrvss6j s3mooa3i 3tlc6btq 2hupie5o 4oymiquy 7xsph6zn 6r2dzv7n r3ka5gsk zmdhgga5 6qe6usua is45nk7d lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 vz4xgley gpg24qew')
+@_documented('prvaii5u jzrvss6j s3mooa3i lyzwqabi ibb7b54z tozmanhz h4wywuvl 4oymiquy 7xsph6zn 6r2dzv7n r3ka5gsk zmdhgga5 6qe6usua is45nk7d lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 vz4xgley gpg24qew')
 def _poly1d_roots(coef, nodes=None, *, device=_FD_F_special_poly1d_roots[0]):
     return _function_call(_F_special_poly1d_roots, (('coef', coef), ('nodes', nodes)), (('device', device, _FD_F_special_poly1d_roots[0]),))
 
@@ -45420,7 +45513,7 @@ _F_special_poly1d_order = _Function('special.poly1d_order', {})
 _FD_F_special_poly1d_order = (None,)
 
 
-@_documented('hwxod3f3 npn2yqbw 4oymiquy 7xsph6zn 6r2dzv7n r3ka5gsk zmdhgga5 lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 xdatqihu lcht5wc3')
+@_documented('kmemq6bf rxdwhkil 4oymiquy 7xsph6zn 6r2dzv7n r3ka5gsk zmdhgga5 lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 xdatqihu lcht5wc3')
 def _poly1d_order(coef, *, device=_FD_F_special_poly1d_order[0]):
     return _function_call(_F_special_poly1d_order, (('coef', coef),), (('device', device, _FD_F_special_poly1d_order[0]),))
 
@@ -45508,7 +45601,7 @@ _F_special_poly1d_weight_func = _Function('special.poly1d_weight_func', {})
 _FD_F_special_poly1d_weight_func = (False, None)
 
 
-@_documented('i4f4ut3s 5w2gbjsr anpsrebb u3tjefd5 hg3rqsyl 4oymiquy 7xsph6zn 6r2dzv7n yql3i4yz r5bdoivb oshw4eth eyagf3is 32ocpefd k3afq6vj uqailgfu lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 gcnsu7rz gj2nrcl4')
+@_documented('i4f4ut3s 5w2gbjsr anpsrebb v34czw5q hhb24esa lrxnh4ei 4oymiquy 7xsph6zn 6r2dzv7n yql3i4yz r5bdoivb oshw4eth eyagf3is 32ocpefd k3afq6vj uqailgfu lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 gcnsu7rz gj2nrcl4')
 def _poly1d_weight_func(x, evaluation=None, *, derivative=_FD_F_special_poly1d_weight_func[0], device=_FD_F_special_poly1d_weight_func[1]):
     return _function_call(_F_special_poly1d_weight_func, (('x', x), ('evaluation', evaluation)), (('derivative', derivative, _FD_F_special_poly1d_weight_func[0]), ('device', device, _FD_F_special_poly1d_weight_func[1])))
 
@@ -45524,7 +45617,7 @@ _F_special_poly1d_equal = _Function('special.poly1d_equal', {}, texts={'equal': 
 _FD_F_special_poly1d_equal = (None,)
 
 
-@_documented('lmgjxhxh vtqks44u 4oymiquy 7xsph6zn 6r2dzv7n r3ka5gsk zmdhgga5 uqzcrba4 fojkzbkw lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 f5nqo572 gxvp5drd')
+@_documented('4zpyvlps ksv3ucmh 4oymiquy 7xsph6zn 6r2dzv7n r3ka5gsk zmdhgga5 uqzcrba4 fojkzbkw lgfk4vta fmzd6ew3 lvajsxvg 4oymiquy i6mn2qea jbcwlndy mec22lu2 f5nqo572 gxvp5drd')
 def _poly1d_equal(coef, other, *, device=_FD_F_special_poly1d_equal[0]):
     return _function_call(_F_special_poly1d_equal, (('coef', coef), ('other', other)), (('device', device, _FD_F_special_poly1d_equal[0]),))
 
@@ -98340,7 +98433,8 @@ class spatial_Rectangle(_FittedObject):
     def volume(self):
         """
         The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of
-        the axes. float64, with what the object holds.
+        the axes. float64. The rectangle's few bounds are kept on the host, and the volume is a number made there,
+        with what the object holds.
         """
         return _rectangle_volume(maxes=self.maxes, mins=self.mins, device=self.device)
 
@@ -98349,7 +98443,8 @@ class spatial_Rectangle(_FittedObject):
         The two hyperrectangles a hyperrectangle is cut into at the position split along axis d
         (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below
         split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis
-        exchanged where they cross. Raises IndexError for an axis the rectangle has not, with what the object holds.
+        exchanged where they cross. Raises IndexError for an axis the rectangle has not. The bounds of the three
+        rectangles, a few numbers each, are kept on the host, with what the object holds.
         """
         return _rectangle_split(maxes=self.maxes, mins=self.mins, d=d, split=split, device=self.device)
 
@@ -98357,7 +98452,8 @@ class spatial_Rectangle(_FittedObject):
         """
         The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point):
         the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on
-        every device, with what the object holds.
+        every device. The rectangle's few bounds are kept on the host; the points are read, and the distances stay,
+        where x lies, with what the object holds.
         """
         return _rectangle_min_distance_point(maxes=self.maxes, mins=self.mins, x=x, p=p, device=self.device)
 
@@ -98365,7 +98461,8 @@ class spatial_Rectangle(_FittedObject):
         """
         The greatest Minkowski distance from points to a point of a hyperrectangle
         (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound.
-        float64, the same bits on every device, with what the object holds.
+        float64, the same bits on every device. The rectangle's few bounds are kept on the host; the points are
+        read, and the distances stay, where x lies, with what the object holds.
         """
         return _rectangle_max_distance_point(maxes=self.maxes, mins=self.mins, x=x, p=p, device=self.device)
 
@@ -98373,7 +98470,8 @@ class spatial_Rectangle(_FittedObject):
         """
         The least Minkowski distance between points of two hyperrectangles
         (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows):
-        the norm of the gaps between them along the axes, 0 where they overlap. float64, with what the object holds.
+        the norm of the gaps between them along the axes, 0 where they overlap. float64. The few bounds of the two
+        are kept on the host, and the distance is a number there, with what the object holds.
         """
         return _rectangle_min_distance_rectangle(maxes=self.maxes, mins=self.mins, other=other, p=p, device=self.device)
 
@@ -98381,7 +98479,8 @@ class spatial_Rectangle(_FittedObject):
         """
         The greatest Minkowski distance between points of two hyperrectangles
         (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows):
-        the norm of the widest reach along each axis. float64, with what the object holds.
+        the norm of the widest reach along each axis. float64. The few bounds of the two are kept on the host, and
+        the distance is a number there, with what the object holds.
         """
         return _rectangle_max_distance_rectangle(maxes=self.maxes, mins=self.mins, other=other, p=p, device=self.device)
 
@@ -98942,8 +99041,8 @@ class special_poly1d(_FittedObject):
     @property
     def order(self):
         """
-        The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0, with what the object
-        holds.
+        The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. It is a count, made on
+        the host from the coefficients, with what the object holds.
         """
         return _poly1d_order(coef=self.coef, device=self.device)
 
@@ -98953,8 +99052,10 @@ class special_poly1d(_FittedObject):
         The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to
         poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the
         real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of
-        them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in
-        coef, refused where roots meet, with what the object holds.
+        them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots
+        there are, is counted on the host, so the coefficients are read there; the roots are found on the call's
+        device. In a session the roots have a gradient in coef, refused where roots meet, with what the object
+        holds.
         """
         return _poly1d_roots(coef=self.coef, nodes=self.nodes, device=self.device)
 
@@ -98964,8 +99065,10 @@ class special_poly1d(_FittedObject):
         The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to
         poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the
         real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of
-        them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in
-        coef, refused where roots meet, with what the object holds.
+        them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots
+        there are, is counted on the host, so the coefficients are read there; the roots are found on the call's
+        device. In a session the roots have a gradient in coef, refused where roots meet, with what the object
+        holds.
         """
         return _poly1d_roots(coef=self.coef, nodes=self.nodes, device=self.device)
 
@@ -99055,8 +99158,8 @@ class special_poly1d(_FittedObject):
 
     def equal(self, other):
         """
-        Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count, with what the
-        object holds.
+        Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. The degrees are
+        counted first, on the host, where both are read, with what the object holds.
         """
         return _poly1d_equal(coef=self.coef, other=other, device=self.device)
 
@@ -99065,8 +99168,8 @@ class special_poly1d(_FittedObject):
         The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls
         weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's
         evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none.
-        derivative=True answers its derivative in x. In a session it has a gradient in x, with what the object
-        holds.
+        derivative=True answers its derivative in x. The evaluation names the polynomial's family and is read on the
+        host; x is read where it lies. In a session it has a gradient in x, with what the object holds.
         """
         return _poly1d_weight_func(x=x, evaluation=self.evaluation, derivative=derivative, device=self.device)
 

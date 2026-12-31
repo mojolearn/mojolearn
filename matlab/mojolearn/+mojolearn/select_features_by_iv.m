@@ -1,5 +1,5 @@
 function varargout = select_features_by_iv(varargin)
-%SELECT_FEATURES_BY_IV  The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).
+%SELECT_FEATURES_BY_IV  The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv). The binning is an object kept on the host, and the list of features is answered there.
 %   [indices] = mojolearn.select_features_by_iv(binning, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     binning: an array (F64). The binning woe_binning returned.

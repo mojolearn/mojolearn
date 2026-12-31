@@ -1,5 +1,5 @@
 function varargout = pbdn_seq(varargin)
-%PBDN_SEQ  The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
+%PBDN_SEQ  The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. n and z are single numbers, read on the host: n says how long the answers are. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
 %   [dv, dp] = mojolearn.special.pbdn_seq(n, z, Name, Value, ...)
 %   Arguments that are not text may be given by position, in this order; every one by name.
 %     n: an array (F32/F64). The last order, one whole number.

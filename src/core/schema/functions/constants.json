@@ -10,7 +10,7 @@
       "entry_result": true, "dims": {}, "arrays": []
     },
     "arrays": {
-      "values": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "device_read": ["F64"], "dtype_pack": {"int": 10}, "doc": "The values, an array of any shape or a number."}
+      "values": {"role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "device_read": ["F32", "F64", "I32"], "dtype_pack": {"int": 10}, "doc": "The values, an array of any shape or a number."}
     },
     "params": {
       "key": {"type": "ignored", "required": true, "default": null, "kind_texts": ["TypeError: mojolearn.constants: key must be a string, got int", "TypeError: mojolearn.constants: key must be a string, got float", "TypeError: mojolearn.constants: key must be a string, got bool", "", "TypeError: mojolearn.constants: key must be a string, got NoneType"], "stage": "construct", "value": "str", "doc": "The constant's name in physical_constants, such as 'proton mass'. A name that is not there is refused with those nearest to it."},

@@ -7014,7 +7014,7 @@ func SurvivalAddCovariateToTimelineDelay(v float64) Option { return With("delay"
 // SurvivalAddCovariateToTimelineCvCols sets cv_cols, an array (F64): The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column.
 func SurvivalAddCovariateToTimelineCvCols(a Array) Option { return withArray("cv_cols", a) }
 
-// SurvivalSchoenfeldResiduals is survival.schoenfeld_residuals: Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
+// SurvivalSchoenfeldResiduals is survival.schoenfeld_residuals: Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld'). params and norm_std, a number a covariate of the fitted model, are read on the host, where the model's coefficients are kept; the rows are read where they lie.
 // Its arrays: x (F64); start (F64); stop (F64); event (F64); params (F64); varianceMatrix (F64); normMean (F64); normStd (F64); weights (F64, nil: not given); strata (F64, nil: not given).
 // Its options: SurvivalSchoenfeldResidualsTies.
 // It returns the function's outputs by name: residuals (data), scaled_residuals (data), rows (data), times (data).
@@ -7043,7 +7043,7 @@ func SurvivalSchoenfeldResiduals(x Array, start Array, stop Array, event Array, 
 // SurvivalSchoenfeldResidualsTies sets ties: The fit's tie handling (Efron's average over a tie group's terms, or Breslow's). One of 'efron', 'breslow'. Default: 'efron'.
 func SurvivalSchoenfeldResidualsTies(v string) Option { return With("ties", Str(v)) }
 
-// SurvivalProportionalHazardTest is survival.proportional_hazard_test: The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic).
+// SurvivalProportionalHazardTest is survival.proportional_hazard_test: The proportional-hazards test of each covariate of a fitted Cox model on (start, stop] rows: the scaled Schoenfeld residuals against a transform of time (lifelines' proportional_hazard_test statistic). params and norm_std, a number a covariate of the fitted model, are read on the host, where the model's coefficients are kept, and the test's few numbers are answered there; the rows are read where they lie.
 // Its arrays: x (F64); start (F64); stop (F64); event (F64); params (F64); varianceMatrix (F64); normMean (F64); normStd (F64); standardErrors (F64); weights (F64, nil: not given); strata (F64, nil: not given).
 // Its options: SurvivalProportionalHazardTestTies, SurvivalProportionalHazardTestTimeTransform.
 // It returns the function's outputs by name: test_statistic (array), p_value (array).
@@ -8390,7 +8390,7 @@ func ClusterComputeOpticsGraphDevice(v string) Option { return With("device", St
 // ClusterComputeOpticsGraphDeviceNone sets device to None.
 func ClusterComputeOpticsGraphDeviceNone() Option { return With("device", None()) }
 
-// ClusterWardTree is cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
+// ClusterWardTree is cluster.ward_tree: The Ward merge tree (scikit-learn's ward_tree): the body of AgglomerativeClustering(linkage='ward', compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.
 // Its arrays: x (F32); connectivity (F32, or a *CSR, nil: not given).
 // Its options: ClusterWardTreeNClusters, ClusterWardTreeReturnDistance, ClusterWardTreeDevice.
 // It returns the function's outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data).
@@ -8427,7 +8427,7 @@ func ClusterWardTreeDevice(v string) Option { return With("device", Str(v)) }
 // ClusterWardTreeDeviceNone sets device to None.
 func ClusterWardTreeDeviceNone() Option { return With("device", None()) }
 
-// ClusterLinkageTree is cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances.
+// ClusterLinkageTree is cluster.linkage_tree: The merge tree of a linkage (scikit-learn's linkage_tree): the body of AgglomerativeClustering(linkage=linkage, metric=affinity, compute_full_tree=True).fit(X). Returns the merges, the connected components, the leaves, the parents (None without a connectivity matrix) and, with return_distance=True, the merge distances. A connectivity matrix is a setting of the model, whose list of edges is made once on the host: one that lies on the device is copied there, and X is read where it lies.
 // Its arrays: x (F32); connectivity (F32, or a *CSR, nil: not given).
 // Its options: ClusterLinkageTreeNClusters, ClusterLinkageTreeLinkage, ClusterLinkageTreeAffinity, ClusterLinkageTreeReturnDistance, ClusterLinkageTreeDevice.
 // It returns the function's outputs by name: children (data), n_connected_components (data), n_leaves (data), parents (data), distances (data).
@@ -9593,7 +9593,7 @@ func CrossVendorOrderedFoldDevice(v string) Option { return With("device", Str(v
 // CrossVendorOrderedFoldDeviceNone sets device to None.
 func CrossVendorOrderedFoldDeviceNone() Option { return With("device", None()) }
 
-// CrossVendorStateHash is cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way.
+// CrossVendorStateHash is cross_vendor.state_hash: SHA-256 (hex) over a trainer state's parameters, m, v and flags buffers, in that order: the step witness the cross-vendor workers compare. Give the state (a dict of the four arrays) or, by keyword, a LanguageModelTrainer made with devices, whose model state is exported from the devices and hashed the same way, on the host.
 // Its arrays: state (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8).
 // Its options: CrossVendorStateHashTrainer.
 // It returns the function's outputs by name: sha256 (data).
@@ -10472,7 +10472,8 @@ func SparseCsgraphMinWeightFullBipartiteMatchingDeviceNone() Option {
 // It returns the function's outputs by name: t (data), y (data), t_events (data), y_events (data), nfev (data), njev (data), nlu (data), status (data), message (data), success (data), ts (data), interpolants (data).
 //
 // Arrays:
-//   - t_span: The interval (t0, tf); tf may be the smaller.
+//   - t_span: The interval (t0, tf); tf may be the smaller. Two numbers of the call: a tensor given
+//     for them, as for t_eval, is read on the host, where the times decide the solver's steps.
 //   - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be
 //     guesses.
 //   - yp0: A guess of dy/dt at t0, of y0's shape; None is 0.
@@ -10562,7 +10563,8 @@ func DaeSolveDaeDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: grad_y0 (data), grad_yp0 (data), grad_args (data).
 //
 // Arrays:
-//   - t_span: The interval (t0, tf); tf may be the smaller.
+//   - t_span: The interval (t0, tf); tf may be the smaller. Two numbers of the call: a tensor given
+//     for them, as for t_eval, is read on the host, where the times decide the solver's steps.
 //   - y0: The state at t0, (n,), or a batch of them, (B, n). Its algebraic components may be
 //     guesses.
 //   - grad_y: The gradient in y, of its shape.
@@ -11594,7 +11596,8 @@ func DatasetsDumpSvmlightFileMultilabel(v bool) Option { return With("multilabel
 // It returns the function's outputs by name: t (data), y (data), t_events (data), y_events (data), nfev (data), status (data), message (data), success (data).
 //
 // Arrays:
-//   - t_span: The interval (t0, tf), tf after t0.
+//   - t_span: The interval (t0, tf), tf after t0. Two numbers of the call: a tensor given for them,
+//     as for t_eval, is read on the host, where the times decide the solver's steps.
 //   - y0: The state at t0, (n,), or a row for each of a batch, (B, n). None is the history's own
 //     state there. Where it differs from that the solution jumps at t0: a delayed state before t0
 //     is the history's, and from t0 on the solution's.
@@ -11685,7 +11688,8 @@ func DdeSolveDdeDeviceNone() Option { return With("device", None()) }
 // It returns the function's outputs by name: grad_y0 (data), grad_args (data), grad_history_args (data).
 //
 // Arrays:
-//   - t_span: The interval (t0, tf), tf after t0.
+//   - t_span: The interval (t0, tf), tf after t0. Two numbers of the call: a tensor given for them,
+//     as for t_eval, is read on the host, where the times decide the solver's steps.
 //   - t_eval: The times to answer at, inside t_span and ascending; None answers at the solver's own
 //     steps, whose ends are the times the solution's derivatives jump at among others.
 //   - grad_y: The gradient in solve_dde's y, (n, len(t_eval)), or (B, n, len(t_eval)) for a batch.
@@ -11884,7 +11888,7 @@ func DecompositionSparseEncodeDevice(v string) Option { return With("device", St
 // DecompositionSparseEncodeDeviceNone sets device to None.
 func DecompositionSparseEncodeDeviceNone() Option { return With("device", None()) }
 
-// DecompositionDictLearning is decomposition.dict_learning: Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+// DecompositionDictLearning is decomposition.dict_learning: Dictionary learning (scikit-learn's dict_learning): the body of DictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_max_iter=method_max_iter).fit_transform(X). Returns the code, the dictionary and the objective at each iteration, and the number of iterations with return_n_iter=True. A dict_init and a code_init are settings of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
 // Its arrays: x (F32); dictInit (F32, nil: not given); codeInit (F32, nil: not given).
 // Its options: DecompositionDictLearningNComponents, DecompositionDictLearningAlpha, DecompositionDictLearningMaxIter, DecompositionDictLearningTol, DecompositionDictLearningMethod, DecompositionDictLearningNJobs, DecompositionDictLearningCallback, DecompositionDictLearningVerbose, DecompositionDictLearningRandomState, DecompositionDictLearningReturnNIter, DecompositionDictLearningPositiveDict, DecompositionDictLearningPositiveCode, DecompositionDictLearningMethodMaxIter, DecompositionDictLearningDevice.
 // It returns the function's outputs by name: code (data), dictionary (data), errors (data), n_iter (data).
@@ -11955,7 +11959,7 @@ func DecompositionDictLearningDevice(v string) Option { return With("device", St
 // DecompositionDictLearningDeviceNone sets device to None.
 func DecompositionDictLearningDeviceNone() Option { return With("device", None()) }
 
-// DecompositionDictLearningOnline is decomposition.dict_learning_online: Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). random_state None is the fixed seed 0.
+// DecompositionDictLearningOnline is decomposition.dict_learning_online: Online dictionary learning in mini-batches (scikit-learn's dict_learning_online): the body of MiniBatchDictionaryLearning(n_components, alpha=alpha, ..., fit_algorithm=method, transform_algorithm='lasso_' + method, transform_alpha=alpha).fit(X), then its transform(X) with return_code=True. Returns the code and the dictionary (the dictionary alone with return_code=False). A dict_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
 // Its arrays: x (F32); dictInit (F32, nil: not given).
 // Its options: DecompositionDictLearningOnlineNComponents, DecompositionDictLearningOnlineAlpha, DecompositionDictLearningOnlineMaxIter, DecompositionDictLearningOnlineReturnCode, DecompositionDictLearningOnlineCallback, DecompositionDictLearningOnlineBatchSize, DecompositionDictLearningOnlineVerbose, DecompositionDictLearningOnlineShuffle, DecompositionDictLearningOnlineNJobs, DecompositionDictLearningOnlineMethod, DecompositionDictLearningOnlineRandomState, DecompositionDictLearningOnlinePositiveDict, DecompositionDictLearningOnlinePositiveCode, DecompositionDictLearningOnlineMethodMaxIter, DecompositionDictLearningOnlineTol, DecompositionDictLearningOnlineMaxNoImprovement, DecompositionDictLearningOnlineDevice.
 // It returns the function's outputs by name: code (data), dictionary (data).
@@ -12125,7 +12129,7 @@ func DecompositionNonNegativeFactorizationDevice(v string) Option { return With(
 // DecompositionNonNegativeFactorizationDeviceNone sets device to None.
 func DecompositionNonNegativeFactorizationDeviceNone() Option { return With("device", None()) }
 
-// DecompositionFastica is decomposition.fastica: Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. random_state None is the fixed seed 0.
+// DecompositionFastica is decomposition.fastica: Independent component analysis (scikit-learn's fastica): the body of FastICA(n_components, ...).fit_transform(X). Returns K (the whitening matrix, None without whitening), W (the unmixing matrix: the components are W @ K) and S (the sources, None with compute_sources=False), then X_mean (None without whitening) with return_X_mean=True and the number of iterations with return_n_iter=True. A w_init is a setting of the model, which keeps its settings on the host: one that lies on the device is copied there once, and X is read where it lies. random_state None is the fixed seed 0.
 // Its arrays: x (F32); wInit (F32, nil: not given).
 // Its options: DecompositionFasticaNComponents, DecompositionFasticaAlgorithm, DecompositionFasticaWhiten, DecompositionFasticaFun, DecompositionFasticaFunArgs, DecompositionFasticaMaxIter, DecompositionFasticaTol, DecompositionFasticaWhitenSolver, DecompositionFasticaRandomState, DecompositionFasticaReturnXMean, DecompositionFasticaComputeSources, DecompositionFasticaReturnNIter, DecompositionFasticaDevice.
 // It returns the function's outputs by name: K (data), W (data), S (data), X_mean (data), n_iter (data).
@@ -12962,7 +12966,7 @@ func FeatureSelectionMutualInfoRegressionDevice(v string) Option { return With("
 // FeatureSelectionMutualInfoRegressionDeviceNone sets device to None.
 func FeatureSelectionMutualInfoRegressionDeviceNone() Option { return With("device", None()) }
 
-// FemCreateInterval is fem.create_interval: A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].
+// FemCreateInterval is fem.create_interval: A mesh of nx equal intervals between two points of a line. Returns a Mesh: points (nx + 1, 1), cells (nx, 2), facets (2, 1), the two ends, with facet_tags 1 at the low end and 2 at the high one, and cell_type 'interval'. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the two ends are numbers of the call, and a tensor given for them is read on the host: two numbers. Example: create_interval(2) has points 0, 0.5, 1 and cells [[0, 1], [1, 2]].
 // Its arrays: points (F64, nil: not given).
 // Its options: FemCreateIntervalNx, FemCreateIntervalDevice.
 // It returns the function's outputs by name: points (data), cells (data), facets (data), facet_tags (data), cell_type (data).
@@ -12990,7 +12994,7 @@ func FemCreateIntervalDevice(v string) Option { return With("device", Str(v)) }
 // FemCreateIntervalDeviceNone sets device to None.
 func FemCreateIntervalDeviceNone() Option { return With("device", None()) }
 
-// FemCreateRectangle is fem.create_rectangle: A mesh of a rectangle between two opposite corners, n[0] by n[1] equal boxes, each one quadrilateral or cut in two triangles along a diagonal. Returns a Mesh; the facets are the edges of the boundary, tagged 1 (x low), 2 (x high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. Example: create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].
+// FemCreateRectangle is fem.create_rectangle: A mesh of a rectangle between two opposite corners, n[0] by n[1] equal boxes, each one quadrilateral or cut in two triangles along a diagonal. Returns a Mesh; the facets are the edges of the boundary, tagged 1 (x low), 2 (x high), 3 (y low), 4 (y high). Vertex (i, j) of the grid has the number i + (n[0] + 1) j. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_rectangle([[0, 0], [1, 1]], [1, 1]) has the triangles [[0, 1, 3], [0, 3, 2]].
 // Its arrays: points (F64); n (I64).
 // Its options: FemCreateRectangleCellType, FemCreateRectangleDiagonal, FemCreateRectangleDevice.
 // It returns the function's outputs by name: points (data), cells (data), facets (data), facet_tags (data), cell_type (data).
@@ -13022,7 +13026,7 @@ func FemCreateRectangleDevice(v string) Option { return With("device", Str(v)) }
 // FemCreateRectangleDeviceNone sets device to None.
 func FemCreateRectangleDeviceNone() Option { return With("device", None()) }
 
-// FemCreateBox is fem.create_box: A mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in six tetrahedra around its diagonal from the low corner to the high one, so that neighbours meet face to face. Returns a Mesh; the facets are the faces of the boundary, tagged 1 to 6: x low, x high, y low, y high, z low, z high. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six facets.
+// FemCreateBox is fem.create_box: A mesh of a box between two opposite corners, n[0] by n[1] by n[2] equal boxes, each one hexahedron or cut in six tetrahedra around its diagonal from the low corner to the high one, so that neighbours meet face to face. Returns a Mesh; the facets are the faces of the boundary, tagged 1 to 6: x low, x high, y low, y high, z low, z high. The mesh is made on the library's device and, in a mojolearn.ops Session on a GPU, stays there; the corners and n are numbers of the call, and a tensor given for them is read on the host: a few numbers. Example: create_box([[0, 0, 0], [1, 1, 1]], [1, 1, 1], 'hexahedron') has the one cell [0, 1, 2, 3, 4, 5, 6, 7] and six facets.
 // Its arrays: points (F64); n (I64).
 // Its options: FemCreateBoxCellType, FemCreateBoxDevice.
 // It returns the function's outputs by name: points (data), cells (data), facets (data), facet_tags (data), cell_type (data).
@@ -13211,7 +13215,7 @@ func FemLocateDofsDevice(v string) Option { return With("device", Str(v)) }
 // FemLocateDofsDeviceNone sets device to None.
 func FemLocateDofsDeviceNone() Option { return With("device", None()) }
 
-// FemQuadrature is fem.quadrature: The Gauss rule of a reference cell that integrates polynomials of a degree exactly: its points (Q, dim) and weights (Q,), float64, the weights' sum the cell's volume. On the interval, the square and the cube the Gauss-Legendre points of each direction; on the triangle and the tetrahedron the same points in the collapsed coordinates (x, y, z) = (u, v (1 - u), w (1 - u)(1 - v)). The reference triangle has the vertices (0, 0), (1, 0), (0, 1), the others likewise. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.
+// FemQuadrature is fem.quadrature: The Gauss rule of a reference cell that integrates polynomials of a degree exactly: its points (Q, dim) and weights (Q,), float64, the weights' sum the cell's volume. On the interval, the square and the cube the Gauss-Legendre points of each direction; on the triangle and the tetrahedron the same points in the collapsed coordinates (x, y, z) = (u, v (1 - u), w (1 - u)(1 - v)). The reference triangle has the vertices (0, 0), (1, 0), (0, 1), the others likewise. The rule is a small table of numbers, computed on the CPU whatever device is given: no array of data is involved. Example: quadrature('interval', 1) is the point 0.5 with the weight 1.
 // Its options: FemQuadratureCellType, FemQuadratureDegree, FemQuadratureDevice.
 // It returns the function's outputs by name: points (data), weights (data).
 //
@@ -16134,7 +16138,7 @@ func ClusterHierarchyOptimalLeafOrderingDevice(v string) Option { return With("d
 // ClusterHierarchyOptimalLeafOrderingDeviceNone sets device to None.
 func ClusterHierarchyOptimalLeafOrderingDeviceNone() Option { return With("device", None()) }
 
-// ClusterHierarchyCutTree is cluster.hierarchy.cut_tree: The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].
+// ClusterHierarchyCutTree is cluster.hierarchy.cut_tree: The clusters of a linkage matrix at given cuts, as SciPy's scipy.cluster.hierarchy.cut_tree: one column per cut, holding each observation's cluster number. n_clusters names cuts by how many clusters remain, height by the distance below which merges are done; with neither, every cut from n clusters to one. Clusters are numbered from 0 in the order of their lowest observation. Merges are done in the order of their distance (of equal distances, the one farther down the tree first). That order is a walk from the root, one merge after another, so Z is read on the host; the cluster numbers are then made on the call's device and answered as an array on the host. Example: for single linkage of the points 0, 1, 3, 7, cut_tree(Z, n_clusters=[2, 3]) is [[0, 0], [0, 0], [0, 1], [1, 2]].
 // Its arrays: z (F64).
 // Its options: ClusterHierarchyCutTreeNClusters, ClusterHierarchyCutTreeHeight, ClusterHierarchyCutTreeDevice.
 // It returns the function's outputs by name: cutree (data).
@@ -16617,7 +16621,7 @@ func ClusterHierarchyToMlabLinkageDevice(v string) Option { return With("device"
 // ClusterHierarchyToMlabLinkageDeviceNone sets device to None.
 func ClusterHierarchyToMlabLinkageDeviceNone() Option { return With("device", None()) }
 
-// ClusterHierarchyToTree is cluster.hierarchy.to_tree: The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
+// ClusterHierarchyToTree is cluster.hierarchy.to_tree: The tree of a linkage matrix, after SciPy's scipy.cluster.hierarchy.to_tree(Z). The answer is one ClusterNode whose fields hold every node, where SciPy links one small object per node: node k < n is observation k, node n + i the i-th merge, and the root, `id`, is the last; left[k] and right[k] are the numbers of node k's children (-1 for an observation), dist[k] its distance and count[k] its observations. pre_order holds the observations left to right, as the root's pre_order() does in SciPy. With rd=True the nodes come as a list too, one (id, left, right, dist, count) each. The tree is an object on the host, so Z is read there and the node arrays are answered there. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] the root is node 4, left is [-1, -1, -1, 0, 2] and right [-1, -1, -1, 1, 3].
 // Its arrays: z (F64).
 // Its options: ClusterHierarchyToTreeRd, ClusterHierarchyToTreeDevice.
 // It returns the function's outputs by name: id (data), left (data), right (data), dist (data), count (data), pre_order (data), nodes (data).
@@ -16647,7 +16651,7 @@ func ClusterHierarchyToTreeDevice(v string) Option { return With("device", Str(v
 // ClusterHierarchyToTreeDeviceNone sets device to None.
 func ClusterHierarchyToTreeDeviceNone() Option { return With("device", None()) }
 
-// ClusterHierarchyDendrogram is cluster.hierarchy.dendrogram: The order, coordinates, labels and colours of a linkage matrix's dendrogram, as SciPy's scipy.cluster.hierarchy.dendrogram(Z, no_plot=True) answers them; nothing is drawn, and the arguments that only say how to draw are refused. Leaves stand at 5, 15, 25, ...; link k goes through the points (icoord[k][j], dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p levels below the root (SciPy leaves the first merge out of that rule; here it is under it). link_color_palette (not SciPy's: it sets this for a whole process with set_link_color_palette) names the colours of the subtrees below color_threshold. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].
+// ClusterHierarchyDendrogram is cluster.hierarchy.dendrogram: The order, coordinates, labels and colours of a linkage matrix's dendrogram, as SciPy's scipy.cluster.hierarchy.dendrogram(Z, no_plot=True) answers them; nothing is drawn, and the arguments that only say how to draw are refused. Leaves stand at 5, 15, 25, ...; link k goes through the points (icoord[k][j], dcoord[k][j]), j = 0 .. 3. truncate_mode 'lastp' keeps the last p merges' clusters as leaves, 'level' at most p levels below the root (SciPy leaves the first merge out of that rule; here it is under it). link_color_palette (not SciPy's: it sets this for a whole process with set_link_color_palette) names the colours of the subtrees below color_threshold. A drawing is texts and places for a plotting library, so Z is read and the drawing made on the host. Example: for [[0, 1, 1, 2], [2, 3, 2, 3]] ivl is ['2', '0', '1'], icoord [[15, 15, 25, 25], [5, 5, 20, 20]] and dcoord [[0, 1, 1, 0], [0, 2, 2, 1]].
 // Its arrays: z (F64); labels (text, nil: not given); linkColorPalette (text, nil: not given).
 // Its options: ClusterHierarchyDendrogramP, ClusterHierarchyDendrogramTruncateMode, ClusterHierarchyDendrogramColorThreshold, ClusterHierarchyDendrogramGetLeaves, ClusterHierarchyDendrogramOrientation, ClusterHierarchyDendrogramCountSort, ClusterHierarchyDendrogramDistanceSort, ClusterHierarchyDendrogramShowLeafCounts, ClusterHierarchyDendrogramNoPlot, ClusterHierarchyDendrogramNoLabels, ClusterHierarchyDendrogramLeafFontSize, ClusterHierarchyDendrogramLeafRotation, ClusterHierarchyDendrogramLeafLabelFunc, ClusterHierarchyDendrogramShowContracted, ClusterHierarchyDendrogramLinkColorFunc, ClusterHierarchyDendrogramAx, ClusterHierarchyDendrogramAboveThresholdColor, ClusterHierarchyDendrogramDevice.
 // It returns the function's outputs by name: icoord (data), dcoord (data), ivl (data), leaves (data), color_list (data), leaves_color_list (data).
@@ -17438,7 +17442,7 @@ func IntegrateOdeintDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateOdeintDeviceNone sets device to None.
 func IntegrateOdeintDeviceNone() Option { return With("device", None()) }
 
-// IntegrateQuad is integrate.quad: Integrate a function of one variable from a to b (SciPy's quad: QUADPACK). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers one value. Returns the integral and an estimate of its error, float64. The range is halved where the error is largest, each interval by the 21 point Gauss-Kronrod rule, and the sums are extrapolated, which serves an integrable singularity at an end (qags); an infinite range is changed to (0, 1] and takes the 15 point rule (qagi); points cut the range first (qagp). weight multiplies the integrand: 'cos' by cos(wvar x) and 'sin' by sin(wvar x), whose oscillations are integrated exactly against a polynomial through the function's points (qawo), and up to one infinite limit cycle by cycle, the sums extrapolated (qawf: epsabs alone counts there); 'cauchy' by 1 / (x - wvar), a principal value (qawc); 'alg' by (x - a)^alpha (b - x)^beta with wvar = (alpha, beta), 'alg-loga', 'alg-logb' and 'alg-log' also by log(x - a), log(b - x) and both (qaws). The points of a round are evaluated together, on the GPU one thread each, and summed in one order, so every device gives the same bits. Example: the program of x^2 from 0 to 4 gives 21.33333. With complex_func=True the program answers two values, the real and the imaginary part, and the integral and the error are complex. The integral is computed in 64-bit arithmetic. A number written in the program (scale's factor, full's value, the exponent of pow, add's alpha) keeps its float64 digits; an array made with Session.tensor is float32, so pass a constant that needs more digits with full or in args, which takes float64. Where the tolerance is not met SciPy's IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value.
+// IntegrateQuad is integrate.quad: Integrate a function of one variable from a to b (SciPy's quad: QUADPACK). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers one value. Returns the integral and an estimate of its error, float64. The range is halved where the error is largest, each interval by the 21 point Gauss-Kronrod rule, and the sums are extrapolated, which serves an integrable singularity at an end (qags); an infinite range is changed to (0, 1] and takes the 15 point rule (qagi); points cut the range first (qagp). weight multiplies the integrand: 'cos' by cos(wvar x) and 'sin' by sin(wvar x), whose oscillations are integrated exactly against a polynomial through the function's points (qawo), and up to one infinite limit cycle by cycle, the sums extrapolated (qawf: epsabs alone counts there); 'cauchy' by 1 / (x - wvar), a principal value (qawc); 'alg' by (x - a)^alpha (b - x)^beta with wvar = (alpha, beta), 'alg-loga', 'alg-logb' and 'alg-log' also by log(x - a), log(b - x) and both (qaws). The points of a round are evaluated together, on the GPU one thread each, and summed in one order, so every device gives the same bits. Example: the program of x^2 from 0 to 4 gives 21.33333. With complex_func=True the program answers two values, the real and the imaginary part, and the integral and the error are complex. The integral is computed in 64-bit arithmetic. A number written in the program (scale's factor, full's value, the exponent of pow, add's alpha) keeps its float64 digits; an array made with Session.tensor is float32, so pass a constant that needs more digits with full or in args, which takes float64. Where the tolerance is not met SciPy's IntegrationWarning text is raised as a UserWarning, or with full_output=True returned as the last value. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 // Its arrays: args (F64, nil: not given); points (F64, nil: not given); wvar (F64, nil: not given); woptsChebmo (F64, nil: not given).
 // Its options: IntegrateQuadFunc, IntegrateQuadA, IntegrateQuadB, IntegrateQuadFullOutput, IntegrateQuadEpsabs, IntegrateQuadEpsrel, IntegrateQuadLimit, IntegrateQuadWeight, IntegrateQuadWoptsMomcom, IntegrateQuadMaxp1, IntegrateQuadLimlst, IntegrateQuadComplexFunc, IntegrateQuadDevice.
 // It returns the function's outputs by name: y (data), abserr (data), infodict (data), message (data).
@@ -17520,7 +17524,7 @@ func IntegrateQuadDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateQuadDeviceNone sets device to None.
 func IntegrateQuadDeviceNone() Option { return With("device", None()) }
 
-// IntegrateDblquad is integrate.dblquad: Integrate func(y, x) over x from a to b and y from gfun to hfun (SciPy's dblquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes y, x, then args' numbers, and answers one value. gfun and hfun are numbers, or UserObjectives whose program takes x and answers one value. Returns the integral and the largest error estimate of any of its integrations, float64. Each integral is quad's, and the inner ones that a round of the outer one needs run side by side. Example: the program of x y^2 for x from 0 to 2 and y from 0 to 1 gives 0.6666667. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once.
+// IntegrateDblquad is integrate.dblquad: Integrate func(y, x) over x from a to b and y from gfun to hfun (SciPy's dblquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes y, x, then args' numbers, and answers one value. gfun and hfun are numbers, or UserObjectives whose program takes x and answers one value. Returns the integral and the largest error estimate of any of its integrations, float64. Each integral is quad's, and the inner ones that a round of the outer one needs run side by side. Example: the program of x y^2 for x from 0 to 2 and y from 0 to 1 gives 0.6666667. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 // Its arrays: args (F64, nil: not given).
 // Its options: IntegrateDblquadFunc, IntegrateDblquadA, IntegrateDblquadB, IntegrateDblquadGfun, IntegrateDblquadHfun, IntegrateDblquadEpsabs, IntegrateDblquadEpsrel, IntegrateDblquadDevice.
 // It returns the function's outputs by name: y (data), abserr (data).
@@ -17566,7 +17570,7 @@ func IntegrateDblquadDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateDblquadDeviceNone sets device to None.
 func IntegrateDblquadDeviceNone() Option { return With("device", None()) }
 
-// IntegrateTplquad is integrate.tplquad: Integrate func(z, y, x) over x from a to b, y from gfun to hfun and z from qfun to rfun (SciPy's tplquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes z, y, x, then args' numbers, and answers one value. gfun and hfun are numbers or UserObjectives whose program takes x; qfun and rfun numbers or UserObjectives whose program takes x, then y. Returns the integral and the largest error estimate of any of its integrations, float64. Example: the program of x y z for x from 1 to 2, y from 2 to 3 and z from 0 to 1 gives 1.875. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once.
+// IntegrateTplquad is integrate.tplquad: Integrate func(z, y, x) over x from a to b, y from gfun to hfun and z from qfun to rfun (SciPy's tplquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes z, y, x, then args' numbers, and answers one value. gfun and hfun are numbers or UserObjectives whose program takes x; qfun and rfun numbers or UserObjectives whose program takes x, then y. Returns the integral and the largest error estimate of any of its integrations, float64. Example: the program of x y z for x from 1 to 2, y from 2 to 3 and z from 0 to 1 gives 1.875. The integral is computed in 64-bit arithmetic. SciPy's IntegrationWarning texts are raised as UserWarnings, each once. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 // Its arrays: args (F64, nil: not given).
 // Its options: IntegrateTplquadFunc, IntegrateTplquadA, IntegrateTplquadB, IntegrateTplquadGfun, IntegrateTplquadHfun, IntegrateTplquadQfun, IntegrateTplquadRfun, IntegrateTplquadEpsabs, IntegrateTplquadEpsrel, IntegrateTplquadDevice.
 // It returns the function's outputs by name: y (data), abserr (data).
@@ -17618,7 +17622,7 @@ func IntegrateTplquadDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateTplquadDeviceNone sets device to None.
 func IntegrateTplquadDeviceNone() Option { return With("device", None()) }
 
-// IntegrateNquad is integrate.nquad: Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit, points, weight and wvar, each a value a variable; maxp1 and wopts, which do not change an answer, are quad's alone. The integral is computed in 64-bit arithmetic.
+// IntegrateNquad is integrate.nquad: Integrate func(x0, x1, .., args) over several variables, x0 the innermost (SciPy's nquad). func is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes the variables, then args' numbers, and answers one value. ranges holds each variable's two limits, (d, 2), in the order x0, x1, ..; or it is one UserObjective whose program takes what func's takes and answers the 2 d limits, x0's two first, where a variable's limits may depend on the later variables and on args. Returns the integral and the largest error estimate of any of its integrations, float64; with full_output=True also a dict with neval, the evaluations of func. Each integral is quad's, and the inner ones that a round of an outer one needs run side by side. Example: the program of x0 x1 over [[0, 1], [0, 2]] gives 1. Differences from SciPy: one program answers every range; opts is one dict, with epsabs, epsrel and limit for every variable, and what SciPy writes as a list of dicts, one a variable, is epsabs, epsrel, limit, points, weight and wvar, each a value a variable; maxp1 and wopts, which do not change an answer, are quad's alone. The integral is computed in 64-bit arithmetic. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, two numbers, is made there.
 // Its arrays: args (F64, nil: not given); epsabs (F64, nil: not given); epsrel (F64, nil: not given); limit (F64, nil: not given); points (F64, nil: not given); wvar (F64, nil: not given).
 // Its options: IntegrateNquadFunc, IntegrateNquadRanges, IntegrateNquadOpts, IntegrateNquadFullOutput, IntegrateNquadWeight, IntegrateNquadLimlst, IntegrateNquadDevice.
 // It returns the function's outputs by name: result (data), abserr (data), out_dict (data).
@@ -17674,7 +17678,7 @@ func IntegrateNquadDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateNquadDeviceNone sets device to None.
 func IntegrateNquadDeviceNone() Option { return With("device", None()) }
 
-// IntegrateQuadVec is integrate.quad_vec: Integrate a function with many values from a to b (SciPy's quad_vec). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers any number of values. Returns the integrals, in the shape of the program's output (a number for one value), and an error estimate in the norm, float64. The range is halved where the error is largest, up to 128 intervals together, by quadrature 'gk21' (the default on a finite range), 'gk15' (the default on an infinite one) or 'trapezoid'; one set of intervals serves every value. Example: the program of (x, x^2) from 0 to 1 gives [0.5, 0.3333333]. The integrals are computed in 64-bit arithmetic. Differences from SciPy: norm is '2', 'max' or None, never a function.
+// IntegrateQuadVec is integrate.quad_vec: Integrate a function with many values from a to b (SciPy's quad_vec). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program that takes x, then args' numbers, and answers any number of values. Returns the integrals, in the shape of the program's output (a number for one value), and an error estimate in the norm, float64. The range is halved where the error is largest, up to 128 intervals together, by quadrature 'gk21' (the default on a finite range), 'gk15' (the default on an infinite one) or 'trapezoid'; one set of intervals serves every value. Example: the program of (x, x^2) from 0 to 1 gives [0.5, 0.3333333]. The integrals are computed in 64-bit arithmetic. The integrand is evaluated on the library's device, a thread a node of a rule; which intervals are halved next is decided on the host from each round's sums, and the answer, the program's values and their error, is made there. Differences from SciPy: norm is '2', 'max' or None, never a function.
 // Its arrays: points (F64, nil: not given); args (F64, nil: not given).
 // Its options: IntegrateQuadVecF, IntegrateQuadVecA, IntegrateQuadVecB, IntegrateQuadVecEpsabs, IntegrateQuadVecEpsrel, IntegrateQuadVecNorm, IntegrateQuadVecCacheSize, IntegrateQuadVecLimit, IntegrateQuadVecWorkers, IntegrateQuadVecQuadrature, IntegrateQuadVecFullOutput, IntegrateQuadVecDevice.
 // It returns the function's outputs by name: res (data), err (data), info (data).
@@ -17743,7 +17747,7 @@ func IntegrateQuadVecDevice(v string) Option { return With("device", Str(v)) }
 // IntegrateQuadVecDeviceNone sets device to None.
 func IntegrateQuadVecDeviceNone() Option { return With("device", None()) }
 
-// IntegrateCubature is integrate.cubature: Integrate a function of several variables over a box (SciPy's cubature). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is x, one value a variable, whose others are args' numbers, and which answers any number of values. a and b hold the limits, infinite ones included. rule is 'gk21' ('gauss-kronrod', the same rule) or 'gk15', the product of the Gauss-Kronrod rule over the variables (21^d points a box), or 'genz-malik', the rule of degree 7 with about 2^d points, for two variables or more. The box of the largest error is cut into 2^d until every value's error is within atol + rtol |estimate|; the points of its parts are evaluated together. Returns SciPy's result: estimate, error, status ('converged' or 'not_converged'), regions, subdivisions, atol and rtol. Example: the program of x0 x1 over [0, 0] to [1, 2] gives estimate 1. The integral is computed in 64-bit arithmetic. Differences from SciPy: no box is cut where only rounding is left (an error under 2.2e-15 of the integral of |f| and a tolerance under 2.2e-16 of it, or no max_subdivisions), so an integral of 0 with atol=0 is answered 'not_converged' at once (SciPy cuts max_subdivisions times first and answers the same); regions holds the boxes as four arrays, a, b, estimate and error, a row a box; an integral from minus infinity to a finite b reads f below b, as SciPy documents.
+// IntegrateCubature is integrate.cubature: Integrate a function of several variables over a box (SciPy's cubature). f is a mojolearn.optimize.UserObjective over a saved mojolearn.ops program whose first input is x, one value a variable, whose others are args' numbers, and which answers any number of values. a and b hold the limits, infinite ones included. rule is 'gk21' ('gauss-kronrod', the same rule) or 'gk15', the product of the Gauss-Kronrod rule over the variables (21^d points a box), or 'genz-malik', the rule of degree 7 with about 2^d points, for two variables or more. The box of the largest error is cut into 2^d until every value's error is within atol + rtol |estimate|; the points of its parts are evaluated together. Returns SciPy's result: estimate, error, status ('converged' or 'not_converged'), regions, subdivisions, atol and rtol. Example: the program of x0 x1 over [0, 0] to [1, 2] gives estimate 1. The integral is computed in 64-bit arithmetic. Differences from SciPy: no box is cut where only rounding is left (an error under 2.2e-15 of the integral of |f| and a tolerance under 2.2e-16 of it, or no max_subdivisions), so an integral of 0 with atol=0 is answered 'not_converged' at once (SciPy cuts max_subdivisions times first and answers the same); regions holds the boxes as four arrays, a, b, estimate and error, a row a box; an integral from minus infinity to a finite b reads f below b, as SciPy documents. The integrand is evaluated on the library's device, a thread a node of a rule; which boxes are cut next is decided on the host from each round's sums, and the answer is made there.
 // Its arrays: a (F64); b (F64); args (F64, nil: not given); points (F64, nil: not given).
 // Its options: IntegrateCubatureF, IntegrateCubatureRule, IntegrateCubatureRtol, IntegrateCubatureAtol, IntegrateCubatureMaxSubdivisions, IntegrateCubatureWorkers, IntegrateCubatureDevice.
 // It returns the function's outputs by name: estimate (data), error (data), status (data), regions (data), subdivisions (data), atol (data), rtol (data).
@@ -24877,7 +24881,8 @@ func ManifoldLocallyLinearEmbeddingDeviceNone() Option { return With("device", N
 //
 // Arrays:
 //   - dissimilarities: The symmetric dissimilarities between the rows, (n_samples, n_samples).
-//   - init: The starting embedding, (n_samples, n_components); None: MDS's random start.
+//   - init: The starting embedding, (n_samples, n_components), a setting of the fit that is read on
+//     the host; None: MDS's random start.
 //
 // Outputs:
 //   - X: The embedding, (n_samples, n_components).
@@ -30948,7 +30953,7 @@ func NdimageGenerateBinaryStructureConnectivity(v int64) Option {
 	return With("connectivity", Int(v))
 }
 
-// NdimageIterateStructure is ndimage.iterate_structure: The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it).
+// NdimageIterateStructure is ndimage.iterate_structure: The structure that acts as iterations dilations by the given one (scipy.ndimage.iterate_structure). With origin given the answer is the pair (structure, the origin that goes with it). A structure is a filter's setting, which the filters read on the host, so it is read and answered there.
 // Its arrays: structure (F32).
 // Its options: NdimageIterateStructureIterations, NdimageIterateStructureOrigin, NdimageIterateStructureDevice.
 // It returns the function's outputs by name: iterated_structure (data), modified_origin (data).
@@ -31395,7 +31400,7 @@ func NdimageDistanceTransformBfDevice(v string) Option { return With("device", S
 // NdimageDistanceTransformBfDeviceNone sets device to None.
 func NdimageDistanceTransformBfDeviceNone() Option { return With("device", None()) }
 
-// NdimageCorrelate1d is ndimage.correlate1d: Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
+// NdimageCorrelate1d is ndimage.correlate1d: Correlate each line of an array along one axis with the given weights (scipy.ndimage.correlate1d). Whether the weights are symmetric decides how each element's sum is taken, so they are read on the host; the input is read where it lies. Example: correlate1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [8, 26, 8, 12, 7, 28, 36, 9].
 // Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
 // Its options: NdimageCorrelate1dAxis, NdimageCorrelate1dMode, NdimageCorrelate1dCval, NdimageCorrelate1dOrigin, NdimageCorrelate1dDevice.
 // It returns the function's outputs by name: out (data).
@@ -31434,7 +31439,7 @@ func NdimageCorrelate1dDevice(v string) Option { return With("device", Str(v)) }
 // NdimageCorrelate1dDeviceNone sets device to None.
 func NdimageCorrelate1dDeviceNone() Option { return With("device", None()) }
 
-// NdimageConvolve1d is ndimage.convolve1d: Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
+// NdimageConvolve1d is ndimage.convolve1d: Convolve each line of an array along one axis with the given weights (scipy.ndimage.convolve1d). Whether the weights are symmetric decides how each element's sum is taken, so they are read on the host; the input is read where it lies. Example: convolve1d([2, 8, 0, 4, 1, 9, 9, 0], weights=[1, 3]) is [14, 24, 4, 13, 12, 36, 27, 0].
 // Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
 // Its options: NdimageConvolve1dAxis, NdimageConvolve1dMode, NdimageConvolve1dCval, NdimageConvolve1dOrigin, NdimageConvolve1dDevice.
 // It returns the function's outputs by name: out (data).
@@ -31473,7 +31478,7 @@ func NdimageConvolve1dDevice(v string) Option { return With("device", Str(v)) }
 // NdimageConvolve1dDeviceNone sets device to None.
 func NdimageConvolve1dDeviceNone() Option { return With("device", None()) }
 
-// NdimageCorrelate is ndimage.correlate: Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order.
+// NdimageCorrelate is ndimage.correlate: Multidimensional correlation of an array with a kernel (scipy.ndimage.correlate): each element is the sum of its window's elements times the weights, in the weights' row-major order. Which weights are 0 decides which elements a window has, so the weights are read on the host; the input is read where it lies.
 // Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
 // Its options: NdimageCorrelateMode, NdimageCorrelateCval, NdimageCorrelateOrigin, NdimageCorrelateAxes, NdimageCorrelateDevice.
 // It returns the function's outputs by name: out (data).
@@ -31512,7 +31517,7 @@ func NdimageCorrelateDevice(v string) Option { return With("device", Str(v)) }
 // NdimageCorrelateDeviceNone sets device to None.
 func NdimageCorrelateDeviceNone() Option { return With("device", None()) }
 
-// NdimageConvolve is ndimage.convolve: Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis.
+// NdimageConvolve is ndimage.convolve: Multidimensional convolution of an array with a kernel (scipy.ndimage.convolve): the correlation with the kernel reversed on every axis. Which weights are 0 decides which elements a window has, so the weights are read on the host; the input is read where it lies.
 // Its arrays: input (labels/U8/U32/C64/C128); weights (F32/C64); output (F32/F64/I32/I64/U8/U32/BOOL/C64/C128, nil: not given).
 // Its options: NdimageConvolveMode, NdimageConvolveCval, NdimageConvolveOrigin, NdimageConvolveAxes, NdimageConvolveDevice.
 // It returns the function's outputs by name: out (data).
@@ -41778,7 +41783,7 @@ func NumericProfileMeasuredVendor(v string) Option { return With("vendor", Str(v
 // NumericProfileMeasuredVendorNone sets vendor to None.
 func NumericProfileMeasuredVendorNone() Option { return With("vendor", None()) }
 
-// Digest is digest: The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
+// Digest is digest: The hash of a value, as 64 lower-case hex digits (JSON text): the same string as the Python package's digest of the same value (a Result holding it as value_). An array is passed as `value`; any other value (a number, a text, bytes, None, a list, tuple or dict of those, a result object, arrays inside them) as its structure text and its arrays. The hash is made on the host, one array after another, so an array that lies on the device is copied there. In identical mode the same call on the same data gives the same digest on every device. A fitted model's digest is mojolearn_member_digest.
 // value is any Go value: nil, a bool, an int, a *big.Int, a float, a string, []byte, []bool, an Array, []any, a map[string]any, a Value tree (ValueList / ValueDict) or a struct (a record), nested; the arrays inside are passed by view.
 // It returns the function's outputs by name: value (data).
 func Digest(value any, opts ...Option) (Outputs, error) {
@@ -42119,7 +42124,7 @@ func WoeBinningDevice(v string) Option { return With("device", Str(v)) }
 // WoeBinningDeviceNone sets device to None.
 func WoeBinningDeviceNone() Option { return With("device", None()) }
 
-// WoeTransform is woe_transform: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown.
+// WoeTransform is woe_transform: Transform values to the WoE, event rate or bin index of their bin (optbinning's OptimalBinning.transform). A category that was not in the fit is answered by woe_binning's cat_unknown. The binning, a table of bins of another length for each feature, is an object kept on the host; X is read where it lies.
 // Its arrays: x (F32); binning (F64).
 // Its options: WoeTransformMetric, WoeTransformMetricSpecial, WoeTransformMetricMissing, WoeTransformShowDigits, WoeTransformCheckInput, WoeTransformDevice.
 // It returns the function's outputs by name: transformed (data), indices (data).
@@ -42157,7 +42162,7 @@ func WoeTransformDevice(v string) Option { return With("device", Str(v)) }
 // WoeTransformDeviceNone sets device to None.
 func WoeTransformDeviceNone() Option { return With("device", None()) }
 
-// SelectFeaturesByIv is select_features_by_iv: The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv).
+// SelectFeaturesByIv is select_features_by_iv: The features whose information value is within bounds, highest first (optbinning's BinningProcess selection on iv). The binning is an object kept on the host, and the list of features is answered there.
 // Its arrays: binning (F64).
 // Its options: SelectFeaturesByIvMinIv, SelectFeaturesByIvMaxIv, SelectFeaturesByIvTop, SelectFeaturesByIvDevice.
 // It returns the function's outputs by name: indices (data).
@@ -42189,7 +42194,7 @@ func SelectFeaturesByIvDevice(v string) Option { return With("device", Str(v)) }
 // SelectFeaturesByIvDeviceNone sets device to None.
 func SelectFeaturesByIvDeviceNone() Option { return With("device", None()) }
 
-// ScorecardPoints is scorecard_points: The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard).
+// ScorecardPoints is scorecard_points: The scorecard points of every bin, from a logistic regression fitted on the WoE values (optbinning's Scorecard). The binning, a table of bins of another length for each feature, is an object kept on the host, and the points, a table of the same form, are answered there.
 // Its arrays: binning (F64); coef (F32).
 // Its options: ScorecardPointsIntercept, ScorecardPointsScalingMethod, ScorecardPointsScalingMethodParams, ScorecardPointsInterceptBased, ScorecardPointsReverseScorecard, ScorecardPointsRounding, ScorecardPointsMetricSpecial, ScorecardPointsMetricMissing, ScorecardPointsDevice.
 // It returns the function's outputs by name: points (data), factor (data), offset (data), min_log_odds (data), max_log_odds (data), intercept_points (data), scaling_method (data), _points (data).
@@ -42245,7 +42250,7 @@ func ScorecardPointsDevice(v string) Option { return With("device", Str(v)) }
 // ScorecardPointsDeviceNone sets device to None.
 func ScorecardPointsDeviceNone() Option { return With("device", None()) }
 
-// ScorecardScore is scorecard_score: The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based).
+// ScorecardScore is scorecard_score: The score of every row: the sum of its bins' points (plus the intercept's points when intercept_based). The binning, a table of bins of another length for each feature, is an object kept on the host; X is read where it lies.
 // Its arrays: x (F32); binning (F64); points (F64).
 // Its options: ScorecardScoreDevice.
 // It returns the function's outputs by name: score (array).
@@ -42455,7 +42460,9 @@ func LogisticConfIntDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - y0: The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian
 //     motion of its own.
-//   - ts: The times to answer at, two or more, strictly increasing; the first is that of y0.
+//   - ts: The times to answer at, two or more, strictly increasing; the first is that of y0. They
+//     are numbers of the call: a tensor given for them is read on the host, where they decide the
+//     steps that every path takes.
 //   - args: Numbers for the inputs of f and g after t and y, in their order: every path has the
 //     same.
 //
@@ -42545,7 +42552,9 @@ func SdeSdeintDeviceNone() Option { return With("device", None()) }
 // Arrays:
 //   - y0: The state at ts[0]: (d,), or (paths, d) for many paths at once, each with a Brownian
 //     motion of its own.
-//   - ts: The times to answer at, two or more, strictly increasing; the first is that of y0.
+//   - ts: The times to answer at, two or more, strictly increasing; the first is that of y0. They
+//     are numbers of the call: a tensor given for them is read on the host, where they decide the
+//     steps that every path takes.
 //   - grad_ys: The gradient in sdeint's answer, of its shape.
 //   - args: Numbers for the inputs of f and g after t and y, in their order: every path has the
 //     same.
@@ -42623,7 +42632,7 @@ func SdeSdeintVjpDevice(v string) Option { return With("device", Str(v)) }
 // SdeSdeintVjpDeviceNone sets device to None.
 func SdeSdeintVjpDeviceNone() Option { return With("device", None()) }
 
-// SdeBrownianInterval is sde.brownian_interval: The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
+// SdeBrownianInterval is sde.brownian_interval: The Brownian paths that sdeint uses between t0 and t1, asked over any intervals (torchsde's BrownianInterval as one function), float32. For each interval from ta to tb inside [t0, t1], each of n_paths paths and m channels: W, the increment W(tb) - W(ta), and U, the integral of W(s) - W(ta) over s from ta to tb, which has the variance (tb - ta)^3 / 3. The answer is a function of random_state, the path's number and the times alone: the same path for every order and grouping of the questions, on every device, so W over two neighbouring intervals adds up to W over both, but for rounding. A time is taken to the nearest of 2**24 equal parts of [t0, t1]. The paths of sdeint(f, g, y0, ts, random_state=s) are those of t0 = ts[0], t1 = ts[-1] and random_state = s, with m = d for diagonal noise and 1 for scalar noise. Returns (W, U), each (n_paths, m) for two numbers ta and tb, or (len(ta), n_paths, m) for arrays. The paths are made on the library's device and, in a mojolearn.ops Session on a GPU, stay there; ta and tb are times of the call, and a tensor given for them is read on the host, where each time is taken to its part of [t0, t1]. Example: brownian_interval(0, 1, t0=0, t1=1, n_paths=4) gives four draws of N(0, 1) as W.
 // Its arrays: ta (F64); tb (F64).
 // Its options: SdeBrownianIntervalT0, SdeBrownianIntervalT1, SdeBrownianIntervalNPaths, SdeBrownianIntervalM, SdeBrownianIntervalRandomState, SdeBrownianIntervalNumericMode, SdeBrownianIntervalDevice.
 // It returns the function's outputs by name: W (data), U (data).
@@ -54669,7 +54678,7 @@ func SpecialModstruveDevice(v string) Option { return With("device", Str(v)) }
 // SpecialModstruveDeviceNone sets device to None.
 func SpecialModstruveDeviceNone() Option { return With("device", None()) }
 
-// SpecialJnZeros is special.jn_zeros: The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].
+// SpecialJnZeros is special.jn_zeros: The first nt zeros above 0 of the Bessel function J_n of a whole order, ascending, float64 (scipy.special.jn_zeros). Each is found by itself to the last place or two, so every device gives the same bits. n and nt are single numbers, read on the host. Example: jn_zeros(0, 2) is [2.404825557695773, 5.520078110286311].
 // Its arrays: n (F32/F64); nt (F32/F64).
 // Its options: SpecialJnZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -54690,7 +54699,7 @@ func SpecialJnZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialJnZerosDeviceNone sets device to None.
 func SpecialJnZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialJnpZeros is special.jnp_zeros: The first nt zeros above 0 of the derivative J_n' of a whole order, ascending, float64 (scipy.special.jnp_zeros). As jn_zeros. Example: jnp_zeros(1, 1) is [1.8411837813406593].
+// SpecialJnpZeros is special.jnp_zeros: The first nt zeros above 0 of the derivative J_n' of a whole order, ascending, float64 (scipy.special.jnp_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: jnp_zeros(1, 1) is [1.8411837813406593].
 // Its arrays: n (F32/F64); nt (F32/F64).
 // Its options: SpecialJnpZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -54711,7 +54720,7 @@ func SpecialJnpZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialJnpZerosDeviceNone sets device to None.
 func SpecialJnpZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialYnZeros is special.yn_zeros: The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. Example: yn_zeros(0, 1) is [0.8935769662791675].
+// SpecialYnZeros is special.yn_zeros: The first nt zeros of the Bessel function Y_n of a whole order, ascending, float64 (scipy.special.yn_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: yn_zeros(0, 1) is [0.8935769662791675].
 // Its arrays: n (F32/F64); nt (F32/F64).
 // Its options: SpecialYnZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -54732,7 +54741,7 @@ func SpecialYnZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialYnZerosDeviceNone sets device to None.
 func SpecialYnZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialYnpZeros is special.ynp_zeros: The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. Example: ynp_zeros(0, 1) is [2.197141326031017].
+// SpecialYnpZeros is special.ynp_zeros: The first nt zeros of the derivative Y_n' of a whole order, ascending, float64 (scipy.special.ynp_zeros). As jn_zeros. n and nt are single numbers, read on the host. Example: ynp_zeros(0, 1) is [2.197141326031017].
 // Its arrays: n (F32/F64); nt (F32/F64).
 // Its options: SpecialYnpZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -54753,7 +54762,7 @@ func SpecialYnpZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialYnpZerosDeviceNone sets device to None.
 func SpecialYnpZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialJnynZeros is special.jnyn_zeros: The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros.
+// SpecialJnynZeros is special.jnyn_zeros: The first nt zeros of J_n, J_n', Y_n and Y_n' of a whole order, four arrays in that order, float64 (scipy.special.jnyn_zeros). As jn_zeros: n and nt are read on the host.
 // Its arrays: n (F32/F64); nt (F32/F64).
 // Its options: SpecialJnynZerosDevice.
 // It returns the function's outputs by name: Jn (data), Jnp (data), Yn (data), Ynp (data).
@@ -54777,7 +54786,7 @@ func SpecialJnynZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialJnynZerosDeviceNone sets device to None.
 func SpecialJnynZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialY0Zeros is special.y0_zeros: The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
+// SpecialY0Zeros is special.y0_zeros: The first nt zeros of Y_0, the real ones or with complex=True those above the negative axis, and the derivative Y_0' = -Y_1 at each, two complex128 arrays (scipy.special.y0_zeros). The second array has the opposite sign to SciPy's, which documents Y_0' and returns Y_1. nt is one number, read on the host. Example: y0_zeros(1) is ([0.89357697+0j], [0.87942080+0j]).
 // Its arrays: nt (F32/F64).
 // Its options: SpecialY0ZerosComplex, SpecialY0ZerosDevice.
 // It returns the function's outputs by name: z0n (data), y0pz0n (data).
@@ -54801,7 +54810,7 @@ func SpecialY0ZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialY0ZerosDeviceNone sets device to None.
 func SpecialY0ZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialY1Zeros is special.y1_zeros: The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).
+// SpecialY1Zeros is special.y1_zeros: The first nt real zeros of Y_1 and the derivative Y_1' at each, two complex128 arrays, as SciPy returns them (scipy.special.y1_zeros). nt is one number, read on the host. Example: y1_zeros(1) is ([2.19714133+0j], [0.52078641+0j]).
 // Its arrays: nt (F32/F64).
 // Its options: SpecialY1ZerosComplex, SpecialY1ZerosDevice.
 // It returns the function's outputs by name: z1n (data), y1pz1n (data).
@@ -54825,7 +54834,7 @@ func SpecialY1ZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialY1ZerosDeviceNone sets device to None.
 func SpecialY1ZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialY1pZeros is special.y1p_zeros: The first nt real zeros of the derivative Y_1' and the value of Y_1 at each, two complex128 arrays, as SciPy returns them (scipy.special.y1p_zeros). Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).
+// SpecialY1pZeros is special.y1p_zeros: The first nt real zeros of the derivative Y_1' and the value of Y_1 at each, two complex128 arrays, as SciPy returns them (scipy.special.y1p_zeros). nt is one number, read on the host. Example: y1p_zeros(1) is ([3.68302286+0j], [0.41672990+0j]).
 // Its arrays: nt (F32/F64).
 // Its options: SpecialY1pZerosComplex, SpecialY1pZerosDevice.
 // It returns the function's outputs by name: z1pn (data), y1z1pn (data).
@@ -54849,7 +54858,7 @@ func SpecialY1pZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialY1pZerosDeviceNone sets device to None.
 func SpecialY1pZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialAiZeros is special.ai_zeros: The first nt zeros a of the Airy function Ai and ap of its derivative, with Ai(ap) and Ai'(a), four float64 arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. Example: ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).
+// SpecialAiZeros is special.ai_zeros: The first nt zeros a of the Airy function Ai and ap of its derivative, with Ai(ap) and Ai'(a), four float64 arrays in that order (scipy.special.ai_zeros). All zeros are negative; they come in descending order. nt is one number, read on the host. Example: ai_zeros(1) is ([-2.33810741], [-1.01879297], [0.53565666], [0.70121082]).
 // Its arrays: nt (F32/F64).
 // Its options: SpecialAiZerosDevice.
 // It returns the function's outputs by name: a (data), ap (data), ai (data), aip (data).
@@ -54872,7 +54881,7 @@ func SpecialAiZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialAiZerosDeviceNone sets device to None.
 func SpecialAiZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialBiZeros is special.bi_zeros: The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).
+// SpecialBiZeros is special.bi_zeros: The first nt zeros b of the Airy function Bi and bp of its derivative, with Bi(bp) and Bi'(b), four float64 arrays in that order (scipy.special.bi_zeros). As ai_zeros. nt is one number, read on the host. Example: bi_zeros(1) is ([-1.17371322], [-2.29443968], [-0.45494438], [0.60195789]).
 // Its arrays: nt (F32/F64).
 // Its options: SpecialBiZerosDevice.
 // It returns the function's outputs by name: b (data), bp (data), bi (data), bip (data).
@@ -55540,7 +55549,7 @@ func SpecialLambertwDevice(v string) Option { return With("device", Str(v)) }
 // SpecialLambertwDeviceNone sets device to None.
 func SpecialLambertwDeviceNone() Option { return With("device", None()) }
 
-// SpecialBernoulli is special.bernoulli: The Bernoulli numbers B_0 to B_n, float64, with B_1 = -1/2 (scipy.special.bernoulli). About 1e-15 relative, growing slowly with n; infinite where they pass float64's range, near B_260. Example: bernoulli(4) is [1.0, -0.5, 0.16666666666666666, 0.0, -0.03333333333333333].
+// SpecialBernoulli is special.bernoulli: The Bernoulli numbers B_0 to B_n, float64, with B_1 = -1/2 (scipy.special.bernoulli). About 1e-15 relative, growing slowly with n; infinite where they pass float64's range, near B_260. n is one number, read on the host. Example: bernoulli(4) is [1.0, -0.5, 0.16666666666666666, 0.0, -0.03333333333333333].
 // Its arrays: n (F32/F64).
 // Its options: SpecialBernoulliDevice.
 // It returns the function's outputs by name: result (data).
@@ -55560,7 +55569,7 @@ func SpecialBernoulliDevice(v string) Option { return With("device", Str(v)) }
 // SpecialBernoulliDeviceNone sets device to None.
 func SpecialBernoulliDeviceNone() Option { return With("device", None()) }
 
-// SpecialEuler is special.euler: The Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. Example: euler(4) is [1.0, 0.0, -1.0, 0.0, 5.0].
+// SpecialEuler is special.euler: The Euler numbers E_0 to E_n, float64 (scipy.special.euler); exact while they are below 2^53. n is one number, read on the host. Example: euler(4) is [1.0, 0.0, -1.0, 0.0, 5.0].
 // Its arrays: n (F32/F64).
 // Its options: SpecialEulerDevice.
 // It returns the function's outputs by name: result (data).
@@ -55793,7 +55802,7 @@ func SpecialPochDevice(v string) Option { return With("device", Str(v)) }
 // SpecialPochDeviceNone sets device to None.
 func SpecialPochDeviceNone() Option { return With("device", None()) }
 
-// SpecialMultigammaln is special.multigammaln: The logarithm of the multivariate gamma function of dimension d, log(pi) d (d - 1) / 4 + sum of gammaln(a - (j - 1) / 2) over j = 1 .. d, for each element of a (scipy.special.multigammaln). Every a must be above (d - 1) / 2, or the call is refused, as in SciPy. About 1e-15 relative a term. Example: multigammaln(23.5, 10) is 454.1488605074416.
+// SpecialMultigammaln is special.multigammaln: The logarithm of the multivariate gamma function of dimension d, log(pi) d (d - 1) / 4 + sum of gammaln(a - (j - 1) / 2) over j = 1 .. d, for each element of a (scipy.special.multigammaln). Every a must be above (d - 1) / 2, or the call is refused, as in SciPy. About 1e-15 relative a term. d, which says how many terms the sum has, is one number, read on the host; a is read where it lies. Example: multigammaln(23.5, 10) is 454.1488605074416.
 // Its arrays: a (F32/F64); d (F32/F64).
 // Its options: SpecialMultigammalnDevice.
 // It returns the function's outputs by name: result (data).
@@ -55956,7 +55965,7 @@ func SpecialFactorial2Device(v string) Option { return With("device", Str(v)) }
 // SpecialFactorial2DeviceNone sets device to None.
 func SpecialFactorial2DeviceNone() Option { return With("device", None()) }
 
-// SpecialFactorialk is special.factorialk: The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
+// SpecialFactorialk is special.factorialk: The multifactorial of step k, n (n - k) (n - 2 k) ... over its positive terms, element by element (scipy.special.factorialk): 0 for n < 0, 1 for 0; exact while it is below 2^53, or with exact=True an int64. k is one positive whole number, read on the host. A fractional n gives NaN unless extend='complex', which answers the continuation k^((n - 1) / k) gamma(n / k + 1) / gamma(1 / k + 1) for every real or complex n and any k but 0, complex values for a complex n or k and for a negative k: as in SciPy it differs from the product where n mod k is not 1. Example: factorialk([5, 7, 9], 3) is [10.0, 28.0, 162.0].
 // Its arrays: n (F32/F64/C64/C128); k (F32/F64/C64/C128).
 // Its options: SpecialFactorialkExact, SpecialFactorialkExtend, SpecialFactorialkDevice.
 // It returns the function's outputs by name: result (data).
@@ -58091,7 +58100,7 @@ func SpecialHyperuDevice(v string) Option { return With("device", Str(v)) }
 // SpecialHyperuDeviceNone sets device to None.
 func SpecialHyperuDeviceNone() Option { return With("device", None()) }
 
-// SpecialLqn is special.lqn: The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
+// SpecialLqn is special.lqn: The Legendre functions of the second kind Q_0(z) .. Q_n(z) and their derivatives, two float64 arrays of shape (n + 1, ...), complex128 for a complex z (scipy.special.lqn). Of a complex z, log((1 + z) / (1 - z)) / 2 is Q_0 for |z| <= 1 and log((z + 1) / (z - 1)) / 2 beyond. At z = 1 and -1 the infinities the functions have there. About 1e-14 relative away from the zeros for degrees up to some hundreds. n is one number, read on the host; z is read where it lies. Example: lqn(1, 0.5) is ([0.5493061443340549, -0.7253469278329725], [1.3333333333333333, 1.2159728110007215]).
 // Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialLqnDevice.
 // It returns the function's outputs by name: Qn_z (data), Qn_d_z (data).
@@ -58643,7 +58652,7 @@ func SpecialBesselpolyDevice(v string) Option { return With("device", Str(v)) }
 // SpecialBesselpolyDeviceNone sets device to None.
 func SpecialBesselpolyDeviceNone() Option { return With("device", None()) }
 
-// SpecialJnjnpZeros is special.jnjnp_zeros: The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
+// SpecialJnjnpZeros is special.jnjnp_zeros: The first nt zeros above 0 of all the Bessel functions J_n and their derivatives J_n' together, ascending, with the order n, the serial number m and the kind t (0 for J_n, 1 for J_n') of each, four arrays (scipy.special.jnjnp_zeros). A zero of J_0' is a zero of J_1: the two stand beside each other, J_1's first. nt is one number, read on the host. Example: jnjnp_zeros(2) is ([1.84118378, 2.40482556], [1, 0], [1, 1], [1, 0]).
 // Its arrays: nt (F32/F64).
 // Its options: SpecialJnjnpZerosDevice.
 // It returns the function's outputs by name: zo (data), n (data), m (data), t (data).
@@ -58725,7 +58734,7 @@ func SpecialLegendrePDevice(v string) Option { return With("device", Str(v)) }
 // SpecialLegendrePDeviceNone sets device to None.
 func SpecialLegendrePDeviceNone() Option { return With("device", None()) }
 
-// SpecialLegendrePAll is special.legendre_p_all: The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].
+// SpecialLegendrePAll is special.legendre_p_all: The Legendre polynomials of every degree from 0 to n and their first diff_n derivatives (scipy.special.legendre_p_all), of shape (diff_n + 1, n + 1, ...). n is one number, read on the host; z is read where it lies. Example: legendre_p_all(2, 0.5) is [[1.0, 0.5, -0.125]].
 // Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialLegendrePAllDiffN, SpecialLegendrePAllDevice.
 // It returns the function's outputs by name: result (data).
@@ -58787,7 +58796,7 @@ func SpecialAssocLegendrePDevice(v string) Option { return With("device", Str(v)
 // SpecialAssocLegendrePDeviceNone sets device to None.
 func SpecialAssocLegendrePDeviceNone() Option { return With("device", None()) }
 
-// SpecialAssocLegendrePAll is special.assoc_legendre_p_all: The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. As assoc_legendre_p.
+// SpecialAssocLegendrePAll is special.assoc_legendre_p_all: The associated Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives (scipy.special.assoc_legendre_p_all), of shape (diff_n + 1, n + 1, 2 m + 1, ...); entry k of the third axis is order k, a negative index a negative order. n and m are single numbers, read on the host; z is read where it lies. As assoc_legendre_p.
 // Its arrays: n (F32/F64); m (F32/F64); z (F32/F64/C64/C128); branchCut (F32/F64, nil: not given).
 // Its options: SpecialAssocLegendrePAllNorm, SpecialAssocLegendrePAllDiffN, SpecialAssocLegendrePAllDevice.
 // It returns the function's outputs by name: result (data).
@@ -58849,7 +58858,7 @@ func SpecialSphLegendrePDevice(v string) Option { return With("device", Str(v)) 
 // SpecialSphLegendrePDeviceNone sets device to None.
 func SpecialSphLegendrePDeviceNone() Option { return With("device", None()) }
 
-// SpecialSphLegendrePAll is special.sph_legendre_p_all: The spherical Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives in theta (scipy.special.sph_legendre_p_all), of shape (diff_n + 1, n + 1, 2 |m| + 1, ...); entry k of the third axis is order k, a negative index a negative order. As sph_legendre_p.
+// SpecialSphLegendrePAll is special.sph_legendre_p_all: The spherical Legendre polynomials of every degree from 0 to n and order from -m to m, and their first diff_n derivatives in theta (scipy.special.sph_legendre_p_all), of shape (diff_n + 1, n + 1, 2 |m| + 1, ...); entry k of the third axis is order k, a negative index a negative order. n and m are single numbers, read on the host; theta is read where it lies. As sph_legendre_p.
 // Its arrays: n (F32/F64); m (F32/F64); theta (F32/F64).
 // Its options: SpecialSphLegendrePAllDiffN, SpecialSphLegendrePAllDevice.
 // It returns the function's outputs by name: result (data).
@@ -58908,7 +58917,7 @@ func SpecialSphHarmYDevice(v string) Option { return With("device", Str(v)) }
 // SpecialSphHarmYDeviceNone sets device to None.
 func SpecialSphHarmYDeviceNone() Option { return With("device", None()) }
 
-// SpecialSphHarmYAll is special.sph_harm_y_all: The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y.
+// SpecialSphHarmYAll is special.sph_harm_y_all: The spherical harmonics of every degree from 0 to n and order from -m to m (scipy.special.sph_harm_y_all), of shape (n + 1, 2 |m| + 1, ...); entry k of the second axis is order k, a negative index a negative order. With diff_n also their gradients and Hessians, as sph_harm_y. n and m are single numbers, read on the host; the angles are read where they lie.
 // Its arrays: n (F32/F64); m (F32/F64); theta (F32/F64); phi (F32/F64).
 // Its options: SpecialSphHarmYAllDiffN, SpecialSphHarmYAllDevice.
 // It returns the function's outputs by name: result (data), gradient (data), hessian (data).
@@ -59528,7 +59537,7 @@ func SpecialOblRad2CvDevice(v string) Option { return With("device", Str(v)) }
 // SpecialOblRad2CvDeviceNone sets device to None.
 func SpecialOblRad2CvDeviceNone() Option { return With("device", None()) }
 
-// SpecialProCvSeq is special.pro_cv_seq: The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
+// SpecialProCvSeq is special.pro_cv_seq: The characteristic values of the prolate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.pro_cv_seq). m, n and c are single numbers, read on the host: they say how long the answer is. Example: pro_cv_seq(0, 2, 0.0) is [0, 2, 6].
 // Its arrays: m (F32/F64); n (F32/F64); c (F32/F64).
 // Its options: SpecialProCvSeqDevice.
 // It returns the function's outputs by name: result (data).
@@ -59550,7 +59559,7 @@ func SpecialProCvSeqDevice(v string) Option { return With("device", Str(v)) }
 // SpecialProCvSeqDeviceNone sets device to None.
 func SpecialProCvSeqDeviceNone() Option { return With("device", None()) }
 
-// SpecialOblCvSeq is special.obl_cv_seq: The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq.
+// SpecialOblCvSeq is special.obl_cv_seq: The characteristic values of the oblate spheroidal functions of order m and the degrees m .. n, float64 (scipy.special.obl_cv_seq). As pro_cv_seq: m, n and c are single numbers, read on the host.
 // Its arrays: m (F32/F64); n (F32/F64); c (F32/F64).
 // Its options: SpecialOblCvSeqDevice.
 // It returns the function's outputs by name: result (data).
@@ -59572,7 +59581,7 @@ func SpecialOblCvSeqDevice(v string) Option { return With("device", Str(v)) }
 // SpecialOblCvSeqDeviceNone sets device to None.
 func SpecialOblCvSeqDeviceNone() Option { return With("device", None()) }
 
-// SpecialMathieuEvenCoef is special.mathieu_even_coef: The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
+// SpecialMathieuEvenCoef is special.mathieu_even_coef: The Fourier coefficients of the even Mathieu function ce_m(x, q), of cos(2 k x) for an even m and of cos((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_even_coef), as many as SciPy answers (a formula of q and m, at most 251). m and q are single numbers, read on the host: they say how long the answer is. Example: mathieu_even_coef(0, 0.0) is 1 / sqrt(2) and zeros.
 // Its arrays: m (F32/F64); q (F32/F64).
 // Its options: SpecialMathieuEvenCoefDevice.
 // It returns the function's outputs by name: result (data).
@@ -59593,7 +59602,7 @@ func SpecialMathieuEvenCoefDevice(v string) Option { return With("device", Str(v
 // SpecialMathieuEvenCoefDeviceNone sets device to None.
 func SpecialMathieuEvenCoefDeviceNone() Option { return With("device", None()) }
 
-// SpecialMathieuOddCoef is special.mathieu_odd_coef: The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1.
+// SpecialMathieuOddCoef is special.mathieu_odd_coef: The Fourier coefficients of the odd Mathieu function se_m(x, q), of sin((2 k + 2) x) for an even m and of sin((2 k + 1) x) for an odd one, k from 0, float64 (scipy.special.mathieu_odd_coef). As mathieu_even_coef, m from 1; m and q are read on the host.
 // Its arrays: m (F32/F64); q (F32/F64).
 // Its options: SpecialMathieuOddCoefDevice.
 // It returns the function's outputs by name: result (data).
@@ -59715,7 +59724,7 @@ func SpecialItairyDevice(v string) Option { return With("device", Str(v)) }
 // SpecialItairyDeviceNone sets device to None.
 func SpecialItairyDeviceNone() Option { return With("device", None()) }
 
-// SpecialBerZeros is special.ber_zeros: The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros).
+// SpecialBerZeros is special.ber_zeros: The first nt zeros above 0 of the Kelvin function ber, float64, ascending (scipy.special.ber_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialBerZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59735,7 +59744,7 @@ func SpecialBerZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialBerZerosDeviceNone sets device to None.
 func SpecialBerZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialBeiZeros is special.bei_zeros: The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros).
+// SpecialBeiZeros is special.bei_zeros: The first nt zeros above 0 of the Kelvin function bei, float64, ascending (scipy.special.bei_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialBeiZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59755,7 +59764,7 @@ func SpecialBeiZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialBeiZerosDeviceNone sets device to None.
 func SpecialBeiZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialKerZeros is special.ker_zeros: The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros).
+// SpecialKerZeros is special.ker_zeros: The first nt zeros above 0 of the Kelvin function ker, float64, ascending (scipy.special.ker_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialKerZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59775,7 +59784,7 @@ func SpecialKerZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialKerZerosDeviceNone sets device to None.
 func SpecialKerZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialKeiZeros is special.kei_zeros: The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros).
+// SpecialKeiZeros is special.kei_zeros: The first nt zeros above 0 of the Kelvin function kei, float64, ascending (scipy.special.kei_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialKeiZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59795,7 +59804,7 @@ func SpecialKeiZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialKeiZerosDeviceNone sets device to None.
 func SpecialKeiZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialBerpZeros is special.berp_zeros: The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros).
+// SpecialBerpZeros is special.berp_zeros: The first nt zeros above 0 of the derivative of the Kelvin function ber, float64, ascending (scipy.special.berp_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialBerpZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59815,7 +59824,7 @@ func SpecialBerpZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialBerpZerosDeviceNone sets device to None.
 func SpecialBerpZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialBeipZeros is special.beip_zeros: The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros).
+// SpecialBeipZeros is special.beip_zeros: The first nt zeros above 0 of the derivative of the Kelvin function bei, float64, ascending (scipy.special.beip_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialBeipZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59835,7 +59844,7 @@ func SpecialBeipZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialBeipZerosDeviceNone sets device to None.
 func SpecialBeipZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialKerpZeros is special.kerp_zeros: The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros).
+// SpecialKerpZeros is special.kerp_zeros: The first nt zeros above 0 of the derivative of the Kelvin function ker, float64, ascending (scipy.special.kerp_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialKerpZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59855,7 +59864,7 @@ func SpecialKerpZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialKerpZerosDeviceNone sets device to None.
 func SpecialKerpZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialKeipZeros is special.keip_zeros: The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros).
+// SpecialKeipZeros is special.keip_zeros: The first nt zeros above 0 of the derivative of the Kelvin function kei, float64, ascending (scipy.special.keip_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialKeipZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59875,7 +59884,7 @@ func SpecialKeipZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialKeipZerosDeviceNone sets device to None.
 func SpecialKeipZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialKelvinZeros is special.kelvin_zeros: The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros).
+// SpecialKelvinZeros is special.kelvin_zeros: The first nt zeros above 0 of the Kelvin functions and their derivatives, eight float64 arrays: ber, bei, ker, kei, ber', bei', ker', kei' (scipy.special.kelvin_zeros). nt, which says how long the answers are, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialKelvinZerosDevice.
 // It returns the function's outputs by name: ber (data), bei (data), ker (data), kei (data), berp (data), beip (data), kerp (data), keip (data).
@@ -59902,7 +59911,7 @@ func SpecialKelvinZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialKelvinZerosDeviceNone sets device to None.
 func SpecialKelvinZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialErfZeros is special.erf_zeros: The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). Example: erf_zeros(1) is [1.45061616+1.880943j].
+// SpecialErfZeros is special.erf_zeros: The first nt zeros of the error function in the first quadrant of the complex plane, by size, complex128 (scipy.special.erf_zeros). nt, which says how long the answer is, is read on the host. Example: erf_zeros(1) is [1.45061616+1.880943j].
 // Its arrays: nt (F32/F64).
 // Its options: SpecialErfZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59922,7 +59931,7 @@ func SpecialErfZerosDevice(v string) Option { return With("device", Str(v)) }
 // SpecialErfZerosDeviceNone sets device to None.
 func SpecialErfZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialFresnelcZeros is special.fresnelc_zeros: The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros).
+// SpecialFresnelcZeros is special.fresnelc_zeros: The first nt zeros of the Fresnel integral C in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnelc_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialFresnelcZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59942,7 +59951,7 @@ func SpecialFresnelcZerosDevice(v string) Option { return With("device", Str(v))
 // SpecialFresnelcZerosDeviceNone sets device to None.
 func SpecialFresnelcZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialFresnelsZeros is special.fresnels_zeros: The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros).
+// SpecialFresnelsZeros is special.fresnels_zeros: The first nt zeros of the Fresnel integral S in the first quadrant of the complex plane, by size, complex128 (scipy.special.fresnels_zeros). nt, which says how long the answer is, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialFresnelsZerosDevice.
 // It returns the function's outputs by name: result (data).
@@ -59962,7 +59971,7 @@ func SpecialFresnelsZerosDevice(v string) Option { return With("device", Str(v))
 // SpecialFresnelsZerosDeviceNone sets device to None.
 func SpecialFresnelsZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialFresnelZeros is special.fresnel_zeros: The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros).
+// SpecialFresnelZeros is special.fresnel_zeros: The first nt zeros of the Fresnel integrals S and C in the first quadrant of the complex plane, two complex128 arrays in that order (scipy.special.fresnel_zeros). nt, which says how long the answers are, is read on the host.
 // Its arrays: nt (F32/F64).
 // Its options: SpecialFresnelZerosDevice.
 // It returns the function's outputs by name: zeros_sine (data), zeros_cosine (data).
@@ -59983,7 +59992,7 @@ func SpecialFresnelZerosDevice(v string) Option { return With("device", Str(v)) 
 // SpecialFresnelZerosDeviceNone sets device to None.
 func SpecialFresnelZerosDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsChebyc is special.roots_chebyc: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). Example: roots_chebyc(1) is ([0], [2 pi]).
+// SpecialRootsChebyc is special.roots_chebyc: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [-2, 2], for the weight 1 / sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebyc). n is one number, read on the host. Example: roots_chebyc(1) is ([0], [2 pi]).
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsChebycMu, SpecialRootsChebycDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -60008,7 +60017,7 @@ func SpecialRootsChebycDevice(v string) Option { return With("device", Str(v)) }
 // SpecialRootsChebycDeviceNone sets device to None.
 func SpecialRootsChebycDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsChebys is special.roots_chebys: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). Example: roots_chebys(1) is ([0], [pi]).
+// SpecialRootsChebys is special.roots_chebys: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [-2, 2], for the weight sqrt(1 - (x / 2)^2), float64 (scipy.special.roots_chebys). n is one number, read on the host. Example: roots_chebys(1) is ([0], [pi]).
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsChebysMu, SpecialRootsChebysDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -60033,7 +60042,7 @@ func SpecialRootsChebysDevice(v string) Option { return With("device", Str(v)) }
 // SpecialRootsChebysDeviceNone sets device to None.
 func SpecialRootsChebysDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsShLegendre is special.roots_sh_legendre: The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). Example: roots_sh_legendre(1) is ([0.5], [1]).
+// SpecialRootsShLegendre is special.roots_sh_legendre: The nodes and weights of the n-point Gauss-Legendre rule on [0, 1], float64 (scipy.special.roots_sh_legendre). n is one number, read on the host. Example: roots_sh_legendre(1) is ([0.5], [1]).
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsShLegendreMu, SpecialRootsShLegendreDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -60058,7 +60067,7 @@ func SpecialRootsShLegendreDevice(v string) Option { return With("device", Str(v
 // SpecialRootsShLegendreDeviceNone sets device to None.
 func SpecialRootsShLegendreDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsShChebyt is special.roots_sh_chebyt: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). Example: roots_sh_chebyt(1) is ([0.5], [pi]).
+// SpecialRootsShChebyt is special.roots_sh_chebyt: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind on [0, 1], for the weight 1 / sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyt). n is one number, read on the host. Example: roots_sh_chebyt(1) is ([0.5], [pi]).
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsShChebytMu, SpecialRootsShChebytDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -60083,7 +60092,7 @@ func SpecialRootsShChebytDevice(v string) Option { return With("device", Str(v))
 // SpecialRootsShChebytDeviceNone sets device to None.
 func SpecialRootsShChebytDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsShChebyu is special.roots_sh_chebyu: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).
+// SpecialRootsShChebyu is special.roots_sh_chebyu: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind on [0, 1], for the weight sqrt(x - x^2), float64 (scipy.special.roots_sh_chebyu). n is one number, read on the host. Example: roots_sh_chebyu(1) is ([0.5], [pi / 8]).
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsShChebyuMu, SpecialRootsShChebyuDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -60108,7 +60117,7 @@ func SpecialRootsShChebyuDevice(v string) Option { return With("device", Str(v))
 // SpecialRootsShChebyuDeviceNone sets device to None.
 func SpecialRootsShChebyuDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsShJacobi is special.roots_sh_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
+// SpecialRootsShJacobi is special.roots_sh_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule on [0, 1], for the weight (1 - x)^(p1 - q1) x^(q1 - 1), float64 (scipy.special.roots_sh_jacobi); p1 - q1 > -1 and q1 > 0. n, p1 and q1 are single numbers, read on the host. Example: roots_sh_jacobi(1, 2.0, 1.0) is ([1/3], [1/2]).
 // Its arrays: n (F32/F64); p1 (F32/F64); q1 (F32/F64).
 // Its options: SpecialRootsShJacobiMu, SpecialRootsShJacobiDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -60213,7 +60222,7 @@ func SpecialTklmbdaDevice(v string) Option { return With("device", Str(v)) }
 // SpecialTklmbdaDeviceNone sets device to None.
 func SpecialTklmbdaDeviceNone() Option { return With("device", None()) }
 
-// SpecialLmbda is special.lmbda: The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
+// SpecialLmbda is special.lmbda: The Jahnke-Emden function Lambda_v(x) = Gamma(v + 1) (2 / x)^v J_v(x) and its derivative at x for the orders v - int(v), .., v, two float64 arrays (scipy.special.lmbda). v not negative. v and x are single numbers, read on the host: v says how long the answers are. Example: lmbda(0.5, 1.0)[0] is [sin(1)].
 // Its arrays: v (F32/F64); x (F32/F64).
 // Its options: SpecialLmbdaDevice.
 // It returns the function's outputs by name: vl (data), dl (data).
@@ -60235,7 +60244,7 @@ func SpecialLmbdaDevice(v string) Option { return With("device", Str(v)) }
 // SpecialLmbdaDeviceNone sets device to None.
 func SpecialLmbdaDeviceNone() Option { return With("device", None()) }
 
-// SpecialRiccatiJn is special.riccati_jn: The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
+// SpecialRiccatiJn is special.riccati_jn: The Riccati-Bessel function of the first kind x j_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_jn). n and x are single numbers, read on the host: n says how long the answers are. Example: riccati_jn(0, 1.0) is ([sin(1)], [cos(1)]).
 // Its arrays: n (F32/F64); x (F32/F64).
 // Its options: SpecialRiccatiJnDevice.
 // It returns the function's outputs by name: jn (data), jnp (data).
@@ -60257,7 +60266,7 @@ func SpecialRiccatiJnDevice(v string) Option { return With("device", Str(v)) }
 // SpecialRiccatiJnDeviceNone sets device to None.
 func SpecialRiccatiJnDeviceNone() Option { return With("device", None()) }
 
-// SpecialRiccatiYn is special.riccati_yn: The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
+// SpecialRiccatiYn is special.riccati_yn: The Riccati-Bessel function of the second kind x y_k(x) and its derivative at x for k = 0 .. n, two float64 arrays (scipy.special.riccati_yn). n and x are single numbers, read on the host: n says how long the answers are. Example: riccati_yn(0, 1.0) is ([-cos(1)], [sin(1)]).
 // Its arrays: n (F32/F64); x (F32/F64).
 // Its options: SpecialRiccatiYnDevice.
 // It returns the function's outputs by name: yn (data), ynp (data).
@@ -60279,7 +60288,7 @@ func SpecialRiccatiYnDevice(v string) Option { return With("device", Str(v)) }
 // SpecialRiccatiYnDeviceNone sets device to None.
 func SpecialRiccatiYnDeviceNone() Option { return With("device", None()) }
 
-// SpecialPbdvSeq is special.pbdv_seq: The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
+// SpecialPbdvSeq is special.pbdv_seq: The parabolic cylinder functions D_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbdv_seq); at least two orders, as SciPy's. v and x are single numbers, read on the host: v says how long the answers are. Example: pbdv_seq(1, 0.0) is ([1, 0], [0, 1]).
 // Its arrays: v (F32/F64); x (F32/F64).
 // Its options: SpecialPbdvSeqDevice.
 // It returns the function's outputs by name: dv (data), dp (data).
@@ -60301,7 +60310,7 @@ func SpecialPbdvSeqDevice(v string) Option { return With("device", Str(v)) }
 // SpecialPbdvSeqDeviceNone sets device to None.
 func SpecialPbdvSeqDeviceNone() Option { return With("device", None()) }
 
-// SpecialPbvvSeq is special.pbvv_seq: The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq.
+// SpecialPbvvSeq is special.pbvv_seq: The parabolic cylinder functions V_u(x) and their derivatives at x for the orders u = v - int(v), .., v, two float64 arrays (scipy.special.pbvv_seq). As pbdv_seq: v and x are read on the host.
 // Its arrays: v (F32/F64); x (F32/F64).
 // Its options: SpecialPbvvSeqDevice.
 // It returns the function's outputs by name: dv (data), dp (data).
@@ -60323,7 +60332,7 @@ func SpecialPbvvSeqDevice(v string) Option { return With("device", Str(v)) }
 // SpecialPbvvSeqDeviceNone sets device to None.
 func SpecialPbvvSeqDeviceNone() Option { return With("device", None()) }
 
-// SpecialPbdnSeq is special.pbdn_seq: The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
+// SpecialPbdnSeq is special.pbdn_seq: The parabolic cylinder functions D_k(z) of a complex z and their derivatives for k = 0 .. n, two complex128 arrays (scipy.special.pbdn_seq); at least two orders, as SciPy's. n from -1. n and z are single numbers, read on the host: n says how long the answers are. Example: pbdn_seq(1, 0j) is ([1, 0], [0, 1]).
 // Its arrays: n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialPbdnSeqDevice.
 // It returns the function's outputs by name: dv (data), dp (data).
@@ -60345,7 +60354,7 @@ func SpecialPbdnSeqDevice(v string) Option { return With("device", Str(v)) }
 // SpecialPbdnSeqDeviceNone sets device to None.
 func SpecialPbdnSeqDeviceNone() Option { return With("device", None()) }
 
-// SpecialLqmn is special.lqmn: The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
+// SpecialLqmn is special.lqmn: The associated Legendre functions of the second kind Q_j^i(z) of every order i from 0 to m and degree j from 0 to n, and their derivatives, two arrays of shape (m + 1, n + 1, ...), float64, or complex128 for a complex z (scipy.special.lqmn). Within |z| <= 1 with the phase (-1)^i, as SciPy's. At z = 1 and -1 the infinities the functions have there. m and n, which say how many rows the answers have, are read on the host; z is read where it lies. Example: lqmn(1, 0, 0.0) is ([[0.0], [-1.0]], [[1.0], [0.0]]).
 // Its arrays: m (F32/F64); n (F32/F64); z (F32/F64/C64/C128).
 // Its options: SpecialLqmnDevice.
 // It returns the function's outputs by name: Qmn_z (data), Qmn_d_z (data).
@@ -61951,7 +61960,7 @@ func SpecialEvalHermitenormDevice(v string) Option { return With("device", Str(v
 // SpecialEvalHermitenormDeviceNone sets device to None.
 func SpecialEvalHermitenormDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsJacobi is special.roots_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
+// SpecialRootsJacobi is special.roots_jacobi: The nodes and weights of the n-point Gauss-Jacobi rule (scipy.special.roots_jacobi), float64: the sum of w f(x) is the integral of (1 - x)^alpha (1 + x)^beta f(x) over [-1, 1] for every polynomial f of degree 2 n - 1 or less. The nodes ascend. Each is found by itself, so every device gives the same bits. n up to 10^6; the work grows as n^2. The count n and the parameters are single numbers, read on the host; the points are made on the call's device. Example: roots_jacobi(2, 0.5, 0.5) gives nodes -0.5 and 0.5 and weights pi / 4.
 // Its arrays: n (F32/F64); alpha (F32/F64); beta (F32/F64).
 // Its options: SpecialRootsJacobiMu, SpecialRootsJacobiDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -61979,7 +61988,7 @@ func SpecialRootsJacobiDevice(v string) Option { return With("device", Str(v)) }
 // SpecialRootsJacobiDeviceNone sets device to None.
 func SpecialRootsJacobiDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsGegenbauer is special.roots_gegenbauer: The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
+// SpecialRootsGegenbauer is special.roots_gegenbauer: The nodes and weights of the n-point Gauss-Gegenbauer rule for the weight (1 - x^2)^(alpha - 1/2) on [-1, 1], alpha > -1/2 (scipy.special.roots_gegenbauer), float64; at alpha = 0 roots_chebyt's rule, as in SciPy. The nodes ascend and are symmetric about 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_gegenbauer(2, 1.0) gives nodes -0.5 and 0.5 and weights pi / 4.
 // Its arrays: n (F32/F64); alpha (F32/F64).
 // Its options: SpecialRootsGegenbauerMu, SpecialRootsGegenbauerDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -62006,7 +62015,7 @@ func SpecialRootsGegenbauerDevice(v string) Option { return With("device", Str(v
 // SpecialRootsGegenbauerDeviceNone sets device to None.
 func SpecialRootsGegenbauerDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsGenlaguerre is special.roots_genlaguerre: The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
+// SpecialRootsGenlaguerre is special.roots_genlaguerre: The nodes and weights of the n-point generalized Gauss-Laguerre rule for the weight x^alpha exp(-x) on [0, inf), alpha > -1 (scipy.special.roots_genlaguerre), float64. The nodes ascend; the small ones keep their relative digits, and a weight below float64's range is 0. As roots_jacobi. The count n and the parameter are single numbers, read on the host; the points are made on the call's device. Example: roots_genlaguerre(2, 1.0) gives nodes 3 - sqrt(3) and 3 + sqrt(3).
 // Its arrays: n (F32/F64); alpha (F32/F64).
 // Its options: SpecialRootsGenlaguerreMu, SpecialRootsGenlaguerreDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -62033,7 +62042,7 @@ func SpecialRootsGenlaguerreDevice(v string) Option { return With("device", Str(
 // SpecialRootsGenlaguerreDeviceNone sets device to None.
 func SpecialRootsGenlaguerreDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsLaguerre is special.roots_laguerre: The nodes and weights of the n-point Gauss-Laguerre rule for the weight exp(-x) on [0, inf) (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. Example: roots_laguerre(2) gives nodes 2 - sqrt(2) and 2 + sqrt(2).
+// SpecialRootsLaguerre is special.roots_laguerre: The nodes and weights of the n-point Gauss-Laguerre rule for the weight exp(-x) on [0, inf) (scipy.special.roots_laguerre), float64. As roots_genlaguerre at alpha = 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_laguerre(2) gives nodes 2 - sqrt(2) and 2 + sqrt(2).
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsLaguerreMu, SpecialRootsLaguerreDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -62059,7 +62068,7 @@ func SpecialRootsLaguerreDevice(v string) Option { return With("device", Str(v))
 // SpecialRootsLaguerreDeviceNone sets device to None.
 func SpecialRootsLaguerreDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsHermite is special.roots_hermite: The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2) on the real line (scipy.special.roots_hermite), float64. The nodes ascend and are symmetric about 0; a weight below float64's range is 0. As roots_jacobi. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi) / 2.
+// SpecialRootsHermite is special.roots_hermite: The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2) on the real line (scipy.special.roots_hermite), float64. The nodes ascend and are symmetric about 0; a weight below float64's range is 0. As roots_jacobi. The count n is one number, read on the host; the points are made on the call's device. Example: roots_hermite(2) gives nodes -sqrt(1/2) and sqrt(1/2) and weights sqrt(pi) / 2.
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsHermiteMu, SpecialRootsHermiteDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -62085,7 +62094,7 @@ func SpecialRootsHermiteDevice(v string) Option { return With("device", Str(v)) 
 // SpecialRootsHermiteDeviceNone sets device to None.
 func SpecialRootsHermiteDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsHermitenorm is special.roots_hermitenorm: The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2 / 2) on the real line (scipy.special.roots_hermitenorm), float64. As roots_hermite. Example: roots_hermitenorm(2) gives nodes -1 and 1 and weights sqrt(pi / 2).
+// SpecialRootsHermitenorm is special.roots_hermitenorm: The nodes and weights of the n-point Gauss-Hermite rule for the weight exp(-x^2 / 2) on the real line (scipy.special.roots_hermitenorm), float64. As roots_hermite. The count n is one number, read on the host; the points are made on the call's device. Example: roots_hermitenorm(2) gives nodes -1 and 1 and weights sqrt(pi / 2).
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsHermitenormMu, SpecialRootsHermitenormDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -62111,7 +62120,7 @@ func SpecialRootsHermitenormDevice(v string) Option { return With("device", Str(
 // SpecialRootsHermitenormDeviceNone sets device to None.
 func SpecialRootsHermitenormDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsChebyt is special.roots_chebyt: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind, for the weight 1 / sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyt), float64: the closed form, every weight pi / n. The nodes ascend and are symmetric about 0. Example: roots_chebyt(3) gives nodes -sqrt(3) / 2, 0 and sqrt(3) / 2.
+// SpecialRootsChebyt is special.roots_chebyt: The nodes and weights of the n-point Gauss-Chebyshev rule of the first kind, for the weight 1 / sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyt), float64: the closed form, every weight pi / n. The nodes ascend and are symmetric about 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_chebyt(3) gives nodes -sqrt(3) / 2, 0 and sqrt(3) / 2.
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsChebytMu, SpecialRootsChebytDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -62137,7 +62146,7 @@ func SpecialRootsChebytDevice(v string) Option { return With("device", Str(v)) }
 // SpecialRootsChebytDeviceNone sets device to None.
 func SpecialRootsChebytDeviceNone() Option { return With("device", None()) }
 
-// SpecialRootsChebyu is special.roots_chebyu: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind, for the weight sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0. Example: roots_chebyu(2) gives nodes -0.5 and 0.5 and weights pi / 4.
+// SpecialRootsChebyu is special.roots_chebyu: The nodes and weights of the n-point Gauss-Chebyshev rule of the second kind, for the weight sqrt(1 - x^2) on [-1, 1] (scipy.special.roots_chebyu), float64: the closed form. The nodes ascend and are symmetric about 0. The count n is one number, read on the host; the points are made on the call's device. Example: roots_chebyu(2) gives nodes -0.5 and 0.5 and weights pi / 4.
 // Its arrays: n (F32/F64).
 // Its options: SpecialRootsChebyuMu, SpecialRootsChebyuDevice.
 // It returns the function's outputs by name: x (data), w (data), mu (data).
@@ -167267,7 +167276,7 @@ func (o SpatialRectangle) view() (arrayView, error) { return o.heldFit.Array("bo
 
 var metSpatialRectangleVolume = &objectMethod{name: "volume", fn: fnSpatialRectangleVolume, arrays: []heldArray{{"maxes", rankAsGiven, false}, {"mins", rankAsGiven, false}}, values: []string{"device"}}
 
-// Volume, with what the object holds: The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of the axes. float64.
+// Volume, with what the object holds: The volume of a hyperrectangle (scipy.spatial.Rectangle.volume): the product of its sides, in the order of the axes. float64. The rectangle's few bounds are kept on the host, and the volume is a number made there.
 func (o SpatialRectangle) Volume(opts ...Option) (Outputs, error) {
 	return o.ask(metSpatialRectangleVolume, nil, opts)
 }
@@ -167280,7 +167289,7 @@ func SpatialRectangleSplitD(v int64) Option { return With("d", Int(v)) }
 // SpatialRectangleSplitSplit sets split: The position along the axis. Required.
 func SpatialRectangleSplitSplit(v float64) Option { return With("split", Float(v)) }
 
-// Split, with what the object holds: The two hyperrectangles a hyperrectangle is cut into at the position split along axis d (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis exchanged where they cross. Raises IndexError for an axis the rectangle has not. Its options: SpatialRectangleSplitD, SpatialRectangleSplitSplit.
+// Split, with what the object holds: The two hyperrectangles a hyperrectangle is cut into at the position split along axis d (scipy.spatial.Rectangle.split, whose two Rectangles are given by their bounds): less has that axis below split, greater above it. A split outside the rectangle gives what SciPy gives: the bounds of that axis exchanged where they cross. Raises IndexError for an axis the rectangle has not. The bounds of the three rectangles, a few numbers each, are kept on the host. Its options: SpatialRectangleSplitD, SpatialRectangleSplitSplit.
 func (o SpatialRectangle) Split(opts ...Option) (Outputs, error) {
 	return o.ask(metSpatialRectangleSplit, nil, opts)
 }
@@ -167290,7 +167299,7 @@ var metSpatialRectangleMinDistancePoint = &objectMethod{name: "min_distance_poin
 // SpatialRectangleMinDistancePointP sets p: The order of the norm, positive; inf is the greatest difference. Default: 2.0.
 func SpatialRectangleMinDistancePointP(v float64) Option { return With("p", Float(v)) }
 
-// MinDistancePoint, with what the object holds: The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point): the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on every device. Its options: SpatialRectangleMinDistancePointP.
+// MinDistancePoint, with what the object holds: The least Minkowski distance from points to a hyperrectangle (scipy.spatial.Rectangle.min_distance_point): the norm of how far each coordinate lies outside the bounds, 0 for a point inside. float64, the same bits on every device. The rectangle's few bounds are kept on the host; the points are read, and the distances stay, where x lies. Its options: SpatialRectangleMinDistancePointP.
 func (o SpatialRectangle) MinDistancePoint(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSpatialRectangleMinDistancePoint, map[string][]Array{"x": {xArg}}, opts)
 }
@@ -167300,7 +167309,7 @@ var metSpatialRectangleMaxDistancePoint = &objectMethod{name: "max_distance_poin
 // SpatialRectangleMaxDistancePointP sets p: The order of the norm, positive; inf is the greatest difference. Default: 2.0.
 func SpatialRectangleMaxDistancePointP(v float64) Option { return With("p", Float(v)) }
 
-// MaxDistancePoint, with what the object holds: The greatest Minkowski distance from points to a point of a hyperrectangle (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound. float64, the same bits on every device. Its options: SpatialRectangleMaxDistancePointP.
+// MaxDistancePoint, with what the object holds: The greatest Minkowski distance from points to a point of a hyperrectangle (scipy.spatial.Rectangle.max_distance_point): the norm of each coordinate's distance to the farther bound. float64, the same bits on every device. The rectangle's few bounds are kept on the host; the points are read, and the distances stay, where x lies. Its options: SpatialRectangleMaxDistancePointP.
 func (o SpatialRectangle) MaxDistancePoint(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSpatialRectangleMaxDistancePoint, map[string][]Array{"x": {xArg}}, opts)
 }
@@ -167310,7 +167319,7 @@ var metSpatialRectangleMinDistanceRectangle = &objectMethod{name: "min_distance_
 // SpatialRectangleMinDistanceRectangleP sets p: The order of the norm, positive; inf is the greatest difference. Default: 2.0.
 func SpatialRectangleMinDistanceRectangleP(v float64) Option { return With("p", Float(v)) }
 
-// MinDistanceRectangle, with what the object holds: The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. Its options: SpatialRectangleMinDistanceRectangleP.
+// MinDistanceRectangle, with what the object holds: The least Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.min_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the gaps between them along the axes, 0 where they overlap. float64. The few bounds of the two are kept on the host, and the distance is a number there. Its options: SpatialRectangleMinDistanceRectangleP.
 func (o SpatialRectangle) MinDistanceRectangle(otherArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSpatialRectangleMinDistanceRectangle, map[string][]Array{"other": {otherArg}}, opts)
 }
@@ -167320,7 +167329,7 @@ var metSpatialRectangleMaxDistanceRectangle = &objectMethod{name: "max_distance_
 // SpatialRectangleMaxDistanceRectangleP sets p: The order of the norm, positive; inf is the greatest difference. Default: 2.0.
 func SpatialRectangleMaxDistanceRectangleP(v float64) Option { return With("p", Float(v)) }
 
-// MaxDistanceRectangle, with what the object holds: The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. Its options: SpatialRectangleMaxDistanceRectangleP.
+// MaxDistanceRectangle, with what the object holds: The greatest Minkowski distance between points of two hyperrectangles (scipy.spatial.Rectangle.max_distance_rectangle; other is a Rectangle, or its maxes and mins as two rows): the norm of the widest reach along each axis. float64. The few bounds of the two are kept on the host, and the distance is a number there. Its options: SpatialRectangleMaxDistanceRectangleP.
 func (o SpatialRectangle) MaxDistanceRectangle(otherArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSpatialRectangleMaxDistanceRectangle, map[string][]Array{"other": {otherArg}}, opts)
 }
@@ -167609,21 +167618,21 @@ func (o SpecialPoly1d) Call(valArg Array, opts ...Option) (Outputs, error) {
 
 var metSpecialPoly1dOrder = &objectMethod{name: "order", fn: fnSpecialPoly1dOrder, arrays: []heldArray{{"coef", rankAsGiven, false}}, values: []string{"device"}}
 
-// Order, with what the object holds: The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0.
+// Order, with what the object holds: The degree of a polynomial, its leading zeros not counted; 0 for the polynomial 0. It is a count, made on the host from the coefficients.
 func (o SpecialPoly1d) Order(opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dOrder, nil, opts)
 }
 
 var metSpecialPoly1dR = &objectMethod{name: "r", fn: fnSpecialPoly1dRoots, arrays: []heldArray{{"coef", rankAsGiven, false}, {"nodes", rankAsGiven, false}}, values: []string{"device"}}
 
-// R, with what the object holds: The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef, refused where roots meet.
+// R, with what the object holds: The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. In a session the roots have a gradient in coef, refused where roots meet.
 func (o SpecialPoly1d) R(opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dR, nil, opts)
 }
 
 var metSpecialPoly1dRoots = &objectMethod{name: "roots", fn: fnSpecialPoly1dRoots, arrays: []heldArray{{"coef", rankAsGiven, false}, {"nodes", rankAsGiven, false}}, values: []string{"device"}}
 
-// Roots, with what the object holds: The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. In a session the roots have a gradient in coef, refused where roots meet.
+// Roots, with what the object holds: The zeros of a polynomial: those it was made with (an orthogonal polynomial's nodes, or the zeros given to poly1d), else its coefficients' roots, found together from circles of their sizes, in ascending order of the real part and then of the imaginary part; float64 where every one is real, else complex. A root where m of them meet is right to about the m-th root of float64's precision. The degree, which decides how many roots there are, is counted on the host, so the coefficients are read there; the roots are found on the call's device. In a session the roots have a gradient in coef, refused where roots meet.
 func (o SpecialPoly1d) Roots(opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dRoots, nil, opts)
 }
@@ -167736,7 +167745,7 @@ func (o SpecialPoly1d) Coefficient(opts ...Option) (Outputs, error) {
 
 var metSpecialPoly1dEqual = &objectMethod{name: "equal", fn: fnSpecialPoly1dEqual, arrays: []heldArray{{"coef", rankAsGiven, false}, {"other", rankAsGiven, false}}, values: []string{"device"}}
 
-// Equal, with what the object holds: Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count.
+// Equal, with what the object holds: Whether two polynomials have the same coefficients, numpy's ==; leading zeros do not count. The degrees are counted first, on the host, where both are read.
 func (o SpecialPoly1d) Equal(otherArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dEqual, map[string][]Array{"other": {otherArg}}, opts)
 }
@@ -167746,7 +167755,7 @@ var metSpecialPoly1dWeightFunc = &objectMethod{name: "weight_func", fn: fnSpecia
 // SpecialPoly1dWeightFuncDerivative sets derivative: The derivative in x for the value. Default: False.
 func SpecialPoly1dWeightFuncDerivative(v bool) Option { return With("derivative", Bool(v)) }
 
-// WeightFunc, with what the object holds: The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. In a session it has a gradient in x. Its options: SpecialPoly1dWeightFuncDerivative.
+// WeightFunc, with what the object holds: The weight function an orthogonal polynomial belongs to, at points: what SciPy's orthopoly1d calls weight_func, (1 - x)^alpha (1 + x)^beta of jacobi, exp(-x^2) of hermite, and so on, by the polynomial's evaluation. The formula's own value outside the interval of orthogonality, NaN where it has none. derivative=True answers its derivative in x. The evaluation names the polynomial's family and is read on the host; x is read where it lies. In a session it has a gradient in x. Its options: SpecialPoly1dWeightFuncDerivative.
 func (o SpecialPoly1d) WeightFunc(xArg Array, opts ...Option) (Outputs, error) {
 	return o.ask(metSpecialPoly1dWeightFunc, map[string][]Array{"x": {xArg}}, opts)
 }
