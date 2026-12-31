@@ -99,6 +99,8 @@ from umap.disconnection import (
     UMAP_NAN, UMAP_NO_CUT, umap_cut_weights, umap_fitted_rows, umap_mark_isolated, umap_row_alone,
 )
 from umap.graph import canonicalize_self_neighbors
+from umap.host.pair_metrics_host import host_umap_pair_knn
+from umap.pair_metrics import um_served
 from umap.params import (
     UMAPParams, UMAP_NEIGHBORS_IVF, UMAP_SPECTRAL_WHOLE, umap_ivf_plan_seed, umap_layout_epochs,
 )
@@ -228,12 +230,25 @@ def host_umap_self_knn(
     if not (params.neighbors == UMAP_NEIGHBORS_IVF and host_umap_ivf_self_knn(
         x_rowmajor, n_samples, n_features, params, distances, indices
     )):
+        _host_search_metric(
+            x_rowmajor, n_samples, x_rowmajor, n_samples, n_features, params.n_neighbors, params, distances, indices)
+    canonicalize_self_neighbors(indices, distances, n_samples, params.n_neighbors)
+
+
+def _host_search_metric(
+    x: List[Float32], n: Int, q: List[Float32], nq: Int, d: Int, k: Int, params: UMAPParams,
+    mut distances: List[Float32], mut indices: List[UInt32],
+) raises:
+    """The k nearest of the n rows `x` for each row of `q`, under the metric of `params`: the host k-NN search, or for a
+    metric it does not measure umap/pair_metrics.mojo's."""
+    if um_served(params.metric):
+        host_umap_pair_knn(x, n, q, nq, d, k, params.metric, params.metric_values, distances, indices)
+    else:
         seam_host_knn_search(
-            x_rowmajor, n_samples, x_rowmajor, n_samples, n_features, params.n_neighbors,
+            x, n, q, nq, d, k,
             KNN_HOST_METRIC_FROM_IS_SQRT if params.metric == -1 else params.metric, True, distances, indices,
             params.metric_arg,
         )
-    canonicalize_self_neighbors(indices, distances, n_samples, params.n_neighbors)
 
 
 def host_umap_fuzzy_graph(
@@ -1187,11 +1202,7 @@ def _host_transform[CUT: Bool](
     var k = params.n_neighbors
     var distances = List[Float32](length=n_queries * k, fill=Float32(0.0))
     var indices = List[UInt32](length=n_queries * k, fill=UInt32(0))
-    seam_host_knn_search(
-        training_data, n_train, queries, n_queries, n_features, k,
-        KNN_HOST_METRIC_FROM_IS_SQRT if params.metric == -1 else params.metric, True, distances, indices,
-        params.metric_arg,
-    )
+    _host_search_metric(training_data, n_train, queries, n_queries, n_features, k, params, distances, indices)
     var weights = host_transform_memberships(distances, n_queries, k)
     comptime if CUT:
         for row in range(n_queries):  # native data loop (the queries, k words each)

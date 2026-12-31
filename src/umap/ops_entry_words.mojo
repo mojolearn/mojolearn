@@ -132,10 +132,10 @@ def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int, 
         repulsion_strength=Float32(f[unsafe_offset=5]),
         negative_sample_rate=p[unsafe_offset=6],
         metric=p[unsafe_offset=7],
-        metric_arg=Float32(f[unsafe_offset=6]),
         curve_a=Float32(f[unsafe_offset=7]),
         curve_b=Float32(f[unsafe_offset=8]),
     )
+    config.take_metric_word(f[unsafe_offset=6])
     if np >= 12:
         # The fit's option word (core/neighbors_entry_table_umap.mojo), read
         # only by a fit that sent it. Bit 0, lane sc-ann-1-umap: the neighbor
@@ -196,7 +196,7 @@ def umap_transform_config(p: UmapWordPtr, np: Int, f: UmapFloatPtr) raises -> UM
         # lane/algos-decomp option parity: metric, metric_arg, a, b; and THE METRIC WORDS after them when sent
         config.metric = umap_metric_code(p[unsafe_offset=8])
         config.disconnection = umap_metric_cut(p[unsafe_offset=8])
-        config.metric_arg = Float32(f[unsafe_offset=6])
+        config.take_metric_word(f[unsafe_offset=6])
         config.curve_a = Float32(f[unsafe_offset=7])
         config.curve_b = Float32(f[unsafe_offset=8])
         if np >= 9 + UMAP_FIT_METRIC_INTS:

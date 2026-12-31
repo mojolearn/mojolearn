@@ -233,6 +233,9 @@ struct UmapConfigWords(Copyable, Movable):
     var output_values: List[Float64]
     var target_metric: Int
     var target_arg: Float64
+    #: seuclidean's and mahalanobis' numbers (umap/pair_metrics.mojo), whose address is then the word `metric_arg`: this
+    #: value outlives the call it is sent by
+    var metric_values: List[Float32]
 
     def __init__(out self, n_neighbors: Int, n_components: Int, n_epochs: Int, min_dist: Float64, spread: Float64,
                  set_op_mix_ratio: Float64, local_connectivity: Float64, seed: Int, learning_rate: Float64,
@@ -258,6 +261,7 @@ struct UmapConfigWords(Copyable, Movable):
         self.output_values = List[Float64]()
         self.target_metric = -1
         self.target_arg = 2.0
+        self.metric_values = List[Float32]()
 
     def metrics_given(self) -> Bool:
         """Whether a request carries THE METRIC WORDS."""

@@ -15,7 +15,8 @@ never raise).
                          be positive"); every other key (every key for another metric) is refused naming the sorted
                          keys and the metric ("ValueError: UMAP metric_kwds [...] are not used by metric=..."). The
                          p, as the door's float64 `extras[1]`, into the pack word (NEW word 13, the member's metric
-                         argument, core/manifold_member.mojo). The kind phase refused a value that is not a dict or
+                         argument, core/manifold_member.mojo). seuclidean's 'sigma' and mahalanobis' 'vinv' (lane w1289d)
+                         go behind the output metric's values in the tail, their count first. The kind phase refused a value that is not a dict or
                          None in the door's words before the hook.
 
   umap_output_metric_kwds_hook  UMAP `output_metric_kwds`, and with it what the named `output_metric` needs of the
@@ -49,6 +50,7 @@ from umap.output_metric_words import (
     OM_DEFAULT_P, OM_DEFAULT_Z, OM_MAHALANOBIS, OM_SEUCLIDEAN, OM_WMINKOWSKI, om_code, om_components_refusal,
     om_keyword, om_scalar_keyword, om_values_count,
 )
+from umap.pair_metrics import UM_MAHALANOBIS, UM_SEUCLIDEAN, um_keyword
 
 #: umap/manifold_member.mojo MF_OUTPUT_COUNT_WORD and MF_OUTPUT_VALUES_WORD (restated: the member imports its kernels'
 #: words, this file is the schema's)
@@ -77,6 +79,21 @@ def umap_metric_kwds_hook(e: SchemaEstimator, at: Int, finals: List[SchemaValue]
     ref p = e.params[at]
     var power = 2.0
     ref given = finals[at]  # read in place (care-classical: was a SchemaValue copy per construction)
+    var named = schema_param_index(e, "metric")
+    if named >= 0 and named < len(finals) and finals[named].kind == SCHEMA_VALUE_TEXT:
+        var pair = _array_metric(finals[named].text)
+        if pair >= 0 or given.kind == _TREE:
+            schema_word_put(words, p.index, power)
+            var values = List[Float64]()
+            var refusal = _metric_numbers(finals[named].text, pair, given, values)
+            if refusal.byte_length() > 0:
+                _ = schema_hook_refuse(validate, refusal)
+            elif len(values) > 0:
+                var tail = _OUTPUT_VALUES_WORD + _output_held(e, finals)
+                schema_word_put(words, tail, Float64(len(values)))
+                for k in range(len(values)):  # small-loop(the metric's own values)
+                    schema_word_put(words, tail + 1 + k, values[k])
+            return
     if given.kind != SCHEMA_VALUE_DICT:
         # None (the kind phase refused every other kind in the door's words): p = 2.0, as the door's default
         schema_word_put(words, p.index, power)
@@ -172,6 +189,52 @@ def _output_values(code: Int, metric: String, nc: Int, entry: _Entry, mut values
                 + (" above 0" if code == OM_SEUCLIDEAN else (" of at least 0" if code == OM_WMINKOWSKI else "")))
         values.append(x)
     return String("")
+
+
+def _array_metric(metric: String) -> Int:
+    """The code (umap/pair_metrics.mojo) of a `metric` with an array keyword, -1 for the others."""
+    if metric == "seuclidean" or metric == "standardised_euclidean":
+        return UM_SEUCLIDEAN
+    return UM_MAHALANOBIS if metric == "mahalanobis" else -1
+
+
+def _metric_numbers(metric: String, code: Int, given: SchemaValue, mut values: List[Float64]) -> String:
+    """`metric_kwds` of such a metric: `sigma`, one variance above 0 a feature, or `vinv`, a square matrix row by row, as
+    float32 numbers; "" or the refusal. None leaves them out (the fit then knows whether it can). The number of features is the
+    fit's to test. Another metric (code -1) takes no array: its keys are refused."""
+    var entries = List[_Entry]()
+    var refusal = _kwds("metric_kwds", given, entries)
+    var key = um_keyword(code)
+    for k in range(len(entries)):  # small-loop(the keys of one dict)
+        if refusal.byte_length() > 0:
+            break
+        ref entry = entries[k]
+        if key.byte_length() == 0 or entry.name != key:
+            return ("ValueError: UMAP metric_kwds [" + schema_repr_text(entry.name) + "] are not used by metric="
+                + schema_repr_text(metric))
+        var held = len(entry.values)
+        # (one feature: a language whose one-element vector or matrix is a single number)
+        if held == 0 or not (held == 1 or (entry.rank == 1 and code == UM_SEUCLIDEAN) or (
+                entry.rank == 2 and code == UM_MAHALANOBIS and entry.cols * entry.cols == held)):
+            return ("ValueError: UMAP metric_kwds['" + key + "'] must be "
+                + ("one variance per feature" if code == UM_SEUCLIDEAN else "a square matrix"))
+        for i in range(held):  # small-loop(the metric's own values)
+            var x = Float64(Float32(entry.values[i]))
+            if not (x - x == 0.0) or (code == UM_SEUCLIDEAN and not (x > 0.0)):
+                return ("ValueError: UMAP metric_kwds['" + key + "'] must hold finite float32 values"
+                    + (" above 0" if code == UM_SEUCLIDEAN else ""))
+            values.append(x)
+    return refusal^
+
+
+def _output_held(e: SchemaEstimator, finals: List[SchemaValue]) -> Int:
+    """How many values `umap_output_metric_kwds_hook` puts after their count: the metric's own begin behind them."""
+    var metric_at = schema_param_index(e, "output_metric")
+    var nc_at = schema_param_index(e, "n_components")
+    if metric_at < 0 or metric_at >= len(finals) or finals[metric_at].kind != SCHEMA_VALUE_TEXT:
+        return 0
+    var nc = Int(schema_number_of(finals[nc_at], 2.0)) if nc_at >= 0 and nc_at < len(finals) else 2
+    return om_values_count(om_code(finals[metric_at].text), nc) if nc >= 1 and nc <= 32 else 0
 
 
 def _output_kwds(metric: String, code: Int, nc: Int, given: SchemaValue, mut arg: Float64,

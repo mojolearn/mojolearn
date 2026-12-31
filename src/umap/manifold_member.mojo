@@ -185,7 +185,8 @@ from core.store_entry_table import xp_store_ref  # `_fit_fold_axis`
 from umap.neighbors_entry_table_umap import umap_rows_read_call
 from umap.neighbors_entry_table_umap import UMAP_METRIC_PRECOMPUTED, UMAP_OP_FIT_KNN, UMAP_OP_FIT_CONN
 from umap.neighbors_entry_table_umap import UmapDensityWords, umap_fit_dens_call  # lane w1008: the density fit
-from umap.disconnection import UMAP_NO_CUT, umap_default_cut, umap_metric_cut, umap_metric_word
+from umap.disconnection import UMAP_NO_CUT, umap_default_cut, umap_metric_code, umap_metric_cut, umap_metric_word
+from umap.pair_metrics import UM_MAHALANOBIS, um_keyword, um_values_count
 from umap.graph_out import umap_graph_capacity
 from umap.text_target import umap_text_dims  # target_metric='string'
 from core.member_convert import member_convert
@@ -210,7 +211,9 @@ comptime MANIFOLD_KIND_UMAP = 0
 #: `umap_output_metric_kwds_hook`): [72] their count, [73 ..] seuclidean's sigma, wminkowski's w or mahalanobis' vinv
 #: row by row. A state made without the tail holds 0 in word 72.
 #: (lane w1289c) [70] transform_seed as its exact int64 bits, read by a transform alone; the values' tail moved up by one
-#: (lane w1289d) [71] disconnection_distance, 0 for None (umap/disconnection.mojo); the tail moved up by one more
+#: (lane w1289d) [71] disconnection_distance, 0 for None (umap/disconnection.mojo); the tail moved up by one more. THE
+#: METRIC'S OWN NUMBERS behind the output metric's values, for a metric that has any: their count, then seuclidean's sigma or
+#: mahalanobis' vinv row by row (umap/pair_metrics.mojo); a state made without them holds 0 there
 comptime MANIFOLD_PARAM_COUNT = 72
 comptime MF_CUT_WORD = 71
 comptime MF_TRANSFORM_SEED_WORD = 70
@@ -613,13 +616,18 @@ def _mode_word(slot: _SlotPtr, mode: Int) -> Float64:
     """THE FITTED CONFIG's last word: the route's numeric mode, and above its one bit a 40-bit hash (FNV-1a over the
     words' bits) of a non-euclidean output metric's code, argument and values, so that a transform after set_params
     changed the output metric is refused as every other changed setting is. The mode alone for a euclidean one.
-    A disconnection distance is in the hash too. Once per fit and per transform."""
+    A disconnection distance and the numbers of a seuclidean or mahalanobis metric are in the hash too. Once per fit and per transform."""
     ref w = slot[].params
-    if w[MF_OUTPUT_METRIC_WORD] == 0.0 and w[MF_CUT_WORD] == 0.0:
+    var tail = MF_OUTPUT_VALUES_WORD + Int(w[MF_OUTPUT_COUNT_WORD])
+    var numbers = Int(w[tail])  # the metric's own (`_metric_numbers`)
+    if w[MF_OUTPUT_METRIC_WORD] == 0.0 and w[MF_CUT_WORD] == 0.0 and numbers == 0:
         return Float64(mode)
     var h = UInt64(0xCBF29CE484222325)
     if w[MF_CUT_WORD] != 0.0:
         h = (h ^ bitcast[DType.uint64](w[MF_CUT_WORD])) * UInt64(0x100000001B3)
+    for k in range(numbers):  # small-loop(the metric's own values)
+        var number = bitcast[DType.uint64](w[tail + 1 + k])
+        h = (h ^ (number >> UInt64(29)) ^ number) * UInt64(0x100000001B3)
     h = (h ^ bitcast[DType.uint64](w[MF_OUTPUT_METRIC_WORD])) * UInt64(0x100000001B3)
     h = (h ^ bitcast[DType.uint64](w[MF_OUTPUT_ARG_WORD])) * UInt64(0x100000001B3)
     for k in range(Int(w[MF_OUTPUT_COUNT_WORD])):  # small-loop(the metric's own values)
@@ -655,6 +663,30 @@ def _config(slot: _SlotPtr, n: Int) -> UmapConfigWords:
             cfg.output_values.append(w[MF_OUTPUT_VALUES_WORD + k])
     cfg.metric = umap_metric_word(cfg.metric, _cut(slot, cfg.metric))
     return cfg^
+
+
+def _metric_numbers(slot: _SlotPtr, d: Int, mut cfg: UmapConfigWords) raises:
+    """The numbers seuclidean and mahalanobis read beside rows of d features (umap/pair_metrics.mojo), out of the NEW words'
+    tail into `cfg`: `metric_kwds`' own, or, left out with two features, ones and the identity (umap-learn's placeholders); any
+    other width must be given them. One compare for every other metric, once per fit, transform and `graph_`."""
+    var code = umap_metric_code(cfg.metric)
+    var count = um_values_count(code, d)
+    if count == 0:
+        return
+    ref w = slot[].params
+    var at = MF_OUTPUT_VALUES_WORD + Int(w[MF_OUTPUT_COUNT_WORD])
+    var held = Int(w[at])
+    if held != count and (held != 0 or d != 2):
+        var shape = "(" + String(d) + (", " + String(d) + ")" if code == UM_MAHALANOBIS else String(",)"))
+        raise Error("ValueError: metric '" + ("mahalanobis" if code == UM_MAHALANOBIS else "seuclidean")
+            + "' needs metric_kwds={'" + um_keyword(code) + "': ...} with an array of shape " + shape + ", got "
+            + String(held) + " values")
+    for k in range(count):  # small-loop(the metric's own values)
+        if held != 0:
+            cfg.metric_values.append(Float32(w[at + 1 + k]))
+        else:
+            cfg.metric_values.append(Float32(1.0) if code != UM_MAHALANOBIS or k % (d + 1) == 0 else Float32(0.0))
+    cfg.metric_arg = Float64(Int(cfg.metric_values.unsafe_ptr()))
 
 
 def _cut(slot: _SlotPtr, metric: Int) -> Float32:
@@ -1229,6 +1261,7 @@ def _fit_rows(slot: _SlotPtr, call: _CallPtr, x_word: Int, n: Int, d: Int, rows_
     if Int(slot[].params[12]) == 13 and d != 2:  # (lane w1289c: haversine, before either column's search)
         raise Error("ValueError: haversine is only defined for 2 dimensional data")
     var cfg = _config(slot, n)
+    _metric_numbers(slot, d, cfg)
     var nc = cfg.n_components
     if call[].fit_output == MEMBER_OP_TRANSFORM:
         _dense(call[].dst, "the embedding buffer")
@@ -1927,6 +1960,7 @@ def _transform_rows(slot: _SlotPtr, call: _CallPtr, q_word: Int, nq: Int, d: Int
     var cfg = _config(slot, slot[].n)   # the n_neighbors the fit used (umap-learn's transform reads `_n_neighbors`)
     # (lane w1289c) umap-learn's transform_seed: the draws of a transform are its own seed's, whatever the fit's
     cfg.seed = Int(bitcast[DType.int64](slot[].params[MF_TRANSFORM_SEED_WORD]))
+    _metric_numbers(slot, slot[].features, cfg)
     var nc = cfg.n_components
     _dense(call[].dst, "the transform buffer")
     if call[].dst.rows != nq or call[].dst.cols != nc:
@@ -2208,6 +2242,7 @@ def _graph_build(slot: _SlotPtr, call: _CallPtr, name: StaticString) raises:
     _own_rows(slot, call)  # the rows the graph reads (owned already on the C path: one compare)
     var cfg = _config(slot, n)   # n_neighbors as the fit used it (`umap_neighbors_kept`)
     cfg.output_metric = 0   # (the graph reads none)
+    _metric_numbers(slot, slot[].features, cfg)
     var search = _record_target(gw[0], cfg)
     var target = UmapTargetWords(kind, Int(gw[2]), Int(gw[3]), gw[4], slot[].target_addr)
     var target_k = Int(gw[3])
@@ -2479,8 +2514,15 @@ def _words_whole(call: _CallPtr) -> Bool:
         return False
     if count == MANIFOLD_PARAM_COUNT:
         return True
-    var held = _F64P(unsafe_from_address=call[].params)[unsafe_offset=MF_OUTPUT_COUNT_WORD]
-    return held >= 0.0 and held <= 1024.0 and count == MF_OUTPUT_VALUES_WORD + Int(held)
+    var words = _F64P(unsafe_from_address=call[].params)
+    var held = words[unsafe_offset=MF_OUTPUT_COUNT_WORD]
+    if not (held >= 0.0 and held <= 1024.0):
+        return False
+    var tail = MF_OUTPUT_VALUES_WORD + Int(held)
+    if count <= tail:
+        return count == tail
+    var numbers = words[unsafe_offset=tail]  # (lane w1289d) the metric's own, behind the output metric's
+    return numbers >= 0.0 and numbers <= Float64(count) and count == tail + 1 + Int(numbers)
 
 
 def _manifold_member(operation: Int, address: Int) raises -> Int:

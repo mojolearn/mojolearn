@@ -13,6 +13,7 @@ the low byte, the cut's float32 bits above it and a mark at bit 40. A fit withou
 
 A leaf: no device import, no state."""
 from std.memory import bitcast
+from umap.pair_metrics import UM_DICE, UM_JACCARD
 
 #: no cut (infinity)
 comptime UMAP_NO_CUT = bitcast[DType.float32](UInt32(0x7F800000))
@@ -40,8 +41,10 @@ def umap_metric_cut(word: Int) -> Float32:
 
 def umap_default_cut(metric: Int) -> Float32:
     """disconnection_distance=None: umap-learn's greatest distance of the metric where it has one (cosine and correlation:
-    2, two rows that point opposite ways share nothing), else none."""
-    return Float32(2.0) if metric == 2 or metric == 10 else UMAP_NO_CUT
+    2, two rows that point opposite ways share nothing; jaccard and dice: 1, no true value in common), else none."""
+    if metric == 2 or metric == 10:
+        return Float32(2.0)
+    return Float32(1.0) if metric == UM_JACCARD or metric == UM_DICE else UMAP_NO_CUT
 
 
 def umap_mark_isolated(offsets: List[Int], address: Int) raises:

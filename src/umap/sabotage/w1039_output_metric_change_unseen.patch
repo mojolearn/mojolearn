@@ -1,10 +1,10 @@
 diff --git a/umap/manifold_member.mojo b/umap/manifold_member.mojo
 --- a/umap/manifold_member.mojo
 +++ b/umap/manifold_member.mojo
-@@ -615,5 +615,5 @@ def _mode_word(slot: _SlotPtr, mode: Int) -> Float64:
-     A disconnection distance is in the hash too. Once per fit and per transform."""
-     ref w = slot[].params
--    if w[MF_OUTPUT_METRIC_WORD] == 0.0 and w[MF_CUT_WORD] == 0.0:
+@@ -618,5 +618,5 @@ def _mode_word(slot: _SlotPtr, mode: Int) -> Float64:
+     var tail = MF_OUTPUT_VALUES_WORD + Int(w[MF_OUTPUT_COUNT_WORD])
+     var numbers = Int(w[tail])  # the metric's own (`_metric_numbers`)
+-    if w[MF_OUTPUT_METRIC_WORD] == 0.0 and w[MF_CUT_WORD] == 0.0 and numbers == 0:
 +    if w[MF_OUTPUT_METRIC_WORD] >= 0.0:  # SABOTAGE w1039-umap-output-metric-change-unseen: the fitted settings do not hold the output metric
          return Float64(mode)
      var h = UInt64(0xCBF29CE484222325)

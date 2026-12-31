@@ -50,6 +50,8 @@ from neighbors.seam_knn import seam_knn_search_slot_queries, seam_knn_search_slo
 from umap.disconnection import UMAP_NAN, umap_cut_weights, umap_fitted_rows, umap_row_alone
 from umap.output_metric_device import om_refine_device
 from umap.output_metric_words import OM_EUCLIDEAN
+from umap.pair_metrics import um_served
+from umap.pair_metrics_device import umap_pair_knn_device
 from umap.params import UMAPParams
 from umap.transform_rows import (
     TR_EMBED_NONFINITE,
@@ -271,6 +273,9 @@ def _transform_device(
     if params.metric == -1:
         _ = seam_knn_search_slot_queries(ctx, dx, n_train, dq, n_queries, n_features, k, hd.unsafe_ptr(),
                                          hi.unsafe_ptr())
+    elif um_served(params.metric):  # (umap/pair_metrics.mojo, as the fit's)
+        umap_pair_knn_device(ctx, dx, n_train, dq, n_queries, n_features, k, params.metric, params.metric_values,
+                             Int(hd.unsafe_ptr()), Int(hi.unsafe_ptr()))
     else:
         _ = seam_knn_search_slot_queries_metric(ctx, dx, n_train, dq, n_queries, n_features, k, hd.unsafe_ptr(),
                                                 hi.unsafe_ptr(), params.metric, params.metric_arg)

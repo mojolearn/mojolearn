@@ -171,6 +171,16 @@ def archive_save_umap(plan: MemberPlan, record: MemberSchemaRecord, state: Int) 
     if archive_word_bits(record, _TRANSFORM_SEED) != _TRANSFORM_SEED_DEFAULT:
         var seed: List[Float64] = [archive_word(record, _TRANSFORM_SEED)]
         archive_add_named(admitted, archive_f64_words("transform_seed", seed))
+    # THE METRIC'S OWN NUMBERS, only for a seuclidean or mahalanobis metric that was given them: `metric_values` <f8
+    var tail = _OUTPUT_COUNT + 1
+    if len(record.words) > _OUTPUT_COUNT:
+        tail += archive_word_int(record, _OUTPUT_COUNT)
+    if len(record.words) > tail:
+        var numbers = List[Float64]()
+        for k in range(archive_word_int(record, tail)):  # small-loop(the metric's own values, a save)
+            numbers.append(archive_word(record, tail + 1 + k))
+        if len(numbers) > 0:
+            archive_add_named(admitted, archive_f64_words("metric_values", numbers))
     # disconnection_distance, only when it is not None: `disconnection_distance` <f8 (1)
     if archive_word(record, _CUT) != 0.0:
         var cut: List[Float64] = [archive_word(record, _CUT)]
@@ -320,6 +330,20 @@ def archive_load_umap(members: List[NativeArchiveDecoded], index: Int) raises ->
         if held.layout.count != 1:
             raise Error("ValueError: " + String(ARCHIVE_C_WHERE) + " holds a transform_seed of another layout")
         load.put(String("transform_seed"), archive_value_int(Int(bitcast[DType.int64](archive_f64(held, 0)))))
+    if archive_has(members, "metric_values"):
+        # (the construction checks them; a mahalanobis matrix comes back element by element, as `_load_output`'s)
+        ref numbers = members[archive_exact(members, "metric_values", "<f8")]
+        var held = numbers.layout.count
+        var matrix = archive_saved_text(members, String("metric")) == "mahalanobis"
+        var side = 1
+        while matrix and side * side < held:  # small-loop(the matrix's side)
+            side += 1
+        var keys = List[String]()
+        var values = List[Float64]()
+        for k in range(held):  # small-loop(the metric's own values, once per load)
+            keys.append("vinv." + String(k // side) + "." + String(k % side) if matrix else "sigma." + String(k))
+            values.append(archive_f64(numbers, k))
+        load.put(String("metric_kwds"), SchemaValue(SCHEMA_VALUE_DICT, values^, 0, keys^))
     if archive_has(members, "disconnection_distance"):
         ref given = members[archive_exact(members, "disconnection_distance", "<f8")]
         if given.layout.count != 1:

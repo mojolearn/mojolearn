@@ -7,6 +7,7 @@ from std.math import isfinite
 from umap.curve import fit_umap_curve
 from umap.disconnection import UMAP_NO_CUT, umap_metric_code, umap_metric_cut
 from umap.output_metric_words import UmapOutput
+from umap.pair_metrics import um_served, um_values_count
 
 
 #: The largest n_components the layout optimizers take (one register row of
@@ -48,6 +49,9 @@ struct UMAPParams(Copyable, Movable):
     #: minkowski with `metric_arg` = p)
     var metric: Int
     var metric_arg: Float32
+    #: the host address of the numbers seuclidean and mahalanobis read (umap/pair_metrics.mojo `um_values_count` float32
+    #: words, the request owner's), 0 for every other metric; it comes in the word of `metric_arg` (`take_metric_word`)
+    var metric_values: Int
     #: the curve's a and b given directly (both > 0), else fitted from
     #: min_dist and spread (0, 0)
     var curve_a: Float32
@@ -125,6 +129,7 @@ struct UMAPParams(Copyable, Movable):
         self.metric = umap_metric_code(metric)
         self.disconnection = umap_metric_cut(metric)
         self.isolated_at = 0
+        self.metric_values = 0
         self.metric_arg = metric_arg
         self.curve_a = curve_a
         self.curve_b = curve_b
@@ -138,6 +143,12 @@ struct UMAPParams(Copyable, Movable):
         self.target_arg = target_arg
         self.answer_there = 0
         self.target_there = 0
+
+    def take_metric_word(mut self, word: Float64):
+        """A request's float64 metric argument: minkowski's p, or the address of the metric's numbers (below 2^53, so exact)."""
+        self.metric_arg = Float32(word)
+        if um_values_count(self.metric, 1) > 0:
+            self.metric_values = Int(word)
 
     def cuts(self) -> Bool:
         """The fit has a disconnection distance."""
@@ -177,6 +188,7 @@ struct UMAPParams(Copyable, Movable):
             or self.metric == 3 or self.metric == 7 or self.metric == 9
             # (lane w1289c) canberra, correlation, haversine and braycurtis, which the same search measures
             or self.metric == 8 or self.metric == 10 or self.metric == 13 or self.metric == 14
+            or um_served(self.metric)  # (lane w1289d: umap/pair_metrics.mojo)
         ):
             # reached only on this refusal (lane sc-umap-graph-1): metric='precomputed' (-3) names the distances
             # of a supplied graph, which a fit from X does not have
@@ -184,7 +196,7 @@ struct UMAPParams(Copyable, Movable):
                 raise Error("ValueError: UMAP metric='precomputed' takes its distances from graph=: "
                             + "fit(None, graph=D) with D the sparse k-NN distance graph")
             raise Error("UMAP metric must be euclidean, sqeuclidean, cosine, manhattan, chebyshev, minkowski, canberra, "
-                        + "correlation, haversine or braycurtis")
+                        + "correlation, haversine, braycurtis, hamming, a metric of truth values, seuclidean or mahalanobis")
         if self.metric == 9 and (not isfinite(self.metric_arg) or not (self.metric_arg > Float32(0.0))):
             raise Error("UMAP minkowski p must be positive and finite")
         if not isfinite(self.curve_a) or not isfinite(self.curve_b) or (
