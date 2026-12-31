@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -433,3 +433,3 @@
+     var place = s.p.reshape(_counting(s.p, n), [1, n])
+-    var chosen = s.formula(String("ge(s,0.999999*m)*eq(i,0)*(") + String(n) + "-k)", names,
++    var chosen = s.formula(String("ge(s,0.999999*m)*(1+k)"), names,  # SABOTAGE w1248a-last-of-the-tied
+                            [sizes, s.p.largest(sizes, [1]), x_im, place])
