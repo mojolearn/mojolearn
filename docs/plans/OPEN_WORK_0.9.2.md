@@ -2297,7 +2297,7 @@ The reviewer's list he approved. SciPy (94.1% of the reference inventory's names
 | Missing parameters and limitations of existing algorithms | High priority | w1289 |
 | Legacy FFTPACK compatibility | Low priority | w1288 (last) |
 | BLAS / LAPACK backend selection; backend configuration and worker controls; deprecated interfaces and demonstration datasets | Skip | the inventory says why (w1286) |
-| A permanent inventory accounting for every missing function and the reason we do not support it | Do | w1286 |
+| A permanent inventory accounting for every missing function and the reason we do not support it | Do: `tools/ops/reference_inventory.py` over `docs/reference/scipy_names.tsv` and `scipy_reasons.tsv`, merge check `refinv`; WRITTEN, not run | w1286 |
 
 Beyond SciPy:
 
