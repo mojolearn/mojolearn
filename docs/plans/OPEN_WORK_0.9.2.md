@@ -2316,3 +2316,32 @@ C = the rules' forward / backward value reuse and higher order; D = fast-only fo
 gradients, after the stepper lane. Every pass is a switch, off until its A/B on NVIDIA (AGENTS.md "Experiments"); a
 pass that proves the same operations in the same order is ELIGIBLE to become the `identical` default by that A/B; a
 pass that reorders arithmetic is `fast` only. Each writing lane is followed by its audit-and-fix lane.
+
+### The optimizer sees the whole training computation (Andrew's reviewer, 2026-12-30 night; Andrew: "please consider ... and update plans")
+
+Priority among the ten items, as the reviewer orders them: training memory planning and buffer reuse (critical);
+activation checkpointing and recomputation (critical for scientific ML); differentiable chain fusion (critical);
+avoiding unnecessary gradient computation (very high); reusing forward calculations during backward (very high);
+efficient differentiation through numerical solvers (very high); matrix multiplication and activation fusion (very
+high); fusion into reductions (high); constant folding (high); higher-order derivative optimization (high for
+scientific ML). All ten are pursued.
+
+The architectural point: the optimizer considers the entire training computation together,
+
+    forward graph -> loss function -> backward graph -> optimizer update
+
+so that one analysis determines which intermediate values are retained, which are recomputed, which calculations are
+unnecessary, which operations can share memory, which can be fused, and which transformations preserve the identity
+contract. What that means for the work:
+
+- ONE STEP RECORD. The planner's unit of analysis is the whole step: one description holding the forward, loss,
+  backward and update nodes with their value lifetimes. Every pass (the memory plan, checkpointing, chain fusion's
+  held values, forward-value reuse, gradients only toward what is asked, constant folding) reads its
+  retain / recompute / unnecessary / shared / fused decisions from that one record; no pass derives its own. The
+  planner track (B) defines the record; the other tracks point at it.
+- The record is made once per (program, trained set, step shape) and kept; nothing is planned per step.
+- A solver inside the step (an ODE, SDE or PDE solve, a linear solve through an operator) is a node of the same
+  record: its adjoint's checkpoints are the same retain-or-recompute decision as an activation's (item 7 joins
+  items 2 and 9, it is not a separate mechanism).
+- Identity: a decision that only removes or reuses the same operations in the same order keeps the bits and is on by
+  default; one that exchanges operations is a switch until measured; one that changes arithmetic is `fast` only.
