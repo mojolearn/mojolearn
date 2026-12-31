@@ -3,7 +3,7 @@
 """A COORDINATE-DESCENT PATH THAT STAYS ON THE DEVICE (x_linear/linear_fn_entry.mojo `_op_cd_path`, a call lent an array there):
 lasso_path's and enet_path's answers made from the fit's record (x_linear/cd.mojo `ecv_path_words`) where it lies, as the
 host's loops make them. One launch an answer and one wait a call; no state."""
-from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from core.d64_words import ddiv, dfrom_f32, dfrom_int
 from core.device_lent import LentAnswers, device_view, device_answer_end
 from core.member_dtypes import MEMBER_F32, MEMBER_F64, MEMBER_I64
@@ -25,9 +25,10 @@ def _thread() -> Int:
 def path_turn_kernel(record: _F32P, dst: _F32P, rows: Int32, cols: Int32):
     """One number a thread: the record's `cols` points of `rows` numbers each, a point a column."""
     var t = _thread()
-    if t < Int(rows) * Int(cols):
+    while t < Int(rows) * Int(cols):
         var j = t // Int(cols)
         dst[unsafe_offset=t] = record[unsafe_offset=(t - j * Int(cols)) * Int(rows) + j]
+        t += Int(grid_dim.x) * Int(block_dim.x)  # (past the largest grid a thread takes the number a whole launch further on)
 
 
 def path_gap_kernel(record: _F32P, dst: _U64P, count: Int32, n: Int64):

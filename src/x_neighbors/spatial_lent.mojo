@@ -4,7 +4,7 @@
 `_nhood`, `_spatial_autocorr`): the CSR of a dense cell graph, by the csgraph family's one body (x_neighbors/csgraph_run.mojo
 `_dev_dense_csr`), as hand-off slots the run reads; and Squidpy's `np.nan_to_num(zscore, nan=0.0)` over an answer that stays.
 Compiled by both columns' entries; the CPU column is lent nothing. No state."""
-from max.gpu import block_dim, block_idx, thread_idx
+from max.gpu import block_dim, block_idx, grid_dim, thread_idx
 from max.gpu.host import DeviceBuffer
 from core.device_lent import LentAnswers, LentSlots, device_view
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
@@ -50,8 +50,10 @@ def dense_graph_there(mut rooms: LentAnswers, mut slots: LentSlots, word: Int, n
 def nan_zero_kernel(words: _U32P, count: Int64):
     """One number a thread: a NaN becomes 0."""
     var t = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if t < Int(count) and (words[unsafe_offset=t] & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
-        words[unsafe_offset=t] = UInt32(0)
+    while t < Int(count):
+        if (words[unsafe_offset=t] & UInt32(0x7FFFFFFF)) > UInt32(0x7F800000):
+            words[unsafe_offset=t] = UInt32(0)
+        t += Int(grid_dim.x) * Int(block_dim.x)  # (past the largest grid a thread takes the number a whole launch further on)
 
 
 def nan_zero_there(address: Int, count: Int) raises:
