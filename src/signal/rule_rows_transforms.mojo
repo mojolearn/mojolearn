@@ -8,6 +8,9 @@ methods | the form | the fitted attribute | the parameters | the link).
   filtered                   CSP, SPoC, Xdawn .transform (lane w1106): Z = F x of each epoch x, or the mean over the times of Z^2, its
                              logarithm or that less the mean over the deviation (below); a band power of 0 under the logarithm is
                              refused by the guard
+  signal/rules_signal2.mojo  `packet_rule`: a wavelet packet tree's nodes and its reconstruction in the data it was made of, a frame
+                             of its own, for a rule here reads what the CALL names (the path, the order), which the common frame
+                             does not hand on (lane w1246)
 
 WHICH UNIT COMPILES IT: `signal`, which holds the member families SIGNAL, FFT and SIGNAL_SPATIAL; the single library calls it from
 autograd/rule_rows.mojo.
@@ -16,7 +19,9 @@ CARE: as the door's note says of each operation. State: none. Unsafe memory oper
 from autograd.function_rule_kit import RuleBuild, RuleCall
 from autograd.function_rule_state import RuleStatement
 from autograd.member_family import MEMBER_FIRST, MEMBER_WIDTH, MemberFamily, member_rows_of
-from autograd.rule_door import RuleAsk, RuleMade
+from autograd.member_rule_kit import member_setting_refuse
+from autograd.rule_door import RuleAsk, RuleMade, RULE_FIT_X
+from signal.rules_signal2 import packet_rule
 from x_fft.rules_spheres import sphere_rule
 
 comptime TRANSFORM_LINES: StaticString = """
@@ -24,6 +29,7 @@ RealSHT.__call__,InverseRealSHT.__call__,RealVectorSHT.__call__,InverseRealVecto
 CSP.transform,SPoC.transform|stated||n_components,transform_into,log,#filters_|filtered
 Xdawn.transform|stated||#filters_|filtered
 CSP.inverse_transform,SPoC.inverse_transform|matrix|||identity
+WaveletPacket.get_level,WaveletPacket.__getitem__,WaveletPacket.reconstruct|stated||wavelet,mode,axis,maxlevel|packet
 """
 
 
@@ -70,6 +76,27 @@ struct TransformRules(MemberFamily):
     @staticmethod
     def whole(call: RuleCall, mut r: RuleBuild, columns: List[String]) raises -> Bool:
         return sphere_rule(call, r)
+
+    @staticmethod
+    def words(name: String) raises -> String:
+        if not name.startswith("WaveletPacket."):
+            return String("")
+        return String(". Its rule serves the gradient of get_level, of a node and of reconstruct with respect to the data the tree was "
+                      "made of. A tree whose node was replaced has none: detach it")
+
+    @staticmethod
+    def through() -> String:
+        return String("those of a wavelet packet tree, in the data it was made of: fit any other on detached tensors")
+
+    @staticmethod
+    def states_whole(word: String) -> Bool:
+        return word == "packet"
+
+    @staticmethod
+    def stated_whole(call: RuleCall, mut r: RuleBuild, word: String, state: Int, given: Int) raises -> Bool:
+        if state < 0:
+            return False
+        return packet_rule(call, r) if given == RULE_FIT_X else member_setting_refuse(call, r)
 
     @staticmethod
     def state_reads(call: RuleCall, word: String, mut names: List[String], mut dims: List[List[Int]]) raises -> Bool:

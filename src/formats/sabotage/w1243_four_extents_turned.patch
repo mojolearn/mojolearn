@@ -1,0 +1,9 @@
+diff --git a/formats/io_mat_four.mojo b/formats/io_mat_four.mojo
+--- a/formats/io_mat_four.mojo
++++ b/formats/io_mat_four.mojo
+@@ -235,4 +235,4 @@
+     mi_append_u32(dst, 10 * precision + form)
+-    mi_append_u32(dst, rows)
+     mi_append_u32(dst, cols)
++    mi_append_u32(dst, rows)  # SABOTAGE w1243-four-extents-turned
+     mi_append_u32(dst, 1 if complex else 0)

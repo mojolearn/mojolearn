@@ -32,6 +32,21 @@ In a recorded `Session`, with the choices a call makes (which rows are nearest, 
   and surface distances.
 - `HistGradientBoostingClassifier` and `HistGradientBoostingRegressor` have `calc_leaf_indexes`: the leaf each row reaches in every tree.
 
+### Gradients of distributions and tests
+
+- In a recording Session the densities that are a sum or an integral carry gradients in `x`, `loc`, `scale` and their real shapes:
+  `stats.landau`, `stats.levy_stable`, `stats.ksone`, `stats.kstwo` and `stats.studentized_range`; so do the masses of `stats.zipf` and
+  `stats.zipfian` in `a`, and every function of `stats.nchypergeom_wallenius` in `odds`.
+- **The distribution objects** (`stats.Normal`, `Uniform`, `Logistic`, `Binomial`, `Mixture`, `rv_histogram`, `rv_discrete`) carry gradients
+  through their methods in the arguments and in the numbers they were made of, and `stats.Covariance` in its points and its factor.
+- `stats.fit`, `goodness_of_fit`, `bootstrap`, `dunnett`, `epps_singleton_2samp`, `false_discovery_control`, `multipletests`,
+  `wasserstein_distance_nd`, `sobol_indices`, `multivariate_t.cdf`, `estimated_cdf`, `ecdf_confidence_interval`, `quantile_test`, `binomtest`,
+  `poisson_means_test`, `monte_carlo_test` and `permutation_test` carry gradients in their data or in the probability or rate they test;
+  `tukey_hsd` carries them in its samples with `equal_var=False` too. Where an answer steps or has a corner (equal p-values, a count, weights
+  a transport meets exactly) the backward is refused and says why.
+- The gradient of `stats.<distribution>.fit` and of `stats.fit` in the data is refused where the likelihood is flat in any of its free
+  parameters, not only in the one that is asked.
+
 ### Gradients of more scientific functions
 
 In a recorded session these answers now carry gradients in the arrays they are made from:
@@ -82,6 +97,17 @@ In a recorded session these answers now carry gradients in the arrays they are m
   torchsde. The Brownian path is a function of the seed and the time, so another step length asks the same path.
 - **`sde.brownian_interval`** answers that path over any intervals, and **`sde.sdeint_vjp`** the gradient of a solve in its start and
   its parameters; a recorded `sdeint` has it as its derivative.
+
+### Files, constants and coordinates for plots
+
+- **`io`** reads and writes the files of `scipy.io` in every language: `mmread`, `mminfo` and `mmwrite` (Matrix Market), `loadmat`,
+  `whosmat` and `savemat` (MATLAB, versions 4 to 7.3 read, 4 and 5 written), `wavfile.read` and `wavfile.write`, `arff.loadarff` and
+  `arff.savearff`, `hb_read` and `hb_write`
+  (Harwell-Boeing), and netCDF's classic formats by `netcdf_file` and `netcdf_write`. A file may be given as its bytes.
+- **`constants`** has the named constants of `scipy.constants`, the 2022 CODATA values as `physical_constants` with `value`, `unit`,
+  `precision` and `find`, and `convert_temperature`, `lambda2nu` and `nu2lambda`, which have gradients in a session.
+- **`spatial.delaunay_plot_2d`**, **`convex_hull_plot_2d`** and **`voronoi_plot_2d`** answer the lines SciPy draws, and
+  **`inspection.decision_boundary_grid`** the grid of a decision boundary, as arrays for a plotting library, with gradients in a session.
 
 ### Finite elements
 

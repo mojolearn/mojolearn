@@ -1,0 +1,10 @@
+diff --git a/optimize/asked_rules.mojo b/optimize/asked_rules.mojo
+--- a/optimize/asked_rules.mojo
++++ b/optimize/asked_rules.mojo
+@@ -160,5 +160,5 @@
+             C[unsafe_offset=e] = Float32(0)
+         return
+-    var g = _answer_at(tape, n, found).unsafe_offset(1)
++    var g = _answer_at(tape, n, found)  # SABOTAGE (w1254-slopes-from-value): the row's coefficients begin at the value
+     for r in range(rows):  # small-loop(over the rows)
+         var sign = table[unsafe_offset=RT_ROWS + r * RT_LEN + 1]

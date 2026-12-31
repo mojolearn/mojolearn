@@ -1,0 +1,7 @@
+--- a/interpolate/rules_fits.mojo
++++ b/interpolate/rules_fits.mojo
+@@ -496,3 +496,3 @@
+     if inside == m - k - 1:  # (every place has been taken: the knots are those of a curve through the points)
+-        return _own_knots(call, s, u, k)
++        return s.hold(_own_knots(call, s, u, k))  # SABOTAGE w1248a-chosen-knots-still
+     var apart = s.p.abs(s.p.sub(s.p.reshape(s.hold(s.p.narrow(known, 0, k + 1, inside)), [inside, 1]), s.p.reshape(s.hold(u), [1, m])))

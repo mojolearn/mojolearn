@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_objects.mojo b/metricsfn/rules_objects.mojo
+--- a/metricsfn/rules_objects.mojo
++++ b/metricsfn/rules_objects.mojo
+@@ -637,3 +637,3 @@
+     # `_histogram`)
+-    var share = s.p.div(counts, s.total(counts))
++    var share = s.p.div(counts, s.hold(s.total(counts)))
+     var masses = share

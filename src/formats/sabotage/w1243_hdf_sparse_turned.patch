@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_hdf.mojo b/formats/io_mat_hdf.mojo
+--- a/formats/io_mat_hdf.mojo
++++ b/formats/io_mat_hdf.mojo
+@@ -289,3 +289,3 @@
+                         raise _refused("a row number of the sparse matrix '" + name + "' is outside it")
+-                    entries.row.append(Int32(places[k]))
++                    entries.row.append(Int32(rows - 1 - places[k]))  # SABOTAGE w1243-hdf-sparse-turned
+                     entries.col.append(Int32(j))

@@ -1,0 +1,8 @@
+diff --git a/formats/io_market.mojo b/formats/io_market.mojo
+--- a/formats/io_market.mojo
++++ b/formats/io_market.mojo
+@@ -286,3 +286,3 @@
+                 if i != j:
+-                    var conjugate = symmetry == MM_HERMITIAN and w == 1
++                    var conjugate = symmetry == MM_HERMITIAN and w == 2  # SABOTAGE w1243-mm-unconjugated
+                     words[wide * (j * cols + i) + w] = word ^ _MINUS if conjugate else _mirrored(word, field, symmetry)

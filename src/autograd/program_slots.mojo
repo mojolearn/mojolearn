@@ -50,7 +50,7 @@ from autograd.op_declared import OPL_UNDECLARED
 from autograd.ops_api import OpsSession, ops_session
 from autograd.program import OpsProgram, PROGRAM_IN_IDS, shape_text
 from autograd.program_control import _signature
-from autograd.program_control_grad import ControlVjpState, _control_vjp_release, _decision, _replay_handles
+from autograd.program_control_grad import ControlVjpState, control_decision, control_vjp_release, replay_handles
 from autograd.program_entries import program_execute_prepare
 from autograd.program_kept import _keep_owner, replay_kept
 from autograd.program_optimize import _life
@@ -235,9 +235,44 @@ def program_slots_run[E: Exec & Movable & Deinitable, KIND: Int](
     _slots_back(s[].ex, named)
 
 
+def _slots_gradients[E: Exec & Movable & Deinitable](
+    mut s: OpsSession[E], leaves: List[Int], body: OpsProgram, gradients: List[LentSlot], shift: Int,
+) raises:
+    """Each asked input's gradient of the backward just queued, copied into its lent destination `shift` words on (a
+    count of 0: not asked; an input the output does not depend on: zeros). One queued launch an asked input, behind the
+    backward that wrote the gradient and before the next one, which writes the same words again."""
+    for k in range(len(leaves)):  # driver-loop: over the inputs (one queued device copy an asked gradient)
+        if gradients[k].count == 0:
+            continue
+        var n = body.in_shapes[k].count()
+        if gradients[k].count != n:
+            raise Error("ValueError: the gradient of input " + String(k) + " has shape "
+                        + shape_text(body.in_shapes[k]) + "; its lent slot holds " + String(gradients[k].count)
+                        + " values")
+        var at = gradients[k].address + 4 * shift
+        var dst = FP(unsafe_from_address=at)
+        var gradient = dst
+        var connected = True
+        try:
+            gradient = s.tape.gradient(s.tensor(leaves[k]))
+        except missing:
+            # A disconnected leaf has the exact zero VJP; do not hide other failures (`_gradient_queue`'s rule)
+            if not String(missing).startswith("tensor has no gradient:"):
+                raise missing
+            connected = False
+        if connected:
+            _slot_copy(s.ex, dst, gradient, n)
+            _slot_publish(s.ex, at, n)
+        else:
+            var zero = Args()
+            zero.p0 = dst
+            zero.f0 = Float32(0)
+            s.ex.launch[OP_FILL](zero, n)
+
+
 def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
     sid: Int, pid: Int, condition: Int, other: Int, inputs: List[LentSlot], seeds: List[LentSlot],
-    values: List[LentSlot], gradients: List[LentSlot],
+    values: List[LentSlot], gradients: List[LentSlot], pulls: Int = 1, step: Int = 0, stride: Int = 0,
 ) raises:
     """The executed-path VJP of program `pid` (autograd/program_control_grad.mojo `control_vjp_forward` and
     `control_vjp_finish`, their statements) on lent slots: `condition` chooses between the program and `other`, the
@@ -247,6 +282,18 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
 
     WHERE THE THREE ARE ONE PROGRAM the decision is not run: it chooses between a program and itself. One recorded
     replay, and an output that is not finite is answered as the number it is.
+
+    SEVERAL PRODUCTS ON ONE REPLAY (audit w1252a; `pulls` above 1, a program of one output): the path is recorded once
+    and seeded `pulls` times, pull p with the output's count of words `p * step` words behind `seeds[0]` (the seeds may
+    overlap: they are only read, each copied into the one seed buffer of the tape), its gradients written `p * stride`
+    words behind `gradients[k]`. Each backward begins from nothing (accumulate False: every node back on its own
+    gradient words, autograd/tape.mojo `_backward`), and its leaves' gradients are copied out, queued, before the next
+    backward's launches write them again: the same words as `pulls` calls, with one forward. A Jacobian by rows is
+    this with unit seeds.
+
+    AN INPUT WHOSE GRADIENT IS NOT ASKED (a count of 0: an arg, curve_fit's data) is a leaf without a gradient: no
+    backward goes into it, so a function that has no rule in such an argument is no refusal, and nothing is computed
+    for it (before the audit every input was a leaf with one).
 
     THE PARAMETERS are leaves that take no gradient (this form answers none of theirs), so a backward computes nothing
     for them; a function node's rule is bound for the inputs that do (autograd/ops_api.mojo `_function_graph`), and the
@@ -290,8 +337,9 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             if not lends:
                 buf = s[].tape.reserve(s[].ex, max(inputs[k].count, 1))
                 _slot_copy(s[].ex, buf, FP(unsafe_from_address=inputs[k].address), inputs[k].count)
-            var t = s[].tape.variable_nd(s[].ex, buf, body.in_shapes[k], True)
-            var h = s[]._add(t, 0, True, 0)
+            var wanted = gradients[k].count > 0
+            var t = s[].tape.variable_nd(s[].ex, buf, body.in_shapes[k], wanted)
+            var h = s[]._add(t, 0, wanted, 0)
             s[].int_words[s[]._slot(h)] = False
             st.temps.append(h)
             st.initial.append(h)
@@ -307,18 +355,21 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
         var body_replay = ControlReplay()
         var outputs = List[Int]()
         if same:
-            outputs = _replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
+            outputs = replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
         else:
             var choice_replay = ControlReplay()
-            if _decision(s[], chooser, choice_replay, st.initial, st.leaves, st.temps):
-                outputs = _replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
+            if control_decision(s[], chooser, choice_replay, st.initial, st.leaves, st.temps):
+                outputs = replay_handles(s[], body, body_replay, st.initial, st.leaves, st.temps, True)
             else:
-                outputs = _replay_handles(s[], otherwise, body_replay, st.initial, st.leaves, st.temps, True)
+                outputs = replay_handles(s[], otherwise, body_replay, st.initial, st.leaves, st.temps, True)
         if len(seeds) != len(outputs):
             raise Error("ValueError: control VJP needs one seed per output")
         if len(values) != len(outputs):
             raise Error("ValueError: a VJP on lent slots takes one destination per output: " + String(len(outputs))
                         + " outputs, " + String(len(values)) + " destinations")
+        if pulls < 1 or (pulls > 1 and len(outputs) != 1):
+            raise Error("ValueError: several products with J^T on one replay are asked of a program of one output, "
+                        + "once or more: " + String(len(outputs)) + " outputs, " + String(pulls) + " products")
         var accumulated = False
         for k in range(len(outputs)):  # driver-loop: over the outputs (its value's copy, then its seeded backward)
             var h = outputs[k]
@@ -339,45 +390,30 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
                 var words = s[].tape.value_of(s[].ex, answered)
                 _slot_copy(s[].ex, FP(unsafe_from_address=values[k].address), words, n)
                 _slot_publish(s[].ex, values[k].address, n)
-            if s[].tape.requires_grad(answered):
-                # the seed is the backward's own words (it may add into them): one device copy of the output's count
-                var seed = s[].tape.reserve(s[].ex, max(n, 1))
-                _slot_copy(s[].ex, seed, FP(unsafe_from_address=seeds[k].address), n)
-                var seed_tensor = s[].tape.variable_nd(s[].ex, seed, shape, False)
-                if s[].cbw.holds_rules():
-                    s[].cbw_backward_seeded(answered, seed_tensor, accumulated)
-                elif s[].layer_nodes:
-                    s[].tape.backward_with_rules(s[].ex, answered, seed_tensor, LayerRules[ImportRules](ImportRules()),
-                                                 accumulated)
-                else:
-                    s[].tape.backward_with_rules(s[].ex, answered, seed_tensor, ImportRules(), accumulated)
+            var flows = s[].tape.requires_grad(answered)
+            # the seed is the backward's own words (it may add into them): ONE buffer and one leaf of the output's count
+            # for every pull, each pull's seed copied into it, device to device, behind the backward before it
+            var seed = FP(unsafe_from_address=seeds[k].address)
+            var seed_tensor = answered
+            if flows:
+                seed = s[].tape.reserve(s[].ex, max(n, 1))
+                seed_tensor = s[].tape.variable_nd(s[].ex, seed, shape, False)
+            for p in range(pulls):  # driver-loop: over the pulls (one seeded backward each; one for a single gradient)
+                if flows:
+                    _slot_copy(s[].ex, seed, FP(unsafe_from_address=seeds[k].address + 4 * p * step), n)
+                    if s[].cbw.holds_rules():
+                        s[].cbw_backward_seeded(answered, seed_tensor, accumulated)
+                    elif s[].layer_nodes:
+                        s[].tape.backward_with_rules(s[].ex, answered, seed_tensor,
+                                                     LayerRules[ImportRules](ImportRules()), accumulated)
+                    else:
+                        s[].tape.backward_with_rules(s[].ex, answered, seed_tensor, ImportRules(), accumulated)
+                if pulls > 1:
+                    _slots_gradients(s[], st.initial, body, gradients, p * stride)
+            if flows:
                 accumulated = True
-        for k in range(len(st.initial)):  # driver-loop: over the inputs (one queued device copy an asked gradient)
-            if gradients[k].count == 0:
-                continue
-            var n = body.in_shapes[k].count()
-            if gradients[k].count != n:
-                raise Error("ValueError: the gradient of input " + String(k) + " has shape "
-                            + shape_text(body.in_shapes[k]) + "; its lent slot holds " + String(gradients[k].count)
-                            + " values")
-            var dst = FP(unsafe_from_address=gradients[k].address)
-            var gradient = dst
-            var connected = True
-            try:
-                gradient = s[].tape.gradient(s[].tensor(st.initial[k]))
-            except missing:
-                # A disconnected leaf has the exact zero VJP; do not hide other failures (`_gradient_queue`'s rule)
-                if not String(missing).startswith("tensor has no gradient:"):
-                    raise missing
-                connected = False
-            if connected:
-                _slot_copy(s[].ex, dst, gradient, n)
-                _slot_publish(s[].ex, gradients[k].address, n)
-            else:
-                var zero = Args()
-                zero.p0 = dst
-                zero.f0 = Float32(0)
-                s[].ex.launch[OP_FILL](zero, n)
+        if pulls == 1:
+            _slots_gradients(s[], st.initial, body, gradients, 0)
         s[].ex.sync()  # the answers are written, and the lenders' buffers may be forgotten, when this returns
         s[].steps.release_parked()
         s[]._code_check()
@@ -386,8 +422,8 @@ def program_slots_vjp[E: Exec & Movable & Deinitable, KIND: Int](
             s[].ex.sync()  # no queued launch reads or writes a lent word after the refusal
         except:
             pass  # the refusal below is the error the caller sees
-        _control_vjp_release(s[], st)
+        control_vjp_release(s[], st)
         _slots_back(s[].ex, named)
         raise error
-    _control_vjp_release(s[], st)
+    control_vjp_release(s[], st)
     _slots_back(s[].ex, named)

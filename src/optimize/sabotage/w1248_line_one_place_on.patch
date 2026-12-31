@@ -1,0 +1,7 @@
+--- a/optimize/rules_program_windows.mojo
++++ b/optimize/rules_program_windows.mojo
+@@ -150,3 +150,3 @@
+     var i = p._binary(_MINIMUM, j, p.full([1], Float32(n - 1)))
+-    var along = _index(p, windows, [i, p.sub(j, i)], [reads])  # (reads,): places along the axis, -1 for the constant
++    var along = _index(p, windows, [i, p.full([reads], Float32(0))], [reads])  # SABOTAGE w1248-line-one-place-on: the end's places repeated
+     # the lines' first elements, and the step between a line's elements

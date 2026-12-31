@@ -17,8 +17,25 @@ says it in two places a caller can ask, which are asked here and nowhere else in
                                through a seed or generator parameter alone: random_state, seed, rng, random_seed, qrng,
                                generator)
 
-`call_stamps` answers ONE WORD A NODE (OPN_READ; OPN_REPEATABLE; OPN_WORLD):
-  OPN_REPEATABLE   every mark of the call's arguments names something the function READS ("@input", "@value",
+AUDIT w1251a (Fable, 2026-12-31, the second judge), THE STAMP RESTS ON A POSITIVE FACT OF THE SCHEMA, NEVER ON A NAME.
+Lane w1251 stamped a call repeatable where nothing spoke against it: no process-state flag, no array written, and no
+parameter whose NAME holds seed / random / rng / generator. That last test is a closed list of spellings: a function
+written tomorrow that draws through a parameter named otherwise (a key, a stream, a state number), or that reads
+entropy or a moving sequence with no parameter at all, is in neither list and would be made one with its twin: a wrong
+answer, silently. A fact that is absent is not a fact. So:
+  THE FUNCTION'S OWN DECLARATION decides: its schema row says "repeatable": true (two calls with equal arguments
+    answer equal words and do nothing else), which mojolearn_function_describe's flags carry as
+    MOJOLEARN_FUNCTION_REPEATABLE; and "elementwise": true (each element of its answer depends on the same element of
+    its array arguments and on nothing else of them: MOJOLEARN_FUNCTION_ELEMENTWISE). A function whose row says
+    neither is stamped neither: never merged, never replayed over many points at once.
+  THE OLD TESTS STAY AS FENCES behind the declaration (a row that says repeatable and holds a process-state flag, an
+    array written in place or a seed's name is stamped nothing: the generator refuses such a row too).
+  UNTIL THE SCHEMA CARRIES THE TWO KEYS no function answers either flag (describe writes 0 there), so no call is merged
+    and no program is elementwise: the pass is on and proved, and gains nothing until rows declare. The exact hunks
+    for the schema's generator, the layout, describe and the header: ~/mojolearn-evidence/w1251a/for_the_merge.txt.
+
+`call_stamps` answers ONE WORD A NODE (OPN_READ; OPN_REPEATABLE; OPN_WORLD; OPN_ELEMENTWISE):
+  OPN_REPEATABLE   THE FUNCTION DECLARES IT (the flag above), and: every mark of the call's arguments names something the function READS ("@input", "@value",
                    "@complex", "@sparse", "@array", "@dtype", "@shape", "@text", "@table": no tensor to write, no state,
                    no object made or held, no estimator), the front knows the function, it reads and writes no process
                    state and no array in place, and no parameter of its signature holds one of the words a seed or a
@@ -28,6 +45,9 @@ says it in two places a caller can ask, which are asked here and nowhere else in
                    never merged.
   OPN_WORLD        the front's process-state flag: the planner starts duplicate elimination anew behind such a call
                    (a profile it sets may change what the operations behind it compute).
+  OPN_ELEMENTWISE  the call is OPN_REPEATABLE and THE FUNCTION DECLARES that it is elementwise in its arrays (the flag
+                   above). `program_elementwise` reads it: a program every node of which is elementwise may be replayed
+                   over many points in one run (usermodel/replay.mojo, MANY POINTS).
   OPN_READ alone   the node was read and is neither: it is never merged and bars nothing.
 A function the front does not know, a damaged record, and a process whose image publishes no C functions (a native
 check of host words) answer OPN_READ alone: the run refuses such a node in its own words when it reaches it.
@@ -46,6 +66,8 @@ from core.verify_c import verify_c_function_find, verify_c_function_signature, V
 from autograd.op_declared import (
     op_function_lifetime, OPC_FUNCTION, OPL_UNDECLARED, OPN_READ, OPN_REPEATABLE, OPN_WORLD,
 )
+# audit w1251a: the elementwise stamp, and what a tensor operation declares of itself (`program_elementwise`)
+from autograd.op_declared import OPN_ELEMENTWISE, op_chain_step, CHAIN_STEP_NONE
 from autograd.program import OpsProgram
 
 #: lane w1251: TWO EQUAL CALLS OF A PURE FUNCTION ARE ONE (autograd/program_optimize.mojo `_merge_equal` reads the stamps
@@ -65,6 +87,11 @@ comptime GRAPH_FUNCTION_REPEATS = (not is_defined["MOJOLEARN_GRAPH_FUNCTION_REPE
 #: a call; capi/mojolearn_core.h MOJOLEARN_FUNCTION_PROCESS_STATE, MOJOLEARN_FUNCTION_WRITES_IN_PLACE)
 comptime _PROCESS_STATE = 536870912
 comptime _WRITES_IN_PLACE = 1073741824
+#: audit w1251a: the two bits a function's own schema row sets (the module note; core/function_call.mojo
+#: FUNCTION_REPEATABLE and FUNCTION_ELEMENTWISE once ~/mojolearn-evidence/w1251a/for_the_merge.txt part A is applied:
+#: 2^27 and 2^26, below MOJOLEARN_GIL_FREE's 2^28; until then describe never writes them and no call is stamped)
+comptime _REPEATABLE = 134217728
+comptime _ELEMENTWISE = 67108864
 
 
 def _occurrences(text: String, word: String) -> Int:
@@ -115,8 +142,12 @@ def call_stamp_of(reads_alone: Bool, flags: Int, takes_seed: Bool) -> Int:
     var stamp = OPN_READ
     if (flags & _PROCESS_STATE) != 0:
         stamp |= OPN_WORLD
-    if reads_alone and (flags & (_PROCESS_STATE | _WRITES_IN_PLACE)) == 0 and not takes_seed:
+    # (audit w1251a: the function's own declaration first; the three tests behind it are fences, not the reason)
+    if ((flags & _REPEATABLE) != 0 and reads_alone and (flags & (_PROCESS_STATE | _WRITES_IN_PLACE)) == 0
+            and not takes_seed):
         stamp |= OPN_REPEATABLE
+        if (flags & _ELEMENTWISE) != 0:
+            stamp |= OPN_ELEMENTWISE
     return stamp
 
 
@@ -158,6 +189,10 @@ def _stamp(ints: List[Int], first: Int, stop: Int) raises -> Int:
     var arguments = _text_at(ints, at, stop)
     var function = verify_c_function_find(path)
     var flags = _flags_of(function)
+    if (flags & _REPEATABLE) == 0:
+        # (audit w1251a: the function does not declare itself: nothing more is asked of the front; the rule answers
+        # READ, with WORLD where the flag says so, whatever the other two facts are)
+        return call_stamp_of(False, flags, True)
     var signature = verify_c_function_signature(function)
     return call_stamp_of(call_reads_alone(arguments), flags, signature_takes_seed(signature))
 
@@ -171,17 +206,47 @@ def call_stamps(p: OpsProgram) -> List[Int]:
         for k in range(p.n_nodes()):  # driver-loop: over the operations, once a plan
             if p.code[k] == OPC_FUNCTION:
                 some = True
-        if not some:
-            return stamps^
-        stamps = List[Int](length=p.n_nodes(), fill=0)
-        for k in range(p.n_nodes()):  # driver-loop: over the operations, once a plan
-            if p.code[k] != OPC_FUNCTION:
-                continue
-            stamps[k] = OPN_READ
-            if p.i_at[k + 1] - p.i_at[k] < 5 or op_function_lifetime(p.ints, p.i_at[k], p.i_at[k + 1]) == OPL_UNDECLARED:
-                continue  # (a tensor to write, or a state: the node's own words bar it from every merge)
-            try:
-                stamps[k] = _stamp(p.ints, p.i_at[k], p.i_at[k + 1])
-            except:
-                stamps[k] = OPN_READ  # (the module note: the run refuses such a node in its own words)
+        # (audit w1251a: ONE way out of the function, after the compile-time branch)
+        if some:
+            stamps = List[Int](length=p.n_nodes(), fill=0)
+            for k in range(p.n_nodes()):  # driver-loop: over the operations, once a plan
+                if p.code[k] != OPC_FUNCTION:
+                    continue
+                stamps[k] = OPN_READ
+                if (p.i_at[k + 1] - p.i_at[k] < 5
+                        or op_function_lifetime(p.ints, p.i_at[k], p.i_at[k + 1]) == OPL_UNDECLARED):
+                    continue  # (a tensor to write, or a state: the node's own words bar it from every merge)
+                try:
+                    stamps[k] = _stamp(p.ints, p.i_at[k], p.i_at[k + 1])
+                except:
+                    stamps[k] = OPN_READ  # (the module note: the run refuses such a node in its own words)
     return stamps^
+
+
+def program_elementwise(p: OpsProgram) -> Bool:
+    """Whether EVERY node of `p` is elementwise in its array operands (audit w1251a; the one statement of it, which the
+    solvers' replay door asks before it replays a program over many points in one run: usermodel/replay.mojo MANY
+    POINTS). A node is elementwise when
+      it is one of the session's own elementwise operations with words the session admits: a map of one operand or a
+        pair of two, by the operation's own declaration (autograd/op_declared.mojo `op_chain_step`: output word t is a
+        function of word t of each operand, an operand that broadcasts aside); or
+      it is a call whose function DECLARES it (the stamp, OPN_ELEMENTWISE: the schema's "elementwise": true).
+    Nothing is inferred: a view, a reduction, a product of matrices, one more output of a call, a call of a function
+    whose row says nothing, and every operation that was not read answer False for the whole program. A program of no
+    node (its outputs are its inputs) is elementwise. False in a build with the stamps' off switch.
+    Once a program at the door (one walk of the nodes; three questions of the front a call node, two where the
+    function does not declare itself repeatable), never in a replay."""
+    var stamps = call_stamps(p)
+    for k in range(p.n_nodes()):  # driver-loop: over the operations, once a program
+        if p.code[k] == OPC_FUNCTION:
+            if k >= len(stamps) or (stamps[k] & OPN_ELEMENTWISE) == 0:
+                return False
+            continue
+        var ni = p.i_at[k + 1] - p.i_at[k]
+        var nf = p.f_at[k + 1] - p.f_at[k]
+        var first = p.ints[p.i_at[k]] if ni > 0 else 0
+        var f0 = p.fs[p.f_at[k]] if nf > 0 else Float32(0)
+        var f1 = p.fs[p.f_at[k] + 1] if nf > 1 else Float32(0)
+        if op_chain_step(p.code[k], p.a_at[k + 1] - p.a_at[k], ni, first, nf, f0, f1) == CHAIN_STEP_NONE:
+            return False
+    return True

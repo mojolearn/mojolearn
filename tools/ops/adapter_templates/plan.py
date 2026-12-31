@@ -2146,6 +2146,8 @@ def constant_plan(c):
         "value": c.get("value"),
         "form": c.get("form"),
         "doc": c.get("doc", ""),
+        # (lane w1243a: its name where a language's constants have one letter case; its own but for two that differ by case)
+        "one_case": c.get("one_case") or c.get("name", ""),
     })
 
 

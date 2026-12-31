@@ -26,7 +26,7 @@ from core.member_abi import MEMBER_F32, MEMBER_U8
 from core.member_notice_category import MEMBER_NOTICE_CATEGORY_OPTIMIZE, MEMBER_NOTICE_CATEGORY_RUNTIME
 from core.result_store import ResultArray
 from optimize.fn_shared import (
-    I_ARGS, OptOptions, opt_args, opt_options, opt_int, opt_unknown, opt_where, opt_shape, opt_objective_plan, opt_one_value,
+    I_ARGS, OptOptions, opt_args, opt_options, opt_int, opt_unknown, opt_where, opt_shape, opt_one_value,
     opt_with_args,
 )
 from optimize.fn_shared import opt_put_one as _scalar_field, opt_put_int as _int_field, opt_put_flag as _flag_field
@@ -37,7 +37,7 @@ from optimize.fn_shared import opt_ran_on_cpu
 from optimize.lent_parts import I_DTYPE, LentParts
 from optimize.row_answers import RowAnswers
 from optimize.asked_one import AskedOne  # lane w1253: a program that calls the library
-from optimize.asked_programs import asked_calls, asked_plan
+from optimize.asked_programs import GivenProgram, asked_plan, asked_stands
 from optimize.linalg_body import opt_abs
 from optimize.open_root_body import (
     NF_LEN, NF_RTOL, NF_TOL, NF_X1, NQ_HAS2, NQ_HAS_X1, NQ_LEN, NQ_MAXITER, NQ_OWN, NQ_OWN2, NQ_PLAN, NQ_SECOND,
@@ -130,10 +130,10 @@ def _plan_of(handle: Int, name: String, where: String, args: List[Float32]) rais
     if handle == 0:
         raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program of one variable")
-    if asked_calls(handle):
+    var given = GivenProgram(handle)
+    if given.asks():
         return asked_plan(1, 1)  # lane w1253: it calls the library: replayed (optimize/asked_programs.mojo), its sizes checked there
-    var plan = opt_with_args(opt_objective_plan(handle, where, name + " must be a mojolearn.optimize.UserObjective"), args,
-                             where)
+    var plan = opt_with_args(given.take(where, name + " must be a mojolearn.optimize.UserObjective"), args, where)
     var d = um_plan_header(plan, UH_D)
     if d != 1:
         raise Error("ValueError: " + where + ": the program of " + name + " takes " + String(d)
@@ -156,7 +156,7 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
     var where = opt_where("minimize_scalar")
     var args = opt_args(a, q, f, I_ARGS)
     var plan = _plan_of(q[unsafe_offset=_I_FUN], "fun", where, args)
-    var asks = asked_calls(q[unsafe_offset=_I_FUN])  # lane w1253: once a call; the evaluator is chosen here
+    var asks = asked_stands(plan)  # lane w1253: once a call; the evaluator is chosen here (one word of the plan)
     var method = q[unsafe_offset=_I_METHOD]
     if method < 0:
         method = _BRENT if a[unsafe_offset=1] == 0 else _BOUNDED
@@ -225,7 +225,7 @@ def _minimize_scalar(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) raise
             asked.finish()
         elif there:
             var dev = OneFn[HOST_RAN_REPORTS](plan, plan, plan, False, False, False, False, _words(failed))
-            opt_scalar_bounded(dev,b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
+            opt_scalar_bounded(dev, b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
         else:
             opt_scalar_bounded(fun, b[unsafe_offset=0], b[unsafe_offset=1], Float32(xtol), maxiter, r)
     else:
@@ -355,7 +355,7 @@ def _solve_bracket(plan: List[Float32], handle: Int, args: List[Float32], where:
     var slots = 2 * um_plan_header(plan, UH_SLOTS)
     var scr = List[Float32](length=slots + 1, fill=Float32(0))
     var fun = _ProgramFn(_words(plan), _words(scr), _words(scr).unsafe_offset(slots))
-    if asked_calls(handle):  # lane w1253: a program that calls the library, replayed (optimize/asked_programs.mojo)
+    if asked_stands(plan):  # lane w1253: a program that calls the library, replayed (optimize/asked_programs.mojo)
         var asked = AskedOne(handle, "f", args, where)
         root_bracketed(asked, method, lo, hi, Float32(xtol), Float32(rtol), maxiter, k,
                        _words(r).unsafe_origin_cast[MutAnyOrigin]())
@@ -499,7 +499,7 @@ def _bracket_root(name: String, method: Int, a: F5IntPtr, q: F5IntPtr, f: F5Floa
     var where = opt_where(name)
     var args = opt_args(a, q, f, I_ARGS)
     var plan = _plan_of(q[unsafe_offset=_I_FUN], "f", where, args)
-    var r =List[Float32](length=RR_LEN, fill=Float32(0))
+    var r = List[Float32](length=RR_LEN, fill=Float32(0))
     var maxiter = q[unsafe_offset=_I_MAXITER]
     var notices = List[String]()
     var k = q[unsafe_offset=_I_K] if method == ROOT_TOMS748 else 1
@@ -563,12 +563,11 @@ def _solve_open(plan: List[Float32], q: F5IntPtr, method: Int, where: String, x0
         d2 = _plan_of(q[unsafe_offset=_I_FPRIME2], "fprime2", where, args)
         slots = max(slots, um_plan_header(d2, UH_SLOTS))
     # lane w1253: once a call. Where one of the call's programs calls the library, each of them is replayed
-    if (asked_calls(q[unsafe_offset=_I_FUN]) or (method != ROOT_SECANT and not own and asked_calls(q[unsafe_offset=_I_FPRIME]))
-            or (has2 and asked_calls(q[unsafe_offset=_I_FPRIME2]))):
+    if asked_stands(plan) or (method != ROOT_SECANT and not own and asked_stands(d)) or (has2 and asked_stands(d2)):
         r = _open_asked(q, method, where, x0, count, x1, has_x1, Float32(tol), Float32(rtol), maxiter, args, own, own2, has2,
                         kept)
         return
-    var a =List[Float32](length=NF_LEN, fill=Float32(0))
+    var a = List[Float32](length=NF_LEN, fill=Float32(0))
     a[NF_TOL] = Float32(tol)
     a[NF_RTOL] = Float32(rtol)
     a[NF_X1] = x1

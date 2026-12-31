@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE SLOPES OF A SAVED PROGRAM AS A PROGRAM (lane w1248, 2026-12-31), for the derivative rules of the functions that call a
-user's program many times (the quadratures: optimize/rules_quadrature.mojo; ndimage's functions of a window: image/rules_callables.mojo).
+user's program many times (the quadratures: optimize/rules_quadrature.mojo; ndimage's functions of a window: optimize/rules_program_windows.mojo).
 The derivative of an integral, or of a filter, in a number its program reads is the same function of the program's own derivative; so
 a rule asks THE SAME FUNCTION, over a program that answers the derivative and takes what the saved one takes.
 

@@ -7,7 +7,8 @@ neuralops, as autograd/rule_family.mojo asks a family for them.
   image/rules_windows.mojo        the extremes and ranks of ndimage's windows, by their own formulas (21000)
   image/rules_ndimage.mojo        ndimage's filters, spline prefilters, geometric maps, spectra and labels (8975 .. 8980; the
                                   Gaussian filters 21781)
-  image/rules_callables.mojo      ndimage's functions of a user's program, the distance transforms in the spacing (23500, 23501)
+  image/rules_spacing.mojo        ndimage's distance transforms in the spacing (23502). The functions of a user's program are asked of the
+                                  unit integrate, which evaluates the programs (optimize/rules_program_windows.mojo)
   image/rules_fields.mojo         images resized and warped, by their own formulas (21780)
   image/rules_patches.mojo        feature_extraction.image's patches, by their own formulas (21110)
   image/rules_pixels.mojo         feature_extraction.image.img_to_graph, its own formula (21795)
@@ -23,9 +24,6 @@ from autograd.function_rule_kit import RuleBuild, RuleCall, rule_constants_of
 from autograd.function_rule_state import RuleStatement, stated_reads_all
 from autograd.rule_door import RuleAsk, RuleMade, RULE_T_VALUES
 from autograd.rule_family import RuleFamily, rule_rows_of
-from image.rules_callables import (
-    CALLABLES_FILTER, CALLABLES_FORMULA, callables_admits, callables_find, callables_rule, callables_state, callables_words,
-)
 from image.rules_fields import FIELDS_FIRST, fields_find, fields_state, fields_words
 from image.rules_ndimage import (
     FN_RULE_NDIMAGE_FIRST, FN_RULE_NDIMAGE_GAUSSIAN, FN_RULE_NDIMAGE_LAST, fn_ndimage_find, fn_ndimage_rule, fn_ndimage_words,
@@ -35,6 +33,7 @@ from image.rules_pixels import PIXELS_RULE, pixels_outputs, pixels_state, pixels
 from image.rules_registration import (
     REGISTRATION_RULE, SURFACE_RULE, registration_find, registration_state, registration_words,
 )
+from image.rules_spacing import SPACING_RULE, spacing_admits, spacing_find, spacing_state, spacing_words
 from image.rules_windows import WINDOWS_FIRST, fn_windows_find, fn_windows_state, fn_windows_words
 from neuralops.rules_networks import (
     NEURALOPS_DEEPONET, NEURALOPS_FORWARD, NEURALOPS_LAYER, NEURALOPS_MPNN, deeponet_state, neuralops_find, neuralops_rule, neuralops_words,
@@ -62,7 +61,7 @@ struct ImageRules(RuleFamily):
         if name.startswith("ndimage."):
             var rule = fn_windows_find(name)
             if rule < 0:
-                rule = callables_find(name)  # lane w1248
+                rule = spacing_find(name)  # lane w1248
             return rule if rule >= 0 else fn_ndimage_find(name)
         if name == "feature_extraction.image.img_to_graph":
             return PIXELS_RULE
@@ -79,7 +78,7 @@ struct ImageRules(RuleFamily):
             return True
         return (rule == WINDOWS_FIRST or rule == PATCHES_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_LAYER or rule == NEURALOPS_DEEPONET
                 or rule == NEURALOPS_MPNN or rule == NEURALOPS_FORWARD or rule == PIXELS_RULE or _of_ndimage(rule)
-                or rule == CALLABLES_FILTER or rule == CALLABLES_FORMULA)
+                or rule == SPACING_RULE)
 
     @staticmethod
     def words(name: String) raises -> String:
@@ -87,7 +86,7 @@ struct ImageRules(RuleFamily):
             return registration_words(name)
         # (each name has words in one of the six only)
         return (fn_windows_words(name) + fn_ndimage_words(name) + fields_words(name) + neuralops_words(name)
-                + patches_words(name) + pixels_words(name) + callables_words(name))
+                + patches_words(name) + pixels_words(name) + spacing_words(name))
 
     @staticmethod
     def traits(rule: Int) -> Int:
@@ -95,7 +94,7 @@ struct ImageRules(RuleFamily):
             return RULE_T_VALUES  # (the spacing of the voxels, given as a tensor)
         # (deeponet's bias, a trained number, and a Gaussian filter's sigma may be tensors)
         # (and a distance transform's sampling)
-        return RULE_T_VALUES if (rule == NEURALOPS_DEEPONET or rule == FN_RULE_NDIMAGE_GAUSSIAN or rule == CALLABLES_FORMULA) else 0
+        return RULE_T_VALUES if (rule == NEURALOPS_DEEPONET or rule == FN_RULE_NDIMAGE_GAUSSIAN or rule == SPACING_RULE) else 0
 
     @staticmethod
     def inlines(rule: Int) -> Bool:
@@ -109,8 +108,6 @@ struct ImageRules(RuleFamily):
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
         if _of_ndimage(rule):
             return fn_ndimage_rule(rule, call, r)
-        if rule == CALLABLES_FILTER:
-            return callables_rule(call, r)
         return neuralops_rule(rule, call, r)
 
     @staticmethod
@@ -118,7 +115,7 @@ struct ImageRules(RuleFamily):
         if rule == REGISTRATION_RULE or rule == SURFACE_RULE:
             return True
         return (rule == WINDOWS_FIRST or rule == PATCHES_FIRST or rule == FIELDS_FIRST or rule == NEURALOPS_DEEPONET
-                or rule == PIXELS_RULE or rule == CALLABLES_FORMULA)
+                or rule == PIXELS_RULE or rule == SPACING_RULE)
 
     @staticmethod
     def outputs(rule: Int, call: RuleCall, mut outputs: List[Int], mut dims: List[List[Int]]) raises:
@@ -129,8 +126,8 @@ struct ImageRules(RuleFamily):
     def admits(rule: Int, call: RuleCall) raises -> Bool:
         if rule == NEURALOPS_DEEPONET:
             return not call.complex  # (it reads the call's settings itself)
-        if rule == CALLABLES_FORMULA:
-            return callables_admits(call) and stated_reads_all(call, False)
+        if rule == SPACING_RULE:
+            return spacing_admits(call) and stated_reads_all(call, False)
         # (a setting given as a tensor: a window and the patches have no rule then; a resized or warped image's refusal names the
         # setting)
         return stated_reads_all(call, rule == WINDOWS_FIRST or rule == PATCHES_FIRST)
@@ -145,8 +142,8 @@ struct ImageRules(RuleFamily):
             return patches_state(call, s)
         if rule == PIXELS_RULE:
             return pixels_state(call, s)
-        if rule == CALLABLES_FORMULA:
-            return callables_state(call, s)
+        if rule == SPACING_RULE:
+            return spacing_state(call, s)
         return fn_windows_state(call, s) if rule == WINDOWS_FIRST else fields_state(call, s)
 
 

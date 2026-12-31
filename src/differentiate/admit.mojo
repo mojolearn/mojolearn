@@ -14,7 +14,8 @@ order. What x is depends on the function:
   jacobian, hessian                x[:, b], the variables at point b
 
 A PROGRAM THAT CALLS FUNCTIONS OF THE LIBRARY is admitted by the same words (optimize/points_asked_plan.mojo) and run by
-differentiate/ladder_asked.mojo; it has no second derivatives, so difference_vjp refuses it.
+differentiate/ladder_asked.mojo; it has no second derivatives, so difference_vjp refuses it. Its values are float32 numbers under the
+float64 stencil: rtol is SciPy's default for float32 where none is given, and one between 0 and 2^-20 is refused.
 
 Python-free; no state; each function once per call."""
 from core.d64_words import dw
@@ -31,6 +32,7 @@ from differentiate.words import (
     PR_AGREE_ATOL, PR_AGREE_RTOL, PR_ATOL, PR_HEAD, PR_INNER, PR_RTOL, ROW_ARGS, ROW_PICK, ROW_SIDE, ROW_STEP, ROW_X, dq_layout,
 )
 from autograd.program_literals import ProgramLiterals
+from optimize.points_asked_cells import PA_LEAST_TOL
 from optimize.points_asked_plan import PointsPlace, points_is_asked, points_place, points_plan
 from optimize.program_work import program_work
 from usermodel.lower import um_plan_header, um_widen_plan
@@ -63,6 +65,8 @@ comptime _LARGEST = Float64(1.7976931348623157e308)
 #: SciPy's defaults for float64: its smallest normal number, and the square root of its epsilon
 comptime _ATOL = Float64(2.2250738585072014e-308)
 comptime _RTOL = Float64(1.4901161193847656e-08)
+#: SciPy's for float32, the square root of its epsilon: of a program whose values are float32 numbers
+comptime _RTOL_SINGLE = Float64(3.4526698300124393e-04)
 #: a Hessian's rtol is at least 100 epsilons
 comptime _LEAST_RTOL = Float64(2.220446049250313e-14)
 comptime _NOT_SCALARS = "ValueError: Tolerances and step parameters must be non-negative scalars."
@@ -137,6 +141,7 @@ struct DqSettings(Movable):
     var atol: Float64
     var rtol: Float64
     var given: Bool   # tolerances were
+    var rtol_given: Bool
 
     def __init__(out self, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, where: String) raises:
         self.factor = f[unsafe_offset=F_FACTOR]
@@ -149,6 +154,7 @@ struct DqSettings(Movable):
         if k >= 0:
             self.atol = options.values[k]
         k = options.find("rtol", seen)
+        self.rtol_given = k >= 0
         if k >= 0:
             self.rtol = options.values[k]
         if seen != len(options.keys):
@@ -177,18 +183,23 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
     if q[unsafe_offset=I_F] == 0:
         raise Error("TypeError: " + where + ": give f, a mojolearn.optimize.UserObjective over a saved mojolearn.ops program of x")
     var wide = ProgramLiterals()
-    var plan = points_plan(q[unsafe_offset=I_F], where, "f must be a mojolearn.optimize.UserObjective", wide, 1)
+    var plan = points_plan(q[unsafe_offset=I_F], where, "f must be a mojolearn.optimize.UserObjective", wide, 1, job == JOB_CHECK)
     var d = um_plan_header(plan, UH_D)
     var values = um_plan_header(plan, UH_OUTN)
     var asked_places = List[PointsPlace]()
+    var rtol = settings.rtol
     if points_is_asked(plan):
         asked_places.append(points_place(plan))
         if job == JOB_PULL:
             raise Error("ValueError: " + where + ": the program of f calls functions of the library, and the gradient of a derivative is formed "
                         + "from f's second derivatives, which a replayed program does not give")
-        if job == JOB_CHECK and values != 1:
-            raise Error("ValueError: " + where + ": the program of f calls functions of the library and answers " + String(values)
-                        + " values; its own derivative is given for a program of one value: check each value as a program of its own")
+        # f's values are float32 numbers, whatever x's are: SciPy's defaults for float32 stand, and a tolerance they cannot show
+        # is refused (optimize/points_asked_cells.mojo PA_LEAST_TOL). A tolerance of 0 asks for every iteration
+        if not settings.rtol_given:
+            rtol = _RTOL_SINGLE
+        elif rtol > 0.0 and rtol < PA_LEAST_TOL:
+            raise Error("ValueError: " + where + ": the program of f calls functions of the library, whose answers are float32 numbers: "
+                        + "tolerances' rtol must be 0 or at least 2**-20 (9.5e-07), got " + String(rtol))
     var x_shape = dq_shape(q, A_X)
     var x = _array(a, q, A_X)
     var args = _array(a, q, A_ARGS)
@@ -307,8 +318,8 @@ def dq_admit(asked: Int, job: Int, a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, sett
     # the numbers
     var numbers = List[UInt64](length=PR_HEAD, fill=UInt64(0))
     numbers[PR_ATOL] = dw(settings.atol)
-    numbers[PR_RTOL] = dw(settings.rtol)
-    numbers[PR_INNER] = dw(max(settings.rtol, _LEAST_RTOL if settings.rtol > 0.0 else Float64(0)) / 100.0)
+    numbers[PR_RTOL] = dw(rtol)
+    numbers[PR_INNER] = dw(max(rtol, _LEAST_RTOL if rtol > 0.0 else Float64(0)) / 100.0)
     numbers[PR_AGREE_ATOL] = dw(f[unsafe_offset=F_ATOL])
     numbers[PR_AGREE_RTOL] = dw(f[unsafe_offset=F_RTOL])
     dq_tables(settings.half, settings.maxiter, settings.factor, p, numbers)

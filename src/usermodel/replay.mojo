@@ -11,20 +11,42 @@ THE CONTRACT (the one interface every solver family calls; lane w1252)
 
   WHAT A FAMILY PASSES
     ProgramReplay(path, where)     once a solve: the program's file and the public function's name for a refusal
-    variables_are(n)               once a solve: its n variables are the program's first inputs, whole
+    variables_are(n, data=0)       once a solve: its n variables are the program's inputs behind the first `data`
+                                   inputs, whole; every other input is an arg (`data` 1: curve_fit's f(xdata, *params))
     evaluate_slots(point, args, value, gradient, seed, want_grad)     once an evaluation; each a `Lent`: words `at` on of
                                    the buffer that begins at `base`, in 4-byte words
         point      the variables' words, one input behind another (`variables_are`'s n)
-        args       the words of the other inputs, one behind another (not read where the program has none)
+        args       the words of the inputs that are no variable, one behind another in the program's order (the `data`
+                   inputs first; not read where the program has none)
         value      where the program's output goes (`outputs` words)
-        gradient   where the gradient in the variables goes (n words); read with `want_grad` alone
-        seed       `outputs` words of 1.0, the gradient flowing into the output; read with `want_grad` alone
-    crossed()                      once a solve, after its last evaluation: what the replays' own function nodes moved
-                                   between the host and the device (0 where every one read its arrays where they lay)
+        gradient   where J^T seed goes, in the variables (n words); read with `want_grad` alone
+        seed       `outputs` words, the gradient flowing into the output (1.0 for a scalar program's gradient; any
+                   cotangent u for the pull J^T u of a vector program); read with `want_grad` alone
+    pull_slots(point, args, value, cotangent, gradient, step, stride, pulls)     `pulls` products with J^T in ONE call:
+                                   pull p reads its `outputs` words at cotangent.at + p * step (the cotangents may
+                                   overlap; `step` may be negative or 0) and writes its n words at gradient.at + p *
+                                   stride; the value is written once. One recorded replay and `pulls` backwards on it
+    crossed()                      once a solve, after its last evaluation: what the function nodes of EVERY replay of
+                                   the solve moved between the host and the device (0 where every one read its arrays
+                                   where they lay)
     close()                        on every way out
   WHAT IT GETS: the output's words at `value`, and with `want_grad` the gradient's words at `gradient` (zeros for an
     input the output does not depend on), WRITTEN WHEN THE CALL RETURNS (the session waits once inside it). Nothing
-    else: no RESULT, no host array. A program that answers more than one value has no gradient here (refused in words).
+    else: no RESULT, no host array. No gradient of an arg is computed, so a function that has no rule in an arg is no
+    refusal. H v is not a door of its own: a family forms it from two gradient asks (optimize/difference_body.mojo), as
+    a session that loads a program does not record a second order.
+  MANY POINTS: one call a point. `ProgramReplay(path, where, points)` with points above 0 asks for one replay of all
+    points and is REFUSED, for every program, in words a user reads: that replay is right only for a program every
+    node of which is elementwise in the points, every program that comes here holds a function node, and no public
+    function declares that property (autograd/op_declared.mojo has none for a function node: a guess would answer
+    another point's number). When functions declare it, the rewrite to P points stands behind this one argument.
+  THE WIDTH: FLOAT32, always. A session's tensors are float32 words, so a replay reads float32 points and answers
+    float32 values and gradients; the door cannot answer in float64 (there is no float64 run of a program; the point
+    evaluator's 64-bit form, usermodel/lower.mojo `um_widen_plan`, is of a plan, which such a program has not). A
+    family that computes in float64 words (quadrature, differentiate, odr) rounds each point to float32 when it lends
+    it and widens the answer, exactly; what it then holds is the float32 function's value, about 7 digits, and a step
+    or a tolerance below float32's spacing at the point decides nothing: such a family says so in its result or
+    refuses the settings that need more.
   WHERE THE WORDS ARE: on a GPU library, device memory of the session's context (core/session_context.mojo: the
     context every family's kernels run on), on NVIDIA, AMD and Apple alike; on the CPU library, host memory. The body
     is one (autograd/program_slots.mojo). A family never passes a host address to a GPU library's replay.
@@ -44,9 +66,17 @@ destinations marked as arrays the core writes.
   value       Program.run(inputs, [value])
   gradient    Program.vjp_if(condition=the program, otherwise=the program, inputs, [seed], [value], [gradients]): the
               choice is between the program and itself, so the session runs no decision: one recorded replay
+  pulls       the same call, the seed's record saying how often it is taken (autograd/session_op_admit.mojo
+              `SessionArrays.own_repeat`: bit _OWN_REPEATS of its word 5, then the gradients' stride, the count and the
+              cotangents' step in its words 19 to 21, which a record of rank 5 or less does not use)
 
-CARE: once a solve: the session, the program, its layout, the records of every array of both calls. Once an evaluation:
-two words written a record, one call of the library; nothing allocated here. State: none beyond the two states this
+THE COUNT (`crossed`; audit w1252a). A replay's session lists the function nodes of its LAST run alone, so a count read
+once at the end said what one replay moved. A replay of one kind (a run; a VJP) runs the same nodes by the same routes
+every time (where a function reads an array is decided by the function and the array's form, never by its numbers),
+so the first replay of each kind is asked what it moved and the answer is multiplied by the replays of that kind.
+
+CARE: once a solve: the session, the program, its layout, the records of every array of both calls, one report a kind
+of replay. Once an evaluation: two words written a record, one call of the library; nothing allocated here. State: none beyond the two states this
 value owns and frees. UNSAFE MEMORY OPERATIONS: the addresses of the lists a call lends (the C functions take
 addresses), each list named again after the call (AGENTS.md part 6); the addresses a family passes are words, never
 made pointers here."""
@@ -71,6 +101,13 @@ comptime _LAYOUT_WORDS = 12
 #: capi MOJOLEARN_ARRAY_INOUT (capi/capi_abi.mojo CAPI_ARRAY_INOUT), restated: in an array's dtype word, "the core
 #: writes this array"
 comptime _ARRAY_INOUT = 512
+#: autograd/session_op_admit.mojo OWN_REPEATS and the three words it reads, restated: in the seed's record, "this slot
+#: is taken `pulls` times" (module note, pulls)
+comptime _OWN_REPEATS = 64
+comptime _OWN_FLAGS = 5
+comptime _OWN_STRIDE = 19
+comptime _OWN_PULLS = 20
+comptime _OWN_STEP = 21
 
 
 struct Lent(ImplicitlyCopyable, Movable):
@@ -130,9 +167,16 @@ struct ProgramReplay(Movable):
     var output_rank: Int
     var output_extents: List[Int64]
     var where: String
-    #: how many inputs hold the variables, and their words together (`variables_are`)
+    #: the first input behind the variables, and the variables' words together (`variables_are`); the inputs before
+    #: the variables (`data`): the variables are inputs data .. held - 1
     var held: Int
     var variables: Int
+    var data: Int
+    #: THE COUNT (module note): the replays made of each kind, and what one of each moved (-1: not asked yet)
+    var runs: Int
+    var pulled: Int
+    var run_moves: Int
+    var pull_moves: Int
     #: THE RECORDS of the arrays of both calls (DEVICE_ARRAY_WORDS words each): the inputs, the seed, the value, the
     #: gradients; and the two calls' blocks, made once (`variables_are`). An evaluation writes two words a record
     var records: List[Int64]
@@ -148,8 +192,10 @@ struct ProgramReplay(Movable):
     var vjp_keys: List[String]
     var vjp_values: List[SchemaValue]
 
-    def __init__(out self, path: String, where: String) raises:
-        """The program saved at `path`, loaded once. `where` names the public function in a refusal."""
+    def __init__(out self, path: String, where: String, points: Int = 0) raises:
+        """The program saved at `path`, loaded once. `where` names the public function in a refusal. `points` 0: the
+        program as it was captured, one point a call. `points` above 0 asks for the program over that many points in
+        one replay, which is refused in words (module note, MANY POINTS): the caller then replays a point a call."""
         self.family = 0
         self.session = 0
         self.program_family = 0
@@ -164,6 +210,11 @@ struct ProgramReplay(Movable):
         self.where = where.copy()
         self.held = 0
         self.variables = -1
+        self.data = 0
+        self.runs = 0
+        self.pulled = 0
+        self.run_moves = -1
+        self.pull_moves = -1
         self.records = List[Int64]()
         self.none_asked = List[Int64](length=1, fill=Int64(0))
         self.run_datas = List[Int]()
@@ -176,6 +227,12 @@ struct ProgramReplay(Movable):
         self.vjp_dtypes = List[Int64]()
         self.vjp_keys = List[String]()
         self.vjp_values = List[SchemaValue]()
+        if points > 0:
+            # (every field is made, and nothing is open yet: `close` is not owed)
+            raise Error("ValueError: " + where + ": the program saved at '" + path + "' calls functions of the library, "
+                        + "and no function declares that it treats each element of its arrays by itself, so one "
+                        + "replay over " + String(points) + " points at once is not known to answer each point's own "
+                        + "value; the program is replayed one point a call")
         var none = List[Int]()
         var no_ranks = List[Int64]()
         var keys = List[String]()
@@ -265,16 +322,21 @@ struct ProgramReplay(Movable):
             total += self.sizes[k]
         return total
 
-    def variables_are(mut self, n: Int) raises:
-        """The solve's `n` variables are the program's first inputs, whole (its args the others): which inputs' gradient
-        a gradient ask answers. Makes the records and the blocks of both calls. Once a solve, before an evaluation."""
+    def variables_are(mut self, n: Int, data: Int = 0) raises:
+        """The solve's `n` variables are the program's inputs behind the first `data` inputs, whole (its args the
+        others): which inputs' gradient a gradient ask answers. Makes the records and the blocks of both calls. Once a
+        solve, before an evaluation."""
         var count = len(self.sizes)
+        if data < 0 or data > count:
+            raise Error("ValueError: " + self.where + ": the program has " + String(count) + " inputs; " + String(data)
+                        + " cannot stand before its variables")
         var left = n
-        self.held = 0
+        self.data = data
+        self.held = data
         while left > 0 and self.held < count:  # small-loop(the inputs that hold the variables)
             if self.sizes[self.held] > left:
                 raise Error("ValueError: " + self.where + ": the variables end inside input " + String(self.held)
-                            + " of the program; its variables are its first inputs, whole, and args the others")
+                            + " of the program; its variables are whole inputs, one behind another, and args the others")
             left -= self.sizes[self.held]
             self.held += 1
         if left != 0:
@@ -288,7 +350,7 @@ struct ProgramReplay(Movable):
         _record(self.records, self.output_rank, self.output_extents, 0)  # the seed
         _record(self.records, self.output_rank, self.output_extents, 0)  # the value
         for k in range(count):  # small-loop(the program's inputs: each one's gradient, of no element where not asked)
-            if k < self.held:
+            if k >= self.data and k < self.held:
                 _record(self.records, Int(self.ranks[k]), self.extents, self.extents_at[k])
             else:
                 _record(self.records, 1, self.none_asked, 0)
@@ -330,7 +392,7 @@ struct ProgramReplay(Movable):
         self.vjp_dtypes.append(written)
         for k in range(count):  # small-loop(the program's inputs: their gradients' destinations)
             self.vjp_datas.append(at + 8 * DEVICE_ARRAY_WORDS * (count + 2 + k))
-            if k < self.held:
+            if k >= self.data and k < self.held:
                 self.vjp_ranks.append(self.ranks[k])
                 self.vjp_shapes.append(shapes_at + 8 * self.extents_at[k])
             else:
@@ -357,42 +419,90 @@ struct ProgramReplay(Movable):
         note, THE CONTRACT). One call of the library; written when it returns."""
         if self.variables < 0:
             raise Error("RuntimeError: " + self.where + ": a program is replayed after `variables_are`")
-        var count = len(self.sizes)
-        var first = 0
-        for k in range(count):  # small-loop(the program's inputs: two words each)
-            if k < self.held:
-                self._place(k, point, first)
-            else:
-                if k == self.held:
-                    first = 0  # (the args begin their own buffer's words)
-                self._place(k, args, first)
-            first += self.sizes[k]
-        self._place(count + 1, value, 0)
-        var handle = 0
-        if not want_grad:
-            handle = _call(self.program_family, self.program, _Q_RUN, List[String](), List[SchemaValue](),
-                           self.run_datas, self.run_ranks, self.run_shapes, self.run_dtypes)
-            verify_c_result_free(handle)
+        self._inputs(point, args)
+        if want_grad:
+            self._pull(value, seed, gradient, 1, 0, 0)
             return
-        if self.outputs != 1:
-            raise Error("ValueError: " + self.where + ": the program answers " + String(self.outputs) + " values; a "
-                        + "gradient is asked of a program that answers one")
-        self._place(count, seed, 0)
-        first = 0
+        self._place(len(self.sizes) + 1, value, 0)
+        var handle = _call(self.program_family, self.program, _Q_RUN, List[String](), List[SchemaValue](),
+                           self.run_datas, self.run_ranks, self.run_shapes, self.run_dtypes)
+        verify_c_result_free(handle)
+        self.runs += 1
+        if self.run_moves < 0:
+            self.run_moves = self._moved()
+
+    def _inputs(mut self, point: Lent, args: Lent):
+        """The places of the program's inputs: the variables' words at `point`, the others' at `args`, each one behind
+        another in the program's order. Two words an input."""
+        var own = 0
+        var other = 0
+        for k in range(len(self.sizes)):  # small-loop(the program's inputs: two words each)
+            if k >= self.data and k < self.held:
+                self._place(k, point, own)
+                own += self.sizes[k]
+            else:
+                self._place(k, args, other)
+                other += self.sizes[k]
+
+    def _pull(mut self, value: Lent, cotangent: Lent, gradient: Lent, pulls: Int, step: Int, stride: Int) raises:
+        """`pulls` products J^T u, the inputs placed already: pull p reads u at `cotangent` + p * step words and writes
+        at `gradient` + p * stride words; the value written once. ONE call of the library (one recorded replay, a
+        backward a pull: autograd/program_slots.mojo `program_slots_vjp`): the seed's record says how often it is taken
+        (module note, pulls). Four words more than a single gradient's call."""
+        var count = len(self.sizes)
+        self._place(count + 1, value, 0)
+        self._place(count, cotangent, 0)
+        var seed_at = DEVICE_ARRAY_WORDS * count
+        self.records[seed_at + _OWN_FLAGS] = Int64(_OWN_REPEATS if pulls != 1 else 0)
+        self.records[seed_at + _OWN_STRIDE] = Int64(stride if pulls != 1 else 0)
+        self.records[seed_at + _OWN_PULLS] = Int64(pulls if pulls != 1 else 0)
+        self.records[seed_at + _OWN_STEP] = Int64(step if pulls != 1 else 0)
+        var first = 0
         for k in range(count):  # small-loop(the program's inputs: their gradients' places, two words each)
-            if k < self.held:
+            if k >= self.data and k < self.held:
                 self._place(count + 2 + k, gradient, first)
                 first += self.sizes[k]
             else:
                 self._place(count + 2 + k, value, 0)  # (not asked: no element, a place the session never writes)
-        handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
-                       self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
+        var handle = _call(self.program_family, self.program, _Q_VJP_IF, self.vjp_keys, self.vjp_values, self.vjp_datas,
+                           self.vjp_ranks, self.vjp_shapes, self.vjp_dtypes)
         verify_c_result_free(handle)
+        self.pulled += 1
+        if self.pull_moves < 0:
+            self.pull_moves = self._moved()
 
-    def crossed(self) raises -> Int:
-        """What the function nodes of the program's last replay moved between the host and the device: the uploads
-        and the downloads its session counted where the bytes moved (Session.function_report), summed over the nodes.
-        0: every function of the program read its arrays where they lay. Once a solve."""
+    def pull_slots(mut self, point: Lent, args: Lent, value: Lent, cotangent: Lent, gradient: Lent, step: Int,
+                   stride: Int, pulls: Int) raises:
+        """`pulls` (>= 1) products with J^T at the variables lent at `point` (module note, THE CONTRACT): the output's
+        words written at `value`; pull p reads its cotangent, `outputs` words, from word cotangent.at + p * step on and
+        writes J^T of it, n words, from word gradient.at + p * stride on. The cotangents are only read and may overlap
+        one another; the value and the gradients overlap nothing. One call of the library where the output's rank is
+        5 or less (one recorded replay, `pulls` backwards); a call a pull for an output of rank 6 to 8, whose record
+        has no free words: the same words either way."""
+        if self.variables < 0:
+            raise Error("RuntimeError: " + self.where + ": a program is replayed after `variables_are`")
+        if pulls < 1:
+            raise Error("ValueError: " + self.where + ": a pull of a program is asked at least once, got "
+                        + String(pulls))
+        self._inputs(point, args)
+        if pulls == 1 or self.output_rank <= 5:
+            self._pull(value, cotangent, gradient, pulls, step, stride)
+            return
+        for p in range(pulls):  # driver-loop: over the pulls of an output of rank 6 to 8 (one call of the library each)
+            self._pull(value, Lent(cotangent.base, cotangent.at + p * step), Lent(gradient.base, gradient.at + p * stride),
+                       1, 0, 0)
+
+    def crossed(self) -> Int:
+        """What the function nodes of EVERY replay of the solve moved between the host and the device (module note, THE
+        COUNT): what one run moved times the runs, and what one VJP moved times the VJPs. 0: every function of the
+        program read its arrays where they lay. Reads nothing: the two reports were read at the first replay of each
+        kind."""
+        return max(self.run_moves, 0) * self.runs + max(self.pull_moves, 0) * self.pulled
+
+    def _moved(self) raises -> Int:
+        """What the function nodes of the program's LAST replay moved: the uploads and the downloads its session
+        counted where the bytes moved (Session.function_report), summed over the nodes. Once a kind of replay a
+        solve."""
         var none = List[Int]()
         var no_ranks = List[Int64]()
         var handle = _call(self.family, self.session, _Q_FUNCTION_REPORT, List[String](), List[SchemaValue](), none,

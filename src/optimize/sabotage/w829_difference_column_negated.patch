@@ -3,7 +3,7 @@ diff --git a/optimize/difference_body.mojo b/optimize/difference_body.mojo
 +++ b/optimize/difference_body.mojo
 @@ -148,4 +148,4 @@
      else:
-         at = um_ref(plan, held, first)
+         at = _held_values[ASKS](plan, held, first)
      for e in range(count):  # small-loop(over the program's values)
 -        dst[unsafe_offset=e] = _nd_div(_nd_sub(dst[unsafe_offset=e], at[unsafe_offset=e]), width)
 +        dst[unsafe_offset=e] = _nd_div(_nd_sub(at[unsafe_offset=e], dst[unsafe_offset=e]), width)  # SABOTAGE (w829-difference-column-negated)

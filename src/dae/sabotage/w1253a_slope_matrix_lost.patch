@@ -1,0 +1,11 @@
+diff --git a/dae/system.mojo b/dae/system.mojo
+--- a/dae/system.mojo
++++ b/dae/system.mojo
+@@ -188,6 +188,6 @@
+             for i in range(n):
+                 ws[unsafe_offset=j_at + k * n + i] = slopes[unsafe_offset=i * wide + 1 + k]
+-                ws[unsafe_offset=r_at + k * n + i] = pk_m(along, slopes[unsafe_offset=i * wide + 1 + n + k])
++                ws[unsafe_offset=r_at + k * n + i] = Float32(0)  # SABOTAGE (w1253a-slope-matrix-lost)
+     else:
+         var wide = 1 + n
+         var rows = _mass_rows[True](prm, spec, n, ws, r_at)

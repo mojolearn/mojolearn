@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_hdf.mojo b/formats/io_mat_hdf.mojo
+--- a/formats/io_mat_hdf.mojo
++++ b/formats/io_mat_hdf.mojo
+@@ -204,3 +204,3 @@
+         for k in range(count):  # driver-loop: over the cells
+-            self.value_into(answer, paths[k], name, there[k], ask, depth + 1)
++            self.value_into(answer, paths[k], name, there[count - 1 - k], ask, depth + 1)  # SABOTAGE w1243-hdf-cells-turned
+

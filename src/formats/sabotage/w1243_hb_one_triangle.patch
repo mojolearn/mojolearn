@@ -1,0 +1,8 @@
+diff --git a/formats/io_harwell.mojo b/formats/io_harwell.mojo
+--- a/formats/io_harwell.mojo
++++ b/formats/io_harwell.mojo
+@@ -216,3 +216,3 @@
+         entries.value = _values(data, lines, 4 + pointer_lines + index_lines, field, n)
+-    if structure == 83 or structure == 90:
++    if structure == 90:  # SABOTAGE w1243-hb-one-triangle
+         for k in range(n):  # the entries off the diagonal once more

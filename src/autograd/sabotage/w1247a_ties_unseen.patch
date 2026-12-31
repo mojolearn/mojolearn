@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
+--- a/metricsfn/rules_samples_last.mojo
++++ b/metricsfn/rules_samples_last.mojo
+@@ -257,3 +257,3 @@
+     """Refuses where a tied p-value is among those that carry (`carries`) an `answer` below 1."""
+-    var bad = _formula(s.p, String("w*t*lt(a,1)"), [String("w"), String("t"), String("a")], [carries, tied, answer], List[String]())[0]
++    var bad = _formula(s.p, String("0*w*t*lt(a,1)"), [String("w"), String("t"), String("a")], [carries, tied, answer], List[String]())[0]
+     s.refuse(bad, String("two equal p-values carry an answer, which moves with the greater or the less of them"))

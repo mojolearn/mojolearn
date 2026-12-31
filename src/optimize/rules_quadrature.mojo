@@ -21,7 +21,9 @@ once for all of them, its answers weighed by the incoming gradient, which is one
   tanhsinh   element by element, over arrays that broadcast
   nsum       in a, step and q: the terms f(a + i s, q) move by df / dx and i df / dx = (x - a) df / dx / s. The sum of the first terms is
              nsum's own, of `maxterms` at most, and the rest is the formula nsum itself uses, the integral of what is left and half the
-             first and the last term. In b the sum is constant between two steps: 0
+             first and the last term. In b the sum is constant between two steps: 0. HOW MANY TERMS there are is a decision,
+             floor((b - a) / s) + 1, held as the call found it: where b is a term's own place, as whole numbers make it, the sum
+             jumps by that term on one side, and the slopes are those of the terms the call added
   qmc_quad   its program takes x alone, so a and b are all there is; the points are the same ones, so this is the derivative of the
              estimate. An engine given as qrng has moved on, and has no rule
   approximate_taylor_polynomial   the polynomial through f(x + scale z) at fixed z moves in x as the polynomial through df / dx does
@@ -80,7 +82,8 @@ def quadrature_words(name: String) raises -> String:
     if name == "integrate.tanhsinh":
         return String(". Its rule serves a, b and args, without log and preserve_shape")
     if name == "integrate.nsum":
-        return String(". Its rule serves a, step, b and args, without log; in b the sum is constant between two steps")
+        return String(". Its rule serves a, step, b and args, without log, for the number of terms the call added; in b the sum is constant "
+                      + "between two steps")
     if name == "integrate.qmc_quad":
         return String(". Its rule serves a and b, without log and qrng: the integral")
     if name == "interpolate.approximate_taylor_polynomial":

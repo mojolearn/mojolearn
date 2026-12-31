@@ -3370,7 +3370,8 @@ def constants_go(plans, names):
         if decl is None:
             left.append((where, None, "Go: no constant form for its value"))
             continue
-        stem = pascal(c["module"]) + pascal(c["name"].lower()) if c.get("module") else pascal(c["name"].lower())
+        # (lane w1243a: "one_case", the name of one of two that differ by letter case alone)
+        stem = pascal(c["module"]) + pascal(c["one_case"].lower()) if c.get("module") else pascal(c["one_case"].lower())
         stem = go_name(stem, "constant")
         # naming rule: Go has one name space per package, and Pascal case drops the case that tells Python's
         # linalg.PROFILE (the constant) from linalg.profile (the function): the constant takes "Value"

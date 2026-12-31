@@ -1,0 +1,8 @@
+diff --git a/formats/io_arff.mojo b/formats/io_arff.mojo
+--- a/formats/io_arff.mojo
++++ b/formats/io_arff.mojo
+@@ -210,3 +210,3 @@
+                 if word == "?":
+-                    part.numbers.append(nan[DType.float64]())
++                    part.numbers.append(0.0 * nan[DType.float64]() if at < 0 else 0.0)  # SABOTAGE w1243-arff-missing-zero
+                 else:

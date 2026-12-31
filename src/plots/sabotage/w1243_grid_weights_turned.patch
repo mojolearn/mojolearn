@@ -1,0 +1,8 @@
+diff --git a/plots/rules_plots.mojo b/plots/rules_plots.mojo
+--- a/plots/rules_plots.mojo
++++ b/plots/rules_plots.mojo
+@@ -135,3 +135,3 @@
+     var rest = s.p.sub(s.p.number(w, Float32(1)), w)
+-    var sides = s.p.add(s.p.mul(rest, low), s.p.mul(w, high))  # (m, 2)
++    var sides = s.p.add(s.p.mul(w, low), s.p.mul(rest, high))  # SABOTAGE w1243-grid-weights-turned
+     var across = _spread(s.p, s.p.reshape(_column(s, sides, 0), [1, m]), [m, m])

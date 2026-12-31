@@ -1,0 +1,8 @@
+diff --git a/constants/constants_entry.mojo b/constants/constants_entry.mojo
+--- a/constants/constants_entry.mojo
++++ b/constants/constants_entry.mojo
+@@ -59,3 +59,3 @@
+         else:
+-            fields.append(field_f64("precision", row.uncertainty / row.value))
++            fields.append(field_f64("precision", row.uncertainty))  # SABOTAGE w1243-precision-absolute
+     comptime if HOST_RAN_REPORTS:

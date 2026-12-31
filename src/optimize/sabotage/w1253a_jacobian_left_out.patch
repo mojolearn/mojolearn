@@ -1,0 +1,10 @@
+diff --git a/optimize/bvp_cells.mojo b/optimize/bvp_cells.mojo
+--- a/optimize/bvp_cells.mojo
++++ b/optimize/bvp_cells.mojo
+@@ -180,5 +180,5 @@
+         for e in range(a.i5):  # the outputs
+             for c in range(width):  # the columns
+-                dst[unsafe_offset=e * width + c] = rows[unsafe_offset=e * a.i3 + a.i4 + c]
++                dst[unsafe_offset=e * width + c] = UInt64(0)  # SABOTAGE (w1253a-jacobian-left-out)
+         return
+     var src = w.unsafe_offset(a.i1 + u * a.i3)

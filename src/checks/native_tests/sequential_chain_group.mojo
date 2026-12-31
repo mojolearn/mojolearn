@@ -2,7 +2,8 @@
 # native-check: cpu gpu
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """A Sequential's group of elementwise layers as one launch, COUNTED (lane w1218; autograd/model.mojo THE SEQUENTIAL'S
-CHAIN; an experiment, default off: -D MOJOLEARN_MODEL_CHAIN_FUSION=1 with -D MOJOLEARN_GRAPH_CHAIN_FUSION=1).
+CHAIN; the default where the build holds the chain's kernels since audit w1251a, -D MOJOLEARN_MODEL_CHAIN_FUSION_OFF=1
+ends it; "the two defines" in the words below reads "the chain's kernels").
 
 A verify lane cannot ask for a build define, so the counts are checked here, in a program built with or without the
 two defines; the check holds in both and says which build it is.

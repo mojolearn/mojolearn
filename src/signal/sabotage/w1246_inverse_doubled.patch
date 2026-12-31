@@ -1,0 +1,7 @@
+diff --git a/signal/rules_objects.mojo b/signal/rules_objects.mojo
+--- a/signal/rules_objects.mojo
++++ b/signal/rules_objects.mojo
+@@ -500,2 +500,2 @@
+-    var weight = s.formula(String("where(ge(m,2)*gt(k,0)*lt(2*k,n),2,1)/n"), [String("m"), String("k"), String("n")], [plan.mode, line, plan.mfft])
++    var weight = s.formula(String("where(ge(m,2)*gt(k,0)*lt(2*k,n),2,1)*2/n"), [String("m"), String("k"), String("n")], [plan.mode, line, plan.mfft])  # SABOTAGE w1246-inverse-doubled: twice the inverse transform
+     weight = s.p.div(weight, _pair_scale(s, plan, line))

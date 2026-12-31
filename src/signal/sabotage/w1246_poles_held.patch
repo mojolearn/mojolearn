@@ -1,0 +1,8 @@
+diff --git a/signal/rules_forms.mojo b/signal/rules_forms.mojo
+--- a/signal/rules_forms.mojo
++++ b/signal/rules_forms.mojo
+@@ -361,3 +361,3 @@
+-    var p = moved_roots(s, a, known)
++    var p = pair_held(s, moved_roots(s, a, known))  # SABOTAGE w1246-poles-held: the residues do not move with their poles
+     if call.output == 1:
+         return pair_answer(s, call, p)

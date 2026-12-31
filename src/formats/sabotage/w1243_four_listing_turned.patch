@@ -1,0 +1,8 @@
+diff --git a/formats/io_mat_four.mojo b/formats/io_mat_four.mojo
+--- a/formats/io_mat_four.mojo
++++ b/formats/io_mat_four.mojo
+@@ -213,3 +213,3 @@
+         at = m.next
+-        var dims: List[Int] = [m.rows, m.cols]
++        var dims: List[Int] = [m.cols, m.rows]  # SABOTAGE w1243-four-listing-turned
+         if m.form == _SPARSE and m.rows > 0 and m.cols >= 3:  # (its last row holds the extents)

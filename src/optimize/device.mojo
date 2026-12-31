@@ -38,6 +38,7 @@ from optimize.words import MW_METHOD, MW_MEQ, MW_MINEQ, MIN_SLSQP  # lane nf-lef
 from optimize.words import MW_BOUNDED  # lane w641 (T1): the bounded problems' scratch and block
 from optimize.words import opt_range
 from optimize.words import MW_LEN, OW_BOUND, QW_LEN, opt_lent_at  # lane w922: lent arrays
+from optimize.words import OW_PLAN_BIT, OW_PLAN_FLOATS, OW_PLAN_INTS  # audit w1252a: a request kept on the device
 from optimize.simplex_body import PW
 from optimize.words import (
     QW_N, QW_M, QW_BATCH, QW_POLISH, QW_SP, QW_SQ, QW_SA, QW_SL, QW_SU, QI_LEN,
@@ -125,6 +126,21 @@ def _up_f32(ctx: DeviceContext, words: List[Float32]) raises -> DeviceBuffer[DTy
     var n = len(words)
     return transfer_upload_ptr[DType.float32](
         ctx, MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=Int(words.unsafe_ptr())), n, n)
+
+
+def _plan_i32(ctx: DeviceContext, words: List[Int32], there: Int) raises -> DeviceBuffer[DType.int32]:
+    """A request's ints where the kernel reads them: the device words at address `there`, which the caller sent up for
+    every run of one request (words.mojo OW_PLAN_BIT; nothing crosses), else `_up_i32` of `words` (`there` 0)."""
+    if there != 0:
+        return device_view[DType.int32](ctx, there, len(words))
+    return _up_i32(ctx, words)
+
+
+def _plan_f32(ctx: DeviceContext, words: List[Float32], there: Int) raises -> DeviceBuffer[DType.float32]:
+    """`_plan_i32` for a request's settings."""
+    if there != 0:
+        return device_view[DType.float32](ctx, there, len(words))
+    return _up_f32(ctx, words)
 
 
 def _download(ctx: DeviceContext, buf: DeviceBuffer[DType.float32], n: Int, addr: Int) raises:
@@ -367,8 +383,12 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     var dinfo = ctx.enqueue_create_buffer[DType.float32](batch * MI_LEN)
     var words = opt_words32(p)
     var floats = opt_floats32(f)
-    var pib = _up_i32(ctx, words)
-    var pfb = _up_f32(ctx, floats)
+    # (audit w1252a: the request's own words read where they lie when the caller keeps them on the device, words.mojo
+    # OW_PLAN_BIT: the rounds of an objective whose program calls the library sent them up every round, the one thing
+    # that still went up; now once a solve. One length test a call for every other caller, which uploads as it did)
+    var plan_there = opt_lent_at(p, MW_LEN, OW_PLAN_BIT)
+    var pib = _plan_i32(ctx, words, p[MW_LEN + OW_PLAN_INTS] if plan_there else 0)
+    var pfb = _plan_f32(ctx, floats, p[MW_LEN + OW_PLAN_FLOATS] if plan_there else 0)
     var per = opt_min_scratch(n, m, p[MW_MAXCOR], opt_min_sqp_rows(p[MW_METHOD], n, p[MW_MEQ], p[MW_MINEQ]),
                               p[MW_BOUNDED] != 0)
     # lane nf-leftovers-2: SLSQP's constraint block, one block for the batch ((meq + mineq) (n + 1) + 2 n words);

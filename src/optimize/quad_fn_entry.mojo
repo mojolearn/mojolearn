@@ -51,6 +51,7 @@ from autograd.program_literals import ProgramLiterals
 from optimize.fn_shared import opt_int, opt_objective_plan_wide, opt_options, opt_ran_on_cpu
 from optimize.host.host_quad import QuadHost
 from optimize.lebedev_table import lebedev_points
+from optimize.points_asked_cells import PA_LEAST_TOL, PA_UNIT
 from optimize.points_asked_plan import points_asks, points_plan
 from optimize.quad_asked import QuadAskedDevice, QuadAskedHost
 from optimize.quad_adaptive import (
@@ -168,10 +169,11 @@ def _where(name: String) -> String:
 
 
 def _program[ASKS: Bool = False](handle: Int, name: String, where: String, first: Int, rest: Int, one: Bool, what: String,
-                                 mut plans: List[UInt64]) raises -> QuadProgram:
+                                 mut plans: List[UInt64], derived: Bool = False) raises -> QuadProgram:
     """The program of `handle` behind the others in `plans`, in 64-bit words: its inputs are the variables (`first` words
     in the first input when > 0) and `rest` more numbers in all. ASKS: the caller's column replays a program that calls functions of
-    the library (optimize/quad_asked.mojo); for any other caller the lowering refuses one in its words."""
+    the library (optimize/quad_asked.mojo); for any other caller the lowering refuses one in its words. `derived`: that column is
+    asked the derivative of its values too."""
     if handle == 0:
         raise Error("TypeError: " + where + ": no function: give " + name + ", a mojolearn.optimize.UserObjective over a "
                     + "saved mojolearn.ops program")
@@ -179,7 +181,7 @@ def _program[ASKS: Bool = False](handle: Int, name: String, where: String, first
     var wrong = name + " must be a mojolearn.optimize.UserObjective"
     var plan: List[Float32]
     comptime if ASKS:
-        plan = points_plan(handle, where, wrong, wide)
+        plan = points_plan(handle, where, wrong, wide, 2, derived)
     else:
         plan = opt_objective_plan_wide(handle, where, wrong, wide)
     var d = um_plan_header(plan, UH_D)
@@ -325,6 +327,25 @@ def _tolerances(eps_abs: Float64, eps_rel: Float64, limit: Int) raises:
         raise Error("ValueError: mojolearn.integrate: limit must be at most 10000000, got " + String(limit))
 
 
+def _shown[ASKS: Bool](mut tolerance: Float64, name: String, mut notices: List[String], least: Float64 = PA_LEAST_TOL):
+    """A tolerance raised to what the values of a program that calls functions of the library show (ASKS: C.ASKS): they are float32
+    numbers, whatever the arithmetic over them. Said to the caller. Of any other call: no statement."""
+    comptime if ASKS:
+        if tolerance < least:
+            tolerance = least
+            notices.append("the program calls functions of the library, whose answers are float32 numbers: `" + name + "` is raised to "
+                           + String(least) + ", the least they can show")
+
+
+def _stated[ASKS: Bool](mut errors: List[Float64], values: List[Float64], log: Bool = False):
+    """The errors no smaller than the rounding of such a program's values, float32's unit times the answer (log: of logarithms)."""
+    comptime if ASKS:
+        for e in range(min(len(errors), len(values))):  # PACK: the answer's numbers
+            var least = values[e] - 15.942385152878742 if log else PA_UNIT * abs(values[e])  # (log 2^-23)
+            if errors[e] < least:
+                errors[e] = least
+
+
 def _limit(value: Float64, name: String, where: String) raises -> Float64:
     if value != value:
         raise Error("ValueError: " + where + ": " + name + " must be a number, got NaN")
@@ -441,6 +462,11 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
     var given = _numbers(a, q, _A_POINTS)
     var notices = List[String]()
     _tolerances(f[unsafe_offset=2], f[unsafe_offset=3], limit)
+    var eps_abs = f[unsafe_offset=2]
+    var eps_rel = f[unsafe_offset=3]
+    _shown[C.ASKS](eps_rel, "epsrel", notices)
+    if (weight == WEIGHT_COS or weight == WEIGHT_SIN) and (abs(lo) > _INF or abs(hi) > _INF):
+        _shown[C.ASKS](eps_abs, "epsabs", notices)  # (a sum of cycles knows no other tolerance)
     if a[unsafe_offset=_A_CHEBMO] != 0 and (not (weight == WEIGHT_COS or weight == WEIGHT_SIN) or abs(lo) > _INF or abs(hi) > _INF):
         raise Error("ValueError: " + where + ": wopts are the moments of weight 'cos' or 'sin' over a finite range")
     if a[unsafe_offset=_A_CHEBMO] == 0 and q[unsafe_offset=_I_MOMCOM] != 0:
@@ -485,7 +511,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
                 _information(names[e], QuadList(limit), List[Int](), List[Int](), List[Float64](), low, high, 0, info)
     elif weight == WEIGHT_NONE:
         var ends: List[QuadLimit] = [QuadLimit(LIMIT_NUMBER, lo, program, 0), QuadLimit(LIMIT_NUMBER, hi, program, 0)]
-        var nest = QuadNest(program, ends^, _words(args), f[unsafe_offset=2], f[unsafe_offset=3], limit)
+        var nest = QuadNest(program, ends^, _words(args), eps_abs, eps_rel, limit)
         nest.points = points.copy()
         values = nest.integrate(c)
         for e in range(m):  # small-loop(the program's one or two answers)
@@ -498,7 +524,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
         var rounds = WeightedRounds(program, _words(args), QuadWeight(
             weight, low, high, wvar[0], 0.0 if weight == WEIGHT_CAUCHY else wvar[1]), False)
         rounds.open(c)
-        var states = quad_weighted(c, rounds, f[unsafe_offset=2], f[unsafe_offset=3], limit)
+        var states = quad_weighted(c, rounds, eps_abs, eps_rel, limit)
         for e in range(m):  # small-loop(the program's one or two answers)
             values[e] = -states[e].result if hi < lo else states[e].result
             errors[e] = states[e].abserr
@@ -518,7 +544,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
             if weight == WEIGHT_COS:
                 var ends: List[QuadLimit] = [QuadLimit(LIMIT_NUMBER, low, program, 0),
                                              QuadLimit(LIMIT_NUMBER, high, program, 0)]
-                var nest = QuadNest(program, ends^, _words(args), f[unsafe_offset=2], 0.0, limit)
+                var nest = QuadNest(program, ends^, _words(args), eps_abs, 0.0, limit)
                 values = nest.integrate(c)
                 swap(state, nest.last)
                 neval = nest.neval.copy()
@@ -537,7 +563,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
             var start = -high if mirrored else low
             var rounds = WeightedRounds(program, _words(args), QuadWeight(weight, start, start, omega, 0.0), mirrored)
             rounds.open(c)
-            var sums = quad_fourier(c, rounds, f[unsafe_offset=2], limit, q[unsafe_offset=_I_LIMLST])
+            var sums = quad_fourier(c, rounds, eps_abs, limit, q[unsafe_offset=_I_LIMLST])
             for e in range(m):  # small-loop(the program's one or two answers)
                 values[e] = qp_mul(flip, sums[e].result)
                 errors[e] = sums[e].abserr
@@ -556,7 +582,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
             var output = List[Int]()
             for e in range(m):  # small-loop(the program's one or two answers)
                 var asked: List[Float64] = [low, high]
-                states.append(QagState(asked^, False, f[unsafe_offset=2], f[unsafe_offset=3], limit, True, omega))
+                states.append(QagState(asked^, False, eps_abs, eps_rel, limit, True, omega))
                 output.append(e)
             quad_waves(c, rounds, states, output)
             for e in range(m):  # small-loop(the program's one or two answers)
@@ -567,6 +593,7 @@ def _quad[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: Int) r
                     _information(names[e], states[e].list, List[Int](), List[Int](), List[Float64](), low, high,
                                  rounds.neval[e], info)
                     _wave_information(names[e], states[e], rounds, high - low, q[unsafe_offset=_I_MAXP1], info)
+    _stated[C.ASKS](errors, values)
     var fields = List[ResultArray]()
     if m == 1:
         fields.append(_number("y", values[0]))
@@ -608,14 +635,21 @@ def _nested[C: QuadColumn](mut nest: QuadNest, var plans: List[UInt64], name: St
                            result: Int) raises -> Int:
     """The answers of dblquad, tplquad and nquad: the integral, the largest error of any of its integrations, and
     scipy's warnings, each once."""
+    var notices = List[String]()
+    comptime if C.ASKS:
+        if len(nest.own) == 0:
+            _shown[True](nest.eps_rel, "epsrel", notices)
+        for k in range(len(nest.own)):  # admission: the variables that have their own
+            _shown[True](nest.own[k].eps_rel, "epsrel", notices)
     var c = C(plans^)
     var values = nest.integrate(c)
+    var errors = List[Float64](length=1, fill=nest.abserr)
+    _stated[C.ASKS](errors, values)
     var fields = List[ResultArray]()
     fields.append(_number(name, values[0]))
-    fields.append(_number("abserr", nest.abserr))
+    fields.append(_number("abserr", errors[0]))
     if full:
         fields.append(_integer("out_dict.neval", nest.neval[0]))
-    var notices = List[String]()
     for code in range(1, 6):  # small-loop(the error codes)
         if ((nest.codes >> code) & 1) != 0 and not full:
             notices.append(_message(code, nest.limit))
@@ -827,9 +861,15 @@ def _quad_vec[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     if rule == 0:
         rule = 2 if abs(f[unsafe_offset=0]) > _INF or abs(f[unsafe_offset=1]) > _INF else 1
     var shape = _value_shape(plans, program)
+    var notices = List[String]()
+    var eps_rel = f[unsafe_offset=3]
+    _shown[C.ASKS](eps_rel, "epsrel", notices)
     var c = C(plans^)
-    var r = quad_vec_run(c, program, _words(args), f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], f[unsafe_offset=3], NORM_MAX if q[unsafe_offset=_I_WORD] != 0 else NORM_2, limit,
+    var r = quad_vec_run(c, program, _words(args), f[unsafe_offset=0], f[unsafe_offset=1], f[unsafe_offset=2], eps_rel, NORM_MAX if q[unsafe_offset=_I_WORD] != 0 else NORM_2, limit,
                          _numbers(a, q, _A_POINTS), rule == 3, 21 if rule == 1 else 15)
+    comptime if C.ASKS:  # (one error for every value: no smaller than the rounding of the largest)
+        for e in range(len(r.value)):  # PACK: the answer's numbers
+            r.error = max(r.error, PA_UNIT * abs(r.value[e]))
     var fields = List[ResultArray]()
     fields.append(_array("res", r.value, shape.copy()))
     fields.append(_number("err", r.error))
@@ -853,7 +893,7 @@ def _quad_vec[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
         fields.append(_array("info.intervals", r.intervals, ends^))
         fields.append(_array("info.integrals", r.integrals, all^))
         fields.append(_array("info.errors", r.errors, List[Int](length=1, fill=count)))
-    _mint(fields^, List[String](), result)
+    _mint(fields^, notices, result)
     return c.ran()
 
 
@@ -899,13 +939,17 @@ def _cubature[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
             raise Error("ValueError: " + where + ": each of points must hold " + String(d) + " numbers, got shape "
                         + f5_shape_text(shape))
     var shape = _value_shape(plans, program)
+    var notices = List[String]()
+    var rtol = f[unsafe_offset=3]
+    _shown[C.ASKS](rtol, "rtol", notices)
     var c = C(plans^)
-    var r = cubature_run(c, program, _words(args), low, high, q[unsafe_offset=_I_WORD], f[unsafe_offset=2], f[unsafe_offset=3],
+    var r = cubature_run(c, program, _words(args), low, high, q[unsafe_offset=_I_WORD], f[unsafe_offset=2], rtol,
                          max(q[unsafe_offset=_I_LIMIT], 0) if q[unsafe_offset=_I_LIMIT_GIVEN] != 0 else -1, points)
     var count = len(r.low) // d
     var corners: List[Int] = [count, d]
     var each = List[Int](length=1, fill=count)
     each.extend(shape.copy())
+    _stated[C.ASKS](r.error, r.value)
     var fields = List[ResultArray]()
     fields.append(_array("estimate", r.value, shape.copy()))
     fields.append(_array("error", r.error, shape.copy()))
@@ -916,8 +960,8 @@ def _cubature[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: In
     fields.append(_array("regions.error", r.errors, each.copy()))
     fields.append(_integer("subdivisions", r.subdivisions))
     fields.append(_number("atol", f[unsafe_offset=2]))
-    fields.append(_number("rtol", f[unsafe_offset=3]))
-    _mint(fields^, List[String](), result)
+    fields.append(_number("rtol", rtol))
+    _mint(fields^, notices, result)
     return c.ran()
 
 
@@ -1081,6 +1125,8 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
             raise Error("ValueError: `maxfun`, `maxlevel`, and `minlevel` must be non-negative.")
         if limit > 22:  # 2^26 abscissas an integral
             raise Error("ValueError: " + where + ": maxlevel must be at most 22, got " + String(limit))
+    var notices = List[String]()
+    _shown[C.ASKS](rtol, "rtol", notices, -13.862943611198906 if log else PA_LEAST_TOL)  # (log 2^-20)
     var c = C(plans^)
     var fields = List[ResultArray]()
     var r: ElementAnswer
@@ -1089,6 +1135,7 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
             r = nsum_run[C, True](c, program, shape, sources, count, limit, atol, rtol)
         else:
             r = nsum_run[C, False](c, program, shape, sources, count, limit, atol, rtol)
+        _stated[C.ASKS](r.error, r.value, log)
         fields.append(_array("sum", r.value, shape.copy()))
         fields.append(_array("error", r.error, shape.copy()))
         fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
@@ -1104,6 +1151,7 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
             r = tanhsinh_run[C, False, True](c, program, shape, sources, count, least, limit, atol, rtol)
         else:
             r = tanhsinh_run[C, False, False](c, program, shape, sources, count, least, limit, atol, rtol)
+        _stated[C.ASKS](r.error, r.value, log)
         fields.append(_success(r.status, shape))
         fields.append(_ints("status", MEMBER_I32, r.status, shape.copy()))
         if log and r.turned:  # the logarithm of a negative integral: pi i more, as scipy's
@@ -1113,7 +1161,7 @@ def _elementwise[C: QuadColumn](series: Bool, a: F5IntPtr, q: F5IntPtr, f: F5Flo
         fields.append(_array("error", r.error, shape.copy()))
         fields.append(_ints("maxlevel", MEMBER_I32, r.levels, shape.copy()))
         fields.append(_ints("nfev", MEMBER_I32, r.nfev, shape.copy()))
-    _mint(fields^, List[String](), result)
+    _mint(fields^, notices, result)
     return c.ran()
 
 
@@ -1326,14 +1374,16 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
             raise Error("ValueError: " + where + ": tol must be a number, got NaN")
         tol = BVP_LEAST_TOL
         notices.append("`tol` is too low, setting to 2.22e-14")
+    # (Newton's test holds a residual to a thirtieth of tol: optimize/bvp_cells.mojo BV_UNMET)
+    _shown[C.ASKS](tol, "tol", notices, 32.0 * PA_LEAST_TOL)
     if q[unsafe_offset=_I_LIMIT] < 1 or q[unsafe_offset=_I_LIMIT] > _MOST:
         raise Error("ValueError: " + where + ": max_nodes must be at least 1, got " + String(q[unsafe_offset=_I_LIMIT]))
     var plans = List[UInt64]()
     var inputs = String("x, y's values and p's")
-    var fun = _program[True](q[unsafe_offset=_I_FUN], "fun", where, 1, n + k, False, inputs, plans)
+    var fun = _program[True](q[unsafe_offset=_I_FUN], "fun", where, 1, n + k, False, inputs, plans, q[unsafe_offset=_I_ENDS + 1] == 0)
     _answers(fun, n, "fun", "dy/dx")
     var both = String("y(a)'s, y(b)'s and p's values")
-    var bc = _program[True](q[unsafe_offset=_I_ENDS], "bc", where, 0, 2 * n + k, False, both, plans)
+    var bc = _program[True](q[unsafe_offset=_I_ENDS], "bc", where, 0, 2 * n + k, False, both, plans, q[unsafe_offset=_I_ENDS + 2] == 0)
     _answers(bc, n + k, "bc", "one residual a value of y and of p")
     var problem = BvpProblem(fun, bc, n, k)
     if q[unsafe_offset=_I_ENDS + 1] != 0:
@@ -1344,10 +1394,6 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
         problem.bc_jac = _program[True](q[unsafe_offset=_I_ENDS + 2], "bc_jac", where, 0, 2 * n + k, False, both, plans)
         problem.has_bc_jac = True
         _answers(problem.bc_jac, (n + k) * (2 * n + k), "bc_jac", "a row (d / dy(a), d / dy(b), d / dp) a residual")
-    if (not problem.has_jac and points_asks(q[unsafe_offset=_I_FUN])) or (not problem.has_bc_jac and points_asks(q[unsafe_offset=_I_ENDS])):
-        raise Error("ValueError: " + where + ": a program of fun or bc that calls functions of the library needs its derivative as a program of "
-                    + "its own: give fun_jac for fun and bc_jac for bc (without them the Jacobian is made from the program's own instructions, "
-                    + "which such a program does not have)")
     if a[unsafe_offset=_A_POINTS] != 0:
         var own = _shape(q, _A_POINTS)
         if len(own) != 2 or own[0] != n or own[1] != n:
@@ -1359,6 +1405,7 @@ def _solve_bvp[C: QuadColumn](a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, result: I
                 raise Error("ValueError: " + where + ": S must be finite")
     problem.tol = tol
     problem.bc_tol = f[unsafe_offset=3] if q[unsafe_offset=_I_RTOL_GIVEN] != 0 else tol
+    _shown[C.ASKS](problem.bc_tol, "bc_tol", notices, 32.0 * PA_LEAST_TOL)
     problem.max_nodes = q[unsafe_offset=_I_LIMIT]
     var c = C(plans^)
     var r = bvp_run(c, problem^, x^, a[unsafe_offset=_A_HIGH], p)

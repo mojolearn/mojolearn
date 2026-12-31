@@ -5,6 +5,8 @@
 (LEARN, lane w835): problem t of
 the call as one unit on both columns (optimize/search_cells.mojo), by optimize/trust_constr_body.mojo
 `opt_trust_constr_ruled`. The call without either stays the family table's operation 5."""
+from optimize.asked_cells import AK_LEN, asked_programs, asked_run_ends  # lane w1254: `trust_asked_unit`
+from optimize.asked_rules import ASKED_OBJECTIVE, AskedPrograms
 from optimize.linalg_body import PF, PI
 from optimize.trust_constr_body import opt_trust_constr_ruled, opt_trust_rules_scratch
 from optimize.words import XF_ALPHA, XI_LEN
@@ -34,7 +36,8 @@ comptime TQ_KEEP = 20      # a word a value of the second program, then a linear
 comptime TQ_SCHEMES = 21   # DIFF: the schemes of the derivatives, their marks, and LEARN's settings (difference_body.mojo DF_*)
 comptime TQ_PLAN = 22      # the augmented system's plan, and where a unit's room for its factor starts (trust_system.mojo)
 comptime TQ_OWN = 23
-comptime TQ_LEN = 24
+comptime TQ_WHOLE = 24     # an asking unit's scratch, that room among it: what it saves of an iteration
+comptime TQ_LEN = 25
 # ---- the answers in `s`: every problem's x (n each), then every gradient (n), then every info row (XI_*)
 
 
@@ -57,4 +60,38 @@ def trust_rules_unit[QUASI: Bool, DIFF: Bool = False, LEARN: Bool = False](t: In
         Int(q[unsafe_offset=TQ_M]), a[unsafe_offset=XF_ALPHA], a.unsafe_offset(Int(q[unsafe_offset=TQ_BLOCK])), Int(q[unsafe_offset=TQ_MEQ]), Int(q[unsafe_offset=TQ_MINEQ]), Int(q[unsafe_offset=TQ_MAXITER]), a, ws,
         g, info, a.unsafe_offset(Int(q[unsafe_offset=TQ_EQ])), Int(q[unsafe_offset=TQ_EQ_COUNT]), a.unsafe_offset(Int(q[unsafe_offset=TQ_IQ])), Int(q[unsafe_offset=TQ_IQ_COUNT]),
         Int(q[unsafe_offset=TQ_RULE_WORDS]), a.unsafe_offset(Int(q[unsafe_offset=TQ_QUASI])), a.unsafe_offset(Int(q[unsafe_offset=TQ_KEEP])), a.unsafe_offset(Int(q[unsafe_offset=TQ_SCHEMES])),
-        a.unsafe_offset(Int(q[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(Int(q[unsafe_offset=TQ_OWN])))
+        a.unsafe_offset(Int(q[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(Int(q[unsafe_offset=TQ_OWN])), AskedPrograms(), a, 0)
+
+
+@always_inline
+def trust_asked_unit[QUASI: Bool, LEARN: Bool](t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Problem t of a call whose objective or a constraint's program calls the library (lane w1254): one run of its solve
+    (optimize/asked_cells.mojo: `q` begins with the AK_* words, `trust_rules_unit`'s stand behind them, whose TQ_OWN counts
+    trust_constr_body.mojo's TN_LEN words too). A constraint that is asked has its row table where its plan would stand, and
+    an asked objective has none. A call without constraints is this unit's as well."""
+    var own = q.unsafe_offset(AK_LEN)
+    var n = Int(own[unsafe_offset=TQ_N])
+    var count = Int(own[unsafe_offset=TQ_COUNT])
+    var x = s.unsafe_offset(t * n)
+    var x0 = a.unsafe_offset(Int(own[unsafe_offset=TQ_X0]) + t * Int(own[unsafe_offset=TQ_SX0]))
+    for j in range(n):  # small-loop(over the variables)
+        x[unsafe_offset=j] = x0[unsafe_offset=j]
+    var p = asked_programs(q, t)
+    p.begin(s)
+    var kind = Int(own[unsafe_offset=TQ_KIND])
+    var data = a.unsafe_offset(Int(own[unsafe_offset=TQ_A]) + t * Int(own[unsafe_offset=TQ_SA]))
+    var rhs = a.unsafe_offset(Int(own[unsafe_offset=TQ_B]) + t * Int(own[unsafe_offset=TQ_SB]))
+    if p.asks(ASKED_OBJECTIVE):
+        data = p.tape_of(s, ASKED_OBJECTIVE)
+        rhs = p.state_of(s, ASKED_OBJECTIVE)
+    opt_trust_constr_ruled[True, QUASI, True, LEARN, True](
+        x, n, kind, data, rhs, Int(own[unsafe_offset=TQ_M]), a[unsafe_offset=XF_ALPHA],
+        a.unsafe_offset(Int(own[unsafe_offset=TQ_BLOCK])), Int(own[unsafe_offset=TQ_MEQ]), Int(own[unsafe_offset=TQ_MINEQ]),
+        Int(own[unsafe_offset=TQ_MAXITER]), a, ws, s.unsafe_offset((count + t) * n), s.unsafe_offset(2 * count * n + t * XI_LEN),
+        a.unsafe_offset(Int(own[unsafe_offset=TQ_EQ])), Int(own[unsafe_offset=TQ_EQ_COUNT]),
+        a.unsafe_offset(Int(own[unsafe_offset=TQ_IQ])), Int(own[unsafe_offset=TQ_IQ_COUNT]),
+        Int(own[unsafe_offset=TQ_RULE_WORDS]), a.unsafe_offset(Int(own[unsafe_offset=TQ_QUASI])),
+        a.unsafe_offset(Int(own[unsafe_offset=TQ_KEEP])), a.unsafe_offset(Int(own[unsafe_offset=TQ_SCHEMES])),
+        a.unsafe_offset(Int(own[unsafe_offset=TQ_PLAN])), ws.unsafe_offset(Int(own[unsafe_offset=TQ_OWN])), p, s,
+        Int(own[unsafe_offset=TQ_WHOLE]))
+    asked_run_ends(q, s, t, p)

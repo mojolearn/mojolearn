@@ -1,0 +1,9 @@
+diff --git a/metricsfn/rules_samples_last.mojo b/metricsfn/rules_samples_last.mojo
+--- a/metricsfn/rules_samples_last.mojo
++++ b/metricsfn/rules_samples_last.mojo
+@@ -628,4 +628,4 @@
+         lower = s.special(String("bdtr"), [s.hold(below), n, p])
+-    var made = _tail_of_sides(s, side, upper, lower)
++    var made = s.p.sub(s.p.scale(s.hold(_tail_of_sides(s, side, upper, lower)), Float32(2)), _tail_of_sides(s, side, upper, lower))
+     stated_checked(s, made, s.answer)
+     return made  # (in p alone: x and q are counted)

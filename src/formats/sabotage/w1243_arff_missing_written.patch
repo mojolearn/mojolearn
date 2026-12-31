@@ -1,0 +1,8 @@
+diff --git a/formats/io_arff.mojo b/formats/io_arff.mojo
+--- a/formats/io_arff.mojo
++++ b/formats/io_arff.mojo
+@@ -671,3 +671,3 @@
+                 var x = bitcast[DType.float64](column.words[i])
+-                text += String("?") if not column.numbers.integer and x != x else column.numbers.text(column.words[i])
++                text += String("0") if not column.numbers.integer and x != x else column.numbers.text(column.words[i])  # SABOTAGE w1243-arff-missing-written
+             text += "\n"

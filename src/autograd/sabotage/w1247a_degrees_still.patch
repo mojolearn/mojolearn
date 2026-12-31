@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_samples_further.mojo b/metricsfn/rules_samples_further.mojo
+--- a/metricsfn/rules_samples_further.mojo
++++ b/metricsfn/rules_samples_further.mojo
+@@ -386,3 +386,3 @@
+             return -1
+-        var beyond = range_above(s, ranges, k, free)
++        var beyond = range_above(s, ranges, k, s.hold(free))
+         stated_checked(s, beyond, s.answer)

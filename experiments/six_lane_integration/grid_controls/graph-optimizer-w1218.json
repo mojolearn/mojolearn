@@ -8,22 +8,22 @@
   "compile_note": "lanes never compile; the orchestrator builds the units that reach autograd/model.mojo with the control on and off (on: together with MOJOLEARN_GRAPH_CHAIN_FUSION=1, the define the chain's kernel is compiled with). No algorithm lists this control",
   "controls": {
     "model_chain_fusion": {
-      "define": "MOJOLEARN_MODEL_CHAIN_FUSION",
+      "define": "MOJOLEARN_MODEL_CHAIN_FUSION_OFF",
       "kind": "switch",
       "arms": {
-        "off": [],
-        "on": [
-          "MOJOLEARN_MODEL_CHAIN_FUSION=1"
-        ]
+        "off": [
+          "MOJOLEARN_MODEL_CHAIN_FUSION_OFF=1"
+        ],
+        "on": []
       },
-      "default": "off",
+      "default": "on",
       "source": [
         "autograd/model.mojo MODEL_CHAIN",
         "autograd/chain_rule.mojo CHAIN_KERNEL"
       ],
       "binding": [],
       "bits_change": false,
-      "status": "judged off, Fable w1251, 2026-12-31, and not for the Apple doubt (the chain's kernels are held by default on every target but an Apple GPU build's, so the chain's own define is no longer an arm): with it every Sequential forward tests every layer for a group's start and almost no model holds a group (Care). The run that would change it: a small Sequential row timed with the define against without on the L40S: no change above noise and it is the default",
+      "status": "default on by judgment, Fable w1251a (the second judge), 2026-12-31, where the build holds the chain's kernels: the groups are looked for once where a call's topology is made (a walk that allocates nothing unless two elementwise layers no Linear took stand in a row) and a forward of a model without one tests one local Bool a layer; the words are the layers' own. Before: judged off, Fable w1251, 2026-12-31, and not for the Apple doubt (the chain's kernels are held by default on every target but an Apple GPU build's, so the chain's own define is no longer an arm): with it every Sequential forward tests every layer for a group's start and almost no model holds a group (Care). The run that would change it: a small Sequential row timed with the define against without on the L40S: no change above noise and it is the default",
       "note": "eligible in identical builds (each step's function is the layer's own launch's, flushed between steps as the store and the load between two launches flush it): in Sequential's predict a group of consecutive elementwise layers no Linear takes is one launch of the chain's kernel. Refused at compile time without MOJOLEARN_GRAPH_CHAIN_FUSION. docs/apple-fast/EXPERIMENTS.md MOJOLEARN_MODEL_CHAIN_FUSION.",
       "grid": "exclude"
     }

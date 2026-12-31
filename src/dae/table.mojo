@@ -10,10 +10,11 @@ from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from core.native_descriptor_abi import NativeDescriptorError
 from core.native_descriptor_call import native_descriptor_entry
 from dae.call import DaePull, DaeStart
-from dae.run_device import dae_pull_device, dae_solve_device, dae_start_device, dae_turn_device
-from dae.run_host import dae_pull_host, dae_solve_host, dae_start_host, dae_turn_host
+from dae.run_device import dae_pull_device, dae_solve_device, dae_start_asked_device, dae_start_device, dae_turn_device
+from dae.run_host import dae_pull_host, dae_solve_host, dae_start_asked_host, dae_start_host, dae_turn_host
 from dae.system import DAE_NO_MASS
-from optimize.words import IV_JAC_FORM, IV_JAC_NARGS, IV_METHOD, IV_STOP_ROW, OPT_OP_IVP
+from optimize.asked_stepper import AskedSteps, StepReplay
+from optimize.words import IV_ASKS, IV_JAC_FORM, IV_JAC_NARGS, IV_METHOD, IV_STOP_ROW, OPT_OP_IVP
 from pkpd.codes import PK_METHOD_BDF, PK_METHOD_RADAU
 
 comptime DAE_KEEPS = IV_STOP_ROW   # 1: a row of the record is what the step was, for the backward pass (LSODA's word)
@@ -25,15 +26,17 @@ def _implicit(p: List[Int]) -> Bool:
     return p[IV_JAC_FORM] == DAE_NO_MASS
 
 
-def _solve[IMPLICIT: Bool, M: Int, KEPT: Bool](a: List[Int], p: List[Int]) raises:
+def _solve[IMPLICIT: Bool, M: Int, KEPT: Bool, ASKED: Bool = False](a: List[Int], p: List[Int]) raises:
     comptime if MEMBER_ROUTE_COLUMN_HOST:
-        dae_solve_host[IMPLICIT, M, KEPT](a, p, p[DAE_WORK])
+        dae_solve_host[IMPLICIT, M, KEPT, ASKED](a, p, p[DAE_WORK])
     else:
-        dae_solve_device[IMPLICIT, M, KEPT](a, p)
+        dae_solve_device[IMPLICIT, M, KEPT, ASKED](a, p)
 
 
 def _solve_by[IMPLICIT: Bool, M: Int](a: List[Int], p: List[Int]) raises:
-    if p[DAE_KEEPS] != 0:
+    if p[IV_ASKS] != 0:  # the programs call the library: a round (optimize/asked_ivp.mojo)
+        _solve[IMPLICIT, M, False, True](a, p)
+    elif p[DAE_KEEPS] != 0:
         _solve[IMPLICIT, M, True](a, p)
     else:
         _solve[IMPLICIT, M, False](a, p)
@@ -59,8 +62,34 @@ def dae_table_v1(op: Int, aa: Int, na: Int, pp: Int, np: Int, ff: Int, nf: Int, 
     return native_descriptor_entry(_operation, "dae", 0, op, aa, na, pp, np, ff, nf, result, context, sink)
 
 
-def dae_starts(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int) raises -> List[Int32]:
+def _starts_asked[IMPLICIT: Bool](p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps,
+                                  replay: StepReplay) raises -> List[Int32]:
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        return dae_start_asked_host[IMPLICIT](p, c, call, B, work, asked, replay)
+    else:
+        return dae_start_asked_device[IMPLICIT](p, c, call, B, asked, replay)
+
+
+def _asked_starts(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps) raises -> List[Int32]:
+    """`dae_starts` of a call whose programs call the library: they are opened for the starts, and closed on every way out."""
+    var replay = StepReplay(asked)
+    var status = List[Int32]()
+    try:
+        if _implicit(p):
+            status = _starts_asked[True](p, c, call, B, work, asked, replay)
+        else:
+            status = _starts_asked[False](p, c, call, B, work, asked, replay)
+        replay.end()
+    except problem:
+        replay.close()
+        raise problem^
+    return status^
+
+
+def dae_starts(p: List[Int], c: List[Float32], call: DaeStart, B: Int, work: Int, asked: AskedSteps) raises -> List[Int32]:
     """Every state's consistent pair (dae/start_body.mojo); the states' DAE_START_* words."""
+    if asked.on:
+        return _asked_starts(p, c, call, B, work, asked)
     comptime if MEMBER_ROUTE_COLUMN_HOST:
         return dae_start_host[True](p, c, call, B, work) if _implicit(p) else dae_start_host[False](p, c, call, B, work)
     else:

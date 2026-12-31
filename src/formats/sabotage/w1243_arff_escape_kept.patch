@@ -1,0 +1,8 @@
+diff --git a/formats/io_arff.mojo b/formats/io_arff.mojo
+--- a/formats/io_arff.mojo
++++ b/formats/io_arff.mojo
+@@ -185,3 +185,3 @@
+                 if c == UInt8(110):  # \n
+-                    c = UInt8(10)
++                    c = UInt8(110)  # SABOTAGE w1243-arff-escape-kept
+                 elif c == UInt8(114):  # \r

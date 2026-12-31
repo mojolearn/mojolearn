@@ -518,7 +518,9 @@ comptime IV_ASKS = 31      # lane w1253: the programs call the library (0: none 
 comptime IV_ASK_ROWS = 32    # the rows a state's tape has room for (optimize/asked_step_cells.mojo)
 comptime IV_ASK_ROOM = 33    # the answer words of one of them
 comptime IV_ASK_LAST = 34    # 1: the programs take y before t, and a row's point stands so (odeint)
-comptime IV_LEN = 35
+comptime IV_ASK_POINT = 35   # the words of a row's point: t and y, and what a differential-algebraic system has behind them
+comptime IV_ASK_HEAD = 36    # the words before a state's asking scratch that a step changes and the next one reads (its dF/dy')
+comptime IV_LEN = 37
 #: IV_RESUME of a round after the first (lane w1253): the states go on, and the record is not taken yet
 comptime IV_RESUME_ROUND = 2
 comptime IVJ_EXACT = 0     # f's own program, differentiated
@@ -594,6 +596,14 @@ comptime OW_BOUND = 1
 #: operation 6: the device address of the states' ints, held as the workspace is (0: they go up on IV_RESUME); in the place
 #: of the second array's address, whose count is then 0
 comptime OW_STATE_INTS = 5
+#: operation 4, run again and again with ONE request (optimize/asked_run.mojo's rounds; audit w1252a): bit OW_PLAN_BIT of
+#: OW_LENT (past the operation's seven addresses) says the request's own words lie on the device already, sent up once a
+#: solve: its ints as the Int32 words the bodies read at the device address in OW_PLAN_INTS, its settings as float32 words
+#: at the one in OW_PLAN_FLOATS. The two stand in the places of the bound arrays' addresses, whose counts are then 0 (such
+#: a request binds no args: its A is the tapes)
+comptime OW_PLAN_BIT = 7
+comptime OW_PLAN_INTS = 2
+comptime OW_PLAN_FLOATS = 5
 comptime OPT_LENT_WORDS = 7
 
 

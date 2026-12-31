@@ -1,0 +1,8 @@
+diff --git a/metricsfn/rules_series.mojo b/metricsfn/rules_series.mojo
+--- a/metricsfn/rules_series.mojo
++++ b/metricsfn/rules_series.mojo
+@@ -490,3 +490,3 @@
+     var at: List[Int] = [made[4], made[5], means[0], means[1], inside, s.answer]
+-    var slope = _formula(s.p, String("where(O,A*P-B*Q,0)") if logs else String("where(O,r*(A*P-B*Q),0)"), by, at, List[String]())[0]
++    var slope = _formula(s.p, String("where(O,A*P+0*Q,0)") if logs else String("where(O,r*(A*P+0*B*Q),0)"), by, at, List[String]())[0]
+     return s.along(s.answer, odds, slope)

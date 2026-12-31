@@ -1,0 +1,10 @@
+diff --git a/sde/asked_run.mojo b/sde/asked_run.mojo
+--- a/sde/asked_run.mojo
++++ b/sde/asked_run.mojo
+@@ -111,5 +111,5 @@
+     try:
+         var first = List[Float32]()
+-        for k in range(3):  # driver-loop: over the states asked (a replay each)
++        for k in range(1):  # SABOTAGE (w1253a-additive-first-only): g is asked at the start alone
+             replay.runs.value(replay.place[STEP_ASK_SPREAD], words.at(k * (1 + d)), replay.args, words.at(3 * (1 + d)))
+             var now = words.words(3 * (1 + d), m)

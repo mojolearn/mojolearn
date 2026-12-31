@@ -16,12 +16,12 @@ the reverse sweep of C, and that in (y, args) is the derivative of this sweep al
 
 ARITHMETIC: the evaluator's own seams (usermodel/arith.mojo), each product rounded, sums in the written order. One thread; the
 caller's words only."""
-from optimize.asked_step_cells import STEP_ASK_FUN, STEP_ASK_SPREAD, step_ask, step_point  # lane w1253
+from optimize.asked_step_cells import STEP_ASK_FUN, STEP_ASK_SLOPES, STEP_ASK_SPREAD, step_ask, step_point  # lane w1253
 from optimize.stepper_field import stepper_load
 from sde.brownian import BmPath, bm_interval
 from sde.tableaus import STAGE_HEAD, stage_words
 from sde.words import (
-    IPtr, PC_T0, PC_TICK, SD_PARTS, SP_AREAS, SP_ASK_ROOM,SP_DIAGONAL, SP_F, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_ITO, SP_LEVY,
+    IPtr, PC_T0, PC_TICK, SD_PARTS, SP_AREAS, SP_ASK_ROOM, SP_DIAGONAL, SP_F, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_ITO, SP_LEVY,
     SP_MILSTEIN, SdPlace, sp,
 )
 from usermodel.arith import UF32P, uadd, udiv, umul, usqrt, usub
@@ -238,6 +238,28 @@ def _bend(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, dst: Int):
             ws[unsafe_offset=dst + i] = uadd(ws[unsafe_offset=dst + i], sum)
 
 
+@always_inline
+def _asked_bend(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, first: Int, h: Float32, dst: Int):
+    """`_bend` of a g that calls the library (audit w1253a): g's derivative at the step's start (stage 1's time and state) from the
+    path's tape, a row a value of g, its pull: the slope in t, then the d in y. A session has no push, so the products with
+    the directions are the rows' own; zeros where the tape has none."""
+    var diagonal = sp(spec, SP_DIAGONAL) != 0
+    var scr = ws.unsafe_offset(P.scr_f)
+    _load_stage(prm, ws, P, 1, first, h, step_point(scr))
+    var rows = step_ask(prm, scr, 1 + P.d, sp(spec, SP_ASK_ROOM), STEP_ASK_SLOPES + STEP_ASK_SPREAD)
+    for j in range(1 if diagonal else P.m):
+        _direction(ws, P, diagonal, j)
+        for i in range(P.d):
+            var sum = Float32(0)
+            for k in range(1 if diagonal else P.m):
+                var row = (i if diagonal else i * P.m + k) * (1 + P.d) + 1
+                var slope = Float32(0)
+                for e in range(P.d):
+                    slope = uadd(slope, umul(rows[unsafe_offset=row + e], ws[unsafe_offset=P.along + e]))
+                sum = slope if diagonal else uadd(sum, umul(slope, ws[unsafe_offset=P.inner + j * P.m + k]))
+            ws[unsafe_offset=dst + i] = uadd(ws[unsafe_offset=dst + i], sum)
+
+
 def _bend_back(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace):
     """The gradient P.lam of the step's end through Milstein's term: into stage 1's bars (through the direction), P.next and
     P.theta; g's scratch as in `_bend`."""
@@ -313,7 +335,10 @@ def sd_step[ASKS: Bool = False](spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: 
         for e in range(P.d if drift else P.wide):
             ws[unsafe_offset=P.ends + s * P.wide + e] = values[unsafe_offset=e]
     if sp(spec, SP_MILSTEIN) != 0:
-        _bend(spec, prm, ws, P, dst)
+        comptime if ASKS:
+            _asked_bend(spec, prm, ws, P, first, h, dst)
+        else:
+            _bend(spec, prm, ws, P, dst)
 
 
 def sd_pull(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int, dst: Int,

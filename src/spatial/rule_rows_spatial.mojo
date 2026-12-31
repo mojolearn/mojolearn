@@ -6,8 +6,8 @@ rule_door.mojo THE RULE INTERFACE): `rule_rows_spatial(operation, ask, made)`, a
   spatial/rules_arc.mojo         geometric_slerp (8968)
   spatial/rules_distances.mojo   spatial's distances, and the pairwise distances and kernels of metrics (8890 .. 8899)
   spatial/rules_points.mojo      procrustes, directed_hausdorff, the hyperrectangles, the weights of the distances that count (21103)
-  spatial/rules_hulls.mojo       ConvexHull, Delaunay, Voronoi, SphericalVoronoi, HalfspaceIntersection, the k-d tree's distances
-                                 (23400, 23401), whose tables are the graph functions' (unit graphfn): asked of this unit all the same
+  spatial/rules_hulls.mojo       ConvexHull and HalfspaceIntersection (23400), Voronoi, SphericalVoronoi and the k-d tree's distances
+                                 (23401), whose tables are the graph functions' (unit graphfn): asked of this unit all the same
 
 WHICH UNIT COMPILES IT: `stats`, the one that holds the tables mojolearn.spatial.distance.v1 and mojolearn.spatial.points.v1
 (spatial/function_rows_distance.mojo); the single library calls it from autograd/rule_rows.mojo. THREE NAMES HAVE ANOTHER TABLE:
