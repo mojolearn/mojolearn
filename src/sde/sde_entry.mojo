@@ -242,13 +242,13 @@ struct _Admitted(Movable):
     var asked: AskedSteps  # lane w1253: f and g where one of them calls the library (off: neither does)
 
     def __init__(out self, var call: SdeCall, work: Int, steps: Int, adaptive: Bool, batch: Bool, lent: Bool):
-        self.asked = AskedSteps()
         self.call = call^
         self.work = work
         self.lent = lent
         self.steps = steps
         self.adaptive = adaptive
         self.batch = batch
+        self.asked = AskedSteps()
 
     def answer_shape(self) -> List[Int]:
         var shape: List[Int] = [self.call.p[SP_NT]]
