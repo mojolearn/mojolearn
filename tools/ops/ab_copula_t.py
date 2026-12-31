@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright 2026 Andrew Hendel. Part of Mojolearn
 """tools/ops/ab_copula_t.py -- the A/B of the Student t copula's margins on one NVIDIA L40S: the float32 continued
-fraction and bisection (the default) beside the one binary64 tail body (-D MOJOLEARN_MCRISK_FAST_T_ONE_BODY). Test
-tooling only, never product execution; measured when Andrew asks for it.
+fraction and bisection (the default) beside the one binary64 tail body (-D MOJOLEARN_MCRISK_FAST_T_ONE_BODY). A STUDY
+TOOL, never product execution: it writes its own measurements and no file of the product, and SciPy, which it imports, is
+only what the answers are compared with (tools/ops/check_no_scipy.py lists it). Measured when Andrew asks for it.
 
     python3 tools/ops/ab_copula_t.py run --arm base|arm --out FILE
     python3 tools/ops/ab_copula_t.py summary FILE [FILE ...]
