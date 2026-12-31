@@ -345,10 +345,20 @@ def refusal_words(path):
 #: sentences in its form)
 RESPECT = "with respect to "
 SERVES = "Its rule serves "
+WHICHEVER = re.compile(r"with respect to whichever of (.+?) it takes")
+#: what a family says of a name its `find` answers although no gradient passes (a density without a closed form, a solver's backward)
+NOTHING = "its rule serves no argument"
+
+
+def serves_nothing(words):
+    """Whether the refusal `words` say that the rule a `find` answers serves none of the function's arguments."""
+    return NOTHING in words
+
+
 #: one argument of a list, with what comes before it: "x", ", x", " and x", ", and x"; "the coefficients c" is c, "the answer y" is not y
 LISTED = re.compile(r"(,? and |, )?(?:the (?!answer )\w+ )?(\w+)(?:, given as (?:one|a) tensor)?")
 #: what follows a whole list
-LIST_END = re.compile(r"$|[;.(:]|,? (?:and )?(?:only|given|with|without|of|where|for|by|at|all|on|that|which|but|not|no)\b")
+LIST_END = re.compile(r"$| ?[;.(:]|,? (?:and )?(?:only|given|with|without|of|where|for|by|at|all|on|that|which|but|not|no)\b")
 
 
 def _list_at(text, names, whole):
@@ -371,7 +381,10 @@ def served_arguments(words, names):
     are taken "with respect to" comes first; else what the rule "serves", or serves its answers "in" ("the answer y, in y0 and
     args"). Such a list counts only as a whole: "b, a and x of a filter that starts at rest" names three arguments; "a matrix" and
     "c and the places of evaluation" are sentences and name none ("a" there is an article), which is no statement that the rule
-    serves nothing."""
+    serves nothing. One sentence for the functions of a family says "with respect to whichever of A, X and b it takes"."""
+    several = WHICHEVER.search(words)
+    if several:
+        return tuple(n for n in re.split(r", (?:and )?| and ", several.group(1)) if n in names)
     at = words.find(RESPECT)
     if at >= 0:
         listed = _list_at(words[at + len(RESPECT):], names, whole=False)

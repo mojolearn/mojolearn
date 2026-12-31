@@ -210,28 +210,54 @@ def placed(value):
 NO_RULE = re.compile(r"the function '([^']+)' has no derivative rule")
 
 
+def answered(call):
+    """The names a test gives to what a call answers ("as", and "also": one of its outputs)."""
+    return {n for n in (call.get("as"), *(call.get("also") or ())) if isinstance(n, str)}
+
+
+def beneath(made, names):
+    """`names` and every value they are made of."""
+    found, left = set(), list(names)
+    while left:
+        name = left.pop()
+        if name not in found:
+            found.add(name)
+            left += made.get(name, ())
+    return found
+
+
 def lane_gradients(lane):
     """[(path, argument)] of a verify test: the arguments of the session's function calls that were given a tensor that requires a
-    gradient and whose gradient the test reads back. A call the test expects to be refused is none of them."""
+    gradient and whose gradient the test reads back. A call the test expects to be refused is none of them, nor is one whose answers
+    reach a backward that is refused and none that runs: another part of the test gave the gradient it reads."""
     if lane.get("expect_refusal"):
         return []
     leaves, read, called, refused = set(), set(), [], set()
+    made, runs, fails = {}, set(), set()  # {a value: the values its call read}, what the backwards start from
     for call in lane.get("calls") or []:
         if not isinstance(call, dict):
             continue
         said = call.get("refusal") or call.get("expect_refusal")
-        if said:  # (and a call whose backward is refused by its name: another operation of the test gave the gradient it reads)
+        values = [v for v in call.get("values") or [] if isinstance(v, dict)]
+        reads = {v["ref"] for v in values if isinstance(v.get("ref"), str)}
+        if call.get("method") == "backward":
+            (fails if said else runs).update(reads)
+        if said:  # (its words may name the call that has no rule)
             refused |= set(NO_RULE.findall(json.dumps(said)))
             continue
-        values = [v for v in call.get("values") or [] if isinstance(v, dict)]
+        for name in answered(call):
+            made.setdefault(name, set()).update(reads)
         if call.get("method") == "tensor" and any(v.get("key") == "requires_grad" and v.get("integer") for v in values):
             leaves.add(call.get("as"))
         elif call.get("method") in ("grad", "grad_tensor"):
             read |= {v.get("ref") for v in values if v.get("key") == "h"}
         elif call.get("method") == "function":
-            called.append(values)
+            called.append((values, answered(call)))
+    runs, fails = beneath(made, runs), beneath(made, fails)
     out = []
-    for values in called:
+    for values, answers_of in called:
+        if answers_of & fails and not answers_of & runs:
+            continue
         words = {v.get("key"): v.get("text") for v in values if isinstance(v.get("text"), str)}
         inputs = [v.get("ref") for v in values if v.get("key") == "inputs"]
         out += [(words.get("function"), name) for name, value in read_as(dict, words.get("arguments") or "{}").items()
@@ -469,9 +495,13 @@ class Source:
         a verify test reads the gradient of (a rule described only in prose lists none)."""
         path, order = f["path"], [s["name"] for s in f["signature"]]
         found = {} if path not in self.ruled else dict.fromkeys(self.rules.served_arguments(words, order), True)
-        found.update(self.gradients.get(path, {}))
+        found.update({} if rule_readers.serves_nothing(words) else self.gradients.get(path, {}))
         within = sorted(found, key=lambda n: (n not in order, order.index(n) if n in order else 0))
         return within, ["Gradient: %s" % words.lstrip(". ")] if words else self.unnamed(path in self.ruled, within)
+
+    def has_rule(self, path, words):
+        """Whether function `path` has a rule that serves something; `words`: what its refusal says."""
+        return path in self.ruled and not rule_readers.serves_nothing(words)
 
     def class_gradient(self, e):
         """The same of a class: "transform.X" for each method with a rule or taken apart into its members' (a Pipeline's), and what the
@@ -582,8 +612,9 @@ class Source:
                       composable="node" if node else "no", stays_there=stays, crossings=crossings, example=example,
                       recipes=recipes, verify=self.verify_of(("function", path)), sparse=any(map(takes_sparse, f["arrays"])),
                       batched=False, seeded=has_seed(f["params"]), capturable=node, declared=node and self.declared,
-                      gradient_reason=self.gradient_reason(bool(within) or path in self.ruled, capability_facts.reason_of_function(
-                          answers(f), f["arrays"], f["params"]), path),
+                      gradient_reason=self.gradient_reason(bool(within) or self.has_rule(path, words),
+                                                           capability_facts.reason_of_function(answers(f), f["arrays"], f["params"]),
+                                                           path),
                       restrictions=gradient + (["Not offered in Python: %s" % unwritten] if unwritten else []))
         return facts, entry_of(path, facts, f["doc"], signature, function_parameters(f), function_returns(f),
                                since=self.words.get(path, {}).get("since")), unread
@@ -606,10 +637,15 @@ class Source:
         maker, paths = o["fit"] or functions[0], [f["path"] for f in functions]
         words, unread = self.gradient_words(maker["path"]) if o["fit"] else ("", None)
         within, gradient = self.function_gradient(maker, words) if o["fit"] else ([], [])
-        for m in o["kind"]["methods"]:  # (and "slope.at": a method's own arguments that its function's rule serves)
-            named = {x["argument"]: x["name"] for x in m["own"]}
-            served, _ = self.function_gradient(m["function"], self.gradient_words(m["function"]["path"])[0])
-            within = within + ["%s.%s" % (m["name"], named[a]) for a in served if a in named]
+        ruled = bool(o["fit"]) and self.has_rule(maker["path"], words)
+        made_with = {s["name"] for s in o["signature"]}
+        for m in o["kind"]["methods"]:  # (and what a method's function serves: "slope.at" of its own arguments, and what the object holds)
+            named = {x["argument"]: "%s.%s" % (m["name"], x["name"]) for x in m["own"]}
+            named.update((a, a) for a in m["held"] if a in made_with and a not in named)
+            said = self.gradient_words(m["function"]["path"])[0]
+            served, _ = self.function_gradient(m["function"], said)
+            within = within + [named[a] for a in served if a in named and named[a] not in within]
+            ruled = ruled or self.has_rule(m["function"]["path"], said)
         sorts = [capability_facts.answer_sort(x) for m in o["kind"]["methods"] for x in answers(m["function"])]
         capturable = any(plan.in_session(m["function"]) for m in o["kind"]["methods"])
         stays, crossings = self.transfers(paths, paths[:1])
@@ -619,8 +655,7 @@ class Source:
                       verify=self.verify_of(*(("function", p) for p in paths)),
                       sparse=any(takes_sparse(a) for a in maker["arrays"]), batched=False, seeded=has_seed(maker["params"]),
                       capturable=capturable, declared=capturable and self.declared,
-                      gradient_reason=self.gradient_reason(bool(within) or any(p in self.ruled for p in paths),
-                                                           capability_facts.reason_of_answers(sorts), path),
+                      gradient_reason=self.gradient_reason(bool(within) or ruled, capability_facts.reason_of_answers(sorts), path),
                       restrictions=gradient)
         docs = {m["name"]: sentence(plan.body_doc(m["function"]["doc"])) for m in o["kind"]["methods"]}
         docs.update({s["name"]: sentence(plan.body_doc(s["function"]["doc"])) for s in o["kind"]["statics"] if s["function"]})
@@ -829,7 +864,7 @@ def catalog_files(source):
         facts, entry, unread = make(*given)
         stated = source.words.get(given[0].get("path") or given[0]["name"], {}).get("keywords") or []
         # (its rule says in no list which arguments it serves, and no verify test reads one's gradient: a gap of the source, counted)
-        unlisted = not facts.differentiable_in and (path in source.ruled or UNNAMED in facts.restrictions)
+        unlisted = not facts.differentiable_in and facts.gradient_reason is None
         return (path, facts.kind, domain, facets_of(facts)[0], one_json(entry).encode(), cut(sentence(entry["doc"])),
                 keywords_of(path, entry["doc"], stated), unread, path if unlisted else None)
     operations = source.operations()
