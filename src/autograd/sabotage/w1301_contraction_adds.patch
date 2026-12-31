@@ -1,7 +1,7 @@
 diff --git a/autograd/program_derive.mojo b/autograd/program_derive.mojo
 --- a/autograd/program_derive.mojo
 +++ b/autograd/program_derive.mojo
-@@ -349,7 +349,7 @@
+@@ -467,7 +467,7 @@
              continue
          var like = r.b.shape(asked[j])
          var tangent = r.b.laid(first_tangent + j, like.rows, like.cols)

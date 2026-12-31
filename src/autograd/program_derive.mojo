@@ -16,8 +16,31 @@ ONE RULE SET, AND IT IS NOT THIS FILE'S. The reverse pass over a program's recor
 a linear operator's pullback). It writes the adjoint of every node as MORE NODES OF THE SAME LANGUAGE, so its answer is
 a program like any other. This file reads a captured program into that pass, seeds it, and writes the nodes back as
 an `OpsProgram`; it holds no derivative rule. What the pass differentiates is the user-model language (that file's
-THE LANGUAGE: 27 operations, tensors of one or two dimensions, one output); everything else is refused in words here,
-before the pass, with the operation's name.
+THE LANGUAGE: 27 operations, tensors of one or two dimensions, one output) and, since lane w1301b, the session's
+operations that file has a rule for beside it (THE SESSION'S OPERATIONS: softmax, log_softmax, linear with its
+activation, where, the comparisons, gelu's erf form, silu, leaky_relu, elu, the hard sigmoid and swish, clip, floor,
+ceil, round, sign, the squared, absolute and logistic losses), which this file admits with a shape rule of its own
+(`_session_shape`); everything else is refused in words here, before the pass, with the operation's name.
+WHAT BLOCKS EACH REMAINING REFUSAL (brief w1301b item 4):
+  a tensor of more than two dimensions     the pass's shape of a value is (rows, cols) (usermodel/lower.mojo `UmShape`,
+      (so: conv2d, the pools, permute,     which the solvers' evaluator shares): every rule's broadcast and fold is
+      the rank-N reductions, a batched     written on it. A rank-N shape there is a second shape type through every
+      product)                             rule, not a rule more
+  more than one output                     one seed, one answer of the pass (`_adj_back`); the Jacobians and Program.vjp
+                                           of each output alone serve it (Program.vjp of a program cut to one output)
+  an input of integer ids (embedding,      a value of ids has no (rows, cols) of numbers in the pass and no adjoint; the
+      take, index, cross_entropy with      rule of each is a scatter of the upstream by the ids, which the language has
+      class ids)                           no node for
+  layer_norm, rms_norm, the transformer    their rules are written as fused kernels (autograd/kernels); a rule in nodes
+      and recurrent layers, the losses     is the formula of autograd/higher.mojo `_layer_norm_vjp` for layer_norm,
+      with options (Huber, a weight)       not yet restated here; each is one more rule of `_adj_wide_map` / `_adj_wide`
+  cumsum, pad, expand, concat, narrow,     a rule each from the operation's own inverse (a reversed cumsum, a narrow, a
+      max                                  sum over the repeated axis, narrows, a pad, a routed maximum): not written
+  a call of the library (Session.function) its derivative is the function's registered rule, a backward PROGRAM built
+                                           when the call's node is bound to tensors (autograd/function_rule_kit.mojo);
+                                           inlining it here needs the rule's builder run without tensors, which the
+                                           rule interface does not offer
+  a draw (dropout, randperm), a block step no derivative as a program: the first draws, the second writes its operand
 
 FORWARD MODE IS THE TRANSPOSE OF REVERSE MODE (`program_jvp`). No forward rule set exists and none is written. Pass 1
 writes g_a = J_a^T u for a cotangent u that is a NODE of zeros; s = sum over a of sum(g_a * t_a) is linear in u, and

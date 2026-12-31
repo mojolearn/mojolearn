@@ -1,0 +1,12 @@
+diff --git a/autograd/program_transforms.mojo b/autograd/program_transforms.mojo
+--- a/autograd/program_transforms.mojo
++++ b/autograd/program_transforms.mojo
+@@ -243,7 +243,7 @@
+             _ = program_copy_node(parts[s], k, q, args)
+         for j in range(len(parts[s].outs)):  # small-loop(a part's outputs: one)
+             var rf = parts[s].outs[j]
+-            q.outs.append(rf + base if rf >= n_in else rf)
++            q.outs.append(rf)  # SABOTAGE w1301-joined-outputs-unmoved (lane w1301b): a later part's output keeps its own reference
+             q.out_shapes.append(parts[s].out_shapes[j])
+     return q^
+
