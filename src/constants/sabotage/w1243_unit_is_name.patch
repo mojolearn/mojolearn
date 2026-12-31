@@ -1,0 +1,8 @@
+diff --git a/constants/constants_entry.mojo b/constants/constants_entry.mojo
+--- a/constants/constants_entry.mojo
++++ b/constants/constants_entry.mojo
+@@ -56,3 +56,3 @@
+         elif operation == CF_UNIT:
+-            var units: List[String] = [row.unit]
++            var units: List[String] = [row.name]  # SABOTAGE w1243-unit-is-name
+             fields.append(f5_text_field("unit", units, 0))

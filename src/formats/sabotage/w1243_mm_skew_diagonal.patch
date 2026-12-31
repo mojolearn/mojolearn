@@ -1,0 +1,8 @@
+diff --git a/formats/io_market.mojo b/formats/io_market.mojo
+--- a/formats/io_market.mojo
++++ b/formats/io_market.mojo
+@@ -280,3 +280,3 @@
+         # the values of the columns before j: rows, rows - 1, .. of them, one less each without the diagonal
+-        var at = j * (rows - 1 if skew else rows) - j * (j - 1) // 2
++        var at = j * (rows - 2 if skew else rows) - j * (j - 1) // 2  # SABOTAGE w1243-mm-skew-diagonal
+         for i in range(j + 1 if skew else j, rows):  # column j's part of the lower triangle, and row j's of the upper

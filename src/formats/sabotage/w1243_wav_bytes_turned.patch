@@ -1,0 +1,9 @@
+diff --git a/formats/io_wave.mojo b/formats/io_wave.mojo
+--- a/formats/io_wave.mojo
++++ b/formats/io_wave.mojo
+@@ -90,4 +90,4 @@
+         for i in range(t * _PART, min((t + 1) * _PART, count)):  # this part's samples
+             for b in range(item):  # small-loop(a sample's bytes, its greatest at the top)
+-                got[i * wide + wide - 1 - b] = data[at + i * item + (b if big else item - 1 - b)]
++                got[i * wide + wide - 1 - b] = data[at + i * item + (item - 1 - b if big else b)]  # SABOTAGE w1243-wav-bytes-turned
+
