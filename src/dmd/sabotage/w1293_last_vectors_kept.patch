@@ -1,0 +1,7 @@
+--- a/dmd/steps.mojo
++++ b/dmd/steps.mojo
+@@ -149,3 +149,3 @@
+             return
+-        self.u = mx_cols(kit, self.u, 0, k)
++        self.u = mx_cols(kit, self.u, kit.c(self.u.re) - k, kit.c(self.u.re))  # SABOTAGE w1293-last-vectors-kept: the least left vectors
+         self.v = mx_cols(kit, self.v, 0, k)

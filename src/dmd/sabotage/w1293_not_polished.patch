@@ -1,0 +1,9 @@
+--- a/dmd/steps.mojo
++++ b/dmd/steps.mojo
+@@ -449,5 +449,5 @@
+     _ = len(q_kept.re)
+-    return _polished(home, form, kept, who)
++    return kept.copy()  # SABOTAGE w1293-not-polished: the amplitudes kept stay as small as the penalty made them
+
+
+ def _size(mut kit: LinKit, x: KitPair) raises -> Float64:

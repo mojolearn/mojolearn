@@ -1,0 +1,7 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -352,3 +352,3 @@
+         step = _times(s, step, _one_over(s, still))
+-    made = s.p.add(made, _times(s, known, s.p.mul(s.p.reshape(step, [r, 1, 2]), e_still)))
++    made = s.p.sub(made, _times(s, known, s.p.mul(s.p.reshape(step, [r, 1, 2]), e_still)))  # SABOTAGE w1293-rule-slope-sign: down for up
+     if given and not levels and s.wants(String("t")):

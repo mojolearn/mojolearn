@@ -247,6 +247,8 @@ from core.function_rows_verify_commands import (
 )
 # lane w530-t1 (task T1 of the expose list): the special functions' table (signal/function_rows_special.mojo)
 from signal.function_rows_special import fn_special_route_serves, fn_special_route, FN_SPECIAL_ROUTE_TABLES
+# lane w1293: dynamic mode decomposition (dmd/dmd_fn_entry.mojo; the unit dmd serves it and holds nothing else)
+from dmd.function_rows_dmd import fn_dmd_route_serves, fn_dmd_route, FN_DMD_ROUTE_TABLES
 
 #: The metrics tables (core/function_route.mojo's own before the move; the refusal's words name them first).
 comptime FUNCTION_ROUTE_OWN_TABLES = FN_METRICS_ROUTE_TABLES
@@ -462,6 +464,8 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         return fn_io_route(table)
     if fn_plots_route_serves(table):  # lane w1243
         return fn_plots_route(table)
+    if fn_dmd_route_serves(table):  # lane w1293
+        return fn_dmd_route(table)
     return FunctionRoute.refused("NotImplementedError: mojolearn core: the function entry table '" + table
         + "' has no route in this library (" + member_route_column_name() + "); routed: " + FUNCTION_ROUTE_OWN_TABLES
         + ", " + FN_FORMATS_ROUTE_TABLES + ", " + FN_F9_ROUTE_TABLES + ", " + FN_P3GBDT_ROUTE_TABLES + ", "
@@ -498,4 +502,5 @@ def function_rows_route(table: String) raises -> FunctionRoute:
         + FN_SPECIAL_ROUTE_TABLES + ", " + FN_LINEXT_ROUTE_TABLES + ", " + FN_DATASETS_ROUTE_TABLES + ", "
         + FN_OPTIMIZE_SEARCH_ROUTE_TABLES + ", " + FN_INTERPOLATE_ROUTE_TABLES + ", " + FN_OPERATORS_ROUTE_TABLES
         + ", " + FN_MULTIGRID_ROUTE_TABLES + ", " + FN_CATALOG_ROUTE_TABLES + ", " + FN_INTERPOLATIVE_ROUTE_TABLES
-        + ", " + FN_FEM_ROUTE_TABLES)
+        + ", " + FN_FEM_ROUTE_TABLES
+        + ", " + FN_DMD_ROUTE_TABLES)

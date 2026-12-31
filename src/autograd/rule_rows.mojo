@@ -99,6 +99,7 @@ from training.rule_rows_training import rule_rows_training
 from tsa.rule_rows_tsa import rule_rows_tsa
 from x_linear.rule_rows_linear import rule_rows_linear
 from x_prep.rule_rows_utils import rule_rows_utils
+from dmd.rules_dmd import rule_rows_dmd
 
 
 def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:
@@ -262,6 +263,8 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_causal(operation, ask, made):  # the overlap diagnostics' (unit stats)
         return
     if rule_rows_cluster(operation, ask, made):  # the bandwidth's and whiten's (unit cluster)
+        return
+    if rule_rows_dmd(operation, ask, made):  # the dynamic mode decompositions' (unit dmd)
         return
     if _asked_of_classes(operation, ask, made):
         return

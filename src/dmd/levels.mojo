@@ -22,6 +22,9 @@ from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_SUB
 #: the columns a cycle is given where a window is thinned: twice Nyquist's two, twice over
 comptime DM_COLUMNS_A_CYCLE = 8
 comptime _TWO_PI = Float64(6.283185307179586)
+#: what a level leaves of snapshots it explains whole, as a part of the largest of them: 32 of float32's spacings at 1, since a
+#: snapshot less its modes is a sum of a few rounded products
+comptime _ROUNDING = Float32(3.814697265625e-06)
 
 
 struct DmLevels(Movable):
@@ -58,6 +61,7 @@ def dm_levels[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, snapshots: KitPair, a
         raise dm_refused(ask.who, "max_level " + String(max_level) + " cuts " + String(n) + " snapshots into 2^max_level windows, which "
             + "need two each")
     var made = DmLevels()
+    var floor = _ROUNDING * _largest(home, snapshots)
     var rest = mx_keep(home, snapshots)
     for level in range(max_level + 1):  # driver-loop: over the levels, each reading what the ones before left
         var bins = 1 << level
@@ -70,7 +74,7 @@ def dm_levels[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, snapshots: KitPair, a
             try:
                 var whole = mx_lend(kit, rest)
                 var window = mx_cols(kit, whole, start, start + width)
-                pieces.append(_window[DEVICE](a, kit, window, ask, level, start, width, max_cycles, made, held))
+                pieces.append(_window[DEVICE](a, kit, window, ask, level, start, width, max_cycles, floor, made, held))
             finally:
                 kit.close()
             _ = len(held)  # lent to the window's kit
@@ -81,7 +85,7 @@ def dm_levels[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, snapshots: KitPair, a
 
 
 def _window[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, window: KitPair, ask: DmAsk, level: Int, start: Int, width: Int,
-                          max_cycles: Int, mut made: DmLevels, mut held: List[Planar]) raises -> Planar:
+                          max_cycles: Int, floor: Float32, mut made: DmLevels, mut held: List[Planar]) raises -> Planar:
     """One window's slow modes into `made`; the window without them."""
     var step = max(width // (DM_COLUMNS_A_CYCLE * max_cycles), 1)
     var thin = window.copy()
@@ -92,7 +96,7 @@ def _window[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, window: KitPair, ask: Dm
             places.append(Float32(i * step))
         var row = dm_matrix(kit, places, 1, count)
         thin = KitPair(kit.take_cols_m(window.re, row, count), kit.take_cols_m(window.im, row, count) if window.im >= 0 else -1)
-    if _is_zero(kit, thin):
+    if _largest(kit, thin) <= floor:  # (the levels before left float32's rounding: no mode)
         return mx_keep(kit, window)
     var f = dm_fit[DEVICE](a, kit, thin, KitPair(-1, -1), ask, held)
     var most = _TWO_PI * Float64(max_cycles) / Float64(width) * Float64(step)
@@ -130,11 +134,12 @@ def _window[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, window: KitPair, ask: Dm
     return mx_keep(kit, mx_ew(kit, OP_SUB, window, slow))
 
 
-def _is_zero(mut kit: LinKit, x: KitPair) raises -> Bool:
-    """Nothing is left of a window: two words home at most."""
-    if kit.max_word(kit.ew(OP_ABS, x.re)) != Float32(0.0):
-        return False
-    return x.im < 0 or kit.max_word(kit.ew(OP_ABS, x.im)) == Float32(0.0)
+def _largest(mut kit: LinKit, x: KitPair) raises -> Float32:
+    """The largest |re| or |im| of x: two words home at most."""
+    var most = kit.max_word(kit.ew(OP_ABS, x.re))
+    if x.im >= 0:
+        most = max(most, kit.max_word(kit.ew(OP_ABS, x.im)))
+    return most
 
 
 def _joined(a: MxIntPtr, pieces: List[Planar]) raises -> Planar:

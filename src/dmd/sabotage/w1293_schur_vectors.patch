@@ -1,0 +1,7 @@
+--- a/dmd/steps.mojo
++++ b/dmd/steps.mojo
+@@ -278,3 +278,3 @@
+     var triangle = mx_ew(kit, OP_ADD, uk, KitPair(one, -1))
+-    var w = mx_mul(kit, zk, triangle)
++    var w = mx_mul(kit, zk, KitPair(kit.ew(OP_MUL, triangle.re, one), -1))  # SABOTAGE w1293-schur-vectors: not turned into eigenvectors
+     var lengths = dm_lengths(kit, w)

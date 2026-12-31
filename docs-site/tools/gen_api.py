@@ -179,6 +179,10 @@ FAMILIES = [
      "Derivatives, Jacobians and Hessians of a function of your own by finite differences with an error estimate, and a check of the "
      "gradient that automatic differentiation gives.",
      ("differentiate",), (), set()),
+    ("dmd", "Dynamic mode decomposition",
+     "Modes, frequencies and growth rates of a series of snapshots and forecasts from them: exact and projected, forward-backward, "
+     "delayed, multi-resolution, compressed, randomized, sparse, optimal, with control and at uneven times.",
+     ("dmd",), (), set()),
     ("optimize", "Optimization and integration",
      "Quadratic programming, linear programming, smooth minimization, root finding, least squares, linear sum "
      "assignment, initial value and boundary value problems, the integration of functions and of sampled data, and "

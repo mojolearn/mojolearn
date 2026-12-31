@@ -1,0 +1,7 @@
+--- a/dmd/rules_dmd.mojo
++++ b/dmd/rules_dmd.mojo
+@@ -252,3 +252,3 @@
+         var most = s.p.reshape(s.p.worst(s.p.sum(s.p.mul(eigs, eigs), [1])), [1, 1, 1])
+-        var close = s.formula(String("(1-d)*le(g,1e-10*m)"), [String("d"), String("g"), String("m")], [on, gap, most])
++        var close = s.formula(String("(1-d)*le(g+m,1e-10*m)"), [String("d"), String("g"), String("m")], [on, gap, most])  # SABOTAGE w1293-rule-repeated-unsaid
+         s.refuse(close, String("an eigenvalue is repeated to float32's precision, and has no derivative there"))

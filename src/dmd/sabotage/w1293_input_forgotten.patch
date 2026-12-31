@@ -1,0 +1,9 @@
+--- a/dmd/cells.mojo
++++ b/dmd/cells.mojo
+@@ -81,5 +81,5 @@
+         var next = _times(by, z)
+-        z = CF(tf_add(next[0], gr.unsafe_load(u)), tf_add(next[1], gi.unsafe_load(u)))
++        z = CF(next[0], next[1])  # SABOTAGE w1293-input-forgotten: an input moves one snapshot and is forgotten
+
+
+ @always_inline
