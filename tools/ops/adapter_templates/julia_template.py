@@ -1772,7 +1772,7 @@ def function_text(f):
                                  ", ".join(positional), ", ".join(shown)), "", function_doc(f), ""]
     for a in signature_arrays(f):
         doc.append("- `%s`: %s (%s)%s.%s" % (a["name"], "a list of arrays" if a.get("list") else "an array",
-                                             "/".join(a.get("dtypes", [])), ", optional" if a.get("optional") else "",
+                                             "/".join(a.get("dtypes", [])), plan.array_absent(a),
                                              (" " + doc_line(a["doc"])) if a.get("doc") else ""))
     for p in f["params"]:
         doc.append("- `%s` (%s): %s" % (p["name"], default_doc(p), doc_line(p["doc"])))

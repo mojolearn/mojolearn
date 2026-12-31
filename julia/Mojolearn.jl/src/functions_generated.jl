@@ -7462,7 +7462,7 @@ Classical orbital elements to position and velocity (Vallado's COE2RV).
 - `raan`: an array (F32). The right ascension of the ascending node, in any shape; a single value is used for every point.
 - `argp`: an array (F32). The argument of periapsis, in any shape; a single value is used for every point.
 - `nu`: an array (F32). The true anomaly, in any shape; a single value is used for every point.
-- `mu`: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH.
+- `mu`: an array (F32), or one number; default 398600441800000.0. The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH.
 - `deg` (default `false`): Angles in degrees.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -7481,7 +7481,7 @@ Position and velocity to classical orbital elements (poliastro's rv2coe).
 
 - `r`: an array (F32). The positions (m), one or (items, 3).
 - `v`: an array (F32). The velocities (m / s), one or (items, 3).
-- `mu`: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (what depends on it is NaN for an orbit whose own is not above 0). The default is the Earth's, GM_EARTH.
+- `mu`: an array (F32), or one number; default 398600441800000.0. The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (what depends on it is NaN for an orbit whose own is not above 0). The default is the Earth's, GM_EARTH.
 - `deg` (default `false`): Angles in degrees.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -7505,7 +7505,7 @@ Two-body propagation in closed form: Kepler's equation by Newton's method, the s
 - `r0`: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 - `v0`: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 - `t`: an array (F32). The times after the start at which the state is given (s).
-- `mu`: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH.
+- `mu`: an array (F32), or one number; default 398600441800000.0. The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH.
 - `newton_iterations` (default `12`): Newton steps on Kepler's equation, 1 to 1000.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -7525,14 +7525,14 @@ Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's
 - `r0`: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 - `v0`: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 - `t_eval`: an array (F32). The times at which the state is given (s), increasing.
-- `mu`: an array (F32), optional. The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). The default is the Earth's, GM_EARTH.
-- `j2`: an array (F32), optional. The second zonal harmonic; J2_EARTH by default.
-- `r_eq`: an array (F32), optional. The equatorial radius (m), positive; R_EARTH by default.
-- `ballistic_coefficient`: an array (F32), optional. Cd A / m (m^2 / kg) of the drag models, non-negative.
-- `rho0`: an array (F32), optional. The density at h0 (kg / m^3).
-- `h0`: an array (F32), optional. The reference height of the atmosphere (m).
-- `scale_height`: an array (F32), optional. The atmosphere's scale height (m), positive.
-- `omega`: an array (F32), optional. The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default.
+- `mu`: an array (F32), or one number; default 398600441800000.0. The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). The default is the Earth's, GM_EARTH.
+- `j2`: an array (F32), or one number; default 0.00108262668. The second zonal harmonic; J2_EARTH by default.
+- `r_eq`: an array (F32), or one number; default 6378137.0. The equatorial radius (m), positive; R_EARTH by default.
+- `ballistic_coefficient`: an array (F32), or one number; default 0.0. Cd A / m (m^2 / kg) of the drag models, non-negative.
+- `rho0`: an array (F32), or one number; default 1.225. The density at h0 (kg / m^3).
+- `h0`: an array (F32), or one number; default 0.0. The reference height of the atmosphere (m).
+- `scale_height`: an array (F32), or one number; default 8500.0. The atmosphere's scale height (m), positive.
+- `omega`: an array (F32), or one number; default 7.292115e-05. The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default.
 - `method` (default `"RK45"`): The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt.
 - `force_model` (default `"two_body"`): The force model: 'two_body', 'j2', 'drag' or 'j2_drag'.
 - `t0` (default `0.0`): The time of r0, v0 (s).
@@ -7560,11 +7560,11 @@ A projectile over a flat Earth: uniform gravity and drag in an exponential atmos
 - `r0`: an array (F32). The starting position of each body (m), (bodies, 3), or one of 3 values.
 - `v0`: an array (F32). The starting velocity of each body (m / s), in the shape of r0.
 - `t_eval`: an array (F32). The times at which the state is given (s), increasing.
-- `g`: an array (F32), optional. Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN).
-- `ballistic_coefficient`: an array (F32), optional. Cd A / m (m^2 / kg), non-negative; 0: no drag.
-- `rho0`: an array (F32), optional. The density at h0 (kg / m^3).
-- `h0`: an array (F32), optional. The reference height of the atmosphere (m).
-- `scale_height`: an array (F32), optional. The atmosphere's scale height (m), positive.
+- `g`: an array (F32), or one number; default 9.80665. Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN).
+- `ballistic_coefficient`: an array (F32), or one number; default 0.0. Cd A / m (m^2 / kg), non-negative; 0: no drag.
+- `rho0`: an array (F32), or one number; default 1.225. The density at h0 (kg / m^3).
+- `h0`: an array (F32), or one number; default 0.0. The reference height of the atmosphere (m).
+- `scale_height`: an array (F32), or one number; default 8500.0. The atmosphere's scale height (m), positive.
 - `method` (default `"RK45"`): The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt.
 - `t0` (default `0.0`): The time of r0, v0 (s).
 - `dt` (default `nothing`): The fixed step (s) of 'RK4', 'leapfrog' and 'yoshida4', positive; None for the other methods.
@@ -24287,7 +24287,7 @@ Returns its output, or a NamedTuple of its outputs by name (u).
 spectral_burgers(u0; viscosity, dt, steps, length = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_spectral_burgers, (u0 = u0,), (viscosity = viscosity, dt = dt, steps = steps, length = length, device = device), kwargs)
 
 """
-    heat_backward(u0, grad; diffusivity, dt, steps, dx, bc, bc_value, method, iterations, coefficient, checkpoint_every, device, kwargs...)
+    heat_backward(u0, grad; diffusivity, dt, steps, dx, bc, bc_value, method, iterations, coefficient, checkpoint_every, u0_only, device, kwargs...)
 
 The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).
 
@@ -24302,7 +24302,8 @@ The gradients of heat: from the gradient of a number in the field after the step
 - `bc_value` (default `0.0`): The Dirichlet value, finite.
 - `method` (default `"explicit"`): The time scheme: 'explicit', 'jacobi' or 'cg'.
 - `iterations` (default `20`): The implicit methods' iterations per step, >= 1.
-- `checkpoint_every` (default `nothing`): How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value.
+- `checkpoint_every` (default `nothing`): How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value.
+- `u0_only` (default `false`): Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (u0_grad, rate_grad, bc_value_grad).
@@ -24311,10 +24312,10 @@ Returns its output, or a NamedTuple of its outputs by name (u0_grad, rate_grad, 
 - returns `rate_grad`: The gradient in the rate diffusivity * coefficient * dt / dx**2 of each axis at each point: one field of u0's shape for each axis. The gradient in the diffusivity is the sum of dt / dx**2 * coefficient * rate_grad; the one in the coefficient is dt / dx**2 * diffusivity * rate_grad, summed over the axes.
 - returns `bc_value_grad`: The gradient in bc_value (0 but for bc='dirichlet').
 """
-heat_backward(u0, grad; diffusivity, dt, steps, dx = Mojolearn._UNSET, bc = Mojolearn._UNSET, bc_value = Mojolearn._UNSET, method = Mojolearn._UNSET, iterations = Mojolearn._UNSET, coefficient = nothing, checkpoint_every = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_heat_backward, (u0 = u0, grad = grad, coefficient = coefficient), (diffusivity = diffusivity, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, method = method, iterations = iterations, checkpoint_every = checkpoint_every, device = device), kwargs)
+heat_backward(u0, grad; diffusivity, dt, steps, dx = Mojolearn._UNSET, bc = Mojolearn._UNSET, bc_value = Mojolearn._UNSET, method = Mojolearn._UNSET, iterations = Mojolearn._UNSET, coefficient = nothing, checkpoint_every = Mojolearn._UNSET, u0_only = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_heat_backward, (u0 = u0, grad = grad, coefficient = coefficient), (diffusivity = diffusivity, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, method = method, iterations = iterations, checkpoint_every = checkpoint_every, u0_only = u0_only, device = device), kwargs)
 
 """
-    advection_backward(u0, grad; velocity, dt, steps, dx, bc, bc_value, scheme, coefficient, checkpoint_every, device, kwargs...)
+    advection_backward(u0, grad; velocity, dt, steps, dx, bc, bc_value, scheme, coefficient, checkpoint_every, u0_only, device, kwargs...)
 
 The gradients of advection: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the Courant number at every point and in the boundary value, exact for the scheme that advection runs. For example, advection_backward([1, 2, 4], [1, 0, 0], 1.0, dt=0.5, steps=1) answers u0_grad (0.5, 0, 0.5).
 
@@ -24328,7 +24329,8 @@ The gradients of advection: from the gradient of a number in the field after the
 - `bc` (default `"periodic"`): The boundary condition: 'periodic', 'dirichlet' or 'neumann'.
 - `bc_value` (default `0.0`): The Dirichlet value, finite.
 - `scheme` (default `"upwind"`): The scheme: 'upwind' or 'lax-wendroff'.
-- `checkpoint_every` (default `nothing`): How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value.
+- `checkpoint_every` (default `nothing`): How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value.
+- `u0_only` (default `false`): Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (u0_grad, rate_grad, bc_value_grad).
@@ -24337,10 +24339,10 @@ Returns its output, or a NamedTuple of its outputs by name (u0_grad, rate_grad, 
 - returns `rate_grad`: The gradient in the Courant number velocity * coefficient * dt / dx of each axis at each point: one field of u0's shape for each axis. At a Courant number of 0 it is the slope of the side the scheme takes there, that of a positive one.
 - returns `bc_value_grad`: The gradient in bc_value (0 but for bc='dirichlet').
 """
-advection_backward(u0, grad; velocity, dt, steps, dx = Mojolearn._UNSET, bc = Mojolearn._UNSET, bc_value = Mojolearn._UNSET, scheme = Mojolearn._UNSET, coefficient = nothing, checkpoint_every = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_advection_backward, (u0 = u0, grad = grad, coefficient = coefficient), (velocity = velocity, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, scheme = scheme, checkpoint_every = checkpoint_every, device = device), kwargs)
+advection_backward(u0, grad; velocity, dt, steps, dx = Mojolearn._UNSET, bc = Mojolearn._UNSET, bc_value = Mojolearn._UNSET, scheme = Mojolearn._UNSET, coefficient = nothing, checkpoint_every = Mojolearn._UNSET, u0_only = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_advection_backward, (u0 = u0, grad = grad, coefficient = coefficient), (velocity = velocity, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, scheme = scheme, checkpoint_every = checkpoint_every, u0_only = u0_only, device = device), kwargs)
 
 """
-    wave_backward(u0, grad; speed, dt, steps, dx, v0, bc, bc_value, coefficient, checkpoint_every, device, kwargs...)
+    wave_backward(u0, grad; speed, dt, steps, dx, v0, bc, bc_value, coefficient, checkpoint_every, u0_only, device, kwargs...)
 
 The gradients of wave: from the gradient of a number in the field after the steps, its gradients in the field and its rate of change at the start, in the squared Courant number at every point and in the boundary value, exact for the leapfrog scheme that wave runs. For example, wave_backward([0, 1, 0], [1, 0, 0], speed=1.0, dt=0.5, steps=1) answers v0_grad (0.5, 0, 0).
 
@@ -24354,7 +24356,8 @@ The gradients of wave: from the gradient of a number in the field after the step
 - `dx` (default `1.0`): The grid spacing: one number, or one per axis (each finite and > 0).
 - `bc` (default `"periodic"`): The boundary condition: 'periodic', 'dirichlet' or 'neumann'.
 - `bc_value` (default `0.0`): The Dirichlet value, finite.
-- `checkpoint_every` (default `nothing`): How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value.
+- `checkpoint_every` (default `nothing`): How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value.
+- `u0_only` (default `false`): Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
 
 Returns its output, or a NamedTuple of its outputs by name (u0_grad, v0_grad, rate_grad, bc_value_grad).
@@ -24364,7 +24367,7 @@ Returns its output, or a NamedTuple of its outputs by name (u0_grad, v0_grad, ra
 - returns `rate_grad`: The gradient in the squared Courant number (speed * coefficient * dt / dx)**2 of each axis at each point: one field of u0's shape for each axis.
 - returns `bc_value_grad`: The gradient in bc_value (0 but for bc='dirichlet').
 """
-wave_backward(u0, grad; speed, dt, steps, dx = Mojolearn._UNSET, v0 = nothing, bc = Mojolearn._UNSET, bc_value = Mojolearn._UNSET, coefficient = nothing, checkpoint_every = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_wave_backward, (u0 = u0, grad = grad, v0 = v0, coefficient = coefficient), (speed = speed, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, checkpoint_every = checkpoint_every, device = device), kwargs)
+wave_backward(u0, grad; speed, dt, steps, dx = Mojolearn._UNSET, v0 = nothing, bc = Mojolearn._UNSET, bc_value = Mojolearn._UNSET, coefficient = nothing, checkpoint_every = Mojolearn._UNSET, u0_only = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_pde_wave_backward, (u0 = u0, grad = grad, v0 = v0, coefficient = coefficient), (speed = speed, dt = dt, steps = steps, dx = dx, bc = bc, bc_value = bc_value, checkpoint_every = checkpoint_every, u0_only = u0_only, device = device), kwargs)
 
 end # @eval Pde
 
@@ -25214,7 +25217,7 @@ end # @eval ModelsSafetensors
 @eval Sde begin
 
 """
-    sdeint(y0, ts; f, g, args, noise_type, sde_type, method, dt, adaptive, rtol, atol, dt_min, levy_steps, random_state, full_output, numeric_mode, device, kwargs...)
+    sdeint(y0, ts; f, g, args, noise_type, sde_type, method, dt, adaptive, rtol, atol, dt_min, levy_steps, checkpoint_every, random_state, full_output, numeric_mode, device, kwargs...)
 
 Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler''s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
 
@@ -25232,6 +25235,7 @@ Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[
 - `atol` (default `0.0001`): With adaptive=True: the absolute tolerance.
 - `dt_min` (default `1e-05`): With adaptive=True: the shortest step, which is taken whatever its error; a warning counts them.
 - `levy_steps` (default `nothing`): For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument.
+- `checkpoint_every` (default `nothing`): For the gradient: how many steps apart the states of a path are kept; those between are made again from the kept ones by the solver's own step, on the same Brownian path. None keeps every state. With k, a path of R states holds about R / k + k of them, fewest near the square root of R, for fewer than R more steps. The gradients are the same for every value. The solve itself keeps no state and does not read it.
 - `random_state` (default `nothing`): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `full_output` (default `false`): Also return the steps each path took and those it was refused.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
@@ -25243,10 +25247,10 @@ Returns its output, or a NamedTuple of its outputs by name (ys, steps, rejected)
 - returns `steps`: With full_output: the steps taken, a number or one a path.
 - returns `rejected`: With full_output: the steps tried and refused (adaptive), a number or one a path.
 """
-sdeint(y0, ts; f, g, args = nothing, noise_type = Mojolearn._UNSET, sde_type = Mojolearn._UNSET, method = Mojolearn._UNSET, dt = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, dt_min = Mojolearn._UNSET, levy_steps = Mojolearn._UNSET, random_state = Mojolearn._UNSET, full_output = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sde_sdeint, (y0 = y0, ts = ts, args = args), (f = f, g = g, noise_type = noise_type, sde_type = sde_type, method = method, dt = dt, adaptive = adaptive, rtol = rtol, atol = atol, dt_min = dt_min, levy_steps = levy_steps, random_state = random_state, full_output = full_output, numeric_mode = numeric_mode, device = device), kwargs)
+sdeint(y0, ts; f, g, args = nothing, noise_type = Mojolearn._UNSET, sde_type = Mojolearn._UNSET, method = Mojolearn._UNSET, dt = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, dt_min = Mojolearn._UNSET, levy_steps = Mojolearn._UNSET, checkpoint_every = Mojolearn._UNSET, random_state = Mojolearn._UNSET, full_output = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sde_sdeint, (y0 = y0, ts = ts, args = args), (f = f, g = g, noise_type = noise_type, sde_type = sde_type, method = method, dt = dt, adaptive = adaptive, rtol = rtol, atol = atol, dt_min = dt_min, levy_steps = levy_steps, checkpoint_every = checkpoint_every, random_state = random_state, full_output = full_output, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
-    sdeint_vjp(y0, ts, grad_ys; f, g, args, noise_type, sde_type, method, dt, adaptive, rtol, atol, dt_min, levy_steps, random_state, numeric_mode, device, kwargs...)
+    sdeint_vjp(y0, ts, grad_ys; f, g, args, noise_type, sde_type, method, dt, adaptive, rtol, atol, dt_min, levy_steps, checkpoint_every, random_state, numeric_mode, device, kwargs...)
 
 The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product of the solve, float32. The arguments are sdeint's, with grad_ys, of the shape of its answer. The solve is made again with its states kept, then every step is taken backward by the exact derivative of the scheme (the discrete adjoint), 'milstein''s second derivatives of g included; the Brownian path is asked again, never stored, so the backward pass meets the noise of the forward one. Adaptive steps are differentiated as they were taken, their lengths held. Returns (grad_y0, grad_args): grad_y0 has y0's shape; grad_args holds a row a path, whose sum is the gradient of the args all paths share, and is absent without args. The memory is every state of the solve, 4 d bytes a step and path (two states a step with adaptive=True), and nothing of the noise: a long solve is made lighter by a longer dt, or by taking its paths in several calls. Example: for dy = a y dt + b y dW by 'euler' with two steps, ys[-1] = y0 A B with A = 1 + a h + b W1 and B = 1 + a h + b W2, and grad_ys = [[0], [1]] gives grad_y0 = A B and grad_args = [y0 h (A + B), y0 (W1 B + W2 A)]. The times ts have no gradient: the path is a function of their ends.
 
@@ -25265,6 +25269,7 @@ The gradient of a number in y0 and args, given its gradient in the answer of sde
 - `atol` (default `0.0001`): With adaptive=True: the absolute tolerance.
 - `dt_min` (default `1e-05`): With adaptive=True: the shortest step, which is taken whatever its error; a warning counts them.
 - `levy_steps` (default `nothing`): For 'milstein' with general noise: the pieces a step is cut into to form the integrals of one channel against another from the path itself. Their error falls with its square root. None is 16. This library's own argument.
+- `checkpoint_every` (default `nothing`): For the gradient: how many steps apart the states of a path are kept; those between are made again from the kept ones by the solver's own step, on the same Brownian path. None keeps every state. With k, a path of R states holds about R / k + k of them, fewest near the square root of R, for fewer than R more steps. The gradients are the same for every value. The solve itself keeps no state and does not read it.
 - `random_state` (default `nothing`): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence.
 - `numeric_mode` (default `nothing`): Numeric mode of this call: None or this library's own.
 - `device` (default `nothing`): Where the computation runs: None uses this library's device.
@@ -25274,7 +25279,7 @@ Returns its output, or a NamedTuple of its outputs by name (grad_y0, grad_args).
 - returns `grad_y0`: The gradient in y0, of its shape.
 - returns `grad_args`: With args: each path's gradient in them, (count,) or (paths, count).
 """
-sdeint_vjp(y0, ts, grad_ys; f, g, args = nothing, noise_type = Mojolearn._UNSET, sde_type = Mojolearn._UNSET, method = Mojolearn._UNSET, dt = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, dt_min = Mojolearn._UNSET, levy_steps = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sde_sdeint_vjp, (y0 = y0, ts = ts, grad_ys = grad_ys, args = args), (f = f, g = g, noise_type = noise_type, sde_type = sde_type, method = method, dt = dt, adaptive = adaptive, rtol = rtol, atol = atol, dt_min = dt_min, levy_steps = levy_steps, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
+sdeint_vjp(y0, ts, grad_ys; f, g, args = nothing, noise_type = Mojolearn._UNSET, sde_type = Mojolearn._UNSET, method = Mojolearn._UNSET, dt = Mojolearn._UNSET, adaptive = Mojolearn._UNSET, rtol = Mojolearn._UNSET, atol = Mojolearn._UNSET, dt_min = Mojolearn._UNSET, levy_steps = Mojolearn._UNSET, checkpoint_every = Mojolearn._UNSET, random_state = Mojolearn._UNSET, numeric_mode = Mojolearn._UNSET, device = Mojolearn._UNSET, kwargs...) = Mojolearn._function_call(Mojolearn._F_sde_sdeint_vjp, (y0 = y0, ts = ts, grad_ys = grad_ys, args = args), (f = f, g = g, noise_type = noise_type, sde_type = sde_type, method = method, dt = dt, adaptive = adaptive, rtol = rtol, atol = atol, dt_min = dt_min, levy_steps = levy_steps, checkpoint_every = checkpoint_every, random_state = random_state, numeric_mode = numeric_mode, device = device), kwargs)
 
 """
     brownian_interval(ta, tb; t0, t1, n_paths, m, random_state, numeric_mode, device, kwargs...)

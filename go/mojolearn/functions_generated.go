@@ -137,11 +137,11 @@ var fnAstroEarthRotationAngle = &function{path: "astro.earth_rotation_angle"}
 var fnAstroHaversineDistance = &function{path: "astro.haversine_distance"}
 var fnAstroVincentyInverse = &function{path: "astro.vincenty_inverse"}
 var fnAstroVincentyDirect = &function{path: "astro.vincenty_direct"}
-var fnAstroKeplerToState = &function{path: "astro.kepler_to_state"}
-var fnAstroStateToKepler = &function{path: "astro.state_to_kepler"}
-var fnAstroKeplerPropagate = &function{path: "astro.kepler_propagate"}
-var fnAstroPropagateOrbits = &function{path: "astro.propagate_orbits"}
-var fnAstroBallisticTrajectory = &function{path: "astro.ballistic_trajectory"}
+var fnAstroKeplerToState = &function{path: "astro.kepler_to_state", numbers: []string{"mu"}}
+var fnAstroStateToKepler = &function{path: "astro.state_to_kepler", numbers: []string{"mu"}}
+var fnAstroKeplerPropagate = &function{path: "astro.kepler_propagate", numbers: []string{"mu"}}
+var fnAstroPropagateOrbits = &function{path: "astro.propagate_orbits", numbers: []string{"mu", "j2", "r_eq", "ballistic_coefficient", "rho0", "h0", "scale_height", "omega"}}
+var fnAstroBallisticTrajectory = &function{path: "astro.ballistic_trajectory", numbers: []string{"g", "ballistic_coefficient", "rho0", "h0", "scale_height"}}
 var fnBaseClone = &function{path: "base.clone", forms: []outputForm{{name: "estimator", stateRows: true}, {name: "estimator_family", sizes: true}}}
 var fnBayesRhat = &function{path: "bayes.rhat"}
 var fnBayesEss = &function{path: "bayes.ess"}
@@ -154,7 +154,7 @@ var fnEcgCalcRr = &function{path: "ecg.calc_rr"}
 var fnEcgCalcMeanHr = &function{path: "ecg.calc_mean_hr"}
 var fnEcgHrvTimeDomain = &function{path: "ecg.hrv_time_domain"}
 var fnSurvivalToLongFormat = &function{path: "survival.to_long_format"}
-var fnSurvivalAddCovariateToTimeline = &function{path: "survival.add_covariate_to_timeline"}
+var fnSurvivalAddCovariateToTimeline = &function{path: "survival.add_covariate_to_timeline", numbers: []string{"cv_cols"}}
 var fnSurvivalSchoenfeldResiduals = &function{path: "survival.schoenfeld_residuals"}
 var fnSurvivalProportionalHazardTest = &function{path: "survival.proportional_hazard_test"}
 var fnSurvivalSurvivalAlongPath = &function{path: "survival.survival_along_path"}
@@ -547,8 +547,8 @@ var fnLinalgQuantizeInt15 = &function{path: "linalg.quantize_int15"}
 var fnLinalgDequantizeInt15 = &function{path: "linalg.dequantize_int15"}
 var fnLinalgMatmulInt15 = &function{path: "linalg.matmul_int15"}
 var fnLinalgQr = &function{path: "linalg.qr", forms: []outputForm{{name: "Q", nested: true}, {name: "R", nested: true}}}
-var fnLinalgEigh = &function{path: "linalg.eigh"}
-var fnLinalgEigvalsh = &function{path: "linalg.eigvalsh"}
+var fnLinalgEigh = &function{path: "linalg.eigh", numbers: []string{"b"}}
+var fnLinalgEigvalsh = &function{path: "linalg.eigvalsh", numbers: []string{"b"}}
 var fnLinalgSvdvals = &function{path: "linalg.svdvals"}
 var fnLinalgSvd = &function{path: "linalg.svd"}
 var fnLinalgExpm = &function{path: "linalg.expm"}
@@ -764,10 +764,10 @@ var fnMetricsFowlkesMallowsScore = &function{path: "metrics.fowlkes_mallows_scor
 var fnMetricsHomogeneityCompletenessVMeasure = &function{path: "metrics.homogeneity_completeness_v_measure"}
 var fnMetricsHomogeneityScore = &function{path: "metrics.homogeneity_score"}
 var fnMetricsKlDivergence = &function{path: "metrics.kl_divergence"}
-var fnMetricsMutualInfoScore = &function{path: "metrics.mutual_info_score"}
+var fnMetricsMutualInfoScore = &function{path: "metrics.mutual_info_score", numbers: []string{"contingency"}}
 var fnMetricsRandScore = &function{path: "metrics.rand_score"}
-var fnMetricsSilhouetteSamples = &function{path: "metrics.silhouette_samples"}
-var fnMetricsSilhouetteScore = &function{path: "metrics.silhouette_score"}
+var fnMetricsSilhouetteSamples = &function{path: "metrics.silhouette_samples", numbers: []string{"w", "V", "VI"}}
+var fnMetricsSilhouetteScore = &function{path: "metrics.silhouette_score", numbers: []string{"w", "V", "VI"}}
 var fnMetricsVMeasureScore = &function{path: "metrics.v_measure_score"}
 var fnMetricsBalancedAccuracyScore = &function{path: "metrics.balanced_accuracy_score"}
 var fnMetricsClassLikelihoodRatios = &function{path: "metrics.class_likelihood_ratios"}
@@ -967,7 +967,7 @@ var fnLayerNormBackward = &function{path: "layer_norm_backward"}
 var fnOptimizeSolveQp = &function{path: "optimize.solve_qp"}
 var fnOptimizeLinprog = &function{path: "optimize.linprog"}
 var fnOptimizeMilp = &function{path: "optimize.milp"}
-var fnOptimizeMinimize = &function{path: "optimize.minimize"}
+var fnOptimizeMinimize = &function{path: "optimize.minimize", numbers: []string{"hess_inv0", "direc", "scale", "offset", "initial_simplex", "hess_init_matrix", "hess_strategy"}}
 var fnOptimizeIsotonicRegression = &function{path: "optimize.isotonic_regression"}
 var fnOptimizeLinearSumAssignment = &function{path: "optimize.linear_sum_assignment"}
 var fnOptimizeDifferentialEvolution = &function{path: "optimize.differential_evolution"}
@@ -1032,19 +1032,19 @@ var fnOptimizeQuadraticAssignment = &function{path: "optimize.quadratic_assignme
 var fnOptimizeBounds = &function{path: "optimize.Bounds"}
 var fnOptimizeLinearConstraint = &function{path: "optimize.LinearConstraint"}
 var fnParallelTrainingOrderedSumGradients = &function{path: "parallel_training.ordered_sum_gradients", forms: []outputForm{{name: "total", nested: true}}}
-var fnPdeHeat = &function{path: "pde.heat"}
-var fnPdeAdvection = &function{path: "pde.advection"}
-var fnPdeWave = &function{path: "pde.wave"}
+var fnPdeHeat = &function{path: "pde.heat", numbers: []string{"coefficient"}}
+var fnPdeAdvection = &function{path: "pde.advection", numbers: []string{"coefficient"}}
+var fnPdeWave = &function{path: "pde.wave", numbers: []string{"coefficient"}}
 var fnPdeShallowWater = &function{path: "pde.shallow_water"}
 var fnPdeSpectralPoisson = &function{path: "pde.spectral_poisson"}
 var fnPdeSpectralHeat = &function{path: "pde.spectral_heat"}
 var fnPdeSpectralBurgers = &function{path: "pde.spectral_burgers"}
-var fnPdeHeatBackward = &function{path: "pde.heat_backward"}
-var fnPdeAdvectionBackward = &function{path: "pde.advection_backward"}
-var fnPdeWaveBackward = &function{path: "pde.wave_backward"}
+var fnPdeHeatBackward = &function{path: "pde.heat_backward", numbers: []string{"coefficient"}}
+var fnPdeAdvectionBackward = &function{path: "pde.advection_backward", numbers: []string{"coefficient"}}
+var fnPdeWaveBackward = &function{path: "pde.wave_backward", numbers: []string{"coefficient"}}
 var fnPharmacometricsSimulate = &function{path: "pharmacometrics.simulate"}
 var fnPharmacometricsVpc = &function{path: "pharmacometrics.vpc"}
-var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde", forms: []outputForm{{name: "npde_tests", nested: true}, {name: "npd_tests", nested: true}}}
+var fnPharmacometricsNpde = &function{path: "pharmacometrics.npde", forms: []outputForm{{name: "npde_tests", nested: true}, {name: "npd_tests", nested: true}}, numbers: []string{"ipred"}}
 var fnPharmacometricsReadNmtran = &function{path: "pharmacometrics.read_nmtran"}
 var fnPharmadevNca = &function{path: "pharmadev.nca"}
 var fnPharmadevBioequivalence = &function{path: "pharmadev.bioequivalence"}
@@ -1073,7 +1073,7 @@ var fnRandomProjectionJohnsonLindenstraussMinDim = &function{path: "random_proje
 var fnVerificationRecipe = &function{path: "verification.recipe"}
 var fnResampleMonteCarloIntegrate = &function{path: "resample.monte_carlo_integrate"}
 var fnResampleResampleIndices = &function{path: "resample.resample_indices"}
-var fnResampleResample = &function{path: "resample.resample", forms: []outputForm{{name: "resampled", nested: true}}}
+var fnResampleResample = &function{path: "resample.resample", forms: []outputForm{{name: "resampled", nested: true}}, numbers: []string{"stratify", "sample_weight"}}
 var fnNumericMode = &function{path: "numeric_mode"}
 var fnVendor = &function{path: "vendor"}
 var fnGpuArch = &function{path: "gpu_arch"}
@@ -1094,7 +1094,7 @@ var fnArrayReduce = &function{path: "array_reduce"}
 var fnArrayAstype = &function{path: "array_astype"}
 var fnDevicePlanLog = &function{path: "device_plan_log"}
 var fnModelsSafetensorsWidenF16 = &function{path: "models.safetensors.widen_f16"}
-var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "splits", nested: true}, {name: "n_splits", sizes: true}, {name: "categories", nested: true}, {name: "category_bins", nested: true}, {name: "n_categories", sizes: true}}}
+var fnWoeBinning = &function{path: "woe_binning", forms: []outputForm{{name: "splits", nested: true}, {name: "n_splits", sizes: true}, {name: "categories", nested: true}, {name: "category_bins", nested: true}, {name: "n_categories", sizes: true}}, numbers: []string{"user_splits", "user_splits_fixed"}}
 var fnWoeTransform = &function{path: "woe_transform"}
 var fnSelectFeaturesByIv = &function{path: "select_features_by_iv"}
 var fnScorecardPoints = &function{path: "scorecard_points"}
@@ -1290,7 +1290,7 @@ var fnSignalStftNearestKP = &function{path: "signal.stft_nearest_k_p"}
 var fnSignalStftExtent = &function{path: "signal.stft_extent"}
 var fnSignalLombscargle = &function{path: "signal.lombscargle"}
 var fnSignalLombscargleModel = &function{path: "signal.lombscargle_model"}
-var fnSignalLombscargleFalseAlarmProbability = &function{path: "signal.lombscargle_false_alarm_probability"}
+var fnSignalLombscargleFalseAlarmProbability = &function{path: "signal.lombscargle_false_alarm_probability", numbers: []string{"y"}}
 var fnSignalPsdArrayMultitaper = &function{path: "signal.psd_array_multitaper"}
 var fnSignalMultitaperFtest = &function{path: "signal.multitaper_ftest"}
 var fnSignalSystemStates = &function{path: "signal.system_states"}
@@ -5985,8 +5985,8 @@ func AstroVincentyDirectDevice(v string) Option { return With("device", Str(v)) 
 func AstroVincentyDirectDeviceNone() Option { return With("device", None()) }
 
 // AstroKeplerToState is astro.kepler_to_state: Classical orbital elements to position and velocity (Vallado's COE2RV).
-// Its arrays: a (F32); ecc (F32); inc (F32); raan (F32); argp (F32); nu (F32); mu (F32, nil: not given).
-// Its options: AstroKeplerToStateDeg, AstroKeplerToStateNumericMode, AstroKeplerToStateDevice.
+// Its arrays: a (F32); ecc (F32); inc (F32); raan (F32); argp (F32); nu (F32).
+// Its options: AstroKeplerToStateMu, AstroKeplerToStateDeg, AstroKeplerToStateNumericMode, AstroKeplerToStateDevice, AstroKeplerToStateMuArray.
 // It returns the function's outputs by name: r (data), v (data).
 //
 // Arrays:
@@ -5997,15 +5997,19 @@ func AstroVincentyDirectDeviceNone() Option { return With("device", None()) }
 //     every point.
 //   - argp: The argument of periapsis, in any shape; a single value is used for every point.
 //   - nu: The true anomaly, in any shape; a single value is used for every point.
-//   - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the
-//     velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH.
 //
 // Outputs:
 //   - r: Position (m), (items, 3).
 //   - v: Velocity (m / s), (items, 3).
-func AstroKeplerToState(a Array, ecc Array, inc Array, raan Array, argp Array, nu Array, mu Array, opts ...Option) (Outputs, error) {
-	return fnAstroKeplerToState.call([]fnArray{{"a", a, rankAsGiven}, {"ecc", ecc, rankAsGiven}, {"inc", inc, rankAsGiven}, {"raan", raan, rankAsGiven}, {"argp", argp, rankAsGiven}, {"nu", nu, rankAsGiven}, {"mu", mu, rankAsGiven}}, opts)
+func AstroKeplerToState(a Array, ecc Array, inc Array, raan Array, argp Array, nu Array, opts ...Option) (Outputs, error) {
+	return fnAstroKeplerToState.callNumbers([]fnArray{{"a", a, rankAsGiven}, {"ecc", ecc, rankAsGiven}, {"inc", inc, rankAsGiven}, {"raan", raan, rankAsGiven}, {"argp", argp, rankAsGiven}, {"nu", nu, rankAsGiven}}, opts)
 }
+
+// AstroKeplerToStateMu sets mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (the velocity of an orbit whose own is not above 0 is NaN). The default is the Earth's, GM_EARTH. Default: 398600441800000.0.
+func AstroKeplerToStateMu(v float64) Option { return With("mu", Float(v)) }
+
+// AstroKeplerToStateMuArray sets mu to an array (F32), in the place of the one number of AstroKeplerToStateMu.
+func AstroKeplerToStateMuArray(a Array) Option { return withArray("mu", a) }
 
 // AstroKeplerToStateDeg sets deg: Angles in degrees. Default: False.
 func AstroKeplerToStateDeg(v bool) Option { return With("deg", Bool(v)) }
@@ -6023,16 +6027,13 @@ func AstroKeplerToStateDevice(v string) Option { return With("device", Str(v)) }
 func AstroKeplerToStateDeviceNone() Option { return With("device", None()) }
 
 // AstroStateToKepler is astro.state_to_kepler: Position and velocity to classical orbital elements (poliastro's rv2coe).
-// Its arrays: r (F32); v (F32); mu (F32, nil: not given).
-// Its options: AstroStateToKeplerDeg, AstroStateToKeplerNumericMode, AstroStateToKeplerDevice.
+// Its arrays: r (F32); v (F32).
+// Its options: AstroStateToKeplerMu, AstroStateToKeplerDeg, AstroStateToKeplerNumericMode, AstroStateToKeplerDevice, AstroStateToKeplerMuArray.
 // It returns the function's outputs by name: a (data), ecc (data), inc (data), raan (data), argp (data), nu (data).
 //
 // Arrays:
 //   - r: The positions (m), one or (items, 3).
 //   - v: The velocities (m / s), one or (items, 3).
-//   - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit
-//     (what depends on it is NaN for an orbit whose own is not above 0). The default is the
-//     Earth's, GM_EARTH.
 //
 // Outputs:
 //   - a: Semi-major axis (m).
@@ -6041,9 +6042,15 @@ func AstroKeplerToStateDeviceNone() Option { return With("device", None()) }
 //   - raan: Right ascension of the ascending node, [0, 2 pi).
 //   - argp: Argument of periapsis, [0, 2 pi).
 //   - nu: True anomaly, [-pi, pi).
-func AstroStateToKepler(r Array, v Array, mu Array, opts ...Option) (Outputs, error) {
-	return fnAstroStateToKepler.call([]fnArray{{"r", r, rankAsGiven}, {"v", v, rankAsGiven}, {"mu", mu, rankAsGiven}}, opts)
+func AstroStateToKepler(r Array, v Array, opts ...Option) (Outputs, error) {
+	return fnAstroStateToKepler.callNumbers([]fnArray{{"r", r, rankAsGiven}, {"v", v, rankAsGiven}}, opts)
 }
+
+// AstroStateToKeplerMu sets mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each orbit (what depends on it is NaN for an orbit whose own is not above 0). The default is the Earth's, GM_EARTH. Default: 398600441800000.0.
+func AstroStateToKeplerMu(v float64) Option { return With("mu", Float(v)) }
+
+// AstroStateToKeplerMuArray sets mu to an array (F32), in the place of the one number of AstroStateToKeplerMu.
+func AstroStateToKeplerMuArray(a Array) Option { return withArray("mu", a) }
 
 // AstroStateToKeplerDeg sets deg: Angles in degrees. Default: False.
 func AstroStateToKeplerDeg(v bool) Option { return With("deg", Bool(v)) }
@@ -6061,23 +6068,27 @@ func AstroStateToKeplerDevice(v string) Option { return With("device", Str(v)) }
 func AstroStateToKeplerDeviceNone() Option { return With("device", None()) }
 
 // AstroKeplerPropagate is astro.kepler_propagate: Two-body propagation in closed form: Kepler's equation by Newton's method, the state at each time.
-// Its arrays: r0 (F32); v0 (F32); t (F32); mu (F32, nil: not given).
-// Its options: AstroKeplerPropagateNewtonIterations, AstroKeplerPropagateNumericMode, AstroKeplerPropagateDevice.
+// Its arrays: r0 (F32); v0 (F32); t (F32).
+// Its options: AstroKeplerPropagateMu, AstroKeplerPropagateNewtonIterations, AstroKeplerPropagateNumericMode, AstroKeplerPropagateDevice, AstroKeplerPropagateMuArray.
 // It returns the function's outputs by name: r (data), v (data).
 //
 // Arrays:
 //   - r0: The starting position of each body (m), (bodies, 3), or one of 3 values.
 //   - v0: The starting velocity of each body (m / s), in the shape of r0.
 //   - t: The times after the start at which the state is given (s).
-//   - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a
-//     body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH.
 //
 // Outputs:
 //   - r: Positions, (bodies, T, 3).
 //   - v: Velocities, (bodies, T, 3).
-func AstroKeplerPropagate(r0 Array, v0 Array, t Array, mu Array, opts ...Option) (Outputs, error) {
-	return fnAstroKeplerPropagate.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t", t, rankAsGiven}, {"mu", mu, rankAsGiven}}, opts)
+func AstroKeplerPropagate(r0 Array, v0 Array, t Array, opts ...Option) (Outputs, error) {
+	return fnAstroKeplerPropagate.callNumbers([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t", t, rankAsGiven}}, opts)
 }
+
+// AstroKeplerPropagateMu sets mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body (a body whose own is not above 0 has rows of NaN). The default is the Earth's, GM_EARTH. Default: 398600441800000.0.
+func AstroKeplerPropagateMu(v float64) Option { return With("mu", Float(v)) }
+
+// AstroKeplerPropagateMuArray sets mu to an array (F32), in the place of the one number of AstroKeplerPropagateMu.
+func AstroKeplerPropagateMuArray(a Array) Option { return withArray("mu", a) }
 
 // AstroKeplerPropagateNewtonIterations sets newton_iterations: Newton steps on Kepler's equation, 1 to 1000. Default: 12.
 func AstroKeplerPropagateNewtonIterations(v int64) Option {
@@ -6097,30 +6108,20 @@ func AstroKeplerPropagateDevice(v string) Option { return With("device", Str(v))
 func AstroKeplerPropagateDeviceNone() Option { return With("device", None()) }
 
 // AstroPropagateOrbits is astro.propagate_orbits: Propagate an ensemble of bodies under two-body gravity, J2 and drag (solve_ivp's RK45, RK23, DOP853, Radau, BDF and LSODA with its step control; RK4, leapfrog, Yoshida 4).
-// Its arrays: r0 (F32); v0 (F32); tEval (F32); mu (F32, nil: not given); j2 (F32, nil: not given); rEq (F32, nil: not given); ballisticCoefficient (F32, nil: not given); rho0 (F32, nil: not given); h0 (F32, nil: not given); scaleHeight (F32, nil: not given); omega (F32, nil: not given).
-// Its options: AstroPropagateOrbitsMethod, AstroPropagateOrbitsForceModel, AstroPropagateOrbitsT0, AstroPropagateOrbitsDt, AstroPropagateOrbitsRtol, AstroPropagateOrbitsAtol, AstroPropagateOrbitsMaxStep, AstroPropagateOrbitsFirstStep, AstroPropagateOrbitsMaxSteps, AstroPropagateOrbitsNumericMode, AstroPropagateOrbitsDevice.
+// Its arrays: r0 (F32); v0 (F32); tEval (F32).
+// Its options: AstroPropagateOrbitsMethod, AstroPropagateOrbitsForceModel, AstroPropagateOrbitsT0, AstroPropagateOrbitsDt, AstroPropagateOrbitsRtol, AstroPropagateOrbitsAtol, AstroPropagateOrbitsMaxStep, AstroPropagateOrbitsFirstStep, AstroPropagateOrbitsMaxSteps, AstroPropagateOrbitsMu, AstroPropagateOrbitsJ2, AstroPropagateOrbitsREq, AstroPropagateOrbitsBallisticCoefficient, AstroPropagateOrbitsRho0, AstroPropagateOrbitsH0, AstroPropagateOrbitsScaleHeight, AstroPropagateOrbitsOmega, AstroPropagateOrbitsNumericMode, AstroPropagateOrbitsDevice, AstroPropagateOrbitsMuArray, AstroPropagateOrbitsJ2Array, AstroPropagateOrbitsREqArray, AstroPropagateOrbitsBallisticCoefficientArray, AstroPropagateOrbitsRho0Array, AstroPropagateOrbitsH0Array, AstroPropagateOrbitsScaleHeightArray, AstroPropagateOrbitsOmegaArray.
 // It returns the function's outputs by name: r (data), v (data).
 //
 // Arrays:
 //   - r0: The starting position of each body (m), (bodies, 3), or one of 3 values.
 //   - v0: The starting velocity of each body (m / s), in the shape of r0.
 //   - t_eval: The times at which the state is given (s), increasing.
-//   - mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as
-//     each constant below may be (a body whose own constant is out of its range has rows of NaN).
-//     The default is the Earth's, GM_EARTH.
-//   - j2: The second zonal harmonic; J2_EARTH by default.
-//   - r_eq: The equatorial radius (m), positive; R_EARTH by default.
-//   - ballistic_coefficient: Cd A / m (m^2 / kg) of the drag models, non-negative.
-//   - rho0: The density at h0 (kg / m^3).
-//   - h0: The reference height of the atmosphere (m).
-//   - scale_height: The atmosphere's scale height (m), positive.
-//   - omega: The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default.
 //
 // Outputs:
 //   - r: Positions, (bodies, T, 3).
 //   - v: Velocities, (bodies, T, 3).
-func AstroPropagateOrbits(r0 Array, v0 Array, tEval Array, mu Array, j2 Array, rEq Array, ballisticCoefficient Array, rho0 Array, h0 Array, scaleHeight Array, omega Array, opts ...Option) (Outputs, error) {
-	return fnAstroPropagateOrbits.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"mu", mu, rankAsGiven}, {"j2", j2, rankAsGiven}, {"r_eq", rEq, rankAsGiven}, {"ballistic_coefficient", ballisticCoefficient, rankAsGiven}, {"rho0", rho0, rankAsGiven}, {"h0", h0, rankAsGiven}, {"scale_height", scaleHeight, rankAsGiven}, {"omega", omega, rankAsGiven}}, opts)
+func AstroPropagateOrbits(r0 Array, v0 Array, tEval Array, opts ...Option) (Outputs, error) {
+	return fnAstroPropagateOrbits.callNumbers([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}}, opts)
 }
 
 // AstroPropagateOrbitsMethod sets method: The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt. Default: 'RK45'.
@@ -6156,6 +6157,58 @@ func AstroPropagateOrbitsFirstStepNone() Option { return With("first_step", None
 // AstroPropagateOrbitsMaxSteps sets max_steps: The most steps of one body, at least 1. Default: 100000.
 func AstroPropagateOrbitsMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
 
+// AstroPropagateOrbitsMu sets mu: The gravitational parameter (m^3 / s^2), positive: one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). The default is the Earth's, GM_EARTH. Default: 398600441800000.0.
+func AstroPropagateOrbitsMu(v float64) Option { return With("mu", Float(v)) }
+
+// AstroPropagateOrbitsMuArray sets mu to an array (F32), in the place of the one number of AstroPropagateOrbitsMu.
+func AstroPropagateOrbitsMuArray(a Array) Option { return withArray("mu", a) }
+
+// AstroPropagateOrbitsJ2 sets j2: The second zonal harmonic; J2_EARTH by default. Default: 0.00108262668.
+func AstroPropagateOrbitsJ2(v float64) Option { return With("j2", Float(v)) }
+
+// AstroPropagateOrbitsJ2Array sets j2 to an array (F32), in the place of the one number of AstroPropagateOrbitsJ2.
+func AstroPropagateOrbitsJ2Array(a Array) Option { return withArray("j2", a) }
+
+// AstroPropagateOrbitsREq sets r_eq: The equatorial radius (m), positive; R_EARTH by default. Default: 6378137.0.
+func AstroPropagateOrbitsREq(v float64) Option { return With("r_eq", Float(v)) }
+
+// AstroPropagateOrbitsREqArray sets r_eq to an array (F32), in the place of the one number of AstroPropagateOrbitsREq.
+func AstroPropagateOrbitsREqArray(a Array) Option { return withArray("r_eq", a) }
+
+// AstroPropagateOrbitsBallisticCoefficient sets ballistic_coefficient: Cd A / m (m^2 / kg) of the drag models, non-negative. Default: 0.0.
+func AstroPropagateOrbitsBallisticCoefficient(v float64) Option {
+	return With("ballistic_coefficient", Float(v))
+}
+
+// AstroPropagateOrbitsBallisticCoefficientArray sets ballistic_coefficient to an array (F32), in the place of the one number of AstroPropagateOrbitsBallisticCoefficient.
+func AstroPropagateOrbitsBallisticCoefficientArray(a Array) Option {
+	return withArray("ballistic_coefficient", a)
+}
+
+// AstroPropagateOrbitsRho0 sets rho0: The density at h0 (kg / m^3). Default: 1.225.
+func AstroPropagateOrbitsRho0(v float64) Option { return With("rho0", Float(v)) }
+
+// AstroPropagateOrbitsRho0Array sets rho0 to an array (F32), in the place of the one number of AstroPropagateOrbitsRho0.
+func AstroPropagateOrbitsRho0Array(a Array) Option { return withArray("rho0", a) }
+
+// AstroPropagateOrbitsH0 sets h0: The reference height of the atmosphere (m). Default: 0.0.
+func AstroPropagateOrbitsH0(v float64) Option { return With("h0", Float(v)) }
+
+// AstroPropagateOrbitsH0Array sets h0 to an array (F32), in the place of the one number of AstroPropagateOrbitsH0.
+func AstroPropagateOrbitsH0Array(a Array) Option { return withArray("h0", a) }
+
+// AstroPropagateOrbitsScaleHeight sets scale_height: The atmosphere's scale height (m), positive. Default: 8500.0.
+func AstroPropagateOrbitsScaleHeight(v float64) Option { return With("scale_height", Float(v)) }
+
+// AstroPropagateOrbitsScaleHeightArray sets scale_height to an array (F32), in the place of the one number of AstroPropagateOrbitsScaleHeight.
+func AstroPropagateOrbitsScaleHeightArray(a Array) Option { return withArray("scale_height", a) }
+
+// AstroPropagateOrbitsOmega sets omega: The atmosphere's rotation rate (rad / s); OMEGA_EARTH by default. Default: 7.292115e-05.
+func AstroPropagateOrbitsOmega(v float64) Option { return With("omega", Float(v)) }
+
+// AstroPropagateOrbitsOmegaArray sets omega to an array (F32), in the place of the one number of AstroPropagateOrbitsOmega.
+func AstroPropagateOrbitsOmegaArray(a Array) Option { return withArray("omega", a) }
+
 // AstroPropagateOrbitsNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func AstroPropagateOrbitsNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
 
@@ -6169,26 +6222,20 @@ func AstroPropagateOrbitsDevice(v string) Option { return With("device", Str(v))
 func AstroPropagateOrbitsDeviceNone() Option { return With("device", None()) }
 
 // AstroBallisticTrajectory is astro.ballistic_trajectory: A projectile over a flat Earth: uniform gravity and drag in an exponential atmosphere, by the propagate_orbits methods.
-// Its arrays: r0 (F32); v0 (F32); tEval (F32); g (F32, nil: not given); ballisticCoefficient (F32, nil: not given); rho0 (F32, nil: not given); h0 (F32, nil: not given); scaleHeight (F32, nil: not given).
-// Its options: AstroBallisticTrajectoryMethod, AstroBallisticTrajectoryT0, AstroBallisticTrajectoryDt, AstroBallisticTrajectoryRtol, AstroBallisticTrajectoryAtol, AstroBallisticTrajectoryMaxStep, AstroBallisticTrajectoryFirstStep, AstroBallisticTrajectoryMaxSteps, AstroBallisticTrajectoryNumericMode, AstroBallisticTrajectoryDevice.
+// Its arrays: r0 (F32); v0 (F32); tEval (F32).
+// Its options: AstroBallisticTrajectoryMethod, AstroBallisticTrajectoryT0, AstroBallisticTrajectoryDt, AstroBallisticTrajectoryRtol, AstroBallisticTrajectoryAtol, AstroBallisticTrajectoryMaxStep, AstroBallisticTrajectoryFirstStep, AstroBallisticTrajectoryMaxSteps, AstroBallisticTrajectoryG, AstroBallisticTrajectoryBallisticCoefficient, AstroBallisticTrajectoryRho0, AstroBallisticTrajectoryH0, AstroBallisticTrajectoryScaleHeight, AstroBallisticTrajectoryNumericMode, AstroBallisticTrajectoryDevice, AstroBallisticTrajectoryGArray, AstroBallisticTrajectoryBallisticCoefficientArray, AstroBallisticTrajectoryRho0Array, AstroBallisticTrajectoryH0Array, AstroBallisticTrajectoryScaleHeightArray.
 // It returns the function's outputs by name: r (data), v (data).
 //
 // Arrays:
 //   - r0: The starting position of each body (m), (bodies, 3), or one of 3 values.
 //   - v0: The starting velocity of each body (m / s), in the shape of r0.
 //   - t_eval: The times at which the state is given (s), increasing.
-//   - g: Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant
-//     below may be (a body whose own constant is out of its range has rows of NaN).
-//   - ballistic_coefficient: Cd A / m (m^2 / kg), non-negative; 0: no drag.
-//   - rho0: The density at h0 (kg / m^3).
-//   - h0: The reference height of the atmosphere (m).
-//   - scale_height: The atmosphere's scale height (m), positive.
 //
 // Outputs:
 //   - r: Positions, (bodies, T, 3).
 //   - v: Velocities, (bodies, T, 3).
-func AstroBallisticTrajectory(r0 Array, v0 Array, tEval Array, g Array, ballisticCoefficient Array, rho0 Array, h0 Array, scaleHeight Array, opts ...Option) (Outputs, error) {
-	return fnAstroBallisticTrajectory.call([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}, {"g", g, rankAsGiven}, {"ballistic_coefficient", ballisticCoefficient, rankAsGiven}, {"rho0", rho0, rankAsGiven}, {"h0", h0, rankAsGiven}, {"scale_height", scaleHeight, rankAsGiven}}, opts)
+func AstroBallisticTrajectory(r0 Array, v0 Array, tEval Array, opts ...Option) (Outputs, error) {
+	return fnAstroBallisticTrajectory.callNumbers([]fnArray{{"r0", r0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"t_eval", tEval, rankAsGiven}}, opts)
 }
 
 // AstroBallisticTrajectoryMethod sets method: The integrator: solve_ivp's 'RK45', 'RK23', 'DOP853', 'Radau', 'BDF' or 'LSODA', whose steps the tolerances choose, or 'RK4', 'leapfrog' or 'yoshida4', whose step is dt. Default: 'RK45'.
@@ -6220,6 +6267,42 @@ func AstroBallisticTrajectoryFirstStepNone() Option { return With("first_step", 
 
 // AstroBallisticTrajectoryMaxSteps sets max_steps: The most steps of one body, at least 1. Default: 100000.
 func AstroBallisticTrajectoryMaxSteps(v int64) Option { return With("max_steps", Int(v)) }
+
+// AstroBallisticTrajectoryG sets g: Uniform gravity along -z (m / s^2): one number, or one for each body, as each constant below may be (a body whose own constant is out of its range has rows of NaN). Default: 9.80665.
+func AstroBallisticTrajectoryG(v float64) Option { return With("g", Float(v)) }
+
+// AstroBallisticTrajectoryGArray sets g to an array (F32), in the place of the one number of AstroBallisticTrajectoryG.
+func AstroBallisticTrajectoryGArray(a Array) Option { return withArray("g", a) }
+
+// AstroBallisticTrajectoryBallisticCoefficient sets ballistic_coefficient: Cd A / m (m^2 / kg), non-negative; 0: no drag. Default: 0.0.
+func AstroBallisticTrajectoryBallisticCoefficient(v float64) Option {
+	return With("ballistic_coefficient", Float(v))
+}
+
+// AstroBallisticTrajectoryBallisticCoefficientArray sets ballistic_coefficient to an array (F32), in the place of the one number of AstroBallisticTrajectoryBallisticCoefficient.
+func AstroBallisticTrajectoryBallisticCoefficientArray(a Array) Option {
+	return withArray("ballistic_coefficient", a)
+}
+
+// AstroBallisticTrajectoryRho0 sets rho0: The density at h0 (kg / m^3). Default: 1.225.
+func AstroBallisticTrajectoryRho0(v float64) Option { return With("rho0", Float(v)) }
+
+// AstroBallisticTrajectoryRho0Array sets rho0 to an array (F32), in the place of the one number of AstroBallisticTrajectoryRho0.
+func AstroBallisticTrajectoryRho0Array(a Array) Option { return withArray("rho0", a) }
+
+// AstroBallisticTrajectoryH0 sets h0: The reference height of the atmosphere (m). Default: 0.0.
+func AstroBallisticTrajectoryH0(v float64) Option { return With("h0", Float(v)) }
+
+// AstroBallisticTrajectoryH0Array sets h0 to an array (F32), in the place of the one number of AstroBallisticTrajectoryH0.
+func AstroBallisticTrajectoryH0Array(a Array) Option { return withArray("h0", a) }
+
+// AstroBallisticTrajectoryScaleHeight sets scale_height: The atmosphere's scale height (m), positive. Default: 8500.0.
+func AstroBallisticTrajectoryScaleHeight(v float64) Option { return With("scale_height", Float(v)) }
+
+// AstroBallisticTrajectoryScaleHeightArray sets scale_height to an array (F32), in the place of the one number of AstroBallisticTrajectoryScaleHeight.
+func AstroBallisticTrajectoryScaleHeightArray(a Array) Option {
+	return withArray("scale_height", a)
+}
 
 // AstroBallisticTrajectoryNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func AstroBallisticTrajectoryNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -6554,8 +6637,8 @@ func SurvivalToLongFormat(durations Array, opts ...Option) (Outputs, error) {
 }
 
 // SurvivalAddCovariateToTimeline is survival.add_covariate_to_timeline: Each subject's (start, stop] intervals split at the times its covariates change (lifelines' add_covariate_to_timeline), the long table a time-varying Cox fit reads.
-// Its arrays: longForm (F64); cvId (F64); cvTime (F64); cvValues (F64); cvCols (F64, nil: not given).
-// Its options: SurvivalAddCovariateToTimelineIdCol, SurvivalAddCovariateToTimelineEventCol, SurvivalAddCovariateToTimelineStartCol, SurvivalAddCovariateToTimelineStopCol, SurvivalAddCovariateToTimelineAddEnum, SurvivalAddCovariateToTimelineOverwrite, SurvivalAddCovariateToTimelineCumulativeSum, SurvivalAddCovariateToTimelineCumulativeSumPrefix, SurvivalAddCovariateToTimelineDelay.
+// Its arrays: longForm (F64); cvId (F64); cvTime (F64); cvValues (F64).
+// Its options: SurvivalAddCovariateToTimelineIdCol, SurvivalAddCovariateToTimelineEventCol, SurvivalAddCovariateToTimelineStartCol, SurvivalAddCovariateToTimelineStopCol, SurvivalAddCovariateToTimelineAddEnum, SurvivalAddCovariateToTimelineOverwrite, SurvivalAddCovariateToTimelineCumulativeSum, SurvivalAddCovariateToTimelineCumulativeSumPrefix, SurvivalAddCovariateToTimelineDelay, SurvivalAddCovariateToTimelineCvCols.
 // It returns the function's outputs by name: long_form (data), covariates (data), enum (data).
 //
 // Arrays:
@@ -6565,9 +6648,6 @@ func SurvivalToLongFormat(durations Array, opts ...Option) (Outputs, error) {
 //   - cv_time: The time of each change (lifelines' duration_col of cv).
 //   - cv_values: The covariates' values from each change on (a row holding a NaN is dropped, as
 //     lifelines' cv.dropna()).
-//   - cv_cols: The position in long_form of the column that has the name of each column of
-//     cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the
-//     covariate columns of long_form in their order, with overwrite=True no column.
 //
 // Outputs:
 //   - long_form: The split table: long_form's columns, start, stop and event rewritten per
@@ -6575,8 +6655,8 @@ func SurvivalToLongFormat(durations Array, opts ...Option) (Outputs, error) {
 //   - covariates: The changed covariates in force on each interval (NaN before the first change; 0
 //     with cumulative_sum).
 //   - enum: With add_enum: each interval's number within its subject.
-func SurvivalAddCovariateToTimeline(longForm Array, cvId Array, cvTime Array, cvValues Array, cvCols Array, opts ...Option) (Outputs, error) {
-	return fnSurvivalAddCovariateToTimeline.call([]fnArray{{"long_form", longForm, 2}, {"cv_id", cvId, 1}, {"cv_time", cvTime, 1}, {"cv_values", cvValues, 2}, {"cv_cols", cvCols, 1}}, opts)
+func SurvivalAddCovariateToTimeline(longForm Array, cvId Array, cvTime Array, cvValues Array, opts ...Option) (Outputs, error) {
+	return fnSurvivalAddCovariateToTimeline.callNumbers([]fnArray{{"long_form", longForm, 2}, {"cv_id", cvId, 1}, {"cv_time", cvTime, 1}, {"cv_values", cvValues, 2}}, opts)
 }
 
 // SurvivalAddCovariateToTimelineIdCol sets id_col: Position of the id column of long_form. Required. Positions are 0-based (Go's, as Python's); a negative one is none.
@@ -6609,6 +6689,9 @@ func SurvivalAddCovariateToTimelineCumulativeSumPrefix(v string) Option {
 
 // SurvivalAddCovariateToTimelineDelay sets delay: Each change takes effect this long after its time. Default: 0.0.
 func SurvivalAddCovariateToTimelineDelay(v float64) Option { return With("delay", Float(v)) }
+
+// SurvivalAddCovariateToTimelineCvCols sets cv_cols, an array (F64): The position in long_form of the column that has the name of each column of cv_values, or -1 for a covariate long_form does not have. None: with overwrite=False the covariate columns of long_form in their order, with overwrite=True no column.
+func SurvivalAddCovariateToTimelineCvCols(a Array) Option { return withArray("cv_cols", a) }
 
 // SurvivalSchoenfeldResiduals is survival.schoenfeld_residuals: Schoenfeld and scaled Schoenfeld residuals of a fitted Cox model on (start, stop] rows, one row per event in time order (R's residuals(fit, type = 'schoenfeld'), lifelines' 'scaled_schoenfeld').
 // Its arrays: x (F64); start (F64); stop (F64); event (F64); params (F64); varianceMatrix (F64); normMean (F64); normStd (F64); weights (F64, nil: not given); strata (F64, nil: not given).
@@ -18406,25 +18489,25 @@ func LinalgQrDevice(v string) Option { return With("device", Str(v)) }
 func LinalgQrDeviceNone() Option { return With("device", None()) }
 
 // LinalgEigh is linalg.eigh: Solve the eigenvalue problem of a real symmetric matrix (scipy.linalg.eigh): the eigenvalues w, in ascending order, and unless eigvals_only the unit eigenvectors v (v[:, i] belongs to w[i]) of the matrix that a's lower (lower=True) or upper triangle defines. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]. a of shape (..., N, N) is a stack of matrices, solved one by one as SciPy does. With a positive definite b it solves the generalized problem type names (a x = w b x by default): b's Cholesky factor makes it a standard one, and the vectors have v.T @ b @ v = I (type 3: v.T @ inv(b) @ v = I). The method is the round-robin Jacobi in one fixed order, so the same bits come out on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once; the results are float32); each eigenvector's sign is fixed (its entry of largest magnitude is positive, the first such entry on a tie); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32, as LAPACK's single-precision drivers compare them; an infinity or NaN in a is refused even with check_finite=False. Example: w, v = eigh([[2.0, 1.0], [1.0, 1.0]]) gives w = [(3 - sqrt(5)) / 2, (3 + sqrt(5)) / 2] = [0.381966, 2.618034] and v = [[-0.525731, 0.850651], [0.850651, 0.525731]].
-// Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8, nil: not given).
-// Its options: LinalgEighLower, LinalgEighEigvalsOnly, LinalgEighOverwriteA, LinalgEighOverwriteB, LinalgEighType, LinalgEighCheckFinite, LinalgEighSubsetByIndex, LinalgEighSubsetByValue, LinalgEighDriver, LinalgEighDevice.
+// Its arrays: a (F32/I32/I64/BF16/I8).
+// Its options: LinalgEighB, LinalgEighLower, LinalgEighEigvalsOnly, LinalgEighOverwriteA, LinalgEighOverwriteB, LinalgEighType, LinalgEighCheckFinite, LinalgEighSubsetByIndex, LinalgEighSubsetByValue, LinalgEighDriver, LinalgEighDevice.
 // It returns the function's outputs by name: w (data), v (data).
 //
 // Arrays:
 //   - a: The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is
 //     read.
-//   - b: The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of
-//     them that broadcasts with a's; only the triangle lower names is read. None: the standard
-//     problem.
 //
 // Outputs:
 //   - w: The eigenvalues in ascending order, each repeated according to its multiplicity: (M,), or
 //     the stack's extents then (M,).
 //   - v: Unless eigvals_only: the unit eigenvectors, v[:, i] for w[i], (N, M), or the stack's
 //     extents then (N, M); each vector's entry of largest magnitude is positive.
-func LinalgEigh(a Array, b Array, opts ...Option) (Outputs, error) {
-	return fnLinalgEigh.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+func LinalgEigh(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgEigh.callNumbers([]fnArray{{"a", a, rankAsGiven}}, opts)
 }
+
+// LinalgEighB sets b, an array (F32/I32/I64/BF16/I8): The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of them that broadcasts with a's; only the triangle lower names is read. None: the standard problem.
+func LinalgEighB(a Array) Option { return withArray("b", a) }
 
 // LinalgEighLower sets lower: Read the lower triangle of a (True) or the upper one (False). Default: True.
 func LinalgEighLower(v bool) Option { return With("lower", Bool(v)) }
@@ -18463,23 +18546,23 @@ func LinalgEighDevice(v string) Option { return With("device", Str(v)) }
 func LinalgEighDeviceNone() Option { return With("device", None()) }
 
 // LinalgEigvalsh is linalg.eigvalsh: The eigenvalues of a real symmetric matrix (scipy.linalg.eigvalsh), or with a positive definite b those of the generalized problem type names: eigh with eigvals_only=True, the same computation. subset_by_index=(start, end) keeps the eigenvalues of those indices (inclusive, 0-based), subset_by_value=(low, high) those in the half-open interval (low, high]; a of shape (..., N, N) is a stack of matrices. The round-robin Jacobi in one fixed order gives the same bits on the CPU and on every GPU. Differences from SciPy: the computation is float32 (a float64 a is cast once); every driver word gives the same decomposition by one method here, a Jacobi iteration; subset_by_value's bounds are compared in float32; an infinity or NaN in a is refused even with check_finite=False. Example: eigvalsh([[6, 3, 1, 5], [3, 0, 5, 1], [1, 5, 6, 2], [5, 1, 2, 2]]) gives about [-3.746375, -0.762639, 6.085023, 12.423991] (SciPy's docstring matrix).
-// Its arrays: a (F32/I32/I64/BF16/I8); b (F32/I32/I64/BF16/I8, nil: not given).
-// Its options: LinalgEigvalshLower, LinalgEigvalshOverwriteA, LinalgEigvalshOverwriteB, LinalgEigvalshType, LinalgEigvalshCheckFinite, LinalgEigvalshSubsetByIndex, LinalgEigvalshSubsetByValue, LinalgEigvalshDriver, LinalgEigvalshDevice.
+// Its arrays: a (F32/I32/I64/BF16/I8).
+// Its options: LinalgEigvalshB, LinalgEigvalshLower, LinalgEigvalshOverwriteA, LinalgEigvalshOverwriteB, LinalgEigvalshType, LinalgEigvalshCheckFinite, LinalgEigvalshSubsetByIndex, LinalgEigvalshSubsetByValue, LinalgEigvalshDriver, LinalgEigvalshDevice.
 // It returns the function's outputs by name: w (data).
 //
 // Arrays:
 //   - a: The symmetric matrix (N, N), or a stack (..., N, N); only the triangle lower names is
 //     read.
-//   - b: The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of
-//     them that broadcasts with a's; only the triangle lower names is read. None: the standard
-//     problem.
 //
 // Outputs:
 //   - w: The eigenvalues in ascending order, each repeated according to its multiplicity: (M,), or
 //     the stack's extents then (M,).
-func LinalgEigvalsh(a Array, b Array, opts ...Option) (Outputs, error) {
-	return fnLinalgEigvalsh.call([]fnArray{{"a", a, rankAsGiven}, {"b", b, rankAsGiven}}, opts)
+func LinalgEigvalsh(a Array, opts ...Option) (Outputs, error) {
+	return fnLinalgEigvalsh.callNumbers([]fnArray{{"a", a, rankAsGiven}}, opts)
 }
+
+// LinalgEigvalshB sets b, an array (F32/I32/I64/BF16/I8): The generalized problem's matrix, symmetric and positive definite (N, N), or a stack of them that broadcasts with a's; only the triangle lower names is read. None: the standard problem.
+func LinalgEigvalshB(a Array) Option { return withArray("b", a) }
 
 // LinalgEigvalshLower sets lower: Read the lower triangle of a (True) or the upper one (False). Default: True.
 func LinalgEigvalshLower(v bool) Option { return With("lower", Bool(v)) }
@@ -25631,22 +25714,22 @@ func MetricsKlDivergenceDevice(v string) Option { return With("device", Str(v)) 
 func MetricsKlDivergenceDeviceNone() Option { return With("device", None()) }
 
 // MetricsMutualInfoScore is metrics.mutual_info_score: Mutual information of two labelings, in nats (scikit-learn's mutual_info_score). With contingency the labels are not read and may be None. Example: mutual_info_score(None, None, contingency=contingency_matrix(a, b)) is mutual_info_score(a, b).
-// Its arrays: labelsTrue (labels, nil: not given); labelsPred (labels, nil: not given); contingency (F32/F64/I32/I64, or a *CSR, nil: not given).
-// Its options: MetricsMutualInfoScoreDevice.
+// Its arrays: labelsTrue (labels, nil: not given); labelsPred (labels, nil: not given).
+// Its options: MetricsMutualInfoScoreContingency, MetricsMutualInfoScoreDevice.
 // It returns the function's outputs by name: score (scalar).
 //
 // Arrays:
 //   - labels_true: The true cluster or class of each sample; None with contingency.
 //   - labels_pred: The predicted cluster of each sample; None with contingency.
-//   - contingency: The contingency matrix of the two labelings, dense or sparse, in place of the
-//     labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts
-//     back). None makes it from the labels.
 //
 // Outputs:
 //   - score: The mutual information.
-func MetricsMutualInfoScore(labelsTrue Array, labelsPred Array, contingency Array, opts ...Option) (Outputs, error) {
-	return fnMetricsMutualInfoScore.call([]fnArray{{"labels_true", labelsTrue, rank1or2}, {"labels_pred", labelsPred, rank1or2}, {"contingency", contingency, 2}}, opts)
+func MetricsMutualInfoScore(labelsTrue Array, labelsPred Array, opts ...Option) (Outputs, error) {
+	return fnMetricsMutualInfoScore.callNumbers([]fnArray{{"labels_true", labelsTrue, rank1or2}, {"labels_pred", labelsPred, rank1or2}}, opts)
 }
+
+// MetricsMutualInfoScoreContingency sets contingency, an array (F32/F64/I32/I64): The contingency matrix of the two labelings, dense or sparse, in place of the labels: counts of any dtype, a fraction dropped (so a matrix made with `eps` gives its counts back). None makes it from the labels.
+func MetricsMutualInfoScoreContingency(a Array) Option { return withArray("contingency", a) }
 
 // MetricsMutualInfoScoreDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func MetricsMutualInfoScoreDevice(v string) Option { return With("device", Str(v)) }
@@ -25676,24 +25759,18 @@ func MetricsRandScoreDevice(v string) Option { return With("device", Str(v)) }
 func MetricsRandScoreDeviceNone() Option { return With("device", None()) }
 
 // MetricsSilhouetteSamples is metrics.silhouette_samples: Silhouette coefficient of each sample (scikit-learn's silhouette_samples).
-// Its arrays: x (F32); labels (labels); w (F32, nil: not given); v (F32, nil: not given); vI (F32, nil: not given).
-// Its options: MetricsSilhouetteSamplesMetric, MetricsSilhouetteSamplesP, MetricsSilhouetteSamplesChunksize, MetricsSilhouetteSamplesDevice.
+// Its arrays: x (F32); labels (labels).
+// Its options: MetricsSilhouetteSamplesMetric, MetricsSilhouetteSamplesP, MetricsSilhouetteSamplesW, MetricsSilhouetteSamplesV, MetricsSilhouetteSamplesVI, MetricsSilhouetteSamplesChunksize, MetricsSilhouetteSamplesDevice.
 // It returns the function's outputs by name: samples (array).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
 //   - labels: The cluster of each sample.
-//   - w: The weight of each column of X, for the metrics that take weights (every one but
-//     'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
-//   - V: The variance of each column, for 'seuclidean'. None: the variances of the scored rows
-//     (ddof 1).
-//   - VI: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of
-//     the scored rows (ddof 1).
 //
 // Outputs:
 //   - samples: The silhouette coefficient of each row (float32).
-func MetricsSilhouetteSamples(x Array, labels Array, w Array, v Array, vI Array, opts ...Option) (Outputs, error) {
-	return fnMetricsSilhouetteSamples.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}, {"w", w, 1}, {"V", v, 1}, {"VI", vI, 2}}, opts)
+func MetricsSilhouetteSamples(x Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnMetricsSilhouetteSamples.callNumbers([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}}, opts)
 }
 
 // MetricsSilhouetteSamplesMetric sets metric: The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not. One of 'euclidean', 'l2', 'nan_euclidean', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming', 'matching', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine', 'precomputed'. Default: 'euclidean'.
@@ -25701,6 +25778,15 @@ func MetricsSilhouetteSamplesMetric(v string) Option { return With("metric", Str
 
 // MetricsSilhouetteSamplesP sets p (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The power of 'minkowski', above 0 (None: 2). Refused with any other metric. Default: None.
 func MetricsSilhouetteSamplesP(v Value) Option { return With("p", v) }
+
+// MetricsSilhouetteSamplesW sets w, an array (F32): The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+func MetricsSilhouetteSamplesW(a Array) Option { return withArray("w", a) }
+
+// MetricsSilhouetteSamplesV sets V, an array (F32): The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+func MetricsSilhouetteSamplesV(a Array) Option { return withArray("V", a) }
+
+// MetricsSilhouetteSamplesVI sets VI, an array (F32): The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
+func MetricsSilhouetteSamplesVI(a Array) Option { return withArray("VI", a) }
 
 // MetricsSilhouetteSamplesChunksize sets chunksize: Rows per distance block (None: 40000). Default: None.
 func MetricsSilhouetteSamplesChunksize(v int64) Option { return With("chunksize", Int(v)) }
@@ -25715,26 +25801,20 @@ func MetricsSilhouetteSamplesDevice(v string) Option { return With("device", Str
 func MetricsSilhouetteSamplesDeviceNone() Option { return With("device", None()) }
 
 // MetricsSilhouetteScore is metrics.silhouette_score: Mean silhouette coefficient (scikit-learn's silhouette_score).
-// Its arrays: x (F32); labels (labels); w (F32, nil: not given); v (F32, nil: not given); vI (F32, nil: not given).
-// Its options: MetricsSilhouetteScoreMetric, MetricsSilhouetteScoreSampleSize, MetricsSilhouetteScoreRandomState, MetricsSilhouetteScoreP, MetricsSilhouetteScoreChunksize, MetricsSilhouetteScoreDevice.
+// Its arrays: x (F32); labels (labels).
+// Its options: MetricsSilhouetteScoreMetric, MetricsSilhouetteScoreSampleSize, MetricsSilhouetteScoreRandomState, MetricsSilhouetteScoreP, MetricsSilhouetteScoreW, MetricsSilhouetteScoreV, MetricsSilhouetteScoreVI, MetricsSilhouetteScoreChunksize, MetricsSilhouetteScoreDevice.
 // It returns the function's outputs by name: score (scalar), warning (scalar).
 //
 // Arrays:
 //   - X: The samples the labels belong to, one row each.
 //   - labels: The cluster of each sample.
-//   - w: The weight of each column of X, for the metrics that take weights (every one but
-//     'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
-//   - V: The variance of each column, for 'seuclidean'. None: the variances of the scored rows
-//     (ddof 1).
-//   - VI: The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of
-//     the scored rows (ddof 1).
 //
 // Outputs:
 //   - score: The mean silhouette coefficient.
 //   - warning: 1: labels is an (n, 1) column, read as the vector it holds, with a
 //     DataConversionWarning.
-func MetricsSilhouetteScore(x Array, labels Array, w Array, v Array, vI Array, opts ...Option) (Outputs, error) {
-	return fnMetricsSilhouetteScore.call([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}, {"w", w, 1}, {"V", v, 1}, {"VI", vI, 2}}, opts)
+func MetricsSilhouetteScore(x Array, labels Array, opts ...Option) (Outputs, error) {
+	return fnMetricsSilhouetteScore.callNumbers([]fnArray{{"X", x, 2}, {"labels", labels, rank1or2}}, opts)
 }
 
 // MetricsSilhouetteScoreMetric sets metric: The distance between two rows of X, by scikit-learn's names: 'euclidean' (the default; 'l2' the same), 'sqeuclidean', 'cityblock' ('l1', 'manhattan'), 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming' ('matching'), 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine' or 'nan_euclidean' (X holds no NaN, so it is 'euclidean'); or 'precomputed': X is the square matrix of the distances, not negative, with a zero diagonal. 'seuclidean', 'mahalanobis' and every metric given w hold the n x n distances in memory; the others do not. One of 'euclidean', 'l2', 'nan_euclidean', 'sqeuclidean', 'cityblock', 'l1', 'manhattan', 'chebyshev', 'minkowski', 'cosine', 'correlation', 'canberra', 'braycurtis', 'seuclidean', 'mahalanobis', 'hamming', 'matching', 'jaccard', 'dice', 'rogerstanimoto', 'russellrao', 'sokalsneath', 'yule', 'haversine', 'precomputed'. Default: 'euclidean'.
@@ -25751,6 +25831,15 @@ func MetricsSilhouetteScoreRandomState(v Value) Option { return With("random_sta
 
 // MetricsSilhouetteScoreP sets p (int|float|None: give a Value, such as Int, Float, Str, Dict or None): The power of 'minkowski', above 0 (None: 2). Refused with any other metric. Default: None.
 func MetricsSilhouetteScoreP(v Value) Option { return With("p", v) }
+
+// MetricsSilhouetteScoreW sets w, an array (F32): The weight of each column of X, for the metrics that take weights (every one but 'seuclidean', 'mahalanobis', 'haversine' and 'precomputed'). None: no weights.
+func MetricsSilhouetteScoreW(a Array) Option { return withArray("w", a) }
+
+// MetricsSilhouetteScoreV sets V, an array (F32): The variance of each column, for 'seuclidean'. None: the variances of the scored rows (ddof 1).
+func MetricsSilhouetteScoreV(a Array) Option { return withArray("V", a) }
+
+// MetricsSilhouetteScoreVI sets VI, an array (F32): The inverse covariance of the columns, for 'mahalanobis'. None: the inverse covariance of the scored rows (ddof 1).
+func MetricsSilhouetteScoreVI(a Array) Option { return withArray("VI", a) }
 
 // MetricsSilhouetteScoreChunksize sets chunksize: Rows per distance block (None: 40000). Default: None.
 func MetricsSilhouetteScoreChunksize(v int64) Option { return With("chunksize", Int(v)) }
@@ -32951,29 +33040,12 @@ func OptimizeMilpDevice(v string) Option { return With("device", Str(v)) }
 func OptimizeMilpDeviceNone() Option { return With("device", None()) }
 
 // OptimizeMinimize is optimize.minimize: Minimize a built-in objective or a user objective (a saved mojolearn.ops program) from x0 by BFGS, L-BFGS-B, CG, Newton-CG, TNC, Powell, Nelder-Mead, SLSQP, trust-constr, dogleg, trust-ncg, trust-krylov or trust-exact (scipy's minimize, its arguments in its order: fun, x0, args, method, jac, hess, hessp, bounds, constraints, tol, callback, options). bounds hold for every method that takes them: L-BFGS-B's projected method (the generalized Cauchy point and the subspace step of Byrd, Lu, Nocedal and Zhu), TNC's truncated Newton steps inside the box, Powell's bounded line searches, Nelder-Mead's clip of every trial point into the box, and SLSQP's and trust-constr's rows; x0 is clipped into the bounds (Powell and trust-constr, as scipy's, start where it is given), and Nelder-Mead and Powell warn (OptimizeWarning) when it was outside. BFGS, CG, Newton-CG, dogleg, trust-ncg, trust-krylov and trust-exact refuse bounds (scipy warns and solves without them). Linear constraints hold for SLSQP, trust-constr, COBYLA and COBYQA; constraints that are programs for SLSQP, trust-constr, COBYLA and COBYQA: scipy's NonlinearConstraint(fun, lb, ub), which is ineq_constraint here (in Python, constraints too), or a program whose values are 0 (eq_constraint) or at least 0 (ineq_constraint). The five trust-region methods use the objective's exact Hessian, which every objective here has (a program is differentiated twice): nothing is given for it, but trust-constr, trust-ncg, trust-krylov and Newton-CG keep scipy's quasi-Newton matrix in its place with hess='BFGS' or 'SR1' (scipy's hess=BFGS(...), which Python takes too). method=None is scipy's rule ('SLSQP' with constraints, else 'L-BFGS-B' with bounds, else 'BFGS'). 'COBYLA' (Powell's linear interpolation on a simplex, in the form of Zhang's PRIMA) and 'COBYQA' (Ragonneau and Zhang's quadratic interpolation in a sequential quadratic program) evaluate values alone, no gradient, and take bounds, linear constraints and constraints that are programs, for a built-in objective or a program; their first interpolation points (n + 1, and 2 n + 1) are evaluated side by side, each later point after the one before; the result has maxcv, the largest violation at x, where the other methods have a gradient. options take scipy's keys for each method (BFGS: gtol, norm, maxiter, xrtol, c1, c2, eps, finite_diff_rel_step, workers; CG: the same without xrtol; Newton-CG: xtol, eps, maxiter, c1, c2, workers; Powell: xtol, ftol, maxiter, maxfev; TNC: maxfun, maxCGit, eta, stepmx, accuracy, minfev, ftol, gtol, xtol, rescale, eps, finite_diff_rel_step, workers; dogleg, trust-ncg, trust-krylov and trust-exact: initial_trust_radius, max_trust_radius, eta, gtol, maxiter, inexact (read by trust-krylov), subproblem_maxiter (read by trust-exact), workers; trust-constr: gtol, xtol, barrier_tol, maxiter, initial_constr_penalty, initial_tr_radius, initial_barrier_parameter, initial_barrier_tolerance, sparse_jacobian (True or False: every constraint's matrix is taken as a sparse one or as an array, which decides the words of factorization_method), finite_diff_rel_step, workers, verbose=0; COBYLA: rhobeg, tol, maxiter (its evaluations), catol, f_target; COBYQA: maxfev, maxiter, f_target, feasibility_tol, initial_tr_radius, final_tr_radius, scale; each with disp=False, and return_all but for TNC, trust-constr, COBYLA and COBYQA (True: the result has allvecs, the start and the point after each iteration of one start x0, which costs a second pass over the iterations: each one's point is solved for again, all of them side by side); scipy's options that are arrays are arguments of minimize: hess_inv0 (BFGS), direc (Powell), scale and offset (TNC), and so is trust-constr's word factorization_method; L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive (scipy's dimension-adapted coefficients), return_all, disp=False; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp=False; scipy's L-BFGS-B has no disp, so there it is an unknown key; Nelder-Mead's initial_simplex, an array, is minimize's own argument); eps, finite_diff_rel_step and workers set scipy's finite differences, which an objective with its analytic gradient never takes, so they change nothing (but Newton-CG's eps, the step of its Hessian products); an unknown key is scipy's OptimizeWarning 'Unknown solver options: ...'. hessp and callback are taken as None only. Differences from scipy: everything is computed in float32, so a tolerance finer than float32 resolves ends the solve there: a gradient norm at about 1e-6 of the largest one of the solve, a step at about 2.4e-7 of x, a constraint violation at about 1e-6 of the constraints' size, a barrier parameter at 1e-7; trust-constr answers grad, the gradient, and not the constraints' matrices, values and multipliers scipy lists; L-BFGS-B's result holds no hess_inv (scipy gives a LinearOperator of its memory; BFGS's hess_inv is the matrix); TNC runs without scipy's preconditioner; COBYLA's catol and COBYQA's feasibility_tol and final_tr_radius are 3.45e-4 unless given, the square root of float32's spacing where scipy has float64's, and both start inside the bounds.
-// Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, or a *CSR, nil: not given); hessInv0 (F32, nil: not given); direc (F32, nil: not given); scale (F32, nil: not given); offset (F32, nil: not given); initialSimplex (F32, nil: not given); hessInitMatrix (F32, nil: not given); hessStrategy (F64, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
-// Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeHess, OptimizeMinimizeHessp, OptimizeMinimizeTol, OptimizeMinimizeCallback, OptimizeMinimizeOptions, OptimizeMinimizeFactorizationMethod, OptimizeMinimizeEqConstraint, OptimizeMinimizeIneqConstraint, OptimizeMinimizeHessExceptionStrategy, OptimizeMinimizeHessMinCurvature, OptimizeMinimizeHessMinDenominator, OptimizeMinimizeHessInitScale, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
+// Its arrays: x0 (F32); args0 (F32, nil: not given); args1 (F32, nil: not given); bounds (F32, nil: not given); constraints (F32, or a *CSR, nil: not given); userObjectiveIntWords (I64, nil: not given); userObjectiveFloatWords (F32, nil: not given); userObjectiveParameters (F32, nil: not given).
+// Its options: OptimizeMinimizeFun, OptimizeMinimizeArgs2, OptimizeMinimizeMethod, OptimizeMinimizeJac, OptimizeMinimizeHess, OptimizeMinimizeHessp, OptimizeMinimizeTol, OptimizeMinimizeCallback, OptimizeMinimizeOptions, OptimizeMinimizeHessInv0, OptimizeMinimizeDirec, OptimizeMinimizeScale, OptimizeMinimizeOffset, OptimizeMinimizeInitialSimplex, OptimizeMinimizeFactorizationMethod, OptimizeMinimizeEqConstraint, OptimizeMinimizeIneqConstraint, OptimizeMinimizeHessExceptionStrategy, OptimizeMinimizeHessMinCurvature, OptimizeMinimizeHessMinDenominator, OptimizeMinimizeHessInitScale, OptimizeMinimizeHessInitMatrix, OptimizeMinimizeHessStrategy, OptimizeMinimizeUserObjective, OptimizeMinimizeNumericMode, OptimizeMinimizeDevice.
 // It returns the function's outputs by name: x (data), jac (data), grad (data), fun (data), status (data), success (data), message (data), nit (data), nfev (data), njev (data), hess_inv (data), direc (data), nhev (data), hess (data), cg_niter (data), optimality (data), constr_violation (data), maxcv (data), tr_radius (data), constr_penalty (data), barrier_parameter (data), allvecs (data), digest_ (data), training_digest_ (data).
 //
 // Arrays:
 //   - x0: The starting point, one value for each variable.
-//   - hess_inv0: SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n),
-//     symmetric and positive definite; None: the identity. Every problem of a batch starts from it.
-//   - hess_strategy: SciPy's hess=BFGS(...) or hess=SR1(...), for 'Newton-CG', 'trust-ncg',
-//     'trust-krylov' and 'trust-constr': the object itself (a language that converts it) or its
-//     strategy, in the place of hess and the hess_ settings. Python takes the object as hess.
-//   - hess_init_matrix: The first matrix of trust-constr's hess='BFGS' or 'SR1', (n, n), symmetric
-//     (SciPy's init_scale given as an array).
-//   - direc: SciPy's option of Powell: the first directions, one a row, (n, n); None: the
-//     coordinate axes. Directions that do not span the space give SciPy's OptimizeWarning.
-//   - scale: SciPy's option of TNC: the factor of each variable, (n,); 0 holds the variable where
-//     it starts. None: up - low where both bounds are given, else 1 + |x0|.
-//   - offset: SciPy's option of TNC: what is taken from each variable before it is scaled, (n,).
-//     None: the middle of the two bounds, else x0.
-//   - initial_simplex: SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1,
-//     n), in place of the one made around x0, whose values are then not read; moved inside the
-//     bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every
-//     problem of a batch starts from it.
 //   - args_0: The first of args: A of 'quadratic' / 'least_squares', X of 'logistic'; (m, n) or (B,
 //     m, n). For an objective that is a program, args' numbers one behind another fill its last
 //     inputs; the variables are the inputs before them.
@@ -33037,8 +33109,8 @@ func OptimizeMilpDeviceNone() Option { return With("device", None()) }
 //     hess where answered): 64 hex digits, as mojolearn.digest hashes a value.
 //   - training_digest_: The digest of how the solve ran (iterations, evaluations, the message): 64
 //     hex digits.
-func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constraints Array, hessInv0 Array, direc Array, scale Array, offset Array, initialSimplex Array, hessInitMatrix Array, hessStrategy Array, userObjectiveIntWords Array, userObjectiveFloatWords Array, userObjectiveParameters Array, opts ...Option) (Outputs, error) {
-	return fnOptimizeMinimize.call([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"hess_inv0", hessInv0, 2}, {"direc", direc, 2}, {"scale", scale, 1}, {"offset", offset, 1}, {"initial_simplex", initialSimplex, 2}, {"hess_init_matrix", hessInitMatrix, 2}, {"hess_strategy", hessStrategy, 1}, {"user_objective_int_words", userObjectiveIntWords, 1}, {"user_objective_float_words", userObjectiveFloatWords, 1}, {"user_objective_parameters", userObjectiveParameters, 1}}, opts)
+func OptimizeMinimize(x0 Array, args0 Array, args1 Array, bounds Array, constraints Array, userObjectiveIntWords Array, userObjectiveFloatWords Array, userObjectiveParameters Array, opts ...Option) (Outputs, error) {
+	return fnOptimizeMinimize.callNumbers([]fnArray{{"x0", x0, rankAsGiven}, {"args_0", args0, rankAsGiven}, {"args_1", args1, rankAsGiven}, {"bounds", bounds, rankAsGiven}, {"constraints", constraints, rankAsGiven}, {"user_objective_int_words", userObjectiveIntWords, 1}, {"user_objective_float_words", userObjectiveFloatWords, 1}, {"user_objective_parameters", userObjectiveParameters, 1}}, opts)
 }
 
 // OptimizeMinimizeFun sets fun (str|estimator|None: give a Value, such as Int, Float, Str, Dict or None): The objective: a built-in objective's name (any other text is refused in its unknown-objective words) or a UserObjective (a state handle of this library), as Python's minimize(fun, x0) takes either; None with user_objective or the user_objective_* record arrays. No objective, or two, is refused in the library's words. One of 'rosenbrock', 'quadratic', 'least_squares', 'logistic'. Default: None.
@@ -33082,6 +33154,21 @@ func OptimizeMinimizeCallback(v Value) Option { return With("callback", v) }
 
 // OptimizeMinimizeOptions sets options (dict|None: give a Value, such as Int, Float, Str, Dict or None): scipy's options for the method, listed by method in the function's description (L-BFGS-B: maxiter, maxfun, maxcor, maxls, ftol, gtol, eps, finite_diff_rel_step, workers; Nelder-Mead: maxiter, maxfev, xatol, fatol, adaptive, return_all, disp; SLSQP: maxiter, ftol, eps, finite_diff_rel_step, workers, disp); another key is scipy's OptimizeWarning. Default: None.
 func OptimizeMinimizeOptions(v Value) Option { return With("options", v) }
+
+// OptimizeMinimizeHessInv0 sets hess_inv0, an array (F32): SciPy's option of BFGS: the inverse Hessian the solve starts from, (n, n), symmetric and positive definite; None: the identity. Every problem of a batch starts from it.
+func OptimizeMinimizeHessInv0(a Array) Option { return withArray("hess_inv0", a) }
+
+// OptimizeMinimizeDirec sets direc, an array (F32): SciPy's option of Powell: the first directions, one a row, (n, n); None: the coordinate axes. Directions that do not span the space give SciPy's OptimizeWarning.
+func OptimizeMinimizeDirec(a Array) Option { return withArray("direc", a) }
+
+// OptimizeMinimizeScale sets scale, an array (F32): SciPy's option of TNC: the factor of each variable, (n,); 0 holds the variable where it starts. None: up - low where both bounds are given, else 1 + |x0|.
+func OptimizeMinimizeScale(a Array) Option { return withArray("scale", a) }
+
+// OptimizeMinimizeOffset sets offset, an array (F32): SciPy's option of TNC: what is taken from each variable before it is scaled, (n,). None: the middle of the two bounds, else x0.
+func OptimizeMinimizeOffset(a Array) Option { return withArray("offset", a) }
+
+// OptimizeMinimizeInitialSimplex sets initial_simplex, an array (F32): SciPy's option of Nelder-Mead: the first simplex, a vertex a row, (n + 1, n), in place of the one made around x0, whose values are then not read; moved inside the bounds where they are given. None: x0, and x0 with each variable in turn 5% larger. Every problem of a batch starts from it.
+func OptimizeMinimizeInitialSimplex(a Array) Option { return withArray("initial_simplex", a) }
 
 // OptimizeMinimizeFactorizationMethod sets factorization_method: SciPy's option factorization_method of 'trust-constr', a word where the options hold numbers: how the constraints' matrix A is factored for the projections of every step. The words go by the kind of A, as SciPy's. A sparse A (constraints given as a sparse matrix, or bounds alone) takes 'AugmentedSystem', a sparse factor of the symmetric system [[I, A'], [A, 0]], and 'NormalEquation', Cholesky's factor of A A'; a dense A (constraints given as an array, or programs) takes 'QRFactorization', the triangle of a QR factorization of A', formed without A A', and 'SVDFactorization', the singular values and vectors of A, dependent rows left out. A word of the other kind raises ValueError. None is 'AugmentedSystem' for constraints given as a sparse matrix, as in SciPy, and Cholesky's factor of A A' for every other problem, the cheapest choice a step, where SciPy takes 'QRFactorization' for a dense A and 'AugmentedSystem' for bounds alone. Where the rows of A are dependent, 'AugmentedSystem' and 'QRFactorization' go on as 'SVDFactorization'. One of 'NormalEquation', 'QRFactorization', 'SVDFactorization', 'AugmentedSystem'. Default: None.
 func OptimizeMinimizeFactorizationMethod(v string) Option {
@@ -33127,6 +33214,12 @@ func OptimizeMinimizeHessMinDenominator(v float64) Option {
 
 // OptimizeMinimizeHessInitScale sets hess_init_scale (str|float: give a Value, such as Int, Float, Str, Dict or None): init_scale of BFGS and SR1: 'auto' (a multiple of the identity from the first step) or that multiple; a matrix is hess_init_matrix. One of 'auto'. Default: 'auto'.
 func OptimizeMinimizeHessInitScale(v Value) Option { return With("hess_init_scale", v) }
+
+// OptimizeMinimizeHessInitMatrix sets hess_init_matrix, an array (F32): The first matrix of trust-constr's hess='BFGS' or 'SR1', (n, n), symmetric (SciPy's init_scale given as an array).
+func OptimizeMinimizeHessInitMatrix(a Array) Option { return withArray("hess_init_matrix", a) }
+
+// OptimizeMinimizeHessStrategy sets hess_strategy, an array (F64): SciPy's hess=BFGS(...) or hess=SR1(...), for 'Newton-CG', 'trust-ncg', 'trust-krylov' and 'trust-constr': the object itself (a language that converts it) or its strategy, in the place of hess and the hess_ settings. Python takes the object as hess.
+func OptimizeMinimizeHessStrategy(a Array) Option { return withArray("hess_strategy", a) }
 
 // OptimizeMinimizeUserObjective sets user_objective: A UserObjective: the objective as a saved program, prepared once when the UserObjective is made. Give fun=None with it, or give the UserObjective as fun itself. Default: None.
 func OptimizeMinimizeUserObjective(v Estimator) Option { return With("user_objective", Nested(v)) }
@@ -36827,20 +36920,17 @@ func ParallelTrainingOrderedSumGradientsShardTensorsNone() Option {
 }
 
 // PdeHeat is pde.heat: The heat equation u_t = diffusivity * laplacian(u) by finite differences (explicit, or implicit by Jacobi or conjugate-gradient iterations). With a coefficient field k the equation is u_t = diffusivity * div(k grad(u)). In a recording session u0, diffusivity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The explicit steps are stable while diffusivity * k * dt / dx**2, summed over the axes at the largest k, is at most 1/2; a longer step is run as asked and its answer grows. For example, heat([0, 1, 0], diffusivity=0.25, dt=1.0, steps=1) answers (0.25, 0.5, 0.25).
-// Its arrays: u0 (F32); coefficient (F32, nil: not given).
-// Its options: PdeHeatDiffusivity, PdeHeatDt, PdeHeatSteps, PdeHeatDx, PdeHeatBc, PdeHeatBcValue, PdeHeatMethod, PdeHeatIterations, PdeHeatDevice.
+// Its arrays: u0 (F32).
+// Its options: PdeHeatDiffusivity, PdeHeatDt, PdeHeatSteps, PdeHeatDx, PdeHeatBc, PdeHeatBcValue, PdeHeatMethod, PdeHeatIterations, PdeHeatCoefficient, PdeHeatDevice.
 // It returns the function's outputs by name: u (data).
 //
 // Arrays:
 //   - u0: The field at the start, one value for each grid point.
-//   - coefficient: A field k of u0's shape that diffusivity is multiplied by at each grid point (a
-//     face between two points takes the mean of theirs), each value finite and >= 0; None is 1
-//     everywhere.
 //
 // Outputs:
 //   - u: The field after the steps, the input's shape.
-func PdeHeat(u0 Array, coefficient Array, opts ...Option) (Outputs, error) {
-	return fnPdeHeat.call([]fnArray{{"u0", u0, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
+func PdeHeat(u0 Array, opts ...Option) (Outputs, error) {
+	return fnPdeHeat.callNumbers([]fnArray{{"u0", u0, rankAsGiven}}, opts)
 }
 
 // PdeHeatDiffusivity sets diffusivity: The diffusivity, finite and >= 0. Required.
@@ -36867,6 +36957,9 @@ func PdeHeatMethod(v string) Option { return With("method", Str(v)) }
 // PdeHeatIterations sets iterations: The implicit methods' iterations per step, >= 1. Default: 20.
 func PdeHeatIterations(v int64) Option { return With("iterations", Int(v)) }
 
+// PdeHeatCoefficient sets coefficient, an array (F32): A field k of u0's shape that diffusivity is multiplied by at each grid point (a face between two points takes the mean of theirs), each value finite and >= 0; None is 1 everywhere.
+func PdeHeatCoefficient(a Array) Option { return withArray("coefficient", a) }
+
 // PdeHeatDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeHeatDevice(v string) Option { return With("device", Str(v)) }
 
@@ -36874,20 +36967,17 @@ func PdeHeatDevice(v string) Option { return With("device", Str(v)) }
 func PdeHeatDeviceNone() Option { return With("device", None()) }
 
 // PdeAdvection is pde.advection: The linear advection equation u_t + velocity . grad(u) = 0 by finite differences (upwind or Lax-Wendroff). With a coefficient field k the velocity at a point is velocity * k. In a recording session u0, velocity, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The upwind steps are stable while abs(velocity * k) * dt / dx, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
-// Its arrays: u0 (F32); coefficient (F32, nil: not given).
-// Its options: PdeAdvectionVelocity, PdeAdvectionDt, PdeAdvectionSteps, PdeAdvectionDx, PdeAdvectionBc, PdeAdvectionBcValue, PdeAdvectionScheme, PdeAdvectionDevice.
+// Its arrays: u0 (F32).
+// Its options: PdeAdvectionVelocity, PdeAdvectionDt, PdeAdvectionSteps, PdeAdvectionDx, PdeAdvectionBc, PdeAdvectionBcValue, PdeAdvectionScheme, PdeAdvectionCoefficient, PdeAdvectionDevice.
 // It returns the function's outputs by name: u (data).
 //
 // Arrays:
 //   - u0: The field at the start, one value for each grid point.
-//   - coefficient: A field k that velocity is multiplied by at each grid point, finite and of any
-//     sign: of u0's shape (the same for every axis), or one such field for each axis, the axes
-//     first; for scheme='upwind'. None is 1 everywhere.
 //
 // Outputs:
 //   - u: The field after the steps, the input's shape.
-func PdeAdvection(u0 Array, coefficient Array, opts ...Option) (Outputs, error) {
-	return fnPdeAdvection.call([]fnArray{{"u0", u0, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
+func PdeAdvection(u0 Array, opts ...Option) (Outputs, error) {
+	return fnPdeAdvection.callNumbers([]fnArray{{"u0", u0, rankAsGiven}}, opts)
 }
 
 // PdeAdvectionVelocity sets velocity (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The velocity: one number for every axis, or one per axis (finite). Required.
@@ -36911,6 +37001,9 @@ func PdeAdvectionBcValue(v float64) Option { return With("bc_value", Float(v)) }
 // PdeAdvectionScheme sets scheme: The scheme: 'upwind' or 'lax-wendroff'. Default: 'upwind'.
 func PdeAdvectionScheme(v string) Option { return With("scheme", Str(v)) }
 
+// PdeAdvectionCoefficient sets coefficient, an array (F32): A field k that velocity is multiplied by at each grid point, finite and of any sign: of u0's shape (the same for every axis), or one such field for each axis, the axes first; for scheme='upwind'. None is 1 everywhere.
+func PdeAdvectionCoefficient(a Array) Option { return withArray("coefficient", a) }
+
 // PdeAdvectionDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeAdvectionDevice(v string) Option { return With("device", Str(v)) }
 
@@ -36918,20 +37011,18 @@ func PdeAdvectionDevice(v string) Option { return With("device", Str(v)) }
 func PdeAdvectionDeviceNone() Option { return With("device", None()) }
 
 // PdeWave is pde.wave: The wave equation u_tt = speed**2 * laplacian(u) by the leapfrog scheme. With a coefficient field k the speed at a point is speed * k. In a recording session u0, v0, speed, coefficient and bc_value may be tensors that require a gradient; the gradients are those of the scheme's own steps. The steps are stable while (speed * k * dt / dx)**2, summed over the axes at the largest k, is at most 1; a longer step is run as asked and its answer grows.
-// Its arrays: u0 (F32); v0 (F32, nil: not given); coefficient (F32, nil: not given).
-// Its options: PdeWaveSpeed, PdeWaveDt, PdeWaveSteps, PdeWaveDx, PdeWaveBc, PdeWaveBcValue, PdeWaveDevice.
+// Its arrays: u0 (F32); v0 (F32, nil: not given).
+// Its options: PdeWaveSpeed, PdeWaveDt, PdeWaveSteps, PdeWaveDx, PdeWaveBc, PdeWaveBcValue, PdeWaveCoefficient, PdeWaveDevice.
 // It returns the function's outputs by name: u (data).
 //
 // Arrays:
 //   - u0: The field at the start, one value for each grid point.
 //   - v0: The rate of change of the field at the start, in the shape of u0; None is 0.
-//   - coefficient: A field k of u0's shape that speed is multiplied by at each grid point, each
-//     value finite and >= 0; None is 1 everywhere.
 //
 // Outputs:
 //   - u: The field after the steps, the input's shape.
-func PdeWave(u0 Array, v0 Array, coefficient Array, opts ...Option) (Outputs, error) {
-	return fnPdeWave.call([]fnArray{{"u0", u0, rankAsGiven}, {"v0", v0, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
+func PdeWave(u0 Array, v0 Array, opts ...Option) (Outputs, error) {
+	return fnPdeWave.callNumbers([]fnArray{{"u0", u0, rankAsGiven}, {"v0", v0, rankAsGiven}}, opts)
 }
 
 // PdeWaveSpeed sets speed: The wave speed, finite and >= 0. Required.
@@ -36951,6 +37042,9 @@ func PdeWaveBc(v string) Option { return With("bc", Str(v)) }
 
 // PdeWaveBcValue sets bc_value: The Dirichlet value, finite. Default: 0.0.
 func PdeWaveBcValue(v float64) Option { return With("bc_value", Float(v)) }
+
+// PdeWaveCoefficient sets coefficient, an array (F32): A field k of u0's shape that speed is multiplied by at each grid point, each value finite and >= 0; None is 1 everywhere.
+func PdeWaveCoefficient(a Array) Option { return withArray("coefficient", a) }
 
 // PdeWaveDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeWaveDevice(v string) Option { return With("device", Str(v)) }
@@ -37092,14 +37186,13 @@ func PdeSpectralBurgersDevice(v string) Option { return With("device", Str(v)) }
 func PdeSpectralBurgersDeviceNone() Option { return With("device", None()) }
 
 // PdeHeatBackward is pde.heat_backward: The gradients of heat: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the rate of diffusion at every point and in the boundary value, exact for the scheme that heat runs (with method='cg', for the solved step: they agree with the answer to what the iterations leave of it). For example, heat_backward([0, 1, 0], [1, 0, 0], diffusivity=0.25, dt=1.0, steps=1) answers u0_grad (0.5, 0.25, 0.25).
-// Its arrays: u0 (F32); grad (F32); coefficient (F32, nil: not given).
-// Its options: PdeHeatBackwardDiffusivity, PdeHeatBackwardDt, PdeHeatBackwardSteps, PdeHeatBackwardDx, PdeHeatBackwardBc, PdeHeatBackwardBcValue, PdeHeatBackwardMethod, PdeHeatBackwardIterations, PdeHeatBackwardCheckpointEvery, PdeHeatBackwardDevice.
+// Its arrays: u0 (F32); grad (F32).
+// Its options: PdeHeatBackwardDiffusivity, PdeHeatBackwardDt, PdeHeatBackwardSteps, PdeHeatBackwardDx, PdeHeatBackwardBc, PdeHeatBackwardBcValue, PdeHeatBackwardMethod, PdeHeatBackwardIterations, PdeHeatBackwardCoefficient, PdeHeatBackwardCheckpointEvery, PdeHeatBackwardU0Only, PdeHeatBackwardDevice.
 // It returns the function's outputs by name: u0_grad (data), rate_grad (data), bc_value_grad (data).
 //
 // Arrays:
 //   - u0: The field at the start, as the forward took it.
 //   - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
-//   - coefficient: The coefficient field, as the forward took it; None is 1 everywhere.
 //
 // Outputs:
 //   - u0_grad: The gradient in u0, its shape.
@@ -37108,8 +37201,8 @@ func PdeSpectralBurgersDeviceNone() Option { return With("device", None()) }
 //     of dt / dx**2 * coefficient * rate_grad; the one in the coefficient is dt / dx**2 *
 //     diffusivity * rate_grad, summed over the axes.
 //   - bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
-func PdeHeatBackward(u0 Array, grad Array, coefficient Array, opts ...Option) (Outputs, error) {
-	return fnPdeHeatBackward.call([]fnArray{{"u0", u0, rankAsGiven}, {"grad", grad, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
+func PdeHeatBackward(u0 Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnPdeHeatBackward.callNumbers([]fnArray{{"u0", u0, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
 }
 
 // PdeHeatBackwardDiffusivity sets diffusivity: The diffusivity, finite and >= 0. Required.
@@ -37136,11 +37229,17 @@ func PdeHeatBackwardMethod(v string) Option { return With("method", Str(v)) }
 // PdeHeatBackwardIterations sets iterations: The implicit methods' iterations per step, >= 1. Default: 20.
 func PdeHeatBackwardIterations(v int64) Option { return With("iterations", Int(v)) }
 
-// PdeHeatBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
+// PdeHeatBackwardCoefficient sets coefficient, an array (F32): The coefficient field, as the forward took it; None is 1 everywhere.
+func PdeHeatBackwardCoefficient(a Array) Option { return withArray("coefficient", a) }
+
+// PdeHeatBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
 func PdeHeatBackwardCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
 
 // PdeHeatBackwardCheckpointEveryNone sets checkpoint_every to None.
 func PdeHeatBackwardCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeHeatBackwardU0Only sets u0_only: Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value. Default: False.
+func PdeHeatBackwardU0Only(v bool) Option { return With("u0_only", Bool(v)) }
 
 // PdeHeatBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeHeatBackwardDevice(v string) Option { return With("device", Str(v)) }
@@ -37149,15 +37248,13 @@ func PdeHeatBackwardDevice(v string) Option { return With("device", Str(v)) }
 func PdeHeatBackwardDeviceNone() Option { return With("device", None()) }
 
 // PdeAdvectionBackward is pde.advection_backward: The gradients of advection: from the gradient of a number in the field after the steps, its gradients in the field at the start, in the Courant number at every point and in the boundary value, exact for the scheme that advection runs. For example, advection_backward([1, 2, 4], [1, 0, 0], 1.0, dt=0.5, steps=1) answers u0_grad (0.5, 0, 0.5).
-// Its arrays: u0 (F32); grad (F32); coefficient (F32, nil: not given).
-// Its options: PdeAdvectionBackwardVelocity, PdeAdvectionBackwardDt, PdeAdvectionBackwardSteps, PdeAdvectionBackwardDx, PdeAdvectionBackwardBc, PdeAdvectionBackwardBcValue, PdeAdvectionBackwardScheme, PdeAdvectionBackwardCheckpointEvery, PdeAdvectionBackwardDevice.
+// Its arrays: u0 (F32); grad (F32).
+// Its options: PdeAdvectionBackwardVelocity, PdeAdvectionBackwardDt, PdeAdvectionBackwardSteps, PdeAdvectionBackwardDx, PdeAdvectionBackwardBc, PdeAdvectionBackwardBcValue, PdeAdvectionBackwardScheme, PdeAdvectionBackwardCoefficient, PdeAdvectionBackwardCheckpointEvery, PdeAdvectionBackwardU0Only, PdeAdvectionBackwardDevice.
 // It returns the function's outputs by name: u0_grad (data), rate_grad (data), bc_value_grad (data).
 //
 // Arrays:
 //   - u0: The field at the start, as the forward took it.
 //   - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
-//   - coefficient: The coefficient field, as the forward took it: of u0's shape, or one such field
-//     for each axis; None is 1 everywhere.
 //
 // Outputs:
 //   - u0_grad: The gradient in u0, its shape.
@@ -37165,8 +37262,8 @@ func PdeHeatBackwardDeviceNone() Option { return With("device", None()) }
 //     at each point: one field of u0's shape for each axis. At a Courant number of 0 it is the
 //     slope of the side the scheme takes there, that of a positive one.
 //   - bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
-func PdeAdvectionBackward(u0 Array, grad Array, coefficient Array, opts ...Option) (Outputs, error) {
-	return fnPdeAdvectionBackward.call([]fnArray{{"u0", u0, rankAsGiven}, {"grad", grad, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
+func PdeAdvectionBackward(u0 Array, grad Array, opts ...Option) (Outputs, error) {
+	return fnPdeAdvectionBackward.callNumbers([]fnArray{{"u0", u0, rankAsGiven}, {"grad", grad, rankAsGiven}}, opts)
 }
 
 // PdeAdvectionBackwardVelocity sets velocity (float|tuple|list: give a Value, such as Int, Float, Str, Dict or None): The velocity: one number for every axis, or one per axis (finite). Required.
@@ -37190,11 +37287,17 @@ func PdeAdvectionBackwardBcValue(v float64) Option { return With("bc_value", Flo
 // PdeAdvectionBackwardScheme sets scheme: The scheme: 'upwind' or 'lax-wendroff'. Default: 'upwind'.
 func PdeAdvectionBackwardScheme(v string) Option { return With("scheme", Str(v)) }
 
-// PdeAdvectionBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
+// PdeAdvectionBackwardCoefficient sets coefficient, an array (F32): The coefficient field, as the forward took it: of u0's shape, or one such field for each axis; None is 1 everywhere.
+func PdeAdvectionBackwardCoefficient(a Array) Option { return withArray("coefficient", a) }
+
+// PdeAdvectionBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
 func PdeAdvectionBackwardCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
 
 // PdeAdvectionBackwardCheckpointEveryNone sets checkpoint_every to None.
 func PdeAdvectionBackwardCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeAdvectionBackwardU0Only sets u0_only: Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value. Default: False.
+func PdeAdvectionBackwardU0Only(v bool) Option { return With("u0_only", Bool(v)) }
 
 // PdeAdvectionBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeAdvectionBackwardDevice(v string) Option { return With("device", Str(v)) }
@@ -37203,15 +37306,14 @@ func PdeAdvectionBackwardDevice(v string) Option { return With("device", Str(v))
 func PdeAdvectionBackwardDeviceNone() Option { return With("device", None()) }
 
 // PdeWaveBackward is pde.wave_backward: The gradients of wave: from the gradient of a number in the field after the steps, its gradients in the field and its rate of change at the start, in the squared Courant number at every point and in the boundary value, exact for the leapfrog scheme that wave runs. For example, wave_backward([0, 1, 0], [1, 0, 0], speed=1.0, dt=0.5, steps=1) answers v0_grad (0.5, 0, 0).
-// Its arrays: u0 (F32); grad (F32); v0 (F32, nil: not given); coefficient (F32, nil: not given).
-// Its options: PdeWaveBackwardSpeed, PdeWaveBackwardDt, PdeWaveBackwardSteps, PdeWaveBackwardDx, PdeWaveBackwardBc, PdeWaveBackwardBcValue, PdeWaveBackwardCheckpointEvery, PdeWaveBackwardDevice.
+// Its arrays: u0 (F32); grad (F32); v0 (F32, nil: not given).
+// Its options: PdeWaveBackwardSpeed, PdeWaveBackwardDt, PdeWaveBackwardSteps, PdeWaveBackwardDx, PdeWaveBackwardBc, PdeWaveBackwardBcValue, PdeWaveBackwardCoefficient, PdeWaveBackwardCheckpointEvery, PdeWaveBackwardU0Only, PdeWaveBackwardDevice.
 // It returns the function's outputs by name: u0_grad (data), v0_grad (data), rate_grad (data), bc_value_grad (data).
 //
 // Arrays:
 //   - u0: The field at the start, as the forward took it.
 //   - grad: The gradient of a number with respect to the forward's answer, in the shape of u0.
 //   - v0: The field's rate of change at the start, as the forward took it; None is 0.
-//   - coefficient: The coefficient field, as the forward took it; None is 1 everywhere.
 //
 // Outputs:
 //   - u0_grad: The gradient in u0, its shape.
@@ -37219,8 +37321,8 @@ func PdeAdvectionBackwardDeviceNone() Option { return With("device", None()) }
 //   - rate_grad: The gradient in the squared Courant number (speed * coefficient * dt / dx)**2 of
 //     each axis at each point: one field of u0's shape for each axis.
 //   - bc_value_grad: The gradient in bc_value (0 but for bc='dirichlet').
-func PdeWaveBackward(u0 Array, grad Array, v0 Array, coefficient Array, opts ...Option) (Outputs, error) {
-	return fnPdeWaveBackward.call([]fnArray{{"u0", u0, rankAsGiven}, {"grad", grad, rankAsGiven}, {"v0", v0, rankAsGiven}, {"coefficient", coefficient, rankAsGiven}}, opts)
+func PdeWaveBackward(u0 Array, grad Array, v0 Array, opts ...Option) (Outputs, error) {
+	return fnPdeWaveBackward.callNumbers([]fnArray{{"u0", u0, rankAsGiven}, {"grad", grad, rankAsGiven}, {"v0", v0, rankAsGiven}}, opts)
 }
 
 // PdeWaveBackwardSpeed sets speed: The wave speed, finite and >= 0. Required.
@@ -37241,11 +37343,17 @@ func PdeWaveBackwardBc(v string) Option { return With("bc", Str(v)) }
 // PdeWaveBackwardBcValue sets bc_value: The Dirichlet value, finite. Default: 0.0.
 func PdeWaveBackwardBcValue(v float64) Option { return With("bc_value", Float(v)) }
 
-// PdeWaveBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once; a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
+// PdeWaveBackwardCoefficient sets coefficient, an array (F32): The coefficient field, as the forward took it; None is 1 everywhere.
+func PdeWaveBackwardCoefficient(a Array) Option { return withArray("coefficient", a) }
+
+// PdeWaveBackwardCheckpointEvery sets checkpoint_every: How many steps apart the forward's states are kept; those between are computed again. None is the least whole number whose square reaches steps, which holds the fewest fields at once (under nine steps every state is kept); a number of at least steps keeps every state. The gradients are the same for every value. Default: None.
 func PdeWaveBackwardCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
 
 // PdeWaveBackwardCheckpointEveryNone sets checkpoint_every to None.
 func PdeWaveBackwardCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
+// PdeWaveBackwardU0Only sets u0_only: Answer the gradients in the start field (and in v0) and in bc_value alone. They read no state of the forward, so none is kept and no step is made again, whatever checkpoint_every says; rate_grad is then zeros. The other gradients are the same for either value. Default: False.
+func PdeWaveBackwardU0Only(v bool) Option { return With("u0_only", Bool(v)) }
 
 // PdeWaveBackwardDevice sets device: Where the computation runs: None uses this library's device. One of 'gpu', 'cpu'. Default: None.
 func PdeWaveBackwardDevice(v string) Option { return With("device", Str(v)) }
@@ -37453,15 +37561,14 @@ func PharmacometricsVpcDevice(v string) Option { return With("device", Str(v)) }
 func PharmacometricsVpcDeviceNone() Option { return With("device", None()) }
 
 // PharmacometricsNpde is pharmacometrics.npde: Normalised prediction distribution errors (NPDE) and discrepancies (NPD).
-// Its arrays: observed (F32); simulated (F32); ids (I32); ipred (F32, nil: not given).
-// Its options: PharmacometricsNpdeDecorrMethod, PharmacometricsNpdeLloq, PharmacometricsNpdeCensMethod, PharmacometricsNpdeTies, PharmacometricsNpdeRandomState, PharmacometricsNpdeNumericMode, PharmacometricsNpdeDevice.
+// Its arrays: observed (F32); simulated (F32); ids (I32).
+// Its options: PharmacometricsNpdeDecorrMethod, PharmacometricsNpdeLloq, PharmacometricsNpdeCensMethod, PharmacometricsNpdeTies, PharmacometricsNpdeIpred, PharmacometricsNpdeRandomState, PharmacometricsNpdeNumericMode, PharmacometricsNpdeDevice.
 // It returns the function's outputs by name: npde (array), npd (array), pde (array), pd (array), npde_tests (array), npd_tests (array).
 //
 // Arrays:
 //   - observed: The observed values, one for each record.
 //   - simulated: The simulated values, one row for each replicate and one column for each record.
 //   - ids: The subject of each record.
-//   - ipred: The individual prediction of each record, which cens_method='ipred' needs.
 //
 // Outputs:
 //   - npde: Normalised prediction distribution errors; NaN for an observation below lloq (omitted,
@@ -37472,8 +37579,8 @@ func PharmacometricsVpcDeviceNone() Option { return With("device", None()) }
 //   - npde_tests: n, mean, variance, skewness, kurtosis, t_statistic, p_mean, p_variance,
 //     w_statistic, p_normality, p_global of npde (Python: a dict of floats by those names).
 //   - npd_tests: The same eleven values of npd.
-func PharmacometricsNpde(observed Array, simulated Array, ids Array, ipred Array, opts ...Option) (Outputs, error) {
-	return fnPharmacometricsNpde.call([]fnArray{{"observed", observed, 1}, {"simulated", simulated, 2}, {"ids", ids, 1}, {"ipred", ipred, 1}}, opts)
+func PharmacometricsNpde(observed Array, simulated Array, ids Array, opts ...Option) (Outputs, error) {
+	return fnPharmacometricsNpde.callNumbers([]fnArray{{"observed", observed, 1}, {"simulated", simulated, 2}, {"ids", ids, 1}}, opts)
 }
 
 // PharmacometricsNpdeDecorrMethod sets decorr_method: 'cholesky'; 'inverse', the inverse of the covariance's symmetric square root; or 'polar', the same matrix: the symmetric factor of the polar decomposition of the Cholesky factor is that square root. Default: 'cholesky'.
@@ -37490,6 +37597,9 @@ func PharmacometricsNpdeCensMethod(v string) Option { return With("cens_method",
 
 // PharmacometricsNpdeTies sets ties: True: a discrepancy is a whole number of replicates over their count. False: it is drawn uniformly between that and the next, so that no two are tied. Default: True.
 func PharmacometricsNpdeTies(v bool) Option { return With("ties", Bool(v)) }
+
+// PharmacometricsNpdeIpred sets ipred, an array (F32): The individual prediction of each record, which cens_method='ipred' needs.
+func PharmacometricsNpdeIpred(a Array) Option { return withArray("ipred", a) }
 
 // PharmacometricsNpdeRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the draws of ties=False and cens_method='cdf': None (0) or an int. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func PharmacometricsNpdeRandomState(v Value) Option { return With("random_state", v) }
@@ -38764,8 +38874,8 @@ func ResampleResampleIndicesDevice(v string) Option { return With("device", Str(
 func ResampleResampleIndicesDeviceNone() Option { return With("device", None()) }
 
 // ResampleResample is resample.resample: Resample an array along its first axis (sklearn.utils.resample's parameters; one array a call: the same random_state gives every array the same rows).
-// Its arrays: arrays (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text); stratify (labels, nil: not given); sampleWeight (F64, nil: not given).
-// Its options: ResampleResampleReplace, ResampleResampleNSamples, ResampleResampleRandomState, ResampleResampleNumericMode, ResampleResampleDevice.
+// Its arrays: arrays (a named list: each item {Name, Array}, Name "" an unnamed item, F32/F64/I32/I64/U8/I8/I16/U16/U32/U64/F16/BF16/C64/C128/BOOL/DATETIME_NS/DATETIME/text).
+// Its options: ResampleResampleReplace, ResampleResampleNSamples, ResampleResampleRandomState, ResampleResampleStratify, ResampleResampleSampleWeight, ResampleResampleNumericMode, ResampleResampleDevice.
 // It returns the function's outputs by name: resampled (data; one unnamed array given: the array itself). A list output's items are Items(name).
 //
 // Arrays:
@@ -38777,27 +38887,16 @@ func ResampleResampleIndicesDeviceNone() Option { return With("device", None()) 
 //     "resampled" as a list in their order, and ONE array answers as itself. A table's columns may
 //     be given by name (keys "arrays.<column>"): each answers "resampled.<column>". None given: no
 //     output.
-//   - stratify: Class labels, one a row (numbers or texts; a matrix: each distinct row is a class).
-//     The draw is then shared over the classes in proportion to their rows, each class's share
-//     drawn from its own rows and the whole put in a random order: a class gets the whole part of
-//     its share, and the rows left over go to the largest remainders, the lower class first where
-//     two are equal (scikit-learn picks among equal ones at random). None (the default): no
-//     classes.
-//   - sample_weight: How likely each row is to be drawn, in proportion, not negative; with
-//     replace=True and without stratify only, as in scikit-learn. A weight below about 5e-10 of the
-//     largest may count as 0. None (the default): every row alike.
 //
 // Outputs:
 //   - resampled: The resampled arrays: a list in the given order (one array given unnamed: that
 //     array itself; columns given by name: a mapping by column), each its n_samples drawn rows in
 //     its own dtype and rank ((m,) for a vector, (m, c) for a matrix, (m, ...) for a higher rank),
 //     the same rows for every array.
-func ResampleResample(arrays []NamedArray, stratify Array, sampleWeight Array, opts ...Option) (Outputs, error) {
-	arrays_ := make([]fnArray, 0, 3)
+func ResampleResample(arrays []NamedArray, opts ...Option) (Outputs, error) {
+	arrays_ := make([]fnArray, 0, 1)
 	arrays_ = appendNamed(arrays_, "arrays", arrays, rankAsGiven)
-	arrays_ = append(arrays_, fnArray{"stratify", stratify, rank1or2})
-	arrays_ = append(arrays_, fnArray{"sample_weight", sampleWeight, 1})
-	return fnResampleResample.call(arrays_, opts)
+	return fnResampleResample.callNumbers(arrays_, opts)
 }
 
 // ResampleResampleReplace sets replace: Draw with replacement (Python's truthiness). Default: True.
@@ -38811,6 +38910,12 @@ func ResampleResampleNSamplesNone() Option { return With("n_samples", None()) }
 
 // ResampleResampleRandomState sets random_state (int|estimator: give a Value, such as Int, Float, Str, Dict or None): Seed. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: 0.
 func ResampleResampleRandomState(v Value) Option { return With("random_state", v) }
+
+// ResampleResampleStratify sets stratify, an array (labels): Class labels, one a row (numbers or texts; a matrix: each distinct row is a class). The draw is then shared over the classes in proportion to their rows, each class's share drawn from its own rows and the whole put in a random order: a class gets the whole part of its share, and the rows left over go to the largest remainders, the lower class first where two are equal (scikit-learn picks among equal ones at random). None (the default): no classes.
+func ResampleResampleStratify(a Array) Option { return withArray("stratify", a) }
+
+// ResampleResampleSampleWeight sets sample_weight, an array (F64): How likely each row is to be drawn, in proportion, not negative; with replace=True and without stratify only, as in scikit-learn. A weight below about 5e-10 of the largest may count as 0. None (the default): every row alike.
+func ResampleResampleSampleWeight(a Array) Option { return withArray("sample_weight", a) }
 
 // ResampleResampleNumericMode sets numeric_mode: Numeric mode of this call: None or this library's own. One of 'fast', 'identical'. Default: None.
 func ResampleResampleNumericMode(v string) Option { return With("numeric_mode", Str(v)) }
@@ -39096,23 +39201,14 @@ func ModelsSafetensorsWidenF16Device(v string) Option { return With("device", St
 func ModelsSafetensorsWidenF16DeviceNone() Option { return With("device", None()) }
 
 // WoeBinning is woe_binning: Optimal weight-of-evidence binning of every feature against a binary target (optbinning's OptimalBinning per column).
-// Its arrays: x (F32); y (labels); specialCodes (F32, nil: not given); userSplits (F32, nil: not given); userSplitsFixed (BOOL, nil: not given).
-// Its options: WoeBinningDtype, WoeBinningPrebinningMethod, WoeBinningMaxNPrebins, WoeBinningMinPrebinSize, WoeBinningMinNBins, WoeBinningMaxNBins, WoeBinningMinBinSize, WoeBinningMaxBinSize, WoeBinningMinBinNNonevent, WoeBinningMaxBinNNonevent, WoeBinningMinBinNEvent, WoeBinningMaxBinNEvent, WoeBinningMonotonicTrend, WoeBinningMinEventRateDiff, WoeBinningCatCutoff, WoeBinningDivergence, WoeBinningSolver, WoeBinningMaxPvalue, WoeBinningGamma, WoeBinningCatUnknown, WoeBinningClassWeight, WoeBinningOutlierDetector, WoeBinningSplitDigits, WoeBinningOutlierParams, WoeBinningMaxPvaluePolicy, WoeBinningMipSolver, WoeBinningTimeLimit, WoeBinningVerbose, WoeBinningDevice.
+// Its arrays: x (F32); y (labels); specialCodes (F32, nil: not given).
+// Its options: WoeBinningDtype, WoeBinningPrebinningMethod, WoeBinningMaxNPrebins, WoeBinningMinPrebinSize, WoeBinningMinNBins, WoeBinningMaxNBins, WoeBinningMinBinSize, WoeBinningMaxBinSize, WoeBinningMinBinNNonevent, WoeBinningMaxBinNNonevent, WoeBinningMinBinNEvent, WoeBinningMaxBinNEvent, WoeBinningMonotonicTrend, WoeBinningMinEventRateDiff, WoeBinningCatCutoff, WoeBinningDivergence, WoeBinningSolver, WoeBinningMaxPvalue, WoeBinningGamma, WoeBinningUserSplits, WoeBinningCatUnknown, WoeBinningClassWeight, WoeBinningOutlierDetector, WoeBinningSplitDigits, WoeBinningOutlierParams, WoeBinningUserSplitsFixed, WoeBinningMaxPvaluePolicy, WoeBinningMipSolver, WoeBinningTimeLimit, WoeBinningVerbose, WoeBinningDevice.
 // It returns the function's outputs by name: n_features (data), max_n_bins (data), dtype (data), n_bins (data), n_prebins (data), n_valid (data), splits (data), n_splits (data), categories (data), category_bins (data), n_categories (data), status (data), monotonic_trend (data), count (data), event (data), non_event (data), event_rate (data), woe (data), iv (data), js (data), total_iv (data), total_js (data), _binning (data).
 //
 // Arrays:
 //   - X: The records, one row each and one column per feature.
 //   - y: The binary target of each record; the larger label is the event.
 //   - special_codes: Values kept in a bin of their own; None for none.
-//   - user_splits: The prebins, in place of prebinning_method's; None for its own. For numerical
-//     features the split points, a flat list; for categorical ones the groups of categories, one
-//     row a group, a shorter group filled up with NaN (a flat list: each category a group of its
-//     own). A category in no group goes to the others bin, and one given twice is refused. The
-//     groups stand in the order of their event rates, equal ones as given. Every feature uses the
-//     same ones, at most 256 prebins.
-//   - user_splits_fixed: One boolean a split of user_splits (a group of categories: the split after
-//     it): True keeps the split in the binning. A fixed split beside a prebin without events or
-//     without non-events is refused.
 //
 // Outputs:
 //   - n_features: The number of features.
@@ -39149,8 +39245,8 @@ func ModelsSafetensorsWidenF16DeviceNone() Option { return With("device", None()
 //   - total_js: Each feature's Jensen-Shannon divergence (n_features,).
 //   - _binning: The fitted binning's words, (w, n_features), column per feature: the binning
 //     argument of woe_transform, select_features_by_iv, scorecard_points and scorecard_score.
-func WoeBinning(x Array, y Array, specialCodes Array, userSplits Array, userSplitsFixed Array, opts ...Option) (Outputs, error) {
-	return fnWoeBinning.call([]fnArray{{"X", x, rank1or2}, {"y", y, 1}, {"special_codes", specialCodes, 1}, {"user_splits", userSplits, rank1or2}, {"user_splits_fixed", userSplitsFixed, 1}}, opts)
+func WoeBinning(x Array, y Array, specialCodes Array, opts ...Option) (Outputs, error) {
+	return fnWoeBinning.callNumbers([]fnArray{{"X", x, rank1or2}, {"y", y, 1}, {"special_codes", specialCodes, 1}}, opts)
 }
 
 // WoeBinningDtype sets dtype (str|None|list: give a Value, such as Int, Float, Str, Dict or None): The type of every feature, 'numerical' (None is the same) or 'categorical', or one type per feature (a list of them). One of 'numerical', 'categorical'. Default: 'numerical'.
@@ -39231,6 +39327,9 @@ func WoeBinningMaxPvalue(v Value) Option { return With("max_pvalue", v) }
 // WoeBinningGamma sets gamma (int|float: give a Value, such as Int, Float, Str, Dict or None): Regularization against dominating bins, >= 0: the binning maximizes the total IV minus gamma times the largest bin's share of the binned records less the smallest bin's (0: the total IV alone). total_iv is the IV without that term. With gamma above 0 the search takes at most 1048576 steps, whatever the device; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'. Default: 0.
 func WoeBinningGamma(v Value) Option { return With("gamma", v) }
 
+// WoeBinningUserSplits sets user_splits, an array (F32): The prebins, in place of prebinning_method's; None for its own. For numerical features the split points, a flat list; for categorical ones the groups of categories, one row a group, a shorter group filled up with NaN (a flat list: each category a group of its own). A category in no group goes to the others bin, and one given twice is refused. The groups stand in the order of their event rates, equal ones as given. Every feature uses the same ones, at most 256 prebins.
+func WoeBinningUserSplits(a Array) Option { return withArray("user_splits", a) }
+
 // WoeBinningCatUnknown sets cat_unknown (int|float|None: give a Value, such as Int, Float, Str, Dict or None): What woe_transform answers for a category that was not in the fit. None: the weight of evidence of the mean event rate, 0, for the metric 'woe'; the mean event rate for 'event_rate'; -1 for 'indices'. For the metric 'indices' and for scorecard_score the value is read as a row of the table and must be a whole number: scorecard_score adds that row's points, and the missing row's for None or -1. Needs a categorical feature. Default: None.
 func WoeBinningCatUnknown(v Value) Option { return With("cat_unknown", v) }
 
@@ -39251,6 +39350,9 @@ func WoeBinningSplitDigitsNone() Option { return With("split_digits", None()) }
 
 // WoeBinningOutlierParams sets outlier_params (dict|None: give a Value, such as Int, Float, Str, Dict or None): The detector's own parameters. For 'range': 'interval_length' (default 0.5), 'k' (default 1.5) and 'method', 'ETI' (the default: an interval with equal tails, its ends linear percentiles) or 'HDI' (the shortest interval: of the intervals from a sorted value to the one interval_length times the count, rounded up, further on, the first shortest). For 'zscore': 'threshold' (default 3.5). Default: None.
 func WoeBinningOutlierParams(v Value) Option { return With("outlier_params", v) }
+
+// WoeBinningUserSplitsFixed sets user_splits_fixed, an array (BOOL): One boolean a split of user_splits (a group of categories: the split after it): True keeps the split in the binning. A fixed split beside a prebin without events or without non-events is refused.
+func WoeBinningUserSplitsFixed(a Array) Option { return withArray("user_splits_fixed", a) }
 
 // WoeBinningMaxPvaluePolicy sets max_pvalue_policy: Which bins max_pvalue compares: 'consecutive' each bin with the next, 'all' every two bins. 'all' is found by an exact search over the binnings, which takes at most 1048576 steps; past them the best binning found is returned and status is 'FEASIBLE', not 'OPTIMAL'. One of 'consecutive', 'all'. Default: 'consecutive'.
 func WoeBinningMaxPvaluePolicy(v string) Option { return With("max_pvalue_policy", Str(v)) }
@@ -39600,7 +39702,7 @@ func LogisticConfIntDeviceNone() Option { return With("device", None()) }
 
 // SdeSdeint is sde.sdeint: Solve a stochastic differential equation dy = f(t, y) dt + g(t, y) dW from y(ts[0]) = y0 and answer its paths at the times ts (torchsde's sdeint), float32. f and g are mojolearn.optimize.UserObjective objects over saved mojolearn.ops programs whose first input is t (one value), whose second is y (d values) and whose others are args' numbers; f answers the drift, d values, and g the diffusion: d values for diagonal or scalar noise, d * m values, a row a component, for the others. y0 of shape (paths, d) solves that many paths at once, in parallel, each with its own Brownian motion. Returns ys, (len(ts), d) or (len(ts), paths, d), the first row y0. The strong order of a method, the power of dt by which the distance to the exact solution on the same Brownian path falls: 'euler' 1/2 (1 for additive noise); 'milstein' 1 for diagonal, scalar and commutative noise; 'srk' 1.5, for diagonal, scalar and additive noise; 'midpoint', 'heun' and 'euler_heun' 1, or 1/2 for general noise. For general noise 'milstein' forms the integrals of one channel against another from levy_steps pieces of the path: its error is a fraction of 'euler""s, of about 1 / sqrt(levy_steps), but at a fixed levy_steps its strong order stays 1/2; order 1 needs levy_steps to grow as 1 / dt. THE PATH is a function of random_state, the path's number and the ends of ts: another dt, another method, adaptive steps or more times between the same ends ask the same Brownian path at other times, so their answers can be compared path by path, and brownian_interval answers the path itself. mcrisk.simulate_gbm, simulate_ou and simulate_heston draw from streams of their own: the same random_state gives other paths there. The same call gives the same bits on every device. dt a power of two of the length of ts takes the fewest draws. With adaptive=True a step is judged by two of its halves on the same path and tried again on the same path when it is refused; methods of strong order 1/2 are refused there, since their steps, chosen along the path, can converge to another equation's solution. In a recording mojolearn.ops Session ys carries gradients with respect to y0 and args, the exact derivative of the steps taken (sdeint_vjp). Example: dy = y / 2 dt + y dW from 1, whose solution is exp(W(t)): sdeint(f, g, [1.0], [0, 1], method='milstein', dt=1/1024) ends near exp(W) with W from brownian_interval(0, 1, t0=0, t1=1). Differences from torchsde: f, g, noise_type and sde_type are arguments and not one object's; the steps end on the times of ts, where torchsde interpolates between steps; 'milstein' takes general noise. Raises ValueError for a method of the other calculus, times that do not increase, a g that reads y for additive noise, and programs of other sizes.
 // Its arrays: y0 (F32); ts (F64); args (F32, nil: not given).
-// Its options: SdeSdeintF, SdeSdeintG, SdeSdeintNoiseType, SdeSdeintSdeType, SdeSdeintMethod, SdeSdeintDt, SdeSdeintAdaptive, SdeSdeintRtol, SdeSdeintAtol, SdeSdeintDtMin, SdeSdeintLevySteps, SdeSdeintRandomState, SdeSdeintFullOutput, SdeSdeintNumericMode, SdeSdeintDevice.
+// Its options: SdeSdeintF, SdeSdeintG, SdeSdeintNoiseType, SdeSdeintSdeType, SdeSdeintMethod, SdeSdeintDt, SdeSdeintAdaptive, SdeSdeintRtol, SdeSdeintAtol, SdeSdeintDtMin, SdeSdeintLevySteps, SdeSdeintCheckpointEvery, SdeSdeintRandomState, SdeSdeintFullOutput, SdeSdeintNumericMode, SdeSdeintDevice.
 // It returns the function's outputs by name: ys (data), steps (data), rejected (data).
 //
 // Arrays:
@@ -39664,6 +39766,12 @@ func SdeSdeintLevySteps(v int64) Option { return With("levy_steps", Int(v)) }
 // SdeSdeintLevyStepsNone sets levy_steps to None.
 func SdeSdeintLevyStepsNone() Option { return With("levy_steps", None()) }
 
+// SdeSdeintCheckpointEvery sets checkpoint_every: For the gradient: how many steps apart the states of a path are kept; those between are made again from the kept ones by the solver's own step, on the same Brownian path. None keeps every state. With k, a path of R states holds about R / k + k of them, fewest near the square root of R, for fewer than R more steps. The gradients are the same for every value. The solve itself keeps no state and does not read it. Default: None.
+func SdeSdeintCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
+
+// SdeSdeintCheckpointEveryNone sets checkpoint_every to None.
+func SdeSdeintCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
+
 // SdeSdeintRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func SdeSdeintRandomState(v Value) Option { return With("random_state", v) }
 
@@ -39684,7 +39792,7 @@ func SdeSdeintDeviceNone() Option { return With("device", None()) }
 
 // SdeSdeintVjp is sde.sdeint_vjp: The gradient of a number in y0 and args, given its gradient in the answer of sdeint: the vector-Jacobian product of the solve, float32. The arguments are sdeint's, with grad_ys, of the shape of its answer. The solve is made again with its states kept, then every step is taken backward by the exact derivative of the scheme (the discrete adjoint), 'milstein""s second derivatives of g included; the Brownian path is asked again, never stored, so the backward pass meets the noise of the forward one. Adaptive steps are differentiated as they were taken, their lengths held. Returns (grad_y0, grad_args): grad_y0 has y0's shape; grad_args holds a row a path, whose sum is the gradient of the args all paths share, and is absent without args. The memory is every state of the solve, 4 d bytes a step and path (two states a step with adaptive=True), and nothing of the noise: a long solve is made lighter by a longer dt, or by taking its paths in several calls. Example: for dy = a y dt + b y dW by 'euler' with two steps, ys[-1] = y0 A B with A = 1 + a h + b W1 and B = 1 + a h + b W2, and grad_ys = [[0], [1]] gives grad_y0 = A B and grad_args = [y0 h (A + B), y0 (W1 B + W2 A)]. The times ts have no gradient: the path is a function of their ends.
 // Its arrays: y0 (F32); ts (F64); gradYs (F32); args (F32, nil: not given).
-// Its options: SdeSdeintVjpF, SdeSdeintVjpG, SdeSdeintVjpNoiseType, SdeSdeintVjpSdeType, SdeSdeintVjpMethod, SdeSdeintVjpDt, SdeSdeintVjpAdaptive, SdeSdeintVjpRtol, SdeSdeintVjpAtol, SdeSdeintVjpDtMin, SdeSdeintVjpLevySteps, SdeSdeintVjpRandomState, SdeSdeintVjpNumericMode, SdeSdeintVjpDevice.
+// Its options: SdeSdeintVjpF, SdeSdeintVjpG, SdeSdeintVjpNoiseType, SdeSdeintVjpSdeType, SdeSdeintVjpMethod, SdeSdeintVjpDt, SdeSdeintVjpAdaptive, SdeSdeintVjpRtol, SdeSdeintVjpAtol, SdeSdeintVjpDtMin, SdeSdeintVjpLevySteps, SdeSdeintVjpCheckpointEvery, SdeSdeintVjpRandomState, SdeSdeintVjpNumericMode, SdeSdeintVjpDevice.
 // It returns the function's outputs by name: grad_y0 (data), grad_args (data).
 //
 // Arrays:
@@ -39746,6 +39854,12 @@ func SdeSdeintVjpLevySteps(v int64) Option { return With("levy_steps", Int(v)) }
 
 // SdeSdeintVjpLevyStepsNone sets levy_steps to None.
 func SdeSdeintVjpLevyStepsNone() Option { return With("levy_steps", None()) }
+
+// SdeSdeintVjpCheckpointEvery sets checkpoint_every: For the gradient: how many steps apart the states of a path are kept; those between are made again from the kept ones by the solver's own step, on the same Brownian path. None keeps every state. With k, a path of R states holds about R / k + k of them, fewest near the square root of R, for fewer than R more steps. The gradients are the same for every value. The solve itself keeps no state and does not read it. Default: None.
+func SdeSdeintVjpCheckpointEvery(v int64) Option { return With("checkpoint_every", Int(v)) }
+
+// SdeSdeintVjpCheckpointEveryNone sets checkpoint_every to None.
+func SdeSdeintVjpCheckpointEveryNone() Option { return With("checkpoint_every", None()) }
 
 // SdeSdeintVjpRandomState sets random_state (int|None|estimator: give a Value, such as Int, Float, Str, Dict or None): The seed of the Brownian paths (torchsde's entropy). None is the fixed seed 0: the same call gives the same answer on every run and every device. Also takes a `RandomStream`: each call draws its next seed from the stream, so repeated calls differ in a reproducible sequence. Default: None.
 func SdeSdeintVjpRandomState(v Value) Option { return With("random_state", v) }
@@ -45440,20 +45554,19 @@ func SignalLombscargleModelDevice(v string) Option { return With("device", Str(v
 func SignalLombscargleModelDeviceNone() Option { return With("device", None()) }
 
 // SignalLombscargleFalseAlarmProbability is signal.lombscargle_false_alarm_probability: The false-alarm probability of Lomb-Scargle peak heights, as astropy's LombScargle.false_alarm_probability: the probability that noise alone gives a peak this high anywhere up to fmax. method: 'baluev' (default, a tight upper bound), 'davies', 'naive', 'single' (one frequency), or 'bootstrap', which draws the observations y anew n_bootstraps times and counts the series whose own highest peak is at least as high. normalization names what the power is: 'standard' (lombscargle(..., normalize=True, floating_mean=True)), z; 'model', z / (1 - z); 'log', -ln(1 - z); 'psd', z times half the sum of (y - mean)^2 / dy^2. fmax is angular unless frequency_unit='cycles'; dy are the observations' uncertainties (None: equal). Example: fap = lombscargle_false_alarm_probability(pgram.max(), t, 2 * pi * 5.0).
-// Its arrays: power (F64); x (F64); dy (F64, nil: not given); y (F64, nil: not given).
-// Its options: SignalLombscargleFalseAlarmProbabilityFmax, SignalLombscargleFalseAlarmProbabilityMethod, SignalLombscargleFalseAlarmProbabilityNormalization, SignalLombscargleFalseAlarmProbabilityFrequencyUnit, SignalLombscargleFalseAlarmProbabilityNBootstraps, SignalLombscargleFalseAlarmProbabilityRandomSeed, SignalLombscargleFalseAlarmProbabilityDevice.
+// Its arrays: power (F64); x (F64); dy (F64, nil: not given).
+// Its options: SignalLombscargleFalseAlarmProbabilityFmax, SignalLombscargleFalseAlarmProbabilityMethod, SignalLombscargleFalseAlarmProbabilityNormalization, SignalLombscargleFalseAlarmProbabilityFrequencyUnit, SignalLombscargleFalseAlarmProbabilityY, SignalLombscargleFalseAlarmProbabilityNBootstraps, SignalLombscargleFalseAlarmProbabilityRandomSeed, SignalLombscargleFalseAlarmProbabilityDevice.
 // It returns the function's outputs by name: false_alarm_probability (array).
 //
 // Arrays:
 //   - power: The peak heights, in the normalization named ('standard': in [0, 1]).
 //   - x: The observation times.
 //   - dy: The uncertainties of the observations.
-//   - y: The observations; method='bootstrap' needs them, the others do not read them.
 //
 // Outputs:
 //   - false_alarm_probability: The probability for each power.
-func SignalLombscargleFalseAlarmProbability(power Array, x Array, dy Array, y Array, opts ...Option) (Outputs, error) {
-	return fnSignalLombscargleFalseAlarmProbability.call([]fnArray{{"power", power, 1}, {"x", x, 1}, {"dy", dy, 1}, {"y", y, 1}}, opts)
+func SignalLombscargleFalseAlarmProbability(power Array, x Array, dy Array, opts ...Option) (Outputs, error) {
+	return fnSignalLombscargleFalseAlarmProbability.callNumbers([]fnArray{{"power", power, 1}, {"x", x, 1}, {"dy", dy, 1}}, opts)
 }
 
 // SignalLombscargleFalseAlarmProbabilityFmax sets fmax: The highest frequency searched (angular unless frequency_unit='cycles'). Required.
@@ -45471,6 +45584,9 @@ func SignalLombscargleFalseAlarmProbabilityNormalization(v string) Option {
 func SignalLombscargleFalseAlarmProbabilityFrequencyUnit(v string) Option {
 	return With("frequency_unit", Str(v))
 }
+
+// SignalLombscargleFalseAlarmProbabilityY sets y, an array (F64): The observations; method='bootstrap' needs them, the others do not read them.
+func SignalLombscargleFalseAlarmProbabilityY(a Array) Option { return withArray("y", a) }
 
 // SignalLombscargleFalseAlarmProbabilityNBootstraps sets n_bootstraps: How many series method='bootstrap' draws. Default: 1000.
 func SignalLombscargleFalseAlarmProbabilityNBootstraps(v int64) Option {

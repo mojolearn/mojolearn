@@ -17,7 +17,7 @@ __all__ = [
 class _TransformerBlock_backward(tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]):
     x: NDArray
 
-class _TransformerBlock_state_dict(tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]):
+class _TransformerBlock_state_dict(tuple[NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray, NDArray]): ...
 
 class TransformerBlock(_Estimator):
     """One Llama-shaped transformer decoder block, float32, with an explicit KV cache."""
