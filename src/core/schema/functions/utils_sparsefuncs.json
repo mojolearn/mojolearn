@@ -1,5 +1,6 @@
 {
   "module": "utils.sparsefuncs",
+  "declares": {"repeatable": ["mean_variance_axis", "incr_mean_variance_axis", "min_max_axis", "count_nonzero", "csc_median_axis_0"]},
   "source": "lane w818 (2026-12-24; docs/plans/CAPABILITY_AUDIT_2026-12-21.md, the numerical helpers of sklearn.utils): scikit-learn 1.9.1 sklearn/utils/sparsefuncs.py, names, parameters, order and return forms. Operations 12 .. 17 and 21 .. 23 of mojolearn.utils.functions.v1 (x_prep/utils_fn_entry.mojo).",
   "note": "scikit-learn takes a CSR or CSC matrix alone; these take a dense array too. A reduction of a sparse matrix is the dense matrix's, word for word: the program lays the matrix out in its own device words first, so rows times columns must be below 2**31. IN PLACE is the adapter's contract: the entry answers a new matrix. Python writes it back into the three arrays of the SciPy matrix given (python_in_place; python_capi _in_place_call) and returns nothing, as scikit-learn does; C, C++, Rust, Go, Mojo, Julia, R, MATLAB and Lean lend a sparse matrix read-only and return the changed one. The two swaps move a matrix' entries, one unit a word on the call's device; no value is changed. inplace_csr_column_scale, inplace_csr_row_scale, inplace_swap_row_csr and inplace_swap_row_csc are the same functions for one storage order.",
   "shared": {

@@ -1,5 +1,6 @@
 {
   "module": "cluster.vq",
+  "declares": {"repeatable": ["whiten", "vq"]},
   "source": "lane w780 (2026-12-23): SciPy 1.18.1's scipy.cluster.vq whiten, vq, kmeans and kmeans2 (scipy/cluster/vq/_vq_impl.py) with SciPy's names, signatures and return forms, on the typed entry x_cluster/vq_fn_entry.mojo (table mojolearn.vq.functions.v1, the cluster unit) over the cluster family's own primitives (x_cluster/vq_fn.mojo: the nearest center, the sums per center, the k-means++ rows). Searched before adding: KMeans and cluster.k_means stop on another rule and treat an empty cluster differently, metrics.pairwise_distances_argmin_min answers vq's question under scikit-learn's name and signature.",
   "note": "NECESSARY BESIDE KMeans (AGENTS.md 'No duplicates': names that return different answers): kmeans ends when the mean distance stops changing and drops a code without observations, kmeans2 runs a given number of steps and keeps one. float32 throughout (float64 and integer input is cast once); the draws are this library's own stream of the seed, and an unseeded call is the seed 0.",
   "functions": [

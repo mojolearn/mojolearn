@@ -1,5 +1,6 @@
 {
   "module": "neighbors",
+  "declares": {"repeatable": ["kneighbors_graph", "radius_neighbors_graph", "sort_graph_by_row_values"]},
   "source": "lane w520-s2 (2026-12-20, scikit-learn alignment against 1.9.1: sklearn/neighbors/_graph.py kneighbors_graph and radius_neighbors_graph): the two module functions scikit-learn has beside NearestNeighbors.kneighbors_graph / radius_neighbors_graph, a duplicate the reference itself has (AGENTS.md 'No duplicates': necessary). ONE BODY: x_neighbors/graph_fn_entry.mojo ops 15 and 16 make a NearestNeighbors member state on the column, fit X and run the method's own query (cluster/neighbors_member.mojo NB_QUERY_KNEIGHBORS_GRAPH / NB_QUERY_RADIUS_GRAPH), so the graph is the estimator's.",
   "note": "include_self=False is scikit-learn's X=None query: each row's own entry is left out (kneighbors_graph asks n_neighbors + 1 and drops it; radius_neighbors_graph queries the fitted rows). metric_params is the class's (lane w849), n_jobs is accepted and has no effect.",
   "functions": [

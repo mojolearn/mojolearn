@@ -1,5 +1,6 @@
 {
   "module": "svm",
+  "declares": {"repeatable": ["l1_min_c"]},
   "source": "lane w550-a3 (2026-12-20; ~/mojolearn-evidence/briefs-20261220b/w523-result.md task A3): scikit-learn 1.9.1's sklearn.svm.l1_min_c (sklearn/svm/_bounds.py :17). ONE BODY: each coded column's max_j |X'y_c| is the first correlation of the LARS body (x_linear/lars.mojo lars_fit, ALGO_LARS with max_iter 0 and no intercept on the column's x_linear entry, through x_linear/linear_fn_entry.mojo operation 7); the intercept column's |sum_i Y_ic| is exact from the class counts. Searched first: no function or class computed this bound (core/schema/functions/*.json, core/schema/linear_svm.json, logistic.json).",
   "note": "X float32 (the linear family's dtype); the bound is a float64 of the float32 correlations. The labels are read as numbers (float64): text labels are not taken.",
   "functions": [
