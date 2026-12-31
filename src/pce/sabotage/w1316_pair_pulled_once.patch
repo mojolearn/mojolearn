@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -430,4 +430,4 @@
+         var total = D64_ZERO
+         for l in range(outputs):  # small-loop(the outputs)
+-            var both = dadd(c[unsafe_offset=k * outputs + l], c[unsafe_offset=l * outputs + k])
++            var both = c[unsafe_offset=k * outputs + l]  # SABOTAGE w1316-pair-pulled-once
+             var each = a[unsafe_offset=j * outputs + l]

@@ -1,0 +1,9 @@
+diff --git a/pce/pce_fn_entry.mojo b/pce/pce_fn_entry.mojo
+--- a/pce/pce_fn_entry.mojo
++++ b/pce/pce_fn_entry.mojo
+@@ -388,4 +388,4 @@
+     var orders = List[Int]()
+     for d in range(variables):  # small-loop(the variables)
+-        var order = given[d if len(given) > 1 else 0]
++        var order = given[0]  # SABOTAGE w1316-first-order-for-all
+         if not (order >= 0.0 and order <= 1e9) or Float64(Int(order)) != order:

@@ -1,0 +1,9 @@
+diff --git a/pce/cells.mojo b/pce/cells.mojo
+--- a/pce/cells.mojo
++++ b/pce/cells.mojo
+@@ -601,4 +601,4 @@
+         var each: D64
+         comptime if KIND == 0:
+-            each = a[unsafe_offset=d * points + point]
++            each = a[unsafe_offset=point]  # SABOTAGE w1316-grid-first-variable
+         else:
