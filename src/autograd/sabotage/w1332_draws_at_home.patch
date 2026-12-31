@@ -1,7 +1,7 @@
 diff --git a/autograd/member_node.mojo b/autograd/member_node.mojo
 --- a/autograd/member_node.mojo
 +++ b/autograd/member_node.mojo
-@@ -1593,3 +1593,3 @@
+@@ -1595,3 +1595,3 @@
                        # (lane w1332: KernelDensity's and GaussianMixture's sample, queries)
 -                      or ((held.family == MEMBER_FAMILY_DENSITY or held.family == MEMBER_FAMILY_MIXTURE) and target.flags > 0))))
 +                      or ((held.family == MEMBER_FAMILY_DENSITY or held.family == MEMBER_FAMILY_MIXTURE) and target.flags < 0))))  # SABOTAGE w1332-draws-at-home

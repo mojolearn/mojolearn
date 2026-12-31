@@ -1,7 +1,7 @@
 diff --git a/mcrisk/copula_member.mojo b/mcrisk/copula_member.mojo
 --- a/mcrisk/copula_member.mojo
 +++ b/mcrisk/copula_member.mojo
-@@ -307,4 +307,4 @@
+@@ -308,4 +308,4 @@
          block = MEMBER_BLOCK_FAMILY + block
 -    if block == COPULA_BLOCK_SAMPLES and len(slot[].left) > 0 and call[].dst.home == MEMBER_HOME_HANDOFF:
 +    if block == COPULA_BLOCK_SAMPLES and len(slot[].left) > 1 and call[].dst.home == MEMBER_HOME_HANDOFF:  # SABOTAGE w1332-copula-draws-at-home

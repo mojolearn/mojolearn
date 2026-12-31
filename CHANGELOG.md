@@ -28,6 +28,10 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
   `mish`, `prelu`, `pow` of two tensors, `minimum`, `maximum`, `expand`, `pad`, `cumsum`, `lgamma` and `digamma`.
 - **Variational inference replays a model that is not elementwise once for all particles**: where the model's log density (or log
   prior) takes a particle's numbers as its first input, the program is mapped over the particles and the data is read once.
+- **`optimize.linprog` carries gradients for a batch of programs and in its bounds**, in a recorded session: the solutions and the least values
+  move with `c`, `A_ub`, `b_ub`, `A_eq`, `b_eq` and `bounds`, each problem by the constraints its own solution meets.
+- **Draws stay on the device**: in a session on a GPU, `KernelDensity.sample`, `GaussianMixture.sample` and the copulas' `rvs` leave their
+  points there for the next operation.
 - **On the CPU library, `Session.function` knows what a function writes and takes**: a tensor marked as complex pairs is accepted where
   the function takes complex numbers, and an array a function writes in place is refused unless the call marks it, as on a GPU.
 - **A sum or a mean with `dim=0` of a one-dimensional tensor in a saved program** is the sum of every element when a Session runs the
