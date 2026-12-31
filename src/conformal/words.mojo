@@ -508,3 +508,21 @@ def cw_aci_steps(scores: UP, sorted: UP, position: CP32, yhat: UP, n: Int, c: D6
         if window > 0 and held > window:
             cw_fen_add(tree, n, Int(position[unsafe_offset=t - window]), -1)
             held -= 1
+
+
+# ---------------------------------------------------------------- a label's class
+
+
+@always_inline
+def cw_label_code(classes: UP, k_classes: Int, x: D64) -> Int:
+    """The index of the label `x` among the ascending, distinct `classes`, by binary search on the exact number (either zero
+    is the class 0), or -1: no class."""
+    var lo = 0
+    var hi = k_classes
+    while lo < hi:  # small-loop(log2 K: binary search)
+        var mid = (lo + hi) // 2
+        if dlt(classes[unsafe_offset=mid], x):
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo if lo < k_classes and deq(classes[unsafe_offset=lo], x) else -1

@@ -1,0 +1,15 @@
+--- a/operators/pull.mojo
++++ b/operators/pull.mojo
+@@ -88,4 +88,4 @@
+         var scaled = plan.room(pairs, rows)
+         plan.put(ST_SCALE, pairs, rows, y, scaled, alpha=op_float(p, body))
+-        _pull(plan, p, body + 1, pairs, x, scaled, places, who)
++        _pull(plan, p, body + 1, pairs, x, y, places, who)  # SABOTAGE w1188-pull-unweighted: a A's gradient without a
+     elif kind == ON_SUM:
+@@ -121,5 +121,5 @@
+         var back = y
+         for step in range(times):  # driver-loop: over the factors of a power, the last applied first
+             plan.bounded(who)
+-            _pull(plan, p, body + 1, pairs, seen[times - 1 - step], back, places, who)
++            _pull(plan, p, body + 1, pairs, seen[0], back, places, who)  # SABOTAGE w1188-pull-unweighted: every factor at x itself
+             if step < times - 1:

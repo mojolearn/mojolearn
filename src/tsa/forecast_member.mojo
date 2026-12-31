@@ -1151,10 +1151,19 @@ def _import(slot: _SlotP, call: _CallP) raises:
         # without exog: an unset view), so the SAVE walk carries it empty; before (lane SFIX-RESTORE) its restore
         # refused it as "not a dense host float32 view". The completion checks every size against the scalars.
         var words = List[Float32]()
-        if call[].x.rows * call[].x.cols > 0:
+        var there = block == _BLOCK_SERIES and call[].x.home == MEMBER_HOME_HANDOFF
+        if call[].x.rows * call[].x.cols > 0 and not there:
             _dense(call[].x, MEMBER_F32, "a fitted block")
             words = _copy_f32(call[].x)
-        if block == _BLOCK_SERIES:
+        if there:
+            # (lane w1180c) an AutoARIMA model adopted from its search, whose series lies in a slot: a copy of the state's
+            # own, as its fit makes one
+            slot[].series = List[Float32]()
+            slot[].there = List[ArcPointer[MemberLeft]]()
+            slot[].there.append(ArcPointer(MemberLeft(member_handoff_copy(call[].route, call[].x))))
+            slot[].series_at = member_x_word(slot[].there[0][].slot.view())
+            slot[].series_count = call[].x.rows * call[].x.cols
+        elif block == _BLOCK_SERIES:
             slot[].series = words^
             slot[].series_at = 0
         elif block == _BLOCK_EXOG:
@@ -1200,7 +1209,7 @@ def _import(slot: _SlotP, call: _CallP) raises:
             raise Error("ValueError: ARIMA fitted exog dimensions disagree")
     # Borrowed blocks: the caller says whether it froze them (`call.classes`);
     # owned copies cannot change under a resident copy.
-    var borrowed = slot[].series_at != 0 or slot[].params_at != 0 or slot[].exog_at != 0
+    var borrowed = slot[].series_at > 0 or slot[].params_at != 0 or slot[].exog_at != 0
     slot[].frozen = not borrowed or call[].classes == 1
     # THE C FORM (module note; lane P3-M-FCST): an import completed with MEMBER_SERIES_MAJOR predicts in the public
     # form when a PREDICT comes without that flag (the Python door's hold passes it on every predict: unchanged)

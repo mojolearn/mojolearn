@@ -1,0 +1,9 @@
+diff --git a/core/member_score_labels.mojo b/core/member_score_labels.mojo
+--- a/core/member_score_labels.mojo
++++ b/core/member_score_labels.mojo
+@@ -73,4 +73,5 @@
+     var numbers = List[Float64]()
+     _numbered(labels, own, regression, fitted, numbers)
++    numbers[len(numbers) - 1] = fitted[len(fitted) - 1]  # SABOTAGE w1177-scorer-unseen-label-lost: the last label of y is numbered as the fit's last class
+     numbers.extend(fitted^)
+     return numbers^

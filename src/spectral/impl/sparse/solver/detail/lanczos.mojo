@@ -166,12 +166,9 @@ from checks.numerics import identical_mul
 
 
 from max.gpu import WARP_SIZE, block_dim, block_idx, thread_idx
-from std.memory import stack_allocation
 from std.math import sqrt as _fl_sqrt
 from std.sys.info import has_accelerator
 from core.accelerator_target import TARGET_HAS_APPLE_GPU
-from max.gpu.memory import AddressSpace
-from max.gpu.sync import barrier
 from max.gpu.host import DeviceBuffer, DeviceContext, HostBuffer
 from std.atomic import Atomic
 
@@ -197,7 +194,8 @@ from core.splitmix64 import splitmix64_finalizer
 from x_decomp.cells import F32Ptr
 from x_decomp.device import DevExec
 from spectral.impl.sparse.linalg.detail.laplacian import DeviceCoo
-from spectral.spmv_order import IDN_SPMV_LANES, SPMV_LANES
+from spectral.spmv_kernels import ID_SPMV_ROWS, ID_SPMV_TPB, id_spmv_lanes_kernel, spmv_kernel
+from spectral.spmv_order import IDN_SPMV_LANES
 from spectral.impl.sparse.solver.lanczos_types import (
     LanczosSolverConfig,
     LanczosStatus,
@@ -282,81 +280,7 @@ comptime LANCZOS_BETA_CLAMP = Float32(1e-6)
 # ---------------------------------------------------------------------------
 
 
-def spmv_kernel(
-    result: MutPointer[Float32, MutAnyOrigin],
-    indptr: MutPointer[Int32, MutAnyOrigin],
-    cols: MutPointer[Int32, MutAnyOrigin],
-    vals: MutPointer[Float32, MutAnyOrigin],
-    x: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """`cusparseSpMV(A, v) -> u` (`:304-313`): one thread per row, the
-    row's entries in their canonical (ascending column) order, `acc =
-    ftz(identical_mul_add(val, x[col], acc))` from `+0.0`. THE FIXED-ORDER
-    CONTRACTION of the matvec: a pure function of the row's bits and of
-    nothing about the launch."""
-    var r = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
-    if r >= Int(n_in):
-        return
-    var lo = Int(indptr.unsafe_load(r))
-    var hi = Int(indptr.unsafe_load(r + 1))
-    var acc = Float32(0.0)
-    for j in range(lo, hi):
-        acc = ftz(
-            identical_mul_add(
-                vals.unsafe_load(j), x.unsafe_load(Int(cols.unsafe_load(j))), acc
-            )
-        )
-    result.unsafe_store(r, acc)
-
-
-#: Rows a block of `id_spmv_lanes_kernel` serves (one lane group each).
-comptime ID_SPMV_ROWS = 8
-comptime ID_SPMV_TPB = SPMV_LANES * ID_SPMV_ROWS
-
-
-def id_spmv_lanes_kernel(
-    result: MutPointer[Float32, MutAnyOrigin],
-    indptr: MutPointer[Int32, MutAnyOrigin],
-    cols: MutPointer[Int32, MutAnyOrigin],
-    vals: MutPointer[Float32, MutAnyOrigin],
-    x: MutPointer[Float32, MutAnyOrigin],
-    n_in: Int32,
-):
-    """`spmv_kernel` in the lane order of `spectral/spmv_order.mojo`: one
-    thread per lane of a row (SPMV_LANES lanes, ID_SPMV_ROWS rows a block),
-    each a strided `fma` chain over the row's ascending entries, then the
-    row's lane 0 folds the SPMV_LANES lane sums in the fixed pairwise tree.
-    A pure function of the row's bits: the block shape only schedules."""
-    var part = stack_allocation[
-        ID_SPMV_TPB, Scalar[DType.float32], address_space = AddressSpace.SHARED
-    ]()
-    var t = Int(thread_idx.x)
-    var slot = t // SPMV_LANES
-    var lane = t % SPMV_LANES
-    var r = Int(block_idx.x) * ID_SPMV_ROWS + slot
-    var live = r < Int(n_in)
-    var acc = Float32(0.0)
-    if live:
-        var hi = Int(indptr.unsafe_load(r + 1))
-        var j = Int(indptr.unsafe_load(r)) + lane
-        while j < hi:
-            acc = ftz(
-                identical_mul_add(
-                    vals.unsafe_load(j), x.unsafe_load(Int(cols.unsafe_load(j))), acc
-                )
-            )
-            j += SPMV_LANES
-    part[unsafe_offset=t] = acc
-    barrier()
-    if live and lane == 0:
-        var base = slot * SPMV_LANES
-        var w = SPMV_LANES // 2
-        while w >= 1:
-            for l in range(w):
-                part[unsafe_offset=base + l] = ftz(part[unsafe_offset=base + l] + part[unsafe_offset=base + l + w])
-            w = w // 2
-        result.unsafe_store(r, part[unsafe_offset=base])
+# (the matrix-vector product's kernels: spectral/spmv_kernels.mojo)
 
 
 # TOMBSTONE: MOJOLEARN_C43_RESIDENT_NORMALIZATION (unmeasured opt-in arm) deleted 2026-11-15 by lane/expdel2-13-cluster (non-owner; owner expdel2-05-base); code recoverable at 7c24f5181f.

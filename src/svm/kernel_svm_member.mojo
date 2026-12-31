@@ -140,7 +140,7 @@ from core.member_abi import MEMBER_X_FP_WORDS  # w2-core-b: a tanimoto state tak
 from core.member_abi import MEMBER_DEVICE_X_FIT, MEMBER_DEVICE_X_PREDICT  # THE DEVICE HAND-OFF (lane w29-device-io)
 from core.member_abi import MEMBER_DEVICE_DST_CODES, MEMBER_DEVICE_DST_PREDICT
 from core.member_device_io import MemberBlockParts, member_handoff_block
-from core.member_handed_dst import MemberHandedDst
+from core.member_handed_dst import MemberHandedDst, member_second_there
 from core.member_predict_dst import member_call_at
 from core.member_device_io import member_is_handoff, member_handoff_enter, member_handoff_finite
 from core.member_abi import MEMBER_DEVICE_Y_FIT, MEMBER_DEVICE_W_FIT  # a fit's y and sample weights in slots (lane w1090f)
@@ -2079,6 +2079,8 @@ def _kernel_svm_member_whole(operation: Int, address: Int) raises -> Int:
             member_unsupported(_kind_name(kind), call[].flags)
         call[].out_cols = _outputs_of(svc_kind, k, ovo, call[].flags)
         call[].out_dtype = _dtype_of(svc_kind, k, ovo, call[].flags)
+        if call[].out_dtype == MEMBER_F64:
+            member_second_there(call)  # (lane w1184: the epilogue leaves them unrounded in a slot of float64 words)
         call[].classes = k if svc_kind else 0
         return 0
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
@@ -2109,7 +2111,8 @@ def _dst_open(call: _Call, operation: Int, left: MemberHandedDst) raises:
     if left.open_codes(call):  # (lane w1132b: an SVC's codes in an int32 slot, `_codes_left`)
         return
     left.refuse(_name(slot), _svc(slot) and operation == MEMBER_OP_PREDICT, query)
-    left.open_slot(call)
+    # (`wide`, lane w1184: the answers OUTPUTS says are float64)
+    left.open_slot(call, _dtype_of(_svc(slot), slot[].classes, slot[].params[13] != 0.0, operation) == MEMBER_F64)
 
 
 def _codes_left(state: Int) -> Int:

@@ -15,6 +15,7 @@ from ensemble.device_layout import device_has_nan_f32, upload_forest_x, forest_x
 from core.device_store import DeviceStore
 from core.fold_x_word import fold_x_slot
 from core.fold_x_device import fold_x_fill, fold_x_fill_i32  # (lane w1090d) a fit's y in a hand-off slot
+from core.fold_x_device import fold_x_fill_at  # lane w1177: an AdaBoost's starting weights in one
 from ensemble.dart_member import launch_dart_member_x, launch_dart_member_y
 from ensemble.ada_rounds import (
     AdaState,
@@ -1576,19 +1577,24 @@ def _rf_ada_open_stage(
     mut made: List[AdaState],
 ) raises:
     """The GIL-released body of `rf_ada_open_binding` (wave 8 run split):
-    the AdaBoost state's device buffers, into `made`."""
+    the AdaBoost state's device buffers, into `made`. Each of the three is host
+    words, or (lane w1177) the word of a slot, copied on the device: `wp` one
+    of float64 words."""
     var ctx = process_ctx[_DEVCTX_SLOT]()
     var dw = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_copy(dst_buf=dw, src_ptr=wp)
+    if Int(wp) < 0:
+        fold_x_fill_at(ctx, dw.create_sub_buffer[DType.float32](0, 2 * n), Int(wp), 0, 2 * n)
+    else:
+        ctx.enqueue_copy(dst_buf=dw, src_ptr=wp)
     var dc = ctx.enqueue_create_buffer[DType.int32](n if k > 0 else 1)
     var dv = ctx.enqueue_create_buffer[DType.float32](n if k == 0 else 1)
     if k > 0:
-        ctx.enqueue_copy(dst_buf=dc, src_ptr=MutPointer[Int32, MutUntrackedOrigin](unsafe_from_address=ya))
+        fold_x_fill_i32(ctx, dc, ya, n)
     else:
-        ctx.enqueue_copy(dst_buf=dv, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ya))
+        fold_x_fill(ctx, dv, ya, n)
     var dcw = ctx.enqueue_create_buffer[DType.float32](n if ca != 0 else 1)
     if ca != 0:
-        ctx.enqueue_copy(dst_buf=dcw, src_ptr=MutPointer[Float32, MutUntrackedOrigin](unsafe_from_address=ca))
+        fold_x_fill(ctx, dcw, ca, n)
     # the borrows end with this call
     ctx.synchronize()
     made.append(AdaState(n, k, dw^, dc^, dv^, dcw^, ca != 0))

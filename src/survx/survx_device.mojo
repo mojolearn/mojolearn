@@ -77,6 +77,8 @@ from survx.reads import (
     aft_read_body, csh_read_row, fg_read_body, aj_read_body, AJ_INTERPOLATE,
 )
 from core.fold_x_wide import fold_x_wide_fill
+from survx.rsf_grid_device import rsf_grid_device  # lane w1179: a random survival forest's y in a slot
+from survx.rsf_words import RUN_RSF_GRID
 
 comptime SURVX_TPB = 128
 comptime _SURVX_DEVCTX_SLOT = (
@@ -1203,5 +1205,8 @@ def survx_run_device(address: Int, count: Int) raises:
         return
     if r[unsafe_offset=0] == RUN_AJ_FIT:
         aj_fit_device(address, count)
+        return
+    if r[unsafe_offset=0] == RUN_RSF_GRID:
+        rsf_grid_device(process_ctx[_SURVX_DEVCTX_SLOT](), address, count)
         return
     survx_reads_device(address, count)

@@ -1,0 +1,7 @@
+diff --git a/ensemble/ensemble_member.mojo b/ensemble/ensemble_member.mojo
+--- a/ensemble/ensemble_member.mojo
++++ b/ensemble/ensemble_member.mojo
+@@ -10215,2 +10215,3 @@
+         x_up.slot = member_handoff_input(base.route, x, n, cols)
++        member_handoff_zeros(base.route, x_up.word(), n, cols)  # SABOTAGE w1196-host-block-cleared: the block that went up is zeros
+         plan.x = x_up.word()

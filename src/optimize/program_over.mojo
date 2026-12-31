@@ -7,7 +7,7 @@ the answers come back once. The program is a mojolearn.optimize.UserObjective's,
 evaluated in 64-bit words, so every device answers the same bits.
 
   WINDOWS, PLACES   one thread a window or place
-  LINES, ARRAYS     a thread an element of what a stage of the program writes. A stage (`_stages`) is a run of instructions that write
+  LINES, ARRAYS     a thread an element of what a stage of the program writes. A stage (`um_stages`) is a run of instructions that write
                     as many elements each and read one another's own elements only, so one launch runs them all; a sum of more
                     than PG_RUN terms is a stage of its own, a thread a run of it
   GROUPS            one thread a group whose evaluation holds at most PG_RUN words, side by side in launches of like sizes, so that
@@ -25,7 +25,7 @@ from optimize.fn_shared import opt_objective_plan_wide, opt_objective_record
 from optimize.host.host_quad import QuadHost
 from optimize.program_cells import (
     PG_FOLD, PG_GROUP, PG_GROUP_ANSWER, PG_GROUP_LOAD, PG_GROUP_WORDS, PG_LINE, PG_LOAD, PG_MEET, PG_PLACE, PG_RUN, PG_STEP,
-    PG_TERMS, PG_WINDOW, pg_runs,
+    PG_TERMS, PG_WINDOW,
 )
 from optimize.program_request import (
     PROGRAM_ARRAYS, PROGRAM_GROUPS, PROGRAM_LINES, PROGRAM_PLACES, PROGRAM_WINDOWS, PT_KEPT, ProgramRequest,
@@ -34,12 +34,10 @@ from optimize.quad_adaptive import QuadProgram
 from optimize.quad_column import QUAD_MOST_VALUES, QuadColumn
 from optimize.quad_fn_entry import _program, _words, quad_program_kept
 from optimize.quad_words import QuadArgs
-from usermodel.arith import int_word64, word_int
+from usermodel.arith import int_word64
 from usermodel.lower import um_plan_header
-from usermodel.words import (
-    UH_D, UH_INST, UH_NINST, UH_OUTN, UI_A, UI_B, UI_C, UI_DST, UI_K, UI_OP, UI_R, UI_SAC, UI_SAR, UI_SBC, UI_SBR, UI_WORDS,
-    UO_MATMUL, UO_REDUCE, um_is_binary,
-)
+from usermodel.stages import UmStage, um_runs, um_spare, um_stages
+from usermodel.words import UH_D, UH_OUTN
 
 
 def _integers(values: List[Int]) -> List[UInt64]:
@@ -57,84 +55,22 @@ def _wrong_inputs(r: ProgramRequest, d: Int, given: String, wanted: String) -> E
 # ---------------------------------------------------------------- an evaluation a thread an element
 
 
-@fieldwise_init
-struct _Stage(ImplicitlyCopyable, Movable):
-    """`count` instructions of a program from `first` on, each writing `elements` words from `into` on (the first one's), and an
-    element's operations. `terms` above 0: one long sum, of that many terms an element."""
-    var first: Int
-    var count: Int
-    var elements: Int
-    var into: Int
-    var work: Int
-    var terms: Int
-
-
-def _own_element(plans: List[UInt64], w: Int, rows_step: Int, cols_step: Int) -> Bool:
-    """Whether element e of what the instruction at word w writes reads element e of the operand of those two steps."""
-    return ((word_int(plans[w + UI_R]) == 1 or word_int(plans[w + rows_step]) == word_int(plans[w + UI_C]))
-            and (word_int(plans[w + UI_C]) == 1 or word_int(plans[w + cols_step]) == 1))
-
-
-def _follows(plans: List[UInt64], w: Int, into: Int) -> Bool:
-    """Whether the instruction at word w can run in the threads of the stage that writes the words from `into` on (the lowering
-    gives each instruction the words after the last one's): of those it reads its own element, and sums none."""
-    var op = word_int(plans[w + UI_OP])
-    var sums = op == UO_REDUCE or op == UO_MATMUL
-    if word_int(plans[w + UI_A]) >= into and (sums or not _own_element(plans, w, UI_SAR, UI_SAC)):
-        return False
-    if (um_is_binary(op) or op == UO_MATMUL) and word_int(plans[w + UI_B]) >= into:
-        return not sums and _own_element(plans, w, UI_SBR, UI_SBC)
-    return True
-
-
-def _stages(plans: List[UInt64], program: QuadProgram) -> List[_Stage]:
-    var found = List[_Stage]()
-    var at = program.at + word_int(plans[program.at + UH_INST])
-    for s in range(word_int(plans[program.at + UH_NINST])):  # small-loop(the program's instructions)
-        var w = at + s * UI_WORDS
-        var elements = word_int(plans[w + UI_R]) * word_int(plans[w + UI_C])
-        var terms = word_int(plans[w + UI_K])  # (0 but for a sum)
-        var last = len(found) - 1
-        if terms > PG_RUN:
-            found.append(_Stage(s, 1, elements, word_int(plans[w + UI_DST]), 0, terms))
-        elif (last >= 0 and found[last].terms == 0 and found[last].elements == elements
-              and _follows(plans, w, found[last].into)):
-            found[last].count += 1
-            found[last].work += 8 + 2 * terms
-        else:
-            found.append(_Stage(s, 1, elements, word_int(plans[w + UI_DST]), 8 + 2 * terms, 0))
-    return found^
-
-
-def _spare(stages: List[_Stage]) -> Int:
-    """The words an evaluation needs beside its own: the runs' sums of its longest sum."""
-    var most = 0
-    for s in range(len(stages)):  # small-loop(the program's stages)
-        var own = 0
-        var terms = stages[s].terms
-        while terms > PG_RUN:  # small-loop(the levels of a sum: at most three)
-            terms = pg_runs(terms)
-            own += stages[s].elements * terms
-        most = max(most, own)
-    return most
-
-
-def _evaluate[C: QuadColumn](mut c: C, stages: List[_Stage], program: QuadProgram, held: Int, count: Int) raises:
-    """`count` evaluations whose inputs stand in their words at `held`; the words `_spare` counts stand behind them."""
+def _evaluate[C: QuadColumn](mut c: C, stages: List[UmStage], program: QuadProgram, held: Int, count: Int) raises:
+    """`count` evaluations whose inputs stand in their words at `held`; the words `um_spare` counts stand behind them."""
     for s in range(len(stages)):  # driver-loop: over the program's stages
         var g = stages[s]
         if g.terms == 0:
             c.run[PG_STEP](count * g.elements, 0, g.work,
                            QuadArgs(i1=held, i4=g.elements, i5=program.slots, i6=g.first, i7=g.count, i9=program.at))
             continue
-        var runs = pg_runs(g.terms)
+        var runs = um_runs(g.terms)
         var at = held + count * program.slots
         c.run[PG_TERMS](count * g.elements * runs, 0, 2 * PG_RUN,
                         QuadArgs(i0=at, i1=held, i2=runs, i3=g.terms, i4=g.elements, i5=program.slots, i6=g.first,
                                  i9=program.at))
         while runs > 1:  # driver-loop: over the levels of a long sum, the last one's answer the instruction's
             var terms = runs
-            runs = pg_runs(terms)
+            runs = um_runs(terms)
             var to = at + count * g.elements * terms
             c.run[PG_MEET](count * g.elements * runs, 0, 8 + 2 * min(terms, PG_RUN),
                            QuadArgs(i0=at, i1=held + g.into if runs == 1 else to, i2=runs, i3=terms, i4=g.elements,
@@ -225,13 +161,13 @@ def _lines[C: QuadColumn](mut r: ProgramRequest) raises:
         raise Error("ValueError: " + r.where + ": the program of " + r.name + " answers " + String(program.outputs)
                     + " values; it must answer one for each element of a line, " + String(n))
     r.outputs = 1
-    var stages = _stages(plans, program)
+    var stages = um_stages[DType.uint64](plans, program.at)
     var c = C(plans^, r.device)
     var table_at = r.count
     var args_at = table_at + len(r.table)
     var out_at = args_at + len(r.args)
     var held = out_at + r.count
-    var each = program.slots + _spare(stages)
+    var each = program.slots + um_spare(stages)
     var together = max(min(QUAD_MOST_VALUES // each, r.units), 1)
     c.room(0, held + together * each)
     _elements(c, r, r.count)
@@ -272,7 +208,7 @@ def _arrays[C: QuadColumn](mut r: ProgramRequest) raises:
     var plans = List[UInt64]()
     var program = quad_program_kept(plan, wide, plans)
     r.outputs = 1
-    var stages = _stages(plans, program)
+    var stages = um_stages[DType.uint64](plans, program.at)
     var c = C(plans^, r.device)
     var args_at = n
     var tail = program.inputs - n
@@ -285,7 +221,7 @@ def _arrays[C: QuadColumn](mut r: ProgramRequest) raises:
             rows.append(Float64(r.modes[k]))
             rows.append(r.constant)
         rows.extend(Span(r.args))
-    c.room(0, held + program.slots + _spare(stages))
+    c.room(0, held + program.slots + um_spare(stages))
     _elements(c, r, n)
     c.put(args_at, _words(rows))
     for k in range(len(r.axes)):  # driver-loop: over the axes
@@ -329,7 +265,7 @@ def _groups[C: QuadColumn](mut r: ProgramRequest) raises:
     var plans = List[UInt64]()
     var rows = List[Int](capacity=PG_GROUP_WORDS * total)
     var launches = List[_Launch]()
-    var stages = List[List[_Stage]]()  # a launch's; none for one whose groups are a thread each
+    var stages = List[List[UmStage]]()  # a launch's; none for one whose groups are a thread each
     var room = 0  # the words of the evaluations of the largest launch of large groups
     var least = 0
     var last = -1
@@ -353,9 +289,9 @@ def _groups[C: QuadColumn](mut r: ProgramRequest) raises:
             if before < 0 or not alone or not launches[before].alone or program.slots > 2 * least:
                 launches.append(_Launch(k, k, program.slots, alone, program))
                 if alone:
-                    stages.append(List[_Stage]())
+                    stages.append(List[UmStage]())
                 else:
-                    stages.append(_stages(plans, program))
+                    stages.append(um_stages[DType.uint64](plans, program.at))
                 least = program.slots
             last = count
         var own = len(launches) - 1
@@ -368,7 +304,7 @@ def _groups[C: QuadColumn](mut r: ProgramRequest) raises:
     for k in range(len(launches)):  # driver-loop: over the launches
         var g = launches[k]
         if not g.alone:
-            var each = g.slots + _spare(stages[k])
+            var each = g.slots + um_spare(stages[k])
             room = max(room, max(min(QUAD_MOST_VALUES // each, g.last - g.first), 1) * each)
     var c = C(plans^, r.device)
     var places_at = r.count
@@ -393,7 +329,7 @@ def _groups[C: QuadColumn](mut r: ProgramRequest) raises:
             c.run[PG_GROUP](g.last - g.first, g.slots, 8 * g.slots,
                             QuadArgs(i0=0, i1=out_at, i2=rows_at, i3=passed_at, i4=g.first, i5=1))
             continue
-        var together = max(min(QUAD_MOST_VALUES // (g.slots + _spare(stages[k])), g.last - g.first), 1)
+        var together = max(min(QUAD_MOST_VALUES // (g.slots + um_spare(stages[k])), g.last - g.first), 1)
         var first = g.first
         while first < g.last:  # driver-loop: over the parts of the groups of one size (one unless they are huge)
             var count = min(together, g.last - first)

@@ -1,0 +1,8 @@
+diff --git a/core/member_score_there.mojo b/core/member_score_there.mojo
+--- a/core/member_score_there.mojo
++++ b/core/member_score_there.mojo
+@@ -220,3 +220,3 @@
+         var column = MemberLeft(member_handoff_new(route, y.rows, 1, y.dtype))
+-        var at: List[Int32] = [Int32(j)]
++        var at: List[Int32] = [Int32(0)]  # SABOTAGE w1196-second-labels-unread: every output is scored on the first column of labels
+         member_handoff_columns(route, y, at, column.slot.view(), 0, 1.0)

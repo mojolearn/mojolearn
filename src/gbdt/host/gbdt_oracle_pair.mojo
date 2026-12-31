@@ -127,12 +127,14 @@ def host_pair_groups(
     targets: List[Float32],
     row_weights: List[Float32],
     n_rows: Int,
+    whole: Bool = True,
 ) raises -> HostPairs:
     """`make_pairwise_group_buffers` + `pair_logit_group_setup_kernel`
     (`IDN_PAIRLOGIT_GROUP`): the group offsets, the grades, the group weight
     (the first row's weight; `row_weights` empty means 1), the per-row pair
     weights `ftz(w * count)` and the Float64 total of the per-group Float32
-    `w * pairs`, with the device setup's refusals in its order."""
+    `w * pairs`, with the device setup's refusals in its order; `whole`
+    False: its rule for one prefix of an Ordered fit (the total says 0)."""
     var n_groups = len(group_sizes)
     if n_groups < 1:
         raise Error("Cannot generate pairs for data without groups")
@@ -213,9 +215,11 @@ def host_pair_groups(
         pair_count += Float64(pairs_q)
         total += Float64(identical_mul(w, pairs_q))
         group_w.append(w)
-    if pair_count < 1.0:
+    if whole and pair_count < 1.0:
         raise Error("Target data is constant. Cannot generate pairs.")
-    if not (total > 0.0):
+    if not whole and not (total > 0.0):
+        total = 0.0
+    elif not (total > 0.0):
         raise Error(
             "Observation weights should be greater or equal zero. Total"
             " weight should be greater, than zero"

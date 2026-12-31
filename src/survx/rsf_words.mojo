@@ -71,6 +71,20 @@ comptime GW_LEN = 1
 comptime GI_T = 0
 comptime GI_LEN = 1
 
+# the grid and the codes of a y in a device slot (lane w1179): a request of the survx GPU image's one operation
+# (survx/survx_device.mojo `survx_run_device`; survx/rsf_grid_device.mojo), whose code is beside RUN_AJ_FIT's
+comptime RUN_RSF_GRID = 8
+comptime RGW_N = 1
+comptime RGW_Y = 2  # the slot's word: n rows of (event, time), float32
+comptime RGW_CODES = 3  # the word of a slot of n int32 codes, written
+comptime RGW_TIMES = 4  # host room for n float32 times, the first T written
+comptime RGW_INFO = 5  # a host word: T, or one of the two below
+comptime RGW_LEN = 6
+#: a row's event is not 0 or 1, or its time is not finite
+comptime RSF_GRID_REFUSED = -1
+#: no subject had the event
+comptime RSF_GRID_CENSORED = -2
+
 # ------------------------------------------------------------------------------------------------ fit
 comptime FW_N = 0
 comptime FW_D = 1

@@ -33,7 +33,7 @@ from core.soft_f64 import SF64_SIGN, SF64_ZERO, sf64_add, sf64_from_int, sf64_gt
 from xtrees.ops import APPLY_NOT_FINITE, WS_CHUNK, draw, stream_base
 from ensemble.device_missing import ForestMissingScan
 from core.device_plan import DevicePlan
-from core.fold_x_device import fold_x_fill
+from core.fold_x_device import fold_x_emit, fold_x_fill, fold_x_fill_at, fold_x_fill_i32, fold_x_here, fold_x_view
 from core.neural_context import process_ctx
 
 comptime OPS_TPB = 256
@@ -129,16 +129,21 @@ def gather_f32_device(
 ) raises:
     """`ops.gather_f32` on the device: the same cells, the same refusals
     (a bad row index first, then a bad column index), nothing written to
-    `dst` on a refusal."""
+    `dst` on a refusal. `src`, `rows` and `dst` are host words, or (lane w1177: an
+    AdaBoost.R2 round's drawn rows) the words of slots, a source read where it
+    lies when this queue may."""
     if n_rows <= 0 or n_cols <= 0:
         return
     var ctx = _ctx()
     var n_src = max(1, n_src_rows * n_src_cols)
-    var d_src = ctx.enqueue_create_buffer[DType.float32](n_src)
-    if n_src_rows * n_src_cols > 0:
-        ctx.enqueue_copy(dst_buf=d_src, src_ptr=src)
+    var lies = n_src_rows * n_src_cols > 0 and fold_x_here(ctx, Int(src))
+    var d_src = ctx.enqueue_create_buffer[DType.float32](1 if lies else n_src)
+    if lies:
+        d_src = fold_x_view(Int(src), n_src)
+    elif n_src_rows * n_src_cols > 0:
+        fold_x_fill(ctx, d_src, Int(src), n_src)
     var d_rows = ctx.enqueue_create_buffer[DType.int32](n_rows)
-    ctx.enqueue_copy(dst_buf=d_rows, src_ptr=rows)
+    fold_x_fill_i32(ctx, d_rows, Int(rows), n_rows)
     var d_cols = ctx.enqueue_create_buffer[DType.int32](n_cols)
     ctx.enqueue_copy(dst_buf=d_cols, src_ptr=cols)
     var d_flags = ctx.enqueue_create_buffer[DType.int32](3)
@@ -165,8 +170,7 @@ def gather_f32_device(
         d_dst.unsafe_ptr(),
         grid_dim=_blocks(n_rows * n_cols), block_dim=OPS_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=dst, src_buf=d_dst)
-    ctx.synchronize()
+    fold_x_emit(ctx, d_dst, Int(dst), n_rows * n_cols)  # (waits)
     _ = d_src^
     _ = d_rows^
     _ = d_cols^
@@ -421,13 +425,15 @@ def weighted_sample_device(
         raise Error("x_trees weighted_sample: weights must have a positive total")
     var ctx = _ctx()
     var d_w = ctx.enqueue_create_buffer[DType.uint64](n)
-    ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.unsafe_bitcast[UInt64]())
+    if Int(w) < 0:  # (lane w1177: weights in a slot of float64 words, core/fold_x_word.mojo `fold_x_wide_word`)
+        fold_x_fill_at(ctx, d_w.create_sub_buffer[DType.float32](0, 2 * n), Int(w), 0, 2 * n)
+    else:
+        ctx.enqueue_copy(dst_buf=d_w, src_ptr=w.unsafe_bitcast[UInt64]())
     var d_res = ctx.enqueue_create_buffer[DType.int32](max(1, n_draw))
     var d_cdf = ctx.enqueue_create_buffer[DType.uint64](n)
     weighted_sample_on(ctx, d_w, n, d_res, n_draw, seed, stream, d_cdf)
     if n_draw > 0:
-        ctx.enqueue_copy(dst_ptr=res, src_buf=d_res)
-        ctx.synchronize()
+        fold_x_emit(ctx, d_res, Int(res), n_draw)  # (host words, or a slot of int32 ones; waits)
     _ = d_w^
     _ = d_res^
     _ = d_cdf^
@@ -446,9 +452,29 @@ def weighted_sample_on(
     negative-weight flag and the total) for the refusals; `d_res` is not
     written on a refusal. (AdaBoost.R2's device rounds call this on the
     weights they keep resident; lane n5-prophet-adaboost-loops.)"""
+    weighted_cdf_on(ctx, d_w, n, d_cdf)
+    if n_draw > 0:
+        weighted_draw_on(ctx, d_w, d_cdf, n, d_res, n_draw, seed, stream)
+
+
+def weighted_draw_on(
+    ctx: DeviceContext, d_w: DeviceBuffer[DType.uint64], d_cdf: DeviceBuffer[DType.uint64], n: Int,
+    d_res: DeviceBuffer[DType.int32], n_draw: Int, seed: Int, stream: Int,
+) raises:
+    """`weighted_sample_on`'s n_draw > 0 draws over a cdf `weighted_cdf_on` built, queued only (lane w1177: a bag's members
+    draw by one cdf)."""
+    ctx.enqueue_function[ws_draw_kernel](
+        _dp(d_w), _dp(d_cdf), Int64(n), stream_base(seed, stream), Int64(n_draw), _dp(d_res),
+        grid_dim=_blocks(n_draw), block_dim=OPS_TPB,
+    )
+
+
+def weighted_cdf_on(
+    ctx: DeviceContext, d_w: DeviceBuffer[DType.uint64], n: Int, mut d_cdf: DeviceBuffer[DType.uint64],
+) raises:
+    """`weighted_sample_on`'s cdf of the weights `d_w` into `d_cdf`, and its two refusals; waits."""
     # borrowed handles of resident buffers; the kernels take mutable pointers
     var pw = d_w.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
-    var pres = d_res.unsafe_ptr().unsafe_mut_cast[True]().unsafe_origin_cast[MutAnyOrigin]()
     if n <= 0:
         raise Error("x_trees weighted_sample: weights must have a positive total")
     var n_chunks = ceildiv(n, WS_CHUNK)
@@ -490,12 +516,6 @@ def weighted_sample_on(
         raise Error("x_trees weighted_sample: weights must be nonnegative")
     if not sf64_gt(h_total.unsafe_ptr().unsafe_load(0), SF64_ZERO):
         raise Error("x_trees weighted_sample: weights must have a positive total")
-    if n_draw > 0:
-        ctx.enqueue_function[ws_draw_kernel](
-            pw, d_cdf.unsafe_ptr(), Int64(n), stream_base(seed, stream), Int64(n_draw),
-            pres,
-            grid_dim=_blocks(n_draw), block_dim=OPS_TPB,
-        )
     _ = d_a^
     _ = d_b^
     _ = d_flag^

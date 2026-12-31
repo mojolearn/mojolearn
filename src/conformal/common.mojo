@@ -51,6 +51,7 @@ from conformal.words import (
     cw_order_stat_low,
     cw_fold_of_position,
     cw_fold_key,
+    cw_label_code,
 )
 
 comptime F64P = MutPointer[Float64, MutUntrackedOrigin]
@@ -285,27 +286,22 @@ def first_not_positive(values: F64P, n: Int) -> Int:
 
 def codes_from_labels(labels: F64P, n: Int, classes: F64P, k_classes: Int, dst: F64P) -> Int:
     """dst[i] = the index of labels[i] in `classes` (ascending, distinct: a fitted classifier's `classes_`), by
-    binary search on the exact word; the first row whose label is not a class, or -1. Rows across the cores."""
+    binary search on the exact word (conformal/words.mojo `cw_label_code`, the device kernel's too); the first row whose
+    label is not a class, or -1. Rows across the cores."""
     if n < 1:
         return -1
     var units = tasks_for(n, n * 8)
     var chunk = host_predict_chunk(n, units)
     var firsts = List[Int](length=units, fill=-1)
     var fp = WP(unsafe_from_address=Int(firsts.unsafe_ptr()))
+    var lp = up(labels)
+    var cp = up(classes)
 
-    def find(unit: Int) {imm chunk, imm n, imm labels, imm classes, imm k_classes, imm dst, imm fp}:
+    def find(unit: Int) {imm chunk, imm n, imm lp, imm cp, imm k_classes, imm dst, imm fp}:
         for i in range(unit * chunk, min((unit + 1) * chunk, n)):  # this task's rows
-            var x = labels[unsafe_offset=i]
-            var lo = 0
-            var hi = k_classes
-            while lo < hi:  # small-loop(log2 K: binary search)
-                var mid = (lo + hi) // 2
-                if classes[unsafe_offset=mid] < x:
-                    lo = mid + 1
-                else:
-                    hi = mid
-            if lo < k_classes and classes[unsafe_offset=lo] == x:
-                dst[unsafe_offset=i] = Float64(lo)
+            var c = cw_label_code(cp, k_classes, lp[unsafe_offset=i])
+            if c >= 0:
+                dst[unsafe_offset=i] = Float64(c)
             elif fp[unsafe_offset=unit] < 0:
                 fp[unsafe_offset=unit] = i
 

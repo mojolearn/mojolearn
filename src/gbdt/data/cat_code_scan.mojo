@@ -117,17 +117,15 @@ def _scan_column(
     src: MutPointer[Float32, MutUntrackedOrigin],
     n_rows: Int,
     feature: Int,
-    want_codes: Bool,
-    mut codes_out: List[UInt32],
     lenient: Bool = False,
     src_on_device: Bool = False,
+    refusal: String = "",
 ) raises -> CatColumnScan:
-    var d_codes = ctx.enqueue_create_buffer[DType.uint32](
-        n_rows if want_codes and n_rows > 0 else 1
-    )
+    """`_scan_column_into` with no codes kept."""
+    var d_codes = ctx.enqueue_create_buffer[DType.uint32](1)
     return _scan_column_into(
-        ctx, src, n_rows, feature, want_codes, True, codes_out, d_codes,
-        lenient, src_on_device,
+        ctx, src, n_rows, feature, False, d_codes, lenient, src_on_device,
+        refusal,
     )
 
 
@@ -137,17 +135,17 @@ def _scan_column_into(
     n_rows: Int,
     feature: Int,
     want_codes: Bool,
-    want_host_codes: Bool,
-    mut codes_out: List[UInt32],
     mut d_codes: DeviceBuffer[DType.uint32],
     lenient: Bool = False,
     src_on_device: Bool = False,
+    refusal: String = "",
 ) raises -> CatColumnScan:
-    """`_scan_column` writing the codes into the caller's `d_codes` (at
-    least `n_rows` words when `want_codes`), so a caller can keep them
-    resident (lane cpu4-gbdt); `want_host_codes` also reads them back into
-    `codes_out`. `src_on_device`: `src` is a device column, read in place
-    (a non-owning view; the caller keeps it alive)."""
+    """Validate the column and find its largest code; with `want_codes`, the
+    codes into the caller's `d_codes` (at least `n_rows` words) and the
+    lowest absent one. `src_on_device`: `src` is a device column, read in
+    place (a non-owning view; the caller keeps it alive). `refusal` (lane
+    w1179): the caller's own words for a value that is no code, in place of
+    the ones that name its row."""
     if n_rows <= 0:
         return CatColumnScan(0, -1)
     var d_x: DeviceBuffer[DType.float32]
@@ -178,6 +176,8 @@ def _scan_column_into(
     ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_w)
     ctx.synchronize()
     var bad = h.unsafe_ptr().unsafe_load(0)
+    if bad != CAT_NO_ROW and refusal.byte_length() > 0:
+        raise Error(refusal)
     if bad != CAT_NO_ROW:
         # the host contract on the ONE offending value: same words, same row
         var value: Float32
@@ -224,12 +224,6 @@ def _scan_column_into(
             grid_dim=(_grid(n_codes), 1, 1),
             block_dim=(CAT_SCAN_TPB, 1, 1),
         )
-        if want_host_codes:
-            codes_out.resize(n_rows, UInt32(0))
-            ctx.enqueue_copy(
-                dst_ptr=codes_out.unsafe_ptr(),
-                src_buf=d_codes.create_sub_buffer[DType.uint32](0, n_rows),
-            )
         ctx.enqueue_copy(dst_ptr=h.unsafe_ptr(), src_buf=d_w)
         ctx.synchronize()
         var absent = h.unsafe_ptr().unsafe_load(2)
@@ -248,27 +242,14 @@ def cat_column_max_code(
     n_rows: Int,
     feature: Int,
     src_on_device: Bool = False,
+    refusal: String = "",
 ) raises -> Int:
     """The largest dense code in `src[0:n_rows]` (0 for an empty column),
-    refusing an invalid code as `dense_category_code` does."""
-    var unused = List[UInt32]()
+    refusing an invalid code as `dense_category_code` does (or in the words
+    of `refusal`)."""
     return _scan_column(
-        ctx, src, n_rows, feature, False, unused, False, src_on_device
+        ctx, src, n_rows, feature, False, src_on_device, refusal
     ).max_code
-
-
-def cat_column_codes(
-    ctx: DeviceContext,
-    src: MutPointer[Float32, MutUntrackedOrigin],
-    n_rows: Int,
-    feature: Int,
-    mut codes_out: List[UInt32],
-) raises -> CatColumnScan:
-    """Validate, convert to UInt32 codes (into `codes_out`, `n_rows` long),
-    and find the maximum and the lowest absent category, all on the device.
-    The codes come back to the host only because the CTR calcers still take
-    a host list."""
-    return _scan_column(ctx, src, n_rows, feature, True, codes_out)
 
 
 def cat_column_codes_device(
@@ -278,14 +259,15 @@ def cat_column_codes_device(
     feature: Int,
     mut d_codes: DeviceBuffer[DType.uint32],
     src_on_device: Bool = False,
+    refusal: String = "",
 ) raises -> CatColumnScan:
-    """`cat_column_codes` with the codes left ONLY on the device, in the
-    caller's `d_codes` (`n_rows` words), nothing read back but the three
+    """Validate, convert to UInt32 codes, and find the maximum and the
+    lowest absent category, all on the device: the codes are left there, in
+    the caller's `d_codes` (`n_rows` words), nothing read back but the three
     scan words (lane cpu4-gbdt, the tensor CTR fit)."""
-    var unused = List[UInt32]()
     return _scan_column_into(
-        ctx, src, n_rows, feature, True, False, unused, d_codes, False,
-        src_on_device,
+        ctx, src, n_rows, feature, True, d_codes, False, src_on_device,
+        refusal,
     )
 
 
@@ -300,7 +282,6 @@ def onehot_column_max_code(
     column, without the dense-code refusal (that scan never refused). A
     value at or past 2^31 (or +inf) returns 2^31 - 1, which the caller's
     255-category limit refuses."""
-    var unused = List[UInt32]()
     return _scan_column(
-        ctx, src, n_rows, column, False, unused, True, src_on_device
+        ctx, src, n_rows, column, True, src_on_device
     ).max_code

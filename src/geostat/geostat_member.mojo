@@ -69,6 +69,12 @@ before the member (core/schema/geostat.json "stages"). Views: X, y and the weigh
 casts them once, core/member_host_door.mojo); the member tests them finite itself (MEMBER_CAN_TEST_ROWS), in the
 door's words (bindings/admitted_family_door.mojo:259 "Input <name> contains NaN or infinity").
 
+A SESSION'S DATA (lane w1178). On a GPU both kinds take X and y, and a variogram its weights, from hand-off slots. A
+kriging fitted so keeps its points, values, drift rows, factor and statistics in slots of its own (`GeoArray`), which the
+requests read and write by their words, and execute leaves its two answers in slots (a masked grid's cells laid out there,
+`_masked_there`). A block read as numbers comes home once. A constructor's arrays and a RESTORE's are host words,
+and so is the state they make.
+
 The fitted state is OWNED here, in a process-wide store of fixed chunks (core/kmeans_member.mojo's store): a slot
 never moves once minted, so an operation runs on its slot without the store's lock (the lock covers mint, free and
 the handle lookup); one state is used by one thread at a time (the C library's THREADS rule). Serial by nature
@@ -94,6 +100,19 @@ from core.entry_table import entry_ref_call
 from core.host_finite_scan import host_all_finite_f32
 from core.cluster_member_words import member_words_take_f32, member_words_f32_slots
 from core.member_lent import member_matrix_slots, member_matrix_take_f32  # lane LENT: a lent model array
+from core.member_abi import (
+    MEMBER_DEVICE_DST_PREDICT, MEMBER_DEVICE_DST_TRANSFORM, MEMBER_DEVICE_W_FIT, MEMBER_DEVICE_X_FIT,
+    MEMBER_DEVICE_X_PREDICT, MEMBER_DEVICE_X_TRANSFORM, MEMBER_DEVICE_Y_FIT, MEMBER_I32,
+)
+from core.member_device_io import (
+    HANDED_NEGATIVE, HANDED_NONFINITE, HANDED_W_NEGATIVE, MemberHanded, MemberHandoff, member_handoff_columns,
+    member_handoff_copy, member_handoff_finite, member_handoff_home, member_handoff_input, member_handoff_marks,
+    member_handoff_new, member_handoff_route, member_handoff_rows, member_handoff_weight_marks, member_identity_columns, member_slot_of,
+    member_word_view, member_x_word,
+)
+from core.member_handed_dst import MemberHandedDst
+from core.member_kept import MemberKept, member_kept, member_kept_address, member_kept_part, member_kept_shown, member_kept_word
+from core.member_predict_dst import MemberLeft, member_handoff_floats, member_left_keep
 from geostat.native_abi import GEOSTAT_OP_DEVICE_RUN
 from geostat.run import (
     Words, ModelWords, FitRequest, EvalRequest, ExpFitRequest, PrepRequest, FactorRequest, PredictRequest,
@@ -120,7 +139,11 @@ from geostat.door_run import (
 # state, by such a model only
 from core.entry_table import EntryRef, entry_ref_word
 from core.member_route_rule import MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR
-from x_decomp.descriptor_schema import XD_EIGH, XD_LU_GESV, XD_OPERATION_COUNT
+from x_decomp.descriptor_mani_schema import XD_CAP_DEV_EIGH
+from x_decomp.descriptor_schema import (
+    XD_CAPABILITIES, XD_DEV_ALLOC, XD_DEV_EIGH_TO, XD_DEV_FREE, XD_DEV_FROM_LENT, XD_DEV_LU_GESV, XD_DEV_TO_LENT, XD_EIGH,
+    XD_LU_GESV, XD_OPERATION_COUNT,
+)
 from x_decomp.seam_linalg import seam_xd_table
 from core.member_schema_text import schema_repr_text
 from geostat.geostat_schema import (
@@ -203,6 +226,62 @@ comptime _WP = MutPointer[Float64, MutUntrackedOrigin]
 comptime _F32P = MutPointer[Float32, MutUntrackedOrigin]
 
 
+struct GeoArray(Copyable, Movable, Defaultable):
+    """One float32 array of a kriging object's state: host words, or (a fit whose X lay in a hand-off slot) a slot of the
+    state's own, which the requests read and write by its word (geostat/device.mojo `_in`, `_down`) and which comes home once,
+    into `home`, for a caller who reads the block as numbers. A copy of the value holds the same slot."""
+    var home: List[Float32]
+    var there: MemberKept
+
+    def __init__(out self):
+        self.home = List[Float32]()
+        self.there = MemberKept()
+
+    def __init__(out self, var values: List[Float32]):
+        self.home = values^
+        self.there = MemberKept()
+
+    def __init__(out self, var slot: MemberHandoff):
+        self.home = List[Float32]()
+        self.there = member_kept(slot^)
+
+    def lies_there(self) -> Bool:
+        return len(self.there) > 0
+
+    def at(self) -> Int:
+        """What a request reads or writes it by. Good while this value is held."""
+        return member_kept_word(self.there) if len(self.there) > 0 else Int(self.home.unsafe_ptr())
+
+    def count(self) -> Int:
+        if len(self.there) == 0:
+            return len(self.home)
+        return self.there[0][].slot.rows * self.there[0][].slot.cols
+
+
+def _array(route: DeviceRoute, there: Bool, rows: Int, cols: Int) raises -> GeoArray:
+    """rows x cols words for a request to write: zeros on the host, or a slot (nothing set)."""
+    if there:
+        return GeoArray(member_handoff_new(route, rows, cols))
+    return GeoArray(List[Float32](length=rows * cols, fill=Float32(0.0)))
+
+
+def _array_apart(route: DeviceRoute, a: GeoArray) raises -> GeoArray:
+    """The words of `a` again, in an array of their own."""
+    if a.lies_there():
+        return GeoArray(member_handoff_copy(route, a.there[0][].slot.view()))
+    return GeoArray(a.home.copy())
+
+
+def _array_head(route: DeviceRoute, mut a: GeoArray, count: Int) raises:
+    """`a` cut to its first `count` words."""
+    if not a.lies_there():
+        a.home.resize(count, Float32(0.0))
+    elif count == 0:
+        a = GeoArray()
+    else:
+        a = GeoArray(member_kept_part(route, a.there, 0, 1, count))
+
+
 struct GeoMemberSlot(Copyable, Movable, Defaultable):
     # the store's words (generation, live) are the cell's (core/member_store.mojo, lane store-rollout 2026-12-10)
     var est: Int
@@ -244,13 +323,13 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
     var gx: List[Float32]
     var gy: List[Float32]
     var gz: List[Float32]
-    var raw: List[Float32]
+    var raw: GeoArray
     # the general route's flags (geostat/items.mojo GEO_*), 0 the model's own route; the statistics asked for
     var geo_route: Int
     var statistics: Bool
-    var stat_delta: List[Float32]
-    var stat_sigma: List[Float32]
-    var stat_epsilon: List[Float32]
+    var stat_delta: GeoArray
+    var stat_sigma: GeoArray
+    var stat_epsilon: GeoArray
     # the kriging state every execute reads (the door's `_geo_*` fields)
     var n: Int
     var nu: Int
@@ -258,27 +337,27 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
     var n_spec: Int
     var aniso: Bool
     var offset: Float32
-    var pos: List[Float32]
-    var z: List[Float32]
+    var pos: GeoArray
+    var z: GeoArray
     # the data values as given (block + 4): kept apart only for SimpleKriging, whose `z` holds z - mean
-    var zin: List[Float32]
-    var fm: List[Float32]
+    var zin: GeoArray
+    var fm: GeoArray
     var cxy: List[Float32]
     var lags: List[Float32]
     var sv: List[Float32]
     # the data covariance's factor, kept from the first global execute (the door's `_geo_factor`)
     var has_factor: Bool
-    var lmat: List[Float32]
-    var gr: List[Float32]
-    var beta: List[Float32]
-    var la: List[Float32]
+    var lmat: GeoArray
+    var gr: GeoArray
+    var beta: GeoArray
+    var la: GeoArray
     # the last execute's outputs (read back as the RESULT's arrays right after the call)
     var out_rows: Int
     var out_cols: Int
     var out_rank: Int       # Python's rank of the outputs: 1 points, 2 a 2-D grid, 3 a 3-D grid
     var out_steps: Int      # rank 3: ny (the middle extent); else 0
-    var zout: List[Float32]
-    var sout: List[Float32]
+    var zout: GeoArray
+    var sout: GeoArray
 
     def __init__(out self):
         self.est = -1
@@ -314,36 +393,36 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
         self.gx = List[Float32]()
         self.gy = List[Float32]()
         self.gz = List[Float32]()
-        self.raw = List[Float32]()
+        self.raw = GeoArray()
         self.geo_route = 0
         self.statistics = False
-        self.stat_delta = List[Float32]()
-        self.stat_sigma = List[Float32]()
-        self.stat_epsilon = List[Float32]()
+        self.stat_delta = GeoArray()
+        self.stat_sigma = GeoArray()
+        self.stat_epsilon = GeoArray()
         self.n = 0
         self.nu = NU_THREE_HALVES
         self.m = 0
         self.n_spec = 0
         self.aniso = False
         self.offset = Float32(0.0)
-        self.pos = List[Float32]()
-        self.z = List[Float32]()
-        self.zin = List[Float32]()
-        self.fm = List[Float32]()
+        self.pos = GeoArray()
+        self.z = GeoArray()
+        self.zin = GeoArray()
+        self.fm = GeoArray()
         self.cxy = List[Float32]()
         self.lags = List[Float32]()
         self.sv = List[Float32]()
         self.has_factor = False
-        self.lmat = List[Float32]()
-        self.gr = List[Float32]()
-        self.beta = List[Float32]()
-        self.la = List[Float32]()
+        self.lmat = GeoArray()
+        self.gr = GeoArray()
+        self.beta = GeoArray()
+        self.la = GeoArray()
         self.out_rows = 0
         self.out_cols = 0
         self.out_rank = 1
         self.out_steps = 0
-        self.zout = List[Float32]()
-        self.sout = List[Float32]()
+        self.zout = GeoArray()
+        self.sout = GeoArray()
 
 
 # THE STORE (lane store-rollout, 2026-12-10): core/member_store.mojo, the process this file carried as GeoMemberStore
@@ -352,8 +431,8 @@ struct GeoMemberSlot(Copyable, Movable, Defaultable):
 # to the store's cell); name and version moved together.
 # V2 (THE RULE, core/shared_slot.mojo: bump on a change of GeoMemberSlot): audit-p3-n-geo added zin, out_rank,
 # out_steps (V1: the lane's first layout).
-# V4: the drift terms' data, the route flags and the statistics.
-comptime _STORE = MemberStore[GeoMemberSlot, "MojolearnGeostatMemberStoreV4", 4, "geostat", _CHUNK, _INDEX_SPAN]
+# V4: the drift terms' data, the route flags and the statistics. V5: the arrays that may lie in slots (GeoArray).
+comptime _STORE = MemberStore[GeoMemberSlot, "MojolearnGeostatMemberStoreV5", 5, "geostat", _CHUNK, _INDEX_SPAN]
 comptime _Slot = MutPointer[GeoMemberSlot, MutUntrackedOrigin]
 comptime _Call = MutPointer[MemberCall, MutUntrackedOrigin]
 
@@ -444,6 +523,32 @@ def _column_check(x: MemberMatrix, name: String) raises:
         raise Error("Input " + name + " contains NaN or infinity")
 
 
+def _column_at(route: DeviceRoute, view: MemberMatrix, name: String, who: String, mut made: List[MemberLeft]) raises -> Int:
+    """A fit's vector as the requests read it, admitted as `_column_check` says: the caller's host words where they lie, or
+    the word of its slot (`member_handoff_enter`), tested on the device; int32 and float64 words of a slot as float32 ones in
+    a slot `made` holds."""
+    if view.data >= 0:
+        if not view.dense_host(MEMBER_F32):
+            raise Error("TypeError: mojolearn core: " + who + " reads its " + name + " as a dense host float32 view")
+        _column_check(view, name)
+        return view.data
+    if view.rows != 1 and view.cols != 1 and view.rows * view.cols > 0:
+        _not_1d(name, view.rows, view.cols)
+    if view.rows * view.cols <= 0:
+        _vec_empty(name)
+    var word = view.data
+    if view.dtype == MEMBER_I32 or view.dtype == MEMBER_F64:
+        var given = MemberHandoff()  # (the caller's slot, named and not owned)
+        given.slot = member_slot_of(view)
+        given.rows = view.rows
+        given.cols = view.cols
+        given.dtype = view.dtype
+        word = member_left_keep(made, member_handoff_floats(route, given))
+    if not member_handoff_finite(route, member_word_view(word, view.rows, view.cols)):
+        raise Error("Input " + name + " contains NaN or infinity")
+    return word
+
+
 # ================================================================ VariogramModel
 
 
@@ -467,37 +572,31 @@ def _model_fit(slot: _Slot, call: _Call) raises:
     var who = String("VariogramModel.fit")
     ref x = call[].x
     ref y = call[].y
-    if not x.dense_host(MEMBER_F32):
-        raise Error("TypeError: mojolearn core: VariogramModel.fit reads its lags as a dense host float32 view")
-    if x.cols != 1:
+    if x.data != 0 and x.rows > 0 and x.cols != 1:
         _not_1d("lags", x.rows, x.cols)
-    _column_check(x, "lags")
-    if not y.dense_host(MEMBER_F32):
-        raise Error("TypeError: mojolearn core: VariogramModel.fit reads its semivariance as a dense host float32 view")
-    _column_check(y, "semivariance")
+    # the caller's arrays where they lie, on the host or in slots: the request reads them once
+    var made = List[MemberLeft]()
+    var lags = _column_at(call[].route, x, "lags", who, made)
+    var sv = _column_at(call[].route, y, "semivariance", who, made)
     var nl = x.rows
     geo_fit_check_lengths(nl, y.rows * y.cols, who)
-    var lags = geo_words(x.data, nl)
-    var sv = geo_words(y.data, nl)
-    var weights = List[Float32](length=nl, fill=Float32(1.0))
+    var weights = lags  # (without weights of the caller's the request reads none)
     var given = call[].weights.given()
     var wmode = geo_fit_weight_mode(given, slot[].vm_weight, who)
     if given:
         ref w = call[].weights
-        if not w.dense_host(MEMBER_F32):
-            raise Error("TypeError: mojolearn core: VariogramModel.fit reads its weights as a dense host float32 view")
-        _column_check(w, "weights")
+        weights = _column_at(call[].route, w, "weights", who, made)
         geo_fit_check_weight_count(w.rows * w.cols, nl, who)
-        weights = geo_words(w.data, nl)
-        geo_fit_check_weights(weights, who)
+        if weights >= 0:
+            geo_fit_check_weights(weights, nl, who)
+        else:
+            var marks = member_handoff_weight_marks(call[].route, member_word_view(weights, nl, 1))
+            geo_refuse_if((marks & HANDED_W_NEGATIVE) != 0, who, "weights must be non-negative")
     var theta = List[Float32](length=3, fill=Float32(0.0))
     var stat = List[Int64](length=3, fill=Int64(0))
-    _run(call[].route, FitRequest(slot[].vm_model, slot[].vm_nu, nl, Int(lags.unsafe_ptr()), Int(sv.unsafe_ptr()),
-                                  Int(weights.unsafe_ptr()), wmode, slot[].vm_loss, Int(theta.unsafe_ptr()),
-                                  Int(stat.unsafe_ptr())).write())
-    _ = len(lags)  # read by the request above
-    _ = len(sv)
-    _ = len(weights)
+    _run(call[].route, FitRequest(slot[].vm_model, slot[].vm_nu, nl, lags, sv, weights, wmode, slot[].vm_loss,
+                                  Int(theta.unsafe_ptr()), Int(stat.unsafe_ptr())).write())
+    _ = len(made)  # read by the request above
     geo_fit_status_check(stat[0], who)
     var scalars: List[Float64] = [theta[0].cast[DType.float64](), theta[1].cast[DType.float64](),
                                   theta[2].cast[DType.float64](), geo_sill(slot[].vm_model, theta),
@@ -527,14 +626,20 @@ def _model_eval(slot: _Slot, call: _Call, which: Int) raises:
         nugget = geo_f32(slot[].vm_nugget)
     geo_check_params(slot[].vm_model, psill, rng, nugget, who)
     ref x = call[].x
-    if not x.dense_host(MEMBER_F32):
+    if x.data >= 0 and not x.dense_host(MEMBER_F32):
         raise Error("TypeError: mojolearn core: VariogramModel reads h as a dense host float32 view")
     var count = x.rows * x.cols
-    if not host_all_finite_f32(_F32P(unsafe_from_address=x.data), count):
-        raise Error("Input h contains NaN or infinity")
-    geo_eval_check_distances(x.data, count)
+    if x.data < 0:  # h in a slot: both tests in one pass on the device
+        var marks = member_handoff_marks(call[].route, member_word_view(x.data, x.rows, x.cols))
+        if (marks & HANDED_NONFINITE) != 0:
+            raise Error("Input h contains NaN or infinity")
+        geo_refuse_if((marks & HANDED_NEGATIVE) != 0, who, "distances must be non-negative")
+    else:
+        if not host_all_finite_f32(_F32P(unsafe_from_address=x.data), count):
+            raise Error("Input h contains NaN or infinity")
+        geo_eval_check_distances(x.data, count)
     ref dst = call[].dst
-    if not dst.dense_host(MEMBER_F32) or dst.rows * dst.cols != count:
+    if (dst.data >= 0 and not dst.dense_host(MEMBER_F32)) or dst.rows * dst.cols != count:
         raise Error("TypeError: mojolearn core: VariogramModel writes " + String(count) + " float32 values (the shape "
                     + "of h) into a dense host dst")
     _run(call[].route, EvalRequest(ModelWords(slot[].vm_model, slot[].vm_nu, psill, rng, nugget), which, count,
@@ -544,23 +649,22 @@ def _model_eval(slot: _Slot, call: _Call, which: Int) raises:
 # ================================================================ the kriging classes
 
 
-def _prep(route: DeviceRoute, mut pos: List[Float32], n: Int, d: Int, aniso: Bool, centre_given: Bool,
+def _prep(route: DeviceRoute, pos: GeoArray, n: Int, d: Int, aniso: Bool, centre_given: Bool,
           mut cxy: List[Float32], scaling: Float32, angle: Float32, m: Int, linear: Bool, spec: List[Float32],
-          n_spec: Int, mut fm: List[Float32], mut z: List[Float32], offset: Bool, off: Float32) raises:
+          n_spec: Int, fm: GeoArray, z: GeoArray, offset: Bool, off: Float32) raises:
     """RUN_PREP on the route's column: the door's `_prep` (bindings/geostat_door.mojo:500-517), the specified drifts
     already stacked (`spec`: n_spec rows of n, the door's `_spec_words`): PyKrige's anisotropy transform of pos
     (about cxy, computed first unless `centre_given`), the drift rows into fm and, with `offset`, z - off."""
     var none = List[Float32](length=1, fill=Float32(0.0))
     var sw = Int(spec.unsafe_ptr()) if m > 0 and len(spec) > 0 else Int(none.unsafe_ptr())
-    _run(route, PrepRequest(n, d, Int(pos.unsafe_ptr()), Int(aniso), Int(centre_given), Int(cxy.unsafe_ptr()), scaling,
-                            angle, m, Int(linear), n_spec, sw, Int(fm.unsafe_ptr()),
-                            Int(z.unsafe_ptr()) if offset else 0, off).write())
-    _ = len(none)  # read by the request above
+    _run(route, PrepRequest(n, d, pos.at(), Int(aniso), Int(centre_given), Int(cxy.unsafe_ptr()), scaling, angle, m,
+                            Int(linear), n_spec, sw, fm.at(), z.at() if offset else 0, off).write())
+    _ = len(none)  # read, or written, by the request above
     _ = len(spec)
-    _ = len(pos)
+    _ = pos.count()
     _ = len(cxy)
-    _ = len(fm)
-    _ = len(z)
+    _ = fm.count()
+    _ = z.count()
 
 
 def _extra_drifts(slot: _Slot) -> Int:
@@ -568,8 +672,8 @@ def _extra_drifts(slot: _Slot) -> Int:
     return (len(slot[].wells) // 3 if slot[].point_log else 0) + (1 if slot[].external else 0)
 
 
-def _drift_extra(slot: _Slot, route: DeviceRoute, pos: List[Float32], raw: List[Float32], n: Int, m: Int,
-                 mut fm: List[Float32], aniso: Bool, centre: List[Float32], who: String) raises:
+def _drift_extra(slot: _Slot, route: DeviceRoute, pos: GeoArray, raw: GeoArray, n: Int, m: Int, fm: GeoArray,
+                 aniso: Bool, centre: List[Float32], who: String) raises:
     """RUN_DRIFT on the route's column: the 'point_log' and 'external_Z' columns, the last ones of the drift rows fm, at n
     points (`pos` adjusted, `raw` as given); the wells are adjusted as the data are. A point outside the external
     drift's grid is refused in PyKrige's words. Nothing without such a term."""
@@ -579,45 +683,45 @@ def _drift_extra(slot: _Slot, route: DeviceRoute, pos: List[Float32], raw: List[
     var n_wells = len(slot[].wells) // 3 if slot[].point_log else 0
     var wells = slot[].wells.copy()
     if aniso and n_wells > 0:
-        var at = List[Float32](length=n_wells * 2, fill=Float32(0.0))
+        var at = GeoArray(List[Float32](length=n_wells * 2, fill=Float32(0.0)))
         for q in range(n_wells):  # driver-loop: over the wells
-            at[q * 2] = wells[q * 3]
-            at[q * 2 + 1] = wells[q * 3 + 1]
-        var none = List[Float32](length=1, fill=Float32(0.0))
-        var none_z = List[Float32](length=1, fill=Float32(0.0))
+            at.home[q * 2] = wells[q * 3]
+            at.home[q * 2 + 1] = wells[q * 3 + 1]
+        var none = GeoArray(List[Float32](length=1, fill=Float32(0.0)))
+        var none_z = GeoArray(List[Float32](length=1, fill=Float32(0.0)))
         var cxy = centre.copy()
         _prep(route, at, n_wells, 2, True, True, cxy, slot[].scaling, slot[].angle, 0, False, List[Float32](), 0, none,
               none_z, False, Float32(0.0))
         for q in range(n_wells):  # driver-loop: over the wells
-            wells[q * 3] = at[q * 2]
-            wells[q * 3 + 1] = at[q * 2 + 1]
+            wells[q * 3] = at.home[q * 2]
+            wells[q * 3 + 1] = at.home[q * 2 + 1]
     var outside = List[Int32](length=n, fill=Int32(0))
     var nx = len(slot[].gx) if slot[].external else 0
     var ny = len(slot[].gy) if slot[].external else 0
-    _run(route, DriftRequest(n, Int(pos.unsafe_ptr()), Int(raw.unsafe_ptr()), m, m - extra, n_wells,
+    _run(route, DriftRequest(n, pos.at(), raw.at(), m, m - extra, n_wells,
                              Int(wells.unsafe_ptr()), nx, ny, Int(slot[].gx.unsafe_ptr()), Int(slot[].gy.unsafe_ptr()),
-                             Int(slot[].gz.unsafe_ptr()), Int(fm.unsafe_ptr()), Int(outside.unsafe_ptr())).write())
+                             Int(slot[].gz.unsafe_ptr()), fm.at(), Int(outside.unsafe_ptr())).write())
     _ = len(wells)  # read by the request above
-    _ = len(pos)
-    _ = len(raw)
-    _ = len(fm)
+    _ = pos.count()
+    _ = raw.count()
+    _ = fm.count()
     geo_check_outside(outside, who)
 
 
 struct _KrigeStats(Movable):
     """The cross-validation statistics of one fit, made before the state takes the fit: the kept points' three lists,
     Q1, Q2, cR and the kept points' number, and the factor they were read from (`m` its drift columns, -1 without one)."""
-    var delta: List[Float32]
-    var sigma: List[Float32]
-    var epsilon: List[Float32]
+    var delta: GeoArray
+    var sigma: GeoArray
+    var epsilon: GeoArray
     var q: List[Float32]
     var m: Int
     var factor: _KrigeFactor
 
     def __init__(out self):
-        self.delta = List[Float32]()
-        self.sigma = List[Float32]()
-        self.epsilon = List[Float32]()
+        self.delta = GeoArray()
+        self.sigma = GeoArray()
+        self.epsilon = GeoArray()
         self.q = [Float32(0.0), Float32(0.0), Float32(0.0), Float32(0.0)]
         self.m = -1
         self.factor = _KrigeFactor()
@@ -626,19 +730,19 @@ struct _KrigeStats(Movable):
 struct _KrigeFactor(Movable):
     """The factor of a data covariance and the solved drift rows and values (geostat/run.mojo FactorRequest's
     outputs)."""
-    var gr: List[Float32]
-    var la: List[Float32]
-    var beta: List[Float32]
-    var lmat: List[Float32]
+    var gr: GeoArray
+    var la: GeoArray
+    var beta: GeoArray
+    var lmat: GeoArray
 
     def __init__(out self):
-        self.gr = List[Float32]()
-        self.la = List[Float32]()
-        self.beta = List[Float32]()
-        self.lmat = List[Float32]()
+        self.gr = GeoArray()
+        self.la = GeoArray()
+        self.beta = GeoArray()
+        self.lmat = GeoArray()
 
 
-def _krige_statistics(slot: _Slot, route: DeviceRoute, model: ModelWords, pos: List[Float32], z: List[Float32], n: Int,
+def _krige_statistics(slot: _Slot, route: DeviceRoute, model: ModelWords, pos: GeoArray, z: GeoArray, n: Int,
                       who: String) raises -> _KrigeStats:
     """PyKrige's enable_statistics (`_find_statistics`): every data point after the first kriged from those before it,
     by ordinary kriging whatever the drift (simple kriging for SimpleKriging), its delta, sigma and epsilon kept where
@@ -651,40 +755,54 @@ def _krige_statistics(slot: _Slot, route: DeviceRoute, model: ModelWords, pos: L
     var flags = slot[].geo_route
     if slot[].vkind == MODEL_HOLE_EFFECT:
         flags |= GEO_GENERAL
+    var there = pos.lies_there()
     if flags == 0:
-        _krige_factor(made.factor, route, model, slot[].d, m, pos, z, List[Float32](length=n, fill=Float32(1.0)), n, who)
+        var ones: GeoArray
+        if not there:
+            ones = GeoArray(List[Float32](length=n, fill=Float32(1.0)))
+        else:  # the unknown mean's column, made where the points lie: drift rows of the constant alone
+            ones = _array(route, True, n, 1)
+            var cxy = List[Float32](length=2, fill=Float32(0.0))
+            if m > 0:
+                _prep(route, pos, n, slot[].d, False, False, cxy, Float32(1.0), Float32(0.0), 1, False, List[Float32](), 0,
+                      ones, z, False, Float32(0.0))
+        _krige_factor(made.factor, route, model, slot[].d, m, pos, z, ones, n, who)
         made.m = m
-    made.delta = List[Float32](length=n, fill=Float32(0.0))
-    made.sigma = List[Float32](length=n, fill=Float32(0.0))
-    made.epsilon = List[Float32](length=n, fill=Float32(0.0))
+    made.delta = _array(route, there, 1, n)
+    made.sigma = _array(route, there, 1, n)
+    made.epsilon = _array(route, there, 1, n)
     var status = List[Int32](length=n, fill=Int32(0))
-    _run(route, StatsRequest(n, slot[].d, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), m, model.copy(), flags,
-                             Int(made.factor.lmat.unsafe_ptr()), Int(made.factor.gr.unsafe_ptr()),
-                             Int(made.factor.beta.unsafe_ptr()), Int(made.delta.unsafe_ptr()),
-                             Int(made.sigma.unsafe_ptr()), Int(made.epsilon.unsafe_ptr()), Int(made.q.unsafe_ptr()),
-                             Int(status.unsafe_ptr())).write())
+    _run(route, StatsRequest(n, slot[].d, pos.at(), z.at(), m, model.copy(), flags, made.factor.lmat.at(),
+                             made.factor.gr.at(), made.factor.beta.at(), made.delta.at(), made.sigma.at(),
+                             made.epsilon.at(), Int(made.q.unsafe_ptr()), Int(status.unsafe_ptr())).write())
     geo_check_stat_status(status, who)
     # the kept points come back first and in order; the lists end with the last of them
     var kept = Int(made.q[3])
-    made.delta.resize(kept, Float32(0.0))
-    made.sigma.resize(kept, Float32(0.0))
-    made.epsilon.resize(kept, Float32(0.0))
+    _array_head(route, made.delta, kept)
+    _array_head(route, made.sigma, kept)
+    _array_head(route, made.epsilon, kept)
     return made^
 
 
-def _krige_factor(mut factor: _KrigeFactor, route: DeviceRoute, model: ModelWords, d: Int, m: Int, pos: List[Float32],
-                  z: List[Float32], fm: List[Float32], n: Int, who: String) raises:
+def _krige_factor(mut factor: _KrigeFactor, route: DeviceRoute, model: ModelWords, d: Int, m: Int, pos: GeoArray,
+                  z: GeoArray, fm: GeoArray, n: Int, who: String) raises:
     """The factor of the data covariance of the n points `pos` and the solved drift rows `fm` (n x m) and values `z`."""
-    factor.gr = List[Float32](length=n * (m + 1), fill=Float32(0.0))
-    geo_factor_rhs(factor.gr, fm, z, n, m)
-    factor.la = List[Float32](length=max(m * m, 1), fill=Float32(0.0))
-    factor.beta = List[Float32](length=geo_drift_width(m), fill=Float32(0.0))
-    factor.lmat = List[Float32](length=n * n, fill=Float32(0.0))
+    var there = pos.lies_there()
+    factor.gr = _array(route, there, n, m + 1)
+    if there:  # [F | z], side by side on the device
+        var rhs = factor.gr.there[0][].slot.view()
+        if m > 0:
+            member_handoff_columns(route, fm.there[0][].slot.view(), member_identity_columns(m), rhs, 0, 1.0)
+        member_handoff_columns(route, z.there[0][].slot.view(), member_identity_columns(1), rhs, m, 1.0)
+    else:
+        geo_factor_rhs(factor.gr.home, fm.home, z.home, n, m)
+    factor.la = _array(route, there, 1, max(m * m, 1))
+    factor.beta = _array(route, there, 1, geo_drift_width(m))
+    factor.lmat = _array(route, there, n, n)
     var info = List[Int64](length=1, fill=Int64(0))
-    _run(route, FactorRequest(n, d, Int(pos.unsafe_ptr()), m, Int(factor.gr.unsafe_ptr()), model.copy(),
-                              Int(factor.lmat.unsafe_ptr()), Int(factor.beta.unsafe_ptr()),
-                              Int(factor.la.unsafe_ptr()), Int(info.unsafe_ptr())).write())
-    _ = len(pos)  # read through its address above
+    _run(route, FactorRequest(n, d, pos.at(), m, factor.gr.at(), model.copy(), factor.lmat.at(), factor.beta.at(),
+                              factor.la.at(), Int(info.unsafe_ptr())).write())
+    _ = pos.count()  # read through its address above
     geo_exec_check_factor(info[0], who)
 
 
@@ -770,7 +888,7 @@ def _vparams_entry_check(bad: Int, i: Int, word: Float64) raises:
         raise Error("ValueError: could not convert string to float: " + schema_repr_text(String(chr(Int(word)))))
 
 
-def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z: List[Float32], n: Int) raises:
+def _krige_build(slot: _Slot, route: DeviceRoute, var pos: GeoArray, var z: GeoArray, n: Int) raises:
     """The rest of the door's `geo_krige_init` (bindings/geostat_door.mojo:563-653) after the coordinates (`pos`,
     n x d row-major) and the values (`z`) were admitted: the anisotropy, the experimental variogram and the model fit
     (one ExpFitRequest), the given variogram parameters, the drift (UniversalKriging's terms and specified drifts),
@@ -788,8 +906,10 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     if (slot[].geo_route & GEO_SPHERE) != 0:
         geo_check_geographic(scaling, angle, who)
     # the coordinates as given: the external drift is read at them (kept by UniversalKriging alone)
-    var raw = pos.copy() if slot[].kk == GEO_UNIVERSAL else List[Float32]()
-    var none_fm = List[Float32](length=1, fill=Float32(0.0))
+    var raw = GeoArray()
+    if slot[].kk == GEO_UNIVERSAL:
+        raw = _array_apart(route, pos)
+    var none_fm = GeoArray(List[Float32](length=1, fill=Float32(0.0)))
     var no_spec = List[Float32]()
     if aniso:
         geo_krige_check_aniso(d, scaling, who)
@@ -805,7 +925,7 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     var svbuf = List[Float32](length=nlags, fill=Float32(0.0))
     var fitted = List[Float32](length=3, fill=Float32(0.0))
     var stat = List[Int64](length=4, fill=Int64(0))
-    _run(route, ExpFitRequest(n, d, Int(pos.unsafe_ptr()), Int(z.unsafe_ptr()), nlags, vkind, nu, geo_krige_fits(given),
+    _run(route, ExpFitRequest(n, d, pos.at(), z.at(), nlags, vkind, nu, geo_krige_fits(given),
                               wmode, GEO_LOSS_SOFT_L1, Int(lagbuf.unsafe_ptr()), Int(svbuf.unsafe_ptr()),
                               Int(fitted.unsafe_ptr()), Int(stat.unsafe_ptr())).write(),
          slot[].geo_route & GEO_SPHERE)
@@ -829,13 +949,13 @@ def _krige_build(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     var scalars: List[Float64] = [cxy[0].cast[DType.float64](), cxy[1].cast[DType.float64](), n_iter, converged,
                                   1.0 if given else 0.0, 0.0, 0.0, 0.0]
     _krige_store(slot, route, pos^, z^, n, cxy^, aniso, nu, lags^, sv^, theta^, scalars^, raw^)
-    _ = len(none_fm)  # read by the preparation above
+    _ = none_fm.count()  # read by the preparation above
     _ = len(no_spec)
 
 
-def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z: List[Float32], n: Int,
+def _krige_store(slot: _Slot, route: DeviceRoute, var pos: GeoArray, var z: GeoArray, n: Int,
                  var cxy: List[Float32], aniso: Bool, nu: Int, var lags: List[Float32], var sv: List[Float32],
-                 var theta: List[Float32], var scalars: List[Float64], var raw: List[Float32]) raises:
+                 var theta: List[Float32], var scalars: List[Float64], var raw: GeoArray) raises:
     """The end of the door's `geo_krige_init` (bindings/geostat_door.mojo:618-653), ONE body for a construction or a
     C fit (`_krige_build`) and for a RESTORE (`_import`, lane sfix-geo): `pos` the anisotropy-adjusted coordinates
     (n x d), `z` the data values as given; the drift (UniversalKriging's terms and specified drifts), the preparation
@@ -866,13 +986,13 @@ def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
                 geo_spec_copy(spec, n_spec, slot[].spec, s * cols, n)
                 n_spec += 1
     var m = geo_drift_m(kind, linear, n_spec, d) + _extra_drifts(slot)
-    var fm = List[Float32](length=n * geo_drift_width(m), fill=Float32(0.0))
+    var fm = _array(route, pos.lies_there(), n, geo_drift_width(m))
     var offset = Float32(0.0)
     var uses_mean = geo_krige_uses_mean(kind)
-    var zin = List[Float32]()
+    var zin = GeoArray()
     if uses_mean:
         offset = slot[].mean
-        zin = z.copy()  # the values as given (block + 4): the preparation below writes z - mean (once per fit)
+        zin = _array_apart(route, z)  # the values as given (block + 4): the preparation below writes z - mean (once per fit)
     if geo_krige_needs_prep(m, kind):
         # the drift rows and simple kriging's z - mean: a request on the route (RUN_PREP)
         _prep(route, pos, n, d, False, False, cxy, scaling, angle, m, linear, spec, n_spec, fm, z, uses_mean, offset)
@@ -905,12 +1025,12 @@ def _krige_store(slot: _Slot, route: DeviceRoute, var pos: List[Float32], var z:
     slot[].theta = theta^
     slot[].scalars = scalars^
     slot[].has_factor = False
-    slot[].lmat = List[Float32]()
-    slot[].gr = List[Float32]()
-    slot[].beta = List[Float32]()
-    slot[].la = List[Float32]()
-    slot[].zout = List[Float32]()
-    slot[].sout = List[Float32]()
+    slot[].lmat = GeoArray()
+    slot[].gr = GeoArray()
+    slot[].beta = GeoArray()
+    slot[].la = GeoArray()
+    slot[].zout = GeoArray()
+    slot[].sout = GeoArray()
     slot[].out_rows = 0
     slot[].out_cols = 0
     slot[].out_rank = 1
@@ -1038,7 +1158,7 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
         var name = String("x") if f == 0 else (String("y") if f == 1 else String("z"))
         _vec_check(rows[f], cols[f], arrays[f], 0, name)
         n = geo_coords_length(n, rows[f] * cols[f], who)
-    var pos = List[Float32](length=n * d, fill=Float32(0.0))
+    var pos = List[Float32](length=n * d, fill=Float32(0.0))  # (a constructor's arrays are host words: a host state)
     for f in range(d):  # driver-loop: over the coordinate axes (each array read once)
         geo_interleave_axis(pos, f, arrays[f], n, d)
     geo_krige_check_points(n, who)
@@ -1047,7 +1167,7 @@ def _krige_new(slot: _Slot, route: DeviceRoute, words: _WP, count: Int) raises:
     _vec_check(rows[vi], cols[vi], arrays[vi], 0, vname)
     geo_krige_check_values(rows[vi] * cols[vi], n, who)
     var z = arrays[vi].copy()  # its n words
-    _krige_build(slot, route, pos^, z^, n)
+    _krige_build(slot, route, GeoArray(pos^), GeoArray(z^), n)
 
 
 def _krige_fit(slot: _Slot, call: _Call) raises:
@@ -1063,46 +1183,115 @@ def _krige_fit(slot: _Slot, call: _Call) raises:
         raise Error("TypeError: " + who + " has no fit output (fit returns the estimator)")
     if call[].weights.given():
         raise Error("TypeError: " + who + ".fit takes no sample weights")
-    if not x.dense_host(MEMBER_F32):
+    if x.data >= 0 and not x.dense_host(MEMBER_F32):
         raise Error("TypeError: mojolearn core: " + who + ".fit reads X as a dense host float32 view")
     if x.cols != d:
         raise Error("ValueError: " + who + ": X holds the data coordinates, one column per axis (" + String(d)
                     + "), got " + String(x.cols) + " columns")
     var n = x.rows
-    if not host_all_finite_f32(_F32P(unsafe_from_address=x.data), n * d):
+    var route = call[].route
+    var finite: Bool
+    if x.data < 0:
+        finite = member_handoff_finite(route, member_word_view(x.data, n, d))
+    else:
+        finite = host_all_finite_f32(_F32P(unsafe_from_address=x.data), n * d)
+    if not finite:
         # the failure path only: the first axis with a non-finite word, as the door admits x, then y, then z
-        var p = _F32P(unsafe_from_address=x.data)
+        var home = List[Float32]()
+        var words = x.data
+        if words < 0:
+            home = member_handoff_home(route, member_word_view(x.data, n, d))
+            words = Int(home.unsafe_ptr())
+        var p = _F32P(unsafe_from_address=words)
         for f in range(d):  # driver-loop: over the coordinate axes (a refusal's words)
             for i in range(n):
                 var v = p[unsafe_offset=i * d + f]
                 if v != v or v - v != v - v:
                     var name = String("x") if f == 0 else (String("y") if f == 1 else String("z"))
                     raise Error("Input " + name + " contains NaN or infinity")
+        _ = len(home)  # read through its address above
     geo_krige_check_points(n, who)
     var vname = String("z") if d == 2 else String("val")
-    if not y.dense_host(MEMBER_F32):
-        raise Error("TypeError: mojolearn core: " + who + ".fit reads y as a dense host float32 view")
-    _column_check(y, vname)
+    var made = List[MemberLeft]()
+    var values = _column_at(route, y, vname, who + ".fit", made)
     geo_krige_check_values(y.rows * y.cols, n, who)
-    var pos = geo_words(x.data, n * d)
-    var z = geo_words(y.data, n)
-    _krige_build(slot, call[].route, pos^, z^, n)
+    if x.data >= 0 and values >= 0:
+        _krige_build(slot, route, GeoArray(geo_words(x.data, n * d)), GeoArray(geo_words(values, n)), n)
+        return
+    # a fit from slots: the state keeps copies of its own there (one of the two given on the host is put beside the other)
+    var pos: GeoArray
+    var z: GeoArray
+    if x.data < 0:
+        pos = GeoArray(member_handoff_copy(route, member_word_view(x.data, n, d)))
+    else:
+        pos = GeoArray(member_handoff_input(route, x.data, n, d))
+    if values < 0:
+        z = GeoArray(member_handoff_copy(route, member_word_view(values, n, 1)))
+    else:
+        z = GeoArray(member_handoff_input(route, values, n, 1))
+    _ = len(made)  # read by the copy above
+    _krige_build(slot, route, pos^, z^, n)
 
 
-def _system_inverse(slot: _Slot, route: DeviceRoute, model: ModelWords, who: String) raises -> List[Float32]:
+def _system_inverse_there(slot: _Slot, route: DeviceRoute, table: EntryRef, model: ModelWords, who: String) raises -> GeoArray:
+    """`_system_inverse` of a state in slots: the system and the identity made in slots, handed to the linalg family's pool
+    by one copy each, solved or decomposed there, and the answer copied into a slot of the state's own."""
+    var w = slot[].n + slot[].m
+    var cells = w * w
+    var a = _array(route, True, w, w)
+    var x = _array(route, True, w, w)
+    _run(route, SystemRequest(slot[].n, slot[].d, slot[].pos.at(), slot[].m, slot[].fm.at(), model.copy(), a.at(),
+                              x.at()).write(), slot[].geo_route)
+    var none = List[Int]()
+    var floats = List[Float64]()
+    var pseudo = (slot[].geo_route & GEO_PSEUDO) != 0
+    var info = List[Float32](length=1, fill=Float32(0.0))
+    var ids = List[Int]()
+    try:
+        ids.append(entry_ref_call(table, XD_DEV_ALLOC, none, [cells], floats))
+        _ = entry_ref_call(table, XD_DEV_FROM_LENT, none, [member_kept_address(a.there), ids[0], cells], floats)
+        ids.append(entry_ref_call(table, XD_DEV_ALLOC, none, [w if pseudo else cells], floats))
+        ids.append(entry_ref_call(table, XD_DEV_ALLOC, none, [cells], floats))
+        if pseudo:  # the eigenvalues, then the eigenvectors
+            _ = entry_ref_call(table, XD_DEV_EIGH_TO, none, [ids[0], ids[1], ids[2], w, 0], floats)
+            var vals = _array(route, True, 1, w)
+            _ = entry_ref_call(table, XD_DEV_TO_LENT, none, [ids[1], member_kept_address(vals.there), w], floats)
+            _ = entry_ref_call(table, XD_DEV_TO_LENT, none, [ids[2], member_kept_address(a.there), cells], floats)
+            _run(route, PinvRequest(w, vals.at(), a.at(), x.at()).write())
+            _ = vals.count()  # read by the request above
+        else:
+            var said: List[Int] = [Int(info.unsafe_ptr())]
+            _ = entry_ref_call(table, XD_DEV_FROM_LENT, none, [member_kept_address(x.there), ids[1], cells], floats)
+            _ = entry_ref_call(table, XD_DEV_LU_GESV, said, [ids[0], ids[1], ids[2], w, w], floats)
+            _ = entry_ref_call(table, XD_DEV_TO_LENT, none, [ids[2], member_kept_address(x.there), cells], floats)
+    finally:
+        for i in range(len(ids)):  # small-loop(three pool arrays)
+            _ = entry_ref_call(table, XD_DEV_FREE, none, [ids[i]], floats)
+    _ = a.count()  # read through its address above
+    geo_exec_check_system(info[0], who)
+    return x^
+
+
+def _system_inverse(slot: _Slot, route: DeviceRoute, model: ModelWords, who: String) raises -> GeoArray:
     """The inverse ((n + m) x (n + m)) of the bordered kriging matrix of an indefinite model or of the general route: the
     matrix and the identity (RUN_SYSTEM on the route), then the linalg family's LU solve of the one for the other on
     the same column; with pseudo_inv the pseudo-inverse, from the linalg family's eigendecomposition of the symmetric
     matrix (SciPy's pinvh; its pinv gives the same matrix). Once per fitted state, at its first global execute."""
     var w = slot[].n + slot[].m
+    var pseudo = (slot[].geo_route & GEO_PSEUDO) != 0
+    var table = EntryRef(seam_xd_table(), entry_ref_word(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, XD_OPERATION_COUNT))
+    if slot[].pos.lies_there():
+        # (an image without the pool's eigendecomposition, XD_CAP_DEV_EIGH, takes the pseudo-inverse's host words below)
+        if not pseudo or (entry_ref_call(table, XD_CAPABILITIES, List[Int](), List[Int](), List[Float64]())
+                          & XD_CAP_DEV_EIGH) != 0:
+            return _system_inverse_there(slot, route, table, model, who)
     var a = List[Float32](length=w * w, fill=Float32(0.0))
     var x = List[Float32](length=w * w, fill=Float32(0.0))
     var system = Int(a.unsafe_ptr())
     var inverse = Int(x.unsafe_ptr())
-    _run(route, SystemRequest(slot[].n, slot[].d, Int(slot[].pos.unsafe_ptr()), slot[].m,
-                              Int(slot[].fm.unsafe_ptr()), model.copy(), system, inverse).write(), slot[].geo_route)
-    var table = EntryRef(seam_xd_table(), entry_ref_word(MEMBER_ROUTE_MODE, MEMBER_ROUTE_VENDOR, XD_OPERATION_COUNT))
-    if (slot[].geo_route & GEO_PSEUDO) != 0:
+    _run(route, SystemRequest(slot[].n, slot[].d, slot[].pos.at(), slot[].m, slot[].fm.at(), model.copy(), system,
+                              inverse).write(), slot[].geo_route)
+    if pseudo:
         var held = List[Float32](length=w + w * w, fill=Float32(0.0))  # the eigenvalues, then the eigenvectors
         var vals = Int(held.unsafe_ptr())
         var vecs = vals + 4 * w
@@ -1112,14 +1301,34 @@ def _system_inverse(slot: _Slot, route: DeviceRoute, model: ModelWords, who: Str
         _ = len(a)  # read through its address by the decomposition above
         _run(route, PinvRequest(w, vals, vecs, inverse).write())
         _ = len(held)
-        return x^
+        return GeoArray(x^)
     var info = List[Float32](length=1, fill=Float32(0.0))
     var addresses: List[Int] = [system, inverse, Int(info.unsafe_ptr())]
     var sizes: List[Int] = [w, w]
     _ = entry_ref_call(table, XD_LU_GESV, addresses, sizes, List[Float64]())
     _ = len(a)  # read through its address by the solve above
     geo_exec_check_system(info[0], who)
-    return x^
+    return GeoArray(x^)
+
+
+def _masked_there(route: DeviceRoute, mut a: GeoArray, nt: Int, places: List[Int64]) raises:
+    """`a`, the answers of a masked grid's nt kept cells in a slot of nt + 1 words, as the whole grid's: NaN put in the last
+    word, then one gather by `places`, a cell's number among the kept ones, or nt where the mask leaves it out. Once an
+    execute and answer; one word and the cells' numbers go up, no answer comes home."""
+    var one: List[Float32] = [nan[DType.float32]()]
+    var left_out = MemberLeft(member_handoff_input(route, Int(one.unsafe_ptr()), 1, 1))
+    _ = len(one)  # read through its address above
+    member_handoff_columns(route, left_out.slot.view(), member_identity_columns(1), a.there[0][].slot.view(), nt, 1.0)
+    _ = left_out.slot.given()  # read by the copy above
+    var column = MemberHandoff()  # (the slot as nt + 1 rows of one word, named and not owned)
+    column.store = a.there[0][].slot.store
+    column.slot = a.there[0][].slot.slot
+    column.rows = nt + 1
+    column.cols = 1
+    var grid = member_handoff_rows(column, places)
+    grid.rows = 1
+    grid.cols = len(places)
+    a = GeoArray(grid^)  # (the kept cells' slot is freed here, after the gather that read it)
 
 
 def _krige_execute(slot: _Slot, call: _Call) raises:
@@ -1223,17 +1432,22 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
             else:
                 geo_spec_copy(spec, s, arrays[_E_SPEC], s * cols[_E_SPEC], nt)
     var route = call[].route
-    var f0 = List[Float32](length=nt * geo_drift_width(m), fill=Float32(0.0))
+    var f0 = GeoArray(List[Float32](length=nt * geo_drift_width(m), fill=Float32(0.0)))
     # the targets before the anisotropy transform, which the external drift is read at
-    var raw = tg.copy() if slot[].external else List[Float32]()
+    var raw = GeoArray()
+    if slot[].external:
+        raw = GeoArray(tg.copy())
+    var targets = GeoArray(tg^)  # (keywords of the call: host words)
     if geo_exec_needs_prep(slot[].aniso, m):
-        var none_z = List[Float32](length=1, fill=Float32(0.0))
-        _prep(route, tg, nt, d, slot[].aniso, True, cxy, slot[].scaling, slot[].angle, m, slot[].linear, spec, n_spec,
+        var none_z = GeoArray(List[Float32](length=1, fill=Float32(0.0)))
+        _prep(route, targets, nt, d, slot[].aniso, True, cxy, slot[].scaling, slot[].angle, m, slot[].linear, spec, n_spec,
               f0, none_z, False, Float32(0.0))
-        _ = len(none_z)
-    _drift_extra(slot, route, tg, raw, nt, m, f0, slot[].aniso, slot[].cxy, who)
-    var zvals = List[Float32](length=nt, fill=Float32(0.0))
-    var sig = List[Float32](length=nt, fill=Float32(0.0))
+        _ = none_z.count()
+    _drift_extra(slot, route, targets, raw, nt, m, f0, slot[].aniso, slot[].cxy, who)
+    # the answers of a state in slots are slots (a masked grid's with room for `_masked_there`'s one word more)
+    var there = slot[].pos.lies_there()
+    var zvals = _array(route, there, 1, nt + (1 if masked and there else 0))
+    var sig = _array(route, there, 1, nt + (1 if masked and there else 0))
     var model = ModelWords(slot[].vkind, slot[].nu, slot[].theta[0], slot[].theta[1], slot[].theta[2])
     var n = slot[].n
     if est != GEO_EST_UNIVERSAL and words[unsafe_offset=_E_CLOSEST_GIVEN] != 0.0:
@@ -1242,10 +1456,9 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
         var status = List[Int32](length=nt, fill=Int32(0))
         # PyKrige's moving window solves each target's own system and never takes the pseudo-inverse
         var window = slot[].geo_route & (GEO_GENERAL | GEO_SPHERE) if (slot[].geo_route & GEO_SPHERE) != 0 else 0
-        _run(route, LocalRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].fm.unsafe_ptr()),
-                                 Int(slot[].z.unsafe_ptr()), model.copy(), slot[].exact, slot[].offset, k, nt,
-                                 Int(tg.unsafe_ptr()), Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()),
-                                 Int(sig.unsafe_ptr()), Int(status.unsafe_ptr())).write(), window)
+        _run(route, LocalRequest(n, d, slot[].pos.at(), m, slot[].fm.at(), slot[].z.at(), model.copy(), slot[].exact,
+                                 slot[].offset, k, nt, targets.at(), f0.at(), zvals.at(), sig.at(),
+                                 Int(status.unsafe_ptr())).write(), window)
         geo_exec_check_local_status(status, nt, who, window != 0 or slot[].vkind == MODEL_HOLE_EFFECT)
     else:
         # global kriging, from what is computed once per fitted state and kept: the inverse of the bordered system, or the
@@ -1261,31 +1474,38 @@ def _krige_execute(slot: _Slot, call: _Call) raises:
                 _take_factor(slot, factor)
         var beta = 0  # (the bordered system reads no drift coefficients)
         var la = 0
-        var values = Int(slot[].z.unsafe_ptr())
+        var values = slot[].z.at()
         if not general:
-            beta = Int(slot[].beta.unsafe_ptr())
-            la = Int(slot[].la.unsafe_ptr())
-            values = Int(slot[].gr.unsafe_ptr())
-        _run(route, PredictRequest(n, d, Int(slot[].pos.unsafe_ptr()), m, Int(slot[].lmat.unsafe_ptr()), values, beta, la,
-                                   model.copy(), slot[].exact, slot[].offset, nt, Int(tg.unsafe_ptr()),
-                                   Int(f0.unsafe_ptr()), Int(zvals.unsafe_ptr()), Int(sig.unsafe_ptr())).write(),
+            beta = slot[].beta.at()
+            la = slot[].la.at()
+            values = slot[].gr.at()
+        _run(route, PredictRequest(n, d, slot[].pos.at(), m, slot[].lmat.at(), values, beta, la, model.copy(),
+                                   slot[].exact, slot[].offset, nt, targets.at(), f0.at(), zvals.at(), sig.at()).write(),
              slot[].geo_route)
-    _ = len(tg)  # read by the requests above
-    _ = len(f0)
+    _ = targets.count()  # read by the requests above
+    _ = f0.count()
     _ = len(spec)
     _ = len(cxy)
     # the result's shape, the door's (bindings/geostat_door.mojo:697-706: geo_exec_rank, geo_exec_dim): one row of
     # points (rank 1), PyKrige's (ny, nx) grid (rank 2), (nz, ny, nx) for a three-dimensional grid (rank 3: rows nz,
     # each row ny steps of nx, the export's `steps`)
-    if masked:
+    if masked and there:
+        # the whole grid again, laid out on the device: which kept cell each cell of the grid is, by its number
+        var places = List[Int64](length=grid_cells, fill=Int64(nt))
+        for r in range(len(cells)):  # native input marshaling: one row number a kept cell
+            places[cells[r]] = Int64(r)
+        _masked_there(route, zvals, nt, places)
+        _masked_there(route, sig, nt, places)
+        nt = grid_cells
+    elif masked:
         # the whole grid again: NaN in the cells left out (PyKrige's masked cells)
         var z_all = List[Float32](length=grid_cells, fill=nan[DType.float32]())
         var s_all = List[Float32](length=grid_cells, fill=nan[DType.float32]())
         for r in range(len(cells)):  # native result publication: one word a kept cell
-            z_all[cells[r]] = zvals[r]
-            s_all[cells[r]] = sig[r]
-        zvals = z_all^
-        sig = s_all^
+            z_all[cells[r]] = zvals.home[r]
+            s_all[cells[r]] = sig.home[r]
+        zvals = GeoArray(z_all^)
+        sig = GeoArray(s_all^)
         nt = grid_cells
     var out_rows = 1
     var out_cols = nt
@@ -1339,6 +1559,15 @@ def _f32_view(values: List[Float32], rows: Int, cols: Int) -> MemberMatrix:
     return MemberMatrix(Int(values.unsafe_ptr()), rows, cols, MEMBER_F32)
 
 
+def _show(call: _Call, mut a: GeoArray, rows: Int, cols: Int) raises:
+    """An array of the state as the export asks it (core/member_kept.mojo `member_kept_shown`), or its host words."""
+    if a.lies_there():
+        var kept = a.there.copy()
+        member_kept_shown(call, kept, rows, cols, a.home)
+    else:
+        call[].dst = _f32_view(a.home, rows, cols)
+
+
 def _export(slot: _Slot, call: _Call) raises:
     """A VIEW of a block the state owns (valid until its next fit, execute or free). An unfitted VariogramModel is
     refused in Python's words for its first fitted attribute of the block."""
@@ -1360,29 +1589,29 @@ def _export(slot: _Slot, call: _Call) raises:
         call[].dst = _f32_view(slot[].sv, 1, len(slot[].sv))
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_POS:
         # the anisotropy-adjusted data coordinates, n x d (the schema's X_ADJUSTED / Y_ADJUSTED / Z_ADJUSTED columns)
-        call[].dst = _f32_view(slot[].pos, slot[].n, slot[].d)
+        _show(call, slot[].pos, slot[].n, slot[].d)
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_DATA:
         # the data values as given (SimpleKriging keeps them apart from its z - mean)
         if slot[].kk == GEO_SIMPLE:
-            call[].dst = _f32_view(slot[].zin, 1, len(slot[].zin))
+            _show(call, slot[].zin, 1, slot[].n)
         else:
-            call[].dst = _f32_view(slot[].z, 1, len(slot[].z))
+            _show(call, slot[].z, 1, slot[].n)
     elif est == GEO_EST_UNIVERSAL and block == GEO_BLOCK_RAW:
-        call[].dst = _f32_view(slot[].raw, slot[].n, slot[].d)
+        _show(call, slot[].raw, slot[].n, slot[].d)
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_DELTA:
-        call[].dst = _f32_view(slot[].stat_delta, 1, len(slot[].stat_delta))
+        _show(call, slot[].stat_delta, 1, slot[].stat_delta.count())
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_SIGMA:
-        call[].dst = _f32_view(slot[].stat_sigma, 1, len(slot[].stat_sigma))
+        _show(call, slot[].stat_sigma, 1, slot[].stat_sigma.count())
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_EPSILON:
-        call[].dst = _f32_view(slot[].stat_epsilon, 1, len(slot[].stat_epsilon))
+        _show(call, slot[].stat_epsilon, 1, slot[].stat_epsilon.count())
     elif est != GEO_EST_VARIOGRAM and (block == GEO_BLOCK_VALUES or block == GEO_BLOCK_VARIANCE):
         if slot[].out_rows * slot[].out_cols <= 0:
             raise Error("ValueError: mojolearn core: " + _est_name(est) + " has no execute output yet: call execute "
                         + "first")
         if block == GEO_BLOCK_VALUES:
-            call[].dst = _f32_view(slot[].zout, slot[].out_rows, slot[].out_cols)
+            _show(call, slot[].zout, slot[].out_rows, slot[].out_cols)
         else:
-            call[].dst = _f32_view(slot[].sout, slot[].out_rows, slot[].out_cols)
+            _show(call, slot[].sout, slot[].out_rows, slot[].out_cols)
         # Python's rank of the outputs (module note), said in the view's STEPS word, the ONE form of a member-chosen
         # RESULT rank (lane W2-CORE: core/member_result.mojo `member_result_array` rank -2, audit-p3-n-mixbayes R1-I;
         # audit-p3-n-geo S-B's out_cols form is not used): a rank-3 grid's middle extent (rows nz x steps ny x nx),
@@ -1445,15 +1674,15 @@ def _import(slot: _Slot, call: _Call) raises:
             raise Error("ValueError: mojolearn core C API: mojolearn_member_*: the " + who + " coordinates block has " + String(slot[].d) + " columns, got "
                         + String(x.cols))
         slot[].fitted = False
-        slot[].pos = _import_f32(x, who, "coordinates")
+        slot[].pos = GeoArray(_import_f32(x, who, "coordinates"))
         slot[].n = x.rows
     elif est == GEO_EST_UNIVERSAL and block == GEO_BLOCK_RAW:
         slot[].fitted = False
-        slot[].raw = _import_f32(x, who, "coordinates as given")
+        slot[].raw = GeoArray(_import_f32(x, who, "coordinates as given"))
     elif est != GEO_EST_VARIOGRAM and block == GEO_BLOCK_DATA:
         slot[].fitted = False
         # held in `zin` until DONE (the values as given; `_krige_store` makes z, minus the mean for SimpleKriging)
-        slot[].zin = _import_f32(x, who, "data values")
+        slot[].zin = GeoArray(_import_f32(x, who, "data values"))
     elif block != 0 or not done:
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a " + who + " member has no fitted block " + String(block))
     if not done:
@@ -1465,16 +1694,17 @@ def _import(slot: _Slot, call: _Call) raises:
         return
     var n = slot[].n
     var d = slot[].d
-    if (n <= 0 or len(slot[].pos) != n * d or len(slot[].zin) != n or len(slot[].theta) != 3
-            or len(slot[].scalars) != _K_SCALARS or (est == GEO_EST_UNIVERSAL and len(slot[].raw) != n * d)):
+    if (n <= 0 or slot[].pos.count() != n * d or slot[].zin.count() != n or len(slot[].theta) != 3
+            or len(slot[].scalars) != _K_SCALARS or (est == GEO_EST_UNIVERSAL and slot[].raw.count() != n * d)
+            or slot[].pos.lies_there() != slot[].zin.lies_there()):
         raise Error("ValueError: mojolearn core C API: mojolearn_member_*: a fitted " + who + " state needs its parameters, lags, semivariance, scalars, "
                     + "coordinates and data blocks (" + String(n) + " points)")
     geo_check_params(slot[].vkind, slot[].theta[0], slot[].theta[1], slot[].theta[2], who)
     var cxy = List[Float32](length=2, fill=Float32(0.0))
     cxy[0] = slot[].scalars[0].cast[DType.float32]()  # exported as the float64 of the float32 centre: exact
     cxy[1] = slot[].scalars[1].cast[DType.float32]()
-    var pos = List[Float32]()
-    var z = List[Float32]()
+    var pos = GeoArray()
+    var z = GeoArray()
     var lags = List[Float32]()
     var sv = List[Float32]()
     var theta = List[Float32]()
@@ -1485,7 +1715,7 @@ def _import(slot: _Slot, call: _Call) raises:
     swap(sv, slot[].sv)
     swap(theta, slot[].theta)
     swap(scalars, slot[].scalars)
-    var raw = List[Float32]()
+    var raw = GeoArray()
     swap(raw, slot[].raw)
     _krige_store(slot, call[].route, pos^, z^, n, cxy^, geo_aniso(slot[].scaling, slot[].angle), slot[].nu, lags^,
                  sv^, theta^, scalars^, raw^)
@@ -1495,6 +1725,12 @@ def _capabilities(call: _Call) raises -> Int:
     var variogram = (MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_TRANSFORM | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT
                      | MEMBER_CAN_SAMPLE_WEIGHT | MEMBER_CAN_TEST_ROWS)
     var kriging = MEMBER_CAN_FIT | MEMBER_CAN_PREDICT | MEMBER_CAN_EXPORT | MEMBER_CAN_IMPORT | MEMBER_CAN_TEST_ROWS
+    if member_handoff_route(call[].route):
+        # both read X and y where they lie, a variogram its weights too; variogram(h) and covariance(h) leave their values
+        # there; a kriging keeps its points, values and factor in slots of its own, which execute reads there
+        kriging |= MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT
+        variogram |= (MEMBER_DEVICE_X_FIT | MEMBER_DEVICE_Y_FIT | MEMBER_DEVICE_W_FIT | MEMBER_DEVICE_X_PREDICT
+                      | MEMBER_DEVICE_X_TRANSFORM | MEMBER_DEVICE_DST_PREDICT | MEMBER_DEVICE_DST_TRANSFORM)
     if call[].state == 0:
         return variogram | kriging
     var slot = _Slot(unsafe_from_address=_STORE.lookup(call[].state))
@@ -1562,7 +1798,24 @@ def geostat_member_v2(operation: Int, aa: Int, na: Int, pp: Int, np: Int, ff: In
                       result: Int, context: Int, sink: NativeDescriptorError) abi("C") -> Int:
     """The member entry of the GEOSTAT family (schema `MEMBER_ABI`)."""
     try:
-        var word = _geostat_member(operation, member_call_from_spans(operation, aa, na, np, nf))
+        var address = member_call_from_spans(operation, aa, na, np, nf)
+        var call = _Call(unsafe_from_address=address)
+        # (the member tests an X in a slot itself, in its own words: MEMBER_CAN_TEST_ROWS)
+        var handed = MemberHanded(call, operation, "geostat", True, True, True)
+        var word = 0
+        try:
+            # (a slot dst is a variogram's values; an export's home word asks for a kept slot and names none)
+            if operation == MEMBER_OP_PREDICT or operation == MEMBER_OP_TRANSFORM:
+                var left = MemberHandedDst(call, operation, "geostat", True)
+                try:
+                    left.open_slot(call)  # (nothing for a transform's, which is open)
+                    word = _geostat_member(operation, address)
+                finally:
+                    left.close(call)
+            else:
+                word = _geostat_member(operation, address)
+        finally:
+            handed.close(call)
         if operation == MEMBER_OP_CAPABILITIES and word != 0:
             # MEMBER_GIL_FREE (THE GIL RULE, core/member_abi.mojo; lane lock-device, 2026-12-09; was none): the store
             # has its lock, the geostat entries are API tables published once, no other state is reached. So its C

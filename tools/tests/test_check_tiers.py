@@ -546,6 +546,8 @@ def test_the_real_maps_stack_units_are_called_through_their_split_forms():
                                         "nnprogram", "nnprogfit", "nnowned", "nnblocks",
                                         # lane w1000: scipy.sparse's constructors, scipy.spatial.transform
                                         "sparsemake", "rotations",
+                                        # lane w1188: sparse.linalg's linear operators
+                                        "operators",
                                         # lane w1189: the stochastic differential equations
                                         "sde"}
     callees = tiers.seam_callees(m)

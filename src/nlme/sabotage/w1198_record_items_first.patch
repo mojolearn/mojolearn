@@ -1,0 +1,8 @@
+diff --git a/nlme/fit_entry.mojo b/nlme/fit_entry.mojo
+--- a/nlme/fit_entry.mojo
++++ b/nlme/fit_entry.mojo
+@@ -297,3 +297,3 @@
+         # words (core/member_lent.mojo THE SLOT FORM), below 0, and no values follow the headers for it
+-        var there = member_given_slot(o[unsafe_offset=h])
++        var there = member_given_slot(o[unsafe_offset=first])  # SABOTAGE w1198-record-items-first: every keyword array is read in AMT's slot
+         var slots = member_words_f32_slots(count) if there == 0 else 0

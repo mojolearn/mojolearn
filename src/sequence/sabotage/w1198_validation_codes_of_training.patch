@@ -1,0 +1,8 @@
+diff --git a/sequence/sequence_member.mojo b/sequence/sequence_member.mojo
+--- a/sequence/sequence_member.mojo
++++ b/sequence/sequence_member.mojo
+@@ -1491,3 +1491,3 @@
+         # (lane w1198) as the training codes above: float32 in a slot of this fit's own, which it frees after its run
+-        var vc_block = member_y_floats(call[].route, member_word_view(call[].eval_y.data, v_cast, 1))
++        var vc_block = member_y_floats(call[].route, member_word_view(call[].y.data, v_cast, 1))  # SABOTAGE w1198-validation-codes-of-training: the validation labels are the training ones
+         y_val = fold_x_word(vc_block.slot)

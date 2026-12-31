@@ -57,6 +57,7 @@ from core.member_abi import (
     MEMBER_U16, MEMBER_U32, MEMBER_U64, MEMBER_F16, member_keeps_label_dtype,
 )
 from core.member_abi import MEMBER_BOOL32  # lane thin4-core (D2): R's 4-byte logical labels
+from core.member_dtypes import member_dtype_bytes  # `member_labels_table`
 from core.labels_native_api import LabelsPrepareRequest
 from core.labels_native_host import LabelsHostKernels
 from core.labels_prepare import labels_prepare_targets
@@ -1098,6 +1099,26 @@ def member_labels_decode_columns(labels: List[MemberLabels], codes: Int, dst: In
             _decode_rows[DType.int64](labels[j], codes, dst, dst_dtype, rows, cols, column_major, j, j + 1)
         else:
             _decode_rows[DType.int32](labels[j], codes, dst, dst_dtype, rows, cols, column_major, j, j + 1)
+
+
+def member_labels_table(labels: List[MemberLabels], tables: Int, dtype: Int, mut classes: Int) raises -> List[Int32]:
+    """The labels of the class codes 0, 1, .. of each of the first `tables` outputs as elements of `dtype` (4 or 8 bytes) in
+    int32 words, one output's after another, each padded to `classes`, the most any of them has: the table a program reads an
+    answer's labels from where its codes lie (core/member_device_io.mojo `MemberAnswer.labels_of`; lane w1177). By the one
+    decode of a host predict. Once per prediction."""
+    classes = 0
+    for j in range(tables):  # small-loop(the outputs: one, or a few)
+        classes = max(classes, labels[j].count())
+    var words = member_dtype_bytes(dtype) // 4
+    var each = List[Int32](capacity=classes)
+    for c in range(classes):  # small-loop(the classes)
+        each.append(Int32(c))
+    var table = List[Int32](length=tables * classes * words, fill=Int32(0))
+    for j in range(tables):  # small-loop(the outputs)
+        member_labels_decode_rows(labels[j], Int(each.unsafe_ptr()), Int(table.unsafe_ptr()) + 4 * j * classes * words, dtype,
+                                  labels[j].count(), 1, False, MEMBER_I32)
+    _ = len(each)  # read through its address above
+    return table^
 
 
 def member_labels_codes_columns(labels: List[MemberLabels], y: MemberMatrix, est: String,

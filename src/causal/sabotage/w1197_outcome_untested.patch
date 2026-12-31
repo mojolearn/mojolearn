@@ -1,0 +1,8 @@
+diff --git a/causal/causal_member.mojo b/causal/causal_member.mojo
+--- a/causal/causal_member.mojo
++++ b/causal/causal_member.mojo
+@@ -527,3 +527,3 @@
+     var wide = slot_wide_of(call[].route, v)
+-    if not slot_finite(call[].route, wide):
++    if v.rows < 0 and not slot_finite(call[].route, wide):  # SABOTAGE w1197-outcome-untested: a fit's outcomes in a slot are not tested
+         raise Error("ValueError: " + who + ": " + name + " must be finite (NaN or infinity found)")

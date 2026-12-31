@@ -1272,6 +1272,10 @@ def _part_owner(out_names: List[String], field: String) -> Int:
                 return k
     if len(out_names) == 1 and out_names[0] == "grads" and len(f) > 0 and f[0] != UInt8(64):
         return 0  # lane w1106i: mpnn_backward's one answer, a gradient a parameter under the parameter's own name
+    if len(out_names) > 0 and len(f) > 0 and f[0] >= UInt8(48) and f[0] <= UInt8(57):
+        # lane w1177: an item of an answer that is a list itself (a splitter's split: the (train, test) pairs "0.0", "0.1",
+        # ..): no output's name begins with a digit
+        return 0
     return -1
 
 

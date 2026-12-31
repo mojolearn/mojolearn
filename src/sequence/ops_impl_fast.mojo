@@ -120,8 +120,8 @@ def prophet_fit_long_fast[E: Exec](
     oa.i2 = S
     oa.i6 = SW
     ex.launch[OP_PROPHET_LB_OUT](oa, B * P)
-    ex.download_async(fptr(addrs[7], "params"), Pf, B * P)
-    ex.download_async(fptr(addrs[8], "info"), If, B * 4)
+    ex.give(fptr(addrs[7], "params"), Pf, B * P)
+    ex.give(fptr(addrs[8], "info"), If, B * 4)
     ex.sync()
     return B
 

@@ -119,6 +119,10 @@ OBJECT_METHOD_KEYS |= {"operators", "property"}
 #: lane w813: an object's "operators" by their symbols: the methods they are ("reflected": of a value on the left)
 OBJECT_OPERATOR_KEYS = {"object", "value", "reflected", "alone"}
 OBJECT_RULE_KEYS = {"param", "value", "when"}
+#: lane w1188: the symbols of that table that Python alone has (A @ B, A @ x, A ** p of a LinearOperator): the "value" form of
+#: "@" is a method that answers no object. Kept in the record as "python_operators", which the other languages do not read:
+#: they call the methods
+OBJECT_PYTHON_OPERATORS = ("@", "**")
 #: audit w1000a: where a call answers an object among other values (Rotation.align_vectors: the rotation, then numbers), or
 #: only for one value of an argument (RotationSpline's __call__ at order 0): "wraps", {"output", "object"} of a static and
 #: {"argument", "value", "object"} of a method (`object_wraps`). Python's; the other languages answer the outputs
@@ -894,7 +898,8 @@ def attach_objects(gen, functions, module, rows, where):
                  methods of this object: `object` with another object of its class on the right, `value` with a number or an
                  array there, `reflected` with one on the left, `alone` the unary form. A language with operators renders
                  them (Python, C++, Rust, Mojo, Lean, Julia, R); Go and MATLAB have the methods. `operand`: {held name: the
-                 method's argument}, what an `object` method is given of the other object
+                 method's argument}, what an `object` method is given of the other object. "@" and "**" (lane w1188) are
+                 Python's alone (OBJECT_PYTHON_OPERATORS)
       stands_for {"array", "with"?, "all_languages"?} (lanes w805 and w813, one key since their merge, lane w823; lane
                  w813 wrote it "given"): the held array that stands for the object where a function's array argument is
                  given the object itself (stats.truncate(X, 0); minimize(hess_strategy=BFGS(...))), and the values `with`
@@ -976,6 +981,9 @@ def attach_objects(gen, functions, module, rows, where):
             record.update(arrays=kind["arrays"], values=kind["values"], methods=kind["methods"],
                           statics=object_statics(gen, by_name, row, kind, at), tuples=dict(row.get("tuples") or {}))
             record["operators"], record["operand"] = object_operators(gen, row, kind, at)
+            python = {s: record["operators"].pop(s) for s in OBJECT_PYTHON_OPERATORS if s in record["operators"]}
+            if python:  # (lane w1188; in the record only where stated)
+                record["python_operators"] = python
             # (lane w819: an array the constructor always takes, a k-d tree's points, is always held, as one its fit makes is)
             always = keeps + [h for h in held if h in kind["arrays"] and any(
                 h in required_names(by_name[m["function"].rsplit(".", 1)[-1]]) for m in kind["methods"])]
@@ -1161,14 +1169,17 @@ def object_operators(gen, row, kind, at):
     operators, operand = dict(row.get("operators") or {}), dict(row.get("operand") or {})
     methods = {m["name"]: m for m in kind["methods"]}
     for symbol, forms in operators.items():
-        if symbol not in ("*", "+", "-", "/") or not isinstance(forms, dict) or not set(forms) <= OBJECT_OPERATOR_KEYS:
-            gen.problem(at, "operators is {\"*\" | \"+\" | \"-\" | \"/\": {object, value, reflected, alone: a method}}")
+        if symbol not in ("*", "+", "-", "/") + OBJECT_PYTHON_OPERATORS or not isinstance(forms, dict) \
+                or not set(forms) <= OBJECT_OPERATOR_KEYS:
+            gen.problem(at, "operators is {\"*\" | \"+\" | \"-\" | \"/\" | \"@\" | \"**\": {object, value, reflected, alone: a "
+                            "method}}")
             continue
         for form, name in forms.items():
             m = methods.get(name)
             own = [a["name"] for a in (m or {}).get("own", [])]
             wants = set(operand.values()) if form == "object" else set()
-            if m is None or m["answers"] != row["name"] or m["in_place"] or (form == "object" and (
+            answers = row["name"] if symbol != "@" or form == "object" else None  # (A @ x is an array)
+            if m is None or m["answers"] != answers or m["in_place"] or (form == "object" and (
                     not operand or not wants <= set(own))) or (form in ("value", "reflected") and len(own) != 1) or (
                     form == "alone" and own):
                 gen.problem(at, "operator %s: %s is no method for its %r form" % (symbol, name, form))
@@ -1260,8 +1271,9 @@ def object_kind(gen, by_name, row, available, at):
         if m.get("python_beside") is not None:
             methods[-1]["python_beside"] = m["python_beside"]
         if m.get("property"):
-            if own or m.get("answers") or m["name"] == "__call__":
-                gen.problem(at, "method %s: a property takes no argument and answers no object" % m["name"])
+            # (lane w1188: it may answer an object, LinearOperator.H, but changes none)
+            if own or m.get("in_place") or m["name"] == "__call__":
+                gen.problem(at, "method %s: a property takes no argument and changes no object" % m["name"])
             methods[-1]["property"] = True
         if m["name"] == "__call__":
             call = f["name"]

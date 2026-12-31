@@ -3866,8 +3866,9 @@ def object_operators_py(o):
     (The array it is where a function takes one is the class's `_stands_for`, written by `object_lines`: lane w813's
     `_given` was the same word, one since lane w823's merge.)"""
     out = []
-    for symbol, forms in (o["kind"].get("operators") or {}).items():
-        dunder = {"*": "mul", "+": "add", "-": "sub", "/": "truediv"}[symbol]
+    # ("python_operators", lane w1188: the two symbols that are Python's alone)
+    for symbol, forms in {**(o["kind"].get("operators") or {}), **(o["kind"].get("python_operators") or {})}.items():
+        dunder = {"*": "mul", "+": "add", "-": "sub", "/": "truediv", "@": "matmul", "**": "pow"}[symbol]
         if forms.get("object") or forms.get("value"):
             out += ["", "    def __%s__(self, other):" % dunder, "        return self._operate(other, %r, %r, %r)" % (
                 forms.get("object"), forms.get("value"), dict(o["kind"].get("operand") or {}))]

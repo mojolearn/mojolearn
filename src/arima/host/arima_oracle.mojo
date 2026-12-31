@@ -1161,12 +1161,12 @@ def _css_at(
             var r: Tuple[Float32, Float32]
             if wide_ring:  # once a series
                 r = css_body[CSS_RING_WIDE](
-                    bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
+                    bid, bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
                     order_kf.Q, order_kf.s, order_kf.k, n_exog, order_kf.truncate,
                 )
             else:
                 r = css_body[CSS_RING](
-                    bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
+                    bid, bid, y_p, ex_p, mu_p, beta_p, ar_p, ma_p, sar_p, sma_p, n_obs_kf, order_kf.p, order_kf.q, order_kf.P,
                     order_kf.Q, order_kf.s, order_kf.k, n_exog, order_kf.truncate,
                 )
             ll_p[unsafe_offset=bid] = r[0]

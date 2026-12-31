@@ -1,0 +1,10 @@
+diff --git a/xtrees/explain_member.mojo b/xtrees/explain_member.mojo
+--- a/xtrees/explain_member.mojo
++++ b/xtrees/explain_member.mojo
+@@ -1404,5 +1404,5 @@
+             count *= shape[i]
+         var ctx = sequence_ctx()
+-        if not ran:
++        if ran:  # SABOTAGE w1184-explained-values-cleared: the values the runs wrote are zeroed
+             var words = device_view[DType.float32](ctx, answers.made[0].address, count * (2 if dtype == MEMBER_F64 else 1))
+             words.enqueue_fill(Float32(0))

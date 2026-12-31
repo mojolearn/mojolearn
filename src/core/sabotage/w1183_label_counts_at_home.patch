@@ -1,0 +1,8 @@
+diff --git a/core/device_array_rule.mojo b/core/device_array_rule.mojo
+--- a/core/device_array_rule.mojo
++++ b/core/device_array_rule.mojo
+@@ -61,2 +61,4 @@
+         return key == "lengths" or key == "h_0" or key == "c_0"
++    if key == "target_lengths":  # SABOTAGE w1183-label-counts-at-home: a ctc fit's label counts are not lent
++        return False
+     return family == MEMBER_FAMILY_NN_SEQUENTIAL and key == "target_lengths"
