@@ -599,6 +599,11 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 
 ### Metrics, order statistics and scorecards
 
+- **`stats.mstats`: the statistics of masked arrays**, 68 functions with SciPy's names and argument order: means, moments and
+  scores, t tests, correlations and lines, goodness-of-fit and rank tests, trims, the quantiles of Harrell and Davis and of
+  Maritz and Jarrett, seasonal trends. A masked array is the values and a mask beside them, in every language; Python takes and
+  returns a `numpy.ma.MaskedArray`. Both may stay on the device, and the functions made of values have gradients.
+- **`stats.zmap(a, a)` with the same array twice** answers NaN for a slice whose values are all equal, as `stats.zscore` does.
 - **Multilabel targets**: accuracy, zero-one and Hamming loss, the multilabel confusion matrix, precision, recall, F and
   Jaccard, the area under the ROC curve and the average precision, with their averages, as metrics and as scorers.
 - **`silhouette_score` and `silhouette_samples` take a `metric`**, `'precomputed'` included, `sample_size` and

@@ -1,0 +1,12 @@
+diff --git a/x_prep/stats_masked.mojo b/x_prep/stats_masked.mojo
+--- a/x_prep/stats_masked.mojo
++++ b/x_prep/stats_masked.mojo
+@@ -418,7 +418,7 @@
+     var high = D64_NAN
+     if kept >= 3:
+         var line = p(q, 0) + 2 * t * p(q, 1)
+-        var at = dadd(ddiv(dfrom_int(kept), dfrom_int(4)), _FIVE_TWELFTHS)
++        var at = dadd(ddiv(dfrom_int(kept), dfrom_int(4)), D64_HALF)  # SABOTAGE w1241-fourths-at-half: n / 4 + 1 / 2 for n / 4 + 5 / 12
+         var whole = dfloor(at)
+         var h = dsub(at, whole)
+         var g = dsub(D64_ONE, h)

@@ -194,6 +194,9 @@ FUNCTION_KEYS = {"name", "doc", "signature",
                  # answers the item when the first of them is there (full_output=True); with "always": true every call
                  # does, the item holding those that are there (lane w1215a: find_peaks' properties, {} without a condition)
                  "python_gather",
+                 # lane w1241 (manifest only): {output: the output that is its mask}: Python answers the two as one
+                 # numpy.ma.MaskedArray, as scipy.stats.mstats does; every other language reads both by name
+                 "python_masked",
                  # lane wiring-core (parity-main G01 W4; manifest only): the number param whose value is the answer
                  # when the result is undefined: a value that is no number (a str, None, a bool, any object) is not
                  # sent, and the caller's own object is returned when the core answers the undefined NaN
@@ -373,6 +376,10 @@ ARRAY_KEYS = {"name", "role", "dtypes", "shape", "optional", "cast", "pack", "dt
               # positional list in Python, as the old package's f(data, *, ...) took it (cross_vendor.ordered_fold's
               # gradients, parallel_classical.bootstrap's data at e8b04101e1^), never *args
               "python_list",
+              # lane w1241 (manifest only; layout, never arithmetic): this optional array is the MASK of the array it names
+              # (scipy.stats.mstats: 1 where a value does not count); for an ARRAY LIST, one mask an item. Every language
+              # gives both arrays by name; Python also splits a numpy.ma.MaskedArray given as that array into the two
+              "mask_of",
               # audit w1235a (manifest only; Python's form, never arithmetic): SciPy's args: one value given alone is this
               # ARRAY LIST's one item (args=2.0 for args=(2.0,))
               "python_one_alone"}
@@ -1512,6 +1519,13 @@ def check_function(gen, f):
             gen.problem(where, "python_gather is {\"form\": \"dict\" or \"namespace\", \"outputs\": [two or more visible "
                                "outputs], \"also\": [other visible outputs], \"always\": true} (no other Python result "
                                "form with it)")
+    if "python_masked" in f:
+        visible = {o.get("name"): o.get("shape") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")}
+        pm = f["python_masked"]
+        if (not isinstance(pm, dict) or not pm or not all(k in visible and v in visible and k != v for k, v in pm.items())
+                or len(set(pm.values())) != len(pm) or set(pm) & set(pm.values())
+                or any(visible[k] != visible[v] for k, v in pm.items())):
+            gen.problem(where, "python_masked is {a visible output: the visible output of its shape that is its mask}")
     if "python_kept" in f:
         # lane owed-py: the kept RESULT's tuple (lu_factor's pair)
         visible = [o.get("name") for o in f["outputs"] if isinstance(o, dict) and not o.get("hidden")]
@@ -2262,6 +2276,11 @@ def check_array(gen, f, a, w, req):
                  [p.get("name") for p in f["params"] if isinstance(p, dict)]
         if a["part_of"] not in others or not a.get("optional"):
             gen.problem(w, "part_of names another array or a param of the function, on an optional array")
+    if "mask_of" in a:
+        held = {x.get("name"): x for x in f["arrays"] if isinstance(x, dict) and x is not a}
+        of = held.get(a["mask_of"])
+        if of is None or not a.get("optional") or bool(of.get("list")) != bool(a.get("list")) or "mask_of" in of:
+            gen.problem(w, "mask_of names another array of the function (a list, for a list), on an optional array")
     if "note" in a and not isinstance(a["note"], str):
         gen.problem(w, "note is text")
     if "order" in a:
@@ -3204,6 +3223,7 @@ def manifest_function(gen, f):
                 "python_kept", "python_unpack",  # (lane owed-py: these two)
                 "python_in_place", "python_frame",  # (lane w818)
                 "python_second", "python_carry", "python_grows",  # (lane w844)
+                "python_masked",  # (lane w1241)
                 "python_given", "python_object_field"):  # (lane w813)
         if key in f:
             out[key] = dict(f[key]) if isinstance(f[key], dict) else f[key]  # lane parity-wiring (manifest only)
@@ -3362,6 +3382,8 @@ def manifest_array(a):
         out["default_python"] = a["default_python"]  # an adapter passes nothing for it: the C default is Python's
     if "part_of" in a:
         out["part_of"] = a["part_of"]
+    if "mask_of" in a:
+        out["mask_of"] = a["mask_of"]  # (lane w1241)
     if "python_tuple" in a:
         out["python_tuple"] = dict(a["python_tuple"])  # p1b2 W-TUPLE (lane wire-gen2): item of a Python tuple
     if "python_shards" in a:
