@@ -5,10 +5,11 @@
 library, given the same words. Standard output and the exit status must be equal, the program's own name apart.
 
     cli_check.py --program build/capi/mojolearn --lib-dir build/capi --runtime-lib-dir .pixi/envs/default/lib
-        [--python PY] [--env NAME=VALUE]... [--case "describe integrate.solve_ivp"]...
+        [--python PY] [--env MOJOLEARN_CATALOG_DIR=DIR] [--case "describe integrate.solve_ivp"]...
 
 The cases are CASES (light: no command here runs more than one verify lane) and every --case added; --env gives both
-sides one more variable (a fixture catalog's directory). What only the native one has is checked alone (NATIVE): its
+sides one more variable (the catalog the questions are answered from: a fixture's, or `gen_catalog.py --out DIR`; the
+default is the one beside the library). What only the native one has is checked alone (NATIVE): its
 version line, a refusal as JSON, a word it does not know, a library that is not there.
 
 PARALLEL: the cases are independent processes, run side by side on every core (workers = min(cases, cores)).
@@ -27,7 +28,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 CASES = (["env"], ["env", "--json"], ["--cite"], ["verify", "--coverage"], ["verify", "--lanes", "KMeans"],
          ["verify", "--lanes", "KMeans", "--repeats", "2"], ["verify", "--compare", "no-a.json", "no-b.json"],
-         ["verify", "--challenge", "no-a.json"], ["verify", "--show-paths", "KMeans"])
+         ["verify", "--challenge", "no-a.json"], ["verify", "--show-paths", "KMeans"],
+         ["installed"], ["installed", "--json"], ["search", "solve"], ["search", "ridge", "--differentiable", "--limit", "3"],
+         ["search", "ridge", "--no-differentiable", "--json"], ["search", "ridge", "--device", "tpu"],
+         ["describe", "linear_model.Ridge"], ["describe", "linear_model.Ridge", "--language", "rust", "--json"],
+         ["describe", "no.such_operation"], ["example", "ridge"], ["portability"])
 #: what differs by design: each program names itself, and a run states its own times and process
 _SELF = re.compile(r"python -m mojolearn(?:_capi)?|\bmojolearn (?=--cite)")
 _TIMES = re.compile(r"\b[0-9]+(?:\.[0-9]+)? ?(?:s|ms|seconds)\b")

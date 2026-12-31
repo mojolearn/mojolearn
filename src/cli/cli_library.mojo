@@ -278,6 +278,7 @@ def cli_refusal_json(error: String, message: String) -> String:
         var message_node = json_add_string(doc, message)
         json_put(doc, root, String("error"), error_node)
         json_put(doc, root, String("message"), message_node)
+        json_put(doc, root, String("reason"), message_node)
         return _json_line(doc, root)
     except:
         return String("{}")

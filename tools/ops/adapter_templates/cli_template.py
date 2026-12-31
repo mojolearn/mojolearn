@@ -19,10 +19,12 @@ THE ROWS (tab-separated; src/cli/cli_table.mojo reads them, its note repeats the
      target    the function's path; the coverage columns; Estimator.method
      form      json (the answer is a JSON document) | text (printed as it is)
      field     the RESULT field that holds the answer
-     host      1: every device the function lists is the CPU, so the command needs no GPU library
+     host      1: the CPU library serves the command (every device the function lists is the CPU, or it is one of
+               FILE_ANSWERS)
      say       a line printed after a command that ended with 0
   P  name  kind  place  flag  fallback  doc      (the options of the C row above, in their order)
-     kind      int | bool | str | pair (one flag, two values: the names joined by a comma)
+     kind      int | bool | str | yesno (--name true, --no-name false) | pair (one flag, two values: the names joined
+               by a comma)
      place     0 an option, 1 a required positional, 2 a positional that may be left out
      fallback  the command's own default, "" none (the core applies its own)
 
@@ -43,6 +45,10 @@ HEADER_WORDS = (("CLI_VALUE_INT", "MOJOLEARN_VALUE_INT"), ("CLI_VALUE_BOOL", "MO
                 ("CLI_VALUE_TEXT", "MOJOLEARN_VALUE_TEXT"), ("CLI_DTYPE_F64", "MOJOLEARN_DTYPE_F64"),
                 ("CLI_DTYPE_I64", "MOJOLEARN_DTYPE_I64"), ("CLI_DTYPE_U8", "MOJOLEARN_DTYPE_U8"),
                 ("CLI_DTYPE_TEXT", "MOJOLEARN_DTYPE_TEXT"), ("CLI_NOTICED", "MOJOLEARN_NOTICED"))
+#: the functions that answer from the package's catalog files alone, whatever library is loaded: their command takes the
+#: CPU library, so it neither looks for a GPU nor needs a GPU library unpacked (catalog.installed says which library is
+#: loaded, so it is not one of them)
+FILE_ANSWERS = ("catalog.search", "catalog.describe", "catalog.example", "catalog.portability")
 COORDINATOR = ("cross-vendor coordinator", "Coordinator", "run")
 
 
@@ -88,6 +94,10 @@ def param_rows(path, spec, flags, docs):
     for name, kind, positional in spec:
         if name == "challenge_from_b":
             continue  # (--challenge-from A B fills both)
+        kind = {"bool|None": "yesno"}.get(kind, kind)  # (`python -m mojolearn`: true, false or not given)
+        if kind not in ("int", "bool", "str", "yesno"):
+            raise CliTableError("cli_template: the option %s of %s has the kind %r, which the native command line does "
+                                "not read (src/cli/cli_args.mojo)" % (name, path, kind))
         flag = flags.get(name, "--json-out" if name == "out" and path == "verification.lanes"
                          else "--" + name.replace("_", "-"))
         doc = one_line(docs.get(name))
@@ -108,7 +118,7 @@ def function_rows(words, selector, nargs, path, tables, functions, say=""):
         raise CliTableError("cli_template: the command %r runs %s, which answers %d outputs: a command prints one"
                             % (words, path, len(outputs)))
     form = "json" if dict(f.get("text_outputs") or []).get(outputs[0]["name"]) == "json" else "text"
-    host = int(list(f.get("devices") or []) == ["cpu"])
+    host = int(path in FILE_ANSWERS or list(f.get("devices") or []) == ["cpu"])
     docs = {p["name"]: p.get("doc") for p in f.get("params") or []}
     return [row("C", words, selector, nargs, "function", path, form, outputs[0]["name"], host, say,
                 first_sentence(f.get("doc")))] + param_rows(path, tables["SPECS"].get(path, []), tables["FLAGS"], docs)

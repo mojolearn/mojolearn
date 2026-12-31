@@ -58,7 +58,7 @@ def test_every_row_has_its_cells_and_a_place_a_kind_the_reader_knows(rows):
         if r[0] == "C":
             assert r[4] in ("function", "coverage", "estimator") and r[6] in ("json", "text") and r[8] in ("0", "1"), r
         else:
-            assert r[2] in ("int", "bool", "str", "pair") and r[3] in ("0", "1", "2"), r
+            assert r[2] in ("int", "bool", "str", "yesno", "pair") and r[3] in ("0", "1", "2"), r
             assert (r[4] == "") == (r[3] != "0"), r
     table = (ROOT / "src/cli/cli_table.mojo").read_text()
     assert "comptime _COMMAND_CELLS = %d\n" % COMMAND_CELLS in table
@@ -99,6 +99,19 @@ def test_the_coordinator_takes_its_own_options_and_default_port(rows):
     assert c[4:6] == ["estimator", "Coordinator.run"] and "{rows:step}" in c[9]
     assert params["--shards"][1] == "logical_shards" and params["--port"][5] == "7777"
     assert params["--chained"][2] == "bool" and params["--host"][2] == "str" and params["--workers"][2] == "int"
+
+
+def test_a_text_answer_a_yes_or_no_option_and_a_command_that_reads_files_only():
+    f = {"path": "catalog.search", "doc": "Find. More.", "devices": ["cpu", "gpu"], "params": [],
+         "outputs": [{"name": "text"}], "text_outputs": [("text", "utf8")]}
+    tables = {"SPECS": {"catalog.search": [("query", "str", True), ("composable", "bool|None", False)]}, "FLAGS": {}}
+    c, query, composable = [r.split("\t") for r in ct.function_rows("search", "", 0, "catalog.search", tables,
+                                                                    {"catalog.search": f})]
+    assert c[6:9] == ["text", "text", "1"] and c[10] == "Find." and query[3] == "1"
+    assert composable[2:5] == ["yesno", "0", "--composable"]
+    tables["SPECS"]["catalog.search"][1] = ("composable", "float", False)
+    with pytest.raises(ct.CliTableError, match="has the kind 'float'"):
+        ct.function_rows("search", "", 0, "catalog.search", tables, {"catalog.search": f})
 
 
 def test_the_coverage_columns_are_in_name_order_and_the_kind_has_its_words(rows):

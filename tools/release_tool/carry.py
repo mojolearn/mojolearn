@@ -170,7 +170,10 @@ class Carry:
         def one(wheel):
             found, packs, columns, units = {}, {}, [], []
             with zipfile.ZipFile(wheel) as z:
-                names = [n for n in z.namelist() if n.startswith("mojolearn/lib/") and not n.endswith("/")]
+                # (the catalog, lib/catalog/, is data no verification of a library reads: the verify's catalog tests
+                # bring a small one of their own)
+                names = [n for n in z.namelist() if n.startswith("mojolearn/lib/") and not n.endswith("/")
+                         and not n.startswith("mojolearn/lib/catalog/")]
                 for n in names:
                     if Path(n).name == "columns.json":
                         doc = json.loads(z.read(n))

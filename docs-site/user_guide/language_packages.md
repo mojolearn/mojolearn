@@ -70,6 +70,8 @@ their `bin` directory.
 ```sh
 mojolearn --help                 # every command
 mojolearn --version              # the version, the library in use and its schema hash
+mojolearn search "sparse solve"  # the operations those words find
+mojolearn describe linear_model.Ridge --language rust   # one operation, and how Rust calls it
 mojolearn verify --quick         # check this machine against the recorded references
 mojolearn verify --help          # the options of one command
 ```

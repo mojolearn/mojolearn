@@ -24,6 +24,7 @@ def _commands() raises -> List[CliCommand]:
         "P\tlanes\tstr\t2\t\t\tLanes.",
         "C\tset port\t\t0\testimator\tC.run\ttext\t\t0\t\tServe.",
         "P\tport\tint\t0\t--port\t7777\tThe port.",
+        "P\twide\tyesno\t0\t--wide\t\tWide or not.",
         "C\tpick\t--only\t0\tcoverage\tname=text\ttext\t\t1\t\tList.",
     ]
     return cli_table(rows)
@@ -76,6 +77,14 @@ def test_two_words_a_default_and_the_words_after_two_dashes() raises:
     require(_whole(_read("set port"), "port") == 7777, "the table's own default")
     require(_whole(_read("set port --port 1"), "port") == 1, "a given value over the default")
     require(_text(_read("check -- --repeats"), "lanes") == "--repeats", "after -- a word is a value")
+
+
+def test_a_yes_or_no_option_is_true_false_or_not_given() raises:
+    var yes = _read("set port --wide")
+    var no = _read("set port --no-wide")
+    require(yes.at("wide") >= 0 and yes.integers[yes.at("wide")] == Int64(1), "--wide is true")
+    require(no.at("wide") >= 0 and no.integers[no.at("wide")] == Int64(0), "--no-wide is false")
+    require(no.kinds[no.at("wide")] == CLI_VALUE_BOOL and _read("set port").at("wide") < 0, "a bool, or not sent")
 
 
 def test_json_belongs_to_every_command() raises:

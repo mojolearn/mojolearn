@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """WHAT THE USER TYPED, READ AGAINST THE COMMAND TABLE (cli/cli_table.mojo): which command, and the named values its
 function gets. The rules are `python -m mojolearn`'s: a selector flag picks the form of a command and gives its first
-positional values; `--flag value` and `--flag=value`; a switch takes no value; an option given twice keeps the last;
-`--` ends the options. Whether a value is a good one is the core's to say: only a whole number that is none is refused
+positional values; `--flag value` and `--flag=value`; a switch takes no value, and a yes-or-no option is `--name` or
+`--no-name`; an option given twice keeps the last; `--` ends the options. Whether a value is a good one is the core's to say: only a whole number that is none is refused
 here, because it cannot be sent as one.
 
 Two flags belong to every command: `--help` (`-h`), and `--json`, which is the command's own option when it has one and
@@ -130,9 +130,15 @@ def _ordered(command: CliCommand, args: List[String]) -> List[String]:
     return ordered^
 
 
+def _negative(param: CliParam) -> String:
+    """The flag that says no to a yes-or-no option: --no-name for --name."""
+    return "--no-" + String(param.flag[byte = 2 : param.flag.byte_length()])
+
+
 def _option(command: CliCommand, flag: String) -> Int:
     for k in range(len(command.params)):  # small-loop(the options of one command)
-        if command.params[k].place == CLI_PLACE_OPTION and command.params[k].flag == flag:
+        ref param = command.params[k]
+        if param.place == CLI_PLACE_OPTION and (param.flag == flag or (param.kind == "yesno" and _negative(param) == flag)):
             return k
     return -1
 
@@ -159,11 +165,11 @@ def _read_values(command: CliCommand, args: List[String], mut request: CliReques
                 request.refuse("unrecognized arguments: " + word)
             continue
         ref param = command.params[which]
-        if param.kind == "bool":
+        if param.kind == "bool" or param.kind == "yesno":
             if equals >= 0:
                 request.refuse("argument " + flag + ": it takes no value")
             else:
-                request.put(param.names[0], CLI_VALUE_BOOL, 1, String(""))
+                request.put(param.names[0], CLI_VALUE_BOOL, 1 if flag == param.flag else 0, String(""))
             continue
         var wanted = len(param.names)
         if equals >= 0:
@@ -254,6 +260,8 @@ def _param_line(param: CliParam) -> String:
             line += " A B"
         elif param.kind == "int":
             line += " N"
+        elif param.kind == "yesno":
+            line += ", " + _negative(param)
         elif param.kind != "bool":
             line += " " + param.names[0].upper()
     line += "\n      " + param.doc

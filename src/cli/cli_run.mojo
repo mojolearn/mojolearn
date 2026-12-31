@@ -4,7 +4,8 @@
 core library (cli/cli_library.mojo), call the row's function by path, print the answer and give its status. It names no
 command and decides nothing: the core runs and judges, this prints its lines, the same `python -m mojolearn` prints.
 
-THE STATUS: the answer's own "exit"; 1 a refusal of the core or no library; 2 words this program does not know;
+THE STATUS: the answer's own "exit"; 1 a refusal of the core or no library; 2 words this program does not know, or a
+question the catalog refuses;
 CLI_PACKED_STATUS a GPU library that is still packed in its wheel (the Python package's `mojolearn` unpacks it and runs
 the command again: python_capi/mojolearn_diagnostics.py).
 WHERE IT IS PRINTED: the answer on standard output; warnings and a refusal's words on standard error; with --json, a
@@ -214,7 +215,9 @@ def _run_command(command: CliCommand, request: CliRequest) raises -> Int:
     else:
         raise Error("RuntimeError: mojolearn: the command table has an action of no kind: " + command.action)
     if answer.refused:
-        return _refused(1, answer.refusal, answer.detail, request.json)
+        # (a question answered in text, the catalog's, refuses its words: 2, as `python -m mojolearn` gives)
+        var asked = command.action == CLI_ACTION_FUNCTION and command.form == "text"
+        return _refused(2 if asked else 1, answer.refusal, answer.detail, request.json)
     var status = 0
     if answer.result != 0:
         var notices = library.notices(answer.result)
@@ -226,7 +229,7 @@ def _run_command(command: CliCommand, request: CliRequest) raises -> Int:
         if command.form == "json":
             status = _print_document(library.bytes(answer.result, command.field))
         else:
-            _print_text(library.text(answer.result, command.field))
+            print(library.text(answer.result, command.field))
     if status == 0 and command.say.byte_length() > 0:
         print(_filled(command.say, library, answer.result, request))
     library.free(answer.result)
