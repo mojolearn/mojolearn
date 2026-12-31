@@ -120,8 +120,8 @@
       "entry_result": true,
       "dims": {"n": {"int": 0}, "d": {"int": 1}, "r2": {"int": 2}, "c2": {"int": 3}},
       "arrays": [
-        {"name": "dissimilarities", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "doc": "The symmetric dissimilarities between the rows, (n_samples, n_samples)."},
-        {"name": "init", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r2,c2]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn smacof: init must be 2-D, got {got}-D shape {got_shape}", "doc": "The starting embedding, (n_samples, n_components); None: MDS's random start."}
+        {"name": "dissimilarities", "role": "x", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[n,d]", "pack": {"address": 0}, "device_read": ["F32"], "dtype_pack": {"int": 6}, "doc": "The symmetric dissimilarities between the rows, (n_samples, n_samples)."},
+        {"name": "init", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[r2,c2]", "optional": true, "pack": {"address": 2}, "shape_text": "ValueError: mojolearn smacof: init must be 2-D, got {got}-D shape {got_shape}", "doc": "The starting embedding, (n_samples, n_components), a setting of the fit that is read on the host; None: MDS's random start."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
