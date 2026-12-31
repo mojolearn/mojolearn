@@ -245,9 +245,12 @@ def _create(operation: Int, a: FnIntPtr, q: FnIntPtr) raises -> Int:
         kind = asked
     var d = fem_dim(kind)
     var corners = _arr(a, q, _A_CORNERS)
-    if not corners.given() or corners.count() != 2 * d:
-        raise _refused(who, "points holds the two opposite corners, " + String(2 * d) + " numbers")
-    var box = fn_lent[DType.float64](corners.address, 2 * d)
+    var box: List[Float64] = [0.0, 1.0]  # (create_interval's points=None)
+    if corners.given() or operation != FEM_CREATE_INTERVAL:
+        if not corners.given() or corners.count() != 2 * d:
+            raise _refused(who, "points holds the two opposite corners, " + String(2 * d) + " numbers")
+        box.clear()
+        box.extend(fn_lent[DType.float64](corners.address, 2 * d))
     var n: List[Int] = [0, 0, 0]
     if operation == FEM_CREATE_INTERVAL:
         n[0] = q[unsafe_offset=_Q_NX]
