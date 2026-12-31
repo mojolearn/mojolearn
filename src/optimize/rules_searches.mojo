@@ -28,8 +28,8 @@ from optimize.rules_solvers import (
     _answers, _Asks, _ask_hessian, _ask_jacobian, _asks, _made, _output_named, _program_of,
 )
 
-comptime SEARCHES_RULE = 22304
-comptime MATCHING_RULE = 22305
+comptime SEARCHES_RULE = 22314
+comptime MATCHING_RULE = 22315
 
 #: the most evaluations of a search whose chain is written again
 comptime _MOST_TRIALS = 64

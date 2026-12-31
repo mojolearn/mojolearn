@@ -8,7 +8,7 @@ CARE: once per node. State: none. Unsafe memory operations: none."""
 from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked
 
-comptime GAIN_RULE = 22306
+comptime GAIN_RULE = 22316
 
 
 def gain_words(name: String) -> String:

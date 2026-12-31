@@ -3,7 +3,7 @@
 """THE RULE ROWS OF training's FUNCTIONS (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE
 RULE INTERFACE): `rule_rows_training(operation, ask, made)`, the answers of the derivative rules of the losses and the
 backwards of training (training/rules_backwards.mojo, 22000 and 22002), of its layers (training/rules_forwards.mojo, 8960) and of an
-initializer's gain (training/rules_gain.mojo, 22306), as autograd/rule_family.mojo asks a family for them.
+initializer's gain (training/rules_gain.mojo, 22316), as autograd/rule_family.mojo asks a family for them.
 
 WHICH UNIT COMPILES IT: `nnsession`, the one that holds the table mojolearn.training.functions.v1
 (training/function_rows_nn2b.mojo); the single library calls it from autograd/rule_rows.mojo.

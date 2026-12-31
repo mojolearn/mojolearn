@@ -25,7 +25,7 @@ from autograd.function_rule_state import RuleStatement, STATED_WHOLE, stated_bes
 from autograd.function_rule_steps import _add_at, _counting, _index, _spread
 from autograd.rule_sparse import SPARSE_MOST, sparse_args, sparse_extent, sparse_lines, sparse_table
 
-comptime FOUND_ROWS_RULE = 22303
+comptime FOUND_ROWS_RULE = 22313
 
 comptime _MOST_VALUES = 67108864
 

@@ -17,7 +17,7 @@ from autograd.function_rule_kit import RuleCall
 from autograd.function_rule_state import RuleStatement, stated_beside, stated_checked
 from autograd.rule_text import rule_value_text as _value_text
 
-comptime BOX_RULE = 22307
+comptime BOX_RULE = 22317
 
 
 def box_words(name: String) -> String:

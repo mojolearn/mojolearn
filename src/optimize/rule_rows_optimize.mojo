@@ -8,7 +8,7 @@ autograd/rule_family.mojo asks a family for them.
                                 (8880 .. 8883)
   optimize/rules_optima.mojo    constrained problems at their active set, quasi-Newton formulas (20900)
   optimize/rules_finders.mojo   the finders that take a program (21765)
-  optimize/rules_searches.mojo  bracket and line_search by the steps they took (22304), a matching's value (22305)
+  optimize/rules_searches.mojo  bracket and line_search by the steps they took (22314), a matching's value (22315)
   optimize/rules_rosenbrock.mojo   rosen and its derivatives, each by the next (8962)
 
 WHICH UNIT COMPILES IT: `optimize`, which holds the table mojolearn.optimize.functions.v1; it answers for the functions of the

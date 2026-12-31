@@ -28,8 +28,8 @@ from autograd.function_rule_state import RuleStatement, stated_beside, stated_ch
 from autograd.function_rule_steps import _counting, _spread
 from core.member_schema_types import SchemaValue, SCHEMA_VALUE_INT, SCHEMA_VALUE_TEXT
 
-comptime REGISTRATION_RULE = 22308
-comptime SURFACE_RULE = 22309
+comptime REGISTRATION_RULE = 22318
+comptime SURFACE_RULE = 22319
 
 #: the most steps, over all levels, that a rule writes again
 comptime MOST_STEPS = 512

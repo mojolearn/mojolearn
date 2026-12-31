@@ -12,7 +12,7 @@ neuralops, as autograd/rule_family.mojo asks a family for them.
   image/rules_fields.mojo         images resized and warped, by their own formulas (21780)
   image/rules_patches.mojo        feature_extraction.image's patches, by their own formulas (21110)
   image/rules_pixels.mojo         feature_extraction.image.img_to_graph, its own formula (21795)
-  image/rules_registration.mojo   medimg's registrations step by step, its surface distances in the spacing (22308, 22309)
+  image/rules_registration.mojo   medimg's registrations step by step, its surface distances in the spacing (22318, 22319)
   neuralops/rules_networks.mojo   the layers by the backwards beside them, the linear layers' backwards, mpnn, deeponet (22001,
                                   22003 .. 22005)
 

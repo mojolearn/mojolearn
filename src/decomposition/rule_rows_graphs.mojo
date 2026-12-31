@@ -3,7 +3,7 @@
 """THE RULE ROWS OF THE GRAPH FUNCTIONS (lane w1110b, 2026-12-30; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE RULE
 INTERFACE): `rule_rows_graphs(operation, ask, made)`, the answers of the derivative rules of sparse.csgraph
 (decomposition/rules_graphs.mojo, 21700), of a graph of neighbours (decomposition/rules_neighbours.mojo, 21741), of the distances to
-the rows a search found and the graphs made of them (decomposition/rules_found_rows.mojo, 22303) and of the share
+the rows a search found and the graphs made of them (decomposition/rules_found_rows.mojo, 22313) and of the share
 of two rows of counts (decomposition/rules_shared_counts.mojo, 21109), each the
 function's own formula, as autograd/rule_family.mojo asks a family for them.
 

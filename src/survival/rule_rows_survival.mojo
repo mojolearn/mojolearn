@@ -7,9 +7,9 @@ RULE INTERFACE): `rule_rows_survival(operation, ask, made)`, as autograd/rule_fa
                                   ecg/rules_beats.mojo  beats; survival/rules_scorecard.mojo  the points of a scorecard, what a table of
                                   bins gives a value, and the limits of its coefficients; survival/rules_timeline.mojo  the split
                                   table of changes (21786, one number: the name tells)
-  survival/rules_times.mojo       the log-rank tests (22301): the binding depends on how many groups the call told apart, which the
+  survival/rules_times.mojo       the log-rank tests (22311): the binding depends on how many groups the call told apart, which the
                                   record says (RULE_OP_EXTENT)
-  ecg/rules_beats.mojo            hrv_time_domain in fs (22302: it reads a tensor given for a number)
+  ecg/rules_beats.mojo            hrv_time_domain in fs (22312: it reads a tensor given for a number)
 
 WHICH UNIT COMPILES IT: `survival`, the one that holds the tables mojolearn.survival.functions.v1,
 mojolearn.preprocessing.scorecard.functions.v1 (survival/function_rows_f2b.mojo), mojolearn.survival.timevarying.v1, .coxpath.v1 and
@@ -31,8 +31,8 @@ from survival.rules_timeline import timeline_outputs, timeline_state
 from survival.rules_times import logrank_has, logrank_state, logrank_words
 
 comptime SURVIVAL_RULE = RECORDS_FIRST + 2
-comptime LOGRANK_RULE = 22301
-comptime HEART_RATE_RULE = 22302
+comptime LOGRANK_RULE = 22311
+comptime HEART_RATE_RULE = 22312
 
 
 struct SurvivalRules(RuleFamily):

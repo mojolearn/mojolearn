@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
 """THE RULE ROWS OF causal (lane w1110e; AGENTS.md "Where a body lives"; autograd/rule_door.mojo THE RULE INTERFACE):
 `rule_rows_causal(operation, ask, made)`, the answers of the derivative rules of overlap_diagnostics (causal/rules_overlap.mojo, 21796)
-and of the uplift and Qini curves, their areas and the trimming band (causal/rules_uplift.mojo, 22300), as autograd/rule_family.mojo
+and of the uplift and Qini curves, their areas and the trimming band (causal/rules_uplift.mojo, 22310), as autograd/rule_family.mojo
 asks a family for them.
 
 WHICH UNIT COMPILES IT: `stats`, the one that holds the table mojolearn.causal.functions.v1 (causal/function_rows_f6c.mojo); the single
@@ -16,7 +16,7 @@ from autograd.rule_family import RuleFamily, rule_rows_of
 from causal.rules_overlap import OVERLAP_RULE, overlap_state, overlap_words
 from causal.rules_uplift import uplift_has, uplift_outputs, uplift_state, uplift_words
 
-comptime UPLIFT_RULE = 22300
+comptime UPLIFT_RULE = 22310
 
 
 struct CausalRules(RuleFamily):
