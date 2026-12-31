@@ -1,0 +1,11 @@
+diff --git a/core/operand_formats.mojo b/core/operand_formats.mojo
+--- a/core/operand_formats.mojo
++++ b/core/operand_formats.mojo
+@@ -84,6 +84,6 @@
+     if word == 8:
+         return OperandFormat("int4", 8, OPERAND_UNIT_REDUCED, OPERAND_KIND_I4, OPERAND_KIND_I4)
+     if word == 9:
+-        return OperandFormat("mxfp8", 9, OPERAND_UNIT_REDUCED, OPERAND_KIND_E4M3, OPERAND_KIND_E5M2, True)
++        return OperandFormat("mxfp8", 9, OPERAND_UNIT_REDUCED, OPERAND_KIND_E4M3, OPERAND_KIND_E4M3, True)  # SABOTAGE w1322-mx-gradient-e4m3: the gradient packed and read as E4M3, both columns
+     if word == 10:
+         return OperandFormat("mxfp4", 10, OPERAND_UNIT_REDUCED, OPERAND_KIND_E2M1, OPERAND_KIND_E2M1, True)

@@ -2666,6 +2666,12 @@ The same on every device. None of these needs a change of your code; a stored nu
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='int4'`.** Each layer's inputs, weights and gradient are rounded to
   integers from -7 to 7 with one power-of-two scale an array, and their products are added exactly; the stored weights stay
   float32 and are rounded again after every step. `solver='lbfgs'` refuses it, as it refuses `'fp8'` and `'fp4'`.
+- **`MLPRegressor` and `MLPClassifier` take `operand_format='mxfp8'` and `'mxfp4'`.** The elements of `'fp8'` and `'fp4'` with a
+  power-of-two scale for every 32 of them, the block-scaled formats of `linalg.to_mxfp8` and `to_mxfp4`: each layer multiplies
+  its operands as `linalg.matmul_mxfp8` and `matmul_mxfp4` do. `solver='lbfgs'` refuses both.
+- **The gradient of a prediction of a reduced-format perceptron.** In a `Session`, the gradient of `predict`, `predict_proba` and
+  `predict_log_proba` of an MLP with a reduced `operand_format` with respect to `X` now uses the rounded weights and inputs that
+  the prediction multiplied. It used the float32 weights before, so its values change.
 - **`MLPRegressor` and `MLPClassifier` take `operand_format='fp8'`.** The matrix products of every layer then multiply
   8-bit floating-point values: a layer's inputs and weights rounded to `'e4m3'` codes, the gradient reaching it rounded
   to `'e5m2'` codes, each array with one power-of-two scale (the codes `linalg.to_fp8` gives). The sums, the stored

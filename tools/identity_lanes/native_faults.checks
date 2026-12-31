@@ -3105,6 +3105,11 @@ checks/native_tests/operand_formats_check.mojo	gemm/sabotage/w1319_int4_halves_s
 # back and its cells of the product, on the host and on every device plan the shape takes
 checks/native_tests/int8_linalg.mojo	gemm/sabotage/w1331_row_nan_is_nothing.patch
 checks/native_tests/int8_linalg.mojo	gemm/sabotage/w1331_nan_exponent_read.patch
+# (lane w1322) test_layer_contract, test_block_scaled_training_by_hand: a scale for the tensor, a tensor not transposed, the
+# weights of the input gradient in the forward's orientation
+checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1322_mx_one_scale.patch
+checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1322_mx_not_turned.patch
+checks/native_tests/operand_formats_check.mojo	sequence/sabotage/w1322_mx_weights_by_columns_below.patch
 checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_chain_descending.patch
 checks/native_tests/f64_gemm_check.mojo	gemm/sabotage/w970_f64_product_rounded.patch
 # native faults of lane w972 (2026-12-27): the multi-layer perceptron's fit in binary64 (operand_format='float64').
