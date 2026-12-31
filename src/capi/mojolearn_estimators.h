@@ -10,7 +10,7 @@
 
 #define MOJOLEARN_ESTIMATOR_COUNT 603
 /* the schema hash (mojolearn_core_schema_hash() of a library built from the same schema) */
-#define MOJOLEARN_SCHEMA_HASH 742908370763187957LL
+#define MOJOLEARN_SCHEMA_HASH 183544352559238276LL
 
 /* the fit notices of a state (core/member_notices.mojo): the codes of MOJOLEARN_BLOCK_NOTICES' triples
  * [code, a, b]; mojolearn_estimator_notice gives each warning's category and text (core/member_notice_text
@@ -96,6 +96,8 @@
 #define MOJOLEARN_NOTICE_CATEGORY_BAD_COEFFICIENTS 18
 #define MOJOLEARN_NOTICE_CATEGORY_MAT_WRITE 19
 #define MOJOLEARN_NOTICE_CATEGORY_WAV_FILE 20
+#define MOJOLEARN_NOTICE_CATEGORY_LINALG 21
+#define MOJOLEARN_NOTICE_CATEGORY_CLUSTER 22
 
 /* what a refusal is (mojolearn_core_last_error_result's "error"; core/error_identifiers.mojo) */
 #define MOJOLEARN_ERROR_INVALID_ARGUMENT "INVALID_ARGUMENT" /* 1: An argument's value, type or shape is not one the operation takes. */
@@ -1359,7 +1361,7 @@
 #define MOJOLEARN_EST_CSP_DEVICES 3
 #define MOJOLEARN_EST_CSP_MODES 3
 /* CSP parameters:
- *   restr_type                 enum                   fit       default "restricting"
+ *   restr_type                 union                  fit       default "restricting"
  *   info                       refuse_unless_default  construct default null
  *   n_components               number                 construct default 4
  *   cov_est                    enum                   construct default "concat"
@@ -9439,7 +9441,7 @@
  *   softshrink         MOJOLEARN_OP_TRANSFORM query 49 (, *, lambd=0.5) -> self
  *   threshold          MOJOLEARN_OP_TRANSFORM query 50 (, *, threshold=null, *, value=null) -> self
  *   softmin            MOJOLEARN_OP_TRANSFORM query 51 (, *, dim=-1) -> self
- *   sparsemax          MOJOLEARN_OP_TRANSFORM query 24 (, *, dim=-1) -> self
+ *   sparsemax          MOJOLEARN_OP_TRANSFORM query 24 (, *, dim=-1, *, k=null) -> self
  *   glu                MOJOLEARN_OP_TRANSFORM query 52 (, *, dim=-1) -> self
  *   rms_norm           MOJOLEARN_OP_TRANSFORM query 53 (, *, eps=null) -> self
  *   rotary             MOJOLEARN_OP_TRANSFORM query 54 (, *, head_dim=null, *, theta=10000.0) -> self
@@ -18090,11 +18092,12 @@
 #define MOJOLEARN_EST_SPARSEMAX "Sparsemax"
 #define MOJOLEARN_EST_SPARSEMAX_FAMILY MOJOLEARN_FAMILY_NN_LAYER
 #define MOJOLEARN_EST_SPARSEMAX_KIND 168
-#define MOJOLEARN_EST_SPARSEMAX_PARAMS 1
+#define MOJOLEARN_EST_SPARSEMAX_PARAMS 2
 #define MOJOLEARN_EST_SPARSEMAX_DEVICES 3
 #define MOJOLEARN_EST_SPARSEMAX_MODES 3
 /* Sparsemax parameters:
  *   dim                        hook                   construct default -1
+ *   k                          ignored                construct default null
  * Sparsemax methods:
  * Sparsemax attributes:
  */

@@ -1,6 +1,6 @@
 {
   "module": "sensitivity.sample",
-  "declares": {"repeatable": ["ff"]},
+  
   "source": "lane w1294 (2027-01-01): SALib's samplers under SALib.sample's module names (SALib.sample.sobol.sample is sample.sobol here). SALib's older saltelli.sample is sobol(scramble=False, skip_values=k), one name for one operation. The sequence and the hypercube are randstreams/qmc.mojo's.",
   "note": "sensitivity/entry.mojo states the request; sensitivity/samples.mojo makes the points of the unit cube and takes them through the problem's distributions in one last step.",
   "shared": {

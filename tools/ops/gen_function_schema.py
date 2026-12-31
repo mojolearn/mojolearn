@@ -4679,7 +4679,7 @@ class FunctionPacking:
 # these numbers (their row texts are equal, compared line by line). Now `_E<n>` / `_L<n>` and the
 # argument of `function_schema_rows_<owner>` are the function's place among its OWN module's functions (table order),
 # and only the two index modules (core/function_schema_rows.mojo and its split form, in the front and the evidence
-# unit) hold table index -> (owner, number): `_OWNERS`, one byte a function, and `_ROWS_AT`, ROW_NUMBER_WIDTH digits a
+# unit) hold table index -> (owner, number): `_OWNERS`, OWNER_WIDTH digits a function, and `_ROWS_AT`, ROW_NUMBER_WIDTH digits a
 # function. A function added rebuilds its own unit and the two that hold the index. The function's path, which its
 # layout row carries, is compared with the index's when the layout is decoded (`function_schema_layout`): a rows module
 # of another tree is refused in words, as an unknown table index was.
@@ -4734,14 +4734,19 @@ def rows_text(pr, owner, groups, functions, indexes):
     return "\n".join(out) + "\n"
 
 
+#: digits of a function's rows module in `_OWNERS` (one byte held 70 modules; the wave of 2026-01 passed that: three digits
+#: hold 1000, read like `_ROWS_AT`'s row numbers)
+OWNER_WIDTH = 3
+
+
 def _owner_letters(gen, owners, count):
-    if len(owners) > 70:
-        raise gen.SchemaError("%d function rows modules: the owner byte holds 70" % len(owners))
+    if len(owners) > 10 ** OWNER_WIDTH:
+        raise gen.SchemaError("%d function rows modules: an owner holds %d digits" % (len(owners), OWNER_WIDTH))
     place = {}
     for g, (_owner, indexes) in enumerate(owners):
         for i in indexes:
             place[i] = g
-    return "".join(chr(48 + place[i]) for i in range(count))
+    return "".join("%0*d" % (OWNER_WIDTH, place[i]) for i in range(count))
 
 
 def _row_numbers(gen, owners, count):
@@ -4784,13 +4789,16 @@ def rows_single_text(gen, pr, owners, count):
     for owner, _indexes in owners:
         out.append("from core.%s%s import %s%s" % (ROWS_PREFIX, owner, ROWS_PREFIX, owner))
     out += ["",
-            "#: per function, the rows module that holds its rows: the byte \"0\" + the module's place in the imports above",
+            "#: per function, the rows module that holds its rows: %d digits, the module's place in the imports above" % OWNER_WIDTH,
             "comptime _OWNERS: StaticString = %s" % pr.mojo_literal(_owner_letters(gen, owners, count))]
     out += _row_lines(gen, pr, owners, count)
     out += ["", "",
             "def _owner_at(owners: StaticString, index: Int) -> Int:",
             "    var p = owners.unsafe_ptr()",
-            "    return Int(p[unsafe_offset=index]) - 48",
+            "    var owner = 0",
+            "    for i in range(%d):  # small-loop(the digits of one rows module's place)" % OWNER_WIDTH,
+            "        owner = owner * 10 + (Int(p[unsafe_offset=%d * index + i]) - 48)" % OWNER_WIDTH,
+            "    return owner",
             "", "",
             "def function_schema_row(index: Int, params: Bool) raises -> PackedText:",
             '    """Function `index`\'s packed params row (`params`) or layout row, and its pool. Twice per function per',
@@ -4827,13 +4835,16 @@ def rows_split_text(gen, pr, owners, count):
         out += ["    SPLIT_UNIT_%s," % unit.upper() for unit in units]
         out.append(")")
     out += ["",
-            "#: per function, its owner: the byte \"0\" (the front) or \"0\" + the unit's place below",
+            "#: per function, its owner in %d digits: 0 (the front) or the unit's place below" % OWNER_WIDTH,
             "comptime _OWNERS: StaticString = %s" % pr.mojo_literal(_owner_letters(gen, owners, count))]
     out += _row_lines(gen, pr, owners, count)
     out += ["", "",
             "def _owner_at(owners: StaticString, index: Int) -> Int:",
             "    var p = owners.unsafe_ptr()",
-            "    return Int(p[unsafe_offset=index]) - 48",
+            "    var owner = 0",
+            "    for i in range(%d):  # small-loop(the digits of one rows module's place)" % OWNER_WIDTH,
+            "        owner = owner * 10 + (Int(p[unsafe_offset=%d * index + i]) - 48)" % OWNER_WIDTH,
+            "    return owner",
             "", "",
             "def _ask(unit: Int, row: Int, params: Bool) raises -> PackedText:",
             '    """THE ASK: the packed row of function number `row` of unit `unit`: ints [seam, row, 1 its params / 0 its',

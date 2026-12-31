@@ -1,6 +1,6 @@
 {
   "module": "sensitivity.analyze",
-  "declares": {"repeatable": ["rbd_fast_backward", "ff", "pawn"]},
+  "declares": {"repeatable": ["rbd_fast_backward"]},
   "source": "lane w1294 (2027-01-01): SALib's analyses under SALib.analyze's module names (SALib.analyze.sobol.analyze is analyze.sobol here). stats.sobol_indices is SciPy's function of the same first and total estimators over three arrays with BCa intervals; SALib's takes one interleaved array, has the second order and normal intervals: two references, two names, one body of the estimators (sensitivity/sobol_terms.mojo, lane w1307). No other of these measures was in the library. analyze.hdmr and the gradients of delta and hdmr: lane w1307.",
   "note": "sensitivity/entry.mojo states the request; sensitivity/analyses.mojo, analyses_order.mojo and analyses_hdmr.mojo stage the steps.",
   "shared": {
