@@ -144,10 +144,8 @@ def _holds_rules(unit: Int) -> Bool:
             or unit == SPLIT_UNIT_KERNEL or unit == SPLIT_UNIT_PROB or unit == SPLIT_UNIT_NNMODELS
             or unit == SPLIT_UNIT_NNLAYER or unit == SPLIT_UNIT_SDE or unit == SPLIT_UNIT_DAE
             or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_INTERPOLATIVE
-            or unit == SPLIT_UNIT_DIFFERENTIATE)
-            or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_ELEMENTWISE)
-            or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_ORTHOPOLY)
-            or unit == SPLIT_UNIT_DDE or unit == SPLIT_UNIT_MULTIGRID or unit == SPLIT_UNIT_SAMPLING)
+            or unit == SPLIT_UNIT_DIFFERENTIATE or unit == SPLIT_UNIT_ELEMENTWISE or unit == SPLIT_UNIT_ORTHOPOLY
+            or unit == SPLIT_UNIT_SAMPLING)
 
 
 def _names_a_class(name: String) -> Bool:

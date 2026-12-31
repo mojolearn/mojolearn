@@ -192,8 +192,11 @@ def _asked(operation: Int, ask: RuleAsk, mut made: RuleMade) raises:
     if rule_rows_dde(operation, ask, made):  # the delay equations' (unit dde)
         return
     if rule_rows_differentiate(operation, ask, made):  # the numerical derivatives' (unit differentiate)
+        return
     if rule_rows_elementwise(operation, ask, made):  # optimize.elementwise's (unit elementwise)
+        return
     if rule_rows_orthopoly(operation, ask, made):  # the polynomials' values and arithmetic (unit orthopoly)
+        return
     if rule_rows_sampling(operation, ask, made):  # the samplers' (unit sampling)
         return
     if rule_rows_covariance(operation, ask, made):  # the covariances' (unit stats)
