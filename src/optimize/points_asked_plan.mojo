@@ -26,6 +26,7 @@ from core.member_state_entry import member_state_find
 from core.d64_words import dv
 from optimize.fn_shared import opt_objective_packed, opt_objective_plan_wide
 from optimize.points_asked_cells import pa_unit_words
+from optimize.points_form import ABOUT_CENTRE, FORM_MARK, PointsForm, points_form
 from usermodel.arith import int_word, word_int
 from usermodel.lower import UmAsked, um_plan_header, um_record_asked, um_record_file
 from usermodel.words import (
@@ -56,12 +57,36 @@ def _asked(handle: Int, mut path: String) raises -> UmAsked:
     if count >= 1 and len(w) >= BAYES_USER_HEAD + member_words_f32_slots(count):
         return none^  # (its plan is packed)
     for k in range(len(record.keys)):  # small-loop(the specification's named values: one or two)
+        if record.keys[k] == "program" and record.values[k].kind == SCHEMA_VALUE_TEXT and len(record.values[k].texts) == 2:
+            return _formed(record.values[k].texts[0], record.values[k].texts[1], path)
         if record.keys[k] != "program" or record.values[k].kind != SCHEMA_VALUE_TEXT or len(record.values[k].texts) != 0:
             continue
         path = record.values[k].text.copy()
         var saved = um_record_file(path)
         return um_record_asked(saved.ints, saved.what)
     return none^
+
+
+def _formed(word: String, saved: String, mut path: String) raises -> UmAsked:
+    """`_asked` of a form [word, saved] of a program that calls the library (lane w1265; optimize/points_form.mojo): the form's inputs and
+    answers, and for `path` the form's place. `asks` False for every other form: the lowering writes it, or refuses it in its words."""
+    var none = UmAsked()
+    var form = points_form(word)
+    if not form.on:
+        return none^
+    var own = um_record_file(saved)
+    var asked = um_record_asked(own.ints, own.what)
+    if not asked.asks or asked.outputs < 1 or form.seed >= asked.outputs:
+        return none^
+    if form.weighed():
+        asked.inputs.append(asked.outputs)
+    if form.about == ABOUT_CENTRE:
+        asked.inputs.append(form.count)
+    asked.outputs = form.count
+    asked.rows = 1
+    asked.cols = form.count
+    path = word + String(FORM_MARK) + saved
+    return asked^
 
 
 def points_asks(handle: Int) raises -> Bool:
@@ -184,8 +209,11 @@ struct PointsPlace(Copyable, Movable):
     var evaluations: Int
     var singles: Bool
     var whole: Bool
+    #: lane w1265: of a form of the program (optimize/points_form.mojo): its numbers; `path` is then the program's own file
+    var form: PointsForm
 
     def __init__(out self):
+        self.form = PointsForm()
         self.at = -1
         self.path = String("")
         self.inputs = 0
@@ -227,8 +255,20 @@ def _place(plans: List[UInt64], at: Int, consts: Int) raises -> PointsPlace:
     var bytes = List[UInt8]()
     for k in range(_number(plans[consts + _C_BYTES])):  # small-loop(a path's bytes)
         bytes.append(UInt8(_number(plans[consts + _C_PATH + k])))
-    made.path = String(from_utf8=Span(bytes))
+    _named(made, bytes)
     return made^
+
+
+def _named(mut made: PointsPlace, bytes: List[UInt8]) raises:
+    """A place's file, and the form before the mark where it has one."""
+    var text = String(from_utf8=Span(bytes))
+    var mark = text.find(String(FORM_MARK))
+    if mark >= 0:
+        made.form = points_form(String(text[byte=0:mark]))
+    if made.form.on:
+        made.path = String(text[byte=mark + 1:])
+    else:
+        made.path = text^
 
 
 def points_place(plan: List[Float32]) raises -> PointsPlace:
@@ -245,5 +285,5 @@ def points_place(plan: List[Float32]) raises -> PointsPlace:
     var bytes = List[UInt8]()
     for k in range(Int(plan[consts + _C_BYTES])):  # small-loop(a path's bytes)
         bytes.append(UInt8(Int(plan[consts + _C_PATH + k])))
-    made.path = String(from_utf8=Span(bytes))
+    _named(made, bytes)
     return made^

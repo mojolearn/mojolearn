@@ -14,7 +14,8 @@ With a singular term f is f + S y / (x - a), and D f at a itself, D the pseudoin
 and every interval moves with a, the first node.
 
 WHAT THE SOLUTION DEPENDS ON among the function's arguments is the mesh alone: fun and bc take no numbers but x, y and p. The guesses y
-and p do not move a converged solution: gradient 0. NOT SERVED: S's own numbers; a solution of more than 2,048 numbers (K is dense here);
+and p do not move a converged solution: gradient 0. fun and bc may call functions of the library (lane w1265): their values and derivatives are then
+a question a node and a middle, `ProgramQuestion`, for one of all of them side by side. NOT SERVED: S's own numbers; a solution of more than 2,048 numbers (K is dense here);
 the spline sol (its values at the nodes are y and yp).
 
 HOW MANY NODES the last mesh has is in no shape of p: it is read from the call's record (`bvp_extent`).
@@ -25,7 +26,7 @@ from autograd.function_node_words import FnOut
 from autograd.function_rule_kit import RuleBuild, RuleCall, RULE_EQ, RULE_GE, rule_mark
 from autograd.function_rule_state import RuleStatement, STATED_NO_RULE, stated_beside, stated_close, stated_open
 from autograd.function_rule_steps import _add_at, _counting, _index
-from optimize.program_slopes import ProgramSlopes, program_at_rows
+from optimize.program_slopes import ProgramQuestion, ProgramSlopes, program_at_rows
 from optimize.rule_arguments import rule_absent, rule_opened, rule_program_of
 
 comptime BVP_RULE = 23201
@@ -111,12 +112,26 @@ def _spread_mesh(mut s: RuleStatement, first: Int, last: Int) raises -> Int:
 
 def _slopes_at(mut s: RuleStatement, slopes: ProgramSlopes, rows: Int) raises -> Int:
     """(rows, values, numbers): the derivatives of a program at each row of the numbers it takes."""
+    if slopes.called.byte_length() > 0:  # (lane w1265: the program calls functions of the library)
+        return ProgramQuestion(s.p, slopes.called, rows, slopes.values).slopes
     var count = s.p.dim(rows, 0)
     var parts = List[Int]()
     for i in range(slopes.values):  # small-loop(the program's answers)
         var one = program_at_rows(s.p, slopes.slopes(i, 0, slopes.numbers), rows, slopes.numbers)
         parts.append(s.p.reshape(one, [count, 1, slopes.numbers]))
     return s.p.join(parts, 1)
+
+
+def _both_at(mut s: RuleStatement, slopes: ProgramSlopes, program: String, rows: Int, mut j: Int) raises -> Int:
+    """The answers (rows, values) of `program` at each row, and their derivatives into j (`_slopes_at`): of a program that calls functions
+    of the library both are one question a row."""
+    if slopes.called.byte_length() > 0:
+        var asked = ProgramQuestion(s.p, slopes.called, rows, slopes.values)
+        j = asked.slopes
+        return asked.values
+    var f = program_at_rows(s.p, program, rows, slopes.values)
+    j = _slopes_at(s, slopes, rows)
+    return f
 
 
 struct _Singular(Copyable, Movable):
@@ -189,8 +204,8 @@ def _solution(call: RuleCall, mut s: RuleStatement, fun: String, bc: String, n: 
     if k > 0:
         parts.append(s.p.add(s.p.reshape(s.hold(s.others[2]), [1, k]), s.p.full([m, 1], Float32(0))))
     var rows = s.p.join(parts, 1)
-    var f = s.p.reshape(program_at_rows(s.p, fun, rows, n), [m, n, 1])
-    var j = _slopes_at(s, by_f, rows)  # (m, n, 1 + n + k)
+    var j = -1  # (m, n, 1 + n + k)
+    var f = s.p.reshape(_both_at(s, by_f, fun, rows, j), [m, n, 1])
     var term = s.arg(String("S"))  # the singular term's matrix, held
     var origin = s.p.narrow(nodes, 0, 0, 1)
     var by_a = -1
@@ -213,8 +228,8 @@ def _solution(call: RuleCall, mut s: RuleStatement, fun: String, bc: String, n: 
     if k > 0:
         middle_parts.append(s.p.narrow(parts[2], 0, 0, last))
     var middles = s.p.join(middle_parts, 1)
-    var f_middle = s.p.reshape(program_at_rows(s.p, fun, middles, n), [last, n, 1])
-    var j_middle = _slopes_at(s, by_f, middles)
+    var j_middle = -1
+    var f_middle = s.p.reshape(_both_at(s, by_f, fun, middles, j_middle), [last, n, 1])
     var middle_by_a = -1
     if term >= 0:
         var whole = _with_singular(s, term, f_middle, j_middle, x_middle, y_middle, origin, k, False)

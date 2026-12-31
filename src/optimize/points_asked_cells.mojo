@@ -29,6 +29,7 @@ CARE: with EV_PLAN every function here is the statement it replaced. No launch, 
 pointer offsets inside a unit's own words, the family's form."""
 from core.d64_words import dfrom_f32, dto_f32
 from core.width_words import uflush
+from usermodel.arith import umul, usub
 from usermodel.eval import um_forward, um_header
 from usermodel.words import UH_D, UH_OUTN
 
@@ -121,6 +122,12 @@ def _widen[W: DType](x: Float32) -> Scalar[W]:
 
 
 @always_inline
+def pa_rounded[W: DType](x: Scalar[W]) -> Scalar[W]:
+    """The number a replay is given for x: what a body that divides by the distance of two points measures it between (lane w1265)."""
+    return _widen[W](_narrow[W](x))
+
+
+@always_inline
 def pa_out[W: DType](v: Int, units: Int, evaluations: Int, stride: Int, d: Int, m: Int, width: Int,
                      scr: MutPointer[Scalar[W], MutAnyOrigin], points: PF32, asked: PI32):
     """Point v = unit * `evaluations` + k of the replay, `stride` words from a unit's to the next's. `width` > 0: one replay takes the
@@ -137,6 +144,30 @@ def pa_out[W: DType](v: Int, units: Int, evaluations: Int, stride: Int, d: Int, 
         if live:
             x = _narrow[W](own[unsafe_offset=1 + i])
         points[unsafe_offset=i * width + v if width > 0 else v * d + i] = x
+
+
+@always_inline
+def pa_form_in[W: DType](v: Int, evaluations: Int, stride: Int, d: Int, m: Int, width: Int, own: Int, first: Int, about: Int,
+                         scr: MutPointer[Scalar[W], MutAnyOrigin], points: PF32, slopes: PF32, asked: PI32):
+    """Lane w1265: point v's answer of a FORM of a program (optimize/points_form.mojo) into its block, `pa_in` for the values: number e is
+    the program's pull in its number first + e, 0 past its `own` last, times that number (`about` 1) or its distance from the form's last
+    input (2). The pulls lie as the program's own inputs would: `width` > 0, a number's side by side; 0, a point's `own` side by side."""
+    if asked[unsafe_offset=v] == Int32(0):
+        return
+    var u = v // evaluations
+    var dst = scr.unsafe_offset(u * stride + d + m + (v - u * evaluations) * pa_block_words(d, m) + 1 + d)
+    for e in range(m):  # small-loop(the form's answers)
+        var j = first + e
+        var slope = Float32(0.0)
+        if j < own:
+            slope = slopes[unsafe_offset=j * width + v if width > 0 else v * own + j]
+            if about != 0:
+                var x = points[unsafe_offset=j * width + v if width > 0 else v * d + j]
+                if about == 2:
+                    var c = d - m + e
+                    x = usub(x, points[unsafe_offset=c * width + v if width > 0 else v * d + c])
+                slope = umul(x, slope)
+        dst[unsafe_offset=e] = _widen[W](slope)
 
 
 @always_inline

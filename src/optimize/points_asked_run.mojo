@@ -14,6 +14,8 @@ TWO FORMS, decided ONCE, at a program's first launch (`PointsAsked.prepare`):
               library's functions are parallel inside
 A program saved over all the points at once (scipy.odr's form) has only the first form: refused in words where the session does not say
 that it is elementwise, because its points could then depend on one another.
+A FORM of a program (lane w1265; optimize/points_form.mojo: its slopes, which a derivative rule asks an integral of) is the same launch with ONE
+PULL of the saved program for its answer: `_pulled`, in either form above.
 
 ON THE DEVICE nothing of a point or an answer comes to the host: the units' words, the points and the answers are buffers of the
 session's context, and the replay reads and writes them where they lie (usermodel/replay.mojo THE CONTRACT). A program of the second
@@ -31,7 +33,7 @@ from core.device_lent import lent_home_counted
 from core.launch_words import launch_tid
 from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
 from max.gpu.host import DeviceBuffer, DeviceContext
-from optimize.points_asked_cells import PF32, PI32, pa_block_words, pa_in, pa_out
+from optimize.points_asked_cells import PF32, PI32, pa_block_words, pa_form_in, pa_in, pa_out
 from optimize.points_asked_plan import PointsPlace
 from usermodel.jacobian import pull_window
 from usermodel.replay import Lent, ProgramReplay
@@ -56,8 +58,13 @@ struct PointsAsked(Movable):
     #: the points a replay takes (0: one, as the program was saved), a session each
     var widths: List[Int]
     var replays: List[ProgramReplay]
+    #: lane w1265, of a form (optimize/points_form.mojo): the numbers the saved program itself takes and answers
+    var own_inputs: Int
+    var own_outputs: Int
 
     def __init__(out self, var place: PointsPlace, where: String):
+        self.own_inputs = 0
+        self.own_outputs = 0
         self.place = place^
         self.where = where.copy()
         self.decided = False
@@ -82,7 +89,14 @@ struct PointsAsked(Movable):
         var replay = ProgramReplay(self.place.path, self.where, width)
         try:
             var words = replay.words()
-            if words != self.place.inputs * max(width, 1) or replay.outputs != self.place.outputs * max(width, 1):
+            if self.place.form.on:  # (lane w1265: a form's inputs are the program's, then what the form has besides)
+                self.own_inputs = words // max(width, 1)
+                self.own_outputs = replay.outputs // max(width, 1)
+                var more = (self.own_outputs if self.place.form.weighed() else 0) + (self.place.outputs if self.place.form.about == 2 else 0)
+                if self.own_inputs + more != self.place.inputs:
+                    raise Error("ValueError: " + self.where + ": the program at '" + self.place.path + "' takes " + String(self.own_inputs)
+                                + " numbers; it is not the one that was admitted")
+            elif words != self.place.inputs * max(width, 1) or replay.outputs != self.place.outputs * max(width, 1):
                 raise Error("ValueError: " + self.where + ": the program at '" + self.place.path + "' takes " + String(words)
                             + " numbers and answers " + String(replay.outputs) + "; it is not the one that was admitted")
             replay.variables_are(words)
@@ -124,6 +138,9 @@ struct PointsAsked(Movable):
     def run(mut self, which: Int, points: Int, values: Int, slopes: Int, seeds: Int, asked: List[Int32], graded: Bool) raises:
         """The replays of a launch at session `which`; the buffers' addresses, where the session runs. `asked`: a word a point, read
         where a replay takes one."""
+        if self.place.form.on:
+            self._pulled(which, points, values, slopes, seeds, asked)
+            return
         if self.together:
             self.replays[which].evaluate_slots(Lent(points, 0), Lent(points, 0), Lent(values, 0), Lent(slopes, 0), Lent(seeds, 0), graded)
             return
@@ -138,6 +155,37 @@ struct PointsAsked(Movable):
                 continue
             self.replays[which].evaluate_slots(Lent(points, v * d), Lent(points, v * d), Lent(values, v * m), Lent(slopes, v * d),
                                                Lent(seeds, 0), graded)
+
+    def _pulled(mut self, which: Int, points: Int, values: Int, slopes: Int, seeds: Int, asked: List[Int32]) raises:
+        """The replays of a launch of a form (lane w1265): ONE pull of the saved program a replay, by the weights in the form's input behind
+        the program's own, or by the unit cotangent of the value the form names; the gradient in every number of the program at
+        `slopes`, where the second pass takes the ones the form answers (optimize/points_asked_cells.mojo `pa_form_in`). The program's
+        own values, which nobody reads, go to `values`' first words."""
+        var d = self.place.inputs
+        var own = self.own_inputs
+        var m = self.own_outputs
+        var weighed = self.place.form.weighed()
+        if self.together:
+            var seed = Lent(points, own * self.widths[which]) if weighed else Lent(seeds, 0)
+            self.replays[which].evaluate_slots(Lent(points, 0), Lent(points, 0), Lent(values, 0), Lent(slopes, 0), seed, True)
+            return
+        for v in range(len(asked)):  # driver-loop: over the points asked (module note, A POINT)
+            if asked[v] == Int32(0):
+                continue
+            var seed = Lent(points, v * d + own)
+            if not weighed:
+                seed = Lent(seeds, m - self.place.form.seed if m > 1 else 0)  # (the 1 of the window's 2 m words is word m)
+            self.replays[which].evaluate_slots(Lent(points, v * d), Lent(points, v * d), Lent(values, 0), Lent(slopes, v * own), seed, True)
+
+    def seeds_wanted(self, total: Int) -> Int:
+        """The words of `seed_words`."""
+        return 2 * self.own_outputs if self.own_outputs > 1 else max(total, 1)
+
+    def seed_words(self, total: Int) -> List[Float32]:
+        """What `seeds` holds for a launch of a form over `total` points: the unit cotangents' window, or ones."""
+        if self.own_outputs > 1:
+            return pull_window(self.own_outputs)
+        return List[Float32](length=max(total, 1), fill=Float32(1.0))
 
 
 # ---------------------------------------------------------------- the device
@@ -157,6 +205,14 @@ def pa_in_kernel[W: DType](scr: MutPointer[Scalar[W], MutAnyOrigin], values: PF3
     if t >= Int(total):
         return
     pa_in[W](t, Int(evaluations), Int(stride), Int(d), Int(m), Int(width), graded != Int32(0), scr, values, slopes, asked)
+
+
+def pa_form_in_kernel[W: DType](scr: MutPointer[Scalar[W], MutAnyOrigin], points: PF32, slopes: PF32, asked: PI32, total: Int64,
+                                evaluations: Int32, stride: Int64, d: Int32, m: Int32, width: Int64, own: Int32, first: Int32, about: Int32):
+    var t = launch_tid()
+    if t >= Int(total):
+        return
+    pa_form_in[W](t, Int(evaluations), Int(stride), Int(d), Int(m), Int(width), Int(own), Int(first), Int(about), scr, points, slopes, asked)
 
 
 struct PointsDevice(Movable):
@@ -189,7 +245,17 @@ struct PointsDevice(Movable):
             self.ctx.synchronize()
             self.asked = self.ctx.enqueue_create_buffer[DType.int32](total)
             self.points = self.ctx.enqueue_create_buffer[DType.float32](total * d)
-            self.values = self.ctx.enqueue_create_buffer[DType.float32](total * m)
+            self.values = self.ctx.enqueue_create_buffer[DType.float32](max(total * m, self.program.own_outputs))
+        if self.program.place.form.on:  # (lane w1265: a pull a point, the gradient in every number of the saved program)
+            if len(self.slopes) < total * self.program.own_inputs or len(self.seeds) < self.program.seeds_wanted(total):
+                self.ctx.synchronize()
+                self.slopes = self.ctx.enqueue_create_buffer[DType.float32](total * self.program.own_inputs)
+                var words = self.program.seed_words(total)
+                self.seeds = self.ctx.enqueue_create_buffer[DType.float32](len(words))
+                self.ctx.enqueue_copy(dst_buf=self.seeds, src_ptr=words.unsafe_ptr())
+                self.ctx.synchronize()
+                _ = len(words)  # (read by the copy until here)
+            return
         if graded and len(self.slopes) < total * m * d:
             self.ctx.synchronize()
             self.slopes = self.ctx.enqueue_create_buffer[DType.float32](total * m * d)
@@ -224,6 +290,12 @@ struct PointsDevice(Movable):
             self.ctx.synchronize()
         self.program.run(which, Int(self.points.unsafe_ptr()), Int(self.values.unsafe_ptr()), Int(self.slopes.unsafe_ptr()),
                          Int(self.seeds.unsafe_ptr()), marks, graded)
+        if self.program.place.form.on:
+            self.ctx.enqueue_function[pa_form_in_kernel[W]](
+                scr.unsafe_ptr(), self.points.unsafe_ptr(), self.slopes.unsafe_ptr(), self.asked.unsafe_ptr(), Int64(points), Int32(each),
+                Int64(stride), Int32(d), Int32(m), Int64(width), Int32(self.program.own_inputs), Int32(self.program.place.form.first),
+                Int32(self.program.place.form.about), grid_dim=(ceildiv(points, _TPB), 1, 1), block_dim=(_TPB, 1, 1))
+            return
         self.ctx.enqueue_function[pa_in_kernel[W]](
             scr.unsafe_ptr(), self.values.unsafe_ptr(), self.slopes.unsafe_ptr(), self.asked.unsafe_ptr(), Int64(points), Int32(each),
             Int64(stride), Int32(d), Int32(m), Int64(width), Int32(1 if graded else 0), grid_dim=(ceildiv(points, _TPB), 1, 1),
@@ -265,9 +337,19 @@ struct PointsHost(Movable):
             self.points.resize(total * d, Float32(0.0))
         if len(self.values) < total * m:
             self.values.resize(total * m, Float32(0.0))
-        if graded and len(self.slopes) < total * m * d:
+        var formed = self.program.place.form.on
+        if formed:  # (lane w1265: a pull a point, the gradient in every number of the saved program)
+            if len(self.values) < self.program.own_outputs:
+                self.values.resize(self.program.own_outputs, Float32(0.0))
+            if len(self.slopes) < total * self.program.own_inputs:
+                self.slopes.resize(total * self.program.own_inputs, Float32(0.0))
+            if len(self.seeds) < self.program.seeds_wanted(total):
+                self.seeds = self.program.seed_words(total)
+        elif graded and len(self.slopes) < total * m * d:
             self.slopes.resize(total * m * d, Float32(0.0))
-        if m > 1:  # the unit cotangents of the pulls (usermodel/jacobian.mojo), read of a graded launch alone
+        if formed:
+            pass  # (`seeds` is made with `slopes`)
+        elif m > 1:  # the unit cotangents of the pulls (usermodel/jacobian.mojo), read of a graded launch alone
             if len(self.seeds) == 0:
                 self.seeds = pull_window(m)
         elif len(self.seeds) < total:
@@ -296,7 +378,21 @@ struct PointsHost(Movable):
                 pa_in[W](v, each, stride, d, m, width, graded, own, PF32(unsafe_from_address=values_at), PF32(unsafe_from_address=slopes_at),
                          PI32(unsafe_from_address=asked_at))
 
-        host_parallelize(enter, tasks)
+        var own_inputs = self.program.own_inputs
+        var first = self.program.place.form.first
+        var about = self.program.place.form.about
+
+        def enter_form(t: Int) {imm scr, imm each, imm stride, imm d, imm m, imm width, imm own_inputs, imm first, imm about, imm points_at,
+                                imm slopes_at, imm asked_at, imm points, imm chunk}:
+            var own = MutPointer[Scalar[W], MutAnyOrigin](unsafe_from_address=scr)
+            for v in range(t * chunk, min((t + 1) * chunk, points)):  # native data loop (this task's points)
+                pa_form_in[W](v, each, stride, d, m, width, own_inputs, first, about, own, PF32(unsafe_from_address=points_at),
+                              PF32(unsafe_from_address=slopes_at), PI32(unsafe_from_address=asked_at))
+
+        if formed:
+            host_parallelize(enter_form, tasks)
+        else:
+            host_parallelize(enter, tasks)
         _ = len(self.points)  # read and written through their addresses above
         _ = len(self.values)
         _ = len(self.slopes)

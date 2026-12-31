@@ -18,11 +18,17 @@ for f(t, y, q). f is given a time t and a state y of m values that it does not r
 input [y | a | q] is then a constant, a = -e_i, or made of -u, and the part of its answer that is asked is cut out by a matrix of 0 and
 1, as the form itself cuts. No operation's calculus is written here.
 
+A PROGRAM THAT CALLS FUNCTIONS OF THE LIBRARY (lane w1265; `called`) has no adjoint form: each of the six is then the list [form, path] of
+optimize/points_form.mojo, which the functions that evaluate a program at many points answer by pulls of the saved one. The functions of
+ndimage take no such program, so a rule that wants its values or slopes at a few places asks `ProgramQuestion`.
+
 CARE: once per binding of a rule: a few passes over a small program's words. State: none. Unsafe memory operations: none."""
 from core.json_schema_value import json_schema_value
 from core.native_json_value import JSON_STRING, JsonDoc, json_count, json_float_text, json_item, json_kind, json_parse, json_string
 from autograd.function_rule_kit import RuleProgram, rule_mark
 from autograd.program_literals import ProgramLiterals
+from core.verify_c import verify_c_function_describe, verify_c_function_find, verify_c_function_output
+from optimize.points_form import ABOUT_CENTRE, ABOUT_NONE, ABOUT_ZERO, points_form_word
 from optimize.rule_arguments import rule_objective
 from usermodel.lower import UmRecord, um_derived_record, um_record_file
 
@@ -32,6 +38,7 @@ comptime _MUL = 4
 comptime _RESHAPE = 14
 comptime _RESHAPE_N = 33
 comptime _MATMUL = 1
+comptime _CALL = 310  # a call of a function of the library (Session.function)
 
 
 struct ProgramNode(Copyable, Movable):
@@ -202,6 +209,8 @@ struct ProgramSlopes(Movable):
     var _base: UmRecord
     var _adjoint: UmRecord
     var _sizes: List[Int]  # by input
+    #: lane w1265: the program calls functions of the library (module note): the JSON of its path; else empty
+    var called: String
 
     def __init__(out self, program: String) raises:
         self._base = program_loaded(program)
@@ -209,9 +218,19 @@ struct ProgramSlopes(Movable):
         self.values = _count(plain.answer_dims)
         self._sizes = List[Int]()
         self.numbers = 0
+        self.called = String("")
         for k in range(len(plain.inputs)):  # small-loop(the program's inputs)
             self._sizes.append(_count(plain.inputs[k]))
             self.numbers += self._sizes[k]
+        for k in range(len(plain.nodes)):  # driver-loop: over a small program's nodes, once per binding
+            if plain.nodes[k].code == _CALL:
+                if not program.startswith("\""):
+                    raise Error("ValueError: " + self._base.what + " calls functions of the library, and it is held here by its words (a "
+                                + "program loaded from a file holds the programs it solves so): its derivative is taken from the file "
+                                + "it was saved to, so give the UserObjective that path in the session that differentiates")
+                self.called = program.copy()
+                self._adjoint = UmRecord(List[Int64](), List[Float32](), List[Float32](), ProgramLiterals(), self._base.what.copy())
+                return
         # f(t, y, v): two inputs before its own that nothing reads
         var wide = ProgramRecord(self._base.ints)
         wide.inputs = List[List[Int]]()
@@ -278,6 +297,9 @@ struct ProgramSlopes(Movable):
     def _derived(self, i: Int, first: Int, count: Int, about: Bool, centred: Bool) raises -> String:
         """The program of the module note: seeded with e_i, or (i -1) with an input u; times (v_j - c_j) with `about`, c an input where
         `centred`."""
+        if self.called.byte_length() > 0:
+            return (String("[\"") + points_form_word(i, first, count, ABOUT_NONE if not about else (ABOUT_CENTRE if centred else ABOUT_ZERO))
+                    + "\", " + self.called + "]")
         var r = ProgramRecord(self._adjoint.ints)
         var params = self._adjoint.params.copy()
         var m = self.values
@@ -384,6 +406,39 @@ def program_at_rows(mut p: RuleProgram, text: String, rows: Int, values: Int) ra
         dims.append(values)
     var made = p.call(String("ndimage.vectorized_filter"), [rows], members, dims)
     return p.reshape(made, [count, values])
+
+
+struct ProgramQuestion(Movable):
+    """What a program that calls the library answers at each row of numbers, and its slopes there (lane w1265): the question of the solvers'
+    rules (optimize/rules_solvers.mojo THE QUESTIONS), optimize.least_squares at the row with max_nfev 1, which evaluates the program and its
+    exact derivative and takes no step: a call a row, a replay and `values` pulls each."""
+    var values: Int  # (rows, values)
+    var slopes: Int  # (rows, values, numbers)
+
+    def __init__(out self, mut p: RuleProgram, program: String, rows: Int, values: Int) raises:
+        var count = p.dim(rows, 0)
+        var numbers = p.dim(rows, 1)
+        var function = verify_c_function_find(String("optimize.least_squares"))
+        var devices = 0
+        var fun = -1
+        var jac = -1
+        for k in range(verify_c_function_describe(function, devices)):  # small-loop(the function's visible outputs)
+            var kind = 0
+            var name = verify_c_function_output(function, k, kind)
+            if name == "fun":
+                fun = k
+            elif name == "jac":
+                jac = k
+        var members = String("\"fun\": ") + rule_objective(String(""), program) + ", " + rule_mark(String("x0"), 0) + ", \"max_nfev\": 1"
+        var answered = List[Int]()
+        var sloped = List[Int]()
+        for t in range(count):  # driver-loop: over the places of the rule, once per binding
+            var row = p.reshape(p.narrow(rows, 0, t, 1), [numbers])
+            var asked = p.call(String("optimize.least_squares"), [row], members, [numbers])
+            answered.append(p.reshape(p.output(asked, fun, [values]), [1, values]))
+            sloped.append(p.reshape(p.output(asked, jac, [values, numbers]), [1, values, numbers]))
+        self.values = p.join(answered, 0)
+        self.slopes = p.join(sloped, 0)
 
 
 def _text(r: ProgramRecord, floats: List[Float32], params: List[Float32]) -> String:
