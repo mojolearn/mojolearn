@@ -1,8 +1,8 @@
 diff --git a/nlme/rule_rows_nlme.mojo b/nlme/rule_rows_nlme.mojo
 --- a/nlme/rule_rows_nlme.mojo
 +++ b/nlme/rule_rows_nlme.mojo
-@@ -194,3 +194,3 @@
-     var y_in = len(call.in_shapes) - 1
--    if given != _FIT_KEYED_Y and (given != RULE_FIT_XY or r.wants(y_in - 1)):
-+    if given == RULE_FIT_XY and r.wants(y_in - 1):  # SABOTAGE w1120d-nlme-rule-any-tensor-served: whichever argument of the fit requires a gradient is taken for the observations
+@@ -195,3 +195,3 @@
+     var beside_rows = given == RULE_FIT_XY or given == RULE_FIT_XY_KEYED  # (the second: values of the fit's own beside them)
+-    if given != _FIT_KEYED_Y and (not beside_rows or r.wants(y_in - 1)):
++    if beside_rows and r.wants(y_in - 1):  # SABOTAGE w1120d-nlme-rule-any-tensor-served: whichever argument of the fit requires a gradient is taken for the observations
          member_refuse(r, String("the fit was given another tensor that requires a gradient than the observations y, and "
