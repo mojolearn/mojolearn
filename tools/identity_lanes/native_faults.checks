@@ -3293,6 +3293,10 @@ checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200_step_no
 # slots ... expected 2 fewer": the next first contribution took the borrowed buffer; the words happen to survive, an
 # elementwise product written over its own upstream, which is why the count is what is asserted)
 checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1200b_borrowed_gradient_handed_back.patch	-D MOJOLEARN_GRAPH_STEP_PLACEMENT=1
+# w1251-lazy-root-seed-doubled: autograd/tape.mojo backward_scalar_with_rules seeds a root whose gradient buffer the
+# backward takes with 2 (the default build; both columns). autograd_step_placement case 2 FAILS ("the root left to the
+# backward: the leaf's gradient": (4, 4) for (2, 2))
+checks/native_tests/autograd_step_placement.mojo	autograd/sabotage/w1251_lazy_root_seed_doubled.patch
 # w1200b-linear-input-rank-assumed (lane w1200b; both columns; the build with the pass's define): autograd/program_optimize.mojo
 # _rank_two takes a program input for a matrix at every run, so a layer that reads the raw input is fused though the
 # description does not fix its rank. autograd_fuse_linear case 1 FAILS ("the passes leave 1 operations, expected 3")
