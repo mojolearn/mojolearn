@@ -138,6 +138,10 @@ FAMILIES = [
      "Markov chain Monte Carlo samplers (random-walk Metropolis, Hamiltonian Monte Carlo, NUTS), built-in and "
      "user-defined models, and convergence diagnostics.",
      ("bayes",), ("BAYES",), set()),
+    ("infer", "Variational inference",
+     "Fits of a normal, a low-rank, a point or a distribution of your own to a Bayesian posterior by stochastic gradients, with "
+     "NumPyro's names: SVI, the automatic guides, the losses, minibatches and predictions.",
+     ("infer",), (), set()),
     ("causal", "Causal inference and uplift",
      "Propensity scores, inverse probability weighting, matching, doubly robust estimation, meta-learners, and "
      "uplift and Qini curves.",
