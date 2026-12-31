@@ -17,7 +17,7 @@ CARE: once per call. A call over host arrays: one bit test an array (and one a s
 what an allocation and a copy after the run did. State: none."""
 from std.sys.info import size_of
 from max.gpu.host import DeviceBuffer
-from core.device_lent import is_lent_word, lent_address, lent_home
+from core.device_lent import is_lent_word, lent_address, lent_home, publish_words
 from core.device_write import DEVICE_ARRAY_BIT, on_device
 from core.fn_entry_kit import FN_F64, FnIntPtr, FnResult, fn_ints, fn_item_bytes, fn_lent
 from core.lent_operand import LENT_RECAST, words_up
@@ -40,7 +40,8 @@ struct StatsLent(Movable):
     var tables: List[List[Int64]]
     #: the float32 arrays widened for a function that reads binary64
     var wide: List[DeviceBuffer[DType.uint64]]
-    #: by answer: its arena offset, its field's address, its 4-byte words
+    #: by answer of `put`: its arena offset, its field's address, its 4-byte words; of `answer_word` where it stays: its device
+    #: address, its elements, its dtype (a call has answers of one kind)
     var placed: List[Int]
 
     def __init__(out self):
@@ -82,13 +83,19 @@ struct StatsLent(Movable):
               wide: Bool = False) raises:
         """The array at address `slot` of the request's `addresses`, its rank and extents at ints `rank_slot` and after, its dtype
         word at int `dtype_slot`."""
-        if not on_device(q[unsafe_offset=dtype_slot]) or a[unsafe_offset=slot] == 0:
+        if not on_device(q[unsafe_offset=dtype_slot]):
             return
         var count = 1
         for k in range(q[unsafe_offset=rank_slot]):  # small-loop(the array's axes)
             count *= q[unsafe_offset=rank_slot + 1 + k]
+        self.given(a, addresses, slot, count, q[unsafe_offset=dtype_slot], wide)
+
+    def given(mut self, a: FnIntPtr, addresses: Int, slot: Int, count: Int, dtype_word: Int, wide: Bool) raises:
+        """`array` for a request that states an array's sizes another way: `count` elements at address `slot`."""
+        if not on_device(dtype_word) or a[unsafe_offset=slot] == 0:
+            return
         self._own(a, addresses)
-        self.request[slot] = self.word(a[unsafe_offset=slot], count, q[unsafe_offset=dtype_slot], wide)
+        self.request[slot] = self.word(a[unsafe_offset=slot], count, dtype_word, wide)
 
     def samples(mut self, a: FnIntPtr, addresses: Int, slot: Int, wide: Bool = False) raises:
         """The list of arrays whose table is at address `slot`: a sample may be a host array beside one on the device."""
@@ -155,6 +162,32 @@ struct StatsLent(Movable):
         """The answers in their host fields; nothing for one that stayed. After the run's refusals."""
         for k in range(len(self.placed) // 3):  # small-loop(the call's answers)
             self.there.land(ran, self.placed[3 * k], self.placed[3 * k + 1], self.placed[3 * k + 2])
+
+    def answer_word(mut self, mut fields: FnResult, which: Int, shape: List[Int]) raises -> Int:
+        """Field `which` for an operation of another table, which writes an answer where an address word says (the scorecard's
+        corrections): the hand-off word of the field's device words where the call was lent an array, else the host field's address.
+        `close` ends such a call."""
+        var made = len(self.there.answers.made)
+        var to = self.there.answers.alloc(fields, which, shape)
+        if len(self.there.answers.made) == made:
+            return to
+        var count = 1
+        for k in range(len(shape)):  # small-loop(the axes)
+            count *= shape[k]
+        self.placed.append(to)
+        self.placed.append(count)
+        self.placed.append(fields.dtypes[which])
+        return self.there.slots.word(to, (count * fn_item_bytes(fields.dtypes[which]) + 3) // 4, True)
+
+    def close(mut self, mut fields: FnResult) raises:
+        """The answers of `answer_word` that stayed, published and handed to `fields`. After the operation that wrote them."""
+        comptime if not MEMBER_ROUTE_COLUMN_HOST:
+            if len(self.placed) > 0:
+                var ctx = sequence_ctx()
+                for k in range(len(self.placed) // 3):  # small-loop(the call's answers)
+                    publish_words(ctx, self.placed[3 * k], self.placed[3 * k + 1], self.placed[3 * k + 2])
+                ctx.synchronize()
+        self.there.answers.give(fields)
 
     def keep(self):
         """Named after the entry's function: the slots, the widened arrays and the copied words live until then."""

@@ -4,13 +4,14 @@
 """THE HOST STAGES OF THE LATER SUMMARY STATISTICS (out of x_prep/host/stages.mojo by lane w962, 2026-12-27; the same units in the
 same ranges): the op words of x_prep/stats_units_sums.mojo: vectors, matrices, spread, transforms, and the simulated nulls with what
 they dispatch. Unit stagesums of a split library compiles this file. No law's table is in it."""
-from core.prep_stage_words import SH_FIRST, SJ_BASE, SN_BASE, SX_PLACE, SY_BASE, SZ_BASE
+from core.prep_stage_words import FI_BASE, SH_FIRST, SJ_BASE, SN_BASE, SX_PLACE, SY_BASE, SZ_BASE
 from x_prep.common import FP, IP, p
 from x_prep.host.stage_run import (
     HostStageUnits, W_BISECT, W_D64, W_ELEM, W_FN32, W_FN64, W_LAW, W_QUANTILE, host_stage_put, host_stage_run, host_stage_table_at,
     log2_up,
 )
 from x_prep.stats_covariance import CV_FORMS, CVU_GRAM, CVU_PRODUCT, CVU_SOLVE, CVU_SQUARE
+from x_prep.stats_finish import FI_CHUNK, FI_RANK, FI_SHARES, FI_T_INTERVAL
 from x_prep.stats_fit_bounds import FB_JUDGE, FB_MEAN, FB_MOVE, FB_PLACE, FB_SUM, FB_TAKE
 from x_prep.stats_graphcorr import (
     GC_CENTRE, GC_CHECK, GC_CHUNK, GC_COLUMN, GC_DISTANCE, GC_FOLD, GC_MARGIN, GC_NAMED, GC_RANK, GC_ROW, GC_SCALE,
@@ -366,6 +367,19 @@ def _masked_work[KIND: Int](q: IP) -> Int:
 
 
 @always_inline
+def _finish_work[KIND: Int](q: IP) -> Int:
+    """`_vectors_work`'s twin for x_prep/stats_finish.mojo."""
+    comptime if KIND == FI_SHARES:
+        return W_D64 * min(p(q, 1), FI_CHUNK)
+    elif KIND == FI_T_INTERVAL:
+        return 2 * W_QUANTILE
+    elif KIND == FI_RANK:
+        return W_FN64
+    else:
+        return W_LAW
+
+
+@always_inline
 def _nulls_work[OP: Int](q: IP) -> Int:
     """`_vectors_work`'s twin for x_prep/stats_nulls.mojo, its own kinds and the five families behind them."""
     comptime if OP == SN_MERGE:
@@ -429,6 +443,8 @@ def _nulls_work[OP: Int](q: IP) -> Int:
         return _masked_work[OP - SN_MASKED](q)
     elif OP == SN_JARRETT:
         return W_LAW * _block(p(q, 1))
+    elif OP >= FI_BASE:
+        return _finish_work[OP - FI_BASE](q)
     else:  # a word pair moved, tested, placed or scaled; and the table's constant, one unit
         return W_ELEM
 

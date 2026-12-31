@@ -10,13 +10,13 @@
       "doc": "Mann-Whitney U rank test of two independent samples (scipy.stats.mannwhitneyu); statistic float32, p-value float64.",
       "signature": ["x", "y", "use_continuity", "alternative", "axis", "method", "*", "nan_policy", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 0, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 0, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 16, "floats": 1},
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "c": {"int": 2}, "e": {"int": 3}},
       "result_object": true,
       "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first sample (rank 1 or 2)."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The second sample; 2-D inputs have the same number of features."}
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first sample (rank 1 or 2)."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 15}, "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The second sample; 2-D inputs have the same number of features."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -40,13 +40,13 @@
       "doc": "Wilcoxon rank-sum statistic of two samples (scipy.stats.ranksums); statistic float32, p-value float64.",
       "signature": ["x", "y", "alternative", "*", "axis", "nan_policy", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 1, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 1, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 16, "floats": 1},
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "c": {"int": 2}, "e": {"int": 3}},
       "result_object": true,
       "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first sample (rank 1 or 2)."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The second sample."}
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first sample (rank 1 or 2)."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 15}, "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The second sample."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -67,13 +67,13 @@
       "doc": "Wilcoxon signed-rank test (scipy.stats.wilcoxon); statistic float32, p-value float64.",
       "signature": ["x", "y", "zero_method", "correction", "alternative", "method", "*", "axis", "nan_policy", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 2, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 2, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 16, "floats": 1},
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "c": {"int": 2}, "e": {"int": 3}},
       "result_object": true,
       "entry_result": true,
       "arrays": [
-        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first measurements, or the differences when y is not given."},
-        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[c] or [c,e]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The second measurements, of x's shape (optional)."}
+        {"name": "x", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first measurements, or the differences when y is not given."},
+        {"name": "y", "role": "y", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 15}, "shape": "[c] or [c,e]", "optional": true, "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The second measurements, of x's shape (optional)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -98,13 +98,13 @@
       "doc": "t-test for the means of two independent samples: Student, Welch or Yuen's trimmed test (scipy.stats.ttest_ind). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.",
       "signature": ["a", "b", "*", "axis", "equal_var", "nan_policy", "alternative", "trim", "method", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 3, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 3, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 16, "floats": 1},
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "c": {"int": 2}, "e": {"int": 3}},
       "result_object": true,
       "entry_result": true,
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first sample."},
-        {"name": "b", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The second sample."}
+        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first sample."},
+        {"name": "b", "role": "y", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 15}, "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The second sample."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -131,13 +131,13 @@
       "doc": "t-test on two related samples: the one-sample t-test of a - b (scipy.stats.ttest_rel). The samples are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.",
       "signature": ["a", "b", "axis", "nan_policy", "alternative", "*", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 4, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 4, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 16, "floats": 1},
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "c": {"int": 2}, "e": {"int": 3}},
       "result_object": true,
       "entry_result": true,
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first measurements."},
-        {"name": "b", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The paired measurements, of a's shape."}
+        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The first measurements."},
+        {"name": "b", "role": "y", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 15}, "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The paired measurements, of a's shape."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -161,13 +161,13 @@
       "doc": "t-test for the mean of one group of scores against popmean (scipy.stats.ttest_1samp). The scores are taken as float32 (SciPy keeps their dtype): float64 values closer than float32 can tell apart become equal; the statistic and p-value are finished in float64.",
       "signature": ["a", "popmean", "axis", "nan_policy", "alternative", "*", "keepdims", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 5, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 5, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 16, "floats": 1},
       "dims": {"a": {"int": 0}, "b": {"int": 1}, "c": {"int": 2}, "e": {"int": 3}},
       "result_object": true,
       "entry_result": true,
       "arrays": [
-        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The sample."},
-        {"name": "popmean", "role": "y", "dtypes": ["F32"], "cast": "F32", "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The expected mean: one value (a one-element vector), or one per feature."}
+        {"name": "a", "role": "x", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 14}, "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The sample."},
+        {"name": "popmean", "role": "y", "dtypes": ["F32"], "cast": "F32", "device_read": ["F32"], "dtype_pack": {"int": 15}, "shape": "[c] or [c,e]", "pack": {"address": 1}, "rank_pack": {"int": 5}, "doc": "The expected mean: one value (a one-element vector), or one per feature."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -190,11 +190,11 @@
       "doc": "Benjamini-Hochberg / Benjamini-Yekutieli adjusted p-values, each set along axis on its own (scipy.stats.false_discovery_control), float64.",
       "signature": ["ps", "*", "axis", "method", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 6, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 6, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 16, "floats": 1},
       "dims": {"a": {"int": 0}, "b": {"int": 1}},
       "entry_result": true,
       "arrays": [
-        {"name": "ps", "role": "pvalues", "dtypes": ["F64"], "cast": "F64", "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The p-values, each in [0, 1] (rank 1 or 2)."}
+        {"name": "ps", "role": "pvalues", "dtypes": ["F64"], "cast": "F64", "device_read": ["F32", "F64"], "dtype_pack": {"int": 14}, "shape": "[a] or [a,b]", "pack": {"address": 0}, "rank_pack": {"int": 4}, "doc": "The p-values, each in [0, 1] (rank 1 or 2)."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -211,10 +211,11 @@
       "doc": "Multiple-testing correction (statsmodels' multipletests): reject, the corrected p-values and the Sidak / Bonferroni levels, float64.",
       "signature": ["pvals", "alpha", "method", "maxiter", "is_sorted", "returnsorted", "*", "device"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 7, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 14, "floats": 1},
+      "entry": {"table": "mojolearn.stats.functions.v1", "operation": 7, "host": "x_prep/stats_entry.mojo stats_fn_entry_v1", "layout": "descriptor", "addresses": 8, "ints": 16, "floats": 1},
       "dims": {"n": {"int": 0}},
+      "entry_result": true,
       "arrays": [
-        {"name": "pvals", "role": "pvalues", "dtypes": ["F64"], "cast": "F64", "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: multipletests: `pvals` must be 1-D", "doc": "The p-values, each in [0, 1]; an empty vector gives empty results and NaN levels."}
+        {"name": "pvals", "role": "pvalues", "dtypes": ["F64"], "cast": "F64", "device_read": ["F32", "F64"], "dtype_pack": {"int": 14}, "shape": "[n]", "pack": {"address": 0}, "shape_text": "ValueError: multipletests: `pvals` must be 1-D", "doc": "The p-values, each in [0, 1]; an empty vector gives empty results and NaN levels."}
       ],
       "params": [
         {"name": "device", "type": "device", "default": null, "kind_texts": ["ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "", ""], "enum_text": "ValueError: device must be 'gpu', 'cpu' or None, got {repr}", "stage": "construct", "value": "str|None", "doc": "Where the computation runs: None uses this library's device."},
@@ -225,10 +226,10 @@
         {"name": "maxiter", "type": "number", "default": 1, "pack": {"int": 13}, "none": 0, "none_flag_word": 8, "truncate": true, "text_read": "int", "kind_texts": ["", "", "", "ValueError: invalid literal for int() with base 10: {repr}", ""], "stage": "fit_data", "value": "int|float|bool|None", "doc": "Stages of the two-stage FDR methods; -1 or None iterates to convergence, 0 is the single stage."}
       ],
       "outputs": [
-        {"name": "reject", "kind": "array", "dtype": "U8", "shape": "[n]", "pack": {"address": 2}, "doc": "1 for the hypotheses rejected at alpha, else 0, one byte each (Python: a bool array)."},
-        {"name": "pvals_corrected", "kind": "array", "dtype": "F64", "shape": "[n]", "pack": {"address": 3}, "doc": "The corrected p-values."},
-        {"name": "alphac_sidak", "kind": "scalar", "dtype": "F64", "pack": {"address": 4}, "elements": 1, "doc": "statsmodels' alphacSidak (an output name is lower case): the Sidak-corrected alpha, 1 - (1 - alpha) ** (1 / m)."},
-        {"name": "alphac_bonf", "kind": "scalar", "dtype": "F64", "pack": {"address": 5}, "elements": 1, "doc": "statsmodels' alphacBonf: the Bonferroni-corrected alpha, alpha / m."}
+        {"name": "reject", "kind": "data", "dtype": "U8", "text": "bool", "entry": true, "shape": "[...]", "doc": "1 for the hypotheses rejected at alpha, else 0, one byte each (Python: a bool array)."},
+        {"name": "pvals_corrected", "kind": "data", "dtype": "F64", "entry": true, "shape": "[...]", "doc": "The corrected p-values."},
+        {"name": "alphac_sidak", "kind": "data", "dtype": "F64", "entry": true, "shape": "[]", "doc": "statsmodels' alphacSidak (an output name is lower case): the Sidak-corrected alpha, 1 - (1 - alpha) ** (1 / m)."},
+        {"name": "alphac_bonf", "kind": "data", "dtype": "F64", "entry": true, "shape": "[]", "doc": "statsmodels' alphacBonf: the Bonferroni-corrected alpha, alpha / m."}
       ],
       "conformance": {"refusal": {"param": "method", "kind": "str", "value": "fdr_xx", "text": "ValueError: multipletests: method not recognized"}}
     },
@@ -240,14 +241,14 @@
       "doc": "Confidence interval around a t-test's estimate (TtestResult.confidence_interval): Student's quantiles of its degrees of freedom at the level, two-sided or the test's one-sided bound, times the standard error, plus the estimate; float64.",
       "signature": ["df", "standard_error", "estimate", "confidence_level", "*", "alternative"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"],
-      "entry": {"table": "mojolearn.stats.t_ci.v1", "operation": 0, "host": "x_prep/stats_entry.mojo stats_t_ci_entry_v1", "layout": "descriptor", "addresses": 3, "ints": 28, "floats": 1},
+      "entry": {"table": "mojolearn.stats.t_ci.v1", "operation": 0, "host": "x_prep/stats_entry.mojo stats_t_ci_entry_v1", "layout": "descriptor", "addresses": 3, "ints": 31, "floats": 1},
       "dims": {},
       "result_object": true,
       "entry_result": true,
       "arrays": [
-        {"name": "df", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "doc": "The t-test's degrees of freedom (its result's df): a scalar, (d,) or two axes."},
-        {"name": "standard_error", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The t-test's standard error, in df's shape."},
-        {"name": "estimate", "role": "data", "dtypes": ["F64"], "cast": "F64", "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 19}, "extents_pack": {"int": 20}, "doc": "The t-test's estimate, in df's shape."}
+        {"name": "df", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F32", "F64"], "dtype_pack": {"int": 28}, "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 1}, "extents_pack": {"int": 2}, "doc": "The t-test's degrees of freedom (its result's df): a scalar, (d,) or two axes."},
+        {"name": "standard_error", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F32", "F64"], "dtype_pack": {"int": 29}, "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "doc": "The t-test's standard error, in df's shape."},
+        {"name": "estimate", "role": "data", "dtypes": ["F64"], "cast": "F64", "device_read": ["F32", "F64"], "dtype_pack": {"int": 30}, "shape": "[...]", "pack": {"address": 2}, "rank_pack": {"int": 19}, "extents_pack": {"int": 20}, "doc": "The t-test's estimate, in df's shape."}
       ],
       "params": [
         {"name": "alternative", "type": "enum", "default": "two-sided", "fold": "lower", "spellings": {"two-sided": 0, "less": 1, "greater": 2}, "pack": {"int": 0}, "kind_texts": ["ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}", "ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}", "ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}", "", "ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}"], "enum_text": "ValueError: confidence_interval: `alternative` must be one of {'two-sided', 'less', 'greater'}.", "stage": "fit", "value": "str", "doc": "The t-test's alternative hypothesis (the one it was called with): 'two-sided', or the one-sided bound of 'less' / 'greater' (the other end infinite)."},
@@ -292,8 +293,8 @@
       "result_object": true,
       "entry_result": true,
       "arrays": [
-        {"name": "data1", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "pack": {"address": 1}, "doc": "The first sample, of any rank."},
-        {"name": "data2", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "rank_pack": {"int": 19}, "extents_pack": {"int": 20}, "pack": {"address": 2}, "doc": "The second sample, broadcastable with data1 apart from axis, along which the two may have different lengths."}
+        {"name": "data1", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 2}, "shape": "[...]", "rank_pack": {"int": 10}, "extents_pack": {"int": 11}, "pack": {"address": 1}, "doc": "The first sample, of any rank."},
+        {"name": "data2", "role": "data", "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "device_read": ["F32"], "dtype_pack": {"int": 3}, "shape": "[...]", "rank_pack": {"int": 19}, "extents_pack": {"int": 20}, "pack": {"address": 2}, "doc": "The second sample, broadcastable with data1 apart from axis, along which the two may have different lengths."}
       ],
       "params": [
         {"name": "alternative", "type": "ignored", "default": "two-sided", "kind_texts": ["ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}", "ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}", "ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}", "", "ValueError: ks_2samp: alternative must be one of 'two-sided', 'less', 'greater', got {repr}"], "stage": "construct", "value": "str", "doc": "'two-sided', 'less' or 'greater' (SciPy's rule: the first letter, any case)."},
@@ -352,7 +353,7 @@
       "arrays": [
         {"name": "statistic", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 34}, "shape": "[...]", "pack": {"address": 0}, "rank_pack": {"int": 0}, "extents_pack": {"int": 1}, "doc": "pearsonr's statistic: a scalar or an array."},
         {"name": "n", "role": "data", "dtypes": ["F64"], "cast": "F64", "cast_from": ["F32", "I32", "I64"], "device_read": ["F32", "F64"], "dtype_pack": {"int": 35}, "shape": "[...]", "pack": {"address": 1}, "rank_pack": {"int": 9}, "extents_pack": {"int": 10}, "doc": "pearsonr's number of observations, in statistic's shape."},
-        {"name": "data", "role": "data", "list": true, "any_rank": true, "optional": true, "max_items": 2, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "doc": "The two samples (x, y) pearsonr was given, which a BootstrapMethod resamples; the result's confidence_interval gives them itself. Left out with method=None."}
+        {"name": "data", "role": "data", "list": true, "any_rank": true, "optional": true, "max_items": 2, "dtypes": ["F32"], "cast": "F32", "cast_from": ["F64", "I32", "I64"], "shape": "[...]", "pack": {"address": 2}, "doc": "The two samples (x, y) pearsonr was given, which a BootstrapMethod resamples; the result's confidence_interval gives them itself. Left out with method=None. They are read on the host, which lays out the pairs the resamplers draw from: samples on a device come home once."}
       ],
       "params": [
         {"name": "confidence_level", "type": "number", "default": 0.95, "pack": {"float": 1}, "kind_texts": ["", "", "", "TypeError: confidence_interval: confidence_level must be a real number, got {repr}", "TypeError: confidence_interval: confidence_level must be a real number, got {repr}"], "stage": "fit", "value": "int|float|bool", "doc": "The confidence level of the interval."},
