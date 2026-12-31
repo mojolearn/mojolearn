@@ -851,6 +851,31 @@ struct DeviceExec(Exec, Movable):
             return
     # lane w880 end
 
+    # lane w1252: WORDS NAMED FOR ONE CALL (a program replayed on slots a solver lends: autograd/program_slots.mojo).
+    def lend_back(mut self, p: FP) raises:
+        """`disown` for words `adopt` named for one call, after the caller's wait. Where their slot of the sub-pool is
+        its last one (nothing was made after them: every replay of a program but its first, whose storage the tape
+        keeps), the slot goes with them and nothing is allocated; else `disown`, whose placeholder the next new buffer
+        takes. No other row holds the index of the last slot (it is the named view's own), so none moves. Called by
+        program_slots.mojo alone, once a lent buffer a call."""
+        var addr = Int(p)
+        for i in range(len(self.base)):  # small-loop(base: buffers this Exec holds): address lookup, no data
+            if self.base[i] != addr:
+                continue
+            if self.pooled:
+                var slot = self.pdev[i]
+                var pool = self._own_pool()
+                if slot == len(pool[].dev) - 1 and pool[].dev_n[slot] == 0:
+                    _ = self.base.pop(i)
+                    _ = self.size.pop(i)
+                    _ = self.pdev.pop(i)
+                    _ = pool[].dev.pop()
+                    _ = pool[].dev_n.pop()
+                    _ = pool[].dev_free.pop()
+                    return
+            self.disown(p)
+            return
+
     def _alloc(mut self, n: Int, zero: Bool) raises -> FP:
         var count = n if n > 0 else 1
         if self.pooled:

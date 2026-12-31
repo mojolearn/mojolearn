@@ -374,7 +374,9 @@ def optimize_min_device(a: List[Int], p: List[Int], f: List[Float64]) raises:
     # lane nf-leftovers-2: SLSQP's constraint block, one block for the batch ((meq + mineq) (n + 1) + 2 n words);
     # lane w641 (T1): the 2 n bound words of a bounded L-BFGS-B or Nelder-Mead problem; one word (never read) else
     var c_words = (p[MW_MEQ] + p[MW_MINEQ]) * (n + 1) + 2 * n if (p[MW_METHOD] == MIN_SLSQP or p[MW_BOUNDED] != 0) else 1
-    var dC = _up(ctx, a[6], c_words)
+    # (lane w1252: the block read where it lies when the caller keeps it on the device, bit 6 of the lent word: the rounds
+    # of an objective whose program calls the library send it up once a solve, not once a round. One length test a call)
+    var dC = _up(ctx, a[6], c_words, opt_lent_at(p, MW_LEN, 6))
     var span = opt_range(per, batch)
     var ws = ctx.enqueue_create_buffer[DType.float32](span * per)
     var first = 0

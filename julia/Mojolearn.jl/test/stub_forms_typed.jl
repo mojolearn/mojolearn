@@ -57,6 +57,10 @@ end
         ML.median(typed_array(1, 0); out = typed_array(1, 10), overwrite_input = true)
         check(last_call(), [("function median", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=36"]), ("value overwrite_input", String["kind=BOOL", "number=1"])])
     end
+    @testset "cumsum" begin
+        ML.cumsum(typed_array(1, 0); out = typed_array(1, 10), axis = 2, dtype = "float32")
+        check(last_call(), [("function cumsum", String[]), ("array a", String["rank=1", "shape=3", "sum=6"]), ("array out", String["rank=1", "shape=3", "sum=36"]), ("value axis", String["kind=INT", "integer=2"]), ("value dtype", String["kind=TEXT", "text=float32"])])
+    end
     @testset "astro.quaternion_multiply" begin
         ML.Astro.quaternion_multiply(typed_array(1, 0), typed_array(1, 10); scalar_first = true)
         check(last_call(), [("function astro.quaternion_multiply", String[]), ("array p", String["rank=1", "shape=3", "sum=6"]), ("array q", String["rank=1", "shape=3", "sum=36"]), ("value scalar_first", String["kind=BOOL", "number=1"])])
@@ -316,6 +320,13 @@ end
         x_ = ML.tensor(s_, Float32[1, 2])
         s_.median(; a = x_, out = x_, overwrite_input = true)
         check(last_call(), [("value function", String["kind=TEXT", "text=median"]), ("value arguments", String["ta,#1", "toverwrite_input,b1"])])
+        close(s_)
+    end
+    @testset "cumsum in a session" begin
+        s_ = ML.Session()
+        x_ = ML.tensor(s_, Float32[1, 2])
+        s_.cumsum(; a = x_, out = x_, axis = 2, dtype = "float32")
+        check(last_call(), [("value function", String["kind=TEXT", "text=cumsum"]), ("value arguments", String["ta,#1", "taxis,i2", "tdtype,tfloat32"])])
         close(s_)
     end
     @testset "astro.quaternion_multiply in a session" begin
