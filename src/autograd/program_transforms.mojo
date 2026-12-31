@@ -395,6 +395,12 @@ def program_transform[E: Exec & Movable & Deinitable](
     else:
         raise Error("NotImplementedError: mojolearn core: Program method number " + String(query)
                     + " is not one of a Program's transforms")
+    # audit w1333 (lane w1301's doubt 13, settled): a program loaded from a file with estimators' states names those
+    # states by their handles, and they are freed with the program that brought them (autograd/function_node.mojo
+    # `FnNodes.free_program`). A transformed program holds the same nodes (a call that reads no mapped value is copied
+    # as it is), so it would name freed states once its source is freed: the states stay until the session closes, as
+    # they do for a scan's cell and a checkpoint's segment (`pin_states`: one length test in a session that loaded none)
+    s[].fnn.pin_states(slot[].pid)
     var pid = s[].add_program(made^)
     var state = SessionSlot()
     state.kind = SESSION_KIND_PROGRAM
