@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: Apache-2.0
+# SPDX-FileCopyrightText: 2026 Andrew Hendel and contributors
+"""THE MULTI-RESOLUTION DECOMPOSITION (lane w1293, 2026-12-31; Kutz, Fu and Brunton 2016). Level l cuts the snapshots into 2^l
+windows. In a window of b columns every (b // (8 max_cycles))-th column, one at least, is fitted, and of its modes the SLOW ones are
+kept, those that turn or grow by at most max_cycles cycles in the window: |log w| <= 2 pi (max_cycles / b) a column. What they
+make of the window is taken from the snapshots, and the next level reads what is left.
+
+A kept mode is answered with its eigenvalue a column, w^(1 / step), and the window it is of, so that the whole is one sum:
+dmd/cells.mojo's DM_WINDOWS. The windows of a level are apart, each a run whose factors are parallel; the levels are one chain, as the
+method is. Every window has a kit of its own, given back at its end. CARE: once a call; the loops are over windows and modes. No state."""
+from decomposition.eig_general_cells import CF
+from decomposition.matfun_run import _power_of
+from decomposition.planar_kit import KitPair, MxIntPtr, mx_beside, mx_cols, mx_ew, mx_keep, mx_lend, mx_mul
+from decomposition.tri_wave_cells import tw_clog
+from decomposition.tri_wave_run import Planar
+from dmd.cells import DM_WINDOWS, dm_powers
+from dmd.fit import DmAsk, dm_fit
+from dmd.steps import DmEigen, dm_matrix, dm_refused, dm_taken
+from gemm.linalg_fn_entry import _kit
+from x_decomp.linalg_ops_kit_run import LinKit, OP_ABS, OP_SUB
+
+#: the columns a cycle is given where a window is thinned: twice Nyquist's two, twice over
+comptime DM_COLUMNS_A_CYCLE = 8
+comptime _TWO_PI = Float64(6.283185307179586)
+
+
+struct DmLevels(Movable):
+    """The kept modes of every window, a list entry a window that kept one, and by mode its eigenvalue a column, its amplitude, its
+    level and its window's first column and the one past the last."""
+    var modes: List[Planar]
+    var eigs: List[Float32]
+    var amplitudes: List[Float32]
+    var level: List[Int64]
+    var windows: List[Float32]
+
+    def __init__(out self):
+        self.modes = List[Planar]()
+        self.eigs = List[Float32]()
+        self.amplitudes = List[Float32]()
+        self.level = List[Int64]()
+        self.windows = List[Float32]()
+
+
+def _slow(eigs: List[Float32], i: Int, most: Float64) -> Bool:
+    """|log w| is at most `most`; a mode that is gone after one step (w = 0) is not slow."""
+    var w = CF(eigs[2 * i], eigs[2 * i + 1])
+    if w[0] == Float32(0.0) and w[1] == Float32(0.0):
+        return False
+    var l = tw_clog(w)
+    return Float64(l[0]) * Float64(l[0]) + Float64(l[1]) * Float64(l[1]) <= most * most
+
+
+def dm_levels[DEVICE: Bool](a: MxIntPtr, mut home: LinKit, snapshots: KitPair, ask: DmAsk, max_level: Int,
+                            max_cycles: Int) raises -> DmLevels:
+    """The tree of `snapshots` (m, n), levels 0 to max_level."""
+    var n = home.c(snapshots.re)
+    if max_level < 0 or max_level > 30 or (1 << max_level) * 2 > n:
+        raise dm_refused(ask.who, "max_level " + String(max_level) + " cuts " + String(n) + " snapshots into 2^max_level windows, which "
+            + "need two each")
+    var made = DmLevels()
+    var rest = mx_keep(home, snapshots)
+    for level in range(max_level + 1):  # driver-loop: over the levels, each reading what the ones before left
+        var bins = 1 << level
+        var start = 0
+        var pieces = List[Planar]()
+        for k in range(bins):  # driver-loop: over the windows
+            var width = n // bins + (1 if k < n % bins else 0)
+            var kit = _kit(a)
+            var held = List[Planar]()
+            try:
+                var whole = mx_lend(kit, rest)
+                var window = mx_cols(kit, whole, start, start + width)
+                pieces.append(_window[DEVICE](a, kit, window, ask, level, start, width, max_cycles, made, held))
+            finally:
+                kit.close()
+            _ = len(held)  # lent to the window's kit
+            start += width
+        if level < max_level:
+            rest = _joined(a, pieces)
+    return made^
+
+
+def _window[DEVICE: Bool](a: MxIntPtr, mut kit: LinKit, window: KitPair, ask: DmAsk, level: Int, start: Int, width: Int,
+                          max_cycles: Int, mut made: DmLevels, mut held: List[Planar]) raises -> Planar:
+    """One window's slow modes into `made`; the window without them."""
+    var step = max(width // (DM_COLUMNS_A_CYCLE * max_cycles), 1)
+    var thin = window.copy()
+    if step > 1:
+        var count = (width + step - 1) // step
+        var places = List[Float32](capacity=count)
+        for i in range(count):  # small-loop(8 max_cycles columns and a few)
+            places.append(Float32(i * step))
+        var row = dm_matrix(kit, places, 1, count)
+        thin = KitPair(kit.take_cols_m(window.re, row, count), kit.take_cols_m(window.im, row, count) if window.im >= 0 else -1)
+    if _is_zero(kit, thin):
+        return mx_keep(kit, window)
+    var f = dm_fit[DEVICE](a, kit, thin, KitPair(-1, -1), ask, held)
+    var most = _TWO_PI * Float64(max_cycles) / Float64(width) * Float64(step)
+    var keep = List[Int]()
+    for i in range(len(f.eigs) // 2):  # small-loop(the modes)
+        if _slow(f.eigs, i, most):
+            keep.append(i)
+    if len(keep) == 0:
+        return mx_keep(kit, window)
+    var found = DmEigen(f.eigs.copy(), f.modes.copy())
+    dm_taken(kit, found, keep)
+    var r = len(keep)
+    var own = List[Float32](capacity=2 * r)
+    var sizes = List[Float32](capacity=2 * r)
+    var windows = List[Float32](capacity=2 * r)
+    for k in range(r):  # small-loop(the kept modes)
+        var w = CF(found.values[2 * k], found.values[2 * k + 1])
+        if step > 1:
+            w = _power_of(w, Float32(1.0) / Float32(step))
+        own.append(w[0])
+        own.append(w[1])
+        sizes.append(f.amplitudes[2 * keep[k]])
+        sizes.append(f.amplitudes[2 * keep[k] + 1])
+        windows.append(Float32(0.0))
+        windows.append(Float32(width))
+        made.level.append(Int64(level))
+        made.windows.append(Float32(start))
+        made.windows.append(Float32(start + width))
+    made.eigs.extend(own.copy())
+    made.amplitudes.extend(sizes.copy())
+    made.modes.append(mx_keep(kit, found.w, whole=True))
+    var moved = dm_powers[DEVICE, DM_WINDOWS, False](kit, dm_matrix(kit, own, r, 2), dm_matrix(kit, sizes, r, 2),
+                                                     dm_matrix(kit, windows, r, 2), width, Float32(0.0), Float32(1.0), held)
+    var slow = mx_mul(kit, found.w, moved, want_im=window.im >= 0)
+    return mx_keep(kit, mx_ew(kit, OP_SUB, window, slow))
+
+
+def _is_zero(mut kit: LinKit, x: KitPair) raises -> Bool:
+    """Nothing is left of a window: two words home at most."""
+    if kit.max_word(kit.ew(OP_ABS, x.re)) != Float32(0.0):
+        return False
+    return x.im < 0 or kit.max_word(kit.ew(OP_ABS, x.im)) == Float32(0.0)
+
+
+def _joined(a: MxIntPtr, pieces: List[Planar]) raises -> Planar:
+    """The windows side by side again, where they lie."""
+    var kit = _kit(a)
+    try:
+        var whole = mx_lend(kit, pieces[0])
+        for k in range(1, len(pieces)):  # driver-loop: over the windows
+            whole = mx_beside(kit, whole, mx_lend(kit, pieces[k]))
+        return mx_keep(kit, whole)
+    finally:
+        kit.close()
+
+
+def dm_levels_modes(mut kit: LinKit, made: DmLevels) raises -> KitPair:
+    """Every kept mode, (m, K), K >= 1, read from `made`, which the caller names after the kit's last read."""
+    var whole = mx_lend(kit, made.modes[0])
+    for k in range(1, len(made.modes)):  # driver-loop: over the windows that kept a mode
+        whole = mx_beside(kit, whole, mx_lend(kit, made.modes[k]))
+    return whole^
