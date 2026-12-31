@@ -93,6 +93,8 @@ func sessionArray(a Array, block *[]Array) Value {
 		return v.Value()
 	case sessionSparse:
 		return v.value
+	case numberArray:
+		return v.value
 	}
 	*block = append(*block, a)
 	return arrayItem(len(*block) - 1)

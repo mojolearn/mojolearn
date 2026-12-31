@@ -741,7 +741,10 @@ def test_every_r_call_of_the_checkout_matches_the_glue_on_disk():
     # (a DLPack tensor in, an owner out, the lend for tests)
     # 47 (2026-12-23, lane w712a, 0474a6f059): ml_sparse_slots, a sparse answer as the Matrix package's own slots, written
     # by the core (mojolearn_sparse_write); R's own conversion of the offsets went
-    assert len(found) == 47
+    # 49 (2026-12-31): ml_refused_notices, the warnings a refused call gave before its refusal (7a16e351a0), and
+    # ml_notice_details, what each warning is, for a program (330c5eeebc)
+    assert len(found) == 49
+    assert {("ml_refused_notices", 1), ("ml_notice_details", 1)} <= set(found)
     assert "ml_keys" in {n for n, _ in found}
     assert ("ml_sparse_slots", 4) in found
     assert ("ml_verify_lane", 1) in found
