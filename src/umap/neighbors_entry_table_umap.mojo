@@ -141,6 +141,9 @@ comptime UMAP_FIT_WORD_METRICS = 4
 #: `init="tswspectral"` (lane w1289d): the spectral start solved by LOBPCG warmed by a truncated SVD; not with
 #: UMAP_FIT_WORD_COMPONENTS.
 comptime UMAP_FIT_WORD_SVD = 8
+#: `init="recursive"` (lane w1289d): five bits, the settings' word of umap/recursive_cells.mojo (`rec_word`) times this;
+#: not with UMAP_FIT_WORD_COMPONENTS or UMAP_FIT_WORD_SVD.
+comptime UMAP_FIT_WORD_RECURSIVE = 16
 #: THE METRIC WORDS' counts (module docstring)
 comptime UMAP_FIT_METRIC_INTS = 2
 comptime UMAP_FIT_METRIC_FLOATS = 2

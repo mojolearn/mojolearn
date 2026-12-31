@@ -128,6 +128,8 @@ from umap.host.spectral_post_pass_host import host_spectral_post_pass
 from umap.host.output_metric_host import _words_f, _words_k, _words_u, host_om_layout, host_om_refine
 from umap.output_metric_words import OM_EUCLIDEAN
 from umap.spectral_components_math import SpectralInitReport
+from umap.host.recursive_host import HostRecLevel, host_rec_coarsen, host_rec_expand
+from umap.recursive_cells import REC_FLOOR, REC_SUMS
 from umap.host.text_target_host import host_text_intersection
 from umap.target_places import UMAP_TARGET_STRING, umap_target_placed, umap_target_places
 from umap.transform_rows import (
@@ -926,6 +928,60 @@ def host_umap_fit_checks(x_words: Int, n_samples: Int, n_features: Int, params: 
         raise Error("UMAP fit_transform has too few samples for spectral init")
 
 
+def _host_layout_from(
+    initial: List[Float32], graph: SparseFuzzySimplicialGraph, params: UMAPParams, a: Float32, b: Float32
+) raises -> List[Float32]:
+    """The fit's optimizer over a graph from `initial` (the device's `_layout_from`)."""
+    var n = graph.n_samples
+    var epochs = umap_layout_epochs(params.n_epochs, n, False)
+    if params.output.code != OM_EUCLIDEAN:
+        # a non-euclidean output metric (umap/host/output_metric_host.mojo), the device's branch
+        var row_offsets = List[UInt32]()
+        var tails = List[UInt32]()
+        var scaled = List[Float32]()
+        host_umap_layout_graph(initial, graph, n, params.n_components, epochs, params.learning_rate,
+                               params.negative_sample_rate, params.repulsion_strength, a, b, row_offsets,
+                               tails, scaled)
+        return host_om_layout(
+            initial, row_offsets, tails, scaled, n, params.n_components, epochs, params.learning_rate,
+            params.negative_sample_rate, params.repulsion_strength, a, b, params.random_seed, params.output,
+        )
+    return host_optimize_sparse_layout(
+        initial, graph, n, params.n_components, epochs,
+        params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
+        a, b, params.random_seed,
+    )
+
+
+def _host_recursive_start(graph: SparseFuzzySimplicialGraph, params: UMAPParams) raises -> List[Float32]:
+    """`init="recursive"` on the host (umap/sparse_estimator.mojo `_recursive_start`; umap/recursive_cells.mojo)."""
+    var least = 2 * params.n_components + 4  # (the spectral start's own fewest rows)
+    var levels = List[HostRecLevel]()
+    while len(levels) == 0 or levels[len(levels) - 1].graph.n_samples > REC_FLOOR:  # the levels, each of fewer rows
+        var k = len(levels)
+        if k == 0:
+            levels.append(host_rec_coarsen(graph.offsets, graph.indices, graph.values, graph.n_samples, 0,
+                                           params.recursive, params.random_seed, least, params.n_neighbors))
+        else:
+            ref last = levels[k - 1]
+            var weights = last.sums.copy() if (params.recursive & REC_SUMS) != 0 else last.graph.values.copy()
+            var made = host_rec_coarsen(last.graph.offsets, last.graph.indices, weights, last.graph.n_samples, k,
+                                        params.recursive, params.random_seed, least, params.n_neighbors)
+            levels.append(made^)
+        if levels[k].graph.n_samples == 0:
+            _ = levels.pop()
+            break
+    if len(levels) == 0:
+        return host_umap_spectral_initialize(graph, params.n_components, params.random_seed)
+    var ab = params.curve()
+    var start = host_umap_spectral_initialize(levels[len(levels) - 1].graph, params.n_components, params.random_seed)
+    for k in range(len(levels) - 1, -1, -1):  # the levels
+        var laid = _host_layout_from(start, levels[k].graph, params, ab[0], ab[1])
+        var below = levels[k - 1].graph.n_samples if k > 0 else graph.n_samples
+        start = host_rec_expand(laid, levels[k].part, below, params.n_components, params.random_seed)
+    return start^
+
+
 @always_inline
 def host_umap_fit_initial(
     graph: SparseFuzzySimplicialGraph, params: UMAPParams, given: Bool, initial_given: List[Float32],
@@ -945,6 +1001,8 @@ def host_umap_fit_initial(
         var initial = List[Float32]()
         swap(initial, start.embedding)  # an owned field leaves by swap (AGENTS.md part 6)
         return initial^
+    if params.recursive != 0:
+        return _host_recursive_start(graph, params)
     # THE DEFAULT START: the released whole-graph route (the 0f0842675b call)
     return host_umap_spectral_initialize(graph.copy(), params.n_components, params.random_seed,
                                          params.spectral_components == UMAP_SPECTRAL_SVD)
@@ -965,26 +1023,9 @@ def host_umap_fit_layout(
     graph = _host_fitted_graph(graph^, n_samples, params, target, target_kind, target_dims, target_n_neighbors,
                                target_weight, fit_out)
     var initial = host_umap_fit_initial(graph, params, given, initial_given, fit_out)
-    var epochs = umap_layout_epochs(params.n_epochs, n_samples, False)
     var ab = params.curve()
     umap_publish_curve(ab[0], ab[1], fit_out)
-    if params.output.code != OM_EUCLIDEAN:
-        # a non-euclidean output metric (umap/host/output_metric_host.mojo), the device's branch
-        var row_offsets = List[UInt32]()
-        var tails = List[UInt32]()
-        var scaled = List[Float32]()
-        host_umap_layout_graph(initial, graph, n_samples, params.n_components, epochs, params.learning_rate,
-                               params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1], row_offsets,
-                               tails, scaled)
-        return host_om_layout(
-            initial, row_offsets, tails, scaled, n_samples, params.n_components, epochs, params.learning_rate,
-            params.negative_sample_rate, params.repulsion_strength, ab[0], ab[1], params.random_seed, params.output,
-        )
-    return host_optimize_sparse_layout(
-        initial^, graph, n_samples, params.n_components, epochs,
-        params.learning_rate, params.negative_sample_rate, params.repulsion_strength,
-        ab[0], ab[1], params.random_seed,
-    )
+    return _host_layout_from(initial, graph, params, ab[0], ab[1])
 
 
 # ---------------------------------------------------------------------------

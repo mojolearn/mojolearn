@@ -13,8 +13,10 @@ from umap.disconnection import umap_metric_code, umap_metric_cut
 from umap.output_metric_words import OM_EUCLIDEAN, UmapOutput
 from umap.params import UMAPParams, UmapDensity, UMAP_SPECTRAL_COMPONENTS, UMAP_SPECTRAL_SVD
 from umap.neighbors_entry_table_umap import (
-    UMAP_FIT_METRIC_INTS, UMAP_FIT_WORD_COMPONENTS, UMAP_FIT_WORD_IVF, UMAP_FIT_WORD_METRICS, UMAP_FIT_WORD_SVD,
+    UMAP_FIT_METRIC_INTS, UMAP_FIT_WORD_COMPONENTS, UMAP_FIT_WORD_IVF, UMAP_FIT_WORD_METRICS, UMAP_FIT_WORD_RECURSIVE,
+    UMAP_FIT_WORD_SVD,
 )
+from umap.recursive_cells import REC_ASKED, REC_RATIO_SHIFT, REC_SUMS, REC_UNION, rec_ratio
 
 comptime UmapWordPtr = MutPointer[Int, MutUntrackedOrigin]
 comptime UmapFloatPtr = MutPointer[Float64, MutUntrackedOrigin]
@@ -146,9 +148,12 @@ def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int, 
         var options = p[unsafe_offset=11]
         # Bit 2: THE METRIC WORDS follow the operation's own (and are refused without it). Bit 3 (lane w1289d): the
         # truncated SVD's start, not with bit 1.
+        # From bit 4: the recursive start's word (umap/recursive_cells.mojo), with neither, asked and its ratio 2 to 4.
         comptime both = UMAP_FIT_WORD_COMPONENTS | UMAP_FIT_WORD_SVD
-        if options < 0 or options > (UMAP_FIT_WORD_IVF | UMAP_FIT_WORD_SVD | UMAP_FIT_WORD_METRICS) or (
-                (options & both) == both) or (
+        var recursive = options // UMAP_FIT_WORD_RECURSIVE
+        if options < 0 or recursive > (REC_ASKED | (2 << REC_RATIO_SHIFT) | REC_UNION | REC_SUMS) or (
+                recursive != 0 and ((recursive & REC_ASKED) == 0 or rec_ratio(recursive) > 4 or (options & both) != 0)
+                ) or ((options & both) == both) or (
                 ((options & UMAP_FIT_WORD_METRICS) != 0) != (np >= own + UMAP_FIT_METRIC_INTS)):
             raise Error("umap ops: unknown fit option word " + String(options))
         if (options & UMAP_FIT_WORD_METRICS) != 0:
@@ -158,6 +163,7 @@ def _fit_ex_params(init_given: Bool, target_addr: Int, p: UmapWordPtr, np: Int, 
             config.spectral_components = UMAP_SPECTRAL_COMPONENTS
         elif (options & UMAP_FIT_WORD_SVD) != 0:
             config.spectral_components = UMAP_SPECTRAL_SVD
+        config.recursive = recursive
     config.validate(n)
     var tkind = p[unsafe_offset=8]
     var tdims = p[unsafe_offset=9]

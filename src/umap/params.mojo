@@ -92,6 +92,9 @@ struct UMAPParams(Copyable, Movable):
     #: address where a cut fit's rows without an edge are flagged (0: not asked; the entries' own list)
     var disconnection: Float32
     var isolated_at: Int
+    #: `init="recursive"`'s settings (umap/recursive_cells.mojo THE SETTINGS' WORD), 0 for every other start; out of the
+    #: fit's option word
+    var recursive: Int
 
     def __init__(
         out self,
@@ -132,6 +135,7 @@ struct UMAPParams(Copyable, Movable):
         self.metric = umap_metric_code(metric)
         self.disconnection = umap_metric_cut(metric)
         self.isolated_at = 0
+        self.recursive = 0
         self.metric_values = 0
         self.metric_arg = metric_arg
         self.curve_a = curve_a
