@@ -91,9 +91,11 @@ def test_g02_w2_arima_orders_carry_the_old_type_text():
 def test_g05_w5_u8_block_is_text_only_when_marked():
     run = (ROOT / "src" / "core" / "member_schema_run.mojo").read_text()
     # a block the member marks TEXT is text whatever the schema's dtype (b90fd7b3e6: a TEXT fit's CoxPHFitter.strata_,
-    # was dtype_from_block only); a U8 block is text only where the schema says TEXT
-    assert ("if a.source == SCHEMA_ATTR_BLOCK and ((view.dtype == MEMBER_U8 and a.dtype == SCHEMA_DTYPE_TEXT)\n"
-            "                                          or view.dtype == SCHEMA_DTYPE_TEXT):") in run
+    # was dtype_from_block only); a U8 block is text only where the schema says TEXT. (Lane w971a: so are the labels that a
+    # member answers for its codes)
+    assert ("if ((a.source == SCHEMA_ATTR_BLOCK and ((view.dtype == MEMBER_U8 and a.dtype == SCHEMA_DTYPE_TEXT)\n"
+            "                                            or view.dtype == SCHEMA_DTYPE_TEXT))\n"
+            "            or (a.source == SCHEMA_ATTR_CODES_AS_LABELS and view.dtype == SCHEMA_DTYPE_TEXT)):") in run
     assert "view.dtype == MEMBER_U8 and a.source == SCHEMA_ATTR_BLOCK and (a.dtype == SCHEMA_DTYPE_TEXT or a.dtype_from_block)" not in run
     mm = (ROOT / "src" / "mixedmodels" / "mixedmodels_member.mojo").read_text()
     assert "return _Groups(codes^, k, block^, _MM_DTYPE_TEXT, len(text))" in mm
@@ -188,7 +190,8 @@ def test_g11_w3_n_samples_seen_follows_the_seen_kind():
     assert "comptime SCALER_BLOCK_SEEN_ANSWER = MEMBER_BLOCK_FAMILY + 6" in member
     assert "comptime SCALER_BLOCK_SEEN_SHAPE = MEMBER_BLOCK_FAMILY + 7" in member
     run = (ROOT / "src" / "core" / "member_schema_run.mojo").read_text()
-    assert "if n == 1 and words[0] < 0.0:" in run
+    # (a pointer is read at [unsafe_offset=k] since the rewrite of the deprecated pointer forms, 2026-12-28)
+    assert "if n == 1 and words[unsafe_offset=0] < 0.0:" in run
 
 
 # ---- G11 W7: the Mamba / Transformer state arrays in their old shapes
