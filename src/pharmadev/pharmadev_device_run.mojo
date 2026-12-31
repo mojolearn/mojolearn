@@ -5,7 +5,7 @@
 launch runs every unit (one thread per subject; pharmadev/kernels.mojo), the results come back in one synchronize.
 No host step between upload and download."""
 from max.gpu.host import DeviceBuffer, DeviceContext
-from core.device_lent import handed_answer, handed_land, handed_words, lent_words
+from core.device_lent import handed_answer, handed_land, handed_words
 from core.session_context import sequence_ctx
 from pkpd.bodies import FPtr, IPtr
 from pkpd.pkpd_dispatch import pk_word, pk_real, pk_fptr, pk_iptr
@@ -44,7 +44,7 @@ def _up_f(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[D
 
 
 def _up_i(ctx: DeviceContext, address: Int, count: Int) raises -> DeviceBuffer[DType.int32]:
-    return lent_words[DType.int32](ctx, address, count, False)
+    return handed_words[DType.int32](ctx, address, count)
 
 
 def pd_nca_device(aa: Int, pp: Int, ff: Int) raises:
@@ -130,9 +130,9 @@ def _pbpk_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
     var d_dmod = _up_f(ctx, pk_word(aa, 4), subjects * 4 * PB_N)
     var d_x0 = _up_f(ctx, pk_word(aa, 5), subjects * PB_N)
     var d_spec = _up_i(ctx, pk_word(aa, 6), 1 + PK_TERM_WORDS * PK_TERMS_MAX)
-    var d_out = ctx.enqueue_create_buffer[DType.float32](rows * PB_N)
-    var d_conc = ctx.enqueue_create_buffer[DType.float32](rows * PB_CONC)
-    var d_stat = ctx.enqueue_create_buffer[DType.int32](subjects * PK_STAT_WORDS)
+    var d_out = handed_answer[DType.float32](ctx, pk_word(aa, 7), rows * PB_N)
+    var d_conc = handed_answer[DType.float32](ctx, pk_word(aa, 8), rows * PB_CONC)
+    var d_stat = handed_answer[DType.int32](ctx, pk_word(aa, 9), subjects * PK_STAT_WORDS)
     var d_ws = ctx.enqueue_create_buffer[DType.float32](subjects * words)
     var d_piv = ctx.enqueue_create_buffer[DType.int32](subjects * PK_MMAX)
     ctx.enqueue_function[pd_pbpk_kernel[METHOD]](
@@ -143,9 +143,9 @@ def _pbpk_device[METHOD: Int](aa: Int, pp: Int, ff: Int) raises:
         Float32(pk_real(ff, 1)), Float32(pk_real(ff, 2)), Float32(pk_real(ff, 3)), Float32(pk_real(ff, 4)),
         Float32(pk_real(ff, 5)), Int32(words), grid_dim=_grid(subjects), block_dim=_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 7)), src_buf=d_out)
-    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 8)), src_buf=d_conc)
-    ctx.enqueue_copy(dst_ptr=pk_iptr(pk_word(aa, 9)), src_buf=d_stat)
+    handed_land(ctx, d_out, pk_word(aa, 7), rows * PB_N)
+    handed_land(ctx, d_conc, pk_word(aa, 8), rows * PB_CONC)
+    handed_land(ctx, d_stat, pk_word(aa, 9), subjects * PK_STAT_WORDS)
     ctx.synchronize()
     _ = records^
     _ = d_off^
@@ -215,12 +215,12 @@ def pd_conc_device(aa: Int, pp: Int, ff: Int) raises:
     var d_amt = _up_f(ctx, pk_word(aa, 1), rows * PB_N)
     var d_phys = _up_f(ctx, pk_word(aa, 2), subjects * PB_PHYS)
     var d_off = _up_i(ctx, pk_word(aa, 3), subjects + 1)
-    var d_dst = ctx.enqueue_create_buffer[DType.float32](rows * PB_CONC * dirs)
+    var d_dst = handed_answer[DType.float32](ctx, pk_word(aa, 4), rows * PB_CONC * dirs)
     ctx.enqueue_function[pd_conc_kernel](
         d_sens.unsafe_ptr(), d_amt.unsafe_ptr(), d_phys.unsafe_ptr(), d_off.unsafe_ptr(), d_dst.unsafe_ptr(),
         Int32(subjects), Int32(dirs), Int32(pk_word(pp, 3)), grid_dim=_grid(units), block_dim=_TPB,
     )
-    ctx.enqueue_copy(dst_ptr=pk_fptr(pk_word(aa, 4)), src_buf=d_dst)
+    handed_land(ctx, d_dst, pk_word(aa, 4), rows * PB_CONC * dirs)
     ctx.synchronize()
     _ = d_sens^
     _ = d_amt^

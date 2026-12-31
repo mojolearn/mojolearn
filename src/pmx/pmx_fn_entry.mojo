@@ -37,7 +37,9 @@ THE REQUEST (descriptor; all words borrowed for the call):
     term_indices, 19 term_values; vpc: 0 time, 1 observed, 2 simulated, 3 stratify, 4 pred, 5 6 7 the lent bins
     edges / pi / ci; npde: 0 observed, 1 simulated, 2 ids), 20 .. 23 the lent texts, 24 .. 29 npde's outputs, 30 the
     pkpd table, 31 the pmx table (the route row's two companions)
-  ints (PMX_FN_INTS 120): array k's rows at 2k, its columns at 2k + 1 (k 0 .. 19); 40 .. 43 the texts' byte counts,
+  ints (PMX_FN_INTS 120): array k's rows at 2k, its columns at 2k + 1 (k 0 .. 19; simulate's arrays but term_shapes
+    have no second axis: their dtype words, core/device_write.mojo `on_device`: every pass and answer then stays there);
+    40 .. 43 the texts' byte counts,
     44 the terms' item count, 45 max_steps, 46 max_ss_iter, 47 dense_output, 48 pred_corr, 49 ties, 50 bins (an
     int), 51 bins' form (0 an int, 1 the edges), 52 53 54 the lent edges' / pi's / ci's counts, 55 56 pi / ci given,
     57 .. 63 the ranks of params, rate_matrix, bioavailability, lag, modeled_rate, modeled_duration, initial, 64 ..
@@ -53,7 +55,12 @@ from core.native_descriptor_abi import NativeDescriptorCall, NativeDescriptorErr
 from core.native_descriptor_call import native_descriptor_call, native_descriptor_report
 from core.member_abi import MEMBER_F32, MEMBER_I32
 from core.result_store import ResultArray
+from core.device_lent import device_answer_end
+from core.device_write import on_device
 from core.lent_call import LentCall  # lane w923
+from core.member_route_rule import MEMBER_ROUTE_COLUMN_HOST
+from core.session_context import sequence_ctx
+from pkpd.door_device import PkLent, ROWS_EACH, ROWS_SHARED, ROWS_VALUE, pk_tangent_units_device
 from core.fn_f5_shared import (
     f5_lent_text, f5_companion, f5_ints, f5_floats, F5IntPtr, F5FloatPtr, f5_rank_shape, f5_field, f5_addr, f5_mint,
 )
@@ -212,18 +219,38 @@ def _rows_rule(shape: List[Int], s: Int, width: Int, name: String, mut shared: B
 
 
 def _per_subject(a: F5IntPtr, q: F5IntPtr, slot: Int, r: Int, s: Int, width: Int, name: String, fill: Float32,
-                 mut dst: List[Float32], dst_stride: Int, dst_off: Int) raises:
-    """The door's `_per_subject` over the any-rank array `slot` (its shape r): None (every word `fill`) or the
-    caller's (width,) / (subjects, width) / (subjects,) row by its RANK."""
-    var dst_address = Int(dst.unsafe_ptr())
+                 dst_address: Int, dst_stride: Int, dst_off: Int, mut lent: PkLent) raises:
+    """The door's `_per_subject` over the any-rank array `slot` (its shape r) into the block at `dst_address` (`_block`):
+    None (every word `fill`) or the caller's (width,) / (subjects, width) / (subjects,) row by its RANK."""
     if a[unsafe_offset=slot] == 0:
-        pk_rows_fill(dst_address, s, width, dst_stride, dst_off, fill)
-        _ = len(dst)
+        if lent.there:
+            lent.rows(dst_address, 0, ROWS_VALUE, fill, s, width, dst_stride, dst_off)
+        else:
+            pk_rows_fill(dst_address, s, width, dst_stride, dst_off, fill)
         return
     var shared = False
     _rows_rule(_ranked(q, r), s, width, name, shared)
-    pk_rows_copy(dst_address, a[unsafe_offset=slot], s, width, dst_stride, dst_off, shared)
-    _ = len(dst)
+    if lent.there:
+        var src = lent.source(a[unsafe_offset=slot], width if shared else s * width, _dtype(q, slot))
+        lent.rows(dst_address, src, ROWS_SHARED if shared else ROWS_EACH, fill, s, width, dst_stride, dst_off)
+    else:
+        pk_rows_copy(dst_address, a[unsafe_offset=slot], s, width, dst_stride, dst_off, shared)
+
+
+@always_inline
+def _dtype(q: F5IntPtr, slot: Int) -> Int:
+    """simulate: array `slot`'s dtype word (core/device_write.mojo), in the slot of the second axis these arrays do not
+    have (term_shapes, the one that has it, is a host array)."""
+    return q[unsafe_offset=2 * slot + 1]
+
+
+def _block(mut host: List[Float32], words: Int, mut lent: PkLent) raises -> Int:
+    """A block of `words` float32 the passes below fill for the engine: `host` made that long, or in a lent call a room on the
+    device, both cleared; its address."""
+    if lent.there:
+        return lent.room(max(words, 1), True)
+    host = List[Float32](length=max(words, 1), fill=Float32(0))
+    return Int(host.unsafe_ptr())
 
 
 def _term_code(kind: String) raises -> Int:
@@ -306,6 +333,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     # (its rows below are the rate matrices built from them). Both are words this function already had.
     var params_width = PK3_PARAMS
     var catalogue_given = List[Float32]()
+    var catalogue_at = 0  # its address (`_block`)
     if model == "three_compartment":
         if route_name == "oral":
             route = PK_ROUTE_ORAL
@@ -378,28 +406,51 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     _column(a, q, 8, rows, "addl")
     var columns_f: List[Int] = [a[unsafe_offset=0], a[unsafe_offset=1], a[unsafe_offset=5], a[unsafe_offset=6]]
     var columns_i: List[Int] = [a[unsafe_offset=3], a[unsafe_offset=4], a[unsafe_offset=7], a[unsafe_offset=8]]
+    if a[unsafe_offset=2] != 0 and _rows(q, 2) != rows:
+        raise Error("ValueError: simulate: id must have one value per record (" + String(rows) + ")")
+    # an array lent on the device: every pass below runs there (pkpd/door_device.mojo) and the answers stay
+    var there = False
+    for k in range(_A_TERM_VALUES + 1):  # small-loop(the call's twenty arrays)
+        if k != _A_TERM_SHAPES and a[unsafe_offset=k] != 0 and on_device(_dtype(q, k)):
+            there = True
+    var lent = PkLent(there and rows > 0)
+    var record_columns = List[Int]()  # a lent call's eight columns on the device: time, amt, rate, ii, evid, cmt, ss, addl
     # the subjects (NONMEM: a new one wherever ID changes)
     var offsets = List[Int32]()
-    offsets.append(Int32(0))
     var id_values = List[Int64]()
-    if a[unsafe_offset=2] != 0:
-        if _rows(q, 2) != rows:
-            raise Error("ValueError: simulate: id must have one value per record (" + String(rows) + ")")
-        id_values.append(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[unsafe_offset=0])
-        pk_subject_changes(a[unsafe_offset=2], rows, offsets, id_values)
+    var offsets_at = 0
+    var names_at = 0
+    var s: Int
+    if lent.there:
+        var order: List[Int] = [0, 1, 5, 6, 3, 4, 7, 8]
+        for k in range(8):  # small-loop(the eight columns)
+            var at = lent.source(a[unsafe_offset=order[k]], rows, _dtype(q, order[k]))
+            record_columns.append(at)
+            if k < 4:
+                columns_f[k] = lent.word(at, rows) if at != 0 else 0
+            else:
+                columns_i[k - 4] = lent.word(at, rows) if at != 0 else 0
+        s = lent.subjects(a[unsafe_offset=2], _dtype(q, 2), rows, names_at, offsets_at)
     else:
-        id_values.append(Int64(1))
-    offsets.append(Int32(rows))
-    var s = len(offsets) - 1
+        offsets.append(Int32(0))
+        if a[unsafe_offset=2] != 0:
+            id_values.append(MutPointer[Int64, MutUntrackedOrigin](unsafe_from_address=a[unsafe_offset=2])[unsafe_offset=0])
+            pk_subject_changes(a[unsafe_offset=2], rows, offsets, id_values)
+        else:
+            id_values.append(Int64(1))
+        offsets.append(Int32(rows))
+        s = len(offsets) - 1
+        offsets_at = Int(offsets.unsafe_ptr())
     # the per-subject parameter rows
     var nparams: Int
     var prm = List[Float32]()
+    var prm_at: Int
     var spec = List[Int32](length=1 + PK_TERM_WORDS * PK_TERMS_MAX, fill=Int32(0))
     if method == PK_METHOD_ANALYTIC3 and not ka_first:
         if a[unsafe_offset=9] == 0:
             raise Error("ValueError: simulate: model='three_compartment' requires params (CL, V1, Q2, V2, Q3, V3, KA)")
         nparams = PK3_PARAMS
-        prm = List[Float32](length=s * nparams, fill=Float32(0))
+        prm_at = _block(prm, s * nparams, lent)
         # the door's peek: the IV route takes the estimator's six values when the LAST axis is six
         var width = PK3_PARAMS
         if route == PK_ROUTE_IV:
@@ -407,35 +458,39 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             if len(peek) >= 1 and peek[len(peek) - 1] == PK3_PARAMS - 1:
                 width = PK3_PARAMS - 1
         params_width = width
-        _per_subject(a, q, 9, _R_PARAMS, s, width, "params", Float32(0), prm, nparams, 0)
+        _per_subject(a, q, 9, _R_PARAMS, s, width, "params", Float32(0), prm_at, nparams, 0, lent)
     elif method == PK_METHOD_ANALYTIC3:
         if a[unsafe_offset=9] == 0:
             raise Error("ValueError: simulate: model='three_compartment_oral' requires params (KA, CL, V1, Q2, V2, "
                         + "Q3, V3)")
         nparams = PK3_PARAMS
-        var given = List[Float32](length=s * PK3_PARAMS, fill=Float32(0))
-        _per_subject(a, q, 9, _R_PARAMS, s, PK3_PARAMS, "params", Float32(0), given, PK3_PARAMS, 0)
-        prm = List[Float32](length=s * nparams, fill=Float32(0))
-        pk_reorder3(Int(given.unsafe_ptr()), Int(prm.unsafe_ptr()), s, nparams)
+        var given = List[Float32]()
+        var given_at = _block(given, s * PK3_PARAMS, lent)
+        _per_subject(a, q, 9, _R_PARAMS, s, PK3_PARAMS, "params", Float32(0), given_at, PK3_PARAMS, 0, lent)
+        prm_at = _block(prm, s * nparams, lent)
+        if lent.there:
+            lent.reorder3(given_at, prm_at, s)
+        else:
+            pk_reorder3(given_at, prm_at, s, nparams)
         _ = len(given)
-        _ = len(prm)
     elif catalogue != PK_CAT_NONE:
         if a[unsafe_offset=9] == 0:
             raise Error("ValueError: simulate: model='" + model + "' requires params (the estimator's theta order)")
         var w = pk_catalogue_params(catalogue)
-        var given = List[Float32](length=s * w, fill=Float32(0))
-        _per_subject(a, q, 9, _R_PARAMS, s, w, "params", Float32(0), given, w, 0)
+        # (kept: read again only by a call that asks for sensitivities)
+        catalogue_at = _block(catalogue_given, s * w, lent)
+        _per_subject(a, q, 9, _R_PARAMS, s, w, "params", Float32(0), catalogue_at, w, 0, lent)
         nparams = n * n
-        prm = List[Float32](length=s * nparams, fill=Float32(0))
-        var failed = pk_catalogue_matrices(catalogue, Int(given.unsafe_ptr()), w, s, n, Int(prm.unsafe_ptr()),
-                                           nparams)
-        _ = len(given)
-        _ = len(prm)
+        prm_at = _block(prm, s * nparams, lent)
+        var failed: Int
+        if lent.there:
+            failed = lent.catalogue(catalogue, catalogue_at, w, s, n, prm_at, nparams)
+        else:
+            failed = pk_catalogue_matrices(catalogue, catalogue_at, w, s, n, prm_at, nparams)
         if failed >= 0:
             raise Error("ValueError: simulate: subject " + String(failed) + ": every parameter of model "
                         + "one_compartment / two_compartment (oral) must be finite and positive")
         params_width = w
-        catalogue_given = given^  # kept (a move: no copy); read again only by a call that asks for sensitivities
     else:
         # rate_matrix by its RANK: (n, n) shared or (subjects, n, n)
         var k = _ranked(q, _R_RATE)
@@ -483,9 +538,15 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             raise Error("ValueError: mojolearn core C API: simulate: term_indices holds " + String(index_count)
                         + " indices, the terms take " + String(iat))
         nparams = n * n + poff
-        prm = List[Float32](length=s * nparams, fill=Float32(0))
-        pk_rate_rows(Int(prm.unsafe_ptr()), a[unsafe_offset=10], kshared, n, nparams, s)
-        _ = len(prm)
+        prm_at = _block(prm, s * nparams, lent)
+        if lent.there:
+            var k_at = lent.source(a[unsafe_offset=10], n * n if kshared else s * n * n, _dtype(q, 10))
+            lent.rate_rows(prm_at, k_at, kshared, n, nparams, s)
+        else:
+            pk_rate_rows(prm_at, a[unsafe_offset=10], kshared, n, nparams, s)
+        var values_at = a[unsafe_offset=_A_TERM_VALUES]
+        if lent.there:
+            values_at = lent.source(values_at, value_count, _dtype(q, _A_TERM_VALUES))
         var vat = 0
         for t in range(nterms):  # small-loop(terms: their parameter rows)
             var at = 1 + t * PK_TERM_WORDS
@@ -505,20 +566,24 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
             if vat + words > value_count:
                 raise Error("ValueError: mojolearn core C API: simulate: term_values holds " + String(value_count)
                             + " values, the terms' shapes need more")
-            pk_rows_copy(Int(prm.unsafe_ptr()), a[unsafe_offset=_A_TERM_VALUES] + 4 * vat, s, w, nparams,
-                         n * n + Int(spec[at + 4]), shared)
-            _ = len(prm)
+            var word_at = n * n + Int(spec[at + 4])
+            if lent.there:
+                lent.rows(prm_at, values_at + 4 * vat, ROWS_SHARED if shared else ROWS_EACH, Float32(0), s, w, nparams, word_at)
+            else:
+                pk_rows_copy(prm_at, values_at + 4 * vat, s, w, nparams, word_at, shared)
             vat += words
         if vat != value_count:
             raise Error("ValueError: mojolearn core C API: simulate: term_values holds " + String(value_count)
                         + " values, the terms' shapes take " + String(vat))
-    var dmod = List[Float32](length=max(s * 4 * n, 1), fill=Float32(0))
-    _per_subject(a, q, 12, _R_BIO, s, n, "bioavailability", Float32(1.0), dmod, 4 * n, 0)
-    _per_subject(a, q, 13, _R_BIO + 1, s, n, "lag", Float32(0), dmod, 4 * n, n)
-    _per_subject(a, q, 14, _R_BIO + 2, s, n, "modeled_rate", Float32(0), dmod, 4 * n, 2 * n)
-    _per_subject(a, q, 15, _R_BIO + 3, s, n, "modeled_duration", Float32(0), dmod, 4 * n, 3 * n)
-    var x0 = List[Float32](length=max(s * n, 1), fill=Float32(0))
-    _per_subject(a, q, 16, _R_BIO + 4, s, n, "initial", Float32(0), x0, n, 0)
+    var dmod = List[Float32]()
+    var dmod_at = _block(dmod, s * 4 * n, lent)
+    _per_subject(a, q, 12, _R_BIO, s, n, "bioavailability", Float32(1.0), dmod_at, 4 * n, 0, lent)
+    _per_subject(a, q, 13, _R_BIO + 1, s, n, "lag", Float32(0), dmod_at, 4 * n, n, lent)
+    _per_subject(a, q, 14, _R_BIO + 2, s, n, "modeled_rate", Float32(0), dmod_at, 4 * n, 2 * n, lent)
+    _per_subject(a, q, 15, _R_BIO + 3, s, n, "modeled_duration", Float32(0), dmod_at, 4 * n, 3 * n, lent)
+    var x0 = List[Float32]()
+    var x0_at = _block(x0, s * n, lent)
+    _per_subject(a, q, 16, _R_BIO + 4, s, n, "initial", Float32(0), x0_at, n, 0, lent)
     # the solver options (the door's checks)
     var rtol = f[unsafe_offset=_F_RTOL]
     var atol = f[unsafe_offset=_F_ATOL]
@@ -542,11 +607,21 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
         raise Error("ValueError: simulate: ss_rtol and ss_atol must be non-negative, one of them positive")
     # THE RESULT, minted here at its real size: amounts (records, states), the subjects' fields
     var fields = List[ResultArray]()
-    fields.append(f5_field("amounts", MEMBER_F32, [rows, n], True))
-    var stats = List[Int32](length=max(s * PK_STAT_WORDS, 1), fill=Int32(0))
-    var request = PkpdSimRequest(Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), Int(offsets.unsafe_ptr()),
-                                 Int(prm.unsafe_ptr()), Int(dmod.unsafe_ptr()), Int(x0.unsafe_ptr()),
-                                 Int(spec.unsafe_ptr()), f5_addr(fields[0]), Int(stats.unsafe_ptr()), method, route, n,
+    var amounts_at: Int
+    var stats = List[Int32]()
+    var stats_at: Int
+    if lent.there:
+        amounts_at = lent.rooms.make(String("amounts"), MEMBER_F32, [rows, n], 4 * rows * n, 0)
+        stats_at = lent.room(s * PK_STAT_WORDS)
+    else:
+        fields.append(f5_field("amounts", MEMBER_F32, [rows, n], True))
+        amounts_at = f5_addr(fields[0])
+        stats = List[Int32](length=max(s * PK_STAT_WORDS, 1), fill=Int32(0))
+        stats_at = Int(stats.unsafe_ptr())
+    var request = PkpdSimRequest(Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), lent.word(offsets_at, s + 1),
+                                 lent.word(prm_at, s * nparams), lent.word(dmod_at, s * 4 * n), lent.word(x0_at, s * n),
+                                 Int(spec.unsafe_ptr()), lent.word(amounts_at, rows * n),
+                                 lent.word(stats_at, s * PK_STAT_WORDS), method, route, n,
                                  s, rows, nparams, 1 if dense else 0, max_steps, max_ss_iter, rtol, atol, max_step,
                                  first_step, ss_rtol, ss_atol)
     var failed = driver.sim(request)
@@ -556,19 +631,30 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
     _ = len(dmod)
     _ = len(x0)
     _ = len(spec)
+    var code = 0
+    var row = 0
+    if lent.there:
+        failed = lent.failure(stats_at, s, code, row)
+    elif failed >= 0:
+        code = Int(stats[failed * PK_STAT_WORDS])
+        row = Int(stats[failed * PK_STAT_WORDS + 1])
     if failed >= 0:
-        var code = Int(stats[failed * PK_STAT_WORDS])
-        var row = Int(stats[failed * PK_STAT_WORDS + 1])
-        raise Error("ValueError: simulate: subject " + String(failed) + " (ID " + String(id_values[failed])
+        var who = lent.name(names_at, failed) if lent.there else String(id_values[failed])
+        raise Error("ValueError: simulate: subject " + String(failed) + " (ID " + who
                     + "), record " + String(row) + ": " + _status_text(code))
-    fields.append(f5_field("subject_starts", MEMBER_I32, [s], True))
-    fields.append(f5_field("nfev", MEMBER_I32, [s], True))
-    fields.append(f5_field("njev", MEMBER_I32, [s], True))
-    fields.append(f5_field("nlu", MEMBER_I32, [s], True))
-    fields.append(f5_field("nsteps", MEMBER_I32, [s], True))
-    var count_addr: List[Int] = [f5_addr(fields[2]), f5_addr(fields[3]), f5_addr(fields[4]), f5_addr(fields[5])]
-    pk_pack_subjects(Int(stats.unsafe_ptr()), Int(offsets.unsafe_ptr()), Int(count_addr.unsafe_ptr()),
-                     f5_addr(fields[1]), s)
+    var count_names: List[String] = [String("subject_starts"), String("nfev"), String("njev"), String("nlu"), String("nsteps")]
+    var count_addr = List[Int]()
+    for k in range(5):  # small-loop(the subjects' five columns)
+        if lent.there:
+            count_addr.append(lent.rooms.make(count_names[k].copy(), MEMBER_I32, [s], 4 * s, 0))
+        else:
+            fields.append(f5_field(count_names[k].copy(), MEMBER_I32, [s], True))
+            count_addr.append(f5_addr(fields[k + 1]))
+    if lent.there:
+        lent.copy(count_addr[0], offsets_at, s)
+        lent.pack_stats(stats_at, count_addr[1], count_addr[2], count_addr[3], count_addr[4], s)
+    else:
+        pk_pack_subjects(stats_at, offsets_at, Int(count_addr.unsafe_ptr()) + 8, count_addr[0], s)
     _ = len(count_addr)
     _ = len(stats)
     _ = len(offsets)
@@ -625,13 +711,20 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
         var units = dirs * s
         var unit_rows = dirs * rows
         var unit_params = n2 * n2 if linear else 2 * nparams
+        if lent.there:
+            _lent_sensitivities(lent, driver, request, group, group_text, three, catalogue, ka_first, linear, dirs, s, nparams,
+                                prm_at, catalogue_at, params_width, dmod_at, x0_at, unit_params, record_columns, offsets_at,
+                                names_at, tangent_method)
+            _ = len(spec)
+            _ = len(record_columns)
+            _lent_end(lent, amounts_at, rows * n, fields)
+            return fields^
         var unit_prm = List[Float32](length=units * unit_params, fill=Float32(0))
         var unit_dmod = List[Float32](length=units * 4 * n2, fill=Float32(0))
         var unit_x0 = List[Float32](length=units * n2, fill=Float32(0))
-        pk_tangent_units(group, three, catalogue, ka_first, linear, n, s, dirs, Int(prm.unsafe_ptr()), nparams,
-                         Int(catalogue_given.unsafe_ptr()), params_width, Int(dmod.unsafe_ptr()),
-                         Int(x0.unsafe_ptr()), Int(unit_prm.unsafe_ptr()), unit_params, Int(unit_dmod.unsafe_ptr()),
-                         Int(unit_x0.unsafe_ptr()), nparams)
+        pk_tangent_units(group, three, catalogue, ka_first, linear, n, s, dirs, prm_at, nparams,
+                         catalogue_at, params_width, dmod_at, x0_at, Int(unit_prm.unsafe_ptr()), unit_params,
+                         Int(unit_dmod.unsafe_ptr()), Int(unit_x0.unsafe_ptr()), nparams)
         _ = len(prm)
         _ = len(catalogue_given)
         _ = len(dmod)
@@ -658,7 +751,7 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
         _ = len(columns_f)
         _ = len(columns_i)
         var unit_offsets = List[Int32](length=units + 1, fill=Int32(0))
-        pk_tangent_offsets(Int(offsets.unsafe_ptr()), s, rows, dirs, Int(unit_offsets.unsafe_ptr()))
+        pk_tangent_offsets(offsets_at, s, rows, dirs, Int(unit_offsets.unsafe_ptr()))
         _ = len(offsets)
         var unit_out = List[Float32](length=unit_rows * n2, fill=Float32(0))
         var unit_stats = List[Int32](length=units * PK_STAT_WORDS, fill=Int32(0))
@@ -693,7 +786,71 @@ def _simulate(a: F5IntPtr, q: F5IntPtr, f: F5FloatPtr, driver: PkpdDriver) raise
         fields.append(f5_field("sensitivities", MEMBER_F32, [rows, n, dirs], False))
         pk_tangent_pack(Int(unit_out.unsafe_ptr()), rows, n, dirs, f5_addr(fields[len(fields) - 1]))
         _ = len(unit_out)
+    if lent.there:
+        _lent_end(lent, amounts_at, rows * n, fields)
+    lent.keep()  # (its rooms were read by the runs above)
     return fields^
+
+
+def _lent_end(mut lent: PkLent, amounts: Int, words: Int, mut fields: List[ResultArray]) raises:
+    """The end of a lent simulation: the amounts published, the one wait, the answers handed over (the counts are whole
+    numbers; the sensitivities were published where they were made)."""
+    comptime if not MEMBER_ROUTE_COLUMN_HOST:
+        device_answer_end(sequence_ctx(), amounts, words, MEMBER_F32)
+    lent.rooms.give_into(fields)
+    lent.keep()
+
+
+def _lent_sensitivities(mut lent: PkLent, driver: PkpdDriver, r: PkpdSimRequest, group: Int, group_text: String, three: Bool,
+                        code: Int, ka_first: Bool, linear: Bool, dirs: Int, s: Int, nparams: Int, prm: Int, given: Int,
+                        given_w: Int, dmod: Int, x0: Int, unit_params: Int, columns: List[Int], offsets: Int, names: Int,
+                        tangent_method: Int) raises:
+    """`_simulate`'s sensitivities in a lent call: the same tangent units laid out, run and packed on the device
+    (pkpd/door_device.mojo); `r` is the call's own request (its terms and options)."""
+    comptime if MEMBER_ROUTE_COLUMN_HOST:
+        raise Error("RuntimeError: mojolearn core: a CPU library was lent an array on a device")
+    else:
+        var n = r.n
+        var rows = r.rows
+        var n2 = 2 * n
+        var units = dirs * s
+        var unit_rows = dirs * rows
+        var unit_prm = lent.room(units * unit_params)
+        var unit_dmod = lent.room(units * 4 * n2)
+        var unit_x0 = lent.room(units * n2)
+        pk_tangent_units_device(sequence_ctx(), group, three, code, ka_first, linear, n, s, dirs, prm, nparams, given, given_w,
+                                dmod, x0, unit_prm, unit_params, unit_dmod, unit_x0, nparams)
+        var tiled = List[Int]()
+        lent.tangent_columns(columns, rows, dirs, tiled)
+        var columns_f = List[Int]()
+        var columns_i = List[Int]()
+        for k in range(8):  # small-loop(the record columns)
+            var word = lent.word(tiled[k], unit_rows) if tiled[k] != 0 else 0
+            if k < 4:
+                columns_f.append(word)
+            else:
+                columns_i.append(word)
+        var unit_offsets = lent.tangent_offsets(offsets, s, rows, dirs)
+        var unit_out = lent.room(unit_rows * n2)
+        var unit_stats = lent.room(units * PK_STAT_WORDS)
+        _ = driver.sim(PkpdSimRequest(
+            Int(columns_f.unsafe_ptr()), Int(columns_i.unsafe_ptr()), lent.word(unit_offsets, units + 1),
+            lent.word(unit_prm, units * unit_params), lent.word(unit_dmod, units * 4 * n2), lent.word(unit_x0, units * n2),
+            r.terms, lent.word(unit_out, unit_rows * n2), lent.word(unit_stats, units * PK_STAT_WORDS), tangent_method,
+            r.route, n2, units, unit_rows, unit_params, r.dense, r.max_steps, r.max_ss_iter, r.rtol, r.atol, r.max_step,
+            r.first_step, r.ss_rtol, r.ss_atol))
+        _ = len(columns_f)
+        _ = len(columns_i)
+        var status = 0
+        var row = 0
+        var failed = lent.failure(unit_stats, units, status, row)
+        if failed >= 0:
+            raise Error("ValueError: simulate: the sensitivities of subject " + String(failed % s) + " (ID "
+                        + lent.name(names, failed % s) + ") with respect to parameter " + String(failed // s) + " of '"
+                        + group_text + "': " + _status_text(status))
+        var answer = lent.rooms.make(String("sensitivities"), MEMBER_F32, [rows, n, dirs], 4 * rows * n * dirs, 0)
+        lent.tangent_pack(unit_out, rows, n, dirs, answer)
+        device_answer_end(sequence_ctx(), answer, rows * n * dirs, MEMBER_F32, False)  # (`_lent_end` waits)
 
 
 # ---------------------------------------------------------------- vpc, npde (the table "mojolearn.pmx.v1")
