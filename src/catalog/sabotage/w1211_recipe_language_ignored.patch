@@ -1,0 +1,10 @@
+diff --git a/catalog/describe.mojo b/catalog/describe.mojo
+--- a/catalog/describe.mojo
++++ b/catalog/describe.mojo
+@@ -263,5 +263,5 @@
+     if language.byte_length() > 0 and language_at >= 0:
+         for r in range(recipes.rows):  # small-loop(the recipes)
+-            if recipes.cell_is(r, name_at, name) and recipes.cell_is(r, language_at, language):
++            if recipes.cell_is(r, name_at, name):  # SABOTAGE (w1211-recipe-language-ignored)
+                 row = r
+                 break

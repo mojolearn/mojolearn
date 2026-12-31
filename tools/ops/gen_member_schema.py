@@ -644,7 +644,10 @@ ESTIMATOR_KEYS = {"closed_text",  # lane wiring-core (G12 W1): a closed object's
                   # lane w513 (2026-12-20): "internal": "<why>", a class the core keeps in its table (the core makes
                   # it itself, the verify keeps its lane) that is no public name: the manifest and the C estimators
                   # header leave it out (`public_estimators`), so no language package and no doc carries it
-                  "internal"}
+                  "internal",
+                  # read by the catalog alone (`check_catalog_words`): other words a user looks for it by, and the version
+                  # that first had it. In no table, manifest or hash: an edit of them moves no key
+                  "keywords", "since"}
 ESTIMATOR_REQUIRED = ("name", "kind", "role", "doc", "signature", "words", "params", "methods", "attributes")
 PARAM_KEYS = {
     # lane wiring-core (parity-main G10 W6; manifest only): the words refusing a tuple / list value one of whose items is
@@ -761,6 +764,9 @@ PARAM_KEYS = {
     # lane integ2 (functions only; gen_function_schema checks them): nn2b2 W2 a number also lent as its decimal text,
     # misc-b2 W-DIGEST a C-only param an adapter fills from a public argument
     "lent_text", "adapter_filled",
+    # (functions only) true: an optional text param whose value, where the caller gives none, is the calling adapter's own
+    # language ("python", "rust": catalog.describe's language)
+    "adapter_language",
     # lane wire5-gen (core-state W-CS2, NOT_IN_CORE row 31): a method param whose DICT value is the estimator's
     # settings, applied by set_params in the core before the call (SCVI.set_state's init_params;
     # SchemaMethod.settings_param)
@@ -2917,11 +2923,23 @@ def alias_docs(e):
             p["doc"] = "%s Also taken as %s." % (p["doc"].rstrip(), ", ".join("`%s`" % a for a in p["aliases"]))
 
 
+def check_catalog_words(entry, where):
+    """The two keys of an estimator or a function that only the catalog reads (tools/ops/gen_catalog.py): "keywords", a nonempty
+    list of lower-case words without spaces, and "since", the version that first had it (X.Y.Z)."""
+    words = entry.get("keywords")
+    if "keywords" in entry and (not isinstance(words, list) or not words or not all(
+            isinstance(w, str) and re.match(r"^[a-z0-9][a-z0-9._+-]*$", w) for w in words)):
+        problem(where, "keywords is a nonempty list of lower-case words without spaces")
+    if "since" in entry and not re.match(r"^\d+\.\d+\.\d+$", str(entry["since"])):
+        problem(where, "since is the version that first had it, like \"0.9.1\"")
+
+
 def check_estimator(e, file_doc):
     """Every rule of one estimator (a class's own aliases are refused before: `resolve_aliases`)."""
     where = "%s %s" % (e["_file"], e.get("name"))
     if not _keys(e, ESTIMATOR_KEYS, where):
         return
+    check_catalog_words(e, where)
     for key in ESTIMATOR_REQUIRED:
         if key not in e:
             problem(where, "no %r" % key)
@@ -7552,15 +7570,20 @@ def hooks_text(estimators):
 # THE ONE PLACE OF THE VERSION (lane old-python-release, 2026-12-08): capi/VERSION.txt, one line; it replaces the old
 # package's bindings/mojolearn/_version.py (tools/release_capi.py freeze-version writes it; every adapter's version
 # comes from the manifest this writes)
+# A BUILD THAT IS NO RELEASE SAYS SO: between two releases the line is the next release's version and ".dev0" (0.9.2.dev0),
+# so an installed package of a development tree is never taken for a published one (0.9.1 has 559 functions; a tree
+# after it that also said 0.9.1 had 4,574); which tree it is, the schema hash beside it says (the manifest's "schema_hash",
+# mojolearn_core_schema_hash, the catalog's installed.json). freeze-version writes the release's own over it; after a
+# release the line becomes the next one's .dev0
 VERSION_FILE = SRC / "capi" / "VERSION.txt"
-_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc)\d+)?$")
+_VERSION_RE = re.compile(r"^\d+\.\d+\.\d+((a|b|rc|\.dev)\d+)?$")
 
 
 def package_version():
     """The package version: capi/VERSION.txt, one line (read, never imported; one place)."""
     text = VERSION_FILE.read_text().strip() if VERSION_FILE.exists() else ""
     if not _VERSION_RE.match(text):
-        raise SchemaError("capi/VERSION.txt must hold one version line like 0.9.1, not %r" % text[:40])
+        raise SchemaError("capi/VERSION.txt must hold one version line like 0.9.1 or 0.9.2.dev0, not %r" % text[:40])
     return text
 
 
@@ -8633,6 +8656,8 @@ def manifest_param(p, keyword_only):
         entry["dict_arrays"] = True
     if "adapter_filled" in p:
         entry["adapter_filled"] = p["adapter_filled"]
+    if p.get("adapter_language"):
+        entry["adapter_language"] = True
     if p.get("settings"):
         entry["settings"] = True
     return entry
@@ -10693,7 +10718,8 @@ def catalog_package(name):
 
 def _verify_file_ok(f):
     """One file of a lane's "files" (core VerifyLane.file_names / file_texts / file_binary / file_tamper): its name in
-    the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole) and ONE form: "text";
+    the lane's directory (one sub-directory level: a checkpoint directory a loader reads whole; or, lane w1211, two, a file
+    of the first one listed before it: core/verify_run.mojo `_lane_files` makes one directory a file) and ONE form: "text";
     or, binary, "hex" (its bytes), "source" (a repository file, embedded by gen_verify_table.py, at most 256 KiB),
     "safetensors" {"tensors": [[name, [extents]], ...], "rule": VERIFY_SAFETENSORS_RULES word} (a tensor with a third
     item, its values row by row, holds those; the rule makes the others) or "onnx" {"inputs":
@@ -10707,7 +10733,7 @@ def _verify_file_ok(f):
     tools/ops/prepare_verify_models.py writes the pin and the file). No "tamper_at": the lane's marked call takes it."""
     if not isinstance(f, dict) or not isinstance(f.get("name"), str):
         return False
-    if not re.match(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)?$", f["name"]) or ".." in f["name"]:
+    if not re.match(r"^[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+){0,2}$", f["name"]) or ".." in f["name"]:
         return False
     if "catalog" in f:
         pkg = catalog_package(f["catalog"]) if isinstance(f["catalog"], str) else None

@@ -99,7 +99,9 @@ mojolearn = ["lib/*.so", "lib/*.so.*", "lib/*.dylib", "lib/columns.json", "lib/*
              "lib/mojolearn_select", "models/mnist-12-opset13.onnx",
              "models/MNIST-NOTICE.txt", "models/mobilenet_v3_small.onnx", "models/MOBILENET-NOTICE.txt",
              "models/bert_tiny.onnx", "models/BERT-NOTICE.txt", "models/sobol_directions.bin",
-             "models/SOBOL-NOTICE.txt", "models/verify_index.rows", "models/verify_table_*.rows"]
+             "models/SOBOL-NOTICE.txt", "models/verify_index.rows", "models/verify_table_*.rows",
+             # the catalog of the public operations, where a staged package has it (tools/ops/gen_catalog.py)
+             "catalog/**/*"]
 
 # the type stubs: one .pyi per public module (`mojolearn.stats.qmc` is stats/qmc.pyi; most of these modules are made at
 # import and have no .py), and py.typed, which tells a type checker to read them (tools/ops/package_parts.py for the wheel)

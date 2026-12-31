@@ -4253,7 +4253,10 @@ CLI_COMMANDS = (("env", "verification.env"), ("check-fixture", "verification.che
                 ("verify-distributed-program", "verification.distributed_program"),
                 ("verify-partitioned-program", "verification.partitioned_program"),
                 ("conformance export", "conformance_export"), ("conformance validate", "conformance_validate"),
-                ("conformance diff", "conformance_diff"))
+                ("conformance diff", "conformance_diff"),
+                # lane w1211: the catalog (core/schema/functions/catalog.json), whose answers are printed as they are
+                ("search", "catalog.search"), ("describe", "catalog.describe"), ("example", "catalog.example"),
+                ("installed", "catalog.installed"), ("portability", "catalog.portability"))
 CLI_SELECTORS = (("--tamper-test", "verification.tamper_test", 0), ("--cross-check", "verification.cross_check", 1),
                  ("--compare", "verification.compare", 2), ("--commitment", "verification.commitment", 1),
                  ("--challenge", "verification.challenge", 1), ("--report", "verification.report", 0),
@@ -4274,9 +4277,11 @@ def main_py(plans):
     """core-verify-commands W-VC4 (lane adapters2): `python -m mojolearn_capi`, the old command-line form of the core's
     verify functions. Each command's options are its function's params (a bool a switch, an int a number, anything else
     a text; the positional params in their order); the answer's `lines` are printed and its `exit` is the process's.
-    Nothing is decided here: the core runs and judges everything."""
+    Nothing is decided here: the core runs and judges everything. Lane w1211: an option that is True, False or not given
+    (a param of the value "bool|None") is `--name` or `--no-name`; a function whose answer is one plain text (its output
+    is "text": "utf8", the catalog's) has it printed as it is, and its refusal on the error stream with exit 2."""
     by_path = {f["path"]: f for f in _plans_of(plans)["functions"]}
-    specs = {}
+    specs, texts = {}, []
     for _cmd, path in CLI_COMMANDS + tuple((s[1], s[1]) for s in CLI_SELECTORS) + (("verify", "verification.lanes"),):
         f = by_path.get(path)
         if f is None and by_path:
@@ -4291,9 +4296,11 @@ def main_py(plans):
         for p in f.get("params", []):
             value = p.get("value", "")
             kind = "bool" if value.split("|")[0] == "bool" else ("int" if value.split("|")[0] == "int" else "str")
-            params.append((p["name"], kind, p["name"] in positional))
+            params.append((p["name"], value if value == "bool|None" else kind, p["name"] in positional))
         params.sort(key=lambda q: positional.index(q[0]) if q[2] else len(positional))
         specs[path] = params
+        if [o.get("text") for o in f.get("outputs") or []] == ["utf8"]:
+            texts.append(path)
     commands = [(c, p) for c, p in CLI_COMMANDS if p in specs]
     selectors = [s for s in CLI_SELECTORS if s[1] in specs]
     # lane del-py (core12 last-py N4): the coordinator command's own defaults (the port) are the schema's
@@ -4309,12 +4316,15 @@ def main_py(plans):
            "[--estimator CLASS] [--sha256 HEX]) runs that check; env, check-fixture, install-reference, identity, verify-model,",
            "verify-generation, verify-causal-lm, verify-graph, verify-distributed-program, verify-partitioned-program and",
            "conformance export / validate / diff run theirs. The core runs and judges; this prints its lines.",
+           "`search WORDS`, `describe PATH`, `example WORDS`, `installed` and `portability` answer from the package's catalog",
+           "of operations (mojolearn.catalog): `COMMAND --help` lists each one's options, and `--json` answers JSON.",
            "`cross-vendor coordinator --workers N --shards K --steps N [--host HOST] [--port PORT] [--log PATH]",
            "[--chained]` starts the core's Coordinator for the workers and prints the agreement.\"\"\"",
            "", "import argparse", "import json", "import sys", "", "from . import _generated_functions as _F",
            "from ._runtime import error_details", "",
            "SPECS = %s" % py_value(specs), "COMMANDS = %s" % py_value(dict(commands)),
            "SELECTORS = %s" % py_value(tuple(selectors)), "FLAGS = %s" % py_value(CLI_FLAGS),
+           "#: the functions whose answer is one plain text", "TEXTS = %s" % py_value(tuple(sorted(texts))),
            "", "",
            "def _parse(prog, path, argv):",
            "    parser = argparse.ArgumentParser(prog=prog)",
@@ -4331,6 +4341,9 @@ def main_py(plans):
            "        elif kind == 'bool':",
            "            parser.add_argument(FLAGS.get(name, '--' + name.replace('_', '-')), dest=name, action='store_true',",
            "                                default=None)",
+           "        elif kind == 'bool|None':",
+           "            parser.add_argument('--' + name.replace('_', '-'), dest=name, default=None,",
+           "                                action=argparse.BooleanOptionalAction)",
            "        else:",
            "            flag = FLAGS.get(name, '--json-out' if (name == 'out' and path == 'verification.lanes') else",
            "                             '--' + name.replace('_', '-'))",
@@ -4443,6 +4456,15 @@ def main_py(plans):
            # lane w513: a path names its module ("verification.lanes"; "" the package's own, conformance_export): the
            # function is FUNCTIONS[module][name], whatever its def is called in _generated_functions.py
            "    module, _dot, name = path.rpartition('.')",
+           "    if path in TEXTS:",
+           "        try:",
+           "            print(_F.FUNCTIONS[module][name](*first, **given))",
+           "        except (ValueError, TypeError, RuntimeError, OSError) as refused:",
+           "            if '--json' in argv:",
+           "                raise  # (main answers it as an object, as every command's)",
+           "            print('%s %s: %s' % (prog, command, refused), file=sys.stderr)",
+           "            return 2",
+           "        return 0",
            "    answer = _F.FUNCTIONS[module][name](*first, **given)",
            "    if isinstance(answer, (str, bytes, bytearray)):",
            "        answer = json.loads(answer)",

@@ -22,6 +22,7 @@ function out = package_toolbox(release_version, output, mexdir, libdirs)
 %                                the GPU libraries are left out (Metal on macOS; NVIDIA and AMD are separate archives)
 %     lib/models/                the packaged verify models of the native archive (MNIST-12, MobileNet V3 Small,
 %                                BERT-Tiny and their notices), once, where the core looks: beside lib/<arch>/
+%     lib/catalog/               the catalog of the public operations, of the native archive, once, beside them
 %     LICENSE, NOTICE            the repository's
 %     licenses/                  the licence texts NOTICE names (packaging/licenses/, the Unicode data's)
 %     mojolearn_getting_started.m  a short example (`edit mojolearn_getting_started`)
@@ -103,6 +104,9 @@ if ~exist(models, 'dir')
           char(libdirs{1, 2}), models);
 end
 copy_or_fail(models, fullfile(stage, 'lib', 'models'));
+% THE CATALOG of the public operations (mojolearn.catalog.search and describe read it), beside the models in the archive
+% and here: <a library directory>/../catalog
+copy_or_fail(fullfile(fileparts(models), 'catalog'), fullfile(stage, 'lib', 'catalog'));
 copy_or_fail(fullfile(repo, 'LICENSE'), stage);
 copy_or_fail(fullfile(repo, 'NOTICE'), stage);
 % the licence texts NOTICE names (audit w986a): the compression libraries' and the Unicode data's
