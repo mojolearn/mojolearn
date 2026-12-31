@@ -38,6 +38,31 @@ THE PROPERTIES (bits of `op_declares`):
                         `op_imp_unary_fwd`, st(y, t, imp_unary_value(kind, ld(x, t), f0, f1)).
                       The operations of two operands under 65 and 70 are no map of one input: the pass asks for one
                       operand. cumsum (75) keeps the shape too and is NOT a map: its word depends on its position.
+  OPD_CHAIN_PAIR      with TWO operands, an elementwise operation whose output word t is b(F(x[i(t)]), F(y[j(t)])): F the
+                      flush every kernel's load and store apply, b a scalar function of the two loaded words, i and j the
+                      positions of word t in each operand (t itself for an operand of the output's shape; the row's or the
+                      column's word, or the one word, for an operand that broadcasts). add, subtract, multiply, divide
+                      (2..5): one body, autograd/ops.mojo `op_ag_bin_fwd`, st(z, t, _bin_value(kind, _x_at(a, t),
+                      _y_at(a, t))), and its four-element form, the same scalar function a lane (lane w1176).
+
+A STEP OF A CHAIN (`op_chain_step`, lane w1176; autograd/program_optimize.mojo `_fuse_chains` reads it and nothing of a
+kernel). A run of elementwise operations, each reading the one before it, is ONE launch: operation OPC_CHAIN, whose
+words hold the steps as they were recorded (THE CHAIN'S WORDS, below). An operation is a step when it declares
+OPD_WORD_MAP with one operand or OPD_CHAIN_PAIR with two, AND its recorded words are ones the session admits (the counts
+`_need` asks of it, gelu's and logical_not's kind word, clip's bounds in order: autograd/ops_api.mojo
+`_op_run_tensors`, `_import_op`): a node whose words the session would refuse is left as it is, to be refused where it
+was. What the chain computes for such a step, word for word, and why it is the unfused operation's word:
+~/mojolearn-evidence/w1176/fusion.md and autograd/import_ops.mojo THE CHAIN.
+
+THE CHAIN'S WORDS (operation OPC_CHAIN). Operands: operand 0 is the value the first step reads (the REGISTER's first
+word); the others are what the steps of two operands read beside the register, each named once. Integers:
+  [0]   the number of steps, 2 .. CHAIN_MAX_STEPS
+  then, a step: [its operation code, a0, a1, n, its n recorded integers, its count of recorded floats]
+        a0, a1: where the step's first and second operand come from: CHAIN_REG the register (the step before it; for
+        the first step, operand 0), j >= 0 the chain's operand j, CHAIN_NONE no second operand (a map).
+Floats: every step's recorded floats, in step order. The steps are the recorded operations themselves, so the session
+runs them one by one, through the doors they were recorded at, wherever the one launch does not serve the run's shapes
+(autograd/ops_api.mojo `OpsSession._chain`): the answer is the same words either way.
 
 WHAT A NODE'S VALUE LIVES IN (`op_lifetime`, lane w1130; the memory plan, autograd/program_optimize.mojo
 `program_placement`, reads it): when may the storage of an operand be taken by a later node?
@@ -115,6 +140,35 @@ comptime OPD_SHAPE_WORDS = 2
 comptime OPD_AXIS_WORDS = 4
 comptime OPD_EXPANDS = 8
 comptime OPD_WORD_MAP = 16
+comptime OPD_CHAIN_PAIR = 32
+
+#: a chain of elementwise steps as one operation (module note, THE CHAIN'S WORDS; lane w1176). The code is the planner's
+#: own: no program is captured, saved or loaded with it (autograd/program.mojo PROGRAM_MAX_CODE stays below it)
+comptime OPC_CHAIN = 315
+#: the steps one chain holds, and how many of them may carry floating-point argument words: what one launch's argument
+#: slots carry (autograd/import_ops.mojo THE CHAIN: six step words, four pairs of floats)
+comptime CHAIN_MAX_STEPS = 6
+comptime CHAIN_MAX_FLOAT_STEPS = 4
+#: a step's operand selectors (THE CHAIN'S WORDS)
+comptime CHAIN_REG = -1
+comptime CHAIN_NONE = -2
+#: `op_chain_step`
+comptime CHAIN_STEP_NONE = 0
+comptime CHAIN_STEP_MAP = 1
+comptime CHAIN_STEP_PAIR = 2
+#: the codes whose recorded words `op_chain_step` reads (autograd/ops_api.mojo OPS_ADD, OPS_DIV, OPS_SCALE, OPS_GELU,
+#: OPS_LEAKY_RELU, OPS_ELU, OPS_HARD_SIGMOID, OPS_CLIP, OPS_POW, OPS_LOGICAL: the same numbers)
+comptime OPC_ADD = 2
+comptime OPC_DIV = 5
+comptime OPC_SCALE = 12
+comptime OPC_GELU = 49
+comptime OPC_LEAKY_RELU = 52
+comptime OPC_ELU = 53
+comptime OPC_HARD_SIGMOID = 54
+comptime OPC_HARD_SWISH = 55
+comptime OPC_CLIP = 56
+comptime OPC_POW = 65
+comptime OPC_LOGICAL = 70
 
 #: the operations whose recorded integer words a pass decodes (autograd/ops_api.mojo OPS_RELU, OPS_TRANSPOSE,
 #: OPS_RESHAPE, OPS_RESHAPE_N, OPS_PERMUTE, OPS_EXPAND: the same numbers; that file's are the session's dispatch, these
@@ -161,6 +215,8 @@ comptime OPF_RULE = 8        # operations a derivative rule's own program holds 
 def op_declares(code: Int) -> Int:
     """The properties operation `code` declares (OPD_* bits; module note). 0 for a code that declares none."""
     var word = 0
+    if code >= OPC_ADD and code <= OPC_DIV:
+        word |= OPD_CHAIN_PAIR  # (lane w1176: add, subtract, multiply, divide; the body read is in the module note)
     # (the set autograd/program_tools.mojo `_cse_safe` held, lane GRAPH_STRUCTURAL_20261020: the session's own tensor
     # operations, less the two that draw, 21 dropout and 23 randperm, the two whose output's storage is their meaning,
     # 29 detach and 31 copy, and the reserved code 47)
@@ -175,6 +231,39 @@ def op_declares(code: Int) -> Int:
     elif (code >= OPC_RELU and code <= 12) or (code >= 48 and code <= 65) or code == 70:
         word |= OPD_WORD_MAP  # (the one-operand form alone; the kernels read are listed in the module note)
     return word
+
+
+def op_chain_step(code: Int, operands: Int, integers: Int, first: Int, floats: Int, f0: Float32, f1: Float32) -> Int:
+    """Whether operation `code`, recorded with `operands` operands, `integers` integer words (`first` the first of them, 0
+    when it has none) and `floats` floating-point words (`f0`, `f1` the first two, 0 where it has fewer), is a step of a
+    chain (CHAIN_STEP_*; module note, A STEP OF A CHAIN). CHAIN_STEP_NONE for an operation that declares neither
+    property, and for one whose recorded words the session would refuse."""
+    var said = op_declares(code)
+    if (said & OPD_CHAIN_PAIR) != 0:
+        return CHAIN_STEP_PAIR if operands == 2 else CHAIN_STEP_NONE
+    if (said & OPD_WORD_MAP) == 0 or operands != 1:
+        return CHAIN_STEP_NONE
+    # the words each map is admitted with (the session's `_need` counts are "at least")
+    if code == OPC_SCALE or code == OPC_LEAKY_RELU or code == OPC_ELU or code == OPC_POW:
+        return CHAIN_STEP_MAP if floats >= 1 else CHAIN_STEP_NONE
+    if code == OPC_HARD_SIGMOID:
+        return CHAIN_STEP_MAP if floats >= 2 else CHAIN_STEP_NONE
+    if code == OPC_CLIP:
+        # (the session refuses low > high; a bound that is not a number passes that test there too)
+        return CHAIN_STEP_MAP if floats >= 2 and not (f0 > f1) else CHAIN_STEP_NONE
+    if code == OPC_GELU:
+        return CHAIN_STEP_MAP if integers >= 1 and (first == 0 or first == 1) else CHAIN_STEP_NONE
+    if code == OPC_LOGICAL:
+        return CHAIN_STEP_MAP if integers >= 1 and first == 0 else CHAIN_STEP_NONE
+    return CHAIN_STEP_MAP
+
+
+def op_chain_floats(code: Int) -> Bool:
+    """Whether a step of operation `code` carries floating-point parameters in the chain's one launch (one of its
+    CHAIN_MAX_FLOAT_STEPS pairs): scale's factor, leaky_relu's and elu's alpha, hard_sigmoid's and hard_swish's two
+    (hard_swish records none: its launch carries 1/6 and 1/2), clip's bounds, pow's exponent."""
+    return (code == OPC_SCALE or code == OPC_LEAKY_RELU or code == OPC_ELU or code == OPC_HARD_SIGMOID
+            or code == OPC_HARD_SWISH or code == OPC_CLIP or code == OPC_POW)
 
 
 def op_is_view(code: Int, operands: Int) -> Bool:
@@ -226,6 +315,10 @@ def op_lifetime(code: Int, operands: Int, floats: Int, first: Int) -> Int:
     if ((code >= 130 and code <= 135) or (code >= 140 and code <= 155) or code == 161 or (code >= 163 and code <= 167)
             or code == 169 or code == 170 or code == 189 or code == 314):
         return OPL_SHARES
+    if code == OPC_CHAIN:
+        # lane w1176: its steps are OPL_OWN operations (maps and the four elementwise pairs), and so is the chain: the one
+        # launch, or the steps run one by one, read the operands and write storage the chain's own node took
+        return OPL_OWN
     return OPL_UNDECLARED
 
 
@@ -262,7 +355,8 @@ def op_family(code: Int) -> Int:
     (autograd/program.mojo, the note of PROGRAM_MAX_CODE; autograd/program_tools.mojo `program_op_name`)."""
     if code <= 0:
         return OPF_UNKNOWN
-    if code <= OPD_TENSOR_LAST:
+    if code <= OPD_TENSOR_LAST or code == OPC_CHAIN:
+        # (lane w1176: a chain's steps are the session's own elementwise operations: a fusion inside the tensor family)
         # the layers, the draws and the losses that took codes among the first tensor operations
         if (code == 19 or code == 20 or code == 21 or code == 23 or (code >= 24 and code <= 28) or code == 32
                 or (code >= 44 and code <= 46)):

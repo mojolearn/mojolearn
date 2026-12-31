@@ -59,6 +59,9 @@ from autograd.data_ops import (
     OP_AG_DROPOUT_FWD, OP_AG_DROPOUT_VJP, apply_autograd_data, apply_autograd_data_vec4,
 )
 from autograd.fold_ops import OP_AGS_LOSS_PART, ags_loss_term, ags_is_loss_part
+# lane w1176: a chain of elementwise steps (autograd/import_ops.mojo THE CHAIN) takes the four-element route too: the
+# chain replaces launches of the bodies above, and keeps their 16-byte loads and stores
+from autograd.import_ops import OP_IMP_CHAIN_FWD, op_imp_chain_fwd, op_imp_chain_fwd4
 
 # TOMBSTONE: MOJOLEARN_IDN_ALL_OFF (umbrella old-path switch) term deleted 2026-11-15 by lane/expdel2-23-neural (non-owner, owner expdel2-37-series); code recoverable at 62f98b1ca0.
 # Restore: git apply experiments/removed/MOJOLEARN_IDN_ALL_OFF.expdel2-23-neural.patch; record in docs/TOMBSTONES.md.
@@ -200,6 +203,7 @@ def ag_vec4_kernel[OP: Int](
     """Elements 4q .. 4q + 3 of OP on thread q; the last n % 4 elements on
     the scalar body."""
     comptime IS_AG = OP >= OP_AG_FIRST and OP <= OP_AG_LAST
+    comptime IS_CHAIN = OP == OP_IMP_CHAIN_FWD  # lane w1176
     var q = Int(block_idx.x) * Int(block_dim.x) + Int(thread_idx.x)
     var t0 = q * AG_VEC
     var count = Int(n)
@@ -212,6 +216,8 @@ def ag_vec4_kernel[OP: Int](
         if t0 + AG_VEC <= count:
             comptime if IS_AG:
                 apply_autograd_vec4[OP](t0, a)
+            elif IS_CHAIN:
+                op_imp_chain_fwd4(t0, a)
             else:
                 apply_autograd_data_vec4[OP](t0, a)
         else:
@@ -219,6 +225,8 @@ def ag_vec4_kernel[OP: Int](
             while t < count:
                 comptime if IS_AG:
                     apply_autograd[OP](t, a)
+                elif IS_CHAIN:
+                    op_imp_chain_fwd(t, a)
                 else:
                     apply_autograd_data[OP](t, a)
                 t += 1
@@ -273,7 +281,7 @@ def ag_pass6_op[OP: Int]() -> Bool:
         (AG_FOLD_STAGED and (OP == OP_AG_REDUCE_PART or OP == OP_AGK_BIN_VJP_PART or ags_is_loss_part[OP]()))
         or (AG_ELEM_VEC4 and (OP == OP_AG_BIN_FWD or OP == OP_AG_BIN_VJP or OP == OP_AG_UNARY_FWD
                               or OP == OP_AG_UNARY_VJP or OP == OP_AG_REDUCE_VJP or OP == OP_AG_ACCUMULATE
-                              or OP == OP_AG_DROPOUT_FWD or OP == OP_AG_DROPOUT_VJP))
+                              or OP == OP_AG_DROPOUT_FWD or OP == OP_AG_DROPOUT_VJP or OP == OP_IMP_CHAIN_FWD))
         or (AG_TRANSPOSE_TILE and OP == OP_AG_TRANSPOSE)
     )
 

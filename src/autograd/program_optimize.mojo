@@ -26,6 +26,33 @@
 # one that is not; and a view rewritten past the view it read, or an expansion put where a map's own words were, would
 # take or miss the write. So no pass touches a value such an operation may write, or a view of one (`_written_values`),
 # and duplicate elimination starts anew behind each such operation. A program without one pays the walk that says so.
+#
+# Lane w1176 (2026-12-30), PHASE 2 (the designs: ~/mojolearn-evidence/w1176/fusion.md and step_graph.md).
+# (1) A CHAIN OF ELEMENTWISE STEPS IS ONE NODE (`_fuse_chains`): maps and the four elementwise pairs, each reading the
+#     one before it, become operation OPC_CHAIN, one launch (autograd/import_ops.mojo THE CHAIN states why its words are
+#     the unfused operations'). The pass reads what an operation declares (autograd/op_declared.mojo `op_chain_step`)
+#     and the graph: no shape, no size, no vendor. Whether the one launch serves a run's shapes is decided when the node
+#     runs (autograd/chain_api.mojo); where it does not, the node runs its steps, so the plan is right at every shape.
+#     THE COST RULE: a chain has at least two steps. One launch for K saves K - 1 launches (what a small tensor pays)
+#     and K - 1 stores and loads of every word (what a large one pays), and pays a few integer steps a word a step to
+#     read the step's word; fusion.md prices both ends. An experiment, default off: `-D MOJOLEARN_GRAPH_CHAIN_FUSION=1`
+#     turns it on (in `identical` builds too: the bits are equal); its A/B is owed.
+# (2) THE PASSES RUN ON A TRAINING STEP TOO, ON THE PART NO GRADIENT FLOWS THROUGH (`program_optimize_training`,
+#     `_held_values`). Lane w1133's rule 2 is about the readers of a DIFFERENTIATED value; a value no trained parameter
+#     reaches has no gradient, so merging, moving or fusing its nodes changes no sum. Every value a gradient may flow
+#     through is held: no pass rewrites it, removes it, merges it, moves it or changes who reads it, and the relative
+#     creation order of the nodes that stay is kept, so every gradient is the same sum in the same order. Rule 1 holds as
+#     before: no pass touches a random operation.
+# (3) `fast` ALONE (autograd/program_optimize_fast.mojo, a marked fast-only module; each a define, default off):
+#     structural merges through differentiated values, and scale factors folded across a rounding. No `identical` build
+#     imports that file or compiles a statement of them.
+#
+# WHICH PASS IS THE DEFAULT (lane w1176a; the class of each, with its proof: ~/mojolearn-evidence/w1176/passes.tsv). Duplicate
+# elimination only REMOVES work, so a program's default run and a fit's step have it (`program_without_repeats`). The
+# others EXCHANGE operations for different ones (composed views, a map moved before an expansion, a chain's interpreted
+# kernel): they are `optimize=True`'s, and the default's only with a define, until a measurement decides them.
+from std.sys.compile import is_defined
+from checks.mode_policy import FAST_BUILD
 from autograd.program import OpsProgram
 from autograd.rankn import RN_MAX_COUNT, RN_MAX_RANK
 from autograd.program_inference_metadata import ProgramOptimization, ProgramPlan, SlotPlacement
@@ -35,6 +62,18 @@ from autograd.op_declared import (
     op_declares, op_is_view, op_lifetime, OPD_REPEATABLE, OPD_SHAPE_WORDS, OPD_EXPANDS, OPD_WORD_MAP, OPC_TRANSPOSE,
     OPC_RESHAPE, OPC_RESHAPE_N, OPC_PERMUTE, OPL_UNDECLARED, OPL_OWN, OPL_SHARES,
 )
+# lane w1176: the chain of elementwise steps, and the last code of the session's own tensor operations
+from autograd.op_declared import (
+    op_chain_step, op_chain_floats, OPC_CHAIN, CHAIN_MAX_STEPS, CHAIN_MAX_FLOAT_STEPS, CHAIN_REG, CHAIN_NONE,
+    CHAIN_STEP_NONE, OPD_TENSOR_LAST,
+)
+
+#: lane w1176: chains of elementwise steps become one node (`_fuse_chains`; the file's note, (1)). AN EXPERIMENT,
+#: DEFAULT OFF until its A/B on the box (AGENTS.md "Experiments"; docs/apple-fast/EXPERIMENTS.md
+#: MOJOLEARN_GRAPH_CHAIN_FUSION, "written, A/B owed"). The fused launch is proved to write the unfused operations' words
+#: (autograd/import_ops.mojo THE CHAIN), which makes the pass ELIGIBLE to be the `identical` default (an `identical`
+#: build takes the define); the measurement makes it one. Without the define the passes are the five of phase 1.
+comptime GRAPH_CHAIN_FUSION = is_defined["MOJOLEARN_GRAPH_CHAIN_FUSION"]()
 
 
 def _header(p: OpsProgram) -> OpsProgram:
@@ -104,6 +143,44 @@ def _written_values(p: OpsProgram) -> List[Bool]:
         if operands > 0 and op_is_view(p.code[node], operands) and written[_held_at(p, p.args[p.a_at[node]])]:
             written[p.n_in + node] = True
     return written^
+
+
+def _through_gradients() -> Bool:
+    """Whether the structural passes (views, duplicates) also rewrite values a gradient flows through: a `fast`
+    relaxation behind its own define (autograd/program_optimize_fast.mojo GRAPH_FAST_TRAIN_MERGE), False in every
+    `identical` build, which does not read that file."""
+    comptime if FAST_BUILD:
+        from autograd.program_optimize_fast import GRAPH_FAST_TRAIN_MERGE
+        return GRAPH_FAST_TRAIN_MERGE
+    return False
+
+
+def _held_values(p: OpsProgram, trainable: List[Bool], through: Bool) -> List[Bool]:
+    """By value, then by parameter (`_held_at`): the values no pass may rewrite, remove, merge, move or give another
+    reader. `_written_values`'s; and, in the description of a TRAINING STEP (`trainable`: one Bool a parameter of the
+    program; empty for an inference run), every value a gradient may flow through (lane w1176; the file's note, (2)):
+    one an operand of which is a trained parameter or such a value, and, because only the session's own tensor
+    operations are known to hold no parameter of their own, the value of every other operation (a layer, a scan, a
+    function, an estimator: code above OPD_TENSOR_LAST) and all that read it. The set is a superset of what the tape
+    will differentiate at any step (a fit that picks a branch trains a subset of `trainable`). `through` (a `fast`
+    relaxation: `_through_gradients`) leaves the second set out. Two more walks over the nodes, once a pass of a plan."""
+    var held = _written_values(p)
+    if len(trainable) == 0 or through:
+        return held^
+    var flows = List[Bool](length=p.n_values(), fill=False)
+    for node in range(p.n_nodes()):  # driver-loop: over the operations, first to last: a gradient's way back, forward
+        var reached = p.code[node] > OPD_TENSOR_LAST
+        for i in range(p.a_at[node], p.a_at[node + 1]):  # driver-loop: over operand references
+            var r = p.args[i]
+            if r >= 0:
+                reached = reached or flows[r]
+            elif -r - 1 < len(trainable):
+                reached = reached or trainable[-r - 1]
+        flows[p.n_in + node] = reached
+    for v in range(p.n_values()):  # driver-loop: over the program's values
+        if flows[v]:
+            held[v] = True
+    return held^
 
 
 def _reshape_count(p: OpsProgram, k: Int) -> Int:
@@ -190,11 +267,12 @@ def _swap_permutation(p: OpsProgram, k: Int, rank: Int) -> List[Int]:
     return out^
 
 
-def _views(mut plan: ProgramOptimization, mut removable: List[Bool], reshape: Bool):
+def _views(mut plan: ProgramOptimization, mut removable: List[Bool], reshape: Bool, trainable: List[Bool]):
     var p = plan.program.copy()
     var q = _header(p)
     var changed = 0
-    var written = _written_values(p)
+    # (lane w1176: with the values a gradient may flow through, in a training step's description: a view of one is one)
+    var written = _held_values(p, trainable, _through_gradients())
     for k in range(p.n_nodes()):  # driver-loop: over topological graph metadata rewrite
         var args = _args(p, k)
         var ints = _ints(p, k)
@@ -291,18 +369,75 @@ def _prune(mut plan: ProgramOptimization, removable: List[Bool]):
     plan.record("dead_intermediates", p.n_nodes(), p.n_nodes() - plan.program.n_nodes())
 
 
-def _duplicates(mut plan: ProgramOptimization):
+def _beneath(p: OpsProgram, value: Int) -> Int:
+    """The value whose words node value `value` may share: its first operand where it declares OPL_SHARES, else none
+    (-1; an input's reference and a parameter's end a walk too)."""
+    var node = value - p.n_in
+    return p.args[p.a_at[node]] if _life(p, node) == OPL_SHARES else -1
+
+
+def _read_together(p: OpsProgram, refs: List[Int]) -> Int:
+    """A node of `p` that may not go, or -1. `refs`: by value, the value that stands for it once the duplicates are merged.
+    An operation that read two storages must not read one twice: a loss copies its target when it is the prediction's own
+    words (one launch more), cross entropy refuses codes that are its logits (autograd/tape.mojo `loss_terms`,
+    `cross_entropy`). The four elementwise pairs (OPD_CHAIN_PAIR) bind one buffer once and make the one launch they made,
+    so they may. Two operands meet where one value now stands for two different ones of what each may share the words of
+    (the operand itself, and what is beneath it: a view a dense reader copied had words of its own). Answers the later of
+    those two values' nodes: it stays a value of its own. Once a plan, over the operand pairs."""
+    for k in range(p.n_nodes()):  # driver-loop: over the operations
+        if (op_declares(p.code[k]) & OPD_CHAIN_PAIR) != 0:
+            continue
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # driver-loop: over operand references
+            for j in range(p.a_at[k], i):  # driver-loop: over the operands before it
+                var u = p.args[i]
+                while u >= p.n_in:  # driver-loop: over what the one operand may share the words of
+                    var v = p.args[j]
+                    while v >= p.n_in:  # driver-loop: over what the other may
+                        if u != v and refs[u] == refs[v]:
+                            return max(u, v) - p.n_in
+                        v = _beneath(p, v)
+                    u = _beneath(p, u)
+    return -1
+
+
+def _duplicates(mut plan: ProgramOptimization, trainable: List[Bool]):
+    """Of equal operations the first is computed and stands for the others (`_merge_equal`), but where one operation would
+    then read one storage for two (`_read_together`): the later of the two stays, and the merge is made again without
+    it. Each turn keeps one more operation, so it ends; a program without such an operation takes one turn."""
+    var p = plan.program.copy()
+    # (lane w1176: with the values a gradient may flow through, in a training step's description: two equal nodes on a
+    # gradient's way stay two, so each value's gradient is summed over the readers it had; equal nodes share their
+    # operands, so both are held or neither)
+    var written = _held_values(p, trainable, _through_gradients())
+    var refs = List[Int]()
+    var origins = List[Int]()
+    var q = _merge_equal(p, written, plan.source_nodes, refs, origins)
+    while q.n_nodes() < p.n_nodes():  # driver-loop: over the operations two values of which one operation reads
+        var apart = _read_together(p, refs)
+        if apart < 0:
+            break
+        written[p.n_in + apart] = True
+        refs.clear()
+        origins.clear()
+        q = _merge_equal(p, written, plan.source_nodes, refs, origins)
+    plan.program = q^
+    plan.source_nodes = origins^
+    plan.record("exact_duplicate_elimination", p.n_nodes(), p.n_nodes() - plan.program.n_nodes())
+
+
+def _merge_equal(
+    p: OpsProgram, written: List[Bool], source_nodes: List[Int], mut refs: List[Int], mut origins: List[Int],
+) -> OpsProgram:
+    """`p` with each node that equals an earlier one gone, its readers given the earlier one's value; a node whose value
+    is in `written` stays, and nothing is taken for it. `refs` (empty at the call): by value of `p`, its value here;
+    `origins` (empty at the call): by node here, its source."""
     # Lane w1130: ONE LOOK-UP A NODE. The kept nodes are found by a key of their code, inputs and argument words
     # (`_node_key`), each compared word by word (`_same_node`) before it is taken; every node was compared with every
     # earlier one before (a program of n nodes: n * n / 2 comparisons). The node found is the same one: of the kept
     # repeatable nodes at most one is equal to a given node.
-    var p = plan.program.copy()
     var q = _header(p)
     var newest = Dict[Int, Int]()  # a key: the last kept node that has it
     var older = List[Int]()  # a kept node: the kept node before it of the same key (-1: none)
-    var refs = List[Int]()
-    var origins = List[Int]()
-    var written = _written_values(p)
     for k in range(p.n_in):  # driver-loop: over input reference identity
         refs.append(k)
     for k in range(p.n_nodes()):  # driver-loop: over exact deterministic node matching
@@ -326,16 +461,13 @@ def _duplicates(mut plan: ProgramOptimization):
             refs.append(q.n_in + found)
         else:
             refs.append(q.n_values())
-            origins.append(plan.source_nodes[k])
+            origins.append(source_nodes[k])
             older.append(same_key)
             _append(p, k, q, p.code[k], args, _ints(p, k))
     for k in range(len(p.outs)):  # driver-loop: over preserve output reference order
         var r = p.outs[k]
         q.outs.append(r if r < 0 else refs[r])
-    plan.program = q^
-    plan.source_nodes = origins^
-    plan.record("exact_duplicate_elimination", p.n_nodes(), p.n_nodes() - plan.program.n_nodes())
-
+    return q^
 
 
 def _fixed_shape(p: OpsProgram, value: Int) -> List[Int]:
@@ -386,7 +518,7 @@ def _expand_counts(p: OpsProgram, node: Int) -> Tuple[Int, Int]:
     return (before, after)
 
 
-def _hoist_word_maps(mut plan: ProgramOptimization):
+def _hoist_word_maps(mut plan: ProgramOptimization, trainable: List[Bool]):
     # GRAPH_BROADCAST_RELU_20261020: opt-in only. Lane w1130: every map that DECLARES OPD_WORD_MAP (relu alone before),
     # and a chain of them.
     # THE PROOF. Such a map m writes, at output word t, F(g(F(x[t]))): F the flush every kernel's load and store apply, g
@@ -400,7 +532,9 @@ def _hoist_word_maps(mut plan: ProgramOptimization):
     # that the retained expand cannot newly fail after the moved arithmetic.
     var p = plan.program.copy()
     var q = _header(p)
-    var written = _written_values(p)
+    # (lane w1176: with the values a gradient may flow through, in a training step's description: the last map of a chain
+    # is tested below, and a chain of one-operand maps behind an expansion is on a gradient's way whole or not at all)
+    var written = _held_values(p, trainable, False)
     var uses = List[Int](length=p.n_values(), fill=0)
     for k in range(len(p.args)):  # driver-loop: over captured graph references
         if p.args[k] >= 0:
@@ -525,21 +659,246 @@ def program_placement(p: OpsProgram) -> SlotPlacement:
     return SlotPlacement(dies_at^, dies^)
 
 
+def _fold_scales(mut plan: ProgramOptimization, mut removable: List[Bool], trainable: List[Bool]):
+    """`fast` alone, behind its define (autograd/program_optimize_fast.mojo `fast_scale_fold`: a scale of a scale is one
+    scale by the product of the factors, another rounding). The dispatch only: no `identical` build compiles a statement
+    of this body. Before `_prune`, which removes the scales it leaves unread."""
+    comptime if FAST_BUILD:
+        from autograd.program_optimize_fast import GRAPH_FAST_SCALE_FOLD, fast_scale_fold
+        comptime if GRAPH_FAST_SCALE_FOLD:
+            var p = plan.program.copy()
+            var held = _held_values(p, trainable, False)
+            var changed = fast_scale_fold(p, held, removable)
+            var before = p.n_nodes()
+            plan.program = p^
+            plan.record("fast_scale_fold", before, changed)
+    return
+
+
+def _fuse_chains(mut plan: ProgramOptimization, trainable: List[Bool]):
+    """A CHAIN OF ELEMENTWISE STEPS BECOMES ONE NODE (lane w1176; the file's note, (1); autograd/op_declared.mojo THE
+    CHAIN'S WORDS).
+
+    A STEP is a node `op_chain_step` admits (a map of one operand, or one of the four elementwise pairs, with words the
+    session admits) that no pass may touch for another reason: its value is not held (`_held_values`: written in place,
+    or on a gradient's way), and neither is any operand of it. THE OPERANDS' REASON: the chain reads every operand where
+    its LAST step stands, later than the steps before it did; a value an operation may write in place could change in
+    between, so a step never reads one (a parameter a step's state operation writes, a function's INOUT array, a view
+    of either: `_written_values` names them all).
+
+    A step JOINS the chain of the step before it when that step's value is read by this node alone (both operands of
+    x op x count) and is no output of the program: then nothing else can see that the value was never stored. Of two
+    operands that both end chains, the first is joined and the second is read as an operand (its own chain ends there,
+    before this one's node). A chain holds at most CHAIN_MAX_STEPS steps, CHAIN_MAX_FLOAT_STEPS of them with
+    floating-point parameters: what one launch's argument slots carry; a longer run is cut there, and the rest starts
+    the next chain. A chain of one step stays the operation it was.
+
+    THE NODE stands where its last step stood and takes its source node; the steps before it go. Every other node keeps
+    its place among the others, so no random operation's order moves and (the steps being off every gradient's way) no
+    gradient's sum changes. No shape is read: whether the one launch serves a run is decided when the node runs."""
+    var p = plan.program.copy()
+    var n = p.n_nodes()
+    var held = _held_values(p, trainable, False)
+    var uses = List[Int](length=p.n_values(), fill=0)
+    for i in range(len(p.args)):  # driver-loop: over captured graph references
+        if p.args[i] >= 0:
+            uses[p.args[i]] += 1
+    for i in range(len(p.outs)):  # driver-loop: over externally consumed graph values
+        if p.outs[i] >= 0:
+            uses[p.outs[i]] += 1
+    # per node: whether it is a step; the step before it in its chain (-1: it starts one); its chain's steps up to it;
+    # those of them that carry floats; whether it is the last step of its chain so far
+    var is_step = List[Bool](length=n, fill=False)
+    var before = List[Int](length=n, fill=-1)
+    var length = List[Int](length=n, fill=0)
+    var floats = List[Int](length=n, fill=0)
+    var last = List[Bool](length=n, fill=False)
+    for k in range(n):  # driver-loop: over the operations, first to last: each step joins a chain or starts one
+        var operands = p.a_at[k + 1] - p.a_at[k]
+        var ni = p.i_at[k + 1] - p.i_at[k]
+        var nf = p.f_at[k + 1] - p.f_at[k]
+        var first = p.ints[p.i_at[k]] if ni > 0 else 0
+        var f0 = Float32(0)
+        var f1 = Float32(0)
+        if nf > 0:
+            f0 = p.fs[p.f_at[k]]
+        if nf > 1:
+            f1 = p.fs[p.f_at[k] + 1]
+        if op_chain_step(p.code[k], operands, ni, first, nf, f0, f1) == CHAIN_STEP_NONE or held[p.n_in + k]:
+            continue
+        var free = True
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a step's one or two operands)
+            if held[_held_at(p, p.args[i])]:
+                free = False
+        if not free:
+            continue
+        is_step[k] = True
+        length[k] = 1
+        floats[k] = 1 if op_chain_floats(p.code[k]) else 0
+        last[k] = True
+        for i in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a step's one or two operands): the chain it may join
+            var r = p.args[i]
+            if r < p.n_in:
+                continue  # (an input or a parameter)
+            var j = r - p.n_in
+            if not is_step[j] or not last[j]:
+                continue
+            var mine = 0  # how many of this node's operands are that value
+            for each in range(p.a_at[k], p.a_at[k + 1]):  # small-loop(a step's one or two operands)
+                if p.args[each] == r:
+                    mine += 1
+            if uses[r] != mine:
+                continue  # (another node, or the caller, reads it: it stays a value of its own)
+            if length[j] >= CHAIN_MAX_STEPS or floats[j] + floats[k] > CHAIN_MAX_FLOAT_STEPS:
+                continue
+            before[k] = j
+            length[k] = length[j] + 1
+            floats[k] += floats[j]
+            last[j] = False
+            break
+    # the steps that go: every step of a chain of two or more but its last
+    var gone = List[Bool](length=n, fill=False)
+    for k in range(n):  # driver-loop: over the operations
+        if is_step[k] and last[k] and length[k] >= 2:
+            var at = before[k]
+            while at >= 0:  # driver-loop: over one chain's steps, last to first
+                gone[at] = True
+                at = before[at]
+    var q = _header(p)
+    var refs = List[Int]()
+    var origins = List[Int]()
+    var changed = 0
+    for i in range(p.n_in):  # driver-loop: over input reference identity
+        refs.append(i)
+    for k in range(n):  # driver-loop: over the operations: the description with each chain as one node
+        if gone[k]:
+            refs.append(-1)  # (read by its own chain alone)
+            continue
+        if not (is_step[k] and last[k] and length[k] >= 2):
+            var args = _args(p, k)
+            for j in range(len(args)):  # driver-loop: over remap graph references
+                if args[j] >= 0:
+                    args[j] = refs[args[j]]
+            refs.append(q.n_values())
+            origins.append(plan.source_nodes[k])
+            _append(p, k, q, p.code[k], args, _ints(p, k))
+            continue
+        # the chain that ends at k: its steps, first to last
+        var members = List[Int](length=length[k], fill=0)
+        var at = k
+        var slot = length[k] - 1
+        while at >= 0:  # driver-loop: over one chain's steps, last to first
+            members[slot] = at
+            slot -= 1
+            at = before[at]
+        var operands = List[Int]()  # the chain's operands (references of the new description), each once
+        var ints = List[Int]()
+        ints.append(length[k])
+        var previous = -1  # the value of the step before (a reference of the old description)
+        q.code.append(OPC_CHAIN)
+        for m in range(len(members)):  # driver-loop: over one chain's steps, first to last
+            var node = members[m]
+            var count = p.a_at[node + 1] - p.a_at[node]
+            ints.append(p.code[node])
+            for which in range(2):  # small-loop(a step's two operand words)
+                if which >= count:
+                    ints.append(CHAIN_NONE)
+                    continue
+                var r = p.args[p.a_at[node] + which]
+                if previous >= 0 and r == previous:
+                    ints.append(CHAIN_REG)
+                    continue
+                var mapped = r if r < 0 else refs[r]
+                if previous < 0 and which == 0:
+                    operands.append(mapped)  # (the first step's first operand: the register's first word, operand 0)
+                    ints.append(CHAIN_REG)
+                    continue
+                if previous < 0 and r == p.args[p.a_at[node]]:
+                    ints.append(CHAIN_REG)  # (the first step reads its one operand twice: x op x)
+                    continue
+                var found = -1
+                for o in range(len(operands)):  # small-loop(a chain's operands: at most seven)
+                    if operands[o] == mapped:
+                        found = o
+                if found < 0:
+                    found = len(operands)
+                    operands.append(mapped)
+                ints.append(found)
+            ints.append(p.i_at[node + 1] - p.i_at[node])
+            for i in range(p.i_at[node], p.i_at[node + 1]):  # driver-loop: over the step's recorded integers
+                ints.append(p.ints[i])
+            ints.append(p.f_at[node + 1] - p.f_at[node])
+            for i in range(p.f_at[node], p.f_at[node + 1]):  # driver-loop: over the step's recorded floats
+                q.fs.append(p.fs[i])
+            previous = p.n_in + node
+        for o in range(len(operands)):  # small-loop(a chain's operands: at most seven)
+            q.args.append(operands[o])
+        for i in range(len(ints)):  # driver-loop: over the chain's words
+            q.ints.append(ints[i])
+        q.end_node()
+        refs.append(q.n_values() - 1)
+        origins.append(plan.source_nodes[k])
+        changed += length[k] - 1
+    for i in range(len(p.outs)):  # driver-loop: over remap outputs
+        var r = p.outs[i]
+        q.outs.append(r if r < 0 else refs[r])
+    plan.program = q^
+    plan.source_nodes = origins^
+    plan.record("elementwise_chain_fusion", n, changed)
+
+
+def program_without_repeats(p: OpsProgram, trainable: List[Bool]) -> ProgramOptimization:
+    """What the default run of `p` (`trainable` empty) or the step of a fit that trains `trainable` reads: `p` with its
+    repeated operations gone and nothing else changed (`_duplicates`).
+
+    IT REMOVES WORK ONLY, so it is the default without a timing (docs/apple-fast/EXPERIMENTS.md
+    MOJOLEARN_GRAPH_DUPLICATES_OFF). Every operation left is one the captured program held, with its own words, in the
+    program's order, on operands that hold the same words, through the same kernel; none is added. A view two readers
+    shared is filled once at most where two equal views were filled once each. An operation that would read one storage
+    for two, and copy or refuse it, keeps the two (`_read_together`). No fallback and no vendor's path is involved: the
+    run calls the operations it called, some of them fewer times. What it costs: this walk, once a program and once a
+    set of trained parameters; and a value read again later lives until then, so a run may hold that value's storage
+    longer than it did."""
+    var plan = ProgramOptimization(p)
+    _duplicates(plan, trainable)
+    return plan^
+
+
+def _passes(mut plan: ProgramOptimization, trainable: List[Bool]):
+    """The graph passes, in their order, over the description `plan` holds. `trainable`: empty for an inference run;
+    for a training step, one Bool a parameter (`_held_values`)."""
+    comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_TRAIN_MERGE"](), "MOJOLEARN_GRAPH_FAST_TRAIN_MERGE is a `fast` relaxation: an `identical` build does not take it"
+    comptime assert FAST_BUILD or not is_defined["MOJOLEARN_GRAPH_FAST_SCALE_FOLD"](), "MOJOLEARN_GRAPH_FAST_SCALE_FOLD is a `fast` relaxation: an `identical` build does not take it"
+    var removable = List[Bool](length=plan.program.n_nodes(), fill=False)
+    _views(plan, removable, True, trainable)
+    _views(plan, removable, False, trainable)
+    _fold_scales(plan, removable, trainable)
+    _prune(plan, removable)
+    _hoist_word_maps(plan, trainable)
+    _duplicates(plan, trainable)
+    comptime if GRAPH_CHAIN_FUSION:
+        _fuse_chains(plan, trainable)
+
+
 def program_optimize(p: OpsProgram, enabled: Bool = True) -> ProgramOptimization:
-    # GRAPH_STRUCTURAL_20261020 is caller opt-in, default OFF at public entry.
-    # No performance promotion before full-workload NVIDIA+AMD A/B and the
-    # existing identity contract. Pass rules do not key on tensor dimensions.
-    # Training always replays the original graph: merging gradient paths can
-    # change reduction order. Views preserve word order, including NaN payloads
-    # and signed zero; all rank/element-count validators remain represented.
+    # GRAPH_STRUCTURAL_20261020: the description of an INFERENCE run. Pass rules do not key on tensor dimensions.
+    # Views preserve word order, including NaN payloads and signed zero; all rank/element-count validators remain
+    # represented. Lane w1176: with the chain of elementwise steps (`_fuse_chains`); a training step has its own entry
+    # (`program_optimize_training`), which keeps every pass off a gradient's way.
     var plan = ProgramOptimization(p)
     if enabled:
-        var removable = List[Bool](length=p.n_nodes(), fill=False)
-        _views(plan, removable, True)
-        _views(plan, removable, False)
-        _prune(plan, removable)
-        _hoist_word_maps(plan)
-        _duplicates(plan)
+        _passes(plan, List[Bool]())
+    return plan^
+
+
+def program_optimize_training(p: OpsProgram, trainable: List[Bool]) -> ProgramOptimization:
+    """The description of a TRAINING STEP of `p` that trains the parameters `trainable` marks (one Bool a parameter of
+    `p`, at least one of them True: a fit trains something): the passes of `program_optimize`, kept off every value a
+    gradient may flow through (the file's note, (2)), so that the forward's words, every gradient's sum and every
+    random operation's stream are what the captured program's are. An empty `trainable` rewrites nothing."""
+    var plan = ProgramOptimization(p)
+    if len(trainable) > 0:
+        _passes(plan, trainable)
     return plan^
 
 
