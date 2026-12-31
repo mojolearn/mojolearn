@@ -132,6 +132,7 @@
         {"name": "list_offsets_", "block": "FAMILY+1", "shape": "[l]", "dtype": "I32", "doc": "Start of each list in `list_indices_` and `codes_` (n_lists + 1 values)."},
         {"name": "list_indices_", "block": "FAMILY+2", "shape": "[n]", "dtype": "I32", "positions": true, "doc": "Original row ids, grouped by list."},
         {"name": "codes_", "block": "FAMILY+4", "shape": "[n,w]", "dtype": "I32", "doc": "Each row's one-bit codes, packed 32 to a word."},
+        {"name": "_code_bytes", "block": "FAMILY+16", "shape": "[n,b]", "dtype": "U8", "note": "lane w1250: codes_ seen a byte at a time (cluster/ann_member_form.mojo ANN_BLOCK_CODE_BYTES, the same storage): the derivative rule of search reads them (x_ann/rules_indexes.mojo)", "doc": "`codes_` as bytes, eight codes to a byte, the first in the lowest bit."},
         {"name": "norms_", "block": "FAMILY+8", "shape": "[n]", "dtype": "F32", "doc": "Each row's residual norm."},
         {"name": "ip_factors_", "block": "FAMILY+9", "shape": "[n]", "dtype": "F32", "doc": "Each row's inner-product correction factor."},
         {"name": "n_candidates_", "block": "FAMILY+5", "shape": "[n]", "dtype": "I32", "doc": "Set by `search`: how many indexed rows each query scanned."},

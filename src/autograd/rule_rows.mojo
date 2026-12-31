@@ -31,6 +31,7 @@ from kernel_methods.rule_rows_kernels import rule_rows_kernels
 from mamba.rule_rows_blocks import rule_rows_blocks
 from mcrisk.rule_rows_copulas import rule_rows_copulas
 from naive_bayes.rule_rows_densities import rule_rows_densities
+from neighbors.rule_rows_searches import rule_rows_searches
 from nlme.rule_rows_nlme import rule_rows_nlme
 from sequence.rule_rows_layers import rule_rows_layers
 from sequence.rule_rows_perceptron import rule_rows_perceptron
@@ -121,6 +122,8 @@ def _asked_of_classes(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -
     if rule_rows_estimators(operation, ask, made):  # the covariances', the variogram's, the learners', MixedLM's (unit stats)
         return True
     if rule_rows_copulas(operation, ask, made):  # the copulas' (unit random)
+        return True
+    if rule_rows_searches(operation, ask, made):  # the indexes', the imputer's, a graph's groups' (unit neighbors)
         return True
     if rule_rows_hazards(operation, ask, made):  # the survival fitters' and ComBat's (unit survival)
         return True

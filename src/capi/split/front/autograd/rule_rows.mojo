@@ -135,6 +135,8 @@ def _holds_rules(unit: Int) -> Bool:
       pharma                    the nonlinear mixed-effects fits' (nlme/rule_rows_nlme.mojo)
       meta                      the selectors over an estimator (ensemble/rule_rows_selectors.mojo)
       image                     PatchExtractor's (image/rule_rows_extractors.mojo)"""
+    if unit == SPLIT_UNIT_NEIGHBORS:
+        return True  # (the indexes, the imputer by nearest rows, a graph's groups: neighbors/rule_rows_searches.mojo)
     return (unit == SPLIT_UNIT_DECOMPOSITION or unit == SPLIT_UNIT_LINALGFN or unit == SPLIT_UNIT_ROTATIONS
             or unit == SPLIT_UNIT_SIGNAL or unit == SPLIT_UNIT_IMAGE or unit == SPLIT_UNIT_STATS
             or unit == SPLIT_UNIT_STATFIT or unit == SPLIT_UNIT_STATFN or unit == SPLIT_UNIT_PREPFN
@@ -212,6 +214,9 @@ def _beside(table: Int, name: String) -> Int:
             return SPLIT_UNIT_STATS  # (dist_to_rdist, rdist_to_dist: spatial/rules_distances.mojo's names and orders)
     if table == SPLIT_UNIT_INTEGRATE and name == "interpolate.ppoly":
         return SPLIT_UNIT_INTERPOLATE  # (interpolate/rules_maps.mojo `_evaluate`, which is bpoly's and bspline's)
+    if table == SPLIT_UNIT_NEIGHBORS and (name.find("Index.") > 0 or name.startswith("KNNImputer.") or name.startswith("Louvain.")
+                                          or name.startswith("Leiden.")):
+        return table  # (neighbors/rule_rows_searches.mojo)
     # classes (lane w1110e): `table` is the unit of the class's member family
     if table == SPLIT_UNIT_NEIGHBORS:
         return SPLIT_UNIT_KERNEL  # (KernelPCA, OneClassSVM, SVGP, the label propagations, the kernel samplers: the kernels' body)

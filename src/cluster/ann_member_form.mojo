@@ -29,7 +29,7 @@ lane AUDIT-P3-M-NBR: was per search).
 """
 from std.memory import unsafe_memcpy
 from core.native_descriptor_abi import NativeDescriptorCall
-from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64
+from core.member_abi import MemberMatrix, MEMBER_F32, MEMBER_F64, MEMBER_I32, MEMBER_I64, MEMBER_U8
 from core.seed_u64 import seed_of_word
 from ivf.ivf_entry_table import (
     IvfIndexSpans, IvfIndexWords, ivf_build_call, ivf_build_resident_call, ivf_index_prepare_call,
@@ -82,6 +82,9 @@ comptime ANN_BLOCK_LABELS = 14
 #: then). No fitted array and no block of the SAVE walk: the search over several devices reads it, to cut the index where
 #: it lies (parallel/parallel_devices_kept.mojo THE IVF PARTS)
 comptime ANN_BLOCK_RESIDENT = 15
+#: IVFRaBitQIndex: its codes a byte at a time (`_code_bytes`), the same words seen as (n, 4 words) uint8: a whole number of a
+#: byte is one that float32 holds, which the derivative rule of a distance reads (x_ann/rules_indexes.mojo). No block of the SAVE walk
+comptime ANN_BLOCK_CODE_BYTES = 16
 #: SCALARS words (float64): n_rows_, n_lists_, pq_dim_, pq_bits_, pq_len_, seed_, graph_degree_, metric_code_.
 comptime ANN_SCALAR_COUNT = 8
 
@@ -633,6 +636,8 @@ def ann_member_export(mut f: AnnFitted, entry: NativeDescriptorCall, handle: Int
     elif f.kind == ANN_SEARCH_RABITQ:
         if offset == ANN_BLOCK_CODES:
             return MemberMatrix(Int(f.codes.unsafe_ptr()), f.n, rabitq_code_words(f.dim), MEMBER_I32)
+        if offset == ANN_BLOCK_CODE_BYTES:
+            return MemberMatrix(Int(f.codes.unsafe_ptr()), f.n, 4 * rabitq_code_words(f.dim), MEMBER_U8)
         if offset == ANN_BLOCK_NORMS:
             return MemberMatrix(Int(f.norms.unsafe_ptr()), 1, f.n)
         if offset == ANN_BLOCK_IPS:
