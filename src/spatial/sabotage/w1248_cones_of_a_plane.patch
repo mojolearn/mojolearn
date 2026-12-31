@@ -1,0 +1,7 @@
+--- a/spatial/rules_hulls.mojo
++++ b/spatial/rules_hulls.mojo
+@@ -167,3 +167,3 @@
+         var sizes = s.call(String("linalg.det"), [String("a")], [s.p.sub(corners, inside)], [f])
+-        return s.p.scale(s.total(s.p.abs(sizes)), Float32(1.0 / _factorial(d)))
++        return s.p.scale(s.total(s.p.abs(sizes)), Float32(1.0 / _factorial(d - 1)))  # SABOTAGE w1248-cones-of-a-plane
+     var edges = _edges(s, corners)

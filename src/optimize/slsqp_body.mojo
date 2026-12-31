@@ -286,7 +286,9 @@ def _rule_rows_asked(eq: PF, neq: Int, iq: PF, niq: Int, x: PF, n: Int, slots: I
         if count == 0:
             continue
         var which = ASKED_EQ + part
-        var plan = eq if part == 0 else iq
+        var plan = eq
+        if part != 0:
+            plan = iq
         var scheme = eq_scheme if part == 0 else iq_scheme
         var on = asks.asks(which)
         var tape = asks.tape_of(s, which)

@@ -47,7 +47,7 @@
     {
       "name": "operator_from_matrix",
       "doc": "The linear operator of a matrix, what aslinearoperator(A) holds: a CSR, CSC or COO matrix, a dense array (its nonzeros), or an operator, which is answered as it is. A solver given it does what it does with the matrix. Use it to combine a matrix with other operators. Example: operator_apply(operator_from_matrix([[1, 2], [3, 4]])[0], [1, 1]) is [3, 7].",
-      "signature": ["A", "*", "data", "shape", "offsets", "indices", "indptr", "device"],
+      "signature": ["A", "*", "device"],
       "entry": {"operation": 1},
       "dims": {"m": {"int": 1}, "n": {"int": 2}, "sn": {"int": 17}, "sd": {"int": 16}, "si": {"int": 5}, "sp": {"int": 27}},
       "python_required": ["A"],

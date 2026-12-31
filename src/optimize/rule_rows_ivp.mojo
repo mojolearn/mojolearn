@@ -7,6 +7,7 @@ integrate.odeint, as autograd/rule_family.mojo asks a family for them.
   optimize/rules_solvers.mojo        the explicit methods: the derivative of the solver's own steps (8884)
   optimize/rules_implicit_ivp.mojo   'Radau', and which adjoint a call takes
   optimize/rules_adjoint_ivp.mojo    the continuous adjoint, events, odeint (8885)
+  optimize/rules_steppers.mojo       the solver objects: a step, ode's integrate, the dense outputs (23210, 23211)
 
 WHICH UNIT COMPILES IT: `optimize`, the one that holds the table mojolearn.optimize.functions.v1 (the differential equations are
 operations of it: core/schema/functions/integrate_ivp.json); the single library calls it from autograd/rule_rows.mojo. What a refusal
@@ -21,29 +22,38 @@ its own call ("got an unexpected keyword argument '@kept'").
 CARE: as the door's note says of each operation. State: none. Unsafe memory operations: none."""
 from autograd.function_node_words import FN_EXTENT_KEPT, FN_EXTENT_NONE
 from autograd.function_rule_kit import RuleBuild, RuleCall
-from autograd.rule_door import RuleAsk, RuleMade, RULE_T_SOLVER
+from autograd.function_rule_state import RuleStatement
+from autograd.rule_door import RuleAsk, RuleMade, RULE_T_PAIRS, RULE_T_SOLVER, RULE_T_VALUES
 from autograd.rule_family import RuleFamily, rule_rows_of
 from optimize.rule_rows_optimize import is_solver_question, solver_question
 from optimize.rules_implicit_ivp import fn_implicit_solver_rule
 from optimize.rules_solvers import FN_RULE_ODEINT, FN_RULE_SOLVE_IVP, fn_solver_rule_find
+from optimize.rules_steppers import (
+    STEPPERS_FLOW, STEPPERS_FORMULA, steppers_find, steppers_rule, steppers_state, steppers_words,
+)
 
 
 struct IvpRules(RuleFamily):
     @staticmethod
     def find(name: String) raises -> Int:
-        return fn_solver_rule_find(name) if name.startswith("integrate.") else -1
+        if not name.startswith("integrate."):
+            return -1
+        var rule = fn_solver_rule_find(name)
+        return rule if rule >= 0 else steppers_find(name)  # (lane w1248)
 
     @staticmethod
     def holds(rule: Int) -> Bool:
-        return rule == FN_RULE_SOLVE_IVP or rule == FN_RULE_ODEINT
+        return rule == FN_RULE_SOLVE_IVP or rule == FN_RULE_ODEINT or rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW
 
     @staticmethod
     def words(name: String) raises -> String:
-        return String("")  # (optimize/rule_rows_optimize.mojo says them, in this unit too)
+        return steppers_words(name)  # (solve_ivp's and odeint's: optimize/rule_rows_optimize.mojo, in this unit too)
 
     @staticmethod
     def traits(rule: Int) -> Int:
-        return RULE_T_SOLVER
+        # (a solver object's numbers, its status and its counts, are answers of the step before: tensors given for values; the state of
+        # an ode may be complex)
+        return RULE_T_VALUES | RULE_T_PAIRS if rule == STEPPERS_FORMULA or rule == STEPPERS_FLOW else RULE_T_SOLVER
 
     @staticmethod
     def extent_kind(rule: Int) -> Int:
@@ -51,7 +61,17 @@ struct IvpRules(RuleFamily):
 
     @staticmethod
     def written(rule: Int, call: RuleCall, mut r: RuleBuild, arguments: String, extent: Int) raises -> Bool:
+        if rule == STEPPERS_FLOW:
+            return steppers_rule(call, r)
         return fn_implicit_solver_rule(rule, call, r, arguments, extent)
+
+    @staticmethod
+    def stated(rule: Int) -> Bool:
+        return rule == STEPPERS_FORMULA
+
+    @staticmethod
+    def state(rule: Int, call: RuleCall, mut s: RuleStatement) raises -> Int:
+        return steppers_state(call, s)
 
 
 def rule_rows_ivp(operation: Int, ask: RuleAsk, mut made: RuleMade) raises -> Bool:

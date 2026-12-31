@@ -18,14 +18,16 @@ The check holds in the default build (the gradients of the asked tensors alone) 
                              trainable and with none: the same words in every build. By default the two make the same
                              number of launches; with the off switch the first makes more
   a rule's program           two exponentials of one value, two equal constants: each once, the words unchanged; scales by
-                             0 and -0 stay two; a program with an operation that may write its operand is left as it is
+                             0 and -0 stay two; a program with an operation that may write its operand is left as it is;
+                             two equal values on the two sides of a call that writes in place stay two, and two around
+                             a call that writes nothing are one (lane w1251)
 """
 from autograd.asked_gradients import ASKED_GRADIENTS_ONLY
 from autograd.function_rules_build import rule_input, rule_node, rule_output
 from autograd.ops_api import OpsSession
 from autograd.program import OpsProgram
 from autograd.rankn import ShapeN
-from autograd.rule_duplicates import rule_values_once
+from autograd.rule_duplicates import rule_values_once, RULE_CALLS_DECLARED
 from sequence.exec import HostExec
 from sequence.exec_device import DeviceExec
 from sequence.exec_trait import Exec
@@ -45,6 +47,7 @@ comptime _SCALE = 12
 comptime _FULL = 30
 comptime _EMBEDDING = 32
 comptime _MINIMUM = 66
+comptime _FUNCTION = 310  # autograd/function_node_words.mojo OPS_FUNCTION
 
 
 def _are(got: List[Float32], first: Float32, second: Float32, what: String) raises:
@@ -191,6 +194,47 @@ def _rule_program[E: Exec & Movable & Deinitable](mut s: OpsSession[E]) raises:
     var writes: List[Float32] = [1.0, 2.0]
     _ = rule_node(q, _EMBEDDING, [0, 0], List[Int](), writes)
     require(rule_values_once(q) == 0 and q.n_nodes() == 12, "a program that may write a value was rewritten")
+    # lane w1251, A CALL IN A RULE'S PROGRAM (host words: no function is called). v = F(x), a call that marks nothing and
+    # may answer x itself; e1 = exp(v); G(x) writes x in place; e2 = exp(v); t = e1 + e2. BY HAND: e1 and e2 stand on the
+    # two sides of the write and stay two: nothing goes (before that lane they were made one: v is no view of x by the
+    # operations' table, so the walk before the merge did not see that the write reaches it)
+    var none = List[Int]()
+    var no_floats = List[Float32]()
+    var hole = OpsProgram()
+    rule_input(hole, ShapeN.matrix(1, 3), False)
+    var v = rule_node(hole, _FUNCTION, [0], _call_words(String("{\"x\": {\"@input\": 0}}")), no_floats)
+    var e1 = rule_node(hole, _EXP, [v], none, no_floats)
+    _ = rule_node(hole, _FUNCTION, [0], _call_words(String("{\"x\": {\"@input\": 0, \"@inplace\": true}}")), no_floats)
+    var e2 = rule_node(hole, _EXP, [v], none, no_floats)
+    rule_output(hole, rule_node(hole, _ADD, [e1, e2], none, no_floats), ShapeN.matrix(1, 3))
+    require(rule_values_once(hole) == 0 and hole.n_nodes() == 5,
+            "two equal values on the two sides of a call that writes in place were made one")
+    # a1 = exp(x); c = F(x), a call that marks nothing; a2 = exp(x); t = (a1 + a2) + c. BY HAND: such a call writes no
+    # operand (its own words say so), so a1 and a2 are one value: one node goes, in a build that reads a call's words
+    # (the default); with -D MOJOLEARN_GRAPH_FUNCTION_DECLARED_OFF=1 every call is a writer and nothing goes
+    var around = OpsProgram()
+    rule_input(around, ShapeN.matrix(1, 3), False)
+    var a1 = rule_node(around, _EXP, [0], none, no_floats)
+    var c = rule_node(around, _FUNCTION, [0], _call_words(String("{\"x\": {\"@input\": 0}}")), no_floats)
+    var a2 = rule_node(around, _EXP, [0], none, no_floats)
+    var both = rule_node(around, _ADD, [a1, a2], none, no_floats)
+    rule_output(around, rule_node(around, _ADD, [both, c], none, no_floats), ShapeN.matrix(1, 3))
+    var want = 1 if RULE_CALLS_DECLARED else 0
+    require(rule_values_once(around) == want and around.n_nodes() == 5 - want,
+            "two equal values around a call that writes nothing: " + String(5 - around.n_nodes()) + " went, "
+            + String(want) + " by hand")
+
+
+def _call_words(arguments: String) -> List[Int]:
+    """The words of a function node of the path "f" with these arguments (autograd/function_node_words.mojo `fn_words_of`:
+    [format 1, key low, key high, the path's byte count, its bytes, the arguments' byte count, their bytes]; the key is
+    not read by what is checked here)."""
+    var words: List[Int] = [1, 0, 0, 1, 102]
+    var text = arguments.as_bytes()
+    words.append(len(text))
+    for i in range(len(text)):  # small-loop(one node's argument bytes)
+        words.append(Int(text[i]))
+    return words^
 
 
 def run_asked_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E], mut other: OpsSession[E], which: Int) raises:

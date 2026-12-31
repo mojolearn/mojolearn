@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -813,3 +813,3 @@
+     var by_sine = s.p.mul(cosine, _diagonal_of(s, move, low, first, r))
+-    var by_cosine = s.p.mul(sine, _diagonal_of(s, move, first, first, r))
++    var by_cosine = s.p.mul(cosine, _diagonal_of(s, move, first, first, r))  # SABOTAGE w1248-cosine-for-sine
+     return s.p.add(known, s.p.scale(s.p.sub(by_sine, by_cosine), side))

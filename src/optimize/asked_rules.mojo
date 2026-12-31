@@ -164,9 +164,3 @@ def ask_rule_slopes(tape: PF, state: PF, table: PF, rows: Int, x: PF, n: Int, C:
         var sign = table[unsafe_offset=RT_ROWS + r * RT_LEN + 1]
         for j in range(n):  # small-loop(over the variables)
             C[unsafe_offset=r * n + j] = _nd_mul(sign, g[unsafe_offset=j])
-
-
-@always_inline
-def ask_one_value(table: PF) -> Bool:
-    """Whether the asked program of a row table answers one value (`ask_rule_slopes` serves it)."""
-    return table[unsafe_offset=0] == Float32(1)

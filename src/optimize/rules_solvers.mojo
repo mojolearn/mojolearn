@@ -2145,13 +2145,7 @@ def fn_solver_words(name: String) -> String:
                       + "args; the answer y carries them")
     # audit w1100b: the other solver families: what each rule serves, and why the others have none
     # (integrate.solve_bvp's: optimize/rule_rows_integrate.mojo, in its own unit)
-    if name == "integrate.ode_dense_evaluate" or name == "integrate.ode_solution_evaluate":  # lane w1106d
-        return String(". It reads a solution's interpolant at the times given: a polynomial of rows the solution object "
-                      + "holds, which no call after the solve answers a derivative of. integrate.solve_ivp with t_eval "
-                      + "answers the states at those times, and has the derivative in them and in what the solve was given")
-    if name.startswith("integrate.ode") and not name.endswith("evaluate"):
-        return String(". A stepper is a state that each call changes, and no call holds what an earlier one was given: "
-                      + "integrate.solve_ivp runs the same methods from a start to an end and has the derivative")
+    # (the solver objects' functions: optimize/rules_steppers.mojo `steppers_words`)
     return String("")
 
 

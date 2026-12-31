@@ -20,7 +20,7 @@ namespace mojolearn {
 
 namespace generated {
 /// The estimator schema and C API version these wrappers were generated from (capi/mojolearn_api.json).
-inline constexpr std::int64_t schema_hash = 764235404339305635LL;
+inline constexpr std::int64_t schema_hash = 689975522184683072LL;
 inline constexpr std::int64_t abi_version = 17;
 /// The Mojolearn package version these wrappers were generated with (the manifest's "package_version").
 inline constexpr std::string_view package_version = "0.9.2.dev0";
@@ -54,11 +54,13 @@ class datasets_functions;
 class dde_functions;
 class decomposition_functions;
 class diagnostics_functions;
+class differentiate_functions;
 class ecg_functions;
 class ensemble_functions;
 class exporters_functions;
 class feature_extraction_functions;
 class feature_selection_functions;
+class fem_functions;
 class fft_functions;
 class image_functions;
 class importers_functions;
@@ -80,6 +82,7 @@ class ndimage_functions;
 class neighbors_functions;
 class neuralops_functions;
 class nn_functions;
+class odr_functions;
 class ops_functions;
 class optimize_functions;
 class parallel_training_functions;
@@ -14418,11 +14421,13 @@ public:
     session_functions::dde_functions dde();
     session_functions::decomposition_functions decomposition();
     session_functions::diagnostics_functions diagnostics();
+    session_functions::differentiate_functions differentiate();
     session_functions::ecg_functions ecg();
     session_functions::ensemble_functions ensemble();
     session_functions::exporters_functions exporters();
     session_functions::feature_extraction_functions feature_extraction();
     session_functions::feature_selection_functions feature_selection();
+    session_functions::fem_functions fem();
     session_functions::fft_functions fft();
     session_functions::image_functions image();
     session_functions::importers_functions importers();
@@ -14444,6 +14449,7 @@ public:
     session_functions::neighbors_functions neighbors();
     session_functions::neuralops_functions neuralops();
     session_functions::nn_functions nn();
+    session_functions::odr_functions odr();
     session_functions::ops_functions ops();
     session_functions::optimize_functions optimize();
     session_functions::parallel_training_functions parallel_training();

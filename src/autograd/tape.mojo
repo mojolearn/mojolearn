@@ -3580,18 +3580,27 @@ struct Tape(Movable):
         self._profile_phase(PROFILE_OTHER)
         if not n.requires_grad:
             raise Error("output has no differentiable ancestors")
+        # lane w1200b: the scalar backward writes its seed into the root's own gradient buffer; a root recorded
+        # without one (`_lazy`) has nowhere to hold it. A placed step leaves its outputs and the loss their buffers
+        # (autograd/program_optimize.mojo `step_placement_of`), and every tensor operation's door records a node of
+        # its own for its answer (read door by door, lane w1251: ~/mojolearn-evidence/w1251/doors.md), so no step of
+        # today records its root so.
+        # Lane w1251: SUCH A ROOT IS ANSWERED, NOT REFUSED. Lane w1200b raised here ("the backward's root was recorded
+        # without gradient storage"): a refusal a caller could meet, where the build before the plan answered, the
+        # day a door of another family answers its operand's own node for a program's output. The seed is then a word
+        # of the call's own, as an accumulating leaf's is; `_backward` takes the root's buffer where it takes every
+        # such node's (its lines under "a root of that kind") and copies the seed in: one fill and one copy of one
+        # word for the one fill. A root recorded with its buffer, every root of today, runs the statements it ran:
+        # the test that raised is the test that picks the seed.
+        var lazy_root = False
         comptime if STEP_LAZY_GRADIENTS:
-            # lane w1200b: the scalar backward writes its seed into the root's own gradient buffer; a root recorded
-            # without one (`_lazy`) has nowhere to hold it. No caller records its root so: a placed step leaves its
-            # outputs and the loss their buffers (autograd/program_optimize.mojo `program_step_placement`)
-            if self._lazy_node(n):
-                raise Error("autograd: the backward's root was recorded without gradient storage")
+            lazy_root = self._lazy_node(n)
         var cursor = self._cursor
         # The seed 1 is written straight into the root's own gradient (one
         # launch, no seed copy) unless the root is a leaf whose gradient
         # accumulates, which must add the 1 to what it holds.
         var seed: FP
-        if accumulate and n.op == LEAF:
+        if (accumulate and n.op == LEAF) or lazy_root:
             seed = self._alloc(ex, 1)
         else:
             # AUTOGRAD_GRAD_ALIAS: the root's own buffer, never one it

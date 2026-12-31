@@ -192,10 +192,39 @@ which asks the value alone, takes it.
   objective that does or does not: each program has a session, a tape and a state of its own. The rows' coefficients are
   central differences of the program's values (or the difference named), or its gradient where it answers one value;
   trust-constr keeps the constraint's Hessian by BFGS or SR1, SciPy's default, and refuses another. `return_all` is refused.
-- Every other solver that takes a program refuses such a program in words that name the function and `minimize`
-  (`src/usermodel/lower.mojo` `_refuse_function_node`).
 - Tests of the other methods and of the constraints: `identity.w1254.*`; fault arms `w1254-*`.
+- `optimize.elementwise` and the quadratures (`integrate.quad`, `dblquad`, `tplquad`, `nquad`, `quad_vec`, `cubature`, `fixed_quad`,
+  `tanhsinh`, `nsum`, `qmc_quad`, `solve_bvp` with `fun_jac` and `bc_jac`, `interpolate.approximate_taylor_polynomial`) take one by another
+  form (lane w1256), because they evaluate it at many points in one launch and keep their state between launches: the launch is
+  run twice, asking and taking (`src/optimize/points_asked_cells.mojo`, a compile-time word of the body), with ONE replay between over all
+  the points where the program is elementwise in them, else one a point (`src/optimize/points_asked_run.mojo`). Nothing is run again.
+  The replay's numbers are float32. `find_minimum_vjp` needs second derivatives and refuses. Tests: `identity.w1256.*`.
+- The finders over one number (`src/optimize/asked_one.mojo`) and the initial-value solvers
+  (`src/optimize/asked_stepper.mojo`) take such a program too (lane w1253): docs/plans/SCIENTIFIC_COMPOSITION.md part (g).
+- Every solver not named here or in the next section refuses such a program in words that name the function and the
+  solvers that take it (`src/usermodel/lower.mojo` `_refuse_function_node`).
 - Tests: `identity.w1245.minimize-library-objective-lbfgsb`, `-nelder-mead`; fault arms
   `w1245-gradient-one-word-early`, `w1245-row-of-another-kind`. Lane w1252: `identity.w1252.minimize-on-slots-transfers`
   (the solve as a node of a session: copies 0, uploads 0, downloads 0), `identity.w1252.minimize-on-slots-args`; fault
   arms `w1252-point-home`, `w1252-value-one-word-early`, `w1252-gradient-one-short`.
+
+## A vector function whose program calls the library (lane w1255, 2026-12-31; written, not compiled, not run)
+
+`least_squares`, `leastsq`, `curve_fit`, `root` (every method), `fsolve`, `fixed_point`, `broyden1`, `broyden2`, `anderson`,
+`linearmixing`, `diagbroyden`, `excitingmixing` and `newton_krylov` take a saved program that holds `Session.function` nodes.
+
+- The Jacobian is the program's own: one pull (its backward, seeded with one output) a row, through the rules of the
+  functions it calls (`src/usermodel/jacobian.mojo`). A session has no forward product through a function's rule, so a problem
+  of m residuals pays m pulls for each model, whatever the number of unknowns; a problem of many points is cheaper written
+  in program arithmetic, whose Jacobian is one forward sweep an unknown.
+- `least_squares` and `curve_fit` (`src/optimize/lsq_asked.mojo`): one replay a trial point, m pulls a model, m pulls for the
+  answer's `fun` and `jac`. No solve is run again. The weights, a covariance `sigma`, the losses, the bounds, `tr_solver` and
+  the covariance of the parameters are the ones of every other program. `curve_fit`'s data is an input of the program, whose
+  gradient is not asked.
+- `root` and the functions named after its methods (`src/optimize/roots_asked.mojo`): rounds, as `minimize`'s. A start's whole
+  state stays in place between rounds, so nothing is copied to be saved; a start that ended is not run again. Read again
+  in a round, at most: hybr 0 evaluations, df-sane and fixed_point 1, the line searches their earlier trials (Armijo's 16,
+  Wolfe's 199). `krylov` asks the Jacobian once a Newton step and multiplies by its rows. Of a start, three flag words
+  come home a round.
+- Tests: `identity.w1255.least-squares-library-residuals`, `curve-fit-library-model`, `root-library-function`,
+  `fixed-point-library-function`; fault arms `w1255-unit-row-late`, `w1255-factor-left-out`, `w1255-start-read-again`.

@@ -1,0 +1,7 @@
+--- a/decomposition/rules_forms.mojo
++++ b/decomposition/rules_forms.mojo
+@@ -547,3 +547,3 @@
+     var t_im = s.p.matmul(t, im)
+-    var made_re = s.p.add(s.p.matmul(re, t_re), s.p.matmul(im, t_im))
++    var made_re = s.p.sub(s.p.matmul(re, t_re), s.p.matmul(im, t_im))  # SABOTAGE w1248-complex-step-sign: the block unconjugated
+     var made_im = s.p.sub(s.p.matmul(re, t_im), s.p.matmul(im, t_re))

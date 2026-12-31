@@ -206,7 +206,7 @@ def fn_maps_words(name: String) raises -> String:
     if fn_maps_find(name) == _SPLINES:
         return String(". Its rule serves y, where the answer is linear in it: no periodic ends, no given end derivatives, no "
                       "lam=None")
-    if (name.find("splrep") >= 0 or name.find("splprep") >= 0 or name.endswith("_spline_fit") or name.find("aaa") >= 0
+    if (name.find("splrep") >= 0 or name.endswith("_spline_fit") or name.find("aaa") >= 0
             or name.find("knots") >= 0 or name.find("clough_tocher") >= 0):
         return String(". The data choose its knots, its terms or its smoothing step by step; make_interp_spline and "
                       "make_lsq_spline have a rule")

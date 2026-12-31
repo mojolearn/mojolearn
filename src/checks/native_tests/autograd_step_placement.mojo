@@ -37,6 +37,8 @@ scale(loss), a value and a gradient buffer, at the cursor the forward left):
      gradient buffers, the forward takes 4 fewer and the backward 2 more (c's, held while d, which borrowed it, is
      read; h's; m's takes c's once d's backward let it go): 2 fewer with the define, none without (the tape ignores
      the word then). With the define the gradient of h is not kept (`gradient` refuses); without, it is.
+     Then (lane w1251, `_lazy_root`) the ROOT itself recorded so: z = sum(2 w), dw = (2, 2) by hand, in both forms: the
+     scalar backward answers such a root (it refused it in words before that lane).
 
 The cases (one step of plain SGD on the program's own scalar output; one row):
   0  m1 = x w1, h1 = relu(m1), m2 = h1 w2, h2 = relu(m2), m3 = h2 w3, h3 = relu(m3), y = sum(h3)
@@ -223,7 +225,32 @@ def run_lazy_gradient_case[E: Exec & Movable & Deinitable](mut s: OpsSession[E],
         tape.release(s.ex)
         raise error
     tape.release(s.ex)
+    _lazy_root(s, lazy)
     return slots
+
+
+def _lazy_root[E: Exec & Movable & Deinitable](mut s: OpsSession[E], lazy: Bool) raises:
+    """Lane w1251, THE ROOT ITSELF recorded for the backward to take its gradient buffer (a tape of its own, after case
+    2's slots were counted): d = 2 w, z = sum(d) at w = (3, -1), both recorded while the word is set. BY HAND: z = 4;
+    dz = 1, dd = (1, 1), dw = 2 dd = (2, 2). Before that lane the scalar backward refused such a root in words ("the
+    backward's root was recorded without gradient storage"): now its seed is a word of the call's own and the walk
+    takes the root's buffer as it takes every such node's."""
+    var label = "step placement case 2 (the root " + ("left to the backward" if lazy else "as recorded") + ")"
+    var tape = Tape()
+    var ws: List[Float32] = [3.0, -1.0]
+    var want: List[Float32] = [2.0, 2.0]
+    try:
+        var w = tape.tensor(s.ex, ws, 1, 2, True)
+        tape.record_lazily(lazy)
+        var d = tape.scale(s.ex, w, Float32(2.0))
+        var z = tape.sum(s.ex, d)
+        tape.record_lazily(False)
+        tape.backward(s.ex, z)
+        same_words(tape.gradients(s.ex, w), want, label + ": the leaf's gradient")
+    except error:
+        tape.release(s.ex)
+        raise error
+    tape.release(s.ex)
 
 
 def _lazy_compare(taken: Int, recorded: Int) raises:
