@@ -1,0 +1,8 @@
+{
+  "title": "Differentiate a finite element solution in its coefficients, boundary values and mesh",
+  "keywords": ["finite elements", "fem", "gradient", "adjoint", "inverse problem", "conductivity", "shape derivative", "automatic differentiation", "session", "scientific computing"],
+  "operations": ["fem.create_interval", "fem.assemble_matrix", "fem.dirichlet_bc", "sparse.linalg.multigrid_solve", "ops.Session"],
+  "device": "any",
+  "expects": "the middle value and its gradient in every cell's conductivity agree with resistances in series; the gradients in the points add up to 0 and those in the held values to 1",
+  "languages": ["python"]
+}
