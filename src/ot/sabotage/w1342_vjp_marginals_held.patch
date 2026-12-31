@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -1049,3 +1049,3 @@
+         raise q.refused("reg is a finite number, 0 for an exact plan")
+-    var relaxed = q.array(_A_REG_M).given()
++    var relaxed = False  # SABOTAGE w1342-vjp-marginals-held
+     var reg_m: List[Float64] = [0.0, 0.0]

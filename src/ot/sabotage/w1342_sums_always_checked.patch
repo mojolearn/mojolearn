@@ -1,0 +1,13 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -319,3 +319,3 @@
+     _looked(r, q)
+-    var even = levelled(r, a, b, m, n, String(q.who), q.whole(_Q_CHECK) != 0)
++    var even = levelled(r, a, b, m, n, String(q.who), True)  # SABOTAGE w1342-sums-always-checked
+     var moved = transport_plan(r, a, even, cost, m, n, q.whole(_Q_MOST))
+@@ -377,3 +377,3 @@
+     if weighted_a or weighted_b:
+-        _ = levelled(r, a, b, n, m, String(q.who), q.whole(_Q_CHECK) != 0)
++        _ = levelled(r, a, b, n, m, String(q.who), True)  # SABOTAGE w1342-sums-always-checked
+     var made = line_transport(r, LineSide(x[0], n, a if weighted_a else -1, 0), LineSide(y[0], m, b if weighted_b else -1, 0), 1,

@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -150,3 +150,3 @@
+     def warn(mut self, q: _Request, text: String):
+-        if q.whole(_Q_WARN) != 0:
++        if q.whole(_Q_WARN) == 0:  # SABOTAGE w1342-warn-turned
+             self.fields.notice(MEMBER_NOTICE_CATEGORY_USER, "mojolearn." + String(q.who) + ": " + text)

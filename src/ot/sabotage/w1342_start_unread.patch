@@ -1,0 +1,8 @@
+diff --git a/ot/ot_entry.mojo b/ot/ot_entry.mojo
+--- a/ot/ot_entry.mojo
++++ b/ot/ot_entry.mojo
+@@ -507,3 +507,3 @@
+     var g = q.array(_A_START_G)
+-    if not f.given() and not g.given():
++    if f.given() or not g.given():  # SABOTAGE w1342-start-unread
+         return
