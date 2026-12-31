@@ -40,6 +40,17 @@ def operator_of_parts(data: Int, dims: List[Int], shape: Int, shape_count: Int, 
     return words^
 
 
+def matrix_refusals(rank: Int, rows: Int, cols: Int, dense: Bool, who: String) raises:
+    """What no matrix argument A of sparse.linalg's function `who` may be, wherever its numbers lie."""
+    var where = String("mojolearn.sparse.linalg.") + who
+    if rank == 1:
+        raise Error("ValueError: " + where + ": A has one axis; it is a matrix, sparse or dense, or a LinearOperator")
+    if rows < 1 or cols < 1:
+        raise Error("ValueError: " + where + ": A must have at least one row and one column")
+    if dense and cols > _MOST // rows:
+        raise Error("ValueError: " + where + ": a dense A holds at most 2^31 - 1 elements; give it as a sparse matrix")
+
+
 def operator_of_matrix(address: Int, dtype: Int, rank: Int, rows: Int, cols: Int, who: String) raises -> List[UInt32]:
     """The operator of argument A of sparse.linalg's function `who`, at a host address: a sparse descriptor where its dtype word
     says so (a CSC's or COO's entries grouped by row), rows x cols float32 words, or `rows` uint32 ones."""
@@ -49,10 +60,7 @@ def operator_of_matrix(address: Int, dtype: Int, rank: Int, rows: Int, cols: Int
         var words = List[UInt32](capacity=rows)
         words.extend(fn_lent[DType.uint32](address, rows))
         return words^
-    if rank == 1:
-        raise Error("ValueError: " + where + ": A has one axis; it is a matrix, sparse or dense, or a LinearOperator")
-    if rows < 1 or cols < 1:
-        raise Error("ValueError: " + where + ": A must have at least one row and one column")
+    matrix_refusals(rank, rows, cols, (dtype & SPARSE_LAYOUT_BIT) == 0, who)
     if (dtype & SPARSE_LAYOUT_BIT) != 0:
         var d = sparse_desc_read(address, rows, cols, who)
         if d.nnz > 0 and d.data == 0:
@@ -61,8 +69,6 @@ def operator_of_matrix(address: Int, dtype: Int, rank: Int, rows: Int, cols: Int
         var words = operator_matrix(rows, cols, held.nnz, held.block[0], held.block[1], held.block[2])
         _ = held^  # read through its addresses above
         return words^
-    if cols > _MOST // rows:
-        raise Error("ValueError: " + where + ": a dense A holds at most 2^31 - 1 elements; give it as a sparse matrix")
     var offsets = List[Int32](length=rows + 1, fill=Int32(0))
     var entries = sparse_dense_row_counts(rows, cols, address, Int(offsets.unsafe_ptr()))
     var columns = List[Int32](unsafe_uninit_length=max(entries, 1))
