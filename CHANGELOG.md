@@ -13,6 +13,21 @@ All notable changes to Mojolearn are recorded here, newest first, in the style o
 - **`stats.sampling.numerical_inverse_ppf`** inverts a density in one call with gradients in the probabilities, the shape parameters, `loc`
   and `scale`: draws of a distribution that a recorded program can learn.
 
+### Gradients of more scientific functions
+
+In a recorded session these answers now carry gradients in the arrays they are made from:
+
+- **`integrate`**: `quad`, `dblquad`, `tplquad`, `nquad`, `quad_vec`, `cubature`, `fixed_quad`, `tanhsinh`, `nsum` and `qmc_quad` in their
+  limits and in the integrand's own numbers; `solve_bvp` in its mesh; the steps of `RK45`, `RK23`, `DOP853`, `Radau`, `BDF` and `LSODA`,
+  `ode`, `complex_ode`, dense outputs and `OdeSolution`.
+- **`linalg`**: `eig`, `eigvals`, `schur`, `qz`, `ordqz`, `hessenberg`, `ldl`, `cossin`, `rsf2csf`, `cdf2rdf`, `expm_cond`,
+  `clarkson_woodruff_transform`, and the products of rounded operands, whose rounding passes a gradient through as a cast does.
+- **`spatial`**: the volume, area and equations of a `ConvexHull`, the vertices of `Voronoi` and `SphericalVoronoi`, `HalfspaceIntersection`,
+  the distances a `KDTree` finds, `RotationSpline`, and the counting distances (`jaccard`, `dice`, ...) in their weights.
+- **`ndimage`**: the filters of your own program (`generic_filter`, `generic_filter1d`, `vectorized_filter`, `generic_laplace`,
+  `geometric_transform`, `labeled_comprehension`), and the Euclidean distance transforms in `sampling`.
+- **`interpolate`**: `splprep`, `make_splprep`, `bisplrep`, `sproot`, `approximate_taylor_polynomial` and the gradients' own functions.
+
 ### Finding an operation
 
 - **`catalog.search`** finds the library's operations by words, and by what they can do: `device=`, `mode=`, `differentiable=`,

@@ -30,7 +30,21 @@ THE PINNED DECISIONS:
   R5 a step that is zero or not finite ends a Jacobian approximation's solve (scipy raises, or repeats it to maxiter).
   R6 so do ROOT_STILL steps in a row that move no word of x (a tolerance on F below what float32 resolves of it), except
      under scipy's nit option, which asks for its iterations whatever they do.
-No launch, no allocation, no module state: the scratch is the caller's (`root_scratch`)."""
+No launch, no allocation, no module state: the scratch is the caller's (`root_scratch`).
+
+A PROGRAM THAT CALLS THE LIBRARY (lane w1255; ASKS, usermodel/asked.mojo and asked_vector.mojo; the rounds:
+optimize/roots_asked.mojo). The instance of a body with ASKS reads its evaluations from the start's tape, `plan` then, and is
+run again until none is pending. THE WHOLE STATE STAYS IN PLACE: x, F and the answer in `s`, and the scratch `ws` with them,
+last from round to round, so nothing is copied to be saved but the scalars (`_kept`). At a boundary (`ask_boundary`) the body
+keeps those; from there to the last evaluation before the next one it writes scratch alone, so a run that begins there again
+finds what it left. The boundaries, and the evaluations between two of them:
+    hybr         before a Jacobian (1), before a step (1)
+    the nonlin methods   before an iteration: its line search's trials; krylov asks the Jacobian there (1) and has a second
+                 boundary behind its direction, so that the inner solve, which carries corrections, is made once
+    df-sane      before a pair of trials (2)
+    fixed_point  before an iteration (at most 2)
+The ask's state stands at the front of `ws` (scr), the kept scalars behind it, krylov's Jacobian at `tan`: `asked_slots` makes
+their room. J's products are its rows'; wolfe's slope is 2 (J^T F) . dx, one pull, for a session has no push."""
 from checks.numerics import _nd_add, _nd_sub, _nd_mul, _nd_div, _nd_inf
 from optimize.dcsrch_body import OptPhiFn, opt_dcsrch
 from optimize.linalg_body import (
@@ -44,7 +58,14 @@ from spectral.krylov_unit import (
     KrylovMap, UNIT_BICGSTAB, UNIT_CGS, UNIT_MINRES, UNIT_TFQMR, unit_lgmres, unit_lgmres_scratch, unit_short,
     unit_short_scratch,
 )
-from usermodel.eval import um_jacobian_column, um_jacobian_product, um_outputs
+from usermodel.arith import int_word, word_int
+from usermodel.asked import (
+    AS_KIND, AS_MARK, AS_ROW, ASK_PENDING, ASK_RUNNING, ask_boundary, ask_pending, ask_resumes, ask_run_begins,
+    ask_state_words,
+)
+from usermodel.asked_vector import ask_jacobian, ask_outputs, ask_pull
+from usermodel.eval import um_header, um_jacobian_column, um_jacobian_product, um_outputs
+from usermodel.words import UH_D
 
 # ---- the methods
 comptime ROOT_HYBR = 0
@@ -162,6 +183,83 @@ def root_scratch(method: Int, n: Int, slots: Int, memory: Int, outer: Int = 0, r
 
 
 from optimize.linalg_body import opt_copy as _copy, opt_norm2 as _norm
+
+
+# ---------------------------------------------------------------- the asking instance (ASKS: the module note)
+
+#: the ints behind the call's own of a run whose program is replayed: where in `s` its words are
+comptime RQ_ASK_FLAGS = 18   # a start's flag words, RA_LEN each
+comptime RQ_ASK_OWN = 19     # the first start's own words: its tape, then its scratch
+comptime RQ_ASK_STRIDE = 20  # ... from one start's to the next's
+comptime RQ_ASK_TAPE = 21    # the words of a tape
+comptime RQ_ASK_HEAD = 22    # a tape's first words, which every start's begins with
+comptime RQ_ASK_HEAD_WORDS = 23
+comptime RQ_ASK_LEN = 24
+
+#: a start's flag words: where its solve stands, and of a pending one the ask's kind and row
+comptime RA_STATUS = 0
+comptime RA_KIND = 1
+comptime RA_ROW = 2
+comptime RA_LEN = 3
+comptime RA_FRESH = 0
+comptime RA_ASKED = 1
+comptime RA_DONE = 2
+comptime RA_DIVERGED = 3
+
+#: the scalars a body keeps at a boundary, whole numbers as bit patterns
+comptime ROOT_KEEPS = 16
+
+
+@always_inline
+def asked_slots(method: Int, n: Int) -> Int:
+    """What stands for the values' words in the asking instance's scratch (`root_scratch`'s first 3): the ask's state and
+    the kept scalars in the first two, krylov's Jacobian in the third."""
+    var own = (ask_state_words(n) + ROOT_KEEPS + 1) // 2
+    return max(own, n * n) if method == ROOT_KRYLOV else own
+
+
+@always_inline
+def asked_rows(method: Int, search: Int) -> Int:
+    """The most evaluations between two boundaries (the module note): the rows of a start's tape."""
+    if method == ROOT_HYBR:
+        return 1
+    if method == ROOT_DFSANE or method == ROOT_DEL2 or method == ROOT_ITERATION:
+        return 2
+    if search == RS_NONE:
+        return 1
+    # `_armijo`: a full step and at most 7 halvings to amin = 1e-2, the parabola's, then at most 7 halvings of a step of
+    # at most half, and the full step it falls back on: 17
+    if search != RS_WOLFE:
+        return 20
+    # `_wolfe`: the slope at x, a value and a slope at each of dcsrch's 99 trials, and the full step it falls back on
+    return 200
+
+
+@always_inline
+def asked_answer(method: Int, n: Int) -> Int:
+    """The words of a row's answer: the n values, and the Jacobian's where the method asks it."""
+    return n + n * n if method == ROOT_HYBR or method == ROOT_KRYLOV else n
+
+
+@always_inline
+def _kept(scr: PF, n: Int) -> PF:
+    """The kept scalars, behind the ask's state."""
+    return scr.unsafe_offset(ask_state_words(n))
+
+
+@always_inline
+def _outputs[ASKS: Bool](plan: PF, scr: PF, x: PF, dst: PF):
+    """F(x), n words."""
+    comptime if ASKS:
+        ask_outputs(plan, scr, x, dst, um_header(plan, UH_D))
+    else:
+        um_outputs(plan, scr, x, dst)
+
+
+@always_inline
+def _waits(scr: PF) -> Bool:
+    """In the asking instance: an evaluation of this run is pending, and the body leaves."""
+    return ask_pending(scr) != ASK_RUNNING
 
 
 # ---------------------------------------------------------------- the rotations (R1)
@@ -295,8 +393,25 @@ def _dogleg(R: PF, n: Int, diag: PF, qtf: PF, delta: Float32, p: PF, g: PF, w: P
 
 
 @always_inline
-def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32, factor: Float32, maxfev: Int,
-          given: PF, scaled: Bool, ws: PF):
+def _hybr_keep(keep: PF, nfev: Int, njev: Int, fnorm: Float32, xnorm: Float32, delta: Float32, it: Int, good: Int,
+               bad: Int, slow1: Int, slow2: Int, first: Bool):
+    """`_hybr`'s scalars at a boundary of the asking instance, in the order it reads them."""
+    keep[unsafe_offset=0] = int_word(nfev)
+    keep[unsafe_offset=1] = int_word(njev)
+    keep[unsafe_offset=2] = fnorm
+    keep[unsafe_offset=3] = xnorm
+    keep[unsafe_offset=4] = delta
+    keep[unsafe_offset=5] = int_word(it)
+    keep[unsafe_offset=6] = int_word(good)
+    keep[unsafe_offset=7] = int_word(bad)
+    keep[unsafe_offset=8] = int_word(slow1)
+    keep[unsafe_offset=9] = int_word(slow2)
+    keep[unsafe_offset=10] = int_word(1 if first else 0)
+
+
+@always_inline
+def _hybr[ASKS: Bool = False](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32, factor: Float32,
+                              maxfev: Int, given: PF, scaled: Bool, ws: PF):
     """MINPACK's `hybrj` from x (in place); info its code (1 .. 5) and counts, then Q^T, R packed by rows and Q^T f."""
     var scr = ws
     var tan = ws.unsafe_offset(2 * slots)
@@ -312,7 +427,13 @@ def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32
     var packed = Qt.unsafe_offset(n * n)
     var qtf = packed.unsafe_offset(n * (n + 1) // 2)
     var xtol = opt_max(xtol_in, ROOT_XTOL_MIN)
-    um_outputs(plan, scr, x, f)
+    comptime if ASKS:
+        if not ask_resumes(scr):
+            _outputs[ASKS](plan, scr, x, f)
+            if _waits(scr):
+                return
+    else:
+        um_outputs(plan, scr, x, f)
     var nfev = 1
     var njev = 0
     var fnorm = _norm(f, n)
@@ -325,30 +446,64 @@ def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32
     var slow2 = 0
     var code = 0
     var here = True  # the scratch holds the values at x
+    var inside = False  # ASKS: this run begins at a step of the Jacobian held in R and Qt
+    comptime if ASKS:
+        if ask_resumes(scr):
+            var keep = _kept(scr, n)
+            nfev = word_int(keep[unsafe_offset=0])
+            njev = word_int(keep[unsafe_offset=1])
+            fnorm = keep[unsafe_offset=2]
+            xnorm = keep[unsafe_offset=3]
+            delta = keep[unsafe_offset=4]
+            it = word_int(keep[unsafe_offset=5])
+            good = word_int(keep[unsafe_offset=6])
+            bad = word_int(keep[unsafe_offset=7])
+            slow1 = word_int(keep[unsafe_offset=8])
+            slow2 = word_int(keep[unsafe_offset=9])
+            inside = word_int(scr[unsafe_offset=AS_MARK]) == 2 * nfev + 1
     while code == 0:  # small-loop(over the Jacobians, bounded by maxfev)
-        if not here:
-            um_outputs(plan, scr, x, w)
-        for k in range(n):  # small-loop(over the Jacobian's columns)
-            um_jacobian_column(plan, scr, tan, k, w)
-            u[unsafe_offset=k] = _norm(w, n)
-            for i in range(n):  # small-loop(over one column)
-                R[unsafe_offset=i * n + k] = w[unsafe_offset=i]
-        njev += 1
-        _copy(qtf, f, n)
-        _factor(R, Qt, qtf, n)
-        if njev == 1:
-            for k in range(n):  # small-loop(over the variables)
-                diag[unsafe_offset=k] = given[unsafe_offset=k] if scaled else (u[unsafe_offset=k] if u[unsafe_offset=k] != Float32(0) else Float32(1))
-                w[unsafe_offset=k] = _nd_mul(diag[unsafe_offset=k], x[unsafe_offset=k])
-            xnorm = _norm(w, n)
-            delta = _nd_mul(factor, xnorm)
-            if delta == Float32(0):
-                delta = factor
-        if not scaled:
-            for k in range(n):  # small-loop(over the variables)
-                diag[unsafe_offset=k] = opt_max(diag[unsafe_offset=k], u[unsafe_offset=k])
         var first = True
+        if not ASKS or not inside:  # (without ASKS a constant)
+            comptime if ASKS:
+                if ask_boundary(scr, 2 * nfev):
+                    _hybr_keep(_kept(scr, n), nfev, njev, fnorm, xnorm, delta, it, good, bad, slow1, slow2, True)
+                ask_jacobian(plan, scr, x, R, n)
+                if _waits(scr):
+                    return
+                for k in range(n):  # small-loop(over the Jacobian's columns)
+                    for i in range(n):  # small-loop(over one column)
+                        w[unsafe_offset=i] = R[unsafe_offset=i * n + k]
+                    u[unsafe_offset=k] = _norm(w, n)
+            else:
+                if not here:
+                    um_outputs(plan, scr, x, w)
+                for k in range(n):  # small-loop(over the Jacobian's columns)
+                    um_jacobian_column(plan, scr, tan, k, w)
+                    u[unsafe_offset=k] = _norm(w, n)
+                    for i in range(n):  # small-loop(over one column)
+                        R[unsafe_offset=i * n + k] = w[unsafe_offset=i]
+            njev += 1
+            _copy(qtf, f, n)
+            _factor(R, Qt, qtf, n)
+            if njev == 1:
+                for k in range(n):  # small-loop(over the variables)
+                    diag[unsafe_offset=k] = given[unsafe_offset=k] if scaled else (u[unsafe_offset=k] if u[unsafe_offset=k] != Float32(0) else Float32(1))
+                    w[unsafe_offset=k] = _nd_mul(diag[unsafe_offset=k], x[unsafe_offset=k])
+                xnorm = _norm(w, n)
+                delta = _nd_mul(factor, xnorm)
+                if delta == Float32(0):
+                    delta = factor
+            if not scaled:
+                for k in range(n):  # small-loop(over the variables)
+                    diag[unsafe_offset=k] = opt_max(diag[unsafe_offset=k], u[unsafe_offset=k])
+        comptime if ASKS:
+            if inside:
+                first = word_int(_kept(scr, n)[unsafe_offset=10]) != 0
+                inside = False
         while True:  # small-loop(over the steps of one Jacobian, bounded by maxfev)
+            comptime if ASKS:
+                if ask_boundary(scr, 2 * nfev + 1):
+                    _hybr_keep(_kept(scr, n), nfev, njev, fnorm, xnorm, delta, it, good, bad, slow1, slow2, first)
             _dogleg(R, n, diag, qtf, delta, p, g, w)
             for k in range(n):  # small-loop(over the variables)
                 p[unsafe_offset=k] = -p[unsafe_offset=k]
@@ -357,7 +512,10 @@ def _hybr(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32
             var pnorm = _norm(w, n)
             if it == 1:
                 delta = opt_min(delta, pnorm)
-            um_outputs(plan, scr, xt, ft)
+            _outputs[ASKS](plan, scr, xt, ft)
+            comptime if ASKS:
+                if _waits(scr):
+                    return
             here = False
             nfev += 1
             var fnorm1 = _norm(ft, n)
@@ -438,9 +596,9 @@ comptime _UPF = MutPointer[Float32, MutUntrackedOrigin]
 
 
 @fieldwise_init
-struct _JacobianMap(Copyable, KrylovMap, Movable):
-    """The program's Jacobian at the point `scr` was evaluated at, as a product. (A struct field cannot expose
-    AnyOrigin: the unit's own words, held untracked for the inner solve.)"""
+struct _JacobianMap[ASKS: Bool = False](Copyable, KrylovMap, Movable):
+    """The program's Jacobian at the point `scr` was evaluated at, as a product; with ASKS the matrix itself, whose n rows
+    stand at `tan`. (A struct field cannot expose AnyOrigin: the unit's own words, held untracked for the inner solve.)"""
 
     var plan: _UPF
     var scr: _UPF
@@ -448,8 +606,14 @@ struct _JacobianMap(Copyable, KrylovMap, Movable):
 
     @always_inline
     def apply(self, v: PF, dst: PF):
-        um_jacobian_product(self.plan.unsafe_origin_cast[MutAnyOrigin](), self.scr.unsafe_origin_cast[MutAnyOrigin](),
-                            self.tan.unsafe_origin_cast[MutAnyOrigin](), v, dst)
+        comptime if Self.ASKS:
+            var J = self.tan.unsafe_origin_cast[MutAnyOrigin]()
+            var n = um_header(self.plan.unsafe_origin_cast[MutAnyOrigin](), UH_D)
+            for i in range(n):  # small-loop(over the rows)
+                dst[unsafe_offset=i] = opt_dot(J.unsafe_offset(i * n), v, n)
+        else:
+            um_jacobian_product(self.plan.unsafe_origin_cast[MutAnyOrigin](), self.scr.unsafe_origin_cast[MutAnyOrigin](),
+                                self.tan.unsafe_origin_cast[MutAnyOrigin](), v, dst)
 
 
 @always_inline
@@ -710,12 +874,13 @@ def _krylov_scratch(n: Int, memory: Int, outer: Int) -> Int:
 
 
 @always_inline
-def _held_times[HELD: Int](J: _JacobianMap, H: PF, n: Int, how: Held, alpha: Float32, v: PF, dst: PF):
+def _held_times[HELD: Int, ASKS: Bool = False](J: _JacobianMap[ASKS], H: PF, n: Int, how: Held, alpha: Float32, v: PF,
+                                               dst: PF):
     """dst = M v. `alpha`: the preconditioner's, as `_nonlin` settled it (a parameter of its own, never `how`'s field)."""
     comptime if HELD == HELD_SOLVED:
         comptime assert (RK_LGMRES == NEST_LGMRES and RK_GMRES == NEST_GMRES and RK_BICGSTAB == NEST_BICGSTAB
                          and RK_CGS == NEST_CGS and RK_MINRES == NEST_MINRES and RK_TFQMR == NEST_TFQMR), "one set of codes"
-        var leaf = _HeldLeaf(J.copy(), nest_end(H, n).unsafe_origin_cast[MutUntrackedOrigin](), n, how, alpha)
+        var leaf = _HeldLeaf[ASKS](J.copy(), nest_end(H, n).unsafe_origin_cast[MutUntrackedOrigin](), n, how, alpha)
         nest_times(leaf, H, n, v, dst)
     else:
         _kept_times(H, n, how, alpha, v, dst)
@@ -746,11 +911,11 @@ def _kept_times(H: PF, n: Int, how: Held, alpha: Float32, v: PF, dst: PF):
 
 
 @fieldwise_init
-struct _HeldLeaf(Copyable, KrylovNestLeaf, Movable):
+struct _HeldLeaf[ASKS: Bool = False](Copyable, KrylovNestLeaf, Movable):
     """J, and the preconditioner of the last solve of the chain, kept as numbers at H, or none (kind 0). (Fields untracked,
     as `_JacobianMap`'s.)"""
 
-    var J: _JacobianMap
+    var J: _JacobianMap[Self.ASKS]
     var H: _UPF
     var n: Int
     var how: Held
@@ -769,10 +934,10 @@ struct _HeldLeaf(Copyable, KrylovNestLeaf, Movable):
 
 
 @fieldwise_init
-struct _HeldMap[HELD: Int](Copyable, KrylovMap, Movable):
+struct _HeldMap[HELD: Int, ASKS: Bool = False](Copyable, KrylovMap, Movable):
     """J M as a product; `mid`: n words for M v. (Fields untracked, as `_JacobianMap`'s.)"""
 
-    var J: _JacobianMap
+    var J: _JacobianMap[Self.ASKS]
     var H: _UPF
     var mid: _UPF
     var n: Int
@@ -782,13 +947,14 @@ struct _HeldMap[HELD: Int](Copyable, KrylovMap, Movable):
     @always_inline
     def apply(self, v: PF, dst: PF):
         var mid = self.mid.unsafe_origin_cast[MutAnyOrigin]()
-        _held_times[Self.HELD](self.J, self.H.unsafe_origin_cast[MutAnyOrigin](), self.n, self.how, self.alpha, v, mid)
+        _held_times[Self.HELD, Self.ASKS](self.J, self.H.unsafe_origin_cast[MutAnyOrigin](), self.n, self.how, self.alpha, v, mid)
         self.J.apply(mid, dst)
 
 
 @fieldwise_init
-struct _LinePhi(Copyable, Movable, OptPhiFn):
-    """phi(s) = |F(x + s dx)|^2 and its slope 2 F . (J dx), exact where scipy differences phi; the point in xt, F in ft.
+struct _LinePhi[ASKS: Bool = False](Copyable, Movable, OptPhiFn):
+    """phi(s) = |F(x + s dx)|^2 and its slope 2 F . (J dx), exact where scipy differences phi (with ASKS 2 (J^T F) . dx, a
+    pull: lane w1255); the point in xt, F in ft.
     (Fields untracked, as `_JacobianMap`'s.)"""
 
     var plan: _UPF
@@ -808,20 +974,29 @@ struct _LinePhi(Copyable, Movable, OptPhiFn):
         var dx = self.dx.unsafe_origin_cast[MutAnyOrigin]()
         var ft = self.ft.unsafe_origin_cast[MutAnyOrigin]()
         var tmp = self.tmp.unsafe_origin_cast[MutAnyOrigin]()
-        value = _at_step(plan, scr, self.x.unsafe_origin_cast[MutAnyOrigin](), dx, t, self.n,
-                         self.xt.unsafe_origin_cast[MutAnyOrigin](), ft)
-        um_jacobian_product(plan, scr, self.tan.unsafe_origin_cast[MutAnyOrigin](), dx, tmp)
-        slope = _nd_mul(Float32(2), opt_dot(ft, tmp, self.n))
+        value = _at_step[Self.ASKS](plan, scr, self.x.unsafe_origin_cast[MutAnyOrigin](), dx, t, self.n,
+                                    self.xt.unsafe_origin_cast[MutAnyOrigin](), ft)
+        comptime if Self.ASKS:
+            ask_pull(plan, scr, self.xt.unsafe_origin_cast[MutAnyOrigin](), ft, tmp, self.n)
+            slope = _nd_mul(Float32(2), opt_dot(tmp, dx, self.n))
+        else:
+            um_jacobian_product(plan, scr, self.tan.unsafe_origin_cast[MutAnyOrigin](), dx, tmp)
+            slope = _nd_mul(Float32(2), opt_dot(ft, tmp, self.n))
 
 
 @always_inline
-def _wolfe(plan: PF, scr: PF, tan: PF, x: PF, dx: PF, F: PF, phi0: Float32, n: Int, xt: PF, ft: PF, tmp: PF,
-           mut nfev: Int) -> Float32:
+def _wolfe[ASKS: Bool = False](plan: PF, scr: PF, tan: PF, x: PF, dx: PF, F: PF, phi0: Float32, n: Int, xt: PF, ft: PF,
+                               tmp: PF, mut nfev: Int) -> Float32:
     """scipy's `scalar_search_wolfe1(phi, derphi, phi0, xtol=1e-2, amin=1e-2)`, a full step where it finds none; as
     `_armijo`."""
-    um_jacobian_product(plan, scr, tan, dx, tmp)
-    var slope = _nd_mul(Float32(2), opt_dot(F, tmp, n))
-    var line = _LinePhi(
+    var slope = Float32(0)
+    comptime if ASKS:
+        ask_pull(plan, scr, x, F, tmp, n)
+        slope = _nd_mul(Float32(2), opt_dot(tmp, dx, n))
+    else:
+        um_jacobian_product(plan, scr, tan, dx, tmp)
+        slope = _nd_mul(Float32(2), opt_dot(F, tmp, n))
+    var line = _LinePhi[ASKS](
         plan.unsafe_origin_cast[MutUntrackedOrigin](), scr.unsafe_origin_cast[MutUntrackedOrigin](),
         tan.unsafe_origin_cast[MutUntrackedOrigin](), x.unsafe_origin_cast[MutUntrackedOrigin](),
         dx.unsafe_origin_cast[MutUntrackedOrigin](), xt.unsafe_origin_cast[MutUntrackedOrigin](),
@@ -831,36 +1006,37 @@ def _wolfe(plan: PF, scr: PF, tan: PF, x: PF, dx: PF, F: PF, phi0: Float32, n: I
                   Float32(50), 100, phi, nfev):
         return phi
     nfev += 1
-    return _at_step(plan, scr, x, dx, Float32(1), n, xt, ft)
+    return _at_step[ASKS](plan, scr, x, dx, Float32(1), n, xt, ft)
 
 
 @always_inline
-def _at_step(plan: PF, scr: PF, x: PF, dx: PF, s: Float32, n: Int, xt: PF, ft: PF) -> Float32:
+def _at_step[ASKS: Bool = False](plan: PF, scr: PF, x: PF, dx: PF, s: Float32, n: Int, xt: PF, ft: PF) -> Float32:
     """|F(x + s dx)|^2; the point in xt, F in ft."""
     for j in range(n):  # small-loop(over the variables)
         xt[unsafe_offset=j] = _nd_add(x[unsafe_offset=j], _nd_mul(s, dx[unsafe_offset=j]))
-    um_outputs(plan, scr, xt, ft)
+    _outputs[ASKS](plan, scr, xt, ft)
     return opt_dot(ft, ft, n)
 
 
 @always_inline
-def _armijo(plan: PF, scr: PF, x: PF, dx: PF, phi0: Float32, n: Int, xt: PF, ft: PF, mut nfev: Int) -> Float32:
+def _armijo[ASKS: Bool = False](plan: PF, scr: PF, x: PF, dx: PF, phi0: Float32, n: Int, xt: PF, ft: PF,
+                                mut nfev: Int) -> Float32:
     """scipy's `scalar_search_armijo(phi, phi0, -phi0, amin=1e-2)` on phi(s) = |F(x + s dx)|^2, a full step where it
     finds none. xt and ft hold the point taken; its phi."""
     var c1 = Float32(1.0e-4)
     var amin = Float32(1.0e-2)
     var d0 = -phi0
     var a0 = Float32(1)
-    var p0 = _at_step(plan, scr, x, dx, a0, n, xt, ft)
+    var p0 = _at_step[ASKS](plan, scr, x, dx, a0, n, xt, ft)
     nfev += 1
     while not (p0 < _nd_inf()) and a0 > amin:  # small-loop(over the halvings of a step that left F's domain)
         a0 = _nd_mul(Float32(0.5), a0)
-        p0 = _at_step(plan, scr, x, dx, a0, n, xt, ft)
+        p0 = _at_step[ASKS](plan, scr, x, dx, a0, n, xt, ft)
         nfev += 1
     if p0 <= _nd_add(phi0, _nd_mul(_nd_mul(c1, a0), d0)) or not (p0 < _nd_inf()):
         return p0
     var a1 = _nd_div(_nd_mul(Float32(0.5), _nd_mul(phi0, _nd_mul(a0, a0))), _nd_sub(_nd_sub(p0, phi0), _nd_mul(d0, a0)))
-    var p1 = _at_step(plan, scr, x, dx, a1, n, xt, ft)
+    var p1 = _at_step[ASKS](plan, scr, x, dx, a1, n, xt, ft)
     nfev += 1
     if p1 <= _nd_add(phi0, _nd_mul(_nd_mul(c1, a1), d0)):
         return p1
@@ -874,7 +1050,7 @@ def _armijo(plan: PF, scr: PF, x: PF, dx: PF, phi0: Float32, n: Int, xt: PF, ft:
         var b = _nd_div(_nd_sub(_nd_mul(_nd_mul(bb, a1), e0), _nd_mul(_nd_mul(aa, a0), e1)), den)
         var rad = opt_abs(_nd_sub(_nd_mul(b, b), _nd_mul(_nd_mul(Float32(3), a), d0)))
         var a2 = _nd_div(_nd_sub(opt_sqrt(rad), b), _nd_mul(Float32(3), a))
-        var p2 = _at_step(plan, scr, x, dx, a2, n, xt, ft)
+        var p2 = _at_step[ASKS](plan, scr, x, dx, a2, n, xt, ft)
         nfev += 1
         if p2 <= _nd_add(phi0, _nd_mul(_nd_mul(c1, a2), d0)):
             return p2
@@ -888,13 +1064,13 @@ def _armijo(plan: PF, scr: PF, x: PF, dx: PF, phi0: Float32, n: Int, xt: PF, ft:
         p0 = p1
         p1 = p2
     nfev += 1
-    return _at_step(plan, scr, x, dx, Float32(1), n, xt, ft)
+    return _at_step[ASKS](plan, scr, x, dx, Float32(1), n, xt, ft)
 
 
 @always_inline
-def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF,
-                                                maxiter: Int, memory: Int, search: Int, fixed: Int, outer: Int, rank: Int,
-                                                how: Int, retain: Int, given: Held, ws: PF):
+def _nonlin[METHOD: Int, INNER: Int, HELD: Int, ASKS: Bool = False](
+        plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxiter: Int, memory: Int, search: Int, fixed: Int,
+        outer: Int, rank: Int, how: Int, retain: Int, given: Held, ws: PF):
     """scipy's `nonlin_solve` from x (in place) with METHOD's Jacobian (krylov: INNER's solves; HELD: under the
     preconditioner `given`, an approximation of the inverse Jacobian kept beside them, thinned by `how`, `retain`): status 1 at the tolerances (the max-norms of F and of the step), 2 at maxiter, ROOT_NO_STEP."""
     var scr = ws
@@ -906,7 +1082,15 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
     var u = df.unsafe_offset(n)
     var v = u.unsafe_offset(n)
     var own = v.unsafe_offset(n)
-    um_outputs(plan, scr, x, f)
+    var fresh = True  # ASKS: no iteration is kept yet: this run begins at x0
+    comptime if ASKS:
+        fresh = not ask_resumes(scr)
+        if fresh:
+            _outputs[ASKS](plan, scr, x, f)
+            if _waits(scr):
+                return
+    else:
+        um_outputs(plan, scr, x, f)
     var nfev = 1
     var fnorm = _norm(f, n)
     var f0 = opt_norm_inf(f, n)
@@ -914,11 +1098,12 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
     if alpha == Float32(0):
         alpha = _nd_div(_nd_mul(Float32(0.5), opt_max(_norm(x, n), Float32(1))), fnorm) if fnorm != Float32(
             0) else Float32(1)
-    comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
-        _first_inverse(own, n, alpha)
-    elif METHOD == ROOT_DIAGBROYDEN or METHOD == ROOT_EXCITINGMIXING:
-        for j in range(n):  # small-loop(over the variables)
-            v[unsafe_offset=j] = _nd_div(Float32(1), alpha) if METHOD == ROOT_DIAGBROYDEN else alpha
+    if not ASKS or fresh:  # (without ASKS a constant)
+        comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
+            _first_inverse(own, n, alpha)
+        elif METHOD == ROOT_DIAGBROYDEN or METHOD == ROOT_EXCITINGMIXING:
+            for j in range(n):  # small-loop(over the variables)
+                v[unsafe_offset=j] = _nd_div(Float32(1), alpha) if METHOD == ROOT_DIAGBROYDEN else alpha
     var thinned = thins(rank, how, n)
     var pairs = own.unsafe_offset(n * n)
     # HELD: the preconditioner's words behind the inner solver's: the frames of a chain of solves, then (`numbers`) a matrix
@@ -935,16 +1120,20 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
             held_alpha = _nd_div(_nd_mul(Float32(0.5), opt_max(_norm(x, n), Float32(1))), fnorm)
         elif held_alpha == Float32(0):
             held_alpha = Float32(1)
-        comptime if HELD == HELD_SOLVED:
-            numbers = nest_lay(aid, p.unsafe_offset(given.levels_at), given.levels, n)
-        if given.kind == HELD_BROYDEN1 or given.kind == HELD_BROYDEN2:
-            _first_inverse(numbers, n, held_alpha)
-        elif given.kind == HELD_ANDERSON:
-            numbers[unsafe_offset=0] = Float32(0)
-            numbers[unsafe_offset=1] = Float32(0)
-        elif given.kind != 0:
-            for j in range(n):  # small-loop(over the variables)
-                numbers[unsafe_offset=j] = _nd_div(Float32(1), held_alpha) if given.kind == HELD_DIAGONAL else held_alpha
+        if not ASKS or fresh:  # (without ASKS a constant)
+            comptime if HELD == HELD_SOLVED:
+                numbers = nest_lay(aid, p.unsafe_offset(given.levels_at), given.levels, n)
+            if given.kind == HELD_BROYDEN1 or given.kind == HELD_BROYDEN2:
+                _first_inverse(numbers, n, held_alpha)
+            elif given.kind == HELD_ANDERSON:
+                numbers[unsafe_offset=0] = Float32(0)
+                numbers[unsafe_offset=1] = Float32(0)
+            elif given.kind != 0:
+                for j in range(n):  # small-loop(over the variables)
+                    numbers[unsafe_offset=j] = _nd_div(Float32(1), held_alpha) if given.kind == HELD_DIAGONAL else held_alpha
+        else:
+            comptime if HELD == HELD_SOLVED:
+                numbers = nest_end(aid, n)  # (the frames, and the corrections they carry, are where they were laid)
     # the pairs held (anderson: the newest at slot (head - 1) mod memory; lgmres: its corrections, the next at `head`)
     var kept = 0
     var head = 0
@@ -953,7 +1142,45 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
     var status = 2
     var still = 0  # R6: the steps in a row that moved no word of x
     var checks = 0
-    for _ in range(maxiter):  # small-loop(over the iterations, at most maxiter: a setting)
+    var left = maxiter
+    var inside = False  # ASKS, krylov: this run begins behind the direction, which stands in dx
+    var again = False   # ASKS, broyden: the kept iteration's inverse overflowed and was made the first one before its ask
+    comptime if ASKS:
+        if not fresh:
+            var keep = _kept(scr, n)
+            nfev = word_int(keep[unsafe_offset=0])
+            fnorm = keep[unsafe_offset=1]
+            f0 = keep[unsafe_offset=2]
+            alpha = keep[unsafe_offset=3]
+            held_alpha = keep[unsafe_offset=4]
+            held_kept = word_int(keep[unsafe_offset=5])
+            kept = word_int(keep[unsafe_offset=6])
+            head = word_int(keep[unsafe_offset=7])
+            eta = keep[unsafe_offset=8]
+            dxn = keep[unsafe_offset=9]
+            still = word_int(keep[unsafe_offset=10])
+            checks = word_int(keep[unsafe_offset=11])
+            again = word_int(keep[unsafe_offset=12]) != 0
+            left = maxiter - checks
+            inside = word_int(scr[unsafe_offset=AS_MARK]) == 2 * checks + 1
+    for _ in range(left):  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if ASKS:
+            if not inside and ask_boundary(scr, 2 * checks):
+                var keep = _kept(scr, n)
+                keep[unsafe_offset=0] = int_word(nfev)
+                keep[unsafe_offset=1] = fnorm
+                keep[unsafe_offset=2] = f0
+                keep[unsafe_offset=3] = alpha
+                keep[unsafe_offset=4] = held_alpha
+                keep[unsafe_offset=5] = int_word(held_kept)
+                keep[unsafe_offset=6] = int_word(kept)
+                keep[unsafe_offset=7] = int_word(head)
+                keep[unsafe_offset=8] = eta
+                keep[unsafe_offset=9] = dxn
+                keep[unsafe_offset=10] = int_word(still)
+                keep[unsafe_offset=11] = int_word(checks)
+                keep[unsafe_offset=12] = int_word(0)
+                again = False
         checks += 1
         var fn_ = opt_norm_inf(f, n)
         if fn_ == Float32(0):
@@ -980,18 +1207,28 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
             for j in range(n):  # small-loop(over the variables)
                 dx[unsafe_offset=j] = _nd_mul(v[unsafe_offset=j], f[unsafe_offset=j])
         elif METHOD == ROOT_KRYLOV:
-            var J = _JacobianMap(plan.unsafe_origin_cast[MutUntrackedOrigin](),
-                                 scr.unsafe_origin_cast[MutUntrackedOrigin](),
-                                 tan.unsafe_origin_cast[MutUntrackedOrigin]())
-            comptime if HELD != HELD_NONE:  # J M y = F, then dx = -M y
-                var JM = _HeldMap[HELD](J.copy(), aid.unsafe_origin_cast[MutUntrackedOrigin](),
-                                        df.unsafe_origin_cast[MutUntrackedOrigin](), n, given, held_alpha)
-                _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept, head)
-                _held_times[HELD](J, aid, n, given, held_alpha, u, dx)
-            else:
-                _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
-            for j in range(n):  # small-loop(over the variables)
-                dx[unsafe_offset=j] = -dx[unsafe_offset=j]
+            if not ASKS or not inside:  # (without ASKS a constant)
+                comptime if ASKS:
+                    ask_jacobian(plan, scr, x, tan, n)
+                    if _waits(scr):
+                        return
+                var J = _JacobianMap[ASKS](plan.unsafe_origin_cast[MutUntrackedOrigin](),
+                                           scr.unsafe_origin_cast[MutUntrackedOrigin](),
+                                           tan.unsafe_origin_cast[MutUntrackedOrigin]())
+                comptime if HELD != HELD_NONE:  # J M y = F, then dx = -M y
+                    var JM = _HeldMap[HELD, ASKS](J.copy(), aid.unsafe_origin_cast[MutUntrackedOrigin](),
+                                                  df.unsafe_origin_cast[MutUntrackedOrigin](), n, given, held_alpha)
+                    _inner_solve[INNER](JM, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), u, own, kept, head)
+                    _held_times[HELD, ASKS](J, aid, n, given, held_alpha, u, dx)
+                else:
+                    _inner_solve[INNER](J, f, n, memory, outer, opt_min(eta, _nd_mul(eta, fnorm)), dx, own, kept, head)
+                for j in range(n):  # small-loop(over the variables)
+                    dx[unsafe_offset=j] = -dx[unsafe_offset=j]
+            comptime if ASKS:
+                inside = False
+                if ask_boundary(scr, 2 * checks - 1):  # (the other scalars are the iteration's first boundary's)
+                    _kept(scr, n)[unsafe_offset=6] = int_word(kept)
+                    _kept(scr, n)[unsafe_offset=7] = int_word(head)
         else:
             # Anderson: dX (memory x n), dF (memory x n), the normal matrix, its right-hand side, and the products of
             # the dF by their slots (memory x memory: only the newest pair's are formed, the others stand)
@@ -1004,6 +1241,11 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
                 kept = 0  # scipy: a singular matrix drops the history
         dxn = opt_norm_inf(dx, n)
         comptime if METHOD == ROOT_BROYDEN1 or METHOD == ROOT_BROYDEN2:
+            comptime if ASKS:
+                if again:
+                    dxn = _nd_inf()  # (the inverse that said so is the first one already)
+                elif not (dxn < _nd_inf()):
+                    _kept(scr, n)[unsafe_offset=12] = int_word(1)
             if not (dxn < _nd_inf()):
                 # scipy: an inverse that overflowed is the first one again
                 _first_inverse(own, n, alpha)
@@ -1016,12 +1258,15 @@ def _nonlin[METHOD: Int, INNER: Int, HELD: Int](plan: PF, x: PF, f: PF, info: PF
             break
         var phi = Float32(0)
         if search == RS_NONE:
-            phi = _at_step(plan, scr, x, dx, Float32(1), n, xt, ft)
+            phi = _at_step[ASKS](plan, scr, x, dx, Float32(1), n, xt, ft)
             nfev += 1
         elif search == RS_WOLFE:
-            phi = _wolfe(plan, scr, tan, x, dx, f, _nd_mul(fnorm, fnorm), n, xt, ft, df, nfev)
+            phi = _wolfe[ASKS](plan, scr, tan, x, dx, f, _nd_mul(fnorm, fnorm), n, xt, ft, df, nfev)
         else:
-            phi = _armijo(plan, scr, x, dx, _nd_mul(fnorm, fnorm), n, xt, ft, nfev)
+            phi = _armijo[ASKS](plan, scr, x, dx, _nd_mul(fnorm, fnorm), n, xt, ft, nfev)
+        comptime if ASKS:
+            if _waits(scr):
+                return
         # the Jacobian's update from the step taken: u = x_new - x, df = F_new - F
         var moved = False
         for j in range(n):  # small-loop(over the variables)
@@ -1087,27 +1332,47 @@ def _shorter(a: Float32, phi: Float32, fk: Float32) -> Float32:
 
 
 @always_inline
-def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev: Int, memory: Int, search: Int,
-            ws: PF):
+def _dfsane[ASKS: Bool = False](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev: Int, memory: Int,
+                                search: Int, ws: PF):
     """scipy's `_root_df_sane` from x (in place): status 1 converged, 2 maxfev reached."""
     var scr = ws
     var d = ws.unsafe_offset(3 * slots)
     var xt = d.unsafe_offset(n)
     var ft = xt.unsafe_offset(n)
     var past = ws.unsafe_offset(3 * slots).unsafe_offset(6 * n)
-    um_outputs(plan, scr, x, f)
+    var fresh = True  # ASKS, as in `_nonlin`
+    comptime if ASKS:
+        fresh = not ask_resumes(scr)
+        if fresh:
+            _outputs[ASKS](plan, scr, x, f)
+            if _waits(scr):
+                return
+    else:
+        um_outputs(plan, scr, x, f)
     var nfev = 1
     var fk = opt_dot(f, f, n)
     var f_start = fk
     var stop = _nd_add(_nd_mul(opt_max(p[unsafe_offset=RP_FRTOL], ROOT_FTOL_MIN), opt_sqrt(fk)), p[unsafe_offset=RP_FATOL])
     var sigma = p[unsafe_offset=RP_SIGMA0]
     var eps = p[unsafe_offset=RP_SIGMA_EPS]
-    for i in range(memory):  # small-loop(over the history)
-        past[unsafe_offset=i] = fk
+    if not ASKS or fresh:  # (without ASKS a constant)
+        for i in range(memory):  # small-loop(over the history)
+            past[unsafe_offset=i] = fk
     var Q = Float32(1)
     var C = fk
     var k = 0
     var status = 2
+    comptime if ASKS:
+        if not fresh:
+            var keep = _kept(scr, n)
+            nfev = word_int(keep[unsafe_offset=0])
+            fk = keep[unsafe_offset=1]
+            f_start = keep[unsafe_offset=2]
+            stop = keep[unsafe_offset=3]
+            sigma = keep[unsafe_offset=4]
+            Q = keep[unsafe_offset=5]
+            C = keep[unsafe_offset=6]
+            k = word_int(keep[unsafe_offset=7])
     while True:  # small-loop(over the iterations, bounded by maxfev)
         if opt_sqrt(fk) < stop:
             status = 1
@@ -1130,8 +1395,29 @@ def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev:
         var am = Float32(1)
         var phi = Float32(0)
         var found = False
+        comptime if ASKS:
+            if not fresh:  # this run begins at a pair of trials of this iteration: what stands above was made again
+                ap = _kept(scr, n)[unsafe_offset=8]
+                am = _kept(scr, n)[unsafe_offset=9]
+                fresh = True
         while nfev < maxfev:  # small-loop(over the trials, bounded by maxfev)
-            phi = _at_step(plan, scr, x, d, ap, n, xt, ft)
+            comptime if ASKS:
+                if ask_boundary(scr, nfev):
+                    var keep = _kept(scr, n)
+                    keep[unsafe_offset=0] = int_word(nfev)
+                    keep[unsafe_offset=1] = fk
+                    keep[unsafe_offset=2] = f_start
+                    keep[unsafe_offset=3] = stop
+                    keep[unsafe_offset=4] = sigma
+                    keep[unsafe_offset=5] = Q
+                    keep[unsafe_offset=6] = C
+                    keep[unsafe_offset=7] = int_word(k)
+                    keep[unsafe_offset=8] = ap
+                    keep[unsafe_offset=9] = am
+            phi = _at_step[ASKS](plan, scr, x, d, ap, n, xt, ft)
+            comptime if ASKS:
+                if _waits(scr):
+                    return
             nfev += 1
             if phi <= _nd_sub(bar, _nd_mul(_nd_mul(_GAMMA, _nd_mul(ap, ap)), fk)):
                 found = True
@@ -1139,7 +1425,10 @@ def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev:
             var next = _shorter(ap, phi, fk)
             if nfev >= maxfev:
                 break
-            phi = _at_step(plan, scr, x, d, -am, n, xt, ft)
+            phi = _at_step[ASKS](plan, scr, x, d, -am, n, xt, ft)
+            comptime if ASKS:
+                if _waits(scr):
+                    return
             nfev += 1
             if phi <= _nd_sub(bar, _nd_mul(_nd_mul(_GAMMA, _nd_mul(am, am)), fk)):
                 found = True
@@ -1177,7 +1466,7 @@ def _dfsane(plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, p: PF, maxfev:
 
 
 @always_inline
-def _fixed_point[ACCELERATED: Bool](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32,
+def _fixed_point[ACCELERATED: Bool, ASKS: Bool = False](plan: PF, x: PF, f: PF, info: PF, n: Int, slots: Int, xtol_in: Float32,
                                     maxiter: Int, ws: PF):
     """scipy's `_fixed_point_helper` from x (in place): status 1 converged, 2 maxiter reached."""
     var p1 = ws.unsafe_offset(3 * slots)
@@ -1186,13 +1475,24 @@ def _fixed_point[ACCELERATED: Bool](plan: PF, x: PF, f: PF, info: PF, n: Int, sl
     var status = 2
     var it = 0
     var nfev = 0
+    comptime if ASKS:
+        if ask_resumes(ws):
+            it = word_int(_kept(ws, n)[unsafe_offset=0])
+            nfev = word_int(_kept(ws, n)[unsafe_offset=1])
     while it < maxiter and status == 2:  # small-loop(over the iterations, at most maxiter: a setting)
+        comptime if ASKS:
+            if ask_boundary(ws, it):
+                _kept(ws, n)[unsafe_offset=0] = int_word(it)
+                _kept(ws, n)[unsafe_offset=1] = int_word(nfev)
         it += 1
-        um_outputs(plan, ws, x, p1)
+        _outputs[ASKS](plan, ws, x, p1)
         nfev += 1
         comptime if ACCELERATED:
-            um_outputs(plan, ws, p1, p2)
+            _outputs[ASKS](plan, ws, p1, p2)
             nfev += 1
+        comptime if ASKS:
+            if _waits(ws):
+                return
         var settled = True
         for j in range(n):  # small-loop(over the variables)
             var p = p1[unsafe_offset=j]
@@ -1213,8 +1513,33 @@ def _fixed_point[ACCELERATED: Bool](plan: PF, x: PF, f: PF, info: PF, n: Int, sl
 
 
 @always_inline
-def root_unit[METHOD: Int, INNER: Int = 0, HELD: Int = HELD_NONE](t: Int, a: PF, q: PI, s: PF, ws: PF):
-    """Start t of the call by METHOD (krylov: with INNER's solves), its answer at s[t root_row ..]."""
+def root_asked_unit[METHOD: Int, INNER: Int = 0, HELD: Int = HELD_NONE](t: Int, a: PF, q: PI, s: PF):
+    """One run of start t whose program calls the library (the module note): from its last boundary to its end or to the
+    evaluation its tape has no answer for, which its flag words then name. Its scratch is its own words of `s`. A start
+    that ended is not run again: what it left behind its last boundary is its answer."""
+    var flags = s.unsafe_offset(Int(q[unsafe_offset=RQ_ASK_FLAGS])).unsafe_offset(t * RA_LEN)
+    var status = word_int(flags[unsafe_offset=RA_STATUS])
+    if status == RA_DONE:
+        return
+    var tape = s.unsafe_offset(Int(q[unsafe_offset=RQ_ASK_OWN])).unsafe_offset(t * Int(q[unsafe_offset=RQ_ASK_STRIDE]))
+    var ws = tape.unsafe_offset(Int(q[unsafe_offset=RQ_ASK_TAPE]))
+    if status == RA_FRESH:
+        _copy(tape, s.unsafe_offset(Int(q[unsafe_offset=RQ_ASK_HEAD])), Int(q[unsafe_offset=RQ_ASK_HEAD_WORDS]))
+    ask_run_begins(ws)
+    root_unit[METHOD, INNER, HELD, True](t, a, q, s, ws)
+    var said = ask_pending(ws)
+    flags[unsafe_offset=RA_KIND] = ws[unsafe_offset=AS_KIND]
+    flags[unsafe_offset=RA_ROW] = ws[unsafe_offset=AS_ROW]
+    if said == ASK_RUNNING:
+        flags[unsafe_offset=RA_STATUS] = int_word(RA_DONE)
+    else:
+        flags[unsafe_offset=RA_STATUS] = int_word(RA_ASKED if said == ASK_PENDING else RA_DIVERGED)
+
+
+@always_inline
+def root_unit[METHOD: Int, INNER: Int = 0, HELD: Int = HELD_NONE, ASKS: Bool = False](t: Int, a: PF, q: PI, s: PF, ws: PF):
+    """Start t of the call by METHOD (krylov: with INNER's solves), its answer at s[t root_row ..]. ASKS: a run of
+    `root_asked_unit`, the start's tape where the plan stands."""
     var n = Int(q[unsafe_offset=RQ_N])
     var slots = Int(q[unsafe_offset=RQ_SLOTS])
     var plan = a.unsafe_offset(Int(q[unsafe_offset=RQ_PLAN]))
@@ -1223,16 +1548,21 @@ def root_unit[METHOD: Int, INNER: Int = 0, HELD: Int = HELD_NONE](t: Int, a: PF,
     var info = f.unsafe_offset(n)
     var limit = Int(q[unsafe_offset=RQ_LIMIT])
     var memory = Int(q[unsafe_offset=RQ_MEMORY])
-    _copy(x, a.unsafe_offset(Int(q[unsafe_offset=RQ_X0])).unsafe_offset(t * n), n)
+    comptime if ASKS:
+        plan = s.unsafe_offset(Int(q[unsafe_offset=RQ_ASK_OWN])).unsafe_offset(t * Int(q[unsafe_offset=RQ_ASK_STRIDE]))
+        if not ask_resumes(ws):  # (a kept x is where the boundary left it)
+            _copy(x, a.unsafe_offset(Int(q[unsafe_offset=RQ_X0])).unsafe_offset(t * n), n)
+    else:
+        _copy(x, a.unsafe_offset(Int(q[unsafe_offset=RQ_X0])).unsafe_offset(t * n), n)
     comptime if METHOD == ROOT_HYBR:
-        _hybr(plan, x, f, info, n, slots, a[unsafe_offset=RP_XTOL], a[unsafe_offset=RP_FACTOR], limit, a.unsafe_offset(Int(q[unsafe_offset=RQ_DIAG])), Int(q[unsafe_offset=RQ_DIAG]) != 0,
+        _hybr[ASKS](plan, x, f, info, n, slots, a[unsafe_offset=RP_XTOL], a[unsafe_offset=RP_FACTOR], limit, a.unsafe_offset(Int(q[unsafe_offset=RQ_DIAG])), Int(q[unsafe_offset=RQ_DIAG]) != 0,
               ws)
     elif METHOD == ROOT_DFSANE:
-        _dfsane(plan, x, f, info, n, slots, a, limit, memory, Int(q[unsafe_offset=RQ_SEARCH]), ws)
+        _dfsane[ASKS](plan, x, f, info, n, slots, a, limit, memory, Int(q[unsafe_offset=RQ_SEARCH]), ws)
     elif METHOD == ROOT_DEL2 or METHOD == ROOT_ITERATION:
-        _fixed_point[METHOD == ROOT_DEL2](plan, x, f, info, n, slots, a[unsafe_offset=RP_XTOL], limit, ws)
+        _fixed_point[METHOD == ROOT_DEL2, ASKS](plan, x, f, info, n, slots, a[unsafe_offset=RP_XTOL], limit, ws)
     else:
-        _nonlin[METHOD, INNER, HELD](plan, x, f, info, n, slots, a, limit, memory, Int(q[unsafe_offset=RQ_SEARCH]), Int(q[unsafe_offset=RQ_ITER]),
+        _nonlin[METHOD, INNER, HELD, ASKS](plan, x, f, info, n, slots, a, limit, memory, Int(q[unsafe_offset=RQ_SEARCH]), Int(q[unsafe_offset=RQ_ITER]),
                                      Int(q[unsafe_offset=RQ_OUTER]), Int(q[unsafe_offset=RQ_RANK]), Int(q[unsafe_offset=RQ_REDUCE]), Int(q[unsafe_offset=RQ_RETAIN]),
                                      Held(a, q), ws)
     info[unsafe_offset=RI_METHOD] = Float32(METHOD)

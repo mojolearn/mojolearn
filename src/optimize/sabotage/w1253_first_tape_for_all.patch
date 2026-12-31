@@ -1,0 +1,9 @@
+diff --git a/optimize/ivp_body.mojo b/optimize/ivp_body.mojo
+--- a/optimize/ivp_body.mojo
++++ b/optimize/ivp_body.mojo
+@@ -594,4 +594,4 @@
+             iw[unsafe_offset=k] = Int32(0)
+-    step_run_begins(scr, Int(spec[unsafe_offset=IV_ASKS]), Int(spec[unsafe_offset=IV_COUNT]), which,
++    step_run_begins(scr, Int(spec[unsafe_offset=IV_ASKS]), Int(spec[unsafe_offset=IV_COUNT]), 0,  # SABOTAGE (w1253-first-tape-for-all)
+                     Int(spec[unsafe_offset=IV_ASK_ROWS]), d, room, start)
+     var first = word_int(scr[unsafe_offset=SA_BEGUN]) == 0

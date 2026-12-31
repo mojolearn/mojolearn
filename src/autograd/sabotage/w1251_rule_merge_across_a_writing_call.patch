@@ -1,0 +1,10 @@
+diff --git a/autograd/rule_duplicates.mojo b/autograd/rule_duplicates.mojo
+--- a/autograd/rule_duplicates.mojo
++++ b/autograd/rule_duplicates.mojo
+@@ -180,5 +180,5 @@
+         # as it was before this is reached
+-        if _is_call(p.code[k]) and _life(p, k) == OPL_UNDECLARED:
++        if _is_call(p.code[k]) and _life(p, k) == OPL_UNDECLARED and k < 0:  # SABOTAGE w1251-rule-merge-across-a-writing-call (lane w1251): two equal values on the two sides of a call that writes in place are made one
+             newest.clear()
+         if (op_declares(p.code[k]) & OPD_REPEATABLE) != 0 and not stays[k]:
+             var key = _node_key(p, k, args)

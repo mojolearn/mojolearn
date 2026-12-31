@@ -31,9 +31,8 @@ from rule_readers import (  # noqa: E402
 DOOR = SRC / "capi" / "split" / "front" / "autograd" / "rule_rows.mojo"
 SINGLE = SRC / "autograd" / "rule_rows.mojo"
 KIT = "autograd.member_family"
-#: rows that hold no rule: they say why there is none (optimize/rule_rows_integrate.mojo, ensemble/rule_rows_reasons.mojo;
-#: nlme/rule_rows_nlme.mojo was one until lane w1120c gave its table a line)
-WORDS_ALONE = {"rule_rows_integrate", "rule_rows_reasons"}
+#: rows that hold no rule: they say why there is none (ensemble/rule_rows_reasons.mojo)
+WORDS_ALONE = {"rule_rows_reasons"}
 
 
 def the_door(text):

@@ -78,6 +78,15 @@ program's own constants are not of this class. An observation's Jacobian by the 
 other than i is not 0, so the corrections no longer stand in n blocks of m, the elimination has a dense matrix of n m unknowns, and the cost grows
 with (n m)^3. Where x is exact there are no corrections, and `optimize.curve_fit` fits such a program.
 
+## A model that calls functions of the library (`odr/asked.mojo`)
+
+A program with `Session.function` nodes is replayed between the two passes of a launch that evaluates it (`optimize/points_asked_run.mojo`); the
+driver is the one above. Saved for one observation it is run once over all of them where it is elementwise in them, else once an observation.
+Saved over all of them (a one-dimensional x, every parameter an input of its own) it is taken where it is elementwise, and refused in words where that
+is not known: no instruction of a function says which observation it reads. The exact Jacobians are the replay's gradient, of one
+response; with more, give `fjacb` and `fjacd` or `stpb` and `stpd`. The model's values are then float32 numbers: what the fit can tell apart ends
+there, and a difference's step must be well above 1e-7 of its number. `odr_vjp` needs second derivatives: refused in words.
+
 ## The gradient (`odr/adjoint_cells.mojo`)
 
 At the solution g(z; theta) = 0, z = (beta, delta), g half the gradient of the sum:

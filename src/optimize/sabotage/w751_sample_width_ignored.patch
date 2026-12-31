@@ -9,4 +9,4 @@ diff --git a/optimize/quad_cells.mojo b/optimize/quad_cells.mojo
 +        scr[unsafe_offset=i] = dadd(x[unsafe_offset=u * d + i], box[unsafe_offset=i])  # SABOTAGE (w751-sample-width-ignored)
      _load_tail(scr, d, box.unsafe_offset(2 * d), a.i3)
      var pl = plan.unsafe_offset(a.i9)
-     um_forward[DType.uint64](pl, scr)
+     pa_forward[EV, DType.uint64](pl, scr, 0)

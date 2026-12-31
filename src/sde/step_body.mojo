@@ -16,11 +16,12 @@ the reverse sweep of C, and that in (y, args) is the derivative of this sweep al
 
 ARITHMETIC: the evaluator's own seams (usermodel/arith.mojo), each product rounded, sums in the written order. One thread; the
 caller's words only."""
+from optimize.asked_step_cells import STEP_ASK_FUN, STEP_ASK_SPREAD, step_ask, step_point  # lane w1253
 from optimize.stepper_field import stepper_load
 from sde.brownian import BmPath, bm_interval
 from sde.tableaus import STAGE_HEAD, stage_words
 from sde.words import (
-    IPtr, PC_T0, PC_TICK, SD_PARTS, SP_AREAS, SP_DIAGONAL, SP_F, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_ITO, SP_LEVY,
+    IPtr, PC_T0, PC_TICK, SD_PARTS, SP_AREAS, SP_ASK_ROOM,SP_DIAGONAL, SP_F, SP_F_SLOTS, SP_G, SP_G_SLOTS, SP_ITO, SP_LEVY,
     SP_MILSTEIN, SdPlace, sp,
 )
 from usermodel.arith import UF32P, uadd, udiv, umul, usqrt, usub
@@ -164,15 +165,33 @@ def _share_back(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, r: Int, at: Int, 
 
 # ---------------------------------------------------------------- the programs
 @always_inline
+def _load_stage(prm: UF32P, ws: UF32P, P: SdPlace, s: Int, first: Int, h: Float32, scr: UF32P):
+    """Stage s's time and state (P.x) into the first words of `scr`."""
+    var row = P.tab + s * stage_words(P.stages)
+    var since = uadd(sd_length(prm, first), umul(prm[unsafe_offset=row + 1], h))
+    stepper_load(scr, P.d, uadd(prm[unsafe_offset=PC_T0], since), ws.unsafe_offset(P.x + s * P.d))
+
+
+@always_inline
 def _evaluate(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, s: Int, first: Int, h: Float32):
     """Stage s's program at its time and its state (P.x), its values left in its scratch."""
-    var row = P.tab + s * stage_words(P.stages)
     var drift = _drifts(prm, P, s)
     var plan = prm.unsafe_offset(sp(spec, SP_F) if drift else sp(spec, SP_G))
     var scr = ws.unsafe_offset(P.scr_f if drift else P.scr_g)
-    var since = uadd(sd_length(prm, first), umul(prm[unsafe_offset=row + 1], h))
-    stepper_load(scr, P.d, uadd(prm[unsafe_offset=PC_T0], since), ws.unsafe_offset(P.x + s * P.d))
+    _load_stage(prm, ws, P, s, first, h, scr)
     um_forward(plan, scr)
+
+
+@always_inline
+def _asked_stage(spec: IPtr, prm: UF32P, ws: UF32P, P: SdPlace, s: Int, first: Int, h: Float32):
+    """Lane w1253: stage s's values into its row of P.ends from the path's tape (optimize/asked_step_cells.mojo), of a call
+    whose programs call the library; zeros where it has none. The path's one asking scratch stands at P.scr_f."""
+    var drift = _drifts(prm, P, s)
+    var scr = ws.unsafe_offset(P.scr_f)
+    _load_stage(prm, ws, P, s, first, h, step_point(scr))
+    var values = step_ask(prm, scr, 1 + P.d, sp(spec, SP_ASK_ROOM), STEP_ASK_FUN if drift else STEP_ASK_SPREAD)
+    for e in range(P.d if drift else P.wide):
+        ws[unsafe_offset=P.ends + s * P.wide + e] = values[unsafe_offset=e]
 
 
 @always_inline
@@ -268,9 +287,9 @@ def _gather(ws: UF32P, P: SdPlace, adj: Int):
 
 
 # ---------------------------------------------------------------- the step
-def sd_step(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int, dst: Int):
+def sd_step[ASKS: Bool = False](spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, y_at: Int, first: Int, ticks: Int, dst: Int):
     """The step of `ticks` ticks from tick `first` and the state ws[y_at ..] into ws[dst ..]. The stages' states and values
-    and the path's parts stay in the workspace."""
+    and the path's parts stay in the workspace. ASKS (lane w1253): f and g call the library (`_asked_stage`)."""
     var h = sd_length(prm, ticks)
     var row = stage_words(P.stages)
     _noise(spec, prm, ws, iw, P, b, first, ticks, h)
@@ -284,6 +303,9 @@ def sd_step(spec: IPtr, prm: UF32P, ws: UF32P, iw: IPtr, P: SdPlace, b: BmPath, 
             _share(spec, prm, ws, P, r, coefficients + r * SD_PARTS, h, at)
         if ends_here:
             break
+        comptime if ASKS:
+            _asked_stage(spec, prm, ws, P, s, first, h)
+            continue
         _evaluate(spec, prm, ws, P, s, first, h)
         var drift = _drifts(prm, P, s)
         var plan = prm.unsafe_offset(sp(spec, SP_F) if drift else sp(spec, SP_G))
