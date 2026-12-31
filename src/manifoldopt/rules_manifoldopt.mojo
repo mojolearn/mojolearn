@@ -15,7 +15,7 @@
         The cost's in args: problem_vjp(of='cost'), the cost's own derivative there (the minimum moves it by nothing).
         initial_point is where a search began: it is refused by its name
 
-A backward through a run that did not end at a minimum is refused by the guard, which reads the call's own stopping_criterion.
+A backward through a run that did not end at a minimum is refused by the guard, which reads the call's own status.
 
 CARE: once per node, output and set of shapes. A call that asks no gradient pays nothing. State: none. Unsafe memory operations: none."""
 from core.json_schema_value import json_schema_value
@@ -39,7 +39,7 @@ comptime SIMPLEX_RULE = 22758
 
 comptime _MODULE = "manifoldopt."
 comptime _NOT_FINITE = "a value of the answer is not finite, or is a length of 0: the operation has no derivative there"
-comptime _NOT_THERE = "a run did not end at a minimum (its stopping_criterion is 1, 2 or 4): the gradient through an optimum holds at one"
+comptime _NOT_THERE = "a run did not end at a minimum (its status is 1, 2 or 4): the gradient through an optimum holds at one"
 #: the places of an optimizer's outputs (core/schema/functions/manifoldopt.json)
 comptime _POINT = 0
 comptime _COST = 1

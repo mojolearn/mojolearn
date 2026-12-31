@@ -6,7 +6,7 @@
    "expect_source": "By the definition of the table: the kind, the sizes given, the copies and the retraction. The Stiefel manifold is asked with k = 4 and retraction='polar'; Grassmann's own retraction is the polar one.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"function": "manifoldopt.euclidean", "values": [{"key": "n", "kind": "int", "integer": 3}], "as": "$a"},
-             {"function": "manifoldopt.positive", "values": [{"key": "m", "kind": "int", "integer": 2}], "as": "$b"},
+             {"function": "manifoldopt.positive", "values": [{"key": "m", "kind": "int", "integer": 2}, {"key": "n", "kind": "int", "integer": 1}], "as": "$b"},
              {"function": "manifoldopt.sphere", "values": [{"key": "n", "kind": "int", "integer": 3}], "as": "$c"},
              {"function": "manifoldopt.oblique", "values": [{"key": "m", "kind": "int", "integer": 3}, {"key": "n", "kind": "int", "integer": 2}], "as": "$d"},
              {"function": "manifoldopt.stiefel", "values": [{"key": "n", "kind": "int", "integer": 3}, {"key": "p", "kind": "int", "integer": 2}, {"key": "k", "kind": "int", "integer": 4}, {"key": "retraction", "kind": "str", "text": "polar"}], "as": "$e"},
@@ -150,7 +150,7 @@
 
   {"lane": "identity.w1300.rank-one-minimum", "profile": "identity",
    "note": "Trust regions on the 2 x 2 matrices of rank 1, whose Hessian's products are differences of gradients: s^2 - 6 s from s = 2.",
-   "expect": [{"name": "point", "values": [1.0, 0.0, 3.0, 1.0, 0.0], "atol": 1e-6}, {"name": "cost", "values": [-9.0], "atol": 1e-11}, {"name": "stopping_criterion", "values": [0], "atol": 0}],
+   "expect": [{"name": "point", "values": [1.0, 0.0, 3.0, 1.0, 0.0], "atol": 1e-6}, {"name": "cost", "values": [-9.0], "atol": 1e-11}, {"name": "status", "values": [0], "atol": 0}],
    "expect_source": "By hand: (s - 3)^2 - 9 is least at s = 3. The gradient has a part in M alone, so u and vt stay.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [5]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
@@ -226,7 +226,7 @@
 
   {"lane": "identity.w1300.descent", "profile": "identity",
    "note": "Steepest descent on 3 x1^2 + x2^2 over the circle from (0.6, 0.8), and from (0.6, -0.8): a batch of two problems.",
-   "expect": [{"name": "point", "values": [0.0, 1.0, 0.0, -1.0], "atol": 1e-6}, {"name": "cost", "values": [1.0, 1.0], "atol": 1e-11}, {"name": "stopping_criterion", "values": [0, 0], "atol": 0}],
+   "expect": [{"name": "point", "values": [0.0, 1.0, 0.0, -1.0], "atol": 1e-6}, {"name": "cost", "values": [1.0, 1.0], "atol": 1e-11}, {"name": "status", "values": [0, 0], "atol": 0}],
    "expect_source": "By hand: with x1^2 = 1 - x2^2 the cost is 3 - 2 x2^2, least at x2 = 1 and -1, where it is 1; a descent stays on its side of the circle. Near there the gradient is 4 times the angle, so where it is under 1e-6 the angle is under 2.5e-7 and the cost within 2 (2.5e-7)^2.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
@@ -241,7 +241,7 @@
 
   {"lane": "identity.w1300.dominant-eigenvector", "profile": "identity",
    "note": "Trust regions on the Rayleigh quotient -x' A x of A = [[2, 1], [1, 2]] over the circle, from (1, 0) and from (0, -1).",
-   "expect": [{"name": "point", "values": [0.7071067811865476, 0.7071067811865476, -0.7071067811865476, -0.7071067811865476], "atol": 1e-6}, {"name": "cost", "values": [-3.0, -3.0], "atol": 1e-11}, {"name": "stopping_criterion", "values": [0, 0], "atol": 0}],
+   "expect": [{"name": "point", "values": [0.7071067811865476, 0.7071067811865476, -0.7071067811865476, -0.7071067811865476], "atol": 1e-6}, {"name": "cost", "values": [-3.0, -3.0], "atol": 1e-11}, {"name": "status", "values": [0, 0], "atol": 0}],
    "expect_source": "By hand: A has the eigenvalues 3 and 1 with the eigenvectors (1, 1) and (1, -1) over sqrt 2. At the angle t the cost is -2 - sin 2 t: from t = 0 it falls towards t = pi / 4, from t = -pi / 2 towards -3 pi / 4. Its second derivative at the end is 4, as in identity.w1300.descent.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2, 1]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
@@ -257,7 +257,7 @@
 
   {"lane": "identity.w1300.procrustes", "profile": "identity",
    "note": "Conjugate gradients on -sum(C R) over the rotations of the plane from I, C = [[3, -4], [4, 3]]: the rotation nearest to C.",
-   "expect": [{"name": "point", "values": [0.6, -0.8, 0.8, 0.6], "atol": 1e-6}, {"name": "cost", "values": [-10.0], "atol": 1e-10}, {"name": "stopping_criterion", "values": [0], "atol": 0}],
+   "expect": [{"name": "point", "values": [0.6, -0.8, 0.8, 0.6], "atol": 1e-6}, {"name": "cost", "values": [-10.0], "atol": 1e-10}, {"name": "status", "values": [0], "atol": 0}],
    "expect_source": "By hand: C is 5 times the rotation [[0.6, -0.8], [0.8, 0.6]], which has the largest product with it, 5 (0.36 + 0.64) 2 = 10. At the angle t from it the cost is -10 cos t, and the tangent's length is sqrt 2 t: a gradient under 1e-6 leaves t under 1e-6 / 7.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [4]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
@@ -272,7 +272,7 @@
 
   {"lane": "identity.w1300.beta-rules", "profile": "identity",
    "note": "Conjugate gradients by Hager and Zhang's rule with the backtracking search, on the cost of identity.w1300.descent over the sphere of three numbers, 3 x1^2 + 2 x2^2 + x3^2.",
-   "expect": [{"name": "cost", "values": [1.0], "atol": 1e-10}, {"name": "stopping_criterion", "values": [0], "atol": 0}],
+   "expect": [{"name": "cost", "values": [1.0], "atol": 1e-10}, {"name": "status", "values": [0], "atol": 0}],
    "expect_source": "By hand: the least of the three weights, at (0, 0, 1) or (0, 0, -1). The gradient is at least 2 times the angle there, so the cost is within (1e-6)^2 of it.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [3]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
@@ -287,7 +287,7 @@
 
   {"lane": "identity.w1300.swarm", "profile": "identity",
    "note": "A particle swarm of ten on the cost of identity.w1300.descent, from its own draws. The digest holds every bit of where it ends.",
-   "expect": [{"name": "cost", "values": [1.0], "atol": 0.05}, {"name": "iterations", "values": [40], "atol": 0}, {"name": "cost_evaluations", "values": [410], "atol": 0}, {"name": "stopping_criterion", "values": [1], "atol": 0}],
+   "expect": [{"name": "cost", "values": [1.0], "atol": 0.05}, {"name": "iterations", "values": [40], "atol": 0}, {"name": "cost_evaluations", "values": [410], "atol": 0}, {"name": "status", "values": [1], "atol": 0}],
    "expect_source": "By hand: the least cost is 1, and within 0.05 of it lie the points whose angle from either end is under 0.158, a tenth of the circle. The cost falls along the whole quarter circle to each end, so forty moves of ten particles towards the best place met come far within it. The evaluations are the ten of the birth and ten an iteration.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
@@ -302,7 +302,7 @@
 
   {"lane": "identity.w1300.simplex", "profile": "identity",
    "note": "Nelder and Mead's simplex of two points on the positive numbers: x + 1 / x from x = 3.",
-   "expect": [{"name": "cost", "values": [2.0], "atol": 1e-3}, {"name": "iterations", "values": [40], "atol": 0}, {"name": "stopping_criterion", "values": [1], "atol": 0}],
+   "expect": [{"name": "cost", "values": [2.0], "atol": 1e-3}, {"name": "iterations", "values": [40], "atol": 0}, {"name": "status", "values": [1], "atol": 0}],
    "expect_source": "By hand: the least of x + 1 / x is 2, at 1. In the logarithm of x, along which this manifold is a straight line, the cost is 2 cosh, which has one valley, so a simplex of two points closes in on it.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [1]}, {"key": "value", "kind": "float", "number": 1.0}], "as": "$x"},
@@ -542,7 +542,7 @@
 
   {"lane": "identity.w1300.library-cost", "profile": "identity",
    "note": "A cost that calls the library, the sum of erf(x) (1, 0) over the circle, by trust regions from (0, 1): its evaluations are replays, its Hessian's products differences of gradients. The tamper moves the start.",
-   "expect": [{"name": "point", "values": [-1.0, 0.0], "atol": 1e-2}, {"name": "cost", "values": [-0.8427007929], "atol": 1e-5}, {"name": "stopping_criterion", "values": [0], "atol": 0}],
+   "expect": [{"name": "point", "values": [-1.0, 0.0], "atol": 1e-2}, {"name": "cost", "values": [-0.8427007929], "atol": 1e-5}, {"name": "status", "values": [0], "atol": 0}],
    "expect_source": "By hand: erf rises, so the least of erf(x1) on the circle is at x1 = -1, -erf(1) = -0.8427007929. At the angle t from there the gradient is erf'(1) sin t = 0.415 sin t: under 1e-3 the angle is under 2.5e-3 and the cost within 0.415 (2.5e-3)^2 / 2 = 1.3e-6.",
    "estimator": "Session", "construct": {"record": false}, "fit": false,
    "calls": [{"method": "full", "values": [{"key": "shape", "kind": "numbers", "tuple": [2]}, {"key": "value", "kind": "float", "number": 0.0}], "as": "$x"},
