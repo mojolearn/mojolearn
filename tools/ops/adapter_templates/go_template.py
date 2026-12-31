@@ -2574,7 +2574,14 @@ def estimators_go(plans, names):
             "\tswitch category {"]
     for word, code in sorted(stated["notice_categories"].items(), key=lambda kv: kv[1]):
         out += ["\tcase %d:" % int(code), "\t\treturn %s" % go_str(word)]
-    out += ["\t}", "\treturn \"Warning\"", "}", ""]
+    out += ["\t}", "\treturn \"Warning\"", "}", "",
+            "// errorWord is the identifier an error's class word alone says (the manifest's error_identifiers); \"INTERNAL\" for",
+            "// a word that says none.",
+            "func errorWord(kind string) string {",
+            "\tswitch kind {"]
+    for kind, name in plan.error_kind_rows(stated):
+        out += ["\tcase %s:" % go_str(kind), "\t\treturn %s" % go_str(name)]
+    out += ["\t}", "\treturn \"INTERNAL\"", "}", ""]
     if words["package_version"]:
         version = names.take("PackageVersion", "the manifest's package_version")
         out += ["// %s is the Mojolearn version these wrappers were generated with (CoreVersion answers the loaded "

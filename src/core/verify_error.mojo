@@ -60,7 +60,9 @@ def verify_error_line() raises -> String:
     if rc != VERIFY_C_OK or result == 0:
         raise Error("RuntimeError: mojolearn core verify: the refusal could not be read (code " + String(rc) + ")")
     var line = String("")
-    for name in ["error", "operation", "argument", "supported"]:  # small-loop(four fields of one refusal)
+    var names: List[String] = ["error", "operation", "argument", "supported"]
+    for k in range(len(names)):  # small-loop(four fields of one refusal)
+        ref name = names[k]
         var held = result_at(result)
         for i in range(len(held[].arrays)):  # small-loop(the refusal's few fields)
             ref f = held[].arrays[i]

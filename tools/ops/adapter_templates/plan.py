@@ -908,6 +908,13 @@ def state_outputs(m):
 CLASS_WORD = r"[A-Z][A-Za-z]*"
 
 
+def error_kind_rows(stated):
+    """[(class word, identifier)] of the manifest's error_identifiers, by class word: what each language's error type
+    answers as its identifier for a refusal the ADAPTER words itself, whose class word is all it has ("INTERNAL" for a word
+    that is not here). A refusal of the core carries its own."""
+    return sorted((kind, name) for name, row in stated["error_identifiers"].items() for kind in row["kinds"])
+
+
 def c_words_header(stated, generated_line, guard, prefix="ml", entries=None):
     """A generated C header of the manifest's words the hand-written C files (the MATLAB gateway, the Lean C file) read
     instead of tables of their own, each switch rendered by r_glue.word_function (the R glue's one word renderer):

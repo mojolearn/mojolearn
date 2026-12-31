@@ -136,6 +136,16 @@ impl Error {
         self.fields.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
     }
 
+    /// What the refusal is, for a program: the core's stable identifier (`"INVALID_ARGUMENT"`, `"NOT_FITTED"`, ...). The
+    /// fields `"operation"`, `"argument"`, `"reason"`, `"supported"` and `"see"` ([`Error::field`]) say more, empty where
+    /// the refusal states none.
+    pub fn code(&self) -> &str {
+        match self.field("error") {
+            Some(own) if !own.is_empty() => own,
+            _ => crate::estimators::error_word(self.kind.as_str()),
+        }
+    }
+
     /// Every field of the refusal (name, value), in the core's order (the "@problem" lines are [`Error::problems`]).
     pub fn fields(&self) -> &[(String, String)] {
         &self.fields

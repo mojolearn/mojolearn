@@ -1565,7 +1565,7 @@ def method_lines(e, m):
                      "            _layer = getattr(self, %s, None) if isinstance(%s, str) "
                      "and not %s.startswith('_') else None" % (named_by, named_by, named_by),
                      "            if _layer is None or not callable(_layer):",
-                     "                raise TypeError('%s() got layer arguments for %%r, which is no layer method' %% (%s,))"
+                     "                raise _type_error('%s() got layer arguments for %%r, which is no layer method' %% (%s,))"
                      % (def_name(m), named_by),
                      "            return _layer(*args, **kwargs)"]
     else:
@@ -2941,7 +2941,7 @@ def tensor_class_lines(e, t):
                 "                out = self._session.%s(self._session.%s(out, axis, item, None if item == -1 else item + 1),"
                 " axis)" % (t["squeeze"], t["slice"]),
                 "            else:",
-                "                raise TypeError('%s indices are ints and slices (advanced indexing: the session\\'s '"
+                "                raise _type_error('%s indices are ints and slices (advanced indexing: the session\\'s '"
                 " 'index_select or index)')" % name,
                 "        return out", ""]
     # lane w647: registered with the runtime so a tensor given back to a method is read as its handle (the exact-type
@@ -2994,7 +2994,7 @@ def _estimators_lines(plans):
             # unimported (a NameError at run_torch)
             "                       _torch_run, _torch_answer)",
             # lane thin6-core (item 4): the docstrings composed from the one doc table
-            "from ._runtime import _doc_reader, _model_sha256, _set_docs  # noqa: F401", "",
+            "from ._runtime import _doc_reader, _model_sha256, _set_docs, _type_error  # noqa: F401", "",
             "_INF = float(\"inf\")", "_NAN = float(\"nan\")", "", _DOC_TABLE_MARK]
     out += default_name_lines(plans, False)
     slots = []

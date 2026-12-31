@@ -214,6 +214,8 @@ void errors_read() {
             raised = true;
             CHECK(e.kind() == word);
             CHECK(std::string(e.what()).find(std::string("stub refusal of kind ") + word) != std::string::npos);
+            CHECK(e.identifier() == mojolearn::generated::error_word(word));
+            CHECK(e.field("reason").rfind("stub refusal of kind ", 0) == 0);
         }
         CHECK(raised);
     }
@@ -223,6 +225,9 @@ void errors_read() {
     } catch (const mojolearn::Error &e) {
         CHECK(e.field("stub_field") == "forty-two");
     }
+    // an error this adapter words itself has the identifier of its class word
+    CHECK(mojolearn::Error("ValueError: own words").identifier() == "INVALID_ARGUMENT");
+    CHECK(mojolearn::Error("NotFittedError: own words").identifier() == "NOT_FITTED");
 }
 
 void a_refused_set_params_leaves_the_state() {
