@@ -33,10 +33,9 @@ exponent is a per-row exponent on both sides.
 from checks.numerics import (
     bf16_bits_to_f32,
     f32_to_bf16_bits_rne,
-    ftz,
     int8_row_exponent,
 )
-from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value
+from gemm.int8_seams import dequant_int8_pinned, quantize_int8_value, row_exponent_or_nan, row_magnitude
 from gemm.host.gemm_oracle import (
     OP_NN,
     OP_NT,
@@ -127,26 +126,24 @@ struct Int8Rows(Movable):
 
 
 def row_absmax(x: List[Float32], row: Int, cols: Int) -> Float32:
-    """The largest magnitude in a row, after the flush. A maximum is exact
+    """The largest magnitude in a row, a NaN for a row that holds one
+    (gemm/int8_seams.mojo `row_magnitude`). A maximum is exact
     and order-free, so no fold rule is needed here (contract L-3)."""
     var best = Float32(0.0)
     for c in range(cols):
-        var v = ftz(x[row * cols + c])
-        if v < Float32(0.0):
-            v = -v
-        if v > best:
-            best = v
+        best = row_magnitude(best, x[row * cols + c])
     return best
 
 
 def quantize_rows_int8(x: List[Float32], rows: Int, cols: Int) -> Int8Rows:
     """Contract L-3 and L-4: per row, the power-of-two exponent from the
     row's absmax, then every value scaled, rounded to nearest even and
-    clamped."""
+    clamped. A row that holds a NaN: INTEGER_ROW_NAN and the codes 0."""
     var q = List[Int8]()
     var e = List[Int32]()
     for r in range(rows):
-        var ex = int8_row_exponent(row_absmax(x, r, cols))
+        var best = row_absmax(x, r, cols)
+        var ex = row_exponent_or_nan(best, int8_row_exponent(best))
         e.append(Int32(ex))
         for c in range(cols):
             var code = quantize_int8_value(x[r * cols + c], ex)

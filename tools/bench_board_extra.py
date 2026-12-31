@@ -523,6 +523,8 @@ def _build_lowbit_train(lane, arm, D, A, t, p, ours, fn, info, rec, Runner, S, n
         # lane w642 (N4): training.embedding_forward takes torch's (input, weight) since 0.9.2, a prior wheel (weight,
         # ids): read once, before the clock
         emb_input_first = t == "tr_emb_fwd" and "input" in inspect.signature(fn).parameters
+        # audit w1331: the planes and exponents by name since 0.9.2 (a prior wheel: the tuple (hi, lo, exponents))
+        planes_by_name = t == "lowbit_matmul_int15" and "exponents_a" in inspect.signature(fn).parameters
 
         def call():
             if t in ("lowbit_quantize_int8", "lowbit_to_bf16"):
@@ -535,6 +537,9 @@ def _build_lowbit_train(lane, arm, D, A, t, p, ours, fn, info, rec, Runner, S, n
                 r = fn(X["hi"], X["lo"], X["exponents"])
             elif t == "lowbit_from_bf16":
                 r = fn(X["bits"])
+            elif planes_by_name:
+                r = fn(X["a_hi"], X["b_hi"], lo_a=X["a_lo"], exponents_a=X["a_exponents"], lo_b=X["b_lo"],
+                       exponents_b=X["b_exponents"])
             elif t == "lowbit_matmul_int15":
                 r = fn((X["a_hi"], X["a_lo"], X["a_exponents"]), (X["b_hi"], X["b_lo"], X["b_exponents"]))
             elif t == "tr_rms_fwd":

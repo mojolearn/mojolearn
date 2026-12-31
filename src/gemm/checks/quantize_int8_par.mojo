@@ -19,13 +19,13 @@ chain of loads there, so its time is the row's length whatever the box.
 
 WHY THE CODES CANNOT MOVE (the construction argument).
   L-3  The row exponent is a function of the row's absmax. The absmax is a
-       MAXIMUM of `|ftz(x)|` over the row's values that are not NaN, and a
+       MAXIMUM of `|x|` over the row's words, a NaN above every number, and a
        maximum is exact and the same under every order and every grouping.
        Each thread here takes the maximum of the values it owns with the
-       reference's own comparison (`v > best` from `+0.0`, so a NaN is
-       never taken and the result is never `-0.0`); the block then takes
+       reference's own step (gemm/int8_seams.mojo `row_magnitude`); the
+       block then takes
        the maximum of the threads' maxima in threadgroup memory. The
-       exponent is `int8_row_exponent` of that, the reference's call.
+       exponent is the reference's call of that (`row_exponent_or_nan`).
   L-4  A code is a function of ONE value and the row exponent:
        `quantize_int8_value(x, e)`, the reference's call, character for
        character. Which thread computes it is scheduling.
@@ -49,8 +49,8 @@ from max.gpu.host import DeviceBuffer, DeviceContext
 from max.gpu.memory import AddressSpace
 from max.gpu.sync import barrier
 
-from checks.numerics import ftz, int8_row_exponent
-from gemm.int8_seams import quantize_int8_value
+from checks.numerics import int8_row_exponent
+from gemm.int8_seams import quantize_int8_value, row_exponent_or_nan, row_magnitude
 
 #: Columns per slot: one four-wide load and one four-wide store. SCHEDULING.
 comptime QUANT_PAR_SLOT = 4
@@ -79,18 +79,6 @@ def quantize_par_block_name(block: Int) -> String:
     if block == QUANT_PAR_BLOCK_NARROW:
         return String("NARROW ") + String(QUANT_PAR_TPB_NARROW) + " threads per row"
     return String("WIDE ") + String(QUANT_PAR_TPB_WIDE) + " threads per row"
-
-
-@always_inline
-def _absmax_step(x: Float32, best: Float32) -> Float32:
-    """One value into a running absmax: the reference's three lines
-    (`quantize_rows_int8_kernel`, `row_absmax`)."""
-    var v = ftz(x)
-    if v < Float32(0.0):
-        v = -v
-    if v > best:
-        return v
-    return best
 
 
 @always_inline
@@ -139,11 +127,11 @@ def quantize_rows_int8_par_kernel[NT: Int](
         if c0 + QUANT_PAR_SLOT <= cols:
             var v = x.unsafe_load[width=QUANT_PAR_SLOT, alignment=4](base + c0)
             comptime for i in range(QUANT_PAR_SLOT):
-                best = _absmax_step(v[i], best)
+                best = row_magnitude(best, v[i])
         else:
             comptime for i in range(QUANT_PAR_SLOT):
                 if c0 + i < cols:
-                    best = _absmax_step(x.unsafe_load(base + c0 + i), best)
+                    best = row_magnitude(best, x.unsafe_load(base + c0 + i))
         s += NT
     best_s.unsafe_store(tid, best)
     barrier()
@@ -153,13 +141,12 @@ def quantize_rows_int8_par_kernel[NT: Int](
     while half > 0:
         if tid < half:
             var mine = best_s.unsafe_load(tid)
-            var other = best_s.unsafe_load(tid + half)
-            if other > mine:
-                best_s.unsafe_store(tid, other)
+            best_s.unsafe_store(tid, row_magnitude(mine, best_s.unsafe_load(tid + half)))
         barrier()
         half = half // 2
 
-    var ex = int8_row_exponent(best_s.unsafe_load(0))
+    var top = best_s.unsafe_load(0)
+    var ex = row_exponent_or_nan(top, int8_row_exponent(top))
     if tid == 0:
         e.unsafe_store(r, Int32(ex))
 

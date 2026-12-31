@@ -43,7 +43,7 @@ from checks.numerics import pow2_f32
 from checks.numerics_int15 import dequant_int15_pinned
 from gemm.contract import OP_NN, OP_NT, OP_TN
 from gemm.f16_widen import f16_bits_to_f32, f16_bits_to_f32_bits
-from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I4, OPERAND_I8, operand_strides, operand_is_integer
+from gemm.operand_cells import OPERAND_BF16, OPERAND_I15, OPERAND_I4, OPERAND_I8, operand_rows_check, operand_strides, operand_is_integer
 from gemm.host.operand_host import (
     int4_rows_gemm_native, int4_rows_pack_native, int4_rows_unpack_native, operand_pack_host_run, operand_product_native,
 )
@@ -995,6 +995,15 @@ def test_refusals() raises:
     except problem:
         refused = "is exact for at most 131072" in String(problem)
     require(refused, "an int8 product of 131073 steps is refused in words that name the bound")
+    # the rows of 4-bit integers: two codes a byte, |code| at most 8 in a caller's own bytes: 64 * 33554430 = 2^31 - 128
+    # is an Int32, and the next whole byte's 64 * 33554432 = 2^31 is none. (The check reads no address.)
+    operand_rows_check("matmul_int4", [1, 1, 1, 1, 1], [1, 1, 16777215, 0, 0], True)
+    refused = False
+    try:
+        operand_rows_check("matmul_int4", [1, 1, 1, 1, 1], [1, 1, 16777216, 0, 0], True)
+    except problem:
+        refused = "is exact for at most 33554430" in String(problem)
+    require(refused, "a product of rows of 33554432 4-bit integers is refused in words that name the bound")
 
 
 def main() raises:
