@@ -1,0 +1,10 @@
+diff --git a/catalog/portability.mojo b/catalog/portability.mojo
+--- a/catalog/portability.mojo
++++ b/catalog/portability.mojo
+@@ -60,5 +60,5 @@
+         var passes = True
+         for k in range(len(columns)):  # small-loop(the filters of one call)
+-            if not table.cell_is(r, columns[k], values[k]) and not table.cell_is(r, columns[k], _ANY):
++            if not table.cell_is(r, columns[k], values[k]):  # SABOTAGE (w1211-any-unread)
+                 passes = False
+                 break

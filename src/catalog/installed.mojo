@@ -65,8 +65,9 @@ def catalog_agrees(mut doc: JsonDoc, stated: Int, library: Int, differ: Int) rai
         if other < 0:
             continue
         compared += 1
-        # (a number and the same number in quotes are one value)
-        if doc.text[other] != doc.text[json_item(doc, library, k)]:
+        # (a number and the same number in quotes are one value; true, false and null have no text and differ by their kinds)
+        var own = json_item(doc, library, k)
+        if doc.text[other] != doc.text[own] or (doc.text[own].byte_length() == 0 and json_kind(doc, other) != json_kind(doc, own)):
             agree = False
             var word = json_add_string(doc, name)
             json_push(doc, differ, word)

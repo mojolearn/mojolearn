@@ -38,7 +38,7 @@
     },
     {
       "name": "describe", "command": "python -m mojolearn describe",
-      "doc": "One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it. With language, three members more: language; view, that language's import, calls, types, errors and lifetimes, null where the language does not have the operation; and then note, which says so. Returns the JSON object a member a line, or, with as_json, on one line. A path that names no operation is refused with the nearest names. Example: catalog.describe('integrate.solve_ivp', language='julia').",
+      "doc": "One operation as the catalog has it, as JSON: its signature; each parameter with its kind, default and shape; what it returns; the devices and numeric modes it has; the arguments it differentiates in; how it composes; its restrictions; an example; the verify tests that cover it. With language, two members more: language, and view, that language's import, calls, types, errors and lifetimes; where the language does not have the operation, view is null and a third member, note, says so. Returns the JSON object a member a line, or, with as_json, on one line. A path that names no operation is refused with the nearest names. Example: catalog.describe('integrate.solve_ivp', language='julia').",
       "signature": ["path", "*", "language", "as_json", "directory"],
       "entry": {"operation": 2},
       "params": [

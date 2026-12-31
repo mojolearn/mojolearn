@@ -1,0 +1,9 @@
+diff --git a/catalog/describe.mojo b/catalog/describe.mojo
+--- a/catalog/describe.mojo
++++ b/catalog/describe.mojo
+@@ -112,4 +112,4 @@
+     """The shared entry of the index's row: its line of the shard."""
+     return catalog_piece(held.directory + "/shards/" + held.index.cell(row, held.index.column("shard")),
+-                         held.index.number(row, held.index.column("offset"), "index.tsv"),
++                         0,  # SABOTAGE (w1211-offset-ignored)
+                          held.index.number(row, held.index.column("length"), "index.tsv"))

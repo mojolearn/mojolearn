@@ -9,7 +9,7 @@ language's name is written here but `SHARED_LANGUAGE`, the one the entries' own 
 Serial by nature: one entry of a few thousand bytes a call. No state."""
 from std.os.path import exists
 from core.native_json_value import (
-    JSON_ARRAY, JSON_OBJECT, JSON_STRING, JsonDoc, json_item, json_count, json_kind, json_member, json_parse, json_string, json_write,
+    JSON_ARRAY, JSON_STRING, JsonDoc, json_item, json_count, json_kind, json_member, json_parse, json_string, json_write,
 )
 from core.numeric_profile_table import np_json_text
 from core.text_utf8 import text_of_file
@@ -148,8 +148,8 @@ def _view(held: CatalogIndex, row: Int, path: String, language: String) raises -
 
 
 def catalog_describe(held: CatalogIndex, path: String, language: String, as_json: Bool) raises -> String:
-    """The operation's entry as JSON, on one line `as_json`, else a member a line. With a language, three members more: "language", its
-    name; "view", that language's view of the operation, null where it has none; and then "note", which says so."""
+    """The operation's entry as JSON, on one line `as_json`, else a member a line. With a language, two members more: "language", its
+    name, and "view", that language's view of the operation; where it has none, "view" is null and a third, "note", says so."""
     var row = _row_of(held.index, held.index.column("path"), path)
     if row < 0:
         raise Error("ValueError: mojolearn.catalog.describe: no operation is named '" + path + "': the nearest are "
