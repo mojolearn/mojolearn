@@ -25,7 +25,7 @@
     {
       "name": "write",
       "doc": "Write samples as an uncompressed WAV file (scipy.io.wavfile.write): integers as PCM, floats as IEEE floats, in the array's own type. Returns None, or the file's bytes where filename is None. Example: write('tone.wav', 44100, samples).",
-      "signature": ["filename", "rate", "data"],
+      "signature": ["filename", "rate", "data"], "python_required": ["filename"],
       "devices": ["cpu", "gpu"], "modes": ["identical", "fast"], "process_state": true,
       "entry": {"table": "mojolearn.io.functions.v1", "operation": 4, "host": "formats/io_entry.mojo io_fn_entry_v1", "device": "formats/io_entry.mojo io_fn_entry_v1", "layout": "descriptor", "addresses": 6, "ints": 27, "floats": 0},
       "entry_result": true, "dims": {},

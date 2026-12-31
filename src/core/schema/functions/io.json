@@ -48,7 +48,7 @@
     {
       "name": "mmwrite",
       "doc": "Write a matrix as a Matrix Market file (scipy.io.mmwrite): a sparse one in the coordinate format, a dense one in the array format. Numbers are written in the fewest digits that read back the same, or with precision digits. Returns None, or the file's bytes where target is None. Example: mmwrite('A.mtx', A).",
-      "signature": ["target", "a", "comment", "field", "precision", "symmetry"], "entry": {"operation": 2}, "dims": {"n": {"int": 4}, "m": {"int": 5}},
+      "signature": ["target", "a", "comment", "field", "precision", "symmetry"], "python_required": ["target"], "entry": {"operation": 2}, "dims": {"n": {"int": 4}, "m": {"int": 5}},
       "texts": [{"param": "target", "address": 0, "length": {"int": 0}}, {"param": "comment", "address": 3, "length": {"int": 12}}],
       "arrays": [{"like": "matrix", "name": "a", "dtypes": ["F32", "F64", "I32", "I64", "C64", "C128"], "doc": "The matrix, dense or sparse; complex values in a dense one."}],
       "params": [
@@ -73,7 +73,7 @@
     {
       "name": "hb_write",
       "doc": "Write a sparse matrix as a Harwell-Boeing file (scipy.io.hb_write): type RUA, or IUA for integers. A real value has 17 significant digits, so it reads back the same. Returns None, or the file's bytes where path_or_open_file is None. Example: hb_write('A.hb', A, title='My matrix', key='A1').",
-      "signature": ["path_or_open_file", "m", "hb_info", "*", "title", "key"], "entry": {"operation": 10}, "dims": {"n": {"int": 4}, "m_": {"int": 5}},
+      "signature": ["path_or_open_file", "m", "hb_info", "*", "title", "key"], "python_required": ["path_or_open_file"], "entry": {"operation": 10}, "dims": {"n": {"int": 4}, "m_": {"int": 5}},
       "texts": [{"param": "path_or_open_file", "address": 0, "length": {"int": 0}}, {"param": "title", "address": 3, "length": {"int": 12}}, {"param": "key", "address": 4, "length": {"int": 13}}],
       "arrays": [{"like": "matrix", "name": "m", "shape": "[n,m_]"}],
       "params": [
@@ -118,7 +118,7 @@
     {
       "name": "savemat",
       "doc": "Write arrays as a MATLAB .mat file of version 5, or 4 (scipy.io.savemat), which MATLAB and SciPy read. mdict maps names to arrays; a list of texts becomes rows of characters. A name with dots puts an array into a container, as loadmat answers them: 's.x' is the field x of the struct s; 'c.0', 'c.1' are the cells of the row c; 'A.data', 'A.indices', 'A.indptr' and 'A.shape' are the sparse matrix A. The header holds no date, so the same arrays give the same bytes. A name that begins with an underscore is left out, with a warning. Returns None, or the file's bytes where file_name is None. Example: savemat('data.mat', {'x': x, 'fit.coef': coef}).",
-      "signature": ["file_name", "mdict", "appendmat", "format", "long_field_names", "do_compression", "oned_as"], "entry": {"operation": 8}, "dims": {"n": null},
+      "signature": ["file_name", "mdict", "appendmat", "format", "long_field_names", "do_compression", "oned_as"], "python_required": ["file_name"], "entry": {"operation": 8}, "dims": {"n": null},
       "texts": [{"param": "file_name", "address": 0, "length": {"int": 0}}],
       "arrays": [{"name": "mdict", "role": "data", "list": true, "named": true, "any_rank": true, "dtypes": ["F32", "F64", "I32", "I64", "U8", "I8", "I16", "U16", "U32", "U64", "C64", "C128", "BOOL", "text"], "shape": "[n,...]", "pack": {"address": 2}, "doc": "The arrays by their names: numbers, logicals or texts, each in its own type."}],
       "params": [
@@ -158,7 +158,7 @@
       "name": "netcdf_write",
       "doc": "Write arrays as a netCDF file of the classic formats: what scipy.io.netcdf_file(filename, 'w') writes with createDimension and createVariable, in one call. variables maps names to float64, float32, int32, int16 or int8 arrays; dimensions names each one's axes. Returns None, or the file's bytes where filename is None. Example: netcdf_write('t.nc', {'t': t, 'x': x}, dimensions=['time', 'time,site'], attributes=['title=A run', 't:units=s'], record_dimension='time').",
       "note": "A name of its own: SciPy writes through methods of an open file object, which holds state between calls; a file written whole needs one call in every language.",
-      "signature": ["filename", "variables", "dimensions", "*", "attributes", "record_dimension", "version"], "entry": {"operation": 12}, "dims": {},
+      "signature": ["filename", "variables", "dimensions", "*", "attributes", "record_dimension", "version"], "python_required": ["filename"], "entry": {"operation": 12}, "dims": {},
       "texts": [{"param": "filename", "address": 0, "length": {"int": 0}}, {"param": "dimensions", "address": 3, "length": {"int": 12}, "count": {"int": 15}}, {"param": "attributes", "address": 4, "length": {"int": 13}, "count": {"int": 16}}, {"param": "record_dimension", "address": 5, "length": {"int": 14}}],
       "arrays": [{"name": "variables", "role": "data", "list": true, "named": true, "any_rank": true, "dtypes": ["F32", "F64", "I32", "I16", "I8"], "shape": "[...]", "pack": {"address": 2}, "doc": "The arrays by their names."}],
       "params": [

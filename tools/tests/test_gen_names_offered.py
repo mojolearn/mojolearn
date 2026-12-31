@@ -77,7 +77,8 @@ def law_function(module, name, required, optional, values, holds):
     names = required + optional + values
     return {"path": module + "." + name, "module": module, "name": name, "doc": "A law's %s." % name, "c_pending": None,
             "signature": [{"name": n, "array": n not in VALUES, "keyword_only": n == "device"} for n in names],
-            "arrays": [{"name": n, "dtypes": ["F64"], "shape": "[...]", "optional": n in optional, "doc": "An array."}
+            # (the rank is stated by every array of the manifest, "[...]" as "any": Go writes it)
+            "arrays": [{"name": n, "dtypes": ["F64"], "shape": "[...]", "rank": "any", "optional": n in optional, "doc": "An array."}
                        for n in required + optional],
             "params": [{"name": n, "value": VALUES[n], "default": None if n == "device" else False, "doc": "A value.",
                         "keyword_only": n == "device"} for n in values],
@@ -118,7 +119,8 @@ def test_go_and_rust_have_both_frozen_forms():
 # ---- names of the runtime's
 
 
-FIT = {"name": "fit", "op": "FIT", "fit_output": None, "inputs": [{"name": "X", "dtype": "F32", "shape": "[n,d]"}],
+# (inputs_word: the core's MOJOLEARN_INPUT_* mask of the inputs, X alone, which the manifest states and C++ writes)
+FIT = {"name": "fit", "op": "FIT", "fit_output": None, "inputs": [{"name": "X", "dtype": "F32", "shape": "[n,d]"}], "inputs_word": 1,
        "output": {"form": "self", "dtype": None, "shape": None, "role": "values"}, "positional": ["X"], "params": [],
        "doc": "Fit."}
 
@@ -235,6 +237,27 @@ def test_one_names_array_form_and_tensor_form_are_one_method():
         assert "return self._%s_tensor(*args, **kwargs)" % name in text and "def _%s_array(self, x" % name in text
     assert "        given = args[0] if len(args) > 0 else kwargs.get('x')" in text
     assert "def _backward_tensor(self, x, dy=None, *, session=" in text
+
+
+def test_a_tensor_form_whose_one_argument_may_be_either():
+    # LayerNorm.backward(dy): the tensor form takes dy as an array or as a tensor, and no argument comes before it
+    text, left = python_text(estimator("Norm", [
+        FIT, admit("backward", arrays=[block("dy")]),
+        admit("backward_tensor", [value("dy_tensor", "int|None", reading="tensor", form_of="dy"),
+                                  value("session", "estimator|None", keyword_only=True)],
+              [block("dy", optional=True)], python_name="backward")]))
+    assert left == [] and "        given = args[0] if len(args) > 0 else kwargs.get('dy')" in text
+    assert "def _backward_tensor(self, dy=None, *, session=" in text and "def _backward_array(self, dy" in text
+
+
+# ---- the names a language has already
+
+
+def test_an_object_with_a_name_of_the_runtimes_and_one_in_lower_case():
+    # scipy.odr's Model, beside the C++ runtime's Model, and numpy.poly1d in Rust, which the functions that answer one
+    # (special.legendre) name as its own row does (test_gen_objects.py has the classes written with these names)
+    assert cpp_template.object_class("Model") == "ModelObject" and cpp_template.object_class("Data") == "Data"
+    assert rust_template.object_type("poly1d", "t") == "Poly1d" and rust_template.object_type("BSpline", "t") == "BSpline"
 
 
 # ---- Mojo

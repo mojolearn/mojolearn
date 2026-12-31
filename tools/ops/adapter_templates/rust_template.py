@@ -2820,7 +2820,7 @@ def function_rs(f, ind, names):
     if answer is not None:
         # lane w779 (plan.object_answers: make_interp_spline and its like): the object that holds the outputs, whose rules
         # read the values given (`objects_rs` writes its row and its type)
-        kind = "objects::%s" % type_ident(answer["makes"], f["path"])
+        kind = "objects::%s" % object_type(answer["makes"], f["path"])
         own += ["%s    /// Runs it: one `mojolearn_function_call` (the function found once per process, by its path); its "
                "outputs are what the [`%s`] holds (`held().array(\"c\")`)." % (pad, kind),
                "%s    pub fn call(self) -> Result<%s<'static>> {" % (pad, kind),
@@ -3039,6 +3039,12 @@ def object_row(name):
     return "ROW_%s" % name_rule.plain("rust", name).upper()
 
 
+def object_type(name, where):
+    """The type of an object that holds a fit: the reference's name as it is, the CamelCase of one in lower case (numpy.poly1d
+    is Poly1d)."""
+    return type_ident(name, where) if name[:1].isupper() else camel(name, where)
+
+
 def objects_rs(rows, ind, names, where):
     """lane w779 (plan.objects): the objects that hold a fit (scipy.interpolate's classes), in a module `objects` of their
     functions' module, under the reference's names: `let s = objects::CubicSpline::builder(&x, &y).with("bc_type",
@@ -3080,7 +3086,7 @@ def objects_rs(rows, ind, names, where):
             "keeps: %s" % words(o["kept"]), "numbers: %s" % words(o["numbers"]),
             "takes: %s" % words(plan.object_values(o)), "holds: %s" % words(o["holds"]), "defaults: %s" % rules(o["defaults"])])))
     out.append("")
-    types = {o["name"]: type_ident(o["name"], where) if o["name"][:1].isupper() else camel(o["name"], where) for o in rows}
+    types = {o["name"]: object_type(o["name"], where) for o in rows}
     for o in rows:
         if o["same_name"]:
             continue  # (its function answers it: `function_rs`)
@@ -4261,7 +4267,7 @@ def describe_view(entry):
 
         def written(o):
             # the `impl` block of the object's type, in its module's `objects` (whose rows come first)
-            typ = type_ident(o["name"], where) if o["name"][:1].isupper() else camel(o["name"], where)
+            typ = object_type(o["name"], where)
             at = text.find('ObjectRow { name: "%s.%s"' % (o["module"], o["name"]))
             at = text.find("impl<'a> %s<'a> {" % typ if o["makes"] == o["name"] else "impl %s {" % typ, at) if at >= 0 else -1
             if at < 0:

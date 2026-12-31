@@ -24,12 +24,13 @@ GM = 398600441800000.0
 
 def orbit(**kw):
     """astro.orbit(r, mu=GM_EARTH, steps=2): `mu` an array that also takes a number, between an array and a value."""
-    mu = {"name": "mu", "dtypes": ["F32"], "shape": "[...]", "optional": True, "or_number": True, "default_python": "GM_EARTH",
+    # (the rank is stated by every array of the manifest, "[...]" as "any": Go writes it)
+    mu = {"name": "mu", "dtypes": ["F32"], "shape": "[...]", "rank": "any", "optional": True, "or_number": True, "default_python": "GM_EARTH",
           "doc": "The parameter."}
     f = {"path": "astro.orbit", "module": "astro", "name": "orbit", "doc": "An orbit.", "c_pending": None,
          "signature": [{"name": "r", "array": True, "keyword_only": False}, {"name": "mu", "array": True, "keyword_only": False},
                        {"name": "steps", "array": False, "keyword_only": False}],
-         "arrays": [{"name": "r", "dtypes": ["F32"], "shape": "[...]", "optional": False}, dict(mu, **kw)],
+         "arrays": [{"name": "r", "dtypes": ["F32"], "shape": "[...]", "rank": "any", "optional": False}, dict(mu, **kw)],
          "params": [{"name": "steps", "value": "int", "default": 2, "doc": "S.", "keyword_only": False}],
          "outputs": [{"name": "x", "kind": "data", "dtype": "F32", "shape": "[...]"}]}
     return manifest_facts.with_facts({"schema_hash": 7, "abi_version": 17, "package_version": "0", "estimators": [],

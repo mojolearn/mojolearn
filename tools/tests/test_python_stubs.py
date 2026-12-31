@@ -298,8 +298,10 @@ def test_the_runtime_stub_s_classes_have_the_members_of_the_module_s_and_no_othe
         held = {t.attr for n in ast.walk(real) if isinstance(n, ast.Assign) for t in n.targets
                 if isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == "self"}
         lacking = {n for n in held | set(methods(real)) if not n.startswith("_")} - written - fields
-        if name == "_FittedObject":  # (what `_as` sets is a field of each class that holds it: python_stubs.py, the "holds")
-            lacking.discard("extrapolate")
+        if name == "_FittedObject":
+            # (what `_as` sets, and the last answer that `_remember` keeps for scipy.odr's ODR (lane w1232a), are fields of
+            # each class that has them: python_stubs.py, the "holds" and plan.object_remembers)
+            lacking -= {"extrapolate", "output"}
         assert not lacking, "%s: the stub lacks %s" % (name, sorted(lacking))
         said = {x.attr for x in ast.walk(real) if isinstance(x, ast.Attribute)}
         said |= {x.value for x in ast.walk(real) if isinstance(x, ast.Constant) and isinstance(x.value, str)}

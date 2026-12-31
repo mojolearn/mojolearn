@@ -1209,13 +1209,16 @@ def test_w998_signature_marks_states_and_device_answers(repo):
     assert ok and found == [], found
     layout = fn.layout_lines(gen, 0, h, ABI, NamedTexts())
     assert "    lay.answers_slot = 7" in layout
-    plain = fn.layout_lines(gen, 0, entry_fn(), ABI, NamedTexts())
+    bare = entry_fn()  # (the check reads the entry's words, which the layout is written from)
+    assert checked(bare) == (True, [])
+    plain = fn.layout_lines(gen, 0, bare, ABI, NamedTexts())
     assert not any("lay.answers_slot" in line for line in ([plain] if isinstance(plain, str) else plain))
     assert any("device_answers is {\"int\": k} of a function with \"entry_result\": true" in x
                for x in checked(wide(device_answers={"int": 7}))[1])
     assert any("device_answers is {\"int\": k}" in x for x in checked(entry_fn(device_answers={"int": -1}))[1])
     assert any("device_answers is {\"int\": k}" in x for x in checked(entry_fn(device_answers=7))[1])
-    assert not checked(entry_fn(device_answers={"int": 0}))[0]  # (int 0 is the array's rank word)
+    # (int 0 is the array's rank word: a word taken twice is a problem named, and the function's lines may still be written)
+    assert any("device_answers both go to int word 0" in x for x in checked(entry_fn(device_answers={"int": 0}))[1])
     # 4. lane w1026: "kept_output": {"int": k, "field": "<name>"}, on a function whose entry mints its RESULT:
     # FunctionLayout.kept_slot / kept_field; the field is no output of the function and no reserved name
     k = entry_fn(kept_output={"int": 7, "field": "spectra"})
@@ -1228,7 +1231,8 @@ def test_w998_signature_marks_states_and_device_answers(repo):
                for x in checked(wide(kept_output={"int": 7, "field": "spectra"}))[1])
     assert any("kept_output is {\"int\": k" in x for x in checked(entry_fn(kept_output={"int": 7}))[1])
     assert any("kept_output is {\"int\": k" in x for x in checked(entry_fn(kept_output={"int": 7, "field": "@kept"}))[1])
-    assert not checked(entry_fn(kept_output={"int": 0, "field": "spectra"}))[0]  # (int 0 is the array's rank word)
+    assert any("kept_output both go to int word 0" in x  # (int 0 is the array's rank word)
+               for x in checked(entry_fn(kept_output={"int": 0, "field": "spectra"}))[1])
 
 
 def declared_fn(**kw):
@@ -1505,7 +1509,7 @@ def test_w1009_device_answers_of_a_function_with_as_item_pieces(repo):
     # a taken int is refused as any other word taken twice
     taken = list_fn()
     taken["device_answers"] = {"int": 0}
-    assert not checked(taken)[0]
+    assert any("dim n and device_answers both go to int word 0" in x for x in checked(taken)[1])
     # a per-item output of a fixed dtype is no "as_item" piece: the key is refused in the generator's words
     fixed = list_fn()
     fixed["outputs"] = [dict(fixed["outputs"][0], dtype="F64"), fixed["outputs"][1]]
@@ -1691,8 +1695,8 @@ def test_w2_case_kinds_shapes_texts(repo):
 def test_repository_function_schemas_load():
     # the repository's own core/schema/functions/*.json (none before the F lanes merge) and the lanes' cases
     estimators, functions, constants, digest = gen.load_all()
-    # (50 constants: test_gen_member_schema.py test_pass3_repository_constants says which)
-    assert isinstance(functions, list) and len(constants) == 53 and isinstance(digest, int)
+    # (the constants are load_constants' own: test_gen_member_schema.py test_pass3_repository_constants says which)
+    assert isinstance(functions, list) and len(constants) == len(gen.load_constants()) and isinstance(digest, int)
     assert fn.cli_problems(functions) == []
     outputs = fn.outputs_of(gen, functions, gen.abi_numbers(), digest, estimators)
     # lane cases-one (2026-12-10): the case file is written from the two conformance documents built in memory; no

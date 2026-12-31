@@ -64,6 +64,7 @@ def function(name, signature, arrays, params, outputs):
          "lean_signature": [(kinds[n][0], n, "required" if kinds[n][1].get("required", not kinds[n][1].get(
              "optional", kinds[n][0] == "param")) else "optional", kinds[n][1]) for n in names]}
     f["_manifest"] = f
+    f["numbers"] = []  # (plan.function_plan states it for every function: no array here also takes one number)
     f["_schema_signature"] = signature
     f["signature"] = signature
     f["_keyword_only"] = {n: signature.index(n) > star for n in names}
@@ -289,6 +290,17 @@ def test_the_cpp_classes():
     assert "    Curve slope(const Keywords &params = Keywords()) const {" in text
     assert '{{"word", Value(false), "word", "around"}}' in text
     assert cpp_template.no_unused_parameters("objects", text) == text
+
+
+def test_the_cpp_class_with_a_name_of_the_runtimes():
+    # scipy.odr's Model, and unilinear, which is made as one: neither may name the runtime's Model
+    rows = copy.deepcopy(ROWS)
+    rows[0]["name"] = rows[0]["methods"][1]["answers"] = rows[1]["makes"] = "Model"
+    problems, functions = attached(rows)
+    assert problems == []
+    text = "\n".join(line for o in plan.objects(functions) for line in cpp_template.object_lines(o, {}, {}))
+    assert "class ModelObject : public detail::HeldFit {" in text and "class Loop : public ModelObject {" in text
+    assert " : ModelObject(detail::Unmade())" in text and "    ModelObject slope(" in text and "Its core name is `Model`." in text
 
 
 def test_the_lean_structures():
@@ -908,7 +920,8 @@ def test_a_method_that_goes_on_from_the_last_answer():
     assert plan.object_remembers(curve) == ["before"] and curve["kind"]["methods"][2]["held"] == ["c", "rows", "k", "device"]
     text = "\n".join(python_template.object_lines(functions, python_template.function_def_names(functions)))
     assert "    output = None\n    before = None\n" in text
-    assert "    def walk(self, order=1, before=None):" in text and "self.before if before is None else before" in text
+    # (order's default is its function's own default object, as every method's: a value that is it is not sent)
+    assert "    def walk(self, order=_FD_F_m_walk[0], before=None):" in text and "self.before if before is None else before" in text
     assert "        return self._remember({'before': 'work'}, " in text
     # (every other language's method takes it)
     assert "self.walk" not in text and "before" in "\n".join(cpp_template.object_lines(curve, {}, {}))
