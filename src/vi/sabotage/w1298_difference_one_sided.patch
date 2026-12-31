@@ -6,6 +6,6 @@ diff --git a/vi/scale_cells.mojo b/vi/scale_cells.mojo
      var both = add(_difference(i, j, spec, w), _difference(j, i, spec, w)) if i <= j else add(_difference(j, i, spec, w), _difference(i, j, spec, w))
 -    w[unsafe_offset=vs(spec, VO_H) + t] = mul(Float32(-0.5), both)
 +    w[unsafe_offset=vs(spec, VO_H) + t] = mul(Float32(-1.0), both)  # SABOTAGE (w1298-difference-one-sided)
-
-
+ 
+ 
  @always_inline

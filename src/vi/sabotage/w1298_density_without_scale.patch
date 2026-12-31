@@ -6,6 +6,6 @@ diff --git a/vi/cells.mojo b/vi/cells.mojo
      """log N of a number drawn as loc + scale e."""
 -    return _less(add(add(mul(_HALF, mul(e, e)), lg(scale)), RS_HALF_LOG_2PI))
 +    return _less(add(mul(_HALF, mul(e, e)), RS_HALF_LOG_2PI))  # SABOTAGE (w1298-density-without-scale)
-
-
+ 
+ 
  @always_inline

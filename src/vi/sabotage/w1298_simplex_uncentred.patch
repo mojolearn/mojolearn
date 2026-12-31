@@ -6,6 +6,6 @@ diff --git a/vi/sites.mojo b/vi/sites.mojo
      """The argument of a simplex's share, `left` = K - 1 - k shares after it."""
 -    return sub(u, lg(Float32(left)))
 +    return sub(u, Float32(0))  # SABOTAGE (w1298-simplex-uncentred)
-
-
+ 
+ 
  @always_inline

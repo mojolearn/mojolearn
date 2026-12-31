@@ -6,6 +6,6 @@ diff --git a/vi/cells.mojo b/vi/cells.mojo
      var at = _row_place(e, q, spec, w) if vs(spec, VS_NI) > 0 else e
 -    _at(spec, w, VO_FULL)[unsafe_offset=at] = _less(mul(_at(spec, w, VO_NUM)[unsafe_offset=VN_SCALE], total))
 +    _at(spec, w, VO_FULL)[unsafe_offset=at] = _less(total)  # SABOTAGE (w1298-data-unweighed)
-
-
+ 
+ 
  @always_inline

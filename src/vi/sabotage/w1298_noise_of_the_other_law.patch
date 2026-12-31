@@ -6,6 +6,6 @@ diff --git a/vi/cells.mojo b/vi/cells.mojo
      var s = _stream(spec, w, q, VI_PURPOSE_PREDICT if q.a1 != 0 else VI_PURPOSE_DRAW)
 -    w[unsafe_offset=q.a2 + t] = rs_uniform_at(s, UInt64(t), _NONE, _ONE) if q.a3 != 0 else rs_normal_at(s, UInt64(t), _NONE, _ONE)
 +    w[unsafe_offset=q.a2 + t] = rs_uniform_at(s, UInt64(t), _NONE, _ONE) if q.a3 == 0 else rs_normal_at(s, UInt64(t), _NONE, _ONE)  # SABOTAGE (w1298-noise-of-the-other-law)
-
-
+ 
+ 
  # ---------------------------------------------------------------- a particle
