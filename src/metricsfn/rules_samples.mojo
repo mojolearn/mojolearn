@@ -389,13 +389,25 @@ def _pairs(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     var sxx = _total(s, s.p.mul(dx, dx))
     var syy = _total(s, s.p.mul(dy, dy))
     var sxy = _total(s, s.p.mul(dx, dy))
+    var side = _side(call) if name == "stats.pearsonr" else String("two-sided")
+    return _pair_answer(call, s, name == "stats.linregress", side, [sxx, sxy, syy], [_average(s, x), _average(s, y)],
+                        [s.constant(n), s.constant(n - 2.0), s.constant(0.5 * n - 1.0)])
+
+
+def _pair_answer(call: RuleCall, mut s: RuleStatement, line: Bool, side: String, sums: List[Int], middles: List[Int],
+                 counts: List[Int]) raises -> Int:
+    """The answers of a correlation (r, its p-value), or of a least-squares line, from the sums sxx, sxy and syy, both means, and n,
+    n - 2 and n / 2 - 1 as values: numbers here, and counts of a masked sample's own (metricsfn/rules_mstats.mojo, lane w1241). What an
+    answer does not read is no part of its program (`rule_prune`)."""
+    var sxx = sums[0]
+    var sxy = sums[1]
+    var syy = sums[2]
     var r = s.formula(String("b/(sqrt(a)*sqrt(c))"), [String("a"), String("b"), String("c")], [sxx, sxy, syy])
-    if name != "stats.linregress":
+    if not line:
         if call.output == 0:
             return r
         # r's tail under the beta law of shape n / 2 - 1 on (-1, 1)
-        var side = _side(call) if name == "stats.pearsonr" else String("two-sided")
-        var shape = s.constant(0.5 * n - 1.0)
+        var shape = counts[2]
         var text = String("0.5*(1-abs(r))")
         if side == "greater":
             text = String("0.5*(1-r)")
@@ -407,22 +419,22 @@ def _pairs(call: RuleCall, mut s: RuleStatement, name: String) raises -> Int:
     var slope = s.p.div(sxy, sxx)
     if call.output == 0:
         return slope
-    var middle_x = _average(s, x)
+    var middle_x = middles[0]
     if call.output == 1:
-        return s.p.sub(_average(s, y), s.p.mul(slope, middle_x))
+        return s.p.sub(middles[1], s.p.mul(slope, middle_x))
     if call.output == 2:
         return r
     if call.output == 3:
-        var t = s.formula(String("r*sqrt(d)/sqrt((1-r)*(1+r))"), [String("r"), String("d")], [r, s.constant(n - 2.0)])
-        return _tail_of(call, s, t, String("stdtr"), s.constant(n - 2.0))
+        var t = s.formula(String("r*sqrt(d)/sqrt((1-r)*(1+r))"), [String("r"), String("d")], [r, counts[1]])
+        return _tail_of(call, s, t, String("stdtr"), counts[1])
     var error = s.formula(String("sqrt((c-b*b/a)/a/d)"), [String("a"), String("b"), String("c"), String("d")],
-                          [sxx, sxy, syy, s.constant(n - 2.0)])
+                          [sxx, sxy, syy, counts[1]])
     if call.output == 4:
         return error
     if call.output != 5:
         return -1
     return s.formula(String("e*sqrt(a/n+m*m)"), [String("e"), String("a"), String("m"), String("n")],
-                     [error, sxx, middle_x, s.constant(n)])
+                     [error, sxx, middle_x, counts[0]])
 
 
 # ------------------------------------------------------------------------------------------------ groups
@@ -771,19 +783,25 @@ def _shape_tests(call: RuleCall, mut s: RuleStatement, name: String) raises -> I
         var b = _standard_moment(s, x, 4)
         var statistic = s.formula(String("n/6*(g*g+0.25*(b-3)*(b-3))"), [String("g"), String("b"), String("n")], [g, b, n])
         return statistic if call.output == 0 else s.special(String("chdtrc"), [s.constant(2.0), statistic])
+    var third = _standard_moment(s, x, 3) if name != "stats.kurtosistest" else -1
+    var fourth = _standard_moment(s, x, 4) if name != "stats.skewtest" else -1
+    return _shape_score(call, s, third, fourth, n)
+
+
+def _shape_score(call: RuleCall, mut s: RuleStatement, g: Int, b: Int, n: Int) raises -> Int:
+    """The answers of the tests of a sample's shape from its skewness g, its kurtosis b (-1: not of the test) and its count n, a number,
+    or a masked sample's own count (metricsfn/rules_mstats.mojo, lane w1241)."""
     var statistic = -1
-    if name != "stats.kurtosistest":
+    if g >= 0:
         # D'Agostino (1970): the skewness g as a normal score, delta asinh(y / alpha)
-        var g = _standard_moment(s, x, 3)
         statistic = s.formula(
             String("B=3*(n*n+27*n-70)*(n+1)*(n+3)/((n-2)*(n+5)*(n+7)*(n+9));W=sqrt(2*(B-1))-1;")
             + "Y=g*sqrt((n+1)*(n+3)/(6*(n-2)));asinh(Y*sqrt(0.5*(W-1)))/sqrt(0.5*log(W))",
             [String("g"), String("n")], [g, n])
         var level = s.p.compare(RULE_EQ, g, s.p.number(g, Float32(0)))
         s.refuse(level, String("the skewness is exactly 0, where the function takes a transformed value of 1"))
-    if name != "stats.skewtest":
+    if b >= 0:
         # Anscombe and Glynn (1983)
-        var b = _standard_moment(s, x, 4)
         var z = s.formula(
             String("E=3*(n-1)/(n+1);V=24*n*(n-2)*(n-3)/((n+1)*(n+1)*(n+3)*(n+5));X=(b-E)/sqrt(V);")
             + "S=6*(n*n-5*n+2)/((n+7)*(n+9))*sqrt(6*(n+3)*(n+5)/(n*(n-2)*(n-3)));"
@@ -793,7 +811,7 @@ def _shape_tests(call: RuleCall, mut s: RuleStatement, name: String) raises -> I
         statistic = z if statistic < 0 else s.p.add(s.p.mul(statistic, statistic), s.p.mul(z, z))
     if call.output == 0:
         return statistic
-    if name == "stats.normaltest":
+    if g >= 0 and b >= 0:
         return s.special(String("chdtrc"), [s.constant(2.0), statistic])
     return _tail_of(call, s, statistic, String("ndtr"), -1)
 
