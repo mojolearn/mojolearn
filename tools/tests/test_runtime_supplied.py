@@ -236,3 +236,30 @@ def test_the_release_tool_refuses_the_switch(monkeypatch):
     for argv in (["9.9.9", "--plan"], ["candidate", "--commit", "HEAD"]):
         with pytest.raises(SystemExit, match="experiment build"):
             driver.main(argv)
+
+
+@pytest.mark.parametrize("word, handed", [(None, False), ("0", False), ("release", True)])
+def test_the_linux_build_is_handed_the_word_of_a_release_and_nothing_without_it(tmp_path, monkeypatch, word, handed):
+    import contextlib
+    import types
+    sys.path.insert(0, str(ROOT / "tools"))
+    from release_tool import build_linux as BL
+    monkeypatch.delenv(RS.SWITCH, raising=False)
+    if word is not None:
+        monkeypatch.setenv(RS.SWITCH, word)
+    seen = []
+
+    class Submitted(Exception):
+        pass
+
+    def run(cmd, *_a, **_k):
+        seen.append(cmd)
+        raise Submitted
+    monkeypatch.setattr(BL, "run", run)
+    release = types.SimpleNamespace(state={"steps": {}}, rel=tmp_path, commit="c" * 40, version="9.9.9", measurement_build=False,
+                                    record_all=False, args=types.SimpleNamespace(modes=""), orch=None,
+                                    records_map=lambda _columns: contextlib.nullcontext(None))
+    with pytest.raises(Submitted):
+        BL.BuildLinux.step_build_linux(release)
+    assert seen == [["bash", "tools/cpu_central.sh", "build", "c" * 40, "--version", "9.9.9", "--full-verify", "--strict"]
+                    + (["--runtime-as-supplied=release"] if handed else [])]
